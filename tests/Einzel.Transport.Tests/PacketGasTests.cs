@@ -50,7 +50,7 @@ public sealed class PacketGasTests(ITestOutputHelper output)
         {
             // Spread out so the members are distinct macroparticles; no mutual force here.
             launch[i] = new PhaseState(new Vec3(0.0, i * 1e-3, 0.0), new Vec3(launchSpeed, 0.0, 0.0));
-            samplers[i] = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 9000 + i);
+            samplers[i] = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 9000, member: i);
         }
 
         var result = PacketIntegrator.Fly(
@@ -78,7 +78,7 @@ public sealed class PacketGasTests(ITestOutputHelper output)
         var gas = Nitrogen(1.0);
         var species = IonSpecies.FromMassToCharge(500.0, 1);
         var launch = new[] { new PhaseState(Vec3.Zero, Vec3.Zero), new PhaseState(new Vec3(1e-3, 0.0, 0.0), Vec3.Zero) };
-        var one = new[] { new CollisionSampler(gas, species.MassSi, species.ChargeSi, 1) };
+        var one = new[] { new CollisionSampler(gas, species.MassSi, species.ChargeSi, 1, member: 0) };
 
         Assert.Throws<ArgumentException>(() => PacketIntegrator.Fly(
             launch, species, FieldFreeSpace.Instance, null, new IntegrationSettings { MaximumFlightTime = 1e-6 }, Never, one));
@@ -126,7 +126,7 @@ public sealed class PacketGasTests(ITestOutputHelper output)
         // hundred microseconds is tens of collisions per macroparticle.
         var gas = Nitrogen(10.0);
         var samplers = Enumerable.Range(0, Macro)
-            .Select(i => new CollisionSampler(gas, species.MassSi, species.ChargeSi, 500 + i))
+            .Select(i => new CollisionSampler(gas, species.MassSi, species.ChargeSi, 500, member: i))
             .ToList();
         var inGas = PacketIntegrator.Fly(launch, species, FieldFreeSpace.Instance, Push(), settings, Never, samplers);
 

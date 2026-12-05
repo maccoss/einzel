@@ -116,7 +116,7 @@ public sealed class CollisionTests(ITestOutputHelper output)
 
         for (var i = 0; i < ions; i++)
         {
-            var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 1000 + i);
+            var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 1000, member: i);
 
             TrajectoryIntegrator.Integrate(
                 new PhaseState(Vec3.Zero, new Vec3(speed, 0.0, 0.0)),
@@ -172,7 +172,7 @@ public sealed class CollisionTests(ITestOutputHelper output)
 
         for (var i = 0; i < ions; i++)
         {
-            var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 7000 + i);
+            var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 7000, member: i);
 
             var result = TrajectoryIntegrator.Integrate(
                 new PhaseState(Vec3.Zero, new Vec3(launchSpeed, 0.0, 0.0)),
@@ -232,7 +232,7 @@ public sealed class CollisionTests(ITestOutputHelper output)
 
         for (var i = 0; i < ions; i++)
         {
-            var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 31_000 + i);
+            var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 31_000, member: i);
 
             var result = TrajectoryIntegrator.Integrate(
                 new PhaseState(Vec3.Zero, Vec3.Zero),
@@ -272,7 +272,7 @@ public sealed class CollisionTests(ITestOutputHelper output)
 
         static TrajectoryResult Fly(BackgroundGas gas, IonSpecies species, int seed, out int collisions)
         {
-            var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, seed);
+            var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, seed, member: 0);
 
             var result = TrajectoryIntegrator.Integrate(
                 new PhaseState(Vec3.Zero, new Vec3(2000.0, 0.0, 0.0)),
@@ -315,7 +315,7 @@ public sealed class CollisionTests(ITestOutputHelper output)
 
         var withEmptyGas = TrajectoryIntegrator.Integrate(
             launch, species, FieldFreeSpace.Instance, settings,
-            collisions: new CollisionSampler(BackgroundGas.Vacuum, species.MassSi, species.ChargeSi, 1));
+            collisions: new CollisionSampler(BackgroundGas.Vacuum, species.MassSi, species.ChargeSi, 1, member: 0));
 
         output.WriteLine($"no sampler   {withoutSampler.FlightTimeSeconds:E17} s");
         output.WriteLine($"vacuum gas   {withEmptyGas.FlightTimeSeconds:E17} s");

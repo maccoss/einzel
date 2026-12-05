@@ -327,6 +327,18 @@ become a feature release without being renamed twice.
 
 ## Bug Fixes
 
+- **Ions in a gas no longer share correlated random streams.** Each ion's collisions were drawn
+  from a generator seeded with the gas seed plus the ion's index, and that generator is linear
+  in its seed, so neighboring ions' draws differed by a constant: an ensemble in a gas was not a
+  set of independent ions. Each ion's stream is now derived by mixing the seed, the ion's index
+  and the sequence phase. **Every seeded result in a gas changes to another realization of the
+  same physics, a single-ion run's included.** The ensemble checks that were re-measured
+  (collision rate, equipartition, Mason-Schamp mobility, cross-mode agreement) each moved by less
+  than their sampling error. The linear-ion-trap scan figures and the einzel-lens gallery's gas
+  series were not re-measured. `CollisionSampler`'s constructor now takes the member index as a
+  required argument.
+- **The `gas-flow-carry` example's tolerance is 27%, not 10%.** It is one ion, and one ion's
+  transit there has a 9% standard deviation; it reads 6039 us against 5000 on its new stream.
 - **Two unnamed electrodes in a driven or sequenced solve were solved at the same potential.**
   Every unnamed electrode was called `electrode`, and a driven or sequenced geometry is solved
   through channels keyed by name, so the later of two set both: a deflector of two unnamed

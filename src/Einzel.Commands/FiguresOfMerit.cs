@@ -923,10 +923,12 @@ public static class FiguresOfMerit
             // One stream per ion, derived from the declared seed and the ion's
             // position in the cloud, so a run is reproducible from its manifest and
             // raising the ion count does not change the flight of any ion already
-            // drawn.
+            // drawn. The seed and the index go in separately and are mixed, never
+            // added: seed + index gave every ion a stream correlated with its
+            // neighbor's.
             var sampler = gas.IsPresent
                 ? new Transport.Collisions.CollisionSampler(
-                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed + index)
+                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed, index)
                 : null;
 
             var result = TrajectoryIntegrator.Integrate(
@@ -1043,7 +1045,7 @@ public static class FiguresOfMerit
         var samplers = gas.IsPresent
             ? Enumerable.Range(0, cloud.Length)
                 .Select(index => new Transport.Collisions.CollisionSampler(
-                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed + index))
+                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed, index))
                 .ToList()
             : null;
 
@@ -2255,7 +2257,7 @@ public static class FiguresOfMerit
 
         var collisions = gas.IsPresent
             ? () => new Transport.Collisions.CollisionSampler(
-                gas, species.MassSi, species.ChargeSi, model.Gas.Seed)
+                gas, species.MassSi, species.ChargeSi, model.Gas.Seed, member: 0)
             : (Func<Transport.Collisions.CollisionSampler>?)null;
 
         return (launch, species, field, settings, detector, collisions);

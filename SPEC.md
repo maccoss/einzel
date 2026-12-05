@@ -151,7 +151,7 @@ Einzel. **That, rather than a date, is the trigger.**
 | 3 | Mathieu diagram reproduced | Met twice — ideal field q = 0.90684, solved round rods q = 0.90525 |
 | 3 | Quadrupole transmission against resolution | **Met** — the band closes onto the tabulated apex q = 0.70600, R rising 1.6 to 15.6, both edges bisected to ACC-6 |
 | 3 | Funnel transmission against a published benchmark | **Met, with stated caveats, on the PNNL 100-electrode funnel.** Both published curves on one template, one per transport mode: Kim et al. 2000's transmission against RF amplitude in the diffusive mode (threshold ~14 Vpp against a measured 16, nothing tuned; the plateau's absolute 65 % is not compared, since space charge and the inlet are not modelled), and Page et al. 2006's low-m/z cutoff in the collision-by-collision mode (mechanism, shape and gradient ordering reproduced; hard spheres 17–22 % low in frequency, Langevin on the measurement, the two bracketing the curve). `docs/literature-targets.md` §5; handoff 76–78. |
-| 3 | Cross-mode agreement in the overlap band | Met — 0.43 standard errors |
+| 3 | Cross-mode agreement in the overlap band | Met — 0.49 standard errors |
 | 4 | Trap sequences (§21 lists them under Phase 4) | **Partly met on a published trap.** The 2002 LTQ cross-section as `linear-ion-trap`: resonance ejection at the paper's working point, and a mass-selective-instability scan at its 5,555 u/s giving unit resolution from m/z 195 to 1522 as the paper claims; the ramp is a phase staircase, the axial sections are not modelled, and passage through the ejection slot depends on a slot profile the paper does not give. Amendment 37; `docs/literature-targets.md` §2. |
 
 ---
@@ -2576,7 +2576,7 @@ in a table.
 | --- | --- | --- | --- |
 | `REG-1` | Trajectory integration and statistical diffusion are peer implementations of ITransportMode . | **Met** | Both modes are `ITransportMode` implementations and both are available. `ProducesTrajectories` is on the interface so a renderer asks rather than infers. |
 | `REG-2` | The engine computes the governing dimensionless numbers along every path and raises a non-suppressible warning when the selected mode is outside validity. | **Met** | Knudsen, mean free path, collisions per flight and per RF cycle computed on every run and **reported whether or not anything crosses a threshold**. A regime violation gets its own exit code. The effective-field path now refuses spectra it cannot average correctly, ignores inactive generators when choosing the period, and reports the same quiver for either charge sign (`RfValidityRegressionTests`, `QuiverIsAnAmplitudeForEitherChargeSign`; Amendment 46). |
-| `REG-3` | In the overlap band both modes run on the same model and the comparison is a supported operation with its own report. Accuracy classes Class T, timing. ... | **Met** | Trajectory 13.2555 +/- 1.3584 m/s against diffusion 13.8418 - 0.43 standard errors, between machineries sharing only a cross section. `einzel compare` is the supported operation. |
+| `REG-3` | In the overlap band both modes run on the same model and the comparison is a supported operation with its own report. Accuracy classes Class T, timing. ... | **Met** | Trajectory 13.1428 +/- 1.4233 m/s against diffusion 13.8418 - 0.49 standard errors, between machineries sharing only a cross section (re-measured on independent per-ion streams; 13.2555 +/- 1.3584 and 0.43 on the correlated ones). `einzel compare` is the supported operation. |
 
 ### Rendering (§17)
 
@@ -2830,13 +2830,34 @@ a review's say-so.
 **R0. Defects that can give a wrong number quietly.** Each is small; two may mean re-running
 published numbers.
 
-- **Per-ion collision streams are not independent** (seeding confirmed, correlation reported as
-  measured). Each ion's sampler is `new Random(Gas.Seed + index)` (`FiguresOfMerit.cs:907`,
-  `:1024`, `ModeComparison.cs:288`, `SequencedRun.cs:737`), and .NET's seeded generator is
-  linear in the seed: the k-th draw of seed s+1 minus that of seed s was one constant over 2,000
-  seeds. Every ensemble statistic in gas - equipartition, mobility, the bootstrap intervals -
-  assumes independent ions. Hash the seed or use a counter-based generator per ion, add a
-  cross-stream independence test, then re-measure the gas ensemble figures.
+- ~~**Per-ion collision streams are not independent**~~ **Fixed, and the cheap figures
+  re-measured.** Each ion's sampler was `new Random(Gas.Seed + index)` at four sites
+  (`FiguresOfMerit.cs` twice, the packet path included; `ModeComparison.cs`;
+  `SequencedRun.cs`, which also added `phaseIndex * 1_000_003`), and the unit tests seeded
+  the same way. Reproduced before fixing: over 2,000 consecutive members the k-th draw of
+  member i+1 minus that of member i, wrapped modulo one, has a spread of 1e-14 at draws 0,
+  1, 2, 5, 17 and 100, against 1/sqrt(12) = 0.2887 for independent uniforms; correlation
+  between members up to eight apart reaches 0.74 against a sampling error of 0.007.
+  `MemberRandom` (SplitMix64-mixed key of seed, member and leg, seeding xoshiro256**) is now
+  the only derivation, and `CollisionSampler` takes the member as a **required** argument,
+  so there is no seed to add an index to. Mixed: 0.286 to 0.294, and the worst of 24
+  correlations 0.021 against a four-sigma bound of 0.028 (`MemberRandomTests`, the old
+  seeding as its control; mutation-checked both ways). **Every stream changed, member zero's
+  included.** Re-measured, each inside its own sampling error: collision rate 0.9995 →
+  0.9966; equipartition 0.9524 → 1.0176; Mason-Schamp 1.0127 ± 0.0373 → 1.0323 ± 0.0380;
+  cross-mode 0.43 → 0.49 standard errors; the 166 Td overstatement 1.393 → 1.401; packet
+  equipartition 0.930 → 0.938; corpus `thermalisation` 1.0145 → 0.9675 of (3/2)kT.
+  **Two things the re-measurement exposed.** `gas-flow-carry` is one ion at a 10% tolerance
+  whose own first-passage spread is 9.0% by closed form (8.0 ± 0.7% over sixty seeds), so it
+  passed on its old stream by a one-in-four chance of failing and now reads 6039.1 us; its
+  tolerance is three of those standard deviations and its seed is unchanged. And a CLI test
+  of `gas.pressure-extrapolated` expected fewer than two collisions where it needed one.
+  **Not re-measured** (hours each): the linear-ion-trap and Stellar scan widths and scan-out
+  efficiencies, the slot exit-optics table, the trap capacity and Kohn-theorem runs, the
+  low-pressure retuning, and the einzel-lens gallery's gas series. All are seeded gas
+  ensembles whose published values are realizations on the old streams. **Open, found on
+  the way: `einzel preview` flies a gas model in vacuum and says nothing** (5000.0000 us
+  for `gas-flow-carry` at every seed).
 - **`PacketIntegrator` has none of the single-ion path's time guards** (confirmed): no
   RF-period step cap, no landing on sequencer switches, and a resolution cap computed once from
   launch speed, so a packet launched at rest has none. No test flies a packet in a driven or
@@ -4044,8 +4065,8 @@ cannot load" call for three different things from a reader.
    the first reading assumed.
 
    ~~Remaining: an MR-TOF and a thermalisation.~~ **`thermalisation` now ships** —
-   0.039339 eV against (3/2)kT = 0.038778 on 240 ions, 1.45% high against a 5.3%
-   standard error. It needed a new figure, `meanKineticEnergy`, because equipartition is
+   0.037517 eV against (3/2)kT = 0.038778 on 240 ions, 3.25% low against a 5.3%
+   standard error (0.039339 before per-ion streams were made independent). It needed a new figure, `meanKineticEnergy`, because equipartition is
    the sharpest check the collision models have and was measured only in a unit test.
 
    **Building it found two defects, both larger than the example.** A declared gas took
@@ -4280,7 +4301,7 @@ cannot load" call for three different things from a reader.
    at the wrong place still passes because the count lands *close to* the thin gas.
    What discriminates is **reversing the ramp** — same densities, same box, opposite
    arrangement, so anything blind to position gives the two an identical count.
-   11,458 against 19,700.
+   11,334 against 19,731.
 
    **And the same seam broke a fourth time, in the file whose comment says it is the
    third.** `SampledOutsideDensity` was added to `CollisionSampler` beside

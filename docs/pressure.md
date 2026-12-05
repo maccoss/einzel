@@ -60,10 +60,15 @@ Three targets, none of which this code produced.
 | | |
 | --- | --- |
 | Langevin rate coefficient vs its closed form | exact to 1e-12 |
-| Scheduled collision rate vs n·σ·⟨g⟩ | **0.9995** over 12,076 collisions |
-| Thermalisation to (3/2)kT after 288 collisions | **0.9524** |
-| Low-field mobility vs Mason–Schamp | **1.0127 ± 0.0373**, a 0.34σ discrepancy |
+| Scheduled collision rate vs n·σ·⟨g⟩ | **0.9966** over 12,041 collisions |
+| Thermalisation to (3/2)kT after 290 collisions | **1.0176** |
+| Low-field mobility vs Mason–Schamp | **1.0323 ± 0.0380**, a 0.85σ discrepancy |
 | A vacuum flight, with and without a sampler attached | bit-identical |
+
+The three ensemble rows were re-measured when per-ion streams became independent
+(`MemberRandom`, "One stream per ion" below); on the correlated streams they read 0.9995 over
+12,076, 0.9524 after 288 and 1.0127 ± 0.0373. Every one moved by an amount inside its own
+sampling error, and the equipartition figure moved from 4.8% low to 1.8% high.
 
 **Equipartition is the sharpest of these** because it is exact and is not something
 the code knows: an ion left in a gas must arrive at (3/2)kT whatever it started
@@ -151,6 +156,39 @@ ensemble reports `collisions` and `scatteredIons` beside the arrival times, beca
 neither is visible from a transmission figure — which counts a scattered arrival and
 a clean one identically.
 
+## One stream per ion, and what makes the streams independent
+
+Every ensemble statistic in a gas assumes its ions are independent draws. For as long as
+each ion's sampler was seeded `new Random(seed + index)` they were not. .NET's seeded
+generator is a subtractive one whose whole state is a linear function of the seed, so the
+k-th draw of seed s+1 minus the k-th draw of seed s is **one constant, modulo one, whatever
+s is**: measured over 2,000 consecutive members at draws 0, 1, 2, 5, 17 and 100, the spread
+of that wrapped difference was 1e-14 where independent uniforms give 1/sqrt(12) = 0.2887.
+The members of an ensemble were a lattice across the draw, not a sample of it; the
+correlation between members up to eight apart reached 0.74 where the sampling error at
+20,000 pairs is 0.007. The same spelling made member i+1 of a run seeded s the same ion as
+member i of a run seeded s+1, so two runs "at different seeds" shared all but one member.
+
+`MemberRandom` is now the only place a per-member stream is derived. The seed, the member
+index and the leg of a sequenced flight are three arguments, folded into a 64-bit key
+through the SplitMix64 finalizer after each and never added; the key seeds xoshiro256**.
+`CollisionSampler` takes the member as a required argument, so the old spelling has
+nowhere to go. On the mixed streams the same statistics read 0.286 to 0.294 against 0.2887,
+and the worst of 24 member-to-member correlations is 0.021 against a four-standard-error
+bound of 0.028 (`MemberRandomTests`, which applies each statistic to the old seeding as
+its control).
+
+**Every stream changed, a single ion's included**: there is one generator, and member zero
+is on it like any other. So every seeded number in a gas moved to another realization of
+the same physics. The ensemble figures in this page were re-measured and each moved by less
+than its own sampling error. Single-ion figures are realizations and moved by as much as
+one ion's spread, which for `gas-flow-carry` is 9% of its transit (4904.5 to 6039.1 us
+against 5000; sixty seeds average 4970 +/- 52).
+
+**Not affected**: the diffusive mode, which draws nothing; cloud sampling (`IonCloud.Draw`)
+and the density-to-trajectory conversion, which each draw a whole ensemble from one stream
+in sequence and never derived a stream per member.
+
 ## What the funnel says, now that it can have gas
 
 The device whose absence of gas hurt most. An ion entering 6 mm off axis:
@@ -159,11 +197,15 @@ The device whose absence of gas hurt most. An ion entering 6 mm off axis:
 | --- | --- | --- | --- | --- |
 | vacuum | arrived | 1.588 mm | 864.6 m/s | – |
 | 1e-3 mbar | arrived | 1.588 mm | 864.6 m/s | **0** |
-| 1e-2 mbar | struck a ring | 1.933 mm | 870.8 m/s | 4 |
-| 1e-1 mbar | still in flight | **0.423 mm** | **255.7 m/s** | 1455 |
+| 1e-2 mbar | struck a ring | 1.560 mm | 1014.4 m/s | 7 |
+| 1e-1 mbar | still in flight | **0.138 mm** | **166.9 m/s** | 1449 |
 
-**The damping is real and visible** — 864.6 m/s of radial speed becomes 255.7, and
-1.59 mm of exit radius becomes 0.42. That is a funnel doing what a funnel is for,
+Each gas row is one ion on one random stream, so it is a realization: on the stream a
+single ion drew from before `MemberRandom` the last two rows read 1.933 mm, 870.8 m/s, 4
+and 0.423 mm, 255.7 m/s, 1455.
+
+**The damping is real and visible** — 864.6 m/s of radial speed becomes 166.9, and
+1.59 mm of exit radius becomes 0.14. That is a funnel doing what a funnel is for,
 and none of it existed before there was a gas.
 
 Two awkward things it also shows. At 1e-3 mbar an ion crosses this funnel in a few
@@ -229,9 +271,9 @@ At 10⁻² mbar and 6.2 townsend — inside both validities:
 
 | | |
 | --- | --- |
-| Trajectory, 200 ions | 13.2555 ± 1.3584 m/s |
+| Trajectory, 200 ions | 13.1428 ± 1.4233 m/s |
 | Diffusion, 4891 steps | 13.8418 m/s |
-| **Disagreement** | **0.43 standard errors** |
+| **Disagreement** | **0.49 standard errors** |
 
 One samples exponential waiting times and rotates velocity vectors; the other pushes
 a density through Bernoulli-weighted faces. They share a cross section and nothing
@@ -243,9 +285,9 @@ the ion is heated by the field. There the two modes legitimately disagree:
 
 | | |
 | --- | --- |
-| Trajectory at 166 Td | 265.2 ± 4.1 m/s |
+| Trajectory at 166 Td | 263.7 ± 3.5 m/s |
 | Low-field μE | 369.4 m/s |
-| **Overstated by** | **1.393×** |
+| **Overstated by** | **1.401×** |
 
 The event-driven mode gets this right without being told, because it is colliding an
 ion that is genuinely moving faster. The diffusive mode is only as good as the
@@ -1312,8 +1354,8 @@ temperature:
 
 | | along the flow | across it |
 | --- | --- | --- |
-| still gas | −5.405 m/s | 1005.209 m/s |
-| moving at 120 m/s | 114.595 | 1005.209 |
+| still gas | 9.728 m/s | 987.177 m/s |
+| moving at 120 m/s | 129.728 | 987.177 |
 | **difference** | **120.000** | **−0.000** |
 
 A declared 120, recovered to the printed precision, with exactly nothing across it.
@@ -1327,8 +1369,8 @@ is where it would show.
 ### A flow that varies with position
 
 The thing a uniform drift structurally cannot express. A gas standing still below a
-plane and moving at 200 m/s above it: the ion drifts at 465.9 m/s before the step and
-670.4 after, a difference of **204.5** against the declared 200. The residual is the
+plane and moving at 200 m/s above it: the ion drifts at 477.1 m/s before the step and
+676.8 after, a difference of **199.75** against the declared 200. The residual is the
 few collisions it takes to equilibrate with the new gas.
 
 **A mistake worth recording.** The first version put the step at 3 mm, which the ion
@@ -1481,7 +1523,7 @@ collides more than the thin gas alone, which sounds discriminating and is not: w
 density read at the wrong place the count lands *close to* the thin gas and a bare
 "more than" still passes. What discriminates is **reversing the ramp** — the same
 densities over the same box, arranged the other way round, so any reading blind to
-position gives the two an identical count. 11,458 against 19,700.
+position gives the two an identical count. 11,334 against 19,731.
 
 Both are the same lesson in different clothes: *a test passes a mutation when the code
 path it exercises does not contain the mutated line.* Run the mutation, look at which
