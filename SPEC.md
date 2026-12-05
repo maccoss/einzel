@@ -2837,11 +2837,33 @@ published numbers.
   seeds. Every ensemble statistic in gas - equipartition, mobility, the bootstrap intervals -
   assumes independent ions. Hash the seed or use a counter-based generator per ion, add a
   cross-stream independence test, then re-measure the gas ensemble figures.
-- **`PacketIntegrator` has none of the single-ion path's time guards** (confirmed): no
-  RF-period step cap, no landing on sequencer switches, and a resolution cap computed once from
-  launch speed, so a packet launched at rest has none. No test flies a packet in a driven or
-  staged field. It also accepts a step at the minimum size with the error norm above one and
-  says nothing (reported), where the single-ion path reports `StepSizeUnderflow`.
+- ~~**`PacketIntegrator` has none of the single-ion path's time guards**~~ - **done,
+  2026-12-05**, three of the four here and the fourth already by the sequence-boundary work
+  (PR #76, `PacketSwitchLandingTests`). Re-established on the checkout before changing anything:
+  landing on switches was present; the other three were open and each is reproduced by a test
+  that fails without its guard (`PacketTimeGuardTests`). **The RF-period cap**: the same twenty
+  steps a cycle, read from the single-ion path's own constant. A uniform 1 MHz drive flown with
+  a first step of ninety periods - every Dormand-Prince stage on a whole cycle - ended at
+  34,735 m/s in 3 steps where the closed form is at rest (quiver speed 3.07 m/s); capped, 4e-10
+  m/s. In an ideal quadrupole at a loose tolerance, 4.8 steps a cycle and 2.8e-2 of the
+  excursion from the single-ion flights after 200 cycles; capped, 20.0 and 9.6e-6. **The
+  resolution cap** is now also taken every step, per member, as the time to travel one
+  resolution length from the speed and acceleration it has now: a packet released at rest in one
+  solved element stepped across a three-plate lens in another, 400 mm on with exactly zero field
+  between, and arrived 3.7e-3 early; with the cap, 7e-9 and 9e-9 from its single-ion flights.
+  **Underflow**: a step at the smallest size with its error above tolerance ends the packet as
+  `StepSizeUnderflow`; at an undeclared thousand-fold field jump the packet used to fly on to
+  its time limit and report an ordinary outcome. **What moves**: every driven packet run
+  (`direct` or `pic` space charge with a drive) and every packet run through a gridded field
+  whose members outrun their launch speed takes a different step sequence; a static analytic
+  field's packet is untouched by construction. **Not re-measured**: the linear-ion-trap
+  space-charge figures (the cooled-slice shifts, the 400-macroparticle scan, the thirteen-run
+  volume capacity study), which are hours to days and are chaotic ensembles compared against
+  their own realization spread. **Not done**: the
+  turning-point cap is not carried over (it is off in the single-ion path for driven and
+  collisional flights and section 11's own finding is that it does not help); the packet still
+  looks for an electrode only where a step ends; and the single-ion path's own gap, an ion at
+  rest at zero potential, is the separate item below.
 - **No run-time maximum-principle check** (confirmed). `einzel solve` prints the peak potential
   and nothing compares it with what was applied, so the "486 V of 100, reported as converged"
   class is caught by tests and the coarsening guard and never by a run. One pass over the

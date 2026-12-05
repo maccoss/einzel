@@ -208,6 +208,15 @@ public static class PacketIntegrator
             ? field.ResolutionLength / Math.Max(SpeedScale(state), double.Epsilon)
             : double.PositiveInfinity;
 
+        // A step may not outrun the drive, for the reason the single-ion path gives and with
+        // its number: an embedded error estimate compares two solutions of the field it was
+        // shown, and a step whose every stage lands on the same phase of the cycle was shown a
+        // constant one. Infinite for a field that is not driven, and min(x, +inf) leaves every
+        // static packet's steps exactly as they were.
+        var periodCap = driven is not null
+            ? driven.ShortestPeriodSeconds / TrajectoryIntegrator.StepsPerRfPeriod
+            : double.PositiveInfinity;
+
         var scratch = new Vec3[count];
         var trial = new PhaseState[count];
         var derivative = new PhaseDerivative[count];
@@ -235,9 +244,12 @@ public static class PacketIntegrator
         var step = Math.Min(
             Math.Min(InitialStep(settings, derivative, state), resolutionCap), settings.MaximumStep);
 
+        var underflowed = false;
+
         while (AnyActive(active) && time < settings.MaximumFlightTime && steps < settings.MaximumSteps)
         {
             step = Math.Min(step, Math.Min(resolutionCap, settings.MaximumFlightTime - time));
+            step = Math.Min(step, Math.Min(periodCap, ToCrossOneResolutionLength(state, derivative, active, field)));
             step = Math.Min(step, ToNearestDiscontinuity(state, active, field));
 
             // A sequencer switches state at known times, as on a single trajectory: the shared
@@ -289,6 +301,22 @@ public static class PacketIntegrator
                 rejected++;
                 step = Math.Max(settings.MinimumStep, step * Math.Max(0.2, 0.9 * Math.Pow(norm, -0.2)));
                 continue;
+            }
+
+            // THE SMALLEST STEP, AND STILL ABOVE TOLERANCE. There is nothing shorter to try, and
+            // taking this one would carry the packet on with an error nobody bounded and an
+            // ordinary outcome at the end of it - which is what this did, where a single
+            // trajectory reports StepSizeUnderflow. The step is shared, so the packet stops as
+            // one: every member still in flight is where it was when the controller gave up.
+            //
+            // Not a step that is short only because it was cut to a switch or to the ceiling
+            // closer than the smallest step. The single-ion path reaches those without a step at
+            // all; here the sliver is stepped, and the members move by less than the smallest
+            // step's worth across it whatever its error estimate says.
+            if (norm > 1.0 && !((endsOnSwitch || endsOnCeiling) && step < settings.MinimumStep))
+            {
+                underflowed = true;
+                break;
             }
 
             // ON THE SWITCH, EXACTLY, and on the ceiling: the step was the difference, but the sum
@@ -386,9 +414,11 @@ public static class PacketIntegrator
         {
             if (active[k])
             {
-                outcome[k] = steps >= settings.MaximumSteps
-                    ? TrajectoryOutcome.MaximumStepsExceeded
-                    : TrajectoryOutcome.MaximumFlightTimeReached;
+                outcome[k] = underflowed
+                    ? TrajectoryOutcome.StepSizeUnderflow
+                    : steps >= settings.MaximumSteps
+                        ? TrajectoryOutcome.MaximumStepsExceeded
+                        : TrajectoryOutcome.MaximumFlightTimeReached;
 
                 flightTime[k] = time;
             }
@@ -857,6 +887,71 @@ public static class PacketIntegrator
             if (speed > 0.0)
             {
                 soonest = Math.Min(soonest, distance / speed);
+            }
+        }
+
+        return soonest;
+    }
+
+    /// <summary>
+    /// How long until the first macroparticle has travelled one resolution length of the field,
+    /// from the speed and the acceleration it has now.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The cap computed at launch is the resolution length over the packet's fastest speed
+    /// <em>at launch</em>, and it is the right cap only for a packet that never goes faster. A
+    /// packet released at rest - which is what a pulsed extraction, a trap and a thermalized
+    /// cloud all are - has no launch speed, so that cap is infinite and stays infinite however
+    /// fast the field then makes it. Through a region with no field the error estimate reports,
+    /// correctly, that any step is accurate for a straight line, the step grows five-fold each
+    /// time, and an element a few cells long is crossed with no stage inside it.
+    /// </para>
+    /// <para>
+    /// So the cap is taken again at every step, per member, as the time to cover one resolution
+    /// length: the positive root of v t + a t^2 / 2 = L, with the magnitudes of the velocity and
+    /// the acceleration so that it is a bound whatever their directions. Written as
+    /// 2L / (v + sqrt(v^2 + 2aL)), which is L / v where nothing accelerates, sqrt(2L / a) from
+    /// rest, and has no cancellation in between. A member with neither speed nor acceleration
+    /// goes nowhere and caps nothing.
+    /// </para>
+    /// <para>
+    /// One length rather than the several the single-ion path allows, because this integrator
+    /// looks for an electrode only where a step ends: the single-ion path root-finds along the
+    /// chord and this one cannot, for the reason given on <see cref="ToNearestDiscontinuity"/>.
+    /// It is the launch cap's own convention, kept.
+    /// </para>
+    /// <para>
+    /// A field with no resolution length - an analytic one - returns infinity, so a packet in
+    /// such a field takes exactly the steps it took before this existed.
+    /// </para>
+    /// </remarks>
+    private static double ToCrossOneResolutionLength(
+        PhaseState[] state, PhaseDerivative[] derivative, bool[] active, IElectrostaticField field)
+    {
+        var length = field.ResolutionLength;
+
+        if (!(length > 0.0) || double.IsPositiveInfinity(length))
+        {
+            return double.PositiveInfinity;
+        }
+
+        var soonest = double.PositiveInfinity;
+
+        for (var k = 0; k < state.Length; k++)
+        {
+            if (!active[k])
+            {
+                continue;
+            }
+
+            var speed = state[k].Velocity.Length;
+            var acceleration = derivative[k].Acceleration.Length;
+            var denominator = speed + Math.Sqrt((speed * speed) + (2.0 * acceleration * length));
+
+            if (denominator > 0.0)
+            {
+                soonest = Math.Min(soonest, 2.0 * length / denominator);
             }
         }
 

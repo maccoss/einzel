@@ -436,6 +436,16 @@ become a feature release without being renamed twice.
   first step - and a mean and a spread were being reported over 7.74e-245 of them.
 - **Ponderomotive caches are invalidated from their defining RF state**, not spatial probes,
   and quiver amplitudes are positive for either charge sign.
+- **A space-charge packet is held to the time guards a single ion is.** With
+  `"spaceCharge": "direct"` or `"pic"` the packet's shared step is now capped at a twentieth of
+  the drive's shortest period, is capped at one mesh cell of travel at the packet's present
+  speed (it was the speed at launch, so a packet released at rest had no cap and could step
+  across a short element after a field-free gap), and a step that cannot meet its tolerance at
+  the smallest size ends the run as `StepSizeUnderflow` where it used to be taken silently. A
+  driven packet run, and a packet run through a solved field in which the ions gain speed,
+  takes different steps than before and its numbers move within tolerance; a packet in a
+  static analytic field is unchanged. The published linear-ion-trap space-charge figures were
+  not re-run.
 
 ## Breaking Changes
 

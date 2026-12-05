@@ -1092,6 +1092,16 @@ on a surface each macroparticle reaches at its own instant. It caps the step sho
 of the first arrival instead. That is why this is the reference method for space
 charge rather than a replacement for the path that carries ACC-1.
 
+What it shares with the single-ion path is every guard that is about time. A step may
+not exceed a twentieth of the drive's shortest period, by the same constant; it is cut
+to land on a sequencer switch; it may not carry any member more than one resolution
+length of a gridded field, measured from the speed and acceleration that member has at
+that step and not only from the packet's speed at launch, which for a packet released
+at rest is no limit at all; and a step at the smallest size whose error is still above
+tolerance ends the packet as `StepSizeUnderflow` instead of being taken. The
+turning-point cap is not among them: it is off in the single-ion path for a driven or
+collisional flight, and where it does act the measurements say it does not help.
+
 ## Bounding an analytic element, so two instruments can share a document
 
 An analytic field has no extent, **because a formula does not**. That is harmless while
