@@ -4943,3 +4943,61 @@ Two findings from Stage 1 that bear on the spec:
   flight stepped across them. `PotentialBefore` has a default (the potential at the instant), since
   only a region's fringe reads it. Rectangular drives' edges as switches are left for their own
   change, in SPEC.md's list: they move every digital-drive result.
+
+- **The pages a newcomer reads are counted and run by tests, and the counting found nine things
+  the pages had wrong.** SPEC's R1 is "somebody else can install it and get through a first
+  hour". The tutorial, the SIMION page and the install page already existed and their links,
+  flags and warning codes were held by tests; nothing held a count, a table or a quoted output.
+  Two test classes do now. `DocumentationCountTests` reads each claim out of the prose and
+  counts the thing itself: templates against `DeviceTemplates` (23, and every name on the
+  templates page), examples against `ExampleModels` (42), the schema version against the
+  reader (0.15), the version against `Directory.Build.props`, the figure-of-merit table against
+  the registry in both directions with its unit column, the exit-code table against the
+  enumeration, the assembly table against `src/`, every verb the dispatcher takes against
+  `docs/cli.md`, every electrode shape the validator names against the pages that list shapes,
+  the shell's view count against the window's own markup, and the archive count, runtime list
+  and installer name against `release.yml`. `TutorialFirstLensTests` runs the tutorial: every
+  `$ einzel` line on the page in order in a fresh project, the edits made from the page's own
+  JSON blocks, and what is printed compared with what is quoted. 29 commands, 115 lines
+  compared in full and 34 by label, about 7 s.
+
+  **What was wrong, all found by writing the consumer.** The figure-of-merit table had 14 of
+  23 rows. `docs/cli.md` said `render still` was refused as not built, and named a
+  `self-update` verb that does not exist. `docs/model-format.md` and the SIMION page both said
+  there is no angular-divergence setting, "on purpose"; a cloud has had `divergence` since the
+  beam work, so a SIMION user was told a thing they would look for first was absent. The
+  model-format page listed three volume primitives of five and three plane ones of four. The
+  architecture table had no `Einzel.Update` row and listed `Einzel.Compute`, which is planned
+  and not built. SPEC's opening line said 1,744 tests "bar the WPF project" and 39 examples,
+  against 2,802 listed test cases in thirteen assemblies with no Windows-only project, and 42.
+  The release page said the checksum file covers the archives; the workflow sums the
+  installer's files too. And both `einzel estimate` excerpts in the tutorial were stale three
+  weeks after they were pasted: 0.87 s and 9.1 MiB quoted against 0.08 s and 8.6 MiB, and 8 s
+  and 81.9 MiB for the scan against 1 s and 77.3 MiB, with a sentence calling the estimate
+  pessimistic that the measured pilot has made untrue (1 s estimated, 1.1 s taken). Every other
+  number on the page was re-run and stands: 8.394351 us, a crossing at 129.115873 mm at 500 V
+  and 96.844457 mm at 600 V, 96.866176 mm with the mesh doubled.
+
+  **The tutorial's prose is checked from the output, not from itself.** The mid-plane is
+  30 + 6 + 24/2 = 48 mm from the parameters the page prints, so "focal length about 81 mm" is
+  the measured crossing less 48; the mesh-doubling paragraph's 0.02 mm and 1 ns are differences
+  of two quoted runs; "the warning is gone" requires the first solve to carry
+  `mesh.node-on-shared-face` and the second, after the edit, to carry none; the scan's 500 V
+  and 600 V rows must be the single runs.
+
+  **Three things I got wrong on the way, each a check with no teeth.** The first tutorial test
+  held every estimate row by its label because the row carries a wall-clock time, so the stale
+  excerpt that motivated the test would have passed it; now only the number directly before
+  ` s` or ` ms` is free and the mesh and the memory are compared. The installer-name check
+  asked whether the workflow's name appears on the install page, and it appears twice, so
+  renaming one occurrence failed nothing; every `-Setup.exe` name on the three release pages
+  must now be the workflow's. And the shape check accepts a shape named anywhere on the page,
+  which is presence and not placement: it is what found the missing `revolve` and `polygon`,
+  and it would not notice one moved to the wrong list. Eighteen mutations of the pages, one at
+  a time, each fail the test that names the claim.
+
+  **Not held by any test**: a claim with no number or name in it; the tutorial on Linux (run here
+  on Windows only, in Release and in Debug); the cold-start timings on the CLI page;
+  and the installer itself, which the workflow builds and nobody outside it has installed -
+  26.1.0 is still a draft release. Following the tutorial re-confirmed five entries in SPEC's
+  "R0, continued" list and fixed none of them, by rule.

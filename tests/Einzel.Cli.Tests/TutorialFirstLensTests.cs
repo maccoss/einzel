@@ -1,0 +1,628 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+
+using Xunit.Abstractions;
+
+namespace Einzel.Cli.Tests;
+
+/// <summary>
+/// <c>docs/tutorial-first-lens.md</c> is run: every command on the page, in order, with the
+/// edits the page describes, and what each prints is compared with what the page quotes.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Written because the page had already rotted.</b> The tutorial was written on 2026-11-14
+/// by following it, and three weeks later both of its <c>einzel estimate</c> excerpts quoted a
+/// solve rate, a time and a memory figure the program no longer prints, beside a sentence
+/// calling the estimate pessimistic that a later change had made untrue. A newcomer's first
+/// hour is the worst place for a page to disagree with the program, and nothing was holding
+/// the two together.
+/// </para>
+/// <para>
+/// <b>The page is the script.</b> Nothing about the session is repeated here: the commands are
+/// the page's <c>$ einzel ...</c> lines, the study and the test are the page's own JSON blocks
+/// written to the paths the page names, and each model edit is a pair of adjacent JSON blocks
+/// on the page - the text to find and the text to put in its place. So a step added to the
+/// page is run, and an edit the page gets wrong fails here as it would for a reader.
+/// </para>
+/// <para>
+/// <b>What is compared.</b> Every quoted line must appear in what the command printed. Text is
+/// compared exactly after path separators and runs of spaces are normalized; <c>...</c> stands
+/// for anything, as the page says it does; numbers are compared to a relative 1e-5, because a
+/// flight time's last digits differ between the Windows and Linux math libraries. Lines whose
+/// content is a property of the machine or of the commit - timings, the measured solve rate,
+/// the engine's commit, hashes, an interval that is integrator noise - are held to their label
+/// alone, and <see cref="MachineDependent"/> lists each kind with its reason.
+/// </para>
+/// <para>
+/// <b>This is not an engine regression test and its numbers are not expectations of the
+/// physics.</b> It asserts that a document and the program agree, in whichever direction they
+/// came apart. The closed-form checks of the lens itself are in the Fields and Library tests.
+/// What it does assert of the physics is only the page's own arithmetic: that the focal
+/// lengths the prose states follow from the positions the commands printed.
+/// </para>
+/// </remarks>
+public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
+{
+    /// <summary>
+    /// Quoted lines held to their label alone, each with why its content cannot be held.
+    /// </summary>
+    private static readonly (Regex Pattern, string Why)[] MachineDependent =
+    [
+        (new(@"^\d+\.\d+\.\d+\+"), "the version line carries the commit"),
+        (new(@"^ok\s+(engine|runtime|platform)\b"), "doctor's account of this machine"),
+        (new(@"^(total|in flight)\b"), "an estimate total: how many cores run at once, and a time rounded to a second"),
+        (new(@"^basis:"), "the estimate's account of its own pilot, which takes one of two wordings by how long the pilot ran"),
+        (new(@"^engine\b"), "the commit, and a hash of the model text"),
+        (new(@"cycles at factor"), "a residual at the edge of double precision"),
+        (new(@"^convergence in\b"), "the observed order is a fit to integrator noise"),
+        (new(@"^energy drift\b"), "parts in a billion, different on each math library"),
+        (new(@"^energyDrift\b"), "the same quantity, in a test's report"),
+        (new(@"^steps\b"), "the step count follows the step controller's last bits"),
+        (new(@"^decimated to\b"), "the sample count follows the step count"),
+        (new(@"^\[Qualified\] CONVERGENCE_ORDER_BELOW_NOMINAL"), "an order fitted to noise, and on how many points"),
+    ];
+
+    /// <summary>Text after which a number is an interval or a residual, and is not compared.</summary>
+    private static readonly string[] FreeAfter = ["+/- ", "off by "];
+
+    /// <summary>
+    /// A number of seconds or milliseconds is a wall-clock time, and is not compared: "solved in
+    /// 271 ms", "0.08 s" in an estimate row. Microseconds are flight times and are compared.
+    /// </summary>
+    private static bool IsWallClock(string line, int after) =>
+        WallClockUnit().Match(line, after) is { Success: true } unit && unit.Index == after;
+
+    /// <summary>The tutorial, run.</summary>
+    [Fact]
+    public void EveryCommandOnThePagePrintsWhatThePageQuotes()
+    {
+        var page = File.ReadAllText(Path.Combine(RepositoryRoot(), "docs", "tutorial-first-lens.md"))
+            .Replace("\r\n", "\n", StringComparison.Ordinal);
+
+        var items = Items(page);
+        var commands = items.OfType<Session>().SelectMany(s => s.Commands).ToList();
+
+        // The controls. A parser that stopped finding commands would pass over nothing.
+        Assert.True(commands.Count >= 25, $"only {commands.Count} commands were read from the tutorial");
+        Assert.True(
+            commands.Sum(c => c.Quoted.Count) >= 120,
+            "fewer than 120 quoted output lines were read from the tutorial");
+
+        foreach (var verb in new[] { "init", "new", "outline", "validate", "estimate", "solve", "run", "render", "scan", "test", "verify", "report" })
+        {
+            Assert.Contains(commands, c => c.Arguments.Length > 0 && c.Arguments[0] == verb);
+        }
+
+        var work = Path.Combine(Path.GetTempPath(), "einzel-tutorial-" + Guid.NewGuid().ToString("N"));
+        var before = Directory.GetCurrentDirectory();
+        var wrong = new List<string>();
+        var printed = new List<(Command Command, List<string> Lines)>();
+        var compared = 0;
+        var byLabel = 0;
+
+        Directory.CreateDirectory(work);
+
+        try
+        {
+            Directory.SetCurrentDirectory(work);
+
+            foreach (var item in items)
+            {
+                switch (item)
+                {
+                    case WriteFile write:
+                        File.WriteAllText(write.Path, write.Content);
+                        output.WriteLine($"wrote {write.Path} from the page");
+                        break;
+
+                    case EditFile edit:
+                        Apply(edit);
+                        output.WriteLine($"edited {edit.Path}: {edit.What}");
+                        break;
+
+                    case Session session:
+                        foreach (var command in session.Commands)
+                        {
+                            if (command.Arguments is ["cd", var directory])
+                            {
+                                Directory.SetCurrentDirectory(directory);
+                                continue;
+                            }
+
+                            var (exit, lines) = Cli(command.Arguments);
+                            var expectedExit = command.Quoted.Any(q => q.StartsWith("STALE ", StringComparison.Ordinal)) ? 1 : 0;
+
+                            printed.Add((command, lines));
+                            output.WriteLine($"$ einzel {string.Join(' ', command.Arguments)}   -> exit {exit}, {lines.Count} lines, {command.Quoted.Count} quoted");
+
+                            if (exit != expectedExit)
+                            {
+                                wrong.Add($"`einzel {string.Join(' ', command.Arguments)}` exited {exit}, and the page shows it "
+                                    + (expectedExit == 0 ? "succeeding" : "reporting a stale result")
+                                    + ":\n      " + string.Join("\n      ", lines.Take(6)));
+                                continue;
+                            }
+
+                            foreach (var quoted in command.Quoted)
+                            {
+                                var label = LabelIfMachineDependent(quoted);
+
+                                if (label is not null)
+                                {
+                                    byLabel++;
+
+                                    if (!lines.Any(l => l.StartsWith(label, StringComparison.Ordinal)))
+                                    {
+                                        wrong.Add($"`einzel {string.Join(' ', command.Arguments)}` printed no line starting '{label}', which the page quotes");
+                                    }
+
+                                    continue;
+                                }
+
+                                compared++;
+
+                                var why = Mismatch(quoted, lines);
+
+                                if (why is not null)
+                                {
+                                    wrong.Add($"`einzel {string.Join(' ', command.Arguments)}`: the page quotes\n      {quoted}\n    {why}");
+                                }
+                            }
+                        }
+
+                        break;
+                }
+            }
+
+            wrong.AddRange(TheProseFollowsFromTheNumbers(page, printed));
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(before);
+
+            try
+            {
+                Directory.Delete(work, recursive: true);
+            }
+            catch (IOException)
+            {
+                // A scratch directory left behind is not what this test is about.
+            }
+        }
+
+        output.WriteLine($"{printed.Count} commands run; {compared} quoted lines compared in full, {byLabel} by label");
+
+        Assert.True(compared >= 90, $"only {compared} quoted lines were compared in full");
+        Assert.True(
+            wrong.Count == 0,
+            $"docs/tutorial-first-lens.md and the program disagree in {wrong.Count} place(s). Re-run the "
+            + "command and correct the page, or fix what changed:\n  - " + string.Join("\n  - ", wrong));
+    }
+
+    /// <summary>The comparison itself discriminates: it accepts what it should and nothing else.</summary>
+    [Theory]
+    [InlineData("flight time   8.394351 +/- 1.49E-08 us", "flight time 8.394352 +/- 9.9E-07 us", true)]
+    [InlineData("flight time   8.394351 +/- 1.49E-08 us", "flight time 8.395351 +/- 1.49E-08 us", false)]
+    [InlineData("final x       129.115873 mm", "final x 129.115873 mm", true)]
+    [InlineData("final x       129.115873 mm", "final x 129.215873 mm", false)]
+    [InlineData("wrote ...\\lens-tutorial\\models\\einzel-lens.json from template:einzel-lens", "wrote /tmp/x/lens-tutorial/models/einzel-lens.json from template:einzel-lens", true)]
+    [InlineData("wrote ...\\lens-tutorial\\models\\einzel-lens.json from template:einzel-lens", "wrote /tmp/x/lens-tutorial/models/other.json from template:einzel-lens", false)]
+    [InlineData("    schema 0.3, sha256:c0a941c293a9", "schema 0.3, sha256:ffff", true)]
+    [InlineData("    schema 0.3, sha256:c0a941c293a9", "schema 0.4, sha256:c0a941c293a9", false)]
+    [InlineData("3 of 3 results still stand", "2 of 3 results still stand", false)]
+    [InlineData("solved in 271 ms", "solved in 1904 ms", true)]
+    [InlineData("field 0  Solved2D       1025x65          0.08 s      8.6 MiB", "field 0 Solved2D 1025x65 0.31 s 8.6 MiB", true)]
+    [InlineData("field 0  Solved2D       1025x65          0.87 s      9.1 MiB", "field 0 Solved2D 1025x65 0.08 s 8.6 MiB", false)]
+    [InlineData("flight time   6.771252 +/- 2.94E-08 us", "flight time 6.871252 +/- 2.94E-08 us", false)]
+    [InlineData("field 0  1025x65 at 0.1621 x 0.1875 mm (stretched)", "field 0 1025x65 at 0.1621 x 0.1875 mm (stretched)", true)]
+    [InlineData("field 0  1025x65 at 0.1621 x 0.1875 mm (stretched)", "field 0 2049x65 at 0.1621 x 0.1875 mm (stretched)", false)]
+    public void AQuotedLineMatchesOnlyWhatItQuotes(string quoted, string printedLine, bool matches) =>
+        Assert.Equal(matches, Mismatch(quoted, [Normalize(printedLine)]) is null);
+
+    /// <summary>
+    /// The page's own arithmetic: the positions and focal lengths its prose states follow from
+    /// what the commands printed.
+    /// </summary>
+    private List<string> TheProseFollowsFromTheNumbers(string page, List<(Command Command, List<string> Lines)> printed)
+    {
+        var wrong = new List<string>();
+
+        double Value(List<string> lines, string label) =>
+            double.Parse(
+                Regex.Match(lines.First(l => l.StartsWith(label + " ", StringComparison.Ordinal)), Regex.Escape(label) + @"\s+(-?[0-9.]+)").Groups[1].Value,
+                CultureInfo.InvariantCulture);
+
+        double Parameter(string name) =>
+            double.Parse(
+                Regex.Match(
+                    string.Join('\n', printed.First(p => p.Command.Arguments[0] == "outline").Lines),
+                    @"^" + name + @"\s+([0-9.]+)\s",
+                    RegexOptions.Multiline).Groups[1].Value,
+                CultureInfo.InvariantCulture);
+
+        // The four flights of the second model, in the order the page makes them: 500 V, 600 V,
+        // 600 V on the doubled mesh, and 500 V again at the end.
+        var focus = printed
+            .Where(p => p.Command.Arguments is ["run", "models/lens-focus.json"])
+            .Select(p => (X: Value(p.Lines, "final x"), T: Value(p.Lines, "flight time")))
+            .ToList();
+
+        if (focus.Count != 4)
+        {
+            wrong.Add($"the page runs models/lens-focus.json {focus.Count} times, and its prose is checked against four");
+            return wrong;
+        }
+
+        var midplane = Parameter("entranceLength") + Parameter("gap") + (Parameter("centreLength") / 2.0);
+
+        void Stated(string sentence)
+        {
+            if (!page.Replace('\n', ' ').Contains(sentence, StringComparison.Ordinal))
+            {
+                wrong.Add($"the commands give '{sentence}', and the page does not say so");
+            }
+        }
+
+        string F(double value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
+
+        Stated($"{F(Parameter("entranceLength"), "0")} + {F(Parameter("gap"), "0")} + {F(Parameter("centreLength"), "0")}/2 = {F(midplane, "0")} mm");
+        Stated($"crosses the axis at **{F(focus[0].X, "0.0")} mm**");
+        Stated($"the focal length is about {F(focus[0].X - midplane, "0")} mm");
+        Stated($"moved upstream to **{F(focus[1].X, "0.0")} mm**");
+        Stated($"now about {F(focus[1].X - midplane, "0")} mm from the midplane");
+        Stated($"Doubling the mesh moved the focus by {F(Math.Abs(focus[2].X - focus[1].X), "0.00")} mm and the flight time by about {F(Math.Abs(focus[2].T - focus[1].T) * 1000.0, "0")} ns");
+
+        // "two parts in ten thousand", and the tolerance the page's own test is given.
+        var relative = Math.Abs(focus[2].T - focus[1].T) / focus[1].T;
+
+        if (relative is < 1.5e-4 or > 2.5e-4)
+        {
+            wrong.Add($"doubling the mesh moved the flight time by {relative:E2} relative, and the page says two parts in ten thousand");
+        }
+
+        // Putting both parameters back gives the first answer back.
+        if (Math.Abs(focus[3].X - focus[0].X) > 1e-6 * focus[0].X)
+        {
+            wrong.Add($"the last run lands at {focus[3].X} mm and the first at {focus[0].X}: setting the parameters back did not give the model back");
+        }
+
+        // "The warning is gone": the second solve, after the edit, carries none.
+        var solves = printed.Where(p => p.Command.Arguments[0] == "solve").ToList();
+
+        if (solves.Count != 2
+            || !solves[0].Lines.Any(l => l.Contains("mesh.node-on-shared-face", StringComparison.Ordinal))
+            || solves[1].Lines.Any(l => l.StartsWith('[')))
+        {
+            wrong.Add("the page says the first solve warns of mesh.node-on-shared-face and the second, after the edit, does not");
+        }
+
+        Stated("The warning is gone.");
+
+        // "The 500 V and 600 V rows match the single runs in step 9."
+        var scan = printed.First(p => p.Command.Arguments[0] == "scan").Lines;
+
+        foreach (var (volts, flight) in new[] { (500, focus[0].T), (600, focus[1].T) })
+        {
+            var row = scan.FirstOrDefault(l => Regex.IsMatch(l, @"^" + volts + @"\s+[0-9.]+$"));
+
+            if (row is null)
+            {
+                wrong.Add($"the scan printed no row for {volts} V");
+                continue;
+            }
+
+            var scanned = double.Parse(row.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1], CultureInfo.InvariantCulture);
+
+            if (Math.Abs(scanned - flight) > 1e-6 * flight)
+            {
+                wrong.Add($"the scan's {volts} V row is {scanned} us and the single run printed {flight}: the page says they match");
+            }
+        }
+
+        output.WriteLine($"focus at {focus[0].X:F3} mm (500 V), {focus[1].X:F3} mm (600 V), {focus[2].X:F3} mm on the doubled mesh; midplane {midplane} mm");
+
+        return wrong;
+    }
+
+    private static string? LabelIfMachineDependent(string quoted)
+    {
+        var line = Normalize(quoted);
+
+        if (!MachineDependent.Any(m => m.Pattern.IsMatch(line)))
+        {
+            return null;
+        }
+
+        // The words before the first one that carries a digit, two at most: "energy drift",
+        // "ok platform", "steps", "basis: Plane".
+        var words = line.Split(' ').TakeWhile(w => !w.Any(char.IsAsciiDigit)).Take(2).ToList();
+
+        return string.Join(' ', words);
+    }
+
+    /// <summary>Why no printed line matches a quoted one, or null when one does.</summary>
+    private static string? Mismatch(string quoted, IReadOnlyList<string> printedLines)
+    {
+        var line = Normalize(quoted);
+        var pattern = new StringBuilder("^");
+        var numbers = new List<(double Value, bool Free)>();
+        var position = 0;
+
+        foreach (var token in Token().Matches(line).Cast<Match>())
+        {
+            pattern.Append(Regex.Escape(line[position..token.Index]));
+            position = token.Index + token.Length;
+
+            if (token.Value == "...")
+            {
+                pattern.Append(".*");
+            }
+            else if (token.Value.StartsWith("sha256:", StringComparison.Ordinal))
+            {
+                pattern.Append(@"sha256:[0-9a-f]+(?:\.\.\.)?");
+            }
+            else
+            {
+                var free = FreeAfter.Any(f => line[..token.Index].EndsWith(f, StringComparison.Ordinal))
+                    || IsWallClock(line, token.Index + token.Length);
+
+                numbers.Add((double.Parse(token.Value, NumberStyles.Float, CultureInfo.InvariantCulture), free));
+                pattern.Append(@"([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)");
+            }
+        }
+
+        pattern.Append(Regex.Escape(line[position..])).Append('$');
+
+        var regex = new Regex(pattern.ToString(), RegexOptions.CultureInvariant);
+        string? nearest = null;
+
+        foreach (var printed in printedLines)
+        {
+            var match = regex.Match(printed);
+
+            if (!match.Success)
+            {
+                continue;
+            }
+
+            var agree = true;
+
+            for (var i = 0; i < numbers.Count && agree; i++)
+            {
+                var actual = double.Parse(match.Groups[i + 1].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+                var (expected, free) = numbers[i];
+
+                agree = free || Math.Abs(actual - expected) <= Math.Max(1e-5 * Math.Abs(expected), 1e-12);
+            }
+
+            if (agree)
+            {
+                return null;
+            }
+
+            nearest ??= printed;
+        }
+
+        return nearest is null
+            ? "and the command printed no such line"
+            : $"and the command printed\n      {nearest}";
+    }
+
+    /// <summary>One line, as compared: forward slashes, single spaces, no indentation.</summary>
+    private static string Normalize(string line) =>
+        Spaces().Replace(line.Replace('\\', '/'), " ").Trim();
+
+    private static (int Exit, List<string> Lines) Cli(string[] arguments)
+    {
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var previousOut = Console.Out;
+        var previousError = Console.Error;
+        int exit;
+
+        try
+        {
+            Console.SetOut(stdout);
+            Console.SetError(stderr);
+            exit = Program.Main(arguments);
+        }
+        finally
+        {
+            Console.SetOut(previousOut);
+            Console.SetError(previousError);
+        }
+
+        // Both streams: the page shows a terminal, where a warning on stderr and a result on
+        // stdout arrive in one window.
+        var lines = (stdout + "\n" + stderr)
+            .Split('\n')
+            .Select(Normalize)
+            .Where(l => l.Length > 0)
+            .ToList();
+
+        return (exit, lines);
+    }
+
+    private static void Apply(EditFile edit)
+    {
+        var text = File.ReadAllText(edit.Path);
+        var find = new Regex(string.Join(@"\s+", edit.Find.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(Regex.Escape)));
+        var from = 0;
+
+        if (edit.After is not null)
+        {
+            from = text.IndexOf(edit.After, StringComparison.Ordinal);
+
+            Assert.True(from >= 0, $"{edit.Path} has no {edit.After}, which the page tells the reader to find");
+        }
+        else
+        {
+            Assert.True(
+                find.Count(text) == 1,
+                $"the text the page says to replace occurs {find.Count(text)} times in {edit.Path}, so the instruction is ambiguous");
+        }
+
+        var match = find.Match(text, from);
+
+        // The edit must happen: a test that edits a file and does not check the edit is one
+        // that can silently stop testing anything.
+        Assert.True(match.Success, $"{edit.Path} does not contain the text the page says to replace:\n{edit.Find}");
+
+        File.WriteAllText(edit.Path, text[..match.Index] + edit.Replace + text[(match.Index + match.Length)..]);
+    }
+
+    private abstract record Item;
+
+    private sealed record Command(string[] Arguments, List<string> Quoted);
+
+    private sealed record Session(List<Command> Commands) : Item;
+
+    private sealed record WriteFile(string Path, string Content) : Item;
+
+    private sealed record EditFile(string Path, string? After, string Find, string Replace, string What) : Item;
+
+    /// <summary>
+    /// The page as a sequence of things a reader does: sessions of commands, files to create,
+    /// and edits to make.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A fenced block whose first line starts with <c>$ </c> is a session. A <c>json</c> block
+    /// introduced by "Create `path`:" is a file to write. Any other <c>json</c> block is the
+    /// first of a pair - what to find, then what to put there - in the model the prose last
+    /// named; "the `centre` electrode" in the prose means the text is looked for from that
+    /// electrode on, since the same line appears in every tube.
+    /// </para>
+    /// <para>
+    /// Where the page says to make "the same `maxY` change" again in a second model, the first
+    /// pair is applied to that model too.
+    /// </para>
+    /// </remarks>
+    private static List<Item> Items(string page)
+    {
+        var items = new List<Item>();
+        var blocks = Fence().Matches(page).Cast<Match>().ToList();
+        var proseFrom = 0;
+        string? pendingFind = null;
+        EditFile? first = null;
+
+        foreach (var block in blocks)
+        {
+            var prose = page[proseFrom..block.Index];
+            var language = block.Groups[1].Value;
+            var body = block.Groups[2].Value;
+
+            proseFrom = block.Index + block.Length;
+
+            if (language.Length == 0 && body.StartsWith("$ ", StringComparison.Ordinal))
+            {
+                var commands = new List<Command>();
+
+                foreach (var line in body.Split('\n'))
+                {
+                    if (line.StartsWith("$ ", StringComparison.Ordinal))
+                    {
+                        var words = line[2..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+                        Assert.DoesNotContain(words, w => w.Contains('"', StringComparison.Ordinal) || w.Contains('\'', StringComparison.Ordinal));
+
+                        if (words[0] == "einzel")
+                        {
+                            commands.Add(new Command(words[1..], []));
+                        }
+                        else
+                        {
+                            Assert.True(words is ["cd", _], $"the tutorial runs '{line}', which is neither einzel nor cd");
+                            commands.Add(new Command(words, []));
+                        }
+                    }
+                    else if (line.Trim().Length > 0 && line.Trim() != "...")
+                    {
+                        commands[^1].Quoted.Add(line);
+                    }
+                }
+
+                items.Add(new Session(commands));
+                continue;
+            }
+
+            if (language != "json")
+            {
+                continue;
+            }
+
+            var create = Regex.Match(prose, @"Create\s+`([^`]+\.json)`:\s*$");
+
+            if (create.Success)
+            {
+                items.Add(new WriteFile(create.Groups[1].Value, body));
+                continue;
+            }
+
+            if (pendingFind is null)
+            {
+                pendingFind = body;
+
+                var named = Regex.Matches(prose, @"`(models/[a-z-]+\.json)`").LastOrDefault();
+
+                Assert.True(named is not null || items.OfType<EditFile>().Any(), "an edit is described before any model is named");
+
+                var path = named?.Groups[1].Value ?? items.OfType<EditFile>().Last().Path;
+                var after = prose.Contains("`centre` electrode", StringComparison.Ordinal) ? "\"name\": \"centre\"" : null;
+
+                // "First, the same `maxY` change ... as in step 6": the first pair, on this model.
+                if (first is not null && prose.Contains("the same `maxY` change", StringComparison.Ordinal))
+                {
+                    items.Add(first with { Path = path, What = "the same maxY change as before" });
+                    after = null;
+                }
+
+                items.Add(new EditFile(path, after, body, string.Empty, string.Empty));
+                continue;
+            }
+
+            var open = (EditFile)items[^1];
+            var complete = open with { Replace = body, What = $"replaced {Normalize(pendingFind.Split('\n')[0])} ..." };
+
+            items[^1] = complete;
+            first ??= complete;
+            pendingFind = null;
+        }
+
+        Assert.True(pendingFind is null, "the page ends with half an edit: text to find and nothing to replace it with");
+
+        return items;
+    }
+
+    private static string RepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
+            directory is not null;
+            directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "SPEC.md")))
+            {
+                return directory.FullName;
+            }
+        }
+
+        throw new FileNotFoundException("SPEC.md is not above the test binary");
+    }
+
+    /// <summary>A fenced block: its language, and its body without the closing fence.</summary>
+    [GeneratedRegex(@"^```([a-z]*)\n(.*?)\n```$", RegexOptions.Multiline | RegexOptions.Singleline)]
+    private static partial Regex Fence();
+
+    /// <summary>An ellipsis, a hash, or a number that is not part of a word.</summary>
+    [GeneratedRegex(@"\.\.\.|sha256:[0-9a-f]+(?:\.\.\.)?|(?<![A-Za-z_0-9.])[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?(?![A-Za-z_0-9])")]
+    private static partial Regex Token();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Spaces();
+
+    /// <summary>The unit of a wall-clock time, directly after its number.</summary>
+    [GeneratedRegex(@" m?s(?![A-Za-z])")]
+    private static partial Regex WallClockUnit();
+}

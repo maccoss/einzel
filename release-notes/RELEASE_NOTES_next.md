@@ -324,6 +324,18 @@ become a feature release without being renamed twice.
   programs; the tabulated excursions do not, and do not agree with the ideal field either, which
   is recorded in `docs/literature-targets.md`. This is against published numbers, not a SIMION
   run.
+- **The first-lens tutorial starts at install and is run by a test.**
+  `docs/tutorial-first-lens.md` now begins with `einzel --version` and `einzel doctor`, and a
+  test runs every command on the page and compares the output with what the page quotes, so
+  the page cannot drift from the build. Its two `einzel estimate` excerpts had: they now read
+  0.08 s and 8.6 MiB for the lens solve and 1 s for the nine-point scan, which takes 1.1 s.
+- **The reference pages are counted against the code.** The figure-of-merit table in
+  `docs/cli.md` lists all 23 figures (it had 14); `docs/model-format.md` documents a cloud's
+  `divergence`, which it and `docs/coming-from-simion.md` had said did not exist, and names the
+  `prism`, `revolve` and `polygon` shapes; `docs/cli.md` no longer says `render still` is not
+  built or names a `self-update` verb. A test now holds the template, example, schema-version,
+  verb, exit-code, assembly, shell-view and release-archive counts to the code and the release
+  workflow.
 
 ## Bug Fixes
 

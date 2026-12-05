@@ -1565,7 +1565,7 @@ is not a width, and reading it as one overstates the packet by 1.9x.
 ## What is missing
 
 The two-dimensional primitives are `rectangle`, `disc`, `polygon` and `edgeProfile`; three
-dimensions add `box`, `sphere`, `cylinder` and `prism`. Symmetry covers translational
+dimensions add `box`, `sphere`, `cylinder`, `prism` and `revolve`. Symmetry covers translational
 invariance, an axis of rotation, mirror planes and discrete periodicity, so an einzel lens,
 a funnel and a stacked-ring guide are each one file.
 

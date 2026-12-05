@@ -20,7 +20,7 @@ that has drifted is worse than none, because it is trusted.
 
 ## Where the project is
 
-**1,744 tests across thirteen assemblies, green on Windows and (bar the WPF project) Linux.** Warnings are errors; XML documentation is required on public API. Build clean. The EX-1 example corpus runs as a gate inside that suite (EX-2): 39 examples, every expectation a closed form, a published value, or an exact invariant.
+**2,802 tests across thirteen assemblies (test cases listed on 2026-12-05), run on Windows and Linux by CI; there is no Windows-only test project now.** Warnings are errors; XML documentation is required on public API. Build clean. The EX-1 example corpus runs as a gate inside that suite (EX-2): 42 examples, every expectation a closed form, a published value, or an exact invariant. `DocumentationCountTests` counts the assemblies and the examples in this paragraph; the test total is not counted by anything and is dated for that reason.
 
 | | Requirements |
 | --- | --- |
@@ -2903,7 +2903,10 @@ published numbers.
 **R0, continued: what a newcomer and an index found.** Writing the first-lens tutorial meant
 following it, and compiling `docs/warning-codes.md` meant reading every construction site. Both
 are the "write the consumer" move that found the report's defects, and both found things no
-test had: all reported, none re-checked unless marked.
+test had: all reported, none re-checked unless marked. **Re-checked on 2026-12-05 while
+running the tutorial, and still so**: the lens's first-solve warning, the missing axis-crossing
+figure, `outline --set` writing an out-of-bounds value and its `--dry-run` skipping the check,
+the three help entries, and `einzel new` onto an existing file.
 
 - **The printed interval on a solved model covers the integrator alone.** The lens run reports
   +/- 1.5e-8 us; doubling the mesh moves the flight time 1.07e-3 us, about 100,000 times that,
@@ -2919,8 +2922,9 @@ test had: all reported, none re-checked unless marked.
   skips the bounds check.
 - **Help**: `einzel test --help` runs the tests; `einzel render --help` shows the section usage
   only; the top-level help omits `render still`.
-- `einzel new` onto an existing file reports `SCHEMA_INVALID`; `estimate` said 8 s for a scan
-  that took 0.86 s; scan rows carry no interval; the report page prints an interval as
+- `einzel new` onto an existing file reports `SCHEMA_INVALID`; ~~`estimate` said 8 s for a scan
+  that took 0.86 s~~ (re-run 2026-12-05: 1 s estimated against 1.1 s, the solve rate now being
+  measured by a pilot); scan rows carry no interval; the report page prints an interval as
   "6.771252 to 6.771252 (100 %)" and counts a study as a run; no example scan study ships.
 - **Warning text that describes an older build**: `regime.overlap-band` and
   `regime.trajectory-above-validity` say the diffusive mode is not built, and
@@ -2934,16 +2938,46 @@ test had: all reported, none re-checked unless marked.
 - **Results and regime cannot be stopped from the window**, because their command objects take
   no token and call back at no point; the window's Stop is for a watch only.
 
-**R1. Somebody else can install it and get through a first hour.** In progress on
-`review/installable-and-usable`. The release workflow published `Einzel.Wpf` as the only shell
-and had no macOS asset (confirmed), so deleting WPF as item 5 plans would have shipped no
-window at all — **settled**: the workflow now carries the Avalonia shell in every archive,
-macOS included, and `Einzel.Wpf` is deleted (item 5.4); the Avalonia window now has a Stop for a
-watched run (`ShellSession.WatchAsync` takes the token), opens a model and starts one from a
-template - what it still cannot do is stop results or regime; README, `docs/README.md`,
-`docs/shell.md`, `docs/architecture.md` and `docs/model-format.md` say 19 templates, schema 0.9
-and a Windows shell against 23, 0.14 and Avalonia; and there is no first-lens tutorial, no
-page mapping SIMION's terms onto these, and no index of warning and error codes.
+**R1. Somebody else can install it and get through a first hour.** **The documents are done
+and held by tests (2026-12-05); what is left is a published release and three things in the
+window.** As recorded on 2026-11-14 the release workflow published `Einzel.Wpf` as the only
+shell and had no macOS asset, the pages said 19 templates, schema 0.9 and a Windows shell
+against 23, 0.14 and Avalonia, and there was no first-lens tutorial, no page mapping SIMION's
+terms onto these, and no index of warning and error codes. What is true now:
+
+- **The release workflow** carries the Avalonia shell in every archive, macOS included, and
+  `Einzel.Wpf` is deleted (item 5.4). The Avalonia window has a Stop for a watched run
+  (`ShellSession.WatchAsync` takes the token), opens a model and starts one from a template.
+  **Still open**: it cannot stop results or regime; no release has been published (26.1.0 is a
+  draft on GitHub), so the installer and the archives have been built by the workflow and
+  installed by nobody outside it; nothing starts the window in CI.
+- **The three pages exist**: `docs/tutorial-first-lens.md`, `docs/coming-from-simion.md` and
+  `docs/warning-codes.md`, the last already held to the source by
+  `DocumentationWarningCodeTests`.
+- **The tutorial is run by a test.** `TutorialFirstLensTests` reads the page, runs every
+  `$ einzel` line on it in order in a fresh project, makes the edits the page describes from
+  the page's own JSON blocks, and compares what the commands print with what the page quotes
+  (text exactly, numbers to 1e-5, machine-dependent lines by their label). It was needed
+  within three weeks of the page being written: both `estimate` excerpts had gone stale (0.87 s
+  and 9.1 MiB quoted against 0.08 s and 8.6 MiB, and a sentence calling the estimate
+  pessimistic that the measured pilot has made untrue). The page now starts at install
+  (`einzel --version`, `einzel doctor`) and every command on it was re-run on this checkout.
+- **Counts are counted.** `DocumentationCountTests` holds the template count, the schema
+  version, the version in the tree, the test-assembly and example counts in this file's opening
+  line, the figure-of-merit table, the exit-code table, the verb list, the assembly table, the
+  electrode shapes, the shell's view count and the release pages' asset names to the code and
+  the workflow. Writing it found, beyond the items of 2026-11-14 that had already been
+  corrected by hand: the figure-of-merit table listing 14 of 23; `docs/cli.md` saying `render
+  still` is not built; `docs/model-format.md` listing three volume shapes of five and three
+  plane shapes of four; `docs/architecture.md`'s table without `Einzel.Update`; this file's
+  opening line saying 39 examples and "bar the WPF project"; and **both
+  `docs/model-format.md` and the SIMION page saying there is no angular-divergence setting**,
+  which `source.cloud.divergence` has been since the Kingdon trap. That last one is prose with
+  no count in it, and no test here would have found it; it was found by checking the SIMION
+  page's claims against `einzel schema`.
+- **Not held by any test**: prose claims without a number or a name in them (the divergence
+  statement above is the example), the quoted cold-start timings in `docs/cli.md`, and the
+  archive sizes in `release-notes/README.md`.
 
 **R2. Magnetic fields.** Three reviewers ranked this the largest gap independently: there is no
 B field and no velocity-dependent force anywhere. A uniform or imported B plus a v x B term in

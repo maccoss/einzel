@@ -3,10 +3,11 @@
 This tutorial takes about twenty minutes. It is for someone who designs mass
 spectrometer ion optics, has used SIMION, and wants to see how the same job goes
 in Einzel. You do not need to know C#, and you do not need an AI agent. You need
-the `einzel` executable on your `PATH` and a terminal.
+a terminal.
 
 You will:
 
+0. install Einzel and check that it runs,
 1. create a project and start from the shipped einzel lens,
 2. read what the model declares, validate it, and estimate its cost,
 3. solve the field and read the convergence report,
@@ -18,11 +19,48 @@ You will:
 
 Every command below was run, in this order, on the 26.1.0 Release build. The
 output excerpts are copied from that session. Where lines are left out you will
-see `...`; long paths are shortened the same way. Your timings will differ.
+see `...`; long paths are shortened the same way. Your timings will differ, and
+so will the path separators if you are not on Windows.
+
+A test, `TutorialFirstLensTests`, reads this page, runs every `$ einzel` line on
+it in order, makes the edits it describes, and compares what the commands print
+with what is quoted here. If the page and the program disagree, that test fails.
 
 If you know SIMION, keep [Coming from SIMION](coming-from-simion.md) open in
 another tab. It maps potential arrays, Fly'm, user programs and the rest onto
 what you will meet here.
+
+## 0. Install, and check
+
+There are three ways to get the `einzel` command, and
+[Installing Einzel](install.md) describes each:
+
+- **Windows:** run the installer from a release. It includes .NET and puts
+  `einzel` on your `PATH`.
+- **Windows, Linux or macOS:** unpack the portable archive for your platform,
+  install the .NET 10 runtime, and add the unpacked directory to your `PATH`.
+- **From source:** `dotnet build --configuration Release`, then add
+  `src/Einzel.Cli/bin/Release/net10.0` to your `PATH`. Until the first release is
+  published this is the only way; see [Build and run](../README.md#build-and-run).
+
+Open a new terminal and check:
+
+```
+$ einzel --version
+26.1.0+93cc46fbfbf155aa7359516006a7ae2d018f3cbf
+$ einzel doctor
+ok   engine               26.1.0+93cc46fbfbf155aa7359516006a7ae2d018f3cbf
+ok   runtime              10.0.15
+ok   platform             Microsoft Windows 10.0.26300
+ok   schema descriptions  available
+ok   templates            astral-3d, astral-mirror, c-trap, compact-astral-3d, einzel-lens, ...
+ok   examples             accelerating-gap, bounded-accelerating-gap, cyclotron, ...
+...
+```
+
+The part after the `+` is the commit the build came from. `doctor` says what this
+copy can do. Its last two lines, left out here, are about Python extensions, which
+this tutorial does not use: a missing interpreter there does not matter here.
 
 ## 1. Create a project
 
@@ -147,21 +185,24 @@ Before anything expensive, ask what it will cost:
 
 ```
 $ einzel estimate models/einzel-lens.json
-field 0  Solved2D       1025x65          0.87 s      9.1 MiB
-total         1 s, peak 9.1 MiB
+field 0  Solved2D       1025x65          0.08 s      8.6 MiB
+total         0 s, peak 8.6 MiB
 
-basis: Plane solves: 13 s per million nodes, the documented rate: a pilot solve of 16,929 nodes took 13 ms, too little to time. ... The mesh is 0.162 x 0.188 mm against a requested 0.208 mm, because each axis rounds its interval count up to a power of two - finer than asked for on every axis, never coarser ...
+basis: Plane solves: 1.25 s per million nodes, measured on this machine by solving this geometry at 2x the cell size - 16,929 nodes in 21 ms, ... The mesh is 0.162 x 0.188 mm against a requested 0.208 mm, because each axis rounds its interval count up to a power of two - finer than asked for on every axis, never coarser, ... Cost is therefore a step function of the cell size: asking for 0.375 mm would give 0.0169 M nodes against 0.0666 M, which is 3.9x less. ...
 ```
 
-The `basis:` paragraph explains where each number came from. Two things in it
+The `basis:` paragraph explains where each number came from. Three things in it
 matter for every model you build:
 
 - The grid is **1025 by 65 nodes**, finer than the requested 0.208 mm. Each axis
   rounds its interval count up to a power of two. Cost therefore changes in steps
   as you change the cell size, and the estimate tells you where the next step is.
-- For a model this small the estimate is pessimistic: the solve really takes a
-  quarter of a second (next step). On large models the solve rate is measured on
-  your machine and the estimate is much closer.
+- The solve rate is **measured on your machine**, by solving this geometry on a
+  coarser mesh first. For a model this small the pilot takes a few milliseconds
+  and its timing is noisy, which the paragraph says; the estimate is good to a
+  factor of a few here (the solve in the next step takes about 0.3 s, mostly
+  start-up) and much closer on a large model.
+- The memory figure is what the solve holds at its peak.
 
 ## 6. Solve the field
 
@@ -477,11 +518,11 @@ Estimate it first, then run it:
 
 ```
 $ einzel estimate studies/focus-vs-voltage.json
-field 0  Solved2D       1025x65          0.87 s      9.1 MiB
-per eval      0.91 s  (one solve, 3 trajectories)
+field 0  Solved2D       1025x65          0.09 s      8.6 MiB
+per eval      0.17 s  (one solve, 3 trajectories)
 scan          9 evaluations
-in flight     9 at once, 9.1 MiB each
-total         8 s, peak 81.9 MiB
+in flight     9 at once, 8.6 MiB each
+total         1 s, peak 77.3 MiB
 ...
 $ einzel scan studies/focus-vs-voltage.json
 centrePotential / V      flightTime / us
@@ -504,8 +545,8 @@ wrote results\focus-vs-voltage.scan.json
 wrote results\focus-vs-voltage.scan.manifest.json
 ```
 
-The points ran in parallel, and the scan finished in under a second against the
-estimated 8 s. The 500 V and 600 V rows match the single runs in step 9.
+The points ran in parallel, and the scan took 1.1 s against the estimated 1 s.
+The 500 V and 600 V rows match the single runs in step 9.
 
 How to read the rest:
 
@@ -575,6 +616,7 @@ STALE results\lens-focus.manifest.json
 2 of 3 results still stand
 ```
 
+`verify` exits with code 1 when anything is stale, so a script can branch on it.
 `lens-focus` is stale because its last stored run was the 48-cells-per-radius one,
 and the file has changed since. The check is on the text of the model, so a file
 rewritten by `--set` counts as changed even when every value ends where it started.

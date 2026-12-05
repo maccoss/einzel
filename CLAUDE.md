@@ -126,6 +126,8 @@ einzel ext test|register | schema | templates | examples
 einzel agents-md | doctor | self-update
 ```
 
+That block is section 15's list. What is built is what `einzel --help` prints, which a test holds to the dispatcher: it adds `outline`, `probe`, `scan`, `boundary`, `optimise`, `compare`, `project`, `report`, `render surface` and `agents`, and there is no `self-update` verb (the installed window checks at launch through `Einzel.Update`; the CLI never touches the network).
+
 CLI contract: `--json` on every verb, results on stdout and diagnostics on stderr, documented distinct exit codes per failure class, `--dry-run` on every mutating command, deterministic output ordering, and cold start to first output under 500 ms with no network call in that path (CLI-1..6, PERF-8).
 
 ## Architecture (spec §6)
@@ -143,7 +145,7 @@ Einzel.Extensions  manifest, schema validation, in-process + sandboxed runners
 Einzel.Render      projection, vector emit, frame sequences, VTU export
 Einzel.Project     project layout, manifests, drift detection, AGENTS.md generation
 Einzel.Commands    command objects: validate/apply/diff/undo/journal/attribution
-Einzel.Compute     scalar / SIMD / ILGPU kernel dispatch
+Einzel.Compute     scalar / SIMD / ILGPU kernel dispatch (planned in section 6; not built)
 Einzel.Io          model format, field import, mesh interchange, export
 Einzel.Cli         the primary surface
 Einzel.Mcp         live-session server
