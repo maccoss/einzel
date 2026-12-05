@@ -117,7 +117,9 @@ Checks with no tolerance at all, which are the strongest kind available.
 - **The maximum principle**: a harmonic function attains its extremes on the
   boundary, so no potential anywhere may exceed the applied value. This is the
   cheapest possible detector of a diverged solve, and it caught the interior-
-  electrode coarsening failure.
+  electrode coarsening failure. Asked of the nodes at the end of every
+  source-free solve at run time too (`field.outside-applied-range`), so a run
+  says so and not only a test.
 - **Reflection symmetry**: a pair built by reflecting one solve must be symmetric
   about its plane, and its two half-periods equal. Unequal halves mean the
   integration went wrong, not the instrument.

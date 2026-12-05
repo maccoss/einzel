@@ -775,6 +775,17 @@ element; the terminal prints them on stderr like every other verb. A qualified
 warning does not change the exit code: the solve succeeded, and the caveat is on
 the field.
 
+**And it compares the potential with what was applied.** It printed each channel's peak
+potential and compared it with nothing, so a solve that reached 486 V in a box whose
+electrodes hold 100 read as converged. Every source-free solve now ends with one pass
+over its nodes against the range of everything applied to it, per channel, and a node
+outside is `field.outside-applied-range` in the same list - a validity violation, naming
+the channel, the range, the worst node and where it is. `withinAppliedRange` says it
+beside `converged`, which still reports the residual alone, and **`solve` exits 4 on
+either**: this verb's exit code is how a script asks whether a solve can be trusted.
+`run` and the rest carry the violation and exit as they would have. See
+`docs/numerics.md`, "Interior electrodes".
+
 **It solved the planar mirror pair without its boards.** An edge profile keeps its
 volts in its profile and its scalar potential is zero; the channel decomposition was
 taught that for driven geometry, and the static arm beside it still read the scalar,

@@ -237,6 +237,7 @@ public static class PoissonSolver2D
             return (potential, new SolveReport(true, 0, 0.0, 0.0, 0.0)
             {
                 CoarsestNodes = grid.NodeCount,
+                Warnings = WithinAppliedRange(mask, potential, source),
             });
         }
 
@@ -267,7 +268,31 @@ public static class PoissonSolver2D
                 Levels = work.Levels,
                 Sweeps = work.Sweeps,
                 CoarsestNodes = work.CoarsestNodes,
+                Warnings = WithinAppliedRange(mask, potential, source),
             });
+    }
+
+    /// <summary>
+    /// Asks the maximum principle of a finished solve, where it applies.
+    /// </summary>
+    /// <returns>One validity violation, or nothing.</returns>
+    /// <remarks>
+    /// Here rather than in the callers, because here is the one place every solve passes
+    /// through with its mask still in hand, and because the callers are where this project has
+    /// dropped evidence before. Only without a source: a charge density lifts a potential
+    /// above everything applied to it, and that is the physics rather than a failure.
+    /// </remarks>
+    private static IReadOnlyList<Core.Results.ValidityWarning> WithinAppliedRange(
+        DirichletMask mask, ScalarField2D potential, ScalarField2D? source)
+    {
+        if (source is not null)
+        {
+            return [];
+        }
+
+        MaximumPrinciple.DisturbForTest.Value?.Invoke(potential.Values);
+
+        return MaximumPrinciple.Warnings(MaximumPrinciple.Check(mask, potential));
     }
 
     private static void VCycle(

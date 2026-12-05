@@ -461,6 +461,19 @@ because such a mask really does lose a quarter of an electrode per level.
 anywhere may exceed the applied value, which is an exact check rather than a
 tolerance and the cheapest possible detector of divergence.
 
+**The same check now runs at the end of every source-free solve, not only in tests.**
+`MaximumPrinciple.Check` makes one pass over the nodes against the range of everything
+the mask applied - fixed nodes, cut-arm potentials, and the zero a Dirichlet face no
+node holds falls back to - and a node outside it is `field.outside-applied-range`, a
+validity violation on the `SolveReport`. It is exact for the discretization and not
+only for the continuum: every stencil here writes a free node as a positively weighted
+mean of what its arms reach. The tolerance, 1e-9 of the applied scale, allows for an
+iterate stopped short of converged and nothing else; every shipped solve (59, over 44
+solved elements) stays inside at 1e-13. It is about nodes - the cubic
+interpolants overshoot near a conductor by construction - and a solve with a source is
+exempt, because a charge density lifts a potential above its boundaries and that is
+the physics.
+
 Three approaches were tried and rejected, recorded so they are not re-tried:
 
 - **Agglomerating the mask** (a coarse node is fixed if anything in its 3×3 block
@@ -1158,6 +1171,8 @@ Raising `ResolvedBy` lets the cycle descend further. On the 0.25 mm slabs:
 **Deeper coarsening is thirty times faster, converges cleanly, and is wrong.** It
 reports converged at a healthy factor; only the maximum principle catches it, which is
 the argument for keeping that check as a tolerance-free test rather than a diagnostic.
+(It is both now: the solvers ask it of every source-free solve at run time, with a
+part-per-billion allowance for an unconverged iterate - see "Interior electrodes".)
 
 **The mechanism is sharper than "a coarse grid is cruder", and one plausible explanation
 was checked and rejected.** The coarse levels solve for the *error*, so a coarse mask

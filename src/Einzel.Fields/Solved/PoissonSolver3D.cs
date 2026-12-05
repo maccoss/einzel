@@ -108,6 +108,7 @@ public static class PoissonSolver3D
             return (potential, new SolveReport(true, 0, 0.0, 0.0, 0.0)
             {
                 CoarsestNodes = grid.NodeCount,
+                Warnings = WithinAppliedRange(mask, potential, source),
             });
         }
 
@@ -172,7 +173,29 @@ public static class PoissonSolver3D
                 Sweeps = work.Sweeps + (hierarchy?.Sweeps ?? 0L),
                 CoarsestNodes = hierarchy is null ? work.CoarsestNodes : hierarchy.Coarsest.NodeCount,
                 Galerkin = hierarchy is not null,
+                Warnings = WithinAppliedRange(mask, potential, source),
             });
+    }
+
+    /// <summary>
+    /// Asks the maximum principle of a finished solve, where it applies.
+    /// </summary>
+    /// <returns>One validity violation, or nothing.</returns>
+    /// <remarks>
+    /// Only without a source, as in two dimensions: the particle-in-cell solve has a charge
+    /// density in it, and a potential above everything on its boundary is what that means.
+    /// </remarks>
+    private static IReadOnlyList<Core.Results.ValidityWarning> WithinAppliedRange(
+        DirichletMask3D mask, ScalarField3D potential, ScalarField3D? source)
+    {
+        if (source is not null)
+        {
+            return [];
+        }
+
+        MaximumPrinciple.DisturbForTest.Value?.Invoke(potential.Values);
+
+        return MaximumPrinciple.Warnings(MaximumPrinciple.Check(mask, potential));
     }
 
     /// <summary>

@@ -29,6 +29,15 @@ become a feature release without being renamed twice.
   mirrors, `planar-mirror-pair` and `astral-mirror`, the end cap is a plate with no thickness
   lying in the grounded edge and is in the solve only because two expressions agree exactly; the
   shipped arithmetic lands on the side with a cap.
+- **A solve whose potential leaves the range of what was applied says so**
+  (`field.outside-applied-range`). A potential with no charge in it cannot be higher or lower
+  anywhere than the highest and lowest potentials applied to it, and both field solvers now
+  check that at every mesh node when a solve ends. A solve that diverged or converged on the
+  wrong problem - 486 V in a box whose electrodes hold 100, in the case this project once
+  measured - used to be reported as converged; it now carries a validity violation that cannot
+  be suppressed, on `einzel solve`, `run`, `preview`, `export`, every figure and every study.
+  `einzel solve` exits 4 on it and its `--json` gains `withinAppliedRange`. No shipped template
+  or example trips it. Space-charge solves, which have charge in them, are exempt.
 - **`einzel solve` reports warnings**, in `--json` and on stderr. It reported residuals and node
   counts and nothing else.
 - **`einzel render still`** draws a model's shaded 3D view to a PNG, headlessly - the same

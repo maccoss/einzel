@@ -2842,10 +2842,24 @@ published numbers.
   launch speed, so a packet launched at rest has none. No test flies a packet in a driven or
   staged field. It also accepts a step at the minimum size with the error norm above one and
   says nothing (reported), where the single-ion path reports `StepSizeUnderflow`.
-- **No run-time maximum-principle check** (confirmed). `einzel solve` prints the peak potential
-  and nothing compares it with what was applied, so the "486 V of 100, reported as converged"
-  class is caught by tests and the coarsening guard and never by a run. One pass over the
-  array, a warning on a source-free solve whose peak exceeds the applied range.
+- **No run-time maximum-principle check** (confirmed; **done 2026-12-05**). `einzel solve`
+  printed the peak potential and nothing compared it with what was applied, so the "486 V of
+  100, reported as converged" class was caught by tests and the coarsening guard and never by a
+  run. Both solvers now end every source-free solve with one pass over the nodes against the
+  range of everything applied to that solve - fixed nodes, cut-arm potentials, and the zero an
+  unpinned Dirichlet face falls back to - per channel for a driven or staged geometry, and a
+  node more than 1e-9 of the applied scale outside it (or not finite) is
+  `field.outside-applied-range`, a ValidityViolation on `SolveReport.Warnings`; `einzel solve`
+  exits 4 on it. A solve with a source is exempt. Evidence: `MaximumPrincipleTests` (23, including a real solve stopped after
+  one cycle that reports it unprompted, both exemptions with their controls, and each builder
+  route with one channel disturbed at a time), `MaximumPrincipleSurfaceTests` (`solve`, `run`,
+  `preview`, `export`, `render section`, `sweep`, each against the same command undisturbed),
+  and `MaximumPrincipleCorpusTests` (every shipped template and example, channel by channel,
+  silent; the same survey of one disturbed solve as its control). Mutation-checked: see
+  `docs/changelog.md`. **Not done:** `SensitivityFields` and `PlanarMirror.Build` call the
+  solver themselves and still discard or do not surface its report, and `BasisFieldSet` keeps
+  its reports without anything reading their warnings; the mean-field and particle-in-cell
+  solves have a source and are rightly outside it.
 - **An expression or derived parameter can be NaN or infinite and validate** (reported).
   Literals are checked for finiteness; the expression branch and `ParameterSurface`'s derived
   branch are not, and the validator's `<= 0` guards pass NaN. The 3-D cell-size fix closed one

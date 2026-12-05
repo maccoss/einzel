@@ -1597,9 +1597,15 @@ public static class Program
 
         var outcome = SolveCommand.Execute(options.Positional[0]);
 
+        // A potential outside the range of what was applied is a failed solve whatever its
+        // residual reached, and this verb's exit code is how a script asks whether the solve
+        // can be trusted. A run that meets the same finding carries it and exits as it would
+        // have (taint, never block); the verb whose whole job is the solve does not.
+        var solved = outcome.Converged && outcome.WithinAppliedRange;
+
         if (options.Has("json"))
         {
-            return Emit(outcome, outcome.Converged ? ExitCode.Success : ExitCode.ConvergenceFailure);
+            return Emit(outcome, solved ? ExitCode.Success : ExitCode.ConvergenceFailure);
         }
 
         var invariant = CultureInfo.InvariantCulture;
@@ -1676,7 +1682,7 @@ public static class Program
 
         Warn(outcome.Warnings);
 
-        return (int)(outcome.Converged ? ExitCode.Success : ExitCode.ConvergenceFailure);
+        return (int)(solved ? ExitCode.Success : ExitCode.ConvergenceFailure);
     }
 
 
