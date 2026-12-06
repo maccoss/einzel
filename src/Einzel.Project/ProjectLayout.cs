@@ -148,8 +148,10 @@ public static class EngineBuild
     /// independent (a mixed per-member key rather than seed plus index); and the space-charge
     /// packet integrator gained the single-ion path's time guards - a step per twentieth of the
     /// drive period, a step per resolution length from the speed and acceleration the packet has
-    /// now, the smallest step enforced - so a packet's numbers moved. A manifest written before
-    /// either must read as drifted rather than current.
+    /// now, the smallest step enforced - so a packet's numbers moved; and the mesh began taking a
+    /// conductor face as on a plane of nodes within a billionth of a cell, so the stencil arms
+    /// in that plane end at the face's edge rather than by a rounding and every mask with such a
+    /// face moved. A manifest written before any of these must read as drifted rather than current.
     /// </remarks>
     public const int SolverBehaviourVersion = 4;
 

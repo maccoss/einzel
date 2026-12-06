@@ -3858,6 +3858,49 @@ the UI and render threads.
      Nothing warns. `PaulTrapEndcapHoleStudy.ABoreFaceOnANodeRowIsAStepNothingWarnsOf`
      asserts the step is there, so it fails the day this is fixed. A worked case to fix
      against, and a reason to rank the fix above the warning.
+     **Done as far as a tolerance can go, 2026-12-06 (GitHub issue 59).** Measured: 16 of 44
+     shipped solved elements have arms in the plane of a free conductor face on an interior
+     node plane (`FaceOnNodePlaneSurveyTests`, with a planted control). **The rounding is
+     fixed**: the raster and the cut links take one slack, `SharedFaceNodes.ToleranceFraction`
+     of a cell (`GeometryBuilder.FaceSlack`), for every primitive with a planar face in 2-D and
+     3-D, so a face within it of a node plane is one mask whichever way its arithmetic rounds,
+     and the mask of a geometry with no such face is bit-identical (asserted over every
+     shipped element). The side taken is the limit from the conductor's side, chosen by
+     measurement: on a 100 V plate, the node beside the corner is 89.1414 V on the row and
+     89.1522 / 89.1425 / 89.1415 V at 1e-2 / 1e-3 / 1e-4 cells inside, 78.4745 V at 1e-6 to
+     1e-3 cells outside, against 86.14 and 86.54 V from a mesh sixteen times finer (which
+     straddles a step of its own, 0.40 V) - within 3.1 V on the conductor's side, at least
+     7.6 V off on the other. **The step is not removable by a tolerance**: a face
+     clear of the row on its open side is a corner between grid lines, which axis-aligned cut
+     links cannot see, so the field still steps (10.7 V of 100 there; 0.215 V of 400 on the Paul
+     trap's bore). The band where the mesh cannot tell that side from the row - within the cut
+     links' 1e-3-cell floor - now carries the qualified, non-suppressible
+     `mesh.face-beside-node-plane` (`tims-front-end`, `tims-tandem` as shipped; found at every
+     uncut arm near a conductor, so a strip thinner than a cell beside a line of nodes is
+     found too, where no link is floored); the solver-behaviour version is 4; the Paul trap
+     bore test asserts the on-row value is the limit from the metal and the step beside it is
+     warned of. The same slack settles the two-conductor and grounded-face coins by a rule
+     (last-declared conductor holds a node, first-declared an arm; the conductor holds a
+     grounded-face node), so `mesh.node-on-shared-face` now warns of that rule and its step
+     rather than of a coin. What moved (ten masks; every other shipped element's is
+     bit-identical): `rectilinear-trap-extraction` transmission 1020 to 1017 of 2000 and
+     `pnnl-ion-funnel` at 15 Vpp 0.58275 to 0.58312, both re-measured on both builds, its
+     published threshold curve unchanged to every printed digit; `astral-3d` 1.7e-8 in flight
+     time; the Paul trap and linear ion traps nothing reported (`docs/numerics.md`). The Astral
+     and Paul-trap figures were measured earlier in this work and not repeated after its last
+     edits, which changed test and warning text only. **The requested test (a) is met on the
+     conductor's side only**: a face 1e-6 of a cell clear of the plane on the open side is a
+     step, found in every configuration a reviewer tried (plate faces on rows and columns,
+     a cylindrical cross-section's radial face, cylinder caps and sides, a tilted box), and
+     beyond the warning's 1e-3-cell band a sweep that moves a face across a plane of nodes
+     crosses it unwarned - every face position on the open side, out to the next plane, has
+     it, so a wider band would mark nearly every geometry with a corner. A review then made
+     the shared-face detector ask with the mask's slack (it had counted no arm where the
+     mask cut two faces straddling a row by ulps). **Left open**: removing the step needs a
+     discretization that cuts arms passing near a corner without crossing it, which was not
+     attempted; the FLD-1 sensitivity solve discards its solve report, so no mesh warning
+     reaches a sensitivity field; and the diffusive density grid's absorber raster still uses
+     the exact comparison.
 
 
 12. **Distribution, and the trigger is a person rather than a date.** Fourteen of the

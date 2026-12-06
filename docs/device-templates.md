@@ -2014,21 +2014,22 @@ to the bit (`AHoleCannotReachTheEdgeOfItsEndcap`).
 What that leaves is stated rather than engineered away. The radial spacing is `ringOuterRadius`
 over a power of two, 0.125 mm as shipped, so the obvious hole radii - 0.5, 1.0, 1.5, 2.0 mm - put
 the bore face exactly on a row of nodes: one conductor's face on a node plane, the open
-coincidence of `numerics.md` and SPEC.md item 11. **Measured, it is a step in the field and not
-a rounding** (`ABoreFaceOnANodeRowIsAStepNothingWarnsOf`): as a declared exit hole crosses
-0.5 mm, the axial potential at 0.8 z0 goes from 75.7551 to 75.9705 V - **0.215 V of the ring's
-400 for a nanometre of hole**, what 12 micrometres of bore is worth just above the row, and
-twelve thousand times what the slope accounts for. At the 1.0 mm row it is 1.48 V. On the row
-itself the field holds the value from below. **No warning is raised**:
-`mesh.node-on-shared-face` is about two conductors, or one and the grounded boundary, and every
-one of these geometries carries only the warning the ideal template already had (the ring's
-outer face in the grounded domain edge). So: keep a hole's radius off multiples of the radial
-spacing, and read a scan over hole size knowing it steps at each one. The **0.175** the
+coincidence of `numerics.md` and SPEC.md item 11. **Measured, it is a step in the field as
+well as a rounding** (`ABoreFaceOnANodeRowIsTheLimitFromTheMetalAndTheStepBesideItIsWarnedOf`).
+The rounding is fixed: a hole on a row is one mesh whichever way its arithmetic lands, and its
+field is the limit from the metal's side - at 0.5 mm the axial potential at 0.8 z0 is
+75.7551 V, and a bore a millionth narrower moves it by the slope times that. The step is not:
+a bore a millionth *wider* leaves the row in the open and the potential goes to 75.9705 V -
+**0.215 V of the ring's 400 for a nanometer of hole**, what 12 micrometers of bore is worth
+just above the row. At the 1.0 mm row it was measured at 1.48 V. **That side now carries
+`mesh.face-beside-node-plane`**; a hole on the row, or narrower, carries only the warning the
+ideal template already had (the ring's outer face in the grounded domain edge). So: a hole on
+a multiple of the radial spacing is solved consistently, and a scan over hole size still steps
+as it leaves each one. The **0.175** the
 measurements use is a 0.595 mm hole, 4.76 spacings at the shipped mesh and 9.52 at twice it -
 0.24 and 0.48 of a spacing clear, read from the solved meshes - and there the field is
 continuous: a part in a million of hole moves the potential by exactly the slope times the
-change. The test asserts the step is there, so the day the engine closes the gap it fails and
-this paragraph is revisited.
+change.
 
 **Every way out of the solve is itemised.** The detector plane sits behind the exit endcap, as it
 always did. An ion ejected through the exit hole **arrives**; one that meets the exit endcap off

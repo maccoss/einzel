@@ -5215,3 +5215,98 @@ Two findings from Stage 1 that bear on the spec:
   **A review found the new outcome reached one of the packet's two consumers.** The sequenced path refused an unfinished packet; `FiguresOfMerit.FlyCloud`, which is `einzel run`, `einzel test` and every study figure, counted each underflowed member as a loss named "step size underflow" and computed the transmission, the peak and the emittance from whoever was left, exit 0 - the run's completion being read off the single-ion nominal flight. Evidence about a computation's own quality, dropped at a seam again. A cloud the integrator gave up on now carries `ensemble.integration-incomplete`, a validity violation, on its numbers and into a study's ledger, and clears the run's `completed`; the independent-ion loop beside it had the same silence and gets the same. Driven through the CLI on a millimeter-deep mirror at a tolerance of 1e-14. **What is not shown**: no configuration was found in which the packet underflows and the nominal flight finishes, so clearing `completed` on the cloud alone has no test that fails without it. Two more of the reviewers' gaps closed with tests: the exemption for a step cut to the ceiling closer than the smallest (a ceiling half the smallest step away across a jump ends at the ceiling, one exactly the smallest step away underflows - as on the single-ion path both ways), and the per-step cap's acceleration term, which nothing pinned because a default first step grows to a length only once the packet is already moving; a caller-named first step as long as the flight, in a uniform field that declares a resolution, takes 97 steps over 96.5 lengths with the term and 1 without. **Not re-measured**: the linear-ion-trap space-charge figures - the cooled-slice shifts, the 400-macroparticle scan, the thirteen-run volume study - which are hours to days each and were read against their own realization spread. No shipped template or example declares `direct` or `pic`, so the release gate does not move. Mutation-checked: removing the drive cap fails the two drive tests, removing the per-step resolution cap fails both at-rest tests, zeroing its acceleration term fails the uniform one, eight lengths a step instead of one fails both, restoring acceptance at the smallest step fails the underflow test, removing the ceiling exemption fails its half-step case and widening it to every step on the ceiling fails its whole-step case; the switch test fails with the switch cut removed, which is PR #76's line rather than this change's. Dropping the flight's warnings in `RunCommand`, or not collecting underflowed packet members in `FlyCloud`, fails the CLI test.
 
   **A second review found four more, all real.** *The travel cap is a prediction, and it had nothing to predict from* in a field ramping up from zero: a member at rest there has neither speed nor acceleration at the step's start, so the cap is infinite, and a field linear in time gives a cubic position that Dormand-Prince integrates exactly - a 0 to 1000 V/m ramp over 10 us with the first step named as the whole flight crossed 32 resolution lengths in **one** step. The step is now measured after it is taken and refused when it carried a member more than two lengths, shrunk to one: 34 steps, landing on `q E0 T^2 / 6m` to 1e-9. Two lengths rather than one so that a cap-limited step whose acceleration grew over the step is not refused for a few percent. *The caps could ask for less than the smallest step and be obeyed*: the controller's own shrink is floored at the smallest step and the caps were not, so a 1 MHz drive with a smallest step of 1e-7 s was stepped at 5e-8 s with an ordinary outcome where the single-ion path underflows; it now underflows before the step, decided from the field's limit and not the error norm (a step cut to a switch or the ceiling is still exempt). *The warning missed two numbers*: the confined fraction beside the transmission carried nothing, and `FiguresOfMerit.Measure` handed the warning only to a callback that `einzel results` does not pass, so its envelopes were clean; both carry it now, `Measure` putting every warning its measurement earned on the envelope. *And the solver-behavior version (`SolverBehaviourVersion`) goes to 4*, since a packet's numbers moved and `einzel verify` treats an unchanged version as "the numbers stand". Mutation-checked: removing the after-step travel check fails the ramp test, removing the floor fails the drive test, and the two CLI tests fail with `Confined` uncarried and with `Measure` returning the bare envelope.
+
+- **A face on a plane of mesh nodes is one mesh, not one of two by the last bit - and what a
+  tolerance cannot fix is now said.** GitHub issue 59 counted it: 16 of 44 shipped solved
+  elements have a free conductor face on an interior node plane, and on an einzel lens with a
+  SIMION reference the two outcomes moved the focal length 0.04 to 0.18 percent. Two
+  comparisons decided it independently - the raster's `Ceiling` of a quotient and the entry
+  test's exact slab comparison on an arm's constant coordinate - and they could disagree. Both
+  now take one slack, a billionth of a cell (`GeometryBuilder.FaceSlack`), in every primitive
+  with a planar face, 2-D and 3-D; the raster's node range is settled by the same comparison
+  on the same node coordinates the entry test sees, the quotient only proposing it.
+
+  **Which side, by measurement, not by taste.** A 100 V plate's node beside its corner reads
+  89.1522 / 89.1425 / 89.1415 V with the face 1e-2 / 1e-3 / 1e-4 cells inside the row and
+  89.1414 on it; 78.4745 V at 1e-6, 1e-4 and 1e-3 cells outside; 86.14 and 86.54 V on a mesh
+  sixteen times finer, which straddles its own, sixteen-times-smaller step there. The on-row
+  mesh is the continuous extension of the conductor's side, which is also the nearer to both
+  fine values (within 3.1 V, against at least 7.6). **The other side is a step, and no
+  tolerance removes it**: with the row a hair outside, the arm from beyond the corner crosses
+  no metal and the mesh sees the corner up to a cell out - the ordinary error of a corner
+  between grid lines, which axis-aligned cut links cannot see. Within the cut links'
+  thousandth-of-a-cell floor that side is indistinguishable from the row in the document and
+  a step away in the field, so it now carries `mesh.face-beside-node-plane` (qualified, not
+  suppressible); `tims-front-end` and `tims-tandem` carry it as shipped. The Paul trap bore
+  test that was written to fail on this day now asserts both halves: on the row the limit from
+  the metal (3.81e-6 V for a millionth of bore against 3.82e-6 from the slope), a millionth
+  wider 0.2154 V away and warned of.
+
+  **The slack reached further than the issue.** It settles the two-conductor and
+  grounded-face coins too: a node on a face two conductors share now goes to the one declared
+  last whichever way the face rounds, an arm in its plane to the one declared first, and a
+  node on a grounded face to the conductor. Four `SharedFaceNodeTests` and four
+  `GroundedFaceNodeTests` asserted the coin and were rewritten to assert the rule and the step
+  a millionth of a cell away; `mesh.node-on-shared-face` now says "a rule rather than the
+  geometry" where it said "a coin toss". **The first version of this change left those eight
+  failing** - the survey and the new tests were green and nobody had run the class next door.
+
+  **What moved.** Ten masks changed and every other shipped element's mask is bit-identical,
+  asserted for all of them. `rectilinear-trap-extraction`: 1020 to 1017 of 2000 ions arrive
+  (measured on both builds), the mesh mirror-symmetric again. `pnnl-ion-funnel` at 15 Vpp:
+  0.58275 to 0.58312, and its published threshold curve re-measured at all five amplitudes is
+  unchanged to every printed digit (0.165 / 0.583 / 0.911 / 0.973 / 0.990). `astral-3d`: 1.7e-8 in flight
+  time. `paul-trap` and the linear ion traps: nothing reported moved. The corpus gate passes.
+  Mutation-checked three ways: the slack set to zero fails 16 of 47 tests in the four classes,
+  the rectangle's slab comparison alone made exact fails 3, the raster's node range alone
+  taken from the quotient fails 5.
+
+
+  **A review of it found the detector asking a different question from the mask.** The cut
+  links took the slack and `NodesOnSharedFaces` still asked the exact one, so two stripes whose
+  shared face straddles a row by an ulp each way had both in-plane arms cut by the mask -
+  against the stripe declared first, a rule - and no arm counted by the detector, no node either,
+  and no warning: 18 arms in a volume and 2 in a plane, reported as 0. The detector and its
+  shadow test now ask with the mask's own slack; reverting that fails exactly the two new
+  straddling tests. Three more gaps the same review measured: a cylinder's side had a slack
+  line no test reached (now a case in the rounding test; restoring the exact radius fails it,
+  and the case needs a looser fraction tolerance because an arm tangent to the side moves as
+  the square root of the radius's rounding - 7e-8 of a cell for a trillionth - which is a
+  continuous root, not a coin); a polygon edge collinear with a row to within the slack must
+  be passed over, or its near-parallel crossing lands anywhere along the arm - built here at
+  0.2 of a cell against a corner at 0.3, and pinned; and the warning told the reader to move
+  a face "a few hundredths of a cell", which on the open side silences it and keeps the 10.7 V
+  step. It now says onto the plane or past it, and that nothing warns further out.
+  **Two claims were wrong as written**: the fine-mesh reference was called continuous across
+  the row when its face sits on its own row and the two values read straddle a 0.40 V step of
+  its own, and an arm in a shared face's plane was said to go to the conductor declared first
+  however the face rounds - true when the two entries tie exactly, and still the nearer of them
+  when two corners written as different expressions agree only to a rounding. Left out of this
+  change, and said: the FLD-1 sensitivity solve discards its solve report, so no mesh warning
+  reaches a sensitivity field; and the diffusive absorber raster on the density grid still
+  classifies nodes with the exact comparison.
+
+  **A second review found three ways the slack moved an entry it was not written for, and the
+  solver-behaviour version left at 3.** All three were run as the reviewer described before
+  changing anything, and each new test was run with its fix reverted and fails
+  (`FaceSlackEntryTests`, six). A prism's or revolved outline's interval between crossings was
+  decided at its midpoint, so a segment grazing a side - starting 1.5e-12 m off it, outside a
+  1e-12 m slack, and crossing it at 0.6 of its length - was "in" the side from where it began,
+  entry zero, and a free node's real cut was discarded; an interval whose midpoint is outside
+  but within the slack now counts only if both its ends are within the slack too, and the
+  crossing is found at 0.6 with or without the slack. A polygon edge's widened span accepted
+  where the edge's *line* crosses the arm, which for an edge at a small angle is up to a cell
+  from the vertex the widening was for: a vertex 1e-13 m off the arm at 0.3 mm gave an entry
+  at 0.2 mm, before the corner, and a vertex half a thousandth of a cell off and 1.2 cells
+  along gave a cut at 0.7 on an arm that never reaches the conductor. A crossing in the
+  widening is now reported at the vertex's own place along the segment, in the plane polygon
+  and the prism alike: 0.3 exactly, and no entry. And `mesh.face-beside-node-plane` searched
+  only beside a link floored at the minimum fraction, which a strip a third of a cell wide a
+  millionth of a cell beside a column does not have - no node near it, nothing floored, and the
+  column arm passing it unmet, cut 0.3 and 0.4 from its two ends once the strip is on the column.
+  The search now asks every uncut arm near each conductor, culled by its box and the signed
+  distance of the arm's start, and reports the clearance where the arm passes rather than at
+  the node it ends on; a strip and a box thinner than a cell are each found with two arms and a
+  clearance of 1e-6 of a cell. The survey of every shipped element is unchanged by all three,
+  masks and warnings alike. `EngineBuild.SolverBehaviourVersion` goes from 3 to 4, so `einzel
+  verify` reports results made with the old masks as stale.

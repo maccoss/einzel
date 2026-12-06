@@ -234,6 +234,16 @@ one, the other (the one written last), or neither, left free between two arms of
 vanishing length and solving to a mixture of both. An arm is cut against whichever
 entry rounded nearer and carries that conductor's potential.
 
+**Since the face slack (issue 59, "A face on a plane of nodes" below) it is a rule rather than
+a coin**: within a billionth of a cell of the face a node is in both conductors and goes to the
+one written last, and an arm in the face's plane enters both at one point and is cut against
+the one written first when the two entries are equal - the same answer whichever way the face
+rounds (`SharedFaceNodeTests`). Where the entries are set by corners written as two different
+expressions they agree only to a rounding, and the arm is cut against the nearer whatever the
+declaration order: that rounding is left. The detector asks with the mask's own slack, so it
+counts the arms the mask cuts. That is still not the geometry deciding, and a face moved off the
+node by more than the slack is solved the other way, so the warning stands unchanged.
+
 **No refinement ladder can see it.** Interval counts are powers of two over a fixed
 domain, so a face on node k at one rung is on node 2k at the next, and every rung
 tosses the same coin. It was found on `astral-3d` by electrostatic similarity instead
@@ -324,8 +334,12 @@ electrode's potential or zero according to the last bit, and that is common by d
 ring stack whose rings run out to the outer wall, every tube flush with it, every plate that
 holds an edge.
 
-**Measured first, on a 100 V plate flush with a grounded edge** (`GroundedFaceNodeTests`),
-its face nudged a trillionth of a cell either way:
+**Since the face slack** the conductor holds such a node within a billionth of a cell of its
+face whichever way the arithmetic rounds; a face short of the edge by more than that leaves it
+to the ground, so the table below is now the difference between a trillionth past and a
+millionth short, and the warning stands for the step (`GroundedFaceNodeTests`). As first
+measured, on a 100 V plate flush with a grounded edge, its face nudged a trillionth of a cell
+either way:
 
 | | face a trillionth short | face a trillionth past |
 | --- | --- | --- |
@@ -418,14 +432,120 @@ a cap meant to *be* the edge is an edge profile.
   Moving ring 23 by 6.4e-6 of a cell turned two cuts at 0.46 and 0.077 of a cell into two uncut
   arms, moved the nearest free node by 2.5 percent of its channel, and moved the ion's flight
   time **4.5e-4**. Cut cells make the answer continuous in where one conductor's surface sits
-  **only while its faces are off the node planes**. Not checked; recorded as open.
+  **only while its faces are off the node planes**. Recorded as open then; the rounding is
+  since fixed and what remains is stated - see "A face on a plane of nodes" below.
   **A second instance, measured as a step**: a bore on the axis of the Paul trap's endcap, swept
   across a radial node row. The axial potential near the endcap moves 0.215 V of 400 applied for
   a nanometre of bore at the 0.5 mm row and 1.48 V at the 1.0 mm row, and on the row it equals
   the limit from below. That is what the mechanism above predicts - arms along the row, from
   free nodes at the bore's two mouths, cut at the endcap's faces on one side of the row and
-  grazing through the bore on the other - though it was not traced arm by arm. No warning. `PaulTrapEndcapHoleStudy.ABoreFaceOnANodeRowIsAStepNothingWarnsOf` asserts the step,
-  so it fails when this is fixed.
+  grazing through the bore on the other - though it was not traced arm by arm. No warning
+  then; the test that asserted the step now asserts what the next section says.
+
+### A face on a plane of nodes: the rounding is fixed, and the step beside it is stated
+
+GitHub issue 59 counted it: **16 of 44 shipped solved elements** have a free conductor face on
+an interior plane of nodes, and on an einzel lens with a SIMION reference the two outcomes
+moved the focal length 0.04 to 0.18 percent. Two things were tangled together there, and only
+one of them is a rounding.
+
+**The rounding, which is fixed.** Whether a row's nodes are in the conductor was the rounding
+of a quotient in the raster; whether an arm along that row meets the conductor was an exact
+comparison of two coordinates in the entry test's slab. Each was decided by the last bit of an
+expression against `origin + index * spacing`, and the two could disagree. Both now take one
+slack, `SharedFaceNodes.ToleranceFraction` (1e-9) of the finest spacing
+(`GeometryBuilder.FaceSlack`): a node within it of a face is on the face, and an arm within it
+of a face's plane is in the face and ends where the face ends. It reaches every primitive with
+a planar face - rectangle, polygon, box, cylinder and prism caps, prism sides, a revolved
+outline's flat faces - through `FirstEntry(..., slack)` and `Contains(..., slack)`, and the
+raster's node range is settled by the same comparison on the same node coordinates the entry
+test is handed, the quotient only proposing it. The slack widens comparisons and moves no
+surface: a cut is still computed from the face where it is declared.
+
+**Which of the two outcomes it takes, by measurement.** A 100 V plate in a grounded box, lower
+face on row 8 of a 1 mm mesh, read at the node beside its corner on that row
+(`FaceOnNodePlaneTests`):
+
+| face, cells from the row | node beside the corner, V |
+| --- | --- |
+| -0.26 (row inside the plate) | 89.4491 |
+| -1e-2 / -1e-3 / -1e-4 / -1e-6 | 89.1522 / 89.1425 / 89.1415 / 89.1414 |
+| **on the row, and a rounding either side** | **89.1414** |
+| +1e-6 / +1e-4 / +1e-3 (row outside) | 78.4745, all three |
+| +1e-2 / +0.26 | 78.3405 / 75.0889 |
+| the same point on a mesh sixteen times finer, -1e-2 / +1e-2 | 86.5356 / 86.1398 |
+
+Both sides are smooth and they do not meet: **10.67 V of 100 between them**. The fine mesh
+is not a continuous reference here - the face is on one of its rows too, and a hundredth of a
+coarse cell is 0.16 of a fine one, so its two values straddle its own step of 0.40 V, about a
+twenty-seventh of the coarse one, as a first-order error on a sixteenth of the cell should be.
+Both of them, 86.14 and 86.54 V, are within 3.1 V of the side with the row inside the
+conductor and at least 7.6 V from the other. So the on-row mesh is the
+limit from the conductor's side - the arm ends at the corner, where the corner is - and is
+the continuous extension of those solutions to what the slope accounts for (1.08e-6 V for a
+millionth of a cell, measured 1e-6 at the six decimals printed). In a volume the same: a box's face on a plane gives
+87.6335 V beside its edge, 87.6335 a millionth of a cell inside, and 75.0244 a millionth of
+a cell clear.
+
+**The step, which is not a rounding and which no tolerance removes.** With the row a hair
+outside the face, its nodes under the face are free and held at the conductor's potential by
+a cut arm of the minimum length, but the arm from the node beyond the corner crosses no
+metal, so it runs a whole cell to one of them: the mesh sees the corner up to a cell further
+out than it is. That is the ordinary first-order error of a corner lying between grid lines
+- it is 6.3 V at a quarter of a cell clear - and it is what the conductor's side
+avoids only because there a grid line passes through the corner. Cut links on axis-aligned
+arms represent a conductor by where the arms cross it, and an arm that passes a corner
+without crossing it knows nothing of it. **So the field is continuous in a face's position
+from the conductor's side up to and including the plane of nodes, and steps as the face
+leaves it on the open side.** A scheme that removed the step would have to cut arms that
+pass near a conductor without meeting it, at a potential it does not know; that is a
+different discretization and was not attempted.
+
+**Not covered.** The slack is the field mesh's. The diffusive mode's absorber and seed raster
+on the density grid (`DiffusionRun`) still classifies a density-grid node with the exact
+`Contains`, so a conductor face on a density-grid row is absorbing or not by the last bit
+there; and the FLD-1 sensitivity solve (`SensitivityFields.SolveAt`) discards its solve report,
+so no mesh warning reaches a sensitivity field, which is the consumer most likely to move a
+face across a plane of nodes. Both are left for their own change.
+
+**What says so now.** `mesh.face-beside-node-plane` (`FaceBesideNodePlane`, qualified, not
+suppressible) is raised when a face lies within the cut links' minimum fraction - a
+thousandth of a cell - of a plane of nodes on its open side without being on it: there the
+cut links floor the arm, so every clearance in the band is solved as the same mesh, and it is
+the one across the step from the face on the plane. It names the arm count, one conductor
+and where. It is found by asking every uncut arm near each conductor whether the conductor
+widened by that band would meet it part way, not only at nodes with a floored link: a strip
+thinner than a cell lying a millionth of a cell beside a line of nodes floors nothing and holds
+no node, and moving it onto the line still cuts the arm along it from both ends. Beyond the band nothing warns: that is a corner between grid lines, which every
+geometry has and a refinement ladder measures. **A sweep or a sensitivity field that moves a
+face across a plane of nodes still crosses the step**, at evaluations that each look clean.
+
+**The survey, and what moved** (`FaceOnNodePlaneSurveyTests`, which counts arms on the
+finished mask through signed distance and first entry, so it switches on no shape). Sixteen
+elements have such arms, the issue's sixteen. In thirteen the exact comparison had already
+landed on the conductor's side and the mask is bit-identical. **The slack changed ten masks,
+of three kinds**, told apart by solving each both ways and by running the shipped model on a
+build from before the change and on this one:
+
+| element | what changed in the mask | what moved |
+| --- | --- | --- |
+| `rectilinear-trap`, `rectilinear-trap-extraction` | two arms in the plane of the +x side plate's inner face, uncut where the -x plate's mirror images were cut | the mesh is its own mirror image again (4 asymmetric nodes to 0); the nominal ion ends 1.9e-16 mm off the axis where it ended 9.7e-7 mm off; transmission 0.5100 to 0.5085, central width 134.43 to 134.61 ns, flight time 2.9e-8, turn-around 4.220470 to 4.220463 ns |
+| `pnnl-ion-funnel` | ring-83's face was a rounding clear of its column: 99 nodes free on a floored arm are fixed, and one arm now ends at the ring's inner edge | transmission at 15 Vpp 0.58275 to 0.58312 (both builds); at 10 / 15 / 20 / 25 / 30 Vpp 0.165 / 0.583 / 0.911 / 0.973 / 0.990, the published curve to every printed digit |
+| `astral-3d`, `compact-astral-3d` | 454 nodes and 1,406 links on the foil mesh's upper z face, where the grounded boards end on the last plane of nodes | flight time 784.9047021 to 784.9046889 us, 1.7e-8: the flip Amendment 56 recorded as harmless, now the same in both |
+| `paul-trap` | 12 places at the outer wall, the ring's face against the grounded edge | nothing: 0 of 77 reported values differ |
+| `linear-ion-trap`, `linear-ion-trap-3d`, both examples | which half of one rod holds a seam node; both halves hold the same thing | nothing: 0 of 108 and 0 of 110 reported values differ |
+
+Every element with no arm in a face's plane has the mask it always had, to the bit, with each
+electrode labeled by position so a swapped winner would show - asserted for all of them, not
+a sample. **Two shipped templates carry the new warning**, `tims-front-end` (one arm, a funnel
+plate 3.5e-4 of a cell from a column) and `tims-tandem` (two, a ring a thousandth of a cell
+from one): ring stacks on a pitch that is not a multiple of the cell. Pinned, not moved,
+because clearing them moves geometry and their numbers with it.
+
+**The Paul trap's bore, the worked case.** A 0.5 mm exit hole is four radial spacings. On the
+row the axial potential at 0.8 z0 is 75.75515 V; a bore a millionth narrower moves it
+3.81e-6 V against 3.82e-6 from the slope; a rounding either way moves it nothing; a bore a
+millionth wider moves it **0.2154 V** and carries the warning.
 
 ## Interior electrodes
 

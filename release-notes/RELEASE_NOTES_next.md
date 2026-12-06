@@ -492,6 +492,23 @@ become a feature release without being renamed twice.
   first step - and a mean and a spread were being reported over 7.74e-245 of them.
 - **Ponderomotive caches are invalidated from their defining RF state**, not spatial probes,
   and quiver amplitudes are positive for either charge sign.
+- **A conductor face lying on a plane of mesh nodes is solved one way, not one of two by the
+  last bit of its arithmetic.** The stencil arms lying in that plane ended at the conductor's
+  side face or ran past it to a node a cell away according to a rounding (GitHub issue 59;
+  16 of 44 shipped solved elements have such a face). The mesh now takes the face as on the
+  plane within a billionth of a cell, in cross-sections and volumes, and the arms end at the
+  face's edge. Ten shipped masks change; the numbers that move beyond the eighth digit are
+  `rectilinear-trap` and `rectilinear-trap-extraction` (transmission 0.5100 to 0.5085; the
+  mesh is its own mirror image again) and `pnnl-ion-funnel` (in the fourth decimal; its
+  published threshold curve is unchanged), and `astral-3d`'s flight time moves 1.7e-8.
+  **The field still steps as a face leaves a plane of nodes on the side away from the
+  conductor**; a face within a thousandth of a cell of a plane on that side now carries the
+  warning `mesh.face-beside-node-plane`, which `tims-front-end` and `tims-tandem` do as
+  shipped. Moving such a face further out silences the warning and keeps the step; the warning
+  says to move it onto the plane or past it. The same tolerance settles a face two conductors share, or a
+  conductor meets the grounded boundary on, by a fixed rule rather than a rounding;
+  `mesh.node-on-shared-face` still warns there, and now says so. Masks and so numbers moved,
+  which is one of the reasons the solver-behaviour version advances to 4 (below).
 - **A space-charge packet is held to the time guards a single ion is.** With
   `"spaceCharge": "direct"` or `"pic"` the packet's shared step is now capped at a twentieth of
   the drive's shortest period, is capped at one mesh cell of travel at the packet's present
@@ -618,8 +635,10 @@ become a feature release without being renamed twice.
   of a step on a composite field's member discontinuities, reworked on main at version 2 (the
   render-surface work); 4 covers every seeded result in a gas, which moved when each ion's
   collision stream was made independent, and every space-charge packet result, which moved
-  when the packet integrator gained the single-ion path's time guards, so `einzel verify`
-  reports packet manifests written before this release as drifted. The package version is
+  when the packet integrator gained the single-ion path's time guards, and every solve with a
+  conductor face on a plane of mesh nodes, whose mask moved when the mesh began taking such a
+  face as on the plane within a billionth of a cell, so `einzel verify` reports manifests
+  written before this release as drifted. The package version is
   unchanged.
 
 ## Known limits
