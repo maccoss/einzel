@@ -946,7 +946,7 @@ with a dash that is near no flag - a number, a file called `-notes.json` - is an
 prints the verb's lines from `einzel --help` and every flag the verb reads - whether each takes a
 value, may be left bare, or may repeat - on stdout, exit 0; under `--json` the same as a document
 (`{"verbs": [{"verb", "usage", "flags": [{"flag", "value": none|required|optional, "repeatable"}]}]}`).
-`einzel render --help`, `ext --help` and `agents --help` answer for every sub-verb, and `render`
+`einzel render --help`, `ext --help` and `agents --help` answer for every sub-verb (and for `ext` and `agents` run bare, whose flags they list too), and `render`
 alone prints the same on stderr where it printed the section's usage only. It used to be "left to the
 verb", and most verbs never looked: `einzel test --help` ran the tests, `einzel init --help` made a
 project in the current folder, and because a line asking for help was not checked either,
@@ -955,9 +955,16 @@ without being listed; `UnknownFlagTests` also holds every flag written on a verb
 top-level help, and `WrittenCommandLinesTests` every command line in the source and these pages, to
 the same registry, so one cannot be documented without being accepted. What the help does not carry
 is a sentence per flag - the registry says which flags a verb reads, not what they mean; this page
-does. `einzel help run` and `einzel --help run` are the same help as `einzel run --help`, and
-`einzel --help` and `einzel --version` take nothing after them but `--json`: `einzel --version
---zzz` printed the version and dropped the word, and is now refused at it.
+does. `einzel help run` and `einzel --help run` are the same help as `einzel run --help`, and `-h`
+after a verb is `--help` as it is in front of one (`einzel init -h` made a project called `-h`).
+**A help request is checked for what it is made of and nothing else**: `--help` given a value or
+twice is refused, and so is a sub-verb the verb does not have (`ext bogus --help`, `help ext bogus`);
+every other word after the command is not read, so `einzel run m.json --vtuu --help` is run's help
+rather than a refusal of `--vtuu`. Bare `einzel --help` and `einzel --version` take nothing after them
+but `--json` - `einzel --version --zzz` printed the version and dropped the word, and is now refused at
+it - and under `--json` write a document: `{"version": ...}`, and every command's help in the form
+above. `--json` written in front of the verb (`einzel --json run m.json`) is refused at `/args/0`,
+as JSON, saying it goes after the command.
 
 **A flag's value is read by one of four readers, and refused one way.** A number (`TryNumberFlag`)
 is finite and in the invariant culture. A whole number (`TryWholeFlag`) is **digits alone** - no

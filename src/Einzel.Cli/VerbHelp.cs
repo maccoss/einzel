@@ -26,8 +26,9 @@ public sealed record VerbHelpEntry(string Verb, IReadOnlyList<string> Usage, IRe
 /// <b>Generated from <see cref="VerbFlags.ByVerb"/>, so the flags a verb is said to read are the
 /// flags it is allowed to be given.</b> A flag added to the registry is in the help the same
 /// day, and one that is not there cannot be listed: the list is the registry's own. The hand-
-/// written lines above it come from the top-level help, and <c>VerbHelpTests</c> holds every
-/// flag written on them to the same registry.
+/// written lines above it come from the top-level help, and
+/// <c>UnknownFlagTests.TheTopLevelHelpNamesOnlyFlagsItsVerbsRead</c> holds every flag written on
+/// them to the same registry.
 /// </para>
 /// <para>
 /// What it does not carry is a sentence per flag: the registry says which flags a verb reads
@@ -58,7 +59,9 @@ public sealed record VerbHelp(IReadOnlyList<VerbHelpEntry> Verbs)
         var found = VerbFlags.For(args);
 
         // A verb with sub-verbs, named with none or with one it does not have: every sub-verb,
-        // so `render --help` shows all four kinds where it showed the section's usage alone.
+        // so `render --help` shows all four kinds where it showed the section's usage alone - and
+        // the verb's own entry where it runs bare (`ext --project p` lists), whose flags are
+        // accepted and so are listed.
         if (VerbFlags.Family(verb) is not null && (VerbFlags.SubVerb(args) is null || found is null))
         {
             var prefix = verb + " ";
@@ -66,13 +69,24 @@ public sealed record VerbHelp(IReadOnlyList<VerbHelpEntry> Verbs)
             return new VerbHelp(
                 [
                     .. VerbFlags.ByVerb
-                        .Where(e => e.Key.StartsWith(prefix, StringComparison.Ordinal))
+                        .Where(e => e.Key == verb || e.Key.StartsWith(prefix, StringComparison.Ordinal))
                         .OrderBy(e => e.Key, StringComparer.Ordinal)
                         .Select(e => Entry(e.Key, e.Value, usage)),
                 ]);
         }
 
         return found is var (key, flags) ? new VerbHelp([Entry(key, flags, usage)]) : null;
+    }
+
+    /// <summary>Every command's help, in the registry's order: what <c>einzel --help --json</c> writes.</summary>
+    /// <param name="usage">The top-level help text, whose lines for each verb are quoted.</param>
+    /// <returns>One entry per verb and sub-verb the registry has.</returns>
+    public static VerbHelp All(string usage)
+    {
+        ArgumentNullException.ThrowIfNull(usage);
+
+        return new VerbHelp(
+            [.. VerbFlags.ByVerb.OrderBy(e => e.Key, StringComparer.Ordinal).Select(e => Entry(e.Key, e.Value, usage))]);
     }
 
     /// <summary>The help as text, for a terminal.</summary>

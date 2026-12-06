@@ -5004,5 +5004,21 @@ Two findings from Stage 1 that bear on the spec:
   now take nothing after them but `--json` - and help a command, whose help it then is, the
   same bytes as `einzel run --help` - and refuse anything else at the word (exit 1, JSON under
   `--json`). Six cases and the `--json` control; mutated twice (the trailing words ignored:
-  nine fail; `--json` refused too: six fail). Left: the per-verb help says which flags a verb
-  reads and whether each takes a value, not what each means. `docs/cli.md`.
+  nine fail; `--json` refused too: six fail).
+
+  **A review of the branch found the same defect by the short door, and four smaller ones.**
+  `-h` was help only in front of a verb: after one it was an argument, so `einzel init -h` made a
+  project in a folder called `-h` and `test -h` tested it. It is help wherever it stands as an
+  argument now (a flag's value of `-h` is still that value). A help request is held to itself:
+  `--help=no` and `--help --help` are refused as any switch would be, and `ext bogus --help` or
+  `help ext bogus` is refused as an unknown action where it answered with every action's help;
+  the rest of a line asking for help is still not read, so `run m.json --vtuu --help` is run's
+  help, as decided. `einzel --version --json zzz` was refused at `/args/1`, which is `--json`;
+  the path is now the word's own place. `einzel --version --json` and `einzel --help --json`
+  write JSON (the version; every command's help from the registry) where they wrote text, and
+  `einzel --json run ...`, `--json` in front of the verb, is refused as JSON at `/args/0` saying
+  where it goes, where it was an "unknown command" with nothing on stdout. And `ext --help` left
+  out bare `ext`'s own `--project`, which `ext --project p` accepts; the family help lists the
+  bare entry now. Fourteen test cases failed before the fix and pass after; nine mutations, each caught by
+  the test written for it. Left: the per-verb help says which flags a verb reads and whether
+  each takes a value, not what each means. `docs/cli.md`.

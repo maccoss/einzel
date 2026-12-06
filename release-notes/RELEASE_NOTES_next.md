@@ -335,6 +335,9 @@ become a feature release without being renamed twice.
   model after it used to be blamed. `einzel render` alone and `einzel render --help` show all
   four kinds, and the top-level help lists `render still`. `einzel help run` is `run`'s help,
   and `einzel --version --zzz` is refused where it printed the version and dropped the word.
+  `-h` after a command is its help (`einzel init -h` made a project called `-h`), `einzel
+  --version --json` and `einzel --help --json` write JSON, and `--json` written in front of the
+  command is refused as JSON saying where it goes.
 
 - **Two unnamed electrodes in a driven or sequenced solve were solved at the same potential.**
   Every unnamed electrode was called `electrode`, and a driven or sequenced geometry is solved

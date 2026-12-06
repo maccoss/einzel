@@ -264,6 +264,9 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
         var read = Regex.Matches(ProgramSource(), """options\.Values\("([a-z-]+)"\)""").Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
         var listed = VerbFlags.ByVerb.Values.SelectMany(f => f.Repeatable).ToHashSet(StringComparer.Ordinal);
 
+        // --help is read through Values for the opposite reason: to refuse it given twice. It is
+        // in no verb's table, since it never reaches a verb.
+        Assert.True(read.Remove("help"), "--help is no longer read through Values, so it can be given twice unrefused");
         Assert.NotEmpty(read);
         Assert.True(listed.SetEquals(read), $"repeatable {string.Join(",", listed)} but read through Values: {string.Join(",", read)}");
 
@@ -379,7 +382,7 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
 
     /// <summary>
     /// Every flag written on a verb's lines of <c>einzel --help</c> is one that verb reads, and
-    /// every sub-verb the registry has is listed there.
+    /// every sub-verb of every family the registry has is listed there.
     /// </summary>
     [Fact]
     public void TheTopLevelHelpNamesOnlyFlagsItsVerbsRead()
@@ -420,10 +423,25 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
 
         Assert.True(checkedFlags >= 10, $"only {checkedFlags} flags were found on the help's verb lines");
 
-        foreach (var kind in VerbFlags.SubVerbsOf("render"))
+        // Each family's sub-verbs, on a line of the family's own: `render still` has a line, and
+        // ext's actions share one (`ext list | test | register`).
+        var families = 0;
+
+        foreach (var verb in VerbFlags.ByVerb.Keys.Where(k => k.Contains(' ', StringComparison.Ordinal)).Select(k => k.Split(' ')[0]).Distinct(StringComparer.Ordinal))
         {
-            Assert.Contains($"\n  render {kind} ", help.Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
+            var own = lines.Where(l => l.StartsWith($"  {verb} ", StringComparison.Ordinal)).Select(l => l.Split("  ", StringSplitOptions.RemoveEmptyEntries)[0]).ToList();
+
+            foreach (var sub in VerbFlags.SubVerbsOf(verb))
+            {
+                Assert.True(
+                    own.Any(l => Regex.IsMatch(l, $@"(^{verb} |\| ){Regex.Escape(sub)}( |$)")),
+                    $"einzel --help does not list '{verb} {sub}'");
+            }
+
+            families++;
         }
+
+        Assert.Equal(3, families);
     }
 
     /// <summary>
@@ -444,7 +462,20 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
             {
                 Assert.Contains($"flags {verb} {sub} reads:", stdout, StringComparison.Ordinal);
             }
+
+            // A family that runs bare - `ext --project p` lists - has its own flags listed too:
+            // accepted, so documented.
+            if (VerbFlags.ByVerb.TryGetValue(verb, out var own))
+            {
+                using var document = JsonDocument.Parse(Cli(verb, "--help", "--json").Stdout);
+                var entry = document.RootElement.GetProperty("verbs").EnumerateArray().Single(v => v.GetProperty("verb").GetString() == verb);
+
+                Assert.Equal(own.Read.Select(f => "--" + f), entry.GetProperty("flags").EnumerateArray().Select(f => f.GetProperty("flag").GetString()));
+                Assert.Contains($"flags {verb} reads:", stdout, StringComparison.Ordinal);
+            }
         }
+
+        Assert.True(VerbFlags.ByVerb.ContainsKey("ext") && VerbFlags.ByVerb.ContainsKey("agents"), "the bare family entries this asks about are gone");
 
         var (bare, bareOut, bareErr) = Cli("render");
 
@@ -692,5 +723,146 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
 
         Assert.Equal(0, code);
         Assert.Equal(Cli("render", "still", "--help").Stdout, stdout);
+    }
+
+    /// <summary>
+    /// <c>-h</c> after a verb is that verb's help, as it is in front of one: it was read as an
+    /// argument, so <c>einzel init -h</c> made a project in a folder called <c>-h</c> and
+    /// <c>einzel test -h</c> took it as the project to test.
+    /// </summary>
+    [Fact]
+    public void ShortHelpAfterAVerbIsThatVerbsHelp()
+    {
+        var walked = 0;
+
+        foreach (var key in VerbFlags.ByVerb.Keys)
+        {
+            var words = key.Split(' ');
+            var (code, stdout, stderr) = Cli([.. words, "-h"]);
+
+            Assert.True(code == 0, $"einzel {key} -h exited {code}: {stderr}");
+            Assert.Equal(Cli([.. words, "--help"]).Stdout, stdout);
+            Assert.Null(Program.CommandLineProblem([.. words, "-h"]));
+            walked++;
+        }
+
+        Assert.True(walked >= 35, $"only {walked} verbs were asked for -h");
+
+        var root = Path.Combine(Path.GetTempPath(), "einzel-help", Guid.NewGuid().ToString("N"));
+        var previous = Environment.CurrentDirectory;
+
+        try
+        {
+            Directory.CreateDirectory(root);
+            Environment.CurrentDirectory = root;
+
+            Assert.Equal(0, Cli("init", "-h").ExitCode);
+            Assert.False(Directory.Exists(Path.Combine(root, "-h")), "einzel init -h made a project called -h");
+            Assert.Empty(Directory.GetFileSystemEntries(root));
+        }
+        finally
+        {
+            Environment.CurrentDirectory = previous;
+            Directory.Delete(root, recursive: true);
+        }
+
+        // The control: -h as a flag's value is that value, not a request for help.
+        Assert.Equal("/args/--zzz", Program.CommandLineProblem(["report", "--out", "-h", "--zzz"])?.Path);
+    }
+
+    /// <summary>
+    /// A request for help is held to what it is itself: <c>--help</c> given a value or given
+    /// twice, and a sub-verb the verb does not have, are refused as they are on any flag; the
+    /// rest of the line is not read.
+    /// </summary>
+    [Theory]
+    [InlineData("/args/--help", "run", "m.json", "--help=no")]
+    [InlineData("/args/--help", "run", "m.json", "--help=--vtuu")]
+    [InlineData("/args/--help", "run", "m.json", "--help", "--help")]
+    [InlineData("/args/0", "ext", "bogus", "--help")]
+    [InlineData("/args/0", "agents", "bogus", "--help")]
+    [InlineData("/args/1", "help", "ext", "bogus")]
+    public void AHelpRequestIsHeldToItself(string path, params string[] args)
+    {
+        var (code, stdout, stderr) = Cli([.. args, "--json"]);
+
+        Assert.True(code == (int)ExitCode.ValidationFailure, $"einzel {string.Join(' ', args)} exited {code}: {stdout}");
+        Assert.DoesNotContain("flags ", stdout, StringComparison.Ordinal);
+
+        using var document = JsonDocument.Parse(stdout);
+        Assert.Equal(path, document.RootElement.GetProperty("errors")[0].GetProperty("path").GetString());
+        Assert.NotEmpty(stderr);
+
+        // The controls: --help=true is --help, as --json=true is --json, and a sub-verb the verb
+        // has is answered.
+        Assert.Equal(0, Cli("run", "m.json", "--help=true").ExitCode);
+        Assert.Equal(0, Cli("ext", "list", "--help").ExitCode);
+        Assert.Equal(0, Cli("help", "ext", "list").ExitCode);
+    }
+
+    /// <summary>
+    /// A word <c>einzel --version</c> or <c>einzel help</c> refuses is located at its own place
+    /// on the line, wherever <c>--json</c> stands.
+    /// </summary>
+    [Theory]
+    [InlineData("/args/2", "--version", "--json", "zzz")]
+    [InlineData("/args/2", "help", "--json", "rnu")]
+    [InlineData("/args/1", "help", "rnu", "--json")]
+    [InlineData("/args/--zzz", "--help", "--json", "--zzz")]
+    public void ATopLevelRefusalIsLocatedAtItsWord(string path, params string[] args)
+    {
+        var (code, stdout, _) = Cli(args);
+
+        Assert.Equal((int)ExitCode.ValidationFailure, code);
+
+        using var document = JsonDocument.Parse(stdout);
+        Assert.Equal(path, document.RootElement.GetProperty("errors")[0].GetProperty("path").GetString());
+    }
+
+    /// <summary>
+    /// <c>einzel --version --json</c> and <c>einzel --help --json</c> write JSON (CLI-1): the
+    /// version, and every verb's help from the registry.
+    /// </summary>
+    [Fact]
+    public void TheTopLevelHelpAndVersionWriteJsonUnderJson()
+    {
+        var (code, stdout, _) = Cli("--version", "--json");
+
+        Assert.Equal(0, code);
+        using (var version = JsonDocument.Parse(stdout))
+        {
+            Assert.Equal(Cli("--version").Stdout.Trim(), version.RootElement.GetProperty("version").GetString());
+        }
+
+        (code, stdout, _) = Cli("--help", "--json");
+
+        Assert.Equal(0, code);
+        using var help = JsonDocument.Parse(stdout);
+        var verbs = help.RootElement.GetProperty("verbs").EnumerateArray().Select(v => v.GetProperty("verb").GetString()).ToList();
+
+        Assert.Equal(VerbFlags.ByVerb.Keys.Order(StringComparer.Ordinal), verbs);
+    }
+
+    /// <summary>
+    /// A flag that every verb reads, written in front of the verb, is refused naming where it
+    /// goes - and under <c>--json</c> as JSON, which it asked for - where it was called an
+    /// unknown command with nothing on stdout.
+    /// </summary>
+    [Theory]
+    [InlineData("--json", "--help")]
+    [InlineData("--json", "run", "m.json")]
+    [InlineData("--json=true")]
+    public void AGlobalFlagBeforeTheVerbIsRefusedAsJson(params string[] args)
+    {
+        var (code, stdout, stderr) = Cli(args);
+
+        Assert.Equal((int)ExitCode.ValidationFailure, code);
+        Assert.DoesNotContain("unknown command", stderr, StringComparison.Ordinal);
+
+        using var document = JsonDocument.Parse(stdout);
+        var error = document.RootElement.GetProperty("errors")[0];
+
+        Assert.Equal("/args/0", error.GetProperty("path").GetString());
+        Assert.Contains("after the command", error.GetProperty("suggestion").GetString(), StringComparison.Ordinal);
     }
 }
