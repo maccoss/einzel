@@ -190,7 +190,12 @@ against 5000; sixty seeds average 4970 +/- 52).
 **A model with no cloud** flies its ensemble figures as a sweep of launch energies, and in
 a gas each member of the sweep now draws its own stream; they all drew member zero's, so a
 resolving power there was the energy spread's alone. A sweep in a gas is no longer collapsed
-to one ion when the spread is zero or the source is at rest.
+to one ion when the spread is zero or the source is at rest. **The one exception is the
+scan behind the focusing coefficients and the plateau excursion**, which takes a derivative
+or a difference across energy: every offset there shares member zero's stream (common random
+numbers), so what differs between offsets is the energy alone. With a stream per offset the
+plateau of a 1e-4 energy spread through a thin Langevin gas read 0.32, the collisional spread,
+against 1.0e-4 shared and 1.0e-4 in vacuum.
 
 **Not affected**: the diffusive mode, which draws nothing; cloud sampling (`IonCloud.Draw`)
 and the density-to-trajectory conversion, which each draw a whole ensemble from one stream

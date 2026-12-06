@@ -340,7 +340,10 @@ become a feature release without being renamed twice.
   ensemble figures over distinct ions**: the energy-sweep members all drew one stream, so a
   resolving power there saw none of the collisional spread (1293.6 on `gas-flow-carry`, where
   one ion's transit spread implies about 2.4), and a sweep with no energy spread was collapsed
-  to a single ion.
+  to a single ion. The focusing coefficients and the plateau excursion are the exception: they
+  are differences across energy, so every offset of their scan shares one collision stream and
+  measures the optics' energy dependence rather than collision noise. A transmission or
+  `confined` sweep in a gas solves its field once rather than once per ion.
 - **The `gas-flow-carry` example's tolerance is 27%, not 10%.** It is one ion, and one ion's
   transit there has a 9% standard deviation; it reads 6039 us against 5000 on its new stream.
 - **Two unnamed electrodes in a driven or sequenced solve were solved at the same potential.**

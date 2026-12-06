@@ -2837,12 +2837,21 @@ published numbers.
   with a sum. Measured: the wrapped difference of consecutive members' draws spreads 1e-14
   on `Random(seed + index)` against 0.286-0.294 mixed (independent uniforms 0.2887), and
   member correlations 0.74 against 0.021. A no-cloud energy sweep in a gas also gave every
-  member one stream, now one each. The solver-behaviour version is 4. Re-measured values,
+  member one stream, now one each - except the scan behind the focusing coefficients and the
+  plateau excursion, which takes a derivative or difference across energy and so shares member
+  zero's stream at every offset on purpose (common random numbers;
+  `TheEnergyScanSharesOneCollisionStreamAcrossOffsets`). The solver-behaviour version is 4. Re-measured values,
   and the two tests that had passed by luck, are in the changelog entry. **Not
   re-measured** (hours each): the linear-ion-trap and Stellar scan figures, the slot
   exit-optics table, the capacity and Kohn-theorem runs, the low-pressure retuning, the
   einzel-lens gallery's gas series, the PNNL funnel cutoff, and `einzel compare` at 82.8 Td.
   **Open, found on the way: `einzel preview` flies a gas model in vacuum and says nothing.**
+- **The focusing coefficients' envelope understates the higher orders** (a review of the gas
+  stream fix, pre-existing and not about the gas). `FocusingMeasured` carries
+  `ResidualOfFit / spread` as the 68% half-width of every coefficient, c1, c2 and c3 alike,
+  while a least-squares fit's uncertainty grows with the order (the cubic term divides by the
+  spread cubed). Propagate the fit's covariance per coefficient. In a gas the scan uses common
+  random numbers, so what the residual sees is the energy dependence, not collision noise.
 - **`PacketIntegrator` has none of the single-ion path's time guards** (confirmed): no
   RF-period step cap, no landing on sequencer switches, and a resolution cap computed once from
   launch speed, so a packet launched at rest has none. No test flies a packet in a driven or
