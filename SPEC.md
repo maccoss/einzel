@@ -2908,15 +2908,23 @@ published numbers.
   and with a 3 mm radius 20 arrived and 2 missed, which is the gallery table's 20. The sequenced
   trajectory leg, the trajectory side of `einzel compare`, a radius written as an expression and
   the cylindrical window's off-axis refusal each have a test of their own, and each fails when its
-  one line is reverted. **Not
-  done:** the viewport's fate label is wired and untested; the viewport and stills do not draw the disc; the einzel-lens
+  one line is reverted. **A review found the trajectory side of `einzel compare` still silent**
+  (radius honored, escapees still counted unwarned with none declared); it now counts through the
+  same tally and carries the warning. In the same pass: a sequenced leg's warning names its phase,
+  a tilted cross-section's shadow is unbounded in x, and the cylindrical shadow, the mirrored
+  half, preview, both no-cloud sweep loops, a sequenced diffusive leg and the viewport's fate
+  label each gained a test that fails when its line is reverted (changelog). A single ion that
+  misses keeps the split a struck ion has - no `flightTime` figure, while `einzel run` reports
+  the time to the plane with `MissedDetector` - recorded in `docs/model-format.md` as deliberate.
+  **Not
+  done:** the viewport and stills do not draw the disc; the einzel-lens
   template declares no radius and the other rows of `docs/gallery-einzel-lens.md` were **not
   re-measured** (they remain the hand cut at 3 mm); no shipped template or example was given a
-  radius, so no published number moved. **Surveyed** through `einzel run`: 36 trajectory
-  examples and 19 templates (`astral-3d`, `compact-astral-3d` and `linear-ion-trap-3d`
-  included), none carries the new warning; re-run on the committed build, 32 examples and the 16
-  templates other than the three 3-D ones, every one exit 0 and none warned. **Not surveyed**: `pnnl-ion-funnel` and the three
-  TIMS templates.
+  radius, so no published number moved. **Surveyed** through `einzel run` on the final
+  build: all 36 of the 42 examples that fly trajectories and 16 templates, every one exit 0 and
+  none warned (the changelog entry has the selection). **Not surveyed** on that build:
+  `astral-3d`, `compact-astral-3d`, `linear-ion-trap-3d`, `pnnl-ion-funnel` and the three TIMS
+  templates.
   The format still carries one detector.
 - **Landing on a member's surface is still a sign test patched case by case** (reported,
   2026-11-24, by the forty-second review of the `render surface` branch; not fixed). A member

@@ -193,7 +193,8 @@ takes no part in a peak, a transmission or an emittance. The distance is measure
 the plane, so in a cross-section it includes the offset along the invariant z axis.
 A single ion that misses has no flight time as a figure of merit; `einzel run`
 reports its outcome as `MissedDetector` with the time to the plane and the warning
-`detector.missed`.
+`detector.missed` - the split a struck ion has always had, where the figure has no
+value and the run reports when and where the flight ended.
 
 **Without a radius the whole plane collects**, which is what every earlier document
 says, and no count changes. But a plane has no edge, so an ion that leaves the

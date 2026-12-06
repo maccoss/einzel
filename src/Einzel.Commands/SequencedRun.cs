@@ -867,10 +867,12 @@ public static class SequencedRun
         }
 
         // The same word an unsequenced run has on an unbounded plane that counted ions which
-        // had left the instrument, said once per leg that earned it.
+        // had left the instrument, said once per leg that earned it and naming that leg, as
+        // collisions.sequence-leg does: each leg's "N of M" is its own count, and unnamed
+        // copies could neither be told apart nor added up.
         if (tally.Warning() is { } beyond)
         {
-            warnings.Add(beyond);
+            warnings.Add(beyond with { Message = $"trajectory phase {phaseIndex + 1}: {beyond.Message}" });
         }
 
         return ([.. flying], arrived, lost);

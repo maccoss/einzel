@@ -252,8 +252,8 @@ An integration ended other than at the stopping surface.
 Counted arrivals crossed the detector plane outside the shadow of every solved domain.
 
 - **Severity:** Qualified
-- **Raised by:** `run`, `test`, studies, sequenced runs
-- **When:** The detector declares no `radius`, the model has at least one solved domain, and an ion counted as arrived crossed the plane where the line through it along the detector normal misses the bounding box of all solved domains (grown to hold the source and the detector point; a cross-section is unbounded along z, a cylindrical solve is revolved). The message gives how many of the arrivals and the farthest distance from the detector point.
+- **Raised by:** `run`, `test`, `preview`, `compare` (its trajectory side), studies, sequenced runs (once per trajectory phase that earned it, the message prefixed `trajectory phase N:`)
+- **When:** The detector declares no `radius`, the model has at least one solved domain, and an ion counted as arrived crossed the plane where the line through it along the detector normal misses the bounding box of all solved domains (grown to hold the source and the detector point; a cross-section is unbounded along z, and along x too where its extrusion is tilted; a cylindrical solve is revolved; a mirrored half is included). The message gives how many of the arrivals and the farthest distance from the detector point.
 - **What to do:** Those ions left the solved geometry through its side, or spread wider than it after its exit, and a plane with no edge counted them. Declare `/detector/radius`; they are then itemized as the loss `missed the detector`.
 - **Source:** `Einzel.Commands/DetectorTally.cs:149`
 

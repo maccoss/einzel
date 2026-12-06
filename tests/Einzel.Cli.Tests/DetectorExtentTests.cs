@@ -625,6 +625,337 @@ public sealed class DetectorExtentTests : IDisposable
         Assert.InRange(bounded.TrajectoryTransmission, 0.0, 0.1);
     }
 
+    /// <summary>
+    /// With no radius, the trajectory side of <c>einzel compare</c> counts what it always
+    /// counted and says, as a run does, how many of its arrivals had left the instrument.
+    /// </summary>
+    /// <remarks>
+    /// The tube above with a grounded cross-section added whose domain lies wholly above the
+    /// axis, from y = 3 to 4 mm. Grown to hold the source and the detector point, both on the
+    /// axis, its shadow covers y from 0 to 4 mm and every z, so an arrival below the axis is
+    /// outside it. The packet is symmetric about the axis and nothing deflects it there, so
+    /// that is about half of them; twenty ions all landing above the axis is a chance of one
+    /// in a million.
+    /// </remarks>
+    [Fact]
+    public void TheTrajectorySideOfAnUnboundedCompareSaysWhatItCountedBeyondTheInstrument()
+    {
+        Assert.Equal(0, Cli("init", _root).ExitCode);
+
+        const string Uniform = """{ "type": "uniform", "field": { "value": [500, 0, 0], "unit": "V/m" } }""";
+        const string Section = """
+            {
+              "type": "solved2d",
+              "solve": {
+                "minX": { "value": 0, "unit": "mm" }, "maxX": { "value": 32, "unit": "mm" },
+                "minY": { "value": 3, "unit": "mm" }, "maxY": { "value": 4, "unit": "mm" },
+                "cellSize": { "value": 0.25, "unit": "mm" },
+                "boundaryIsDiscontinuous": false,
+                "electrodes": [
+                  { "name": "stub", "shape": "rectangle",
+                    "minX": { "value": 31, "unit": "mm" }, "maxX": { "value": 31.5, "unit": "mm" },
+                    "minY": { "value": 3.25, "unit": "mm" }, "maxY": { "value": 3.75, "unit": "mm" },
+                    "potential": { "value": 0, "unit": "V" } }
+                ]
+              }
+            }
+            """;
+
+        var text = DriftTubes.Cartesian(
+                ion: DriftTubes.Ion, mobility: DriftTubes.Mobility, flightMicroseconds: 2500.0)
+            .Replace("\"schemaVersion\": \"0.13\"", "\"schemaVersion\": \"0.16\"", StringComparison.Ordinal)
+            .Replace("\"value\": 2, \"unit\": \"mbar\"", "\"value\": 0.05, \"unit\": \"mbar\"", StringComparison.Ordinal)
+            .Replace(Uniform, Uniform + ", " + Section, StringComparison.Ordinal);
+
+        Assert.Contains("\"solved2d\"", text, StringComparison.Ordinal);
+
+        var path = Path.Combine(_root, "models", "beyond.json");
+        File.WriteAllText(path, text);
+
+        var compared = ModeComparison.Execute(path, ions: 20);
+
+        // Counted as before - the plane has no edge - and the count is the one the warning
+        // is a share of. A scattered ion may still strike the stub on its way.
+        var arrived = (int)Math.Round(compared.TrajectoryTransmission * 20);
+        Assert.InRange(arrived, 10, 20);
+
+        var warning = Assert.Single(compared.Warnings, w => w.Code == DetectorTally.BeyondCode);
+        Assert.Contains($"of {arrived} counted arrival(s)", warning.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The shadow of an axisymmetric solve is the solid of revolution's, so it reaches the
+    /// domain's radius on both sides of the axis and in every transverse direction.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The grounded section of the tests above, declared cylindrical: a half-plane from the
+    /// axis to y = 5 mm, which stands for a body 10 mm across in y and in z. Its shadow along
+    /// the x normal is the square |y|, |z| at most 5 mm. The count is asserted exactly against
+    /// the ledger, and the fraction against the closed form: each transverse coordinate is
+    /// an independent Gaussian, so the fraction outside the square is
+    /// <c>1 - (1 - erfc(h / (sigma root 2)))^2</c>.
+    /// </para>
+    /// <para>
+    /// The control is the detector at the domain's own exit, where the packet has had no
+    /// length to spread and lands on both sides of the axis well inside the radius: no
+    /// warning. Read as a cross-section, the half-plane would bound y to [0, 5 mm] and leave
+    /// z open, and half of that packet - everything below the axis - would be warned about.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void AnAxisymmetricShadowReachesTheRadiusOnBothSidesOfTheAxis()
+    {
+        const int Ions = 3000;
+        const double HalfWidthMm = 5.0;
+        const double LengthMm = 515.0;
+
+        var mass = 500.0 * DaltonSi;
+        var speed = Math.Sqrt(2.0 * ElementaryChargeSi * 100.0 / mass);
+        var sigmaMm = Math.Sqrt(BoltzmannSi * 300.0 / mass) * LengthMm / speed;
+
+        var flight = FiguresOfMerit.FlyCloud(Compile(GroundedSection(Ions, radius: null, cylindrical: true)));
+
+        Assert.Equal(Ions, flight.Arrived.Count);
+
+        static bool Outside(Core.Geometry.Vec3 p) =>
+            Math.Abs(p.Y) > HalfWidthMm * 1e-3 || Math.Abs(p.Z) > HalfWidthMm * 1e-3;
+
+        var outside = flight.Events.Count(e => Outside(e.Position));
+
+        var single = Erfc(HalfWidthMm / (sigmaMm * Math.Sqrt(2.0)));
+        var expected = 1.0 - ((1.0 - single) * (1.0 - single));
+        var standardError = Math.Sqrt(expected * (1.0 - expected) / Ions);
+
+        Assert.InRange(expected, 0.2, 0.8);
+        Assert.InRange(
+            (double)outside / Ions, expected - (4.0 * standardError), expected + (4.0 * standardError));
+
+        var warning = Assert.Single(flight.DetectorWarnings);
+        Assert.Contains($"{outside} of {Ions} counted arrival(s)", warning.Message, StringComparison.Ordinal);
+
+        // The control: arrivals on both sides of the axis, inside the radius, earn nothing.
+        var near = FiguresOfMerit.FlyCloud(Compile(GroundedSection(500, radius: null, detectorMm: 20.0, cylindrical: true)));
+
+        Assert.Equal(500, near.Arrived.Count);
+        Assert.Contains(near.Events, e => e.Position.Y < 0.0);
+        Assert.Contains(near.Events, e => e.Position.Z < 0.0);
+        Assert.Empty(near.DetectorWarnings);
+    }
+
+    /// <summary>
+    /// The box the shadow is taken from holds the mirrored half of a reflected solve, and a
+    /// tilted cross-section is unbounded along x as well as along its own invariant axis.
+    /// </summary>
+    /// <remarks>
+    /// Exact. A domain from -20 to 20 mm mirrored about x = 20 mm has an image from 20 to
+    /// 60 mm (the detector point is put at 20 mm, so it does not grow the box past that). A cross-section whose extrusion axis is turned about y moves in x as z changes,
+    /// so no finite x range bounds it, and too small a box would warn about ions inside the
+    /// real geometry's shadow.
+    /// </remarks>
+    [Fact]
+    public void TheShadowBoxHoldsAMirroredHalfAndATiltedExtrusion()
+    {
+        var mirrored = DetectorTally.InstrumentBox(Compile(GroundedSection(
+            10, radius: null, detectorMm: 20.0, solveExtra: """ "reflectAboutX": { "value": 20, "unit": "mm" }, """)))!.Value;
+
+        Assert.Equal(-20e-3, mirrored.Min.X, 1e-15);
+        Assert.Equal(60e-3, mirrored.Max.X, 1e-15);
+
+        var tilted = DetectorTally.InstrumentBox(Compile(GroundedSection(
+            10, radius: null, solveExtra: """ "tiltHalfTurns": { "value": 0.01, "unit": "1" }, """)))!.Value;
+
+        Assert.True(double.IsNegativeInfinity(tilted.Min.X));
+        Assert.True(double.IsPositiveInfinity(tilted.Max.X));
+        Assert.Equal(-5e-3, tilted.Min.Y, 1e-15);
+        Assert.Equal(5e-3, tilted.Max.Y, 1e-15);
+
+        var straight = DetectorTally.InstrumentBox(Compile(GroundedSection(10, radius: null)))!.Value;
+
+        Assert.Equal(-20e-3, straight.Min.X, 1e-15);
+        Assert.Equal(500e-3, straight.Max.X, 1e-15); // grown to hold the detector point
+    }
+
+    /// <summary>
+    /// <c>einzel preview</c> describes a missed ion as <c>einzel run</c> does.
+    /// </summary>
+    [Fact]
+    public void APreviewOfAMissSaysItMissed()
+    {
+        Assert.Equal(0, Cli("init", _root).ExitCode);
+
+        string Write(string name, double sourceYMm)
+        {
+            var path = Path.Combine(_root, "models", $"{name}.json");
+            File.WriteAllText(path, Beam(cloud: null, radius: """{ "value": 2.0, "unit": "mm" }""", sourceYMm: sourceYMm));
+            return path;
+        }
+
+        var miss = PreviewCommand.Execute(Write("miss", 3.0));
+        var hit = PreviewCommand.Execute(Write("hit", 1.0));
+
+        Assert.Equal(DetectorTally.MissedOutcome, miss.Outcome);
+        Assert.Contains(miss.FlightTime.Warnings, w => w.Code == DetectorTally.MissedCode);
+
+        Assert.Equal("StopConditionMet", hit.Outcome);
+        Assert.DoesNotContain(hit.FlightTime.Warnings, w => w.Code == DetectorTally.MissedCode);
+    }
+
+    /// <summary>
+    /// The deterministic energy sweep a model without a cloud is measured by counts against
+    /// the same edge, in both of the loops that fly it.
+    /// </summary>
+    /// <remarks>
+    /// A field-free beam launched 3 mm off axis lands 3 mm off axis at every energy, by
+    /// construction. Unbounded every member arrives and the arrival peak and the energy
+    /// plateau exist; behind a 2 mm radius none arrives, and neither does.
+    /// </remarks>
+    [Fact]
+    public void TheEnergySweepWithoutACloudIsCountedAgainstTheSameEdge()
+    {
+        var open = Compile(Beam(cloud: null, radius: null, sourceYMm: 3.0));
+        var bounded = Compile(Beam(cloud: null, radius: """{ "value": 2.0, "unit": "mm" }""", sourceYMm: 3.0));
+
+        Assert.NotNull(FiguresOfMerit.Evaluator("arrivalSpread")(open));
+        Assert.Null(FiguresOfMerit.Evaluator("arrivalSpread")(bounded));
+
+        Assert.NotNull(FiguresOfMerit.Evaluator("energyPlateau")(open));
+        Assert.Null(FiguresOfMerit.Evaluator("energyPlateau")(bounded));
+    }
+
+    /// <summary>
+    /// A sequence whose packet is flown and then drifts as a density collects that density
+    /// through the same window a wholly diffusive run does.
+    /// </summary>
+    /// <remarks>
+    /// Exact accounting. The window changes which name density leaves under and no solver
+    /// coefficient, so what the open run collects is what the windowed run collects plus its
+    /// <c>missed the detector</c>, to within the ledger's rounding to whole ions, and the
+    /// density still in flight at the end of the diffusive phase is the same. What is left is
+    /// flown in the last phase from that same density, so it is the same flight both ways and
+    /// is counted against the same edge. A cross-section's window is a strip,
+    /// and the run says so.
+    /// </remarks>
+    [Fact]
+    public void ASequencedDiffusiveLegCollectsThroughTheSameWindow()
+    {
+        static SequencedOutcome Fly(string? radius)
+        {
+            var text = SequencedRunTests.Model
+                .Replace("\"schemaVersion\": \"0.6\"", "\"schemaVersion\": \"0.16\"", StringComparison.Ordinal)
+                .Replace(
+                    "{ \"name\": \"thermalise\", \"duration\": { \"value\": 20, \"unit\": \"us\" }",
+                    "{ \"name\": \"drift\", \"duration\": { \"value\": 2000, \"unit\": \"us\" }",
+                    StringComparison.Ordinal)
+                .Replace("""{ "type": "fieldFree" }""", """{ "type": "uniform", "field": { "value": [200.0, 0, 0], "unit": "V/m" } }""", StringComparison.Ordinal)
+                .Replace("\"value\": 1, \"unit\": \"ms\"", "\"value\": 3, \"unit\": \"ms\"", StringComparison.Ordinal)
+                .Replace(
+                    "\"normal\": { \"value\": [-1, 0, 0] }",
+                    "\"normal\": { \"value\": [-1, 0, 0] }" + (radius is null ? string.Empty : ", \"radius\": " + radius),
+                    StringComparison.Ordinal);
+
+            Assert.Contains("\"drift\"", text, StringComparison.Ordinal);
+            Assert.Contains("200.0", text, StringComparison.Ordinal);
+
+            var model = Compile(text);
+
+            return SequencedRun.Execute(
+                model, Fields.FieldAssembly.BuildReported(model).Field,
+                Transport.Collisions.BackgroundGas.FromModel(model.Gas));
+        }
+
+        static double Missed(SequencedOutcome run) =>
+            run.Losses.Where(l => l.Surface == DetectorTally.MissedChannel).Sum(l => l.Ions);
+
+        static bool SaysStrip(SequencedOutcome run) =>
+            run.Warnings.Any(w => w.Code == "detector.radius-as-strip");
+
+        var open = Fly(null);
+        var bounded = Fly("""{ "value": 1.0, "unit": "mm" }""");
+
+        // Most of the packet arrived, and the window took a real share and left one.
+        Assert.InRange(open.Arrived, 100.0, 200.0);
+        Assert.Equal(0.0, Missed(open));
+        Assert.False(SaysStrip(open));
+        Assert.InRange(bounded.Arrived, 0.1 * open.Arrived, 0.9 * open.Arrived);
+
+        Assert.InRange(bounded.Arrived + Missed(bounded), open.Arrived - 1.0, open.Arrived + 1.0);
+        Assert.Equal(open.Phases[1].Population, bounded.Phases[1].Population);
+        Assert.True(SaysStrip(bounded));
+    }
+
+    /// <summary>
+    /// The viewport names a path that crossed the plane outside the detector, and only those.
+    /// </summary>
+    [Fact]
+    public void TheViewportNamesAPathThatMissedTheDetector()
+    {
+        Assert.Equal(0, Cli("init", _root).ExitCode);
+
+        const double RadiusM = 1.0e-3;
+        var path = Path.Combine(_root, "models", "viewport.json");
+        File.WriteAllText(path, Beam(
+            """{ "ions": 40, "seed": 9, "transverseSpread": { "value": 1.0, "unit": "mm" } }""",
+            radius: """{ "value": 1.0, "unit": "mm" }"""));
+
+        var outcome = ViewportCommand.Execute(path, samplesPerPath: 16);
+
+        static double Offset(IReadOnlyList<double> mm) =>
+            Math.Sqrt((mm[1] * mm[1]) + (mm[2] * mm[2])) * 1e-3;
+
+        Assert.Contains(outcome.Trajectories, t => t.Fate == DetectorTally.MissedChannel);
+        Assert.Contains(outcome.Trajectories, t => t.Fate == "arrived");
+        Assert.All(
+            outcome.Trajectories,
+            t => Assert.Equal(Offset(t.PointsMm[^1]) > RadiusM, t.Fate == DetectorTally.MissedChannel));
+    }
+
+    /// <summary>
+    /// A sequence with a trajectory leg names that leg on the warning an unbounded plane
+    /// earns there, so each leg's count can be told apart.
+    /// </summary>
+    [Fact]
+    public void ASequencedLegNamesItselfOnTheBeyondWarning()
+    {
+        const string Section = """
+            { "type": "fieldFree" },
+            {
+              "type": "solved2d",
+              "solve": {
+                "minX": { "value": 0, "unit": "mm" }, "maxX": { "value": 20, "unit": "mm" },
+                "minY": { "value": 3, "unit": "mm" }, "maxY": { "value": 4, "unit": "mm" },
+                "cellSize": { "value": 0.25, "unit": "mm" },
+                "boundaryIsDiscontinuous": false,
+                "electrodes": [
+                  { "name": "stub", "shape": "rectangle",
+                    "minX": { "value": 19, "unit": "mm" }, "maxX": { "value": 19.5, "unit": "mm" },
+                    "minY": { "value": 3.25, "unit": "mm" }, "maxY": { "value": 3.75, "unit": "mm" },
+                    "potential": { "value": 0, "unit": "V" } }
+                ]
+              }
+            }
+            """;
+
+        var text = SequencedRunTests.Model
+            .Replace("\"schemaVersion\": \"0.6\"", "\"schemaVersion\": \"0.16\"", StringComparison.Ordinal)
+            .Replace("[40, 0, 0]", "[20, 0, 0]", StringComparison.Ordinal)
+            .Replace("\"value\": 1, \"unit\": \"us\"", "\"value\": 10, \"unit\": \"us\"", StringComparison.Ordinal)
+            .Replace("\"value\": 1e-6, \"unit\": \"mbar\"", "\"value\": 1e-12, \"unit\": \"mbar\"", StringComparison.Ordinal)
+            .Replace("""{ "type": "fieldFree" }""", Section, StringComparison.Ordinal);
+
+        var model = Compile(text);
+        var run = SequencedRun.Execute(
+            model, Fields.FieldAssembly.BuildReported(model).Field,
+            Transport.Collisions.BackgroundGas.FromModel(model.Gas));
+
+        Assert.Equal(200.0, run.Arrived);
+
+        // The shadow covers y from 0 (the axis, where source and detector sit) to 4 mm, so
+        // the packet's lower half - symmetric about the axis - landed outside it.
+        var warning = Assert.Single(run.Warnings, w => w.Code == DetectorTally.BeyondCode);
+        Assert.StartsWith("trajectory phase 1: ", warning.Message, StringComparison.Ordinal);
+    }
+
     private JsonNode Run(string name, string json)
     {
         var path = Path.Combine(_root, "models", $"{name}.json");
@@ -725,7 +1056,8 @@ public sealed class DetectorExtentTests : IDisposable
     /// A thermal point source inside a cross-section whose one conductor is grounded and
     /// out of the beam's way, with the detector well downstream of the domain.
     /// </summary>
-    private static string GroundedSection(int ions, string? radius, double detectorMm = 500.0) => $$"""
+    private static string GroundedSection(
+        int ions, string? radius, double detectorMm = 500.0, bool cylindrical = false, string solveExtra = "") => $$"""
         {
           "schemaVersion": "0.16",
           "name": "detector-shadow",
@@ -739,8 +1071,10 @@ public sealed class DetectorExtentTests : IDisposable
           "fields": [{
             "type": "solved2d",
             "solve": {
+              {{(cylindrical ? "\"symmetry\": \"cylindrical\"," : string.Empty)}}
+              {{solveExtra}}
               "minX": { "value": -20, "unit": "mm" }, "maxX": { "value": 20, "unit": "mm" },
-              "minY": { "value": -5, "unit": "mm" }, "maxY": { "value": 5, "unit": "mm" },
+              "minY": { "value": {{(cylindrical ? 0 : -5)}}, "unit": "mm" }, "maxY": { "value": 5, "unit": "mm" },
               "cellSize": { "value": 0.5, "unit": "mm" },
               "boundaryIsDiscontinuous": false,
               "electrodes": [

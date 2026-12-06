@@ -30,7 +30,7 @@ namespace Einzel.Commands;
 /// <para>
 /// <b>The shadow, and why it is the criterion.</b> It is the bounding box of every solved
 /// domain (a mirrored half included, a cylindrical half-plane revolved, a cross-section
-/// unbounded along its invariant axis), grown to hold the source and the detector point,
+/// unbounded along its invariant axis, and along x as well where its extrusion is tilted), grown to hold the source and the detector point,
 /// and projected onto the detector plane along its normal. A crossing is outside when the
 /// line through it along the normal misses that box. The alternative considered was "farther
 /// from the detector point than some multiple of the instrument's size", which needs a
@@ -251,7 +251,18 @@ internal sealed class DetectorTally
                     ? (-radius, radius)
                     : (double.NegativeInfinity, double.PositiveInfinity);
 
-                Cover(plane.MinX, plane.MaxX, y0, y1, z0, z1);
+                // A tilted cross-section is extruded along an axis turned about y, so its
+                // geometry moves in x as z changes and [MinX, MaxX] no longer bounds it.
+                // Unbounded in x as well is the answer that can only make the check quieter;
+                // a box too small would warn about ions inside the real geometry's shadow.
+                if (!cylindrical && plane.TiltHalfTurns != 0.0)
+                {
+                    Cover(double.NegativeInfinity, double.PositiveInfinity, y0, y1, z0, z1);
+                }
+                else
+                {
+                    Cover(plane.MinX, plane.MaxX, y0, y1, z0, z1);
+                }
 
                 if (plane.ReflectAboutX is { } mirror)
                 {

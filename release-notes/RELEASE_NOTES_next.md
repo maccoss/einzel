@@ -327,7 +327,8 @@ become a feature release without being renamed twice.
 - **A detector may have an edge.** `detector.radius` (model schema 0.16, an expression like any
   other placement) makes the detector a disc about its plane point. An ion that crosses the
   plane outside it is not an arrival: it is itemized as the loss `missed the detector`, in a
-  run, in every figure of merit, in a pushed packet and in a sequenced leg. A diffusive run
+  run, in every figure of merit, in a pushed packet, in a sequenced leg and on the trajectory
+  side of `einzel compare`. A diffusive run
   honors it as a window on its collecting face: density crossing outside is the same named
   loss, and the density itself is unchanged to the bit. On a cross-section that window is a
   strip, and the run says so (`detector.radius-as-strip`).
@@ -447,7 +448,8 @@ become a feature release without being renamed twice.
   detector is a plane with no edge, so such an ion flew on and "arrived" tens of millimeters
   from anything. With no radius declared the count is unchanged, to the bit, and the run now
   says so: `detector.arrivals-beyond-instrument` names how many counted arrivals landed outside
-  the shadow of every solved domain and how far out, and cannot be suppressed. Declare
+  the shadow of every solved domain and how far out, and cannot be suppressed. `einzel compare`
+  says it too, and a sequenced run names the trajectory phase each count belongs to. Declare
   `detector.radius` to make them a loss.
 
 ## Breaking Changes

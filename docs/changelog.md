@@ -4981,7 +4981,7 @@ Two findings from Stage 1 that bear on the spec:
   | the same beam with and without a radius | the same crossings | equal to the bit, every ion |
   | arrivals outside a 10 mm strip's shadow, 515 mm downstream | `erfc(h / sigma root 2)` | within 4 standard errors, and the warning's count equals the ledger's |
 
-  **Survey of what ships**, each run once through `einzel run`: 34 trajectory examples and 16 templates, none carries the new warning and none changed its exit code; `astral-3d`, `compact-astral-3d` and `linear-ion-trap-3d` likewise, at four minutes each. Re-run on the final build over 32 examples and the 16 cross-section templates: every one exit 0, none warned. Not surveyed: the six diffusive examples (a density has no crossings, and none declares a radius), `pnnl-ion-funnel` and the three TIMS templates, for their run time.
+  **Survey of what ships**, counted once on the final build through `einzel run --json`: every example whose model or sequence flies trajectories - 36 of the 42 - and the 16 templates other than `astral-3d`, `compact-astral-3d`, `linear-ion-trap-3d`, `pnnl-ion-funnel` and the three TIMS templates. Every one exit 0, none warned. The three 3-D templates were run once on an earlier build of this branch, also without the warning; the other four and the six wholly diffusive examples (a density has no crossings, and none declares a radius) were not, for their run time. An earlier draft of this paragraph and of SPEC gave two different counts for the same survey; this is the one recount.
 
   **What was got wrong on the way.** The warning first said the ions "left the solved geometry
   through its side". Writing the closed-form test showed that is not what the criterion detects:
@@ -5010,7 +5010,31 @@ Two findings from Stage 1 that bear on the spec:
   another project skipped it and the next mutation ran against a stale assembly - thirteen
   failures where the shadow mutation alone fails two. Touch what you restore.
 
-  **Not done.** The viewport and stills do not draw the disc, and the viewport's fate label
-  counts against the same edge with no test of its own. The format still carries one detector; nothing here makes a second harder. No
+  **A review then found the comparison silent, which is the item's own defect in its last
+  path.** `einzel compare`'s trajectory side had been given the radius and nothing else: it asked
+  `IsOnDetector` directly, so with no radius it still counted escapees into its transmission and
+  mean transit and never said so - in the gas-run comparison, where scattered escapees are likeliest,
+  while `DetectorTally`'s own remarks claimed a mode comparison as one of its consumers. It counts
+  through the tally now and carries the warning. Three more from the same review: a sequenced run
+  with several trajectory legs emitted one unnamed copy of the warning per leg, which could
+  neither be told apart nor added up - each now opens `trajectory phase N:`, as
+  `collisions.sequence-leg` does; a **tilted** cross-section's shadow was bounded in x by its
+  declared range although its extrusion moves in x as z changes, which is a box too small and so
+  a false warning, the one direction the box was argued never to err in - it is unbounded in x
+  now; and the **cylindrical** branch of the shadow, the einzel lens's own case, had no test at
+  all - read as a cross-section, the half-plane bounds y to [0, R] and leaves z open, and the
+  gallery model's warning went from 2 of 22 to 13 of 22 with every test passing. It is pinned
+  against the closed form for a square shadow, `1 - (1 - erfc(h / sigma root 2))^2`, with a near
+  control landing on both sides of the axis and earning nothing. Six paths that were wired and
+  untested each got a test - the mirrored half of the shadow box, a preview of a miss, both
+  loops of the no-cloud energy sweep, a sequenced diffusive leg (open collected = windowed
+  collected + missed, within one ion), and the viewport's fate label - and reverting the one line
+  each depends on fails that test and no other, ten mutations in all. Declined: making
+  `einzel run` withhold the time to the plane for a single ion that missed, as the figure of merit
+  does. A struck ion has always split the same way, the figure null and the run reporting when
+  and where the flight ended, so the two agree on the outcome and the split is now said in
+  `docs/model-format.md` rather than changed.
+
+  **Not done.** The viewport and stills do not draw the disc. The format still carries one detector; nothing here makes a second harder. No
   template or example was given a radius, so no published number moved, and the gallery page's
   other rows were not re-run.
