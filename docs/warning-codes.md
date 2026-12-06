@@ -252,10 +252,10 @@ An integration ended other than at the stopping surface.
 Counted arrivals crossed the detector plane outside the shadow of every solved domain.
 
 - **Severity:** Qualified
-- **Raised by:** `run`, `test`, `preview`, `compare` (its trajectory side), studies, sequenced runs (once per trajectory phase that earned it, the message prefixed `trajectory phase N:`)
-- **When:** The detector declares no `radius`, the model has at least one solved domain, and an ion counted as arrived crossed the plane where the line through it along the detector normal misses the bounding box of all solved domains (grown to hold the source and the detector point; a cross-section is unbounded along z, and along x too where its extrusion is tilted; a cylindrical solve is revolved; a mirrored half is included). The message gives how many of the arrivals and the farthest distance from the detector point.
+- **Raised by:** `run`, `test` (on the assertion whose figure earned it), `preview`, `compare` (its trajectory side), the viewport and `render still` (over the bundle drawn), studies, sequenced runs (once per trajectory phase that earned it, the message prefixed `trajectory phase N:`)
+- **When:** The detector declares no `radius`, the model has at least one solved domain, and an ion counted as arrived crossed the plane where the line through it along the detector normal misses the bounding box of all solved domains (grown to hold the source and the detector point; a cross-section is unbounded along z, and along x too where its extrusion is tilted; a cylindrical solve is revolved; a mirrored half is included; a bounded analytic element's region is included; and the box is unbounded along every axis an unbounded analytic field can push an ion - a uniform field along its own components, a half-space along its normal, a magnetic field across itself, an ideal quadrupole across its axis, a quadro-logarithmic field along all three). The message gives how many of the arrivals and the farthest distance from the detector point.
 - **What to do:** Those ions left the solved geometry through its side, or spread wider than it after its exit, and a plane with no edge counted them. Declare `/detector/radius`; they are then itemized as the loss `missed the detector`.
-- **Source:** `Einzel.Commands/DetectorTally.cs:149`
+- **Source:** `Einzel.Commands/DetectorTally.cs:151`
 
 ### detector.missed
 
@@ -265,7 +265,7 @@ The single flown ion crossed the detector plane outside the declared radius.
 - **Raised by:** `run`
 - **When:** `/detector/radius` is declared and the nominal ion's crossing is farther than that from `planePoint`. The outcome reads `MissedDetector`.
 - **What to do:** The flight time printed is the time to the plane, not an arrival. As a figure of merit the same ion has no flight time. Move the source or the detector, or widen the radius.
-- **Source:** `Einzel.Commands/DetectorTally.cs:197`
+- **Source:** `Einzel.Commands/DetectorTally.cs:199`
 
 ### detector.radius-as-strip
 
@@ -273,9 +273,9 @@ A diffusive run on a cross-section applied the detector's radius as a strip, not
 
 - **Severity:** Qualified
 - **Raised by:** `run` (diffusive and sequenced)
-- **When:** `/detector/radius` is declared, the density grid is a cross-section (not cylindrical), and the collecting face is wider than the radius. Density crossing the face farther than the radius from the detector point, measured along the face, is the loss `missed the detector`. On a cylindrical grid the face coordinate is the radius, the window is the disc, and nothing is said.
+- **When:** `/detector/radius` is declared, the density grid is a cross-section (not cylindrical), whatever the radius's width against the collecting face. Where the face is wider than the radius, density crossing it farther than the radius from the detector point, measured along the face, is the loss `missed the detector`; where the radius reaches past both ends of the face the strip covers it and the density loses nothing to it, and the note is still said, because a trajectory run of the same model rejects a crossing whose z puts it outside the disc. On a mirrored half - a grid whose lower y edge is at or above zero, and so reflecting - a radius whose center is off that edge is refused, since every collected cell stands for its image too. On a cylindrical grid the face coordinate is the radius, the window is the disc, and nothing is said.
 - **What to do:** Nothing if a slit is what is meant. A cross-section's density is uniform along z, so a disc cannot be measured in it; a trajectory run of the same model measures the disc, and the two modes do not count the same detector.
-- **Source:** `Einzel.Commands/DiffusionRun.cs:1133`
+- **Source:** `Einzel.Commands/DiffusionRun.cs:1162`, `Einzel.Commands/DiffusionRun.cs:1177`
 
 ## Analysis and figures of merit
 

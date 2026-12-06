@@ -31,7 +31,9 @@ namespace Einzel.Commands;
 /// <b>The shadow, and why it is the criterion.</b> It is the bounding box of every solved
 /// domain (a mirrored half included, a cylindrical half-plane revolved, a cross-section
 /// unbounded along its invariant axis, and along x as well where its extrusion is tilted), grown to hold the source and the detector point,
-/// and projected onto the detector plane along its normal. A crossing is outside when the
+/// and projected onto the detector plane along its normal. An unbounded analytic field is
+/// instrument everywhere along the axes it can push an ion, so the box is open along those
+/// (see <see cref="Pushes"/>). A crossing is outside when the
 /// line through it along the normal misses that box. The alternative considered was "farther
 /// from the detector point than some multiple of the instrument's size", which needs a
 /// multiple, and any multiple is wrong for some instrument: a detector well off the axis of
@@ -291,11 +293,28 @@ internal sealed class DetectorTally
 
         // A bounded analytic element is declared instrument too, and so are the two points
         // every model has. Growing the box can only make the check quieter.
+        //
+        // AN UNBOUNDED ANALYTIC FIELD IS INSTRUMENT EVERYWHERE along the directions it can push
+        // an ion. A deflector filling all space carries the beam wherever it likes, so an ion
+        // it put beyond the solved domains did not leave the instrument - and a box that ended
+        // at the solved domains, or at the detector point, would call it an escapee. Each such
+        // axis is left unbounded, which can only make the check quieter.
+        var (openX, openY, openZ) = (false, false, false);
+
         foreach (var element in model.Fields)
         {
             if (element.Region is { } region)
             {
                 Cover(region.MinX, region.MaxX, region.MinY, region.MaxY, region.MinZ, region.MaxZ);
+                continue;
+            }
+
+            foreach (var state in element.Phases.Prepend(element))
+            {
+                var (x, y, z) = Pushes(state);
+                openX |= x;
+                openY |= y;
+                openZ |= z;
             }
         }
 
@@ -303,7 +322,57 @@ internal sealed class DetectorTally
         var detector = model.DetectorPoint;
         Cover(source.X, detector.X, source.Y, detector.Y, source.Z, detector.Z);
 
+        if (openX)
+        {
+            (minX, maxX) = (double.NegativeInfinity, double.PositiveInfinity);
+        }
+
+        if (openY)
+        {
+            (minY, maxY) = (double.NegativeInfinity, double.PositiveInfinity);
+        }
+
+        if (openZ)
+        {
+            (minZ, maxZ) = (double.NegativeInfinity, double.PositiveInfinity);
+        }
+
         return (new Vec3(minX, minY, minZ), new Vec3(maxX, maxY, maxZ));
+    }
+
+    /// <summary>
+    /// The axes along which an unbounded analytic element can push an ion; none for a solved
+    /// element, which is bounded by its domain, or for empty space.
+    /// </summary>
+    internal static (bool X, bool Y, bool Z) Pushes(CompiledField field)
+    {
+        static bool Off(double component) => component != 0.0;
+
+        return field.Kind switch
+        {
+            CompiledFieldKind.Uniform => (Off(field.Field.X), Off(field.Field.Y), Off(field.Field.Z)),
+            CompiledFieldKind.HalfSpaceUniform =>
+                (Off(field.InwardNormal.X), Off(field.InwardNormal.Y), Off(field.InwardNormal.Z)),
+
+            // The force is perpendicular to B, so it has a component along an axis unless B
+            // points along that axis alone.
+            CompiledFieldKind.UniformMagnetic => (
+                Off(field.FluxDensity.Y) || Off(field.FluxDensity.Z),
+                Off(field.FluxDensity.X) || Off(field.FluxDensity.Z),
+                Off(field.FluxDensity.X) || Off(field.FluxDensity.Y)),
+
+            // Transverse to its own axis.
+            CompiledFieldKind.IdealQuadrupoleRf => (
+                field.Axis != CylinderAxis.X, field.Axis != CylinderAxis.Y, field.Axis != CylinderAxis.Z),
+
+            CompiledFieldKind.QuadroLogarithmic => (true, true, true),
+            CompiledFieldKind.FieldFree or CompiledFieldKind.Solved2D or CompiledFieldKind.Solved3D =>
+                (false, false, false),
+
+            // A kind added later is assumed to push everywhere, the direction that can only
+            // make the check quieter.
+            _ => (true, true, true),
+        };
     }
 
     /// <summary>

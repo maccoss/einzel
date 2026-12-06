@@ -450,7 +450,15 @@ become a feature release without being renamed twice.
   says so: `detector.arrivals-beyond-instrument` names how many counted arrivals landed outside
   the shadow of every solved domain and how far out, and cannot be suppressed. `einzel compare`
   says it too, and a sequenced run names the trajectory phase each count belongs to. Declare
-  `detector.radius` to make them a loss.
+  `detector.radius` to make them a loss. The viewport and `render still` say it over the bundle
+  they drew, and `einzel test` says it on the assertion whose figure earned it - each assertion
+  now carries the warnings its figure earned, in the terminal and in `--json`.
+- **A sequence phase may not change the detector's radius.** The radius is fixed for the run;
+  a stage or ramp that sets the parameter it is written over is refused at that phase. On a
+  diffusive cross-section that is a mirrored half, a radius centered off the mirror is refused
+  too, since it would also collect the mirror image's strip. And an unbounded analytic field,
+  such as a deflector filling all space, no longer makes the ions it carried read as having
+  left the instrument.
 
 ## Breaking Changes
 

@@ -311,14 +311,20 @@ public static class ViewportCommand
         var cloud = IonCloud.Draw(in nominal, species, model.Cloud, model.SourceDirection);
         var paths = new List<TrajectoryPath>(cloud.Length);
 
+        // One tally over the whole bundle, so a picture labelling a crossing "arrived" says,
+        // as run does, when an unbounded plane counted it beyond the instrument's shadow.
+        var tally = new DetectorTally(model);
+
         foreach (var launch in cloud)
         {
             if (Fly(launch, species, field, settings, detector,
-                    model.SampleIntervalSi, samplesPerPath, model) is { } path)
+                    model.SampleIntervalSi, samplesPerPath, tally) is { } path)
             {
                 paths.Add(path);
             }
         }
+
+        tally.Report(warnings.Add);
 
         if (paths.Count == 0)
         {
@@ -1752,7 +1758,7 @@ public static class ViewportCommand
         TrajectoryStopFunction detector,
         double scoutInterval,
         int samples,
-        CompiledModel model)
+        DetectorTally tally)
     {
         // Scouted at the model's own cadence to learn how long the flight is. Drawing at
         // that cadence is what gave an einzel lens a three-segment curve through a
@@ -1760,6 +1766,9 @@ public static class ViewportCommand
         var scout = new TrajectoryRecorder(scoutInterval);
 
         var result = TrajectoryIntegrator.Integrate(launch, species, field, settings, detector, scout);
+
+        // Asked of every flight, drawn or not, so the tally counts what the bundle flew.
+        var arrived = tally.Counts(result.Outcome, result.FinalState.Position);
 
         if (scout.Samples.Count < 2)
         {
@@ -1787,7 +1796,7 @@ public static class ViewportCommand
                 0.5 * species.MassSi * sample.Velocity.LengthSquared / ElementaryCharge);
         }
 
-        return new TrajectoryPath(points, energies, Fate(result, model));
+        return new TrajectoryPath(points, energies, Fate(result, arrived));
     }
 
     private static IReadOnlyList<TrajectorySample> Resample(
@@ -1811,11 +1820,10 @@ public static class ViewportCommand
     /// §16 asks for bundles coloured by fate, and "struck rodYPlus" is a thing to move
     /// while "lost" is not - which is ACC-5's argument applied to a picture.
     /// </remarks>
-    private static string Fate(TrajectoryResult result, CompiledModel model) => result.Outcome switch
+    private static string Fate(TrajectoryResult result, bool arrived) => result.Outcome switch
     {
-        TrajectoryOutcome.StopConditionMet when !model.IsOnDetector(result.FinalState.Position) =>
-            DetectorTally.MissedChannel,
-        TrajectoryOutcome.StopConditionMet => "arrived",
+        TrajectoryOutcome.StopConditionMet when arrived => "arrived",
+        TrajectoryOutcome.StopConditionMet => DetectorTally.MissedChannel,
         TrajectoryOutcome.StruckElectrode => result.StruckSurface ?? "an electrode",
         _ => result.Outcome.ToString(),
     };

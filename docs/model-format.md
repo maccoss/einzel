@@ -176,7 +176,10 @@ because the crossing time is the measurement.
 
 **A detector may have an edge (schema 0.16).** `radius` makes it a disc in the plane,
 centered on `planePoint`; like every placement it may be an expression over the
-parameters.
+parameters. **A sequence phase may not change it**: the radius is compiled once and
+every counting path reads that one value, so a stage or a ramp that sets a parameter
+the radius is written over is refused at that phase, as a stage that moves an
+electrode is.
 
 ```json
 "detector": {
@@ -200,7 +203,8 @@ value and the run reports when and where the flight ended.
 says, and no count changes. But a plane has no edge, so an ion that leaves the
 electrodes through a gap and flies on is counted as transmitted. A run in which a
 counted arrival landed outside the shadow of every solved domain - the bounding box
-of all of them, projected onto the plane along its normal - says so with
+of all of them, left unbounded along every axis an unbounded analytic field can push
+an ion, projected onto the plane along its normal - says so with
 `detector.arrivals-beyond-instrument`, which cannot be suppressed and names how many
 and how far. A model with no solved domain declares no walls and is not warned
 about.
@@ -214,7 +218,11 @@ on a cell boundary within half a cell of where it was declared. On a cylindrical
 grid the face coordinate is the radius and the window is the disc, and a detector
 point off the axis is refused. On a cross-section the density is uniform along z,
 so the window is a strip of that half-width, and the run says so with
-`detector.radius-as-strip`.
+`detector.radius-as-strip` - also when the strip is wider than the face and loses
+nothing, since a trajectory run of the same model still measures the disc. On a
+cross-section grid that is a mirrored half (its lower y edge at or above zero, so
+reflecting) every collected cell stands for its image too, and a radius centered
+off that edge is refused rather than collected twice.
 
 A model still carries one detector. An instrument with two - a trap that ejects both
 ways - names the second as an absorbing electrode and adds the two counts.

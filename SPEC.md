@@ -2916,7 +2916,17 @@ published numbers.
   label each gained a test that fails when its line is reverted (changelog). A single ion that
   misses keeps the split a struck ion has - no `flightTime` figure, while `einzel run` reports
   the time to the plane with `MissedDetector` - recorded in `docs/model-format.md` as deliberate.
-  **Not
+  **A second review** found the radius ignored a phase that changed it (now refused at the
+  phase), `einzel test` carried no evaluation warning onto its assertions (it carries all of them
+  now), a radius covering a cross-section's whole face silent about being a strip, and the
+  viewport labelling escapees `arrived` unwarned; each fixed with a test that fails when the
+  defect is put back. A third reviewer's two: a radius off the mirror of a mirrored-half
+  cross-section density is refused (it collected the image's strip too), and the shadow is open
+  along every axis an unbounded analytic field can push an ion (a deflector's ions were false
+  escapees). **Open:** a phase moving the detector's plane point or normal is not refused
+  (the same compiled-once defect, pre-existing; no shipped model does it); an `ext:` objective's
+  built-in figures are evaluated with no warning sink, so their warnings never reach the study's
+  ledger (pre-existing). **Not
   done:** the viewport and stills do not draw the disc; the einzel-lens
   template declares no radius and the other rows of `docs/gallery-einzel-lens.md` were **not
   re-measured** (they remain the hand cut at 3 mm); no shipped template or example was given a

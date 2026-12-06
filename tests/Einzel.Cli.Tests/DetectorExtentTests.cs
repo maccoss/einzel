@@ -245,6 +245,51 @@ public sealed class DetectorExtentTests : IDisposable
     }
 
     /// <summary>
+    /// An unbounded analytic field is instrument everywhere along the directions it pushes,
+    /// so an ion it deflected beyond the solved domains is not called an escapee - and one
+    /// that pushes only along the detector normal leaves the transverse shadow as it was.
+    /// </summary>
+    /// <remarks>
+    /// The same grounded section and thermal packet as the shadow test above, which warns.
+    /// A uniform 1 V/m transverse field filling all space - a deflector - carries the beam
+    /// sideways, and the run is silent; the same field along x, the detector normal, keeps
+    /// the warning. The box's own axes are checked exactly against the kinds' geometry.
+    /// </remarks>
+    [Fact]
+    public void AnUnboundedDeflectorOpensTheShadowAlongTheAxesItPushes()
+    {
+        static string WithField(string field) => GroundedSection(600, radius: null)
+            .Replace("\"fields\": [{", "\"fields\": [" + field + ", {", StringComparison.Ordinal);
+
+        const string Transverse = """{ "type": "uniform", "field": { "value": [0, 1, 0], "unit": "V/m" } }""";
+        const string Axial = """{ "type": "uniform", "field": { "value": [1, 0, 0], "unit": "V/m" } }""";
+        const string Magnet = """{ "type": "uniformMagnetic", "fluxDensity": { "value": [0, 0, 1], "unit": "mT" } }""";
+
+        Assert.Contains("\"uniform\"", WithField(Transverse), StringComparison.Ordinal);
+
+        var deflected = FiguresOfMerit.FlyCloud(Compile(WithField(Transverse)));
+        var axial = FiguresOfMerit.FlyCloud(Compile(WithField(Axial)));
+
+        Assert.Empty(deflected.DetectorWarnings);
+        Assert.Contains(axial.DetectorWarnings, w => w.Code == DetectorTally.BeyondCode);
+
+        static (Core.Geometry.Vec3 Min, Core.Geometry.Vec3 Max) Box(string field) =>
+            DetectorTally.InstrumentBox(Compile(WithField(field)))!.Value;
+
+        // Transverse: y opens, x keeps the solved range grown to the detector.
+        Assert.True(double.IsInfinity(Box(Transverse).Max.Y));
+        Assert.Equal(0.5, Box(Transverse).Max.X, 1e-15);
+
+        // Axial: x opens, y keeps the section's 5 mm.
+        Assert.True(double.IsInfinity(Box(Axial).Max.X));
+        Assert.Equal(5.0e-3, Box(Axial).Max.Y, 1e-15);
+
+        // A magnetic field along z pushes in x and y.
+        Assert.True(double.IsInfinity(Box(Magnet).Max.X));
+        Assert.True(double.IsInfinity(Box(Magnet).Max.Y));
+    }
+
+    /// <summary>
     /// Declaring the radius turns the same escapees into a named loss and removes the
     /// warning, and the two counts agree exactly.
     /// </summary>
@@ -331,7 +376,7 @@ public sealed class DetectorExtentTests : IDisposable
     /// under and no coefficient, so the open run's collected count is the windowed run's
     /// collected count plus its <c>missed the detector</c>, the step count and the packet's
     /// final spread are equal to the bit, and a radius that covers the whole face is the
-    /// open run. The fraction a window collects is checked against the first-passage closed
+    /// open run in its counts, though not in what it says: it is still a strip. The fraction a window collects is checked against the first-passage closed
     /// form in <c>CollectingWindowTests</c>; this is the wiring from the document to the
     /// solver, which is the part that has broken before.
     /// </para>
@@ -398,10 +443,12 @@ public sealed class DetectorExtentTests : IDisposable
         Assert.Equal(Lost(open, "maxY"), Lost(narrow, "maxY"));
         Assert.True(SaysStrip(narrow));
 
-        // A radius that covers the face is no window at all.
+        // A radius that covers the face is no window at all - and is still a strip, not a
+        // disc: a trajectory run of this model rejects a crossing at y = 0, z = 5 mm that the
+        // density, uniform along z, collects. So the note is owed here too.
         Assert.Equal(Collected(open), Collected(covering));
         Assert.Equal(0.0, Lost(covering, DetectorTally.MissedChannel));
-        Assert.False(SaysStrip(covering));
+        Assert.True(SaysStrip(covering));
     }
 
     /// <summary>The radius is validated like any other length.</summary>
@@ -505,6 +552,54 @@ public sealed class DetectorExtentTests : IDisposable
     }
 
     /// <summary>
+    /// A phase may not resize the detector: the radius is compiled once and every counting
+    /// path reads that one value, so a stage setting the parameter it is written over is
+    /// refused at the stage, as a stage that moves an electrode is.
+    /// </summary>
+    /// <remarks>
+    /// Both ends of a ramp are asked, and the controls validate: a stage that sets an
+    /// unrelated parameter, and one that sets the radius's parameter to the value it
+    /// already has.
+    /// </remarks>
+    [Theory]
+    [InlineData("\"set\": { \"aperture\": { \"value\": 0.5, \"unit\": \"mm\" } }", true)]
+    [InlineData("\"ramp\": { \"aperture\": { \"value\": 0.5, \"unit\": \"mm\" } }", true)]
+    [InlineData("\"set\": { \"aperture\": { \"value\": 2.0, \"unit\": \"mm\" } }", false)]
+    [InlineData("\"set\": { \"other\": { \"value\": 3.0, \"unit\": \"mm\" } }", false)]
+    public void APhaseThatResizesTheDetectorIsRefusedAtThePhase(string change, bool refused)
+    {
+        var text = Beam(
+            cloud: null,
+            radius: """{ "expression": "aperture", "unit": "mm" }""",
+            parameters: $$"""
+                "parameters": {
+                  "aperture": { "value": 2.0, "unit": "mm", "minimum": 0.1, "maximum": 10.0 },
+                  "other": { "value": 1.0, "unit": "mm", "minimum": 0.1, "maximum": 10.0 }
+                },
+                "sequence": [
+                  { "name": "hold", "duration": { "value": 1.0, "unit": "us" } },
+                  { "name": "shrink", "duration": { "value": 1.0, "unit": "us" }, {{change}} }
+                ],
+                """);
+
+        var document = JsonSerializer.Deserialize<ModelDocument>(text, Io.ModelJson.Options)!;
+        var (model, errors) = ModelValidator.Validate(document);
+
+        if (!refused)
+        {
+            Assert.True(errors.Count == 0, string.Join("; ", errors.Select(e => $"{e.Path}: {e.Constraint}")));
+            Assert.Equal(2.0e-3, model!.DetectorRadiusSi!.Value, 1e-15);
+            return;
+        }
+
+        var error = Assert.Single(errors);
+        Assert.Equal(ErrorCodes.SchemaInvalid, error.Code);
+        Assert.Equal("/sequence/1", error.Path);
+        Assert.Contains("detector's radius", error.Constraint, StringComparison.Ordinal);
+        Assert.Equal(0.5e-3, error.Observed!.Value, 1e-15);
+    }
+
+    /// <summary>
     /// A trajectory leg of a sequence that changes transport mode counts its arrivals in
     /// its own loop, and the edge applies there too.
     /// </summary>
@@ -580,6 +675,42 @@ public sealed class DetectorExtentTests : IDisposable
 
         // The control: the same radius about the axis runs.
         Run("on-axis", Bore("[32, 0, 0]"));
+    }
+
+    /// <summary>
+    /// On a cross-section's density grid that is a mirrored half - its lower edge at y = 0,
+    /// so reflecting - every collected cell stands for its image too, and a radius about a
+    /// point off that edge is refused rather than collected twice.
+    /// </summary>
+    [Fact]
+    public void AMirroredHalfDensityRefusesARadiusAboutAnOffMirrorPoint()
+    {
+        Assert.Equal(0, Cli("init", _root).ExitCode);
+
+        static string Half(string planePoint) => DriftTubes.Cartesian(
+                ion: DriftTubes.Ion, mobility: DriftTubes.Mobility, flightMicroseconds: 20.0)
+            .Replace("\"schemaVersion\": \"0.13\"", "\"schemaVersion\": \"0.16\"", StringComparison.Ordinal)
+            .Replace("\"minY\": { \"value\": -4, \"unit\": \"mm\" }", "\"minY\": { \"value\": 0, \"unit\": \"mm\" }", StringComparison.Ordinal)
+            .Replace("[32, 0, 0]", planePoint, StringComparison.Ordinal)
+            .Replace(
+                "\"normal\": { \"value\": [-1, 0, 0] }",
+                "\"normal\": { \"value\": [-1, 0, 0] }, \"radius\": { \"value\": 1.0, \"unit\": \"mm\" }",
+                StringComparison.Ordinal);
+
+        Assert.Contains("\"minY\": { \"value\": 0,", Half("[32, 0, 0]"), StringComparison.Ordinal);
+        Assert.Contains("[32, 2, 0]", Half("[32, 2, 0]"), StringComparison.Ordinal);
+
+        var path = Path.Combine(_root, "models", "off-mirror.json");
+        File.WriteAllText(path, Half("[32, 2, 0]"));
+
+        var refused = Cli("run", path, "--json");
+
+        Assert.NotEqual(0, refused.ExitCode);
+        Assert.Contains("/detector/radius", refused.Stdout + refused.Stderr, StringComparison.Ordinal);
+        Assert.Contains("mirrored half", refused.Stdout + refused.Stderr, StringComparison.Ordinal);
+
+        // The control: the same radius centered on the mirror runs.
+        Run("on-mirror", Half("[32, 0, 0]"));
     }
 
     /// <summary>
@@ -908,6 +1039,88 @@ public sealed class DetectorExtentTests : IDisposable
         Assert.All(
             outcome.Trajectories,
             t => Assert.Equal(Offset(t.PointsMm[^1]) > RadiusM, t.Fate == DetectorTally.MissedChannel));
+    }
+
+    /// <summary>
+    /// <c>einzel test</c> carries what qualified a number onto the assertion it passed, so a
+    /// transmission an unbounded plane counted beyond the instrument says so there too.
+    /// </summary>
+    /// <remarks>
+    /// The expectation is exact: nothing in the section is in the beam's way, so every ion
+    /// crosses the plane and the transmission is one. The control is the same model with a
+    /// radius wide enough to hold every crossing, which passes the same assertion with no
+    /// such warning - and both pass, because a warning never changes a verdict.
+    /// </remarks>
+    [Fact]
+    public void ATestAssertionCarriesTheWarningItsFigureEarned()
+    {
+        Assert.Equal(0, Cli("init", _root).ExitCode);
+
+        void Write(string name, string? radius)
+        {
+            File.WriteAllText(
+                Path.Combine(_root, "models", $"{name}.json"), GroundedSection(200, radius));
+            File.WriteAllText(
+                Path.Combine(_root, "tests", $"{name}.json"),
+                $$"""
+                {
+                  "model": "../models/{{name}}.json",
+                  "expect": [ { "figureOfMerit": "transmission", "value": 1.0, "tolerance": 1e-12, "ions": 200 } ]
+                }
+                """);
+        }
+
+        Write("open", radius: null);
+        Write("wide", radius: """{ "value": 1000.0, "unit": "mm" }""");
+
+        var run = Cli("test", _root, "--json");
+        var tests = JsonNode.Parse(run.Stdout)!["tests"]!.AsArray();
+
+        JsonNode Assertion(string name) => Assert.Single(
+            tests, t => t!["name"]!.GetValue<string>() == name)!["assertions"]![0]!;
+
+        static bool SaysBeyond(JsonNode assertion) => assertion["warnings"]!.AsArray()
+            .Any(w => w!["code"]!.GetValue<string>() == DetectorTally.BeyondCode);
+
+        Assert.True(Assertion("open")["passed"]!.GetValue<bool>());
+        Assert.True(SaysBeyond(Assertion("open")));
+
+        Assert.True(Assertion("wide")["passed"]!.GetValue<bool>());
+        Assert.False(SaysBeyond(Assertion("wide")));
+
+        // And the terminal prints it under the number.
+        Assert.Contains(DetectorTally.BeyondCode, Cli("test", _root).Stderr, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The viewport's bundle earns the same warning a run does when an unbounded plane
+    /// counted a crossing beyond the instrument, and none when a radius was declared.
+    /// </summary>
+    [Fact]
+    public void TheViewportSaysWhatAnUnboundedPlaneCountedBeyondTheInstrument()
+    {
+        Assert.Equal(0, Cli("init", _root).ExitCode);
+
+        ViewportOutcome Draw(string name, string? radius)
+        {
+            var path = Path.Combine(_root, "models", $"{name}.json");
+            File.WriteAllText(path, GroundedSection(60, radius));
+            return ViewportCommand.Execute(path, samplesPerPath: 16);
+        }
+
+        var open = Draw("open", radius: null);
+        var bounded = Draw("bounded", radius: """{ "value": 5.0, "unit": "mm" }""");
+
+        // The shadow is |y| <= 5 mm, so a path labelled arrived beyond it is what the
+        // warning counts; at 500 mm a thermal packet puts a real share there.
+        var beyond = open.Trajectories.Count(
+            t => t.Fate == "arrived" && Math.Abs(t.PointsMm[^1][1]) > 5.0);
+
+        Assert.InRange(beyond, 1, 59);
+        var warning = Assert.Single(open.Warnings, w => w.Code == DetectorTally.BeyondCode);
+        Assert.StartsWith($"{beyond} of 60 counted arrival(s)", warning.Message, StringComparison.Ordinal);
+
+        Assert.DoesNotContain(bounded.Warnings, w => w.Code == DetectorTally.BeyondCode);
     }
 
     /// <summary>
