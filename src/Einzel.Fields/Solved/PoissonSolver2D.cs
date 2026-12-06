@@ -237,7 +237,7 @@ public static class PoissonSolver2D
             return (potential, new SolveReport(true, 0, 0.0, 0.0, 0.0)
             {
                 CoarsestNodes = grid.NodeCount,
-                Warnings = WithinAppliedRange(mask, potential, source),
+                Warnings = WithinAppliedRange(mask, potential, source, 0.0),
             });
         }
 
@@ -268,7 +268,7 @@ public static class PoissonSolver2D
                 Levels = work.Levels,
                 Sweeps = work.Sweeps,
                 CoarsestNodes = work.CoarsestNodes,
-                Warnings = WithinAppliedRange(mask, potential, source),
+                Warnings = WithinAppliedRange(mask, potential, source, current / initial),
             });
     }
 
@@ -283,7 +283,7 @@ public static class PoissonSolver2D
     /// above everything applied to it, and that is the physics rather than a failure.
     /// </remarks>
     private static IReadOnlyList<Core.Results.ValidityWarning> WithinAppliedRange(
-        DirichletMask mask, ScalarField2D potential, ScalarField2D? source)
+        DirichletMask mask, ScalarField2D potential, ScalarField2D? source, double residualRatio)
     {
         if (source is not null)
         {
@@ -292,7 +292,7 @@ public static class PoissonSolver2D
 
         MaximumPrinciple.DisturbForTest.Value?.Invoke(potential.Values);
 
-        return MaximumPrinciple.Warnings(MaximumPrinciple.Check(mask, potential));
+        return MaximumPrinciple.Warnings(MaximumPrinciple.Check(mask, potential, residualRatio));
     }
 
     private static void VCycle(

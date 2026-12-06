@@ -81,8 +81,67 @@ public sealed record MaximumPrinciple(
     /// room above what is held, and is three orders inside ACC-1's part per million. The
     /// failures this exists for are a factor of several.
     /// </para>
+    /// <para>
+    /// This is the least allowance. A solve that stopped at a looser residual - because its
+    /// document asked for one - is allowed more, as <see cref="AllowanceFraction"/> says.
+    /// </para>
     /// </remarks>
     public const double ToleranceFraction = 1e-9;
+
+    /// <summary>
+    /// The allowance for a solve that stopped at a loose residual, as a multiple of that
+    /// residual (the final over the initial).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A document may ask for a loose solve - a <c>tolerance</c> of 1e-2 on its own element is
+    /// a legitimate request for a quick look - and an iterate stopped that early is short of the
+    /// discrete solution by an amount of the order of its residual, which a V-cycle's coarse
+    /// correction does not keep inside the applied range. Measured on the shipped einzel lens,
+    /// whose electrodes hold 0 and 500 V: stopped after one cycle at a relative residual of
+    /// 3.6e-3, three nodes sit 9.99 V above 500, 2.0e-2 of the applied scale, which is 5.5
+    /// times the residual; after two cycles, at 1.5e-4, the furthest is 3.0e-5 V outside,
+    /// 6e-8 of the scale. Held to <see cref="ToleranceFraction"/> alone, both read as a solve
+    /// that is not a solution, and <c>einzel solve</c> exited 4 on a model doing what it was
+    /// asked.
+    /// </para>
+    /// <para>
+    /// A hundred times the residual leaves eighteen times the margin that measurement needs,
+    /// and it is the residual the solve reached rather than the tolerance it was given, so a
+    /// solve that converged far below a loose request is still held tightly.
+    /// </para>
+    /// </remarks>
+    public const double ResidualMultiple = 100.0;
+
+    /// <summary>
+    /// The most the residual may widen the allowance to, as a fraction of the applied scale.
+    /// </summary>
+    /// <remarks>
+    /// Whatever a solve's residual: a diverged one has a residual larger than it started with,
+    /// and the failures this check exists for are a factor of several - 486 V of 100 is 3.86 of
+    /// the applied scale outside - so a tenth stays well below them.
+    /// </remarks>
+    public const double ResidualCap = 0.1;
+
+    /// <summary>
+    /// The allowance a solve stopped at a given relative residual is held to, as a fraction of
+    /// the applied scale: <see cref="ToleranceFraction"/>, widened to
+    /// <see cref="ResidualMultiple"/> times the residual and no further than
+    /// <see cref="ResidualCap"/>.
+    /// </summary>
+    /// <param name="residualRatio">The residual the solve stopped at over the one it started at; zero when unknown or already solved.</param>
+    /// <returns>The fraction of the applied scale a node may sit outside the applied range.</returns>
+    public static double AllowanceFraction(double residualRatio)
+    {
+        // Written so a NaN, a zero or a negative ratio widens nothing; Math.Min takes an
+        // infinite one to the cap.
+        if (!(residualRatio > 0.0))
+        {
+            return ToleranceFraction;
+        }
+
+        return Math.Max(ToleranceFraction, Math.Min(ResidualMultiple * residualRatio, ResidualCap));
+    }
 
     /// <summary>
     /// For tests alone: something done to a source-free solve's node values after the last
@@ -111,9 +170,13 @@ public sealed record MaximumPrinciple(
     /// <summary>Checks a solved cross-section against what its mask applied.</summary>
     /// <param name="mask">The mask the potential was solved under.</param>
     /// <param name="potential">The solved potential.</param>
+    /// <param name="residualRatio">
+    /// The relative residual the solve stopped at, which widens the allowance as
+    /// <see cref="AllowanceFraction"/> says; zero holds the potential to <see cref="ToleranceFraction"/>.
+    /// </param>
     /// <returns>The finding, or null when every node is within the applied range.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    public static MaximumPrinciple? Check(DirichletMask mask, ScalarField2D potential)
+    public static MaximumPrinciple? Check(DirichletMask mask, ScalarField2D potential, double residualRatio = 0.0)
     {
         ArgumentNullException.ThrowIfNull(mask);
         ArgumentNullException.ThrowIfNull(potential);
@@ -157,7 +220,7 @@ public sealed record MaximumPrinciple(
             }
         }
 
-        if (!Compare(potential.Values, lo, hi, out var worst, out var extreme, out var excess, out var count))
+        if (!Compare(potential.Values, lo, hi, residualRatio, out var worst, out var extreme, out var excess, out var count))
         {
             return null;
         }
@@ -171,9 +234,13 @@ public sealed record MaximumPrinciple(
     /// <summary>Checks a solved volume against what its mask applied.</summary>
     /// <param name="mask">The mask the potential was solved under.</param>
     /// <param name="potential">The solved potential.</param>
+    /// <param name="residualRatio">
+    /// The relative residual the solve stopped at, which widens the allowance as
+    /// <see cref="AllowanceFraction"/> says; zero holds the potential to <see cref="ToleranceFraction"/>.
+    /// </param>
     /// <returns>The finding, or null when every node is within the applied range.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    public static MaximumPrinciple? Check(DirichletMask3D mask, ScalarField3D potential)
+    public static MaximumPrinciple? Check(DirichletMask3D mask, ScalarField3D potential, double residualRatio = 0.0)
     {
         ArgumentNullException.ThrowIfNull(mask);
         ArgumentNullException.ThrowIfNull(potential);
@@ -228,7 +295,7 @@ public sealed record MaximumPrinciple(
             }
         }
 
-        if (!Compare(potential.Values, lo, hi, out var worst, out var extreme, out var excess, out var count))
+        if (!Compare(potential.Values, lo, hi, residualRatio, out var worst, out var extreme, out var excess, out var count))
         {
             return null;
         }
@@ -304,11 +371,13 @@ public sealed record MaximumPrinciple(
 
     private static void Widen(double value, ref double lo, ref double hi)
     {
-        // A NaN applied value poisons the range instead of vanishing from it, and stays: a
-        // range that ignored one would be a range of what happened to be finite. The first
+        // A non-finite applied value poisons the range instead of vanishing from it, and stays:
+        // a range that ignored one would be a range of what happened to be finite. The first
         // version wrote this as `!(value >= lo)`, which took a NaN in and then let the next
         // finite value replace it, so it poisoned the range only if it came last in the scan.
-        if (double.IsNaN(value))
+        // An infinity poisons it too: as an end of the range it makes the tolerance infinite,
+        // and an infinite tolerance accepts every node, infinite ones included.
+        if (!double.IsFinite(value))
         {
             lo = double.NaN;
             hi = double.NaN;
@@ -335,6 +404,7 @@ public sealed record MaximumPrinciple(
         ReadOnlySpan<double> values,
         double lo,
         double hi,
+        double residualRatio,
         out long worst,
         out double extreme,
         out double excess,
@@ -352,7 +422,7 @@ public sealed record MaximumPrinciple(
             return false;
         }
 
-        var tolerance = (ToleranceForTest.Value ?? ToleranceFraction) * Math.Max(hi - lo, Math.Max(Math.Abs(lo), Math.Abs(hi)));
+        var tolerance = (ToleranceForTest.Value ?? AllowanceFraction(residualRatio)) * Math.Max(hi - lo, Math.Max(Math.Abs(lo), Math.Abs(hi)));
         var floor = lo - tolerance;
         var ceiling = hi + tolerance;
 

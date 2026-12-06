@@ -108,7 +108,7 @@ public static class PoissonSolver3D
             return (potential, new SolveReport(true, 0, 0.0, 0.0, 0.0)
             {
                 CoarsestNodes = grid.NodeCount,
-                Warnings = WithinAppliedRange(mask, potential, source),
+                Warnings = WithinAppliedRange(mask, potential, source, 0.0),
             });
         }
 
@@ -173,7 +173,7 @@ public static class PoissonSolver3D
                 Sweeps = work.Sweeps + (hierarchy?.Sweeps ?? 0L),
                 CoarsestNodes = hierarchy is null ? work.CoarsestNodes : hierarchy.Coarsest.NodeCount,
                 Galerkin = hierarchy is not null,
-                Warnings = WithinAppliedRange(mask, potential, source),
+                Warnings = WithinAppliedRange(mask, potential, source, current / initial),
             });
     }
 
@@ -186,7 +186,7 @@ public static class PoissonSolver3D
     /// density in it, and a potential above everything on its boundary is what that means.
     /// </remarks>
     private static IReadOnlyList<Core.Results.ValidityWarning> WithinAppliedRange(
-        DirichletMask3D mask, ScalarField3D potential, ScalarField3D? source)
+        DirichletMask3D mask, ScalarField3D potential, ScalarField3D? source, double residualRatio)
     {
         if (source is not null)
         {
@@ -195,7 +195,7 @@ public static class PoissonSolver3D
 
         MaximumPrinciple.DisturbForTest.Value?.Invoke(potential.Values);
 
-        return MaximumPrinciple.Warnings(MaximumPrinciple.Check(mask, potential));
+        return MaximumPrinciple.Warnings(MaximumPrinciple.Check(mask, potential, residualRatio));
     }
 
     /// <summary>

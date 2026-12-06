@@ -198,15 +198,19 @@ public sealed class MaximumPrincipleSurfaceTests : IDisposable
         Assert.Contains(Code, disturbed.Stderr, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void AnExportedFieldIsRefused()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnExportedFieldIsRefused(bool composite)
     {
         // Export refuses an unconverged channel because a file of it would look like a result,
         // and a field outside the range of what was applied is worse than unconverged: the
-        // same refusal, naming what was found, and no file.
+        // same refusal, naming what was found, and no file. The composite export samples the
+        // summed field by another path and is held to the same rule.
         var model = Write();
+        string[] args = composite ? ["export", model, "--composite", "--json"] : ["export", model, "--json"];
 
-        var clean = Run("export", model, "--json");
+        var clean = Run(args);
 
         Assert.Equal(0, clean.ExitCode);
         Assert.DoesNotContain(Code, clean.Stdout + clean.Stderr, StringComparison.Ordinal);
@@ -223,7 +227,7 @@ public sealed class MaximumPrincipleSurfaceTests : IDisposable
 
         try
         {
-            disturbed = Run("export", model, "--json");
+            disturbed = Run(args);
         }
         finally
         {

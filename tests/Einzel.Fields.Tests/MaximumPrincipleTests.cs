@@ -218,19 +218,55 @@ public sealed class MaximumPrincipleTests(ITestOutputHelper output)
         Assert.Equal(1, found.Nodes);
     }
 
+    [Theory]
+    [InlineData(0.0, 1e-9)]
+    [InlineData(-1.0, 1e-9)]
+    [InlineData(double.NaN, 1e-9)]
+    [InlineData(1e-12, 1e-9)]
+    [InlineData(1e-5, 1e-3)]
+    [InlineData(1e-3, 0.1)]
+    [InlineData(1.0, 0.1)]
+    [InlineData(double.PositiveInfinity, 0.1)]
+    public void TheAllowanceWidensWithTheResidualAndNoFurtherThanATenth(double residualRatio, double expected)
+    {
+        // A hundred times the residual the solve stopped at, never below a part per billion and
+        // never above a tenth of the applied scale. A ratio that is not a positive number - an
+        // already-solved field, or one nobody measured - widens nothing.
+        Assert.Equal(expected, MaximumPrinciple.AllowanceFraction(residualRatio), 15);
+    }
+
     [Fact]
-    public void AnAppliedValueThatIsNotANumberIsAFinding()
+    public void ANodeTheResidualAccountsForIsNotAFinding()
+    {
+        // 100.001 V where 100 is the most applied: a millionth of a hundred volts is 1e-5 of the
+        // scale, outside a part per billion and inside a hundred times a residual of 1e-6.
+        var mask = Plate2D();
+        var (potential, _) = PoissonSolver2D.Solve(mask);
+        potential[5, 7] = 100.001;
+
+        Assert.NotNull(MaximumPrinciple.Check(mask, potential));
+        Assert.NotNull(MaximumPrinciple.Check(mask, potential, 1e-8));
+        Assert.Null(MaximumPrinciple.Check(mask, potential, 1e-6));
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void AnAppliedValueThatIsNotFiniteIsAFinding(double applied)
     {
         // A range that ignored a NaN applied value would be a range of what happened to be
-        // finite, and the solve beside it would read as inside. Moved after a correct solve,
-        // so every node is finite and only the applied value can say anything is wrong.
+        // finite, and the solve beside it would read as inside. An infinity is worse than
+        // ignored if taken in: as an end of the range it makes the tolerance infinite, which
+        // accepts every node. Moved after a correct solve, so every node is finite and only
+        // the applied value can say anything is wrong.
         var plane = Plate2D();
         var (potential2, _) = PoissonSolver2D.Solve(plane);
-        plane.Fix(16, 16, double.NaN);
+        plane.Fix(16, 16, applied);
 
         var volume = Plate3D();
         var (potential3, _) = PoissonSolver3D.Solve(volume);
-        volume.Fix(8, 8, 8, double.NaN);
+        volume.Fix(8, 8, 8, applied);
 
         Assert.NotNull(MaximumPrinciple.Check(plane, potential2));
         Assert.NotNull(MaximumPrinciple.Check(volume, potential3));

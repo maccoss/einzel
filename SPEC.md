@@ -2848,18 +2848,21 @@ published numbers.
   run. Both solvers now end every source-free solve with one pass over the nodes against the
   range of everything applied to that solve - fixed nodes, cut-arm potentials, and the zero an
   unpinned Dirichlet face falls back to - per channel for a driven or staged geometry, and a
-  node more than 1e-9 of the applied scale outside it (or not finite) is
-  `field.outside-applied-range`, a ValidityViolation on `SolveReport.Warnings`; `einzel solve`
-  exits 4 on it, `export` refuses to write it, and `test` refuses with the code named. A solve
-  with a source is exempt. Evidence: `MaximumPrincipleTests` (30
+  node more than 1e-9 of the applied scale outside it (a hundred times the residual the solve
+  stopped at, to at most a tenth, where the document asked for a loose solve), or not finite, or
+  an applied value that is not finite, is `field.outside-applied-range`, a ValidityViolation on `SolveReport.Warnings`;
+  `einzel solve` exits 4 on it, `export` refuses to write it, per channel or `--composite`, and
+  `test` refuses with the code named. A solve
+  with a source is exempt. Evidence: `MaximumPrincipleTests` (39
   cases, including a real solve stopped after one cycle and a real volume solve that diverges,
   each reporting it unprompted, the source
   exemption in each dimension with its control, and each builder route with one channel
   disturbed at a time), `MaximumPrincipleSurfaceTests` (`solve`, `run`,
-  `preview`, `export`, `test`, `render section`, `sweep`, each against the same command
+  `preview`, `export` and `export --composite`, `test`, `render section`, `sweep`, each against the same command
   undisturbed), and `MaximumPrincipleCorpusTests` (every shipped template and example, every
   channel's report, silent at 1e-11 - a hundredth of the shipped allowance; controls on a
-  static lens and on the second channel of the driven funnel). Mutation-checked: see
+  static lens and on the second channel of the driven funnel; the lens loosened to 1e-1, 1e-2
+  and 1e-3 silent at the shipped allowance, with a kilovolt node as its control). Mutation-checked: see
   `docs/changelog.md`. **Not done:** `SensitivityFields` and `PlanarMirror.Build` call the
   solver themselves and still discard or do not surface its report, and `BasisFieldSet` keeps
   its reports without anything reading their warnings; the mean-field and particle-in-cell

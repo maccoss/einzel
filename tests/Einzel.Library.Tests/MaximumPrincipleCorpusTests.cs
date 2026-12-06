@@ -143,6 +143,73 @@ public sealed class MaximumPrincipleCorpusTests(ITestOutputHelper output) : IDis
         Assert.Contains("basis channel 1,", found, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(1e-1)]
+    [InlineData(1e-2)]
+    [InlineData(1e-3)]
+    public void ALooseSolveTheDocumentAskedForIsNotAFinding(double tolerance)
+    {
+        // A document may ask its own element for a loose solve, and the lens stopped after one
+        // cycle at a relative residual of 3.6e-3 holds three nodes 9.99 V above its 500 V: the
+        // iterate is short of the discrete solution by the order of its residual, which is what
+        // the solve was asked for, not a solve gone somewhere else. Held to a part per billion
+        // alone, every one of these exited 4.
+        var solves = 0;
+        var elements = 0;
+        var findings = new List<string>();
+
+        Inspect("loose einzel-lens", Loosened("einzel-lens", tolerance), null, findings, ref elements, ref solves);
+
+        Assert.Equal(1, elements);
+        Assert.Empty(findings);
+    }
+
+    [Fact]
+    public void ALooseSolveIsStillHeldToItsResidual()
+    {
+        // The control: widening the allowance by the residual must not widen it to anything.
+        // The same loose lens with a node moved to a kilovolt - twice what is applied, the
+        // factor-of-several failure this check exists for - is still a finding.
+        var solves = 0;
+        var elements = 0;
+        var findings = new List<string>();
+
+        MaximumPrinciple.DisturbForTest.Value = values => values[values.Length / 2] = 1000.0;
+
+        try
+        {
+            Inspect("loose einzel-lens", Loosened("einzel-lens", 1e-1), null, findings, ref elements, ref solves);
+        }
+        finally
+        {
+            MaximumPrinciple.DisturbForTest.Value = null;
+        }
+
+        Assert.Single(findings);
+    }
+
+    /// <summary>A template with every solved element's tolerance set to the one given.</summary>
+    private static string Loosened(string template, double tolerance)
+    {
+        var node = System.Text.Json.Nodes.JsonNode.Parse(DeviceTemplates.Read(template))!;
+        var loosened = 0;
+
+        foreach (var field in node["fields"]!.AsArray())
+        {
+            foreach (var key in new[] { "solve", "solve3d" })
+            {
+                if (field![key] is System.Text.Json.Nodes.JsonObject solve)
+                {
+                    solve["tolerance"] = tolerance;
+                    loosened++;
+                }
+            }
+        }
+
+        Assert.True(loosened > 0, $"{template} has no solved element to loosen");
+        return node.ToJsonString();
+    }
+
     private void Inspect(
         string label, string json, string? directory, List<string> findings, ref int elements, ref int solves)
     {

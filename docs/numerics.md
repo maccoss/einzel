@@ -469,7 +469,13 @@ validity violation on the `SolveReport`. It is exact for the discretization and 
 only for the continuum: every stencil here writes a free node as a positively weighted
 mean of what its arms reach. The tolerance, 1e-9 of the applied scale, allows for an
 iterate stopped short of converged and nothing else; every shipped solve stays inside
-1e-11, which the corpus survey holds (an ad-hoc run once found them inside 1e-13). It is about nodes - the cubic
+1e-11, which the corpus survey holds (an ad-hoc run once found them inside 1e-13). A solve
+its document asked to stop early is allowed a hundred times the relative residual it
+stopped at, never more than a tenth of the applied scale: the shipped einzel lens asked
+for 1e-2 stops after one cycle at 3.6e-3 with three nodes 9.99 V above its 500 V, which
+is the iterate short of the solution by the order of its residual, not a solve gone
+somewhere else - and the failures the check exists for are several times the applied
+scale. It is about nodes - the cubic
 interpolants overshoot near a conductor by construction - and a solve with a source is
 exempt, because a charge density lifts a potential above its boundaries and that is
 the physics.

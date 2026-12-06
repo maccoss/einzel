@@ -199,6 +199,11 @@ public static class ExportCommand
         var warnings = new List<ValidityWarning>(probe.Warnings);
         warnings.AddRange(probe.InstantWarnings(atUs));
 
+        // Refused as the per-channel export refuses it, and before a dry run answers for the same
+        // reason: a file of a field outside the range of what was applied to it would look like
+        // a result, and summing it with the other elements does not make it one.
+        RefuseOutsideAppliedRange(warnings, "/fields");
+
         if (dryRun)
         {
             // Nothing is sampled: the grid and its size are the whole answer to "what would this
@@ -352,6 +357,29 @@ public static class ExportCommand
     /// per-channel cross-section export writes for its flat axis.
     /// </summary>
     private const double FlatAxisSpacingMetres = 1.0;
+
+    /// <summary>
+    /// Refuses a field that a solve found outside the range of what was applied to it: the one
+    /// rule both exports follow, the per-channel one and the composite one.
+    /// </summary>
+    /// <param name="warnings">What the solve or the assembly reported.</param>
+    /// <param name="path">Where in the model the refusal points.</param>
+    /// <exception cref="EinzelException">One of the warnings is <see cref="MaximumPrinciple.Code"/>.</exception>
+    private static void RefuseOutsideAppliedRange(IEnumerable<ValidityWarning> warnings, string path)
+    {
+        if (warnings.FirstOrDefault(w => w.Code == MaximumPrinciple.Code) is { } outside)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.ConvergenceFailed,
+                Path = path,
+                Constraint = $"{MaximumPrinciple.Code}: {outside.Message}",
+                Suggestion = "a picture of a field outside the range of what was applied to it "
+                    + "would look like a result; run 'einzel solve' to see which channel, and "
+                    + "change the cell size so the smallest electrode spans several cells",
+            });
+        }
+    }
 
     private static EinzelException Refuse(string path, string constraint, string suggestion) =>
         new(new EinzelError
@@ -739,18 +767,7 @@ public static class ExportCommand
             // and a file is the form most likely to be opened by someone who never sees the
             // warning that came with it. `einzel solve` fails on this too; the verbs that carry
             // a field inside an envelope (run, preview, figures, studies) taint instead.
-            if (channel.Report.Warnings.FirstOrDefault(w => w.Code == MaximumPrinciple.Code) is { } outside)
-            {
-                throw new EinzelException(new EinzelError
-                {
-                    Code = ErrorCodes.ConvergenceFailed,
-                    Path = $"/fields/{element.Index}",
-                    Constraint = $"{MaximumPrinciple.Code}: {outside.Message}",
-                    Suggestion = "a picture of a field outside the range of what was applied to it "
-                        + "would look like a result; run 'einzel solve' to see which channel, and "
-                        + "change the cell size so the smallest electrode spans several cells",
-                });
-            }
+            RefuseOutsideAppliedRange(channel.Report.Warnings, $"/fields/{element.Index}");
         }
 
         // Once per element, from the first channel: every channel of an element solves on the

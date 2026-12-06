@@ -36,8 +36,10 @@ become a feature release without being renamed twice.
   wrong problem - 486 V in a box whose electrodes hold 100, in the case this project once
   measured - used to be reported as converged; it now carries a validity violation that cannot
   be suppressed, on `einzel solve`, `run`, `preview`, every figure and every study.
+  A solve whose document asked for a loose tolerance is allowed an overshoot of the order of
+  the residual it stopped at, so a quick look is not reported as a broken solve.
   `einzel solve` exits 4 on it and its `--json` gains `withinAppliedRange`; `einzel export`
-  refuses to write such a field and `einzel test` refuses with the code named. No shipped template
+  refuses to write such a field, per channel or `--composite`, and `einzel test` refuses with the code named. No shipped template
   or example trips it. Space-charge solves, which have charge in them, are exempt.
 - **`einzel solve` reports warnings**, in `--json` and on stderr. It reported residuals and node
   counts and nothing else.
