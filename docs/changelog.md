@@ -4998,6 +4998,11 @@ Two findings from Stage 1 that bear on the spec:
   every such case was about the doubling. And **the mutation check for help reproduced the
   defect it was checking**: with the help answer removed, `init --help` scaffolded a project in
   the test output folder, which had to be removed by hand - a later `einzel test` run from
-  there would have found it. Left: `einzel --version --zzz` and `einzel --help --zzz` still
-  answer and ignore the extra word, and the per-verb help says which flags a verb reads and
-  whether each takes a value, not what each means. `docs/cli.md`.
+  there would have found it. **And the first commit left the line in front of every verb**:
+  `einzel --version --zzz` printed the version and `einzel --help --zzz` the help, dropping the
+  word, and `einzel help run` printed the top-level help where the verb's was asked for. Both
+  now take nothing after them but `--json` - and help a command, whose help it then is, the
+  same bytes as `einzel run --help` - and refuse anything else at the word (exit 1, JSON under
+  `--json`). Six cases and the `--json` control; mutated twice (the trailing words ignored:
+  nine fail; `--json` refused too: six fail). Left: the per-verb help says which flags a verb
+  reads and whether each takes a value, not what each means. `docs/cli.md`.

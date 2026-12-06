@@ -645,4 +645,52 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
 
         Assert.Contains("unknown command 'bogus'\n", stderr.Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// <c>einzel --version</c> and <c>einzel --help</c> refuse a word after them they do not
+    /// read, where they answered and dropped it; <c>--json</c> is the one they accept.
+    /// </summary>
+    [Theory]
+    [InlineData("--version", "--zzz")]
+    [InlineData("--version", "run")]
+    [InlineData("--help", "--zzz")]
+    [InlineData("-h", "--zzz")]
+    [InlineData("help", "--vtu")]
+    [InlineData("--help", "rnu")]
+    public void TheTopLevelHelpAndVersionRefuseAWordTheyDoNotRead(string first, string extra)
+    {
+        var (code, stdout, stderr) = Cli(first, extra);
+
+        Assert.Equal((int)ExitCode.ValidationFailure, code);
+        Assert.Contains(extra, stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain("usage: einzel <command>", stdout, StringComparison.Ordinal);
+
+        (code, stdout, _) = Cli(first, extra, "--json");
+
+        Assert.Equal((int)ExitCode.ValidationFailure, code);
+        using var document = JsonDocument.Parse(stdout);
+        Assert.Equal(ErrorCodes.SchemaInvalid, document.RootElement.GetProperty("errors")[0].GetProperty("code").GetString());
+
+        // The control: the word alone, or with --json, is still answered.
+        Assert.Equal(0, Cli(first).ExitCode);
+        Assert.Equal(0, Cli(first, "--json").ExitCode);
+    }
+
+    /// <summary><c>einzel help run</c> is <c>einzel run --help</c>, where it was the top-level help.</summary>
+    [Theory]
+    [InlineData("help")]
+    [InlineData("--help")]
+    [InlineData("-h")]
+    public void HelpBeforeAVerbIsThatVerbsHelp(string first)
+    {
+        var (code, stdout, _) = Cli(first, "run");
+
+        Assert.Equal(0, code);
+        Assert.Equal(Cli("run", "--help").Stdout, stdout);
+
+        (code, stdout, _) = Cli(first, "render", "still");
+
+        Assert.Equal(0, code);
+        Assert.Equal(Cli("render", "still", "--help").Stdout, stdout);
+    }
 }

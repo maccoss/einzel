@@ -2889,8 +2889,10 @@ published numbers.
   written with one dash, and - for switches - given a value, holds every verb's help and the
   top-level help's verb lines to the registry, and holds the 18 command lines the shell
   journals to it too; mutation-checked thirteen ways, every one caught (`docs/changelog.md`).
-  The MCP server journals and starts no command line. **Left:** `einzel --version --zzz` and
-  `einzel --help --zzz` still answer and ignore the extra word; and the per-verb help says
+  The MCP server journals and starts no command line. `einzel --version --zzz` and `einzel --help
+  --zzz`, which answered and dropped the word, are refused too, and `einzel help run` is `run`'s
+  help (`UnknownFlagTests.TheTopLevelHelpAndVersionRefuseAWordTheyDoNotRead`,
+  `HelpBeforeAVerbIsThatVerbsHelp`). **Left:** the per-verb help says
   which flags a verb reads and whether each takes a value, not what each means. The shell's
   `einzel undo` (below) is the one journalled line that names no verb, and is unchanged.
 - ~~**The viewport and stills sample a driven field at t = 0 with no warning**~~ - **done,

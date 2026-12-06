@@ -955,7 +955,9 @@ without being listed; `UnknownFlagTests` also holds every flag written on a verb
 top-level help, and `WrittenCommandLinesTests` every command line in the source and these pages, to
 the same registry, so one cannot be documented without being accepted. What the help does not carry
 is a sentence per flag - the registry says which flags a verb reads, not what they mean; this page
-does.
+does. `einzel help run` and `einzel --help run` are the same help as `einzel run --help`, and
+`einzel --help` and `einzel --version` take nothing after them but `--json`: `einzel --version
+--zzz` printed the version and dropped the word, and is now refused at it.
 
 **A flag's value is read by one of four readers, and refused one way.** A number (`TryNumberFlag`)
 is finite and in the invariant culture. A whole number (`TryWholeFlag`) is **digits alone** - no

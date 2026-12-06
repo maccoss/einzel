@@ -134,16 +134,15 @@ public static class Program
 
     private static int Dispatch(string[] args, CommandLine? parsed)
     {
-        if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
+        if (args.Length == 0)
         {
             Console.Out.Write(Usage);
             return (int)ExitCode.Success;
         }
 
-        if (args[0] is "--version")
+        if (args[0] is "-h" or "--help" or "help" or "--version")
         {
-            Console.Out.WriteLine(EngineBuild.Version);
-            return (int)ExitCode.Success;
+            return TopLevel(args, parsed!);
         }
 
         // Parsed once, by Main, inside its catch: parsed again here, a failure in the parse
@@ -762,13 +761,70 @@ public static class Program
     private static bool NamesAFile(CommandLine options) =>
         options.Positional.Count > 0 && !string.IsNullOrWhiteSpace(options.Positional[0]);
 
-    private static int Unknown(string verb, CommandLine options)
+    /// <summary>
+    /// <c>einzel --help</c> and <c>einzel --version</c>, which read nothing after them but
+    /// <c>--json</c> - and a verb, after help, whose help it then is.
+    /// </summary>
+    /// <remarks>
+    /// Both answered whatever followed and dropped it: <c>einzel --version --zzz</c> printed the
+    /// version, and <c>einzel help run</c> printed the top-level help where the verb's was asked
+    /// for. A word they do not read is refused as any verb refuses one.
+    /// </remarks>
+    private static int TopLevel(string[] args, CommandLine options)
+    {
+        var rest = args.Skip(1).Where(a => a is not "--json" && a != "--json=true").ToArray();
+
+        if (args[0] is not "--version" && rest.Length > 0 && !rest[0].StartsWith('-'))
+        {
+            if (VerbHelp.For(rest, Usage) is { } help)
+            {
+                Console.Out.Write(options.Has("json") ? CommandJson.Write(help) : help.Text());
+                return (int)ExitCode.Success;
+            }
+
+            return Unknown(rest[0], options, "/args/1");
+        }
+
+        if (rest.Length > 0)
+        {
+            var word = rest[0];
+            var known = args[0] is "--version" ? "--version" : "--help";
+
+            Refuse(
+                options,
+                new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = word.StartsWith("--", StringComparison.Ordinal) ? FlagPath.Of(word[2..].Split('=')[0]) : "/args/1",
+                    Constraint = $"'{args[0]}' reads no '{word}'; it takes nothing after it but --json"
+                        + (known == "--help" ? " or a command" : string.Empty),
+                    Suggestion = known == "--help"
+                        ? "'einzel <command> --help' lists the flags a command reads"
+                        : $"drop '{word}'",
+                });
+
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        if (args[0] is "--version")
+        {
+            Console.Out.WriteLine(EngineBuild.Version);
+        }
+        else
+        {
+            Console.Out.Write(Usage);
+        }
+
+        return (int)ExitCode.Success;
+    }
+
+    private static int Unknown(string verb, CommandLine options, string path = "/args/0")
     {
         var nearest = VerbFlags.NearestOf(verb.TrimStart('-'), VerbFlags.ByVerb.Keys.Select(k => k.Split(' ')[0]).Distinct(StringComparer.Ordinal));
         var meant = nearest is null ? string.Empty : $" (did you mean '{nearest}'?)";
 
         return UsageRefusal(
-            options, $"unknown command '{verb}'{meant}\n" + Usage, $"'{verb}' is not a command einzel has{meant}", "/args/0");
+            options, $"unknown command '{verb}'{meant}\n" + Usage, $"'{verb}' is not a command einzel has{meant}", path);
     }
 
     /// <summary>The exit code for a refusal, by the class of its error (CLI-3).</summary>
