@@ -128,8 +128,7 @@ public static class ModeComparison
         // something if the two modes are asked about the same gas, and a compare that
         // dropped an imported field would be comparing them in a gas neither model
         // declares.
-        var gas = Io.GasFlowImport.Resolve(
-            model.Gas, Path.GetDirectoryName(absolute) ?? Directory.GetCurrentDirectory());
+        var gas = DeclaredFlight.GasFor(model);
 
         if (!gas.IsPresent)
         {
@@ -304,10 +303,8 @@ public static class ModeComparison
 
         for (var i = 0; i < cloud.Length; i++)
         {
-            var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, model.Gas.Seed, i);
-
-            var result = TrajectoryIntegrator.Integrate(
-                cloud[i], species, field, settings, detector, collisions: sampler);
+            var result = DeclaredFlight.Fly(
+                model, gas, species, field, settings, detector, in cloud[i], i, null, out _);
 
             if (result.Outcome == TrajectoryOutcome.StopConditionMet)
             {

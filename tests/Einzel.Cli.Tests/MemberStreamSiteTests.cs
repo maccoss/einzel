@@ -56,8 +56,10 @@ public sealed partial class MemberStreamSiteTests(ITestOutputHelper output)
 
         output.WriteLine($"{sites} stream construction(s) read");
 
-        // A scan that found nothing passes vacuously; the engine has a dozen of these.
-        Assert.True(sites >= 10, $"only {sites} stream constructions found; the scan is not reading the source");
+        // A scan that found nothing passes vacuously. The engine had a dozen of these; every
+        // model collision stream is now made in DeclaredCollisions.ForMember, which leaves
+        // eight, so the floor is set below that and well above none.
+        Assert.True(sites >= 5, $"only {sites} stream constructions found; the scan is not reading the source");
         Assert.True(
             wrong.Count == 0,
             "a random stream is seeded with a sum, which is the correlated spelling MemberRandom "

@@ -16,4 +16,11 @@
     <ProjectReference Include="..\Einzel.Transport\Einzel.Transport.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- For the flights the section and the animation draw: the drawn path's end is what has
+         to equal the run's, and a page holds it only as decimated page coordinates. A test
+         assembly, not a shipping one. -->
+    <InternalsVisibleTo Include="Einzel.Cli.Tests" />
+  </ItemGroup>
+
 </Project>

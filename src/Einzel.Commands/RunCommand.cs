@@ -1335,8 +1335,7 @@ public static class RunCommand
     {
         // The one place that knows where the model file is, so the one place that can
         // resolve a declared gas field.
-        var resolved = Io.GasFlowImport.Resolve(
-            model.Gas, Path.GetDirectoryName(validation.ModelPath) ?? ".");
+        var resolved = DeclaredFlight.GasFor(model);
 
         // THE CHECKPOINT, IF ANYBODY IS WATCHING. Created before the run rather than after
         // it, which is the whole point: this is the path a TIMS study takes, and it is the
@@ -1601,8 +1600,7 @@ public static class RunCommand
         bool exportVtu,
         RunProgress? progress)
     {
-        var resolved = Io.GasFlowImport.Resolve(
-            model.Gas, Path.GetDirectoryName(validation.ModelPath) ?? ".");
+        var resolved = DeclaredFlight.GasFor(model);
 
         var watcher = Watch(progress, project, validation);
 
@@ -1849,8 +1847,7 @@ public static class RunCommand
 
         // The one place that knows where the model file is, so the one place that can
         // resolve a declared velocity field.
-        var resolved = Io.GasFlowImport.Resolve(
-            model.Gas, Path.GetDirectoryName(validation.ModelPath) ?? ".");
+        var resolved = DeclaredFlight.GasFor(model);
 
         var watcher = Watch(progress, project, validation);
 
@@ -2315,8 +2312,7 @@ public static class RunCommand
         // gas with no flow in it and no complaint - which is the failure the sampler
         // used to refuse a flow outright to prevent, and removing that refusal
         // without this would have reintroduced it exactly.
-        var gas = Io.GasFlowImport.Resolve(
-            model.Gas, Path.GetDirectoryName(validation.ModelPath) ?? ".");
+        var gas = DeclaredFlight.GasFor(model);
 
         // The reportable number comes from the convergence study, not from a
         // single integration: one run has no honest uncertainty to quote.
@@ -2328,8 +2324,7 @@ public static class RunCommand
         var study = FlightTimeStudy.Run(
             launch, species, field, settings, detector,
             collisions: gas.IsPresent
-                ? () => new Transport.Collisions.CollisionSampler(
-                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed, member: 0)
+                ? () => DeclaredFlight.Collisions(model, gas, species)!
                 : null);
 
         var finest = study.Runs[^1];
@@ -2454,10 +2449,7 @@ public static class RunCommand
                 launch, species, field,
                 settings with { RelativeTolerance = model.RelativeTolerance },
                 detector, recorder,
-                collisions: gas.IsPresent
-                    ? new Transport.Collisions.CollisionSampler(
-                        gas, species.MassSi, species.ChargeSi, model.Gas.Seed, member: 0)
-                    : null);
+                collisions: DeclaredFlight.Collisions(model, gas, species));
 
             if (recorder.Samples.Count >= 2)
             {

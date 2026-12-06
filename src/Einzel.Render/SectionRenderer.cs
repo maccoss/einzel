@@ -119,6 +119,18 @@ public static class SectionRenderer
         /// </remarks>
         public IReadOnlyList<TrajectorySample>? Trajectory { get; init; }
 
+        /// <summary>
+        /// What the collision stream said about its own quality while
+        /// <see cref="Trajectory"/> was flown, carried onto every frame per GRD-2.
+        /// </summary>
+        /// <remarks>
+        /// The flight is flown once for the whole animation, so the evidence about it is
+        /// gathered once too and handed to each frame beside it. A frame drawn from a
+        /// flight through an extrapolated gas field and stamped with nothing to say so
+        /// would be the run's caveat dropped at the seam between flying and drawing.
+        /// </remarks>
+        public IReadOnlyList<ValidityWarning> TrajectoryWarnings { get; init; } = [];
+
         /// <summary>The instant this frame shows, in seconds.</summary>
         /// <remarks>
         /// <para>
@@ -250,9 +262,24 @@ public static class SectionRenderer
 
         var drawable = mode?.ProducesTrajectories ?? true;
 
-        var flown = spec.Trajectory && drawable
-            ? plan?.Trajectory ?? FlyForDrawing(model, spec, field, gas)
-            : null;
+        IReadOnlyList<TrajectorySample>? flown = null;
+
+        if (spec.Trajectory && drawable)
+        {
+            // The flight's own warnings travel with it - a collision rate bound exceeded,
+            // an imported pressure or flow field sampled past its extent - whether it was
+            // flown here or handed over by an animation that flew it once for every frame.
+            if (plan?.Trajectory is { } planned)
+            {
+                flown = planned;
+                warnings = [.. warnings, .. plan.TrajectoryWarnings];
+            }
+            else if (FlyForDrawing(model, spec, field, gas) is { } drawn)
+            {
+                flown = drawn.Samples;
+                warnings = [.. warnings, .. drawn.Warnings];
+            }
+        }
 
         // GRD-2: whatever the caller established about the validity of this flight
         // taints the drawing of it, with the same hatched rule a short-converged field
@@ -1236,7 +1263,7 @@ public static class SectionRenderer
     /// at once.
     /// </para>
     /// </remarks>
-    private static IReadOnlyList<TrajectorySample>? FlyForDrawing(
+    internal static DrawnFlight? FlyForDrawing(
         CompiledModel model,
         RenderSpec spec,
         IElectrostaticField field,
@@ -1257,10 +1284,7 @@ public static class SectionRenderer
         var collisions = gas ?? Transport.Collisions.BackgroundGas.FromModel(model.Gas);
 
         Transport.Collisions.CollisionSampler? Sampler() =>
-            collisions.IsPresent
-                ? new Transport.Collisions.CollisionSampler(
-                    collisions, species.MassSi, species.ChargeSi, model.Gas.Seed, member: 0)
-                : null;
+            Transport.Collisions.DeclaredCollisions.ForMember(collisions, species, model.Gas);
         var launch = new PhaseState(model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
 
         var detectorPoint = model.DetectorPoint;
@@ -1275,31 +1299,33 @@ public static class SectionRenderer
             MaximumFlightTime = model.MaximumFlightTimeSi,
         };
 
-        var scout = new TrajectoryRecorder(model.SampleIntervalSi);
+        var samples = Math.Max(16, spec.TrajectorySamples);
 
-        TrajectoryIntegrator.Integrate(
-            launch, species, field, settings, detector, scout, Sampler());
+        // The scout and the fine record are RecordedFlight's pair, which the viewport and
+        // the regime inspector use too. This copy gave its second recorder four points a
+        // sample, and every collision forces a point, so a collisional path filled part
+        // way along and was drawn ending short of where the ion went. In vacuum the
+        // recorders are exactly the ones this method built before.
+        var flown = RecordedFlight.Fly(
+            in launch, species, field, settings, detector,
+            model.SampleIntervalSi, samples, 4 * samples, Sampler);
 
-        if (scout.Samples.Count < 2)
+        if (flown.Scout.Count < 2)
         {
             return null;
         }
 
-        var flight = scout.Samples[^1].TimeSeconds - scout.Samples[0].TimeSeconds;
-        var samples = Math.Max(16, spec.TrajectorySamples);
-
-        if (!(flight > 0.0))
-        {
-            return scout.Samples;
-        }
-
-        var recorder = new TrajectoryRecorder(flight / samples, capacity: 4 * samples);
-
-        TrajectoryIntegrator.Integrate(
-            launch, species, field, settings, detector, recorder, Sampler());
-
-        return recorder.Samples.Count >= 2 ? recorder.Samples : scout.Samples;
+        return new DrawnFlight(
+            flown.Fine is { Count: >= 2 } fine ? fine : flown.Scout, flown.CollisionWarnings);
     }
+
+    /// <summary>A flight flown to be drawn, and what its collision stream said about it.</summary>
+    /// <param name="Samples">The path.</param>
+    /// <param name="Warnings">
+    /// The stream's own warnings, from <see cref="RecordedFlight.CollisionWarnings"/>; empty in vacuum.
+    /// </param>
+    internal sealed record DrawnFlight(
+        IReadOnlyList<TrajectorySample> Samples, IReadOnlyList<ValidityWarning> Warnings);
 
     private static void DrawFrame(
         List<ScenePath> paths,

@@ -311,13 +311,65 @@ public static class ViewportCommand
         var cloud = IonCloud.Draw(in nominal, species, model.Cloud, model.SourceDirection);
         var paths = new List<TrajectoryPath>(cloud.Length);
 
-        foreach (var launch in cloud)
+        // THE DRAWN BUNDLE IS THE FLOWN BUNDLE. Each member goes through the gas the model
+        // declares, on the stream `einzel run` gives the member of that index, so a drawn
+        // ion ends where the reported one does. Before this the bundle was flown with no
+        // sampler at all: a picture of a model in gas showed vacuum rays, and on the
+        // einzel-lens gallery's pressure series the figures came out almost identical to
+        // the vacuum one beside transmissions that had halved.
+        var gas = DeclaredFlight.GasFor(model);
+        var thinned = 0;
+        var flightWarnings = new Dictionary<string, (ValidityWarning Warning, int Paths)>(StringComparer.Ordinal);
+
+        for (var member = 0; member < cloud.Length; member++)
         {
-            if (Fly(launch, species, field, settings, detector,
-                    model.SampleIntervalSi, samplesPerPath) is { } path)
+            if (Fly(model, gas, member, cloud[member], species, field, settings, detector,
+                    samplesPerPath, ref thinned, flightWarnings) is { } path)
             {
                 paths.Add(path);
             }
+        }
+
+        // AND THE EVIDENCE ABOUT THE FLIGHT TRAVELS WITH IT (GRD-2). A bundle that is the
+        // run's flight carries what the run says about that flight: REG-2's verdict on the
+        // trajectory mode in this gas, and what each member's collision stream said about
+        // its own quality. Before, the bundle was flown in vacuum and neither applied; once
+        // it flew the gas, a picture claiming to be the run's flight dropped both.
+        warnings.AddRange(DeclaredFlight.RegimeWarnings(model, gas));
+
+        foreach (var (warning, count) in flightWarnings.Values.OrderBy(w => w.Warning.Code, StringComparer.Ordinal))
+        {
+            warnings.Add(warning with
+            {
+                Message = $"on {count} of {cloud.Length} drawn paths: {warning.Message}",
+            });
+        }
+
+        if (model.ModelsSpaceCharge && cloud.Length > 1)
+        {
+            // The run flies a pushed packet together, through the packet integrator; the
+            // picture flies each member alone. So here, and only here, a drawn ion does not
+            // end where the run's ion of that index ends.
+            warnings.Add(new ValidityWarning(
+                "render.no-space-charge",
+                "this model declares space charge, and the drawn paths are flown one member "
+                + "at a time without the packet's mutual force. 'einzel run' flies the members "
+                + "together, so a drawn path is the flight each ion would have alone, not the "
+                + "one the run reports for it",
+                WarningSeverity.Qualified));
+        }
+
+        if (thinned > 0)
+        {
+            // GRD-12: a path drawn with fewer points than were recorded says so.
+            warnings.Add(new ValidityWarning(
+                "render.path-thinned",
+                $"{thinned} of {cloud.Length} drawn paths recorded more points than a path "
+                + $"carries ({PointsPerSample * samplesPerPath}), because every collision is "
+                + "a kink that has to be recorded, and were thinned evenly to fit. Each still "
+                + "starts and ends where the ion did; the kinks between are a sample of the "
+                + "collisions and not all of them",
+                WarningSeverity.Provenance));
         }
 
         if (paths.Count == 0)
@@ -480,7 +532,7 @@ public static class ViewportCommand
             var walk = SequencedRun.Execute(
                 model,
                 field,
-                Io.GasFlowImport.Resolve(model.Gas, model.SourceDirectory ?? "."),
+                DeclaredFlight.GasFor(model),
                 relay,
                 phaseLimit: phaseLimit);
 
@@ -776,7 +828,7 @@ public static class ViewportCommand
                 var walk = SequencedRun.Execute(
                     model,
                     field,
-                    Io.GasFlowImport.Resolve(model.Gas, model.SourceDirectory ?? "."),
+                    DeclaredFlight.GasFor(model),
                     snapshotSeconds: wanted,
                     phaseLimit: limit);
 
@@ -1745,31 +1797,53 @@ public static class ViewportCommand
 
     /// <summary>Flies one ion and returns its path, sampled for display.</summary>
     private static TrajectoryPath? Fly(
+        CompiledModel model,
+        Transport.Collisions.BackgroundGas gas,
+        int member,
         PhaseState launch,
         IonSpecies species,
         IElectrostaticField field,
         IntegrationSettings settings,
         TrajectoryStopFunction detector,
-        double scoutInterval,
-        int samples)
+        int samples,
+        ref int thinned,
+        Dictionary<string, (ValidityWarning Warning, int Paths)> flightWarnings)
     {
-        // Scouted at the model's own cadence to learn how long the flight is. Drawing at
-        // that cadence is what gave an einzel lens a three-segment curve through a
-        // focusing element - it is chosen for VTU, not for a picture.
-        var scout = new TrajectoryRecorder(scoutInterval);
+        // Scouted at the model's own cadence to learn how long the flight is, then flown
+        // again at a cadence chosen from that. Drawing at the model's cadence is what gave
+        // an einzel lens a three-segment curve through a focusing element - it is chosen
+        // for VTU, not for a picture.
+        //
+        // Both flights go through the declared gas on this member's stream, and the second
+        // recorder has room for every collision the first one counted: every collision
+        // forces a point, so a ceiling chosen for a smooth path fills part way along a
+        // collisional one and the rest of the flight is dropped - a path ending short of
+        // where the ion went. The pair of flights is RecordedFlight's, shared with the
+        // section, the animation and the regime inspector, which each had a copy.
+        var ceiling = PointsPerSample * samples;
 
-        var result = TrajectoryIntegrator.Integrate(launch, species, field, settings, detector, scout);
+        var flown = DeclaredFlight.Record(
+            model, gas, species, field, settings, detector, in launch, member, samples, ceiling);
 
-        if (scout.Samples.Count < 2)
+        foreach (var warning in flown.CollisionWarnings)
+        {
+            flightWarnings[warning.Code] = flightWarnings.TryGetValue(warning.Code, out var seen)
+                ? (seen.Warning, seen.Paths + 1)
+                : (warning, 1);
+        }
+
+        if (flown.Scout.Count < 2)
         {
             return null;
         }
 
-        var flight = scout.Samples[^1].TimeSeconds - scout.Samples[0].TimeSeconds;
+        var recorded = flown.Fine ?? flown.Scout;
 
-        var recorded = flight > 0.0
-            ? Resample(launch, species, field, settings, detector, flight / samples, samples)
-            : scout.Samples;
+        if (recorded.Count > ceiling)
+        {
+            recorded = RecordedFlight.Thin(recorded, ceiling);
+            thinned++;
+        }
 
         var points = new List<IReadOnlyList<double>>(recorded.Count);
         var energies = new List<double>(recorded.Count);
@@ -1786,24 +1860,11 @@ public static class ViewportCommand
                 0.5 * species.MassSi * sample.Velocity.LengthSquared / ElementaryCharge);
         }
 
-        return new TrajectoryPath(points, energies, Fate(result));
+        return new TrajectoryPath(points, energies, Fate(flown.Result));
     }
 
-    private static IReadOnlyList<TrajectorySample> Resample(
-        PhaseState launch,
-        IonSpecies species,
-        IElectrostaticField field,
-        IntegrationSettings settings,
-        TrajectoryStopFunction detector,
-        double interval,
-        int samples)
-    {
-        var recorder = new TrajectoryRecorder(interval, capacity: 4 * samples);
-
-        TrajectoryIntegrator.Integrate(launch, species, field, settings, detector, recorder);
-
-        return recorder.Samples;
-    }
+    /// <summary>Points a drawn path may carry, per sample asked for.</summary>
+    private const int PointsPerSample = 4;
 
     /// <summary>How an ion ended, by the name the model author wrote where there is one.</summary>
     /// <remarks>

@@ -630,6 +630,55 @@ public static class FiguresOfMerit
         }
     }
 
+    /// <summary>
+    /// Flies one ion through the declared gas and sends what its collision stream said
+    /// about its own quality to the sink.
+    /// </summary>
+    /// <remarks>
+    /// A flight through a gas carries evidence the result does not: a null-collision bound
+    /// exceeded, an imported pressure or flow field sampled past its extent. Each figure
+    /// that flew an ion through <see cref="Setup"/> made the sampler inline and dropped it
+    /// after the flight, so a secular frequency or a focusing coefficient of a model in an
+    /// extrapolated gas arrived without the caveat its own flight had earned. One function
+    /// keeps the stream and its warnings together, as <c>FlightTimeStudy</c> and the cloud
+    /// flight already did.
+    /// </remarks>
+    private static TrajectoryResult FlyReported(
+        in PhaseState launch,
+        IonSpecies species,
+        IElectrostaticField field,
+        IntegrationSettings settings,
+        TrajectoryStopFunction detector,
+        TrajectoryRecorder? recorder,
+        Func<int, Transport.Collisions.CollisionSampler>? collisions,
+        int member,
+        Action<Core.Results.ValidityWarning>? report)
+    {
+        var sampler = collisions?.Invoke(member);
+
+        var result = TrajectoryIntegrator.Integrate(
+            launch, species, field, settings, detector, recorder, sampler);
+
+        ForwardCollisions(sampler, report);
+
+        return result;
+    }
+
+    /// <summary>Sends a collision stream's own warnings to the sink; nothing in vacuum.</summary>
+    private static void ForwardCollisions(
+        Transport.Collisions.CollisionSampler? sampler, Action<Core.Results.ValidityWarning>? report)
+    {
+        if (sampler is null || report is null)
+        {
+            return;
+        }
+
+        Forward(
+            FlightTimeStudy.CollisionWarnings(
+                sampler.BoundExceeded, sampler.SampledOutsideDensity, sampler.SampledOutsideFlow),
+            report);
+    }
+
     /// <summary>One trajectory, with its convergence study.</summary>
     private static TrajectoryResult? Single(
         CompiledModel model, Action<Core.Results.ValidityWarning>? report = null)
@@ -732,9 +781,8 @@ public static class FiguresOfMerit
             var offset = spread * fraction;
 
             // Member zero for every offset: common random numbers, see the remarks.
-            var result = TrajectoryIntegrator.Integrate(
-                LaunchAt(model, offset), species, field, settings, detector,
-                collisions: collisions?.Invoke(0));
+            var result = FlyReported(
+                LaunchAt(model, offset), species, field, settings, detector, null, collisions, 0, report);
 
             if (result.Outcome == TrajectoryOutcome.StopConditionMet)
             {
@@ -915,9 +963,8 @@ public static class FiguresOfMerit
             var fraction = members == 1 ? 0.0 : (2.0 * k / (members - 1.0)) - 1.0;
             var offset = spread * fraction;
 
-            var result = TrajectoryIntegrator.Integrate(
-                LaunchAt(model, offset), species, field, settings, detector,
-                collisions: collisions?.Invoke(k));
+            var result = FlyReported(
+                LaunchAt(model, offset), species, field, settings, detector, null, collisions, k, report);
 
             if (result.Outcome == TrajectoryOutcome.StopConditionMet)
             {
@@ -972,7 +1019,7 @@ public static class FiguresOfMerit
         var arrived = new List<PhaseState>(cloud.Length);
         var losses = new Dictionary<string, int>(StringComparer.Ordinal);
 
-        var gas = DiffusionRun.GasFor(model);
+        var gas = DeclaredFlight.GasFor(model);
         var collisions = 0;
         var scattered = 0;
         var remaining = new List<PhaseState>();
@@ -989,14 +1036,11 @@ public static class FiguresOfMerit
             // drawn. The seed and the index go in separately and are mixed, never
             // added: seed + index gave every ion a stream correlated with its
             // neighbor's.
-            var sampler = gas.IsPresent
-                ? new Transport.Collisions.CollisionSampler(
-                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed, index)
-                : null;
-
-            var result = TrajectoryIntegrator.Integrate(
-                start, species, field, settings, detector, collisions: sampler);
+            var result = DeclaredFlight.Fly(
+                model, gas, species, field, settings, detector, in start, index, null, out var sampler);
             events.Add(new IonEvent(index, result.Outcome.ToString(), result.StruckSurface, result.FlightTimeSeconds) { Position = result.FinalState.Position });
+
+            ForwardCollisions(sampler, report);
 
             if (!result.Outcome.Completed())
             {
@@ -1166,11 +1210,10 @@ public static class FiguresOfMerit
         // change the flight of any ion already drawn. A pushed packet used to refuse a
         // gas because this integrator had nowhere to put one; now the two act together,
         // which is the only way a cooled, space-charge-limited cloud can form.
-        var gas = DiffusionRun.GasFor(model);
+        var gas = DeclaredFlight.GasFor(model);
         var samplers = gas.IsPresent
             ? Enumerable.Range(0, cloud.Length)
-                .Select(index => new Transport.Collisions.CollisionSampler(
-                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed, index))
+                .Select(index => DeclaredFlight.Collisions(model, gas, species, index)!)
                 .ToList()
             : null;
 
@@ -1485,7 +1528,7 @@ public static class FiguresOfMerit
     /// took the path that steps a snapshot" in <c>docs/lessons.md</c>.
     /// </para>
     /// <para>
-    /// The gas is resolved through <see cref="DiffusionRun.GasFor"/>, which is what the
+    /// The gas is resolved through <see cref="DeclaredFlight.GasFor"/>, which is what the
     /// plain path already did through <c>DiffusionRun.Execute</c>'s own default, so an
     /// imported gas field reaches a sequenced figure exactly as it reaches a plain one.
     /// </para>
@@ -1521,7 +1564,7 @@ public static class FiguresOfMerit
 
         if (model.Phases.Count > 0)
         {
-            var sequenced = SequencedRun.Execute(model, field, DiffusionRun.GasFor(model));
+            var sequenced = SequencedRun.Execute(model, field, DeclaredFlight.GasFor(model));
 
             Forward(fieldWarnings, report);
             Forward(sequenced.Warnings, report);
@@ -1924,8 +1967,7 @@ public static class FiguresOfMerit
 
         var recorder = new TrajectoryRecorder(interval, capacity: 16384);
 
-        TrajectoryIntegrator.Integrate(
-            launch, species, field, settings, detector, recorder, collisions?.Invoke(0));
+        FlyReported(launch, species, field, settings, detector, recorder, collisions, 0, report);
 
         if (recorder.Samples.Count < 8)
         {
@@ -1997,7 +2039,11 @@ public static class FiguresOfMerit
         var period = driven.ShortestPeriodSeconds;
         var recorder = new TrajectoryRecorder(period / 16.0);
 
-        TrajectoryIntegrator.Integrate(launch, species, field, settings, detector, recorder);
+        // Through the declared gas, which this flight used to leave out: `collisions` came
+        // back from Setup and was dropped on the floor, so the secular line of a trap in a
+        // buffer gas was the line of the same trap in vacuum. Found by enumerating the
+        // consumers that fly an ion, not by a failing test.
+        FlyReported(launch, species, field, settings, detector, recorder, collisions, 0, report);
 
         if (recorder.Samples.Count < 4)
         {
@@ -2087,7 +2133,7 @@ public static class FiguresOfMerit
         // own collision stream, so they are not the same ion and collapsing them would report
         // one realization of the gas as though it were the distribution.
         var reason =
-            DiffusionRun.GasFor(model).IsPresent ? null
+            DeclaredFlight.GasFor(model).IsPresent ? null
             : model.LaunchSpeedSi() == 0.0 ? "the source starts at rest, so every launch speed is zero"
             : spread == 0.0 ? "the energy spread is zero"
             : null;
@@ -2145,9 +2191,8 @@ public static class FiguresOfMerit
         {
             var fraction = members == 1 ? 0.0 : (2.0 * k / (members - 1.0)) - 1.0;
 
-            var result = TrajectoryIntegrator.Integrate(
-                LaunchAt(model, spread * fraction), species, field, settings, detector,
-                collisions: collisions?.Invoke(k));
+            var result = FlyReported(
+                LaunchAt(model, spread * fraction), species, field, settings, detector, null, collisions, k, report);
 
             if (result.Outcome == TrajectoryOutcome.StopConditionMet)
             {
@@ -2272,9 +2317,8 @@ public static class FiguresOfMerit
         {
             var fraction = members == 1 ? 0.0 : (2.0 * k / (members - 1.0)) - 1.0;
 
-            var result = TrajectoryIntegrator.Integrate(
-                LaunchAt(model, spread * fraction), species, field, settings, detector,
-                collisions: collisions?.Invoke(k));
+            var result = FlyReported(
+                LaunchAt(model, spread * fraction), species, field, settings, detector, null, collisions, k, report);
 
             if (result.Outcome == TrajectoryOutcome.MaximumFlightTimeReached
                 && result.StruckSurface is null)
@@ -2400,7 +2444,7 @@ public static class FiguresOfMerit
         // A factory rather than an instance because the flight-time study integrates
         // three times at three tolerances and each pass needs its own stream - sharing
         // one would let the second refinement continue the first's draws.
-        var gas = DiffusionRun.GasFor(model);
+        var gas = DeclaredFlight.GasFor(model);
 
         // INDEXED BY MEMBER. The energy-sweep ensemble flies one ion per offset through
         // this factory, and it used to hand every one of them the same stream - so in a
@@ -2409,8 +2453,7 @@ public static class FiguresOfMerit
         // spread that dominates it (1293.6 on gas-flow-carry, where one ion's 9% transit
         // spread implies about 2.4). A single ion is member zero.
         var collisions = gas.IsPresent
-            ? member => new Transport.Collisions.CollisionSampler(
-                gas, species.MassSi, species.ChargeSi, model.Gas.Seed, member)
+            ? member => DeclaredFlight.Collisions(model, gas, species, member)!
             : (Func<int, Transport.Collisions.CollisionSampler>?)null;
 
         return (launch, species, field, settings, detector, collisions);

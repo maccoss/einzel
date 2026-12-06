@@ -3024,13 +3024,79 @@ published numbers.
 - ~~**The viewport and stills sample a driven field at t = 0 with no warning**~~ - **done,
   2026-11-14**: both now carry `render.field-at-instant` naming the instant their contours are
   drawn at (`ProbeTests.AStillAndTheViewportOfADrivenFieldSayWhichInstantTheContoursAre`).
-- **The viewport and `render still` fly a gas model's bundle in vacuum** (confirmed,
-  2026-11-14; not fixed). `ViewportCommand.Fly` hands `TrajectoryIntegrator.Integrate` no
-  collision sampler, so a picture of a model in gas shows vacuum rays while `einzel run` on the
-  same model collides. Found by the einzel-lens gallery, whose pressure figures came out almost
-  identical to its vacuum one; the page says so beside them. The same shape as the figure of
-  merit path flying in vacuum (changelog, "A declared gas took no part in any figure of merit"),
-  in a third consumer.
+- ~~**The viewport and `render still` fly a gas model's bundle in vacuum**~~ - **done,
+  2026-12-05.** `ViewportCommand.Fly` handed `TrajectoryIntegrator.Integrate` no collision
+  sampler, so a picture of a model in gas showed vacuum rays while `einzel run` on the same
+  model collided (found by the einzel-lens gallery; the third consumer with the defect).
+  Enumerating the consumers found two more: the **secular-frequency figure** took the sampler
+  from its setup and never passed it, and **`einzel preview`** flew every model in vacuum. All
+  three now fly the declared gas, and so do the still, `einzel export` and the window, which
+  draw the viewport's bundle. The construction is in one place: `DeclaredCollisions.ForMember`
+  (`Einzel.Transport`, where the renderers can reach it) makes every collision stream, and
+  `DeclaredFlight` (`Einzel.Commands`) resolves the gas and flies a member; nothing outside
+  `Einzel.Transport` constructs a `CollisionSampler`. Seed derivation is unchanged.
+  Evidence: `DeclaredFlightTests` - on the thermalisation example cut to six ions, each drawn
+  ion ends exactly where `FiguresOfMerit.FlyCloud`'s ion of that index ends (bit-equal), under
+  half the vacuum reach and under 1 eV of the 5 eV it was launched with, while the vacuum
+  bundle is straight lines at 5 eV ending `v t` downstream; a preview with the detector a
+  meter off arrives after `L / v` in vacuum and does not arrive in gas.
+  `DeclaredFlightConsumerTests` reads the sources: the eleven files that start a flight are
+  listed, every integrator call passes a collision argument, and no sampler is constructed
+  outside the transport assembly. Mutations: restoring `main`'s `ViewportCommand.cs` fails
+  three `DeclaredFlightTests` and the source scan; an empty stream in `DeclaredFlight.Record`
+  fails those and three `RegimeInspectorTests`. The regime inspector's path through
+  `gas-flow-carry` ended at 242.6 mm of a 1000 mm tube with `main`'s copy, and on the
+  detector plane now. **Vacuum pictures are unchanged**: `render still` (iso) and `render
+  section` of five vacuum examples (einzel-lens, free-flight, quadrupole-rf-stable,
+  mr-tof-oscillations, accelerating-gap) built from `main` and from this branch have identical
+  PNG pixel data and identical SVGs, apart from the engine-version line. **Not re-measured, because nothing
+  published rests on them**: no documented secular frequency or preview is of a model in gas.
+  **A review of that change, 2026-12-06, found the picture and the run still disagreeing, and
+  the evidence about the flight dropped.** (1) An ion that runs out of time in a field the
+  integrator steps through was drawn to its last regular sample, up to an interval short: in a
+  10 V/m field in the same gas the drawn end was 605.31 mm against the run's 605.85.
+  `RecordedFlight` now ends a collisional record on the flight's final state (vacuum records
+  untouched); `DeclaredFlightTests.EachDrawnIonEndsWhereTheRunsIonOfThatIndexEnds(10)` and
+  `RecordedFlightTests.ARecordInAFieldHoldsTheWholeFlightAndItsEnd`. (2) The viewport, the
+  still, the preview and the regime profile flew the gas and carried none of what the run says
+  about that flight: REG-2's verdict now comes from one `DeclaredFlight.RegimeWarnings` (moved
+  from `RenderCommand`, which alone had it), and the stream's own flags
+  (`collisions.rate-underestimated`, `gas.flow-extrapolated`, `gas.pressure-extrapolated`) ride
+  on `RecordedFlight.CollisionWarnings` (`GasPressureSurfaceTests`, `DeclaredFlightTests`).
+  (3) The gas was resolved inline at thirteen sites with two null-directory policies; every one
+  now calls `DeclaredFlight.GasFor`, which refuses an imported field it cannot place, and the
+  source scan fails on a `GasFlowImport.Resolve` anywhere else, on `collisions: null`, and on a
+  target-typed `CollisionSampler s = new(...)`. (4) The section and animation flights are held
+  to the run's ion by a test (they had none: both returning a null stream passed everything).
+  (5) A viewport of a space-charge model says its members were flown alone
+  (`render.no-space-charge`), and a thinned regime profile says so (`regime.path-thinned`).
+  **Not done**: "sequenced routing" in the shared construction - `DeclaredFlight` flies one
+  member of a plain trajectory flight, and the viewport still sends a model with any diffusive
+  phase down its density path, so a sequenced trajectory leg is not drawn; the section,
+  animation and regime paths still draw one ion; a still frames the whole flight
+  (`docs/gallery-einzel-lens.md`) and has no frame-the-instrument option. The scout re-fly in
+  `RecordedFlight` (past 200,000 scouted points) is defensive and untested.
+  **A second review, 2026-12-06, found four more places the evidence or the end was lost.**
+  (1) `render section` and `render animation` returned only the drawn samples, so the stream's
+  own flags never reached the figure or any frame; `SectionRenderer.FlyForDrawing` and
+  `AnimationRenderer.Fly` return them beside the path and `FramePlan.TrajectoryWarnings`
+  carries them to every frame. (2) The secular-frequency, oscillation and focusing figures and
+  `FiguresOfMerit.FlyCloud` made their sampler inline and let it go; they fly through one
+  `FlyReported` that forwards the stream's warnings to the sink
+  (`GasPressureSurfaceTests.ADrawingAndAFigureOfAFlightOutsideTheImportedFieldSaySo`, each of
+  the five omissions mutation-checked against it). (3) `RecordedFlight`'s scout was retried
+  once, with room for the collisions only, and could stay truncated where the regular samples
+  alone outnumber it - the fine cadence then chosen from a prefix; it is now flown again until
+  whole (`AScoutIsFlownAgainUntilItIsWhole`, against an unlimited recorder of the same stream:
+  339,931 points against the 200,000 default). (4) A gas flight with no accepted collision was
+  treated as vacuum and kept its short end; the gas-only branches now ask whether there is a
+  stream, not whether it collided (`AZeroCollisionGasRecordEndsWhereTheFlightEnded`). The
+  scout re-fly is therefore tested now; the other items under **Not done** stand. **Open**: a drawn
+  record in a gas keeps every collision until the caller thins it, so its memory is bounded by
+  the step limit rather than by the picture - about 2 x 56 bytes a collision, over a gigabyte at
+  10^7 collisions (mbar-scale gas over milliseconds; the corpus's flights have hundreds to about
+  12,000). The fix is a recorder that thins by index as it fills, keeping its first and last
+  points, so the whole flight is covered at a bounded size; not built.
 - **The detector plane has no aperture** (reported, 2026-11-14). An ion scattered out through a
   gap between electrodes leaves the solve domain, flies straight on, and is counted as arrived when
   it crosses the plane - at radii of tens of millimetres in the lens gallery's gas runs (rms radii

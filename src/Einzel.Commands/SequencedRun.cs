@@ -754,9 +754,8 @@ public static class SequencedRun
         // Separate reproducible streams per member and leg; restarting the same stream
         // at every boundary would correlate the collisions of successive phases.
         var samplers = gas.IsPresent
-            ? Enumerable.Range(0, states.Length).Select(i => new CollisionSampler(
-                gas, species.MassSi, species.ChargeSi,
-                model.Gas.Seed, member: i, leg: phaseIndex)).ToArray()
+            ? Enumerable.Range(0, states.Length).Select(i =>
+                DeclaredFlight.Collisions(model, gas, species, i, phaseIndex)!).ToArray()
             : null;
         IReadOnlyList<PacketMember> members;
         if (model.ModelsSpaceCharge && states.Length > 1)

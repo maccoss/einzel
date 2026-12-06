@@ -1,0 +1,192 @@
+using Einzel.Core.Errors;
+using Einzel.Core.Model;
+using Einzel.Fields;
+using Einzel.Transport;
+using Einzel.Transport.Collisions;
+using Einzel.Transport.Integration;
+
+namespace Einzel.Commands;
+
+/// <summary>
+/// The flight a model declares: its gas, and its collision stream per member, built in
+/// one place for every consumer that flies an ion.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A model in gas has been flown in vacuum by three consumers in turn - the figures of
+/// merit, the section and animation renderers, and then the viewport and
+/// <c>einzel render still</c>, whose bundle showed vacuum rays beside a run that collided.
+/// The secular-frequency figure and <c>einzel preview</c> were found doing it when the
+/// consumers were enumerated for this class. Each had its own copy of "resolve the gas
+/// and - if anyone remembered - make the sampler".
+/// </para>
+/// <para>
+/// What a consumer needs is here, so that the picture of an ion and the number reported
+/// for it are the same flight: member <c>i</c> of a cloud drawn by the viewport and member
+/// <c>i</c> flown by <c>einzel run</c> get the same gas and the same stream, and end at
+/// the same place to the last bit. The stream itself comes from
+/// <see cref="DeclaredCollisions.ForMember"/>, one assembly down, because the renderers
+/// cannot reach this one.
+/// </para>
+/// </remarks>
+internal static class DeclaredFlight
+{
+    /// <summary>The runtime gas a compiled model describes, imported fields and all.</summary>
+    /// <param name="model">The compiled model.</param>
+    /// <returns>The gas.</returns>
+    /// <exception cref="EinzelException">
+    /// The model declares an imported field and does not know where it was read from.
+    /// </exception>
+    /// <remarks>
+    /// <para>
+    /// A model carries the directory it was loaded from, so a consumer reached through
+    /// a figure of merit can resolve a declared gas field just as <c>einzel run</c>
+    /// can. Before that, <c>einzel test</c> could not test a model with an imported
+    /// field at all - the seam between a study and the transport is a
+    /// <c>Func&lt;CompiledModel, double?&gt;</c> with nowhere to put a path.
+    /// </para>
+    /// <para>
+    /// Where the directory is absent - a document compiled from a string, which is
+    /// what a sweep driver still hands down - <c>FromModel</c> refuses rather than
+    /// returning a uniform stationary gas. That is the safe direction for a loader
+    /// that forgets.
+    /// </para>
+    /// </remarks>
+    internal static BackgroundGas GasFor(CompiledModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+
+        return model.SourceDirectory is { } directory
+            ? Io.GasFlowImport.Resolve(model.Gas, directory)
+            : BackgroundGas.FromModel(model.Gas);
+    }
+
+    /// <summary>The collision stream for one member of the model's declared packet.</summary>
+    /// <param name="model">The compiled model.</param>
+    /// <param name="gas">The gas, from <see cref="GasFor"/>.</param>
+    /// <param name="species">The ion.</param>
+    /// <param name="member">The ion's index in the declared cloud; zero for a single ion.</param>
+    /// <param name="leg">The sequence leg; zero for a whole flight.</param>
+    /// <returns>A fresh sampler at the start of its stream, or null in vacuum.</returns>
+    internal static CollisionSampler? Collisions(
+        CompiledModel model, BackgroundGas gas, IonSpecies species, int member = 0, int leg = 0) =>
+        DeclaredCollisions.ForMember(gas, species, model.Gas, member, leg);
+
+    /// <summary>Flies one member of the model's packet through the gas the model declares.</summary>
+    /// <param name="model">The compiled model.</param>
+    /// <param name="gas">The gas, from <see cref="GasFor"/>.</param>
+    /// <param name="species">The ion.</param>
+    /// <param name="field">The assembled field.</param>
+    /// <param name="settings">The integration settings.</param>
+    /// <param name="detector">The stop function.</param>
+    /// <param name="launch">Where and how fast the member starts.</param>
+    /// <param name="member">Its index in the declared cloud; zero for a single ion.</param>
+    /// <param name="recorder">Where the path is recorded, or null.</param>
+    /// <param name="sampler">The stream the flight used, for its counts; null in vacuum.</param>
+    /// <returns>How the flight ended.</returns>
+    /// <remarks>
+    /// There is no overload without the gas. That is the point: the integrator's own
+    /// <c>collisions</c> parameter defaults to none, so the shortest call to it is a
+    /// vacuum flight whatever the model says, and a consumer that reaches the integrator
+    /// through here cannot leave the gas out by leaving an argument out.
+    /// </remarks>
+    internal static TrajectoryResult Fly(
+        CompiledModel model,
+        BackgroundGas gas,
+        IonSpecies species,
+        IElectrostaticField field,
+        IntegrationSettings settings,
+        TrajectoryStopFunction detector,
+        in PhaseState launch,
+        int member,
+        TrajectoryRecorder? recorder,
+        out CollisionSampler? sampler)
+    {
+        sampler = Collisions(model, gas, species, member);
+
+        return TrajectoryIntegrator.Integrate(
+            launch, species, field, settings, detector, recorder, sampler);
+    }
+
+    /// <summary>
+    /// Flies one member of the model's packet through the declared gas and records its
+    /// path for display.
+    /// </summary>
+    /// <param name="model">The compiled model.</param>
+    /// <param name="gas">The gas, from <see cref="GasFor"/>.</param>
+    /// <param name="species">The ion.</param>
+    /// <param name="field">The assembled field.</param>
+    /// <param name="settings">The integration settings.</param>
+    /// <param name="detector">The stop function.</param>
+    /// <param name="launch">Where and how fast the member starts.</param>
+    /// <param name="member">Its index in the declared cloud; zero for a single ion.</param>
+    /// <param name="samples">How many points the flight's length is divided into.</param>
+    /// <param name="ceiling">How many points the path may hold before collisions are counted.</param>
+    /// <returns>The flight, scouted and recorded; see <see cref="RecordedFlight"/>.</returns>
+    internal static RecordedFlight Record(
+        CompiledModel model,
+        BackgroundGas gas,
+        IonSpecies species,
+        IElectrostaticField field,
+        IntegrationSettings settings,
+        TrajectoryStopFunction detector,
+        in PhaseState launch,
+        int member,
+        int samples,
+        int ceiling) =>
+        RecordedFlight.Fly(
+            in launch, species, field, settings, detector, model.SampleIntervalSi, samples, ceiling,
+            stream: () => Collisions(model, gas, species, member));
+
+    /// <summary>REG-2's verdict on the flight a picture or a preview is about to show.</summary>
+    /// <param name="model">The compiled model.</param>
+    /// <param name="gas">The gas, from <see cref="GasFor"/>.</param>
+    /// <returns>The trajectory mode's regime warnings; empty in vacuum or for a density.</returns>
+    /// <remarks>
+    /// <para>
+    /// A figure of a model that declares a gas is a figure of a description that may not
+    /// apply, and until the renderer flew the gas at all there was nothing here to say so.
+    /// GRD-2 puts the rendered figure among the layers a validity warning must reach, and
+    /// RND-11 gives the reason: the page is the artifact most likely to be looked at with
+    /// none of the uncertainty apparatus attached.
+    /// </para>
+    /// <para>
+    /// Moved here from <c>RenderCommand</c>, where only the section and the animation could
+    /// reach it, so the viewport, the still and the preview - which fly the same gas - carry
+    /// the same verdict.
+    /// </para>
+    /// <para>
+    /// Computed here rather than in the renderer because it needs the instrument's
+    /// smallest aperture and its drive frequency - model-format knowledge Einzel.Render
+    /// deliberately does not have. Both accessors are the ones <c>einzel run</c> uses, so
+    /// the figure and the run cannot disagree about the same flight.
+    /// </para>
+    /// </remarks>
+    internal static IReadOnlyList<Core.Results.ValidityWarning> RegimeWarnings(
+        CompiledModel model, Transport.Collisions.BackgroundGas gas)
+    {
+        // These are the trajectory mode's regime warnings, so they apply to a model that
+        // flies trajectories. A diffusive model has a density and no trajectory to be outside
+        // the validity of; stamping its figure "trajectory integration is not the description
+        // of this physics" qualified the drawing of a funnel at 1.3 mbar for a mode it was not
+        // using. The seventh appearance of asking the pressure a question that belongs to
+        // the mode, and the first in the renderer - so it is asked of the mode, not of the
+        // mode's name: a third mode that produces no trajectories inherits the answer.
+        if (!gas.IsPresent || !Transport.TransportModes.Resolve(model.TransportMode).ProducesTrajectories)
+        {
+            return [];
+        }
+
+        var species = Transport.IonSpecies.FromModel(model);
+
+        var numbers = Transport.Collisions.RegimeDiagnostics.Measure(
+            gas,
+            species,
+            Math.Max(model.SourceDirection.Length * model.LaunchSpeedSi(), 1.0),
+            model.MaximumFlightTimeSi,
+            RunCommand.SmallestAperture(model),
+            RunCommand.DriveFrequency(model));
+
+        return Transport.Collisions.RegimeDiagnostics.ForTrajectoryMode(gas, numbers);
+    }
+}
