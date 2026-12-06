@@ -341,12 +341,9 @@ public static class RegimeCommand
     {
         var species = IonSpecies.FromModel(model);
 
-        CollisionSampler? Collisions() => gas.IsPresent
-            ? new CollisionSampler(gas, species.MassSi, species.ChargeSi, model.Gas.Seed)
-            : null;
-
         var detectorPoint = model.DetectorPoint;
         var detectorNormal = model.DetectorNormal;
+
         TrajectoryStopFunction detector =
             (in PhaseState state) => Vec3.Dot(state.Position - detectorPoint, detectorNormal);
 
@@ -360,30 +357,24 @@ public static class RegimeCommand
             model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
 
         // Scouted at the model's own cadence to learn how long the flight is, then flown
-        // again at a cadence chosen from it. The same pattern the section renderer and the
-        // viewport use, and for the same reason: the model's cadence is chosen for VTU.
-        var scout = new TrajectoryRecorder(model.SampleIntervalSi);
+        // again at a cadence chosen from it - the pair of flights the section renderer and
+        // the viewport use, and now literally the same one (RecordedFlight). This copy
+        // sized its recorder at four points per sample, which a collisional flight fills
+        // part way along: the path through the corpus's gas-flow example ended 243 mm
+        // into a meter, and the regime was reported along that quarter as though it were
+        // the flight.
+        var ceiling = 4 * samples;
 
-        TrajectoryIntegrator.Integrate(
-            launch, species, field, settings, detector, scout, Collisions());
+        var flown = DeclaredFlight.Record(
+            model, gas, species, field, settings, detector, in launch, 0, samples, ceiling);
 
-        if (scout.Samples.Count < 2)
+        if (flown.Scout.Count < 2)
         {
             return [];
         }
 
-        var flight = scout.Samples[^1].TimeSeconds - scout.Samples[0].TimeSeconds;
-
-        if (flight <= 0.0)
-        {
-            return scout.Samples;
-        }
-
-        var recorder = new TrajectoryRecorder(flight / samples, capacity: 4 * samples);
-
-        TrajectoryIntegrator.Integrate(
-            launch, species, field, settings, detector, recorder, Collisions());
-
-        return recorder.Samples;
+        // Thinned evenly to the points a profile carries, first and last kept, so the
+        // profile covers the whole flight however many collisions it has.
+        return RecordedFlight.Thin(flown.Fine ?? flown.Scout, ceiling);
     }
 }

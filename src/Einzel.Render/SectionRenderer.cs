@@ -1257,10 +1257,7 @@ public static class SectionRenderer
         var collisions = gas ?? Transport.Collisions.BackgroundGas.FromModel(model.Gas);
 
         Transport.Collisions.CollisionSampler? Sampler() =>
-            collisions.IsPresent
-                ? new Transport.Collisions.CollisionSampler(
-                    collisions, species.MassSi, species.ChargeSi, model.Gas.Seed)
-                : null;
+            Transport.Collisions.DeclaredCollisions.ForMember(collisions, species, model.Gas);
         var launch = new PhaseState(model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
 
         var detectorPoint = model.DetectorPoint;
@@ -1275,30 +1272,23 @@ public static class SectionRenderer
             MaximumFlightTime = model.MaximumFlightTimeSi,
         };
 
-        var scout = new TrajectoryRecorder(model.SampleIntervalSi);
+        var samples = Math.Max(16, spec.TrajectorySamples);
 
-        TrajectoryIntegrator.Integrate(
-            launch, species, field, settings, detector, scout, Sampler());
+        // The scout and the fine record are RecordedFlight's pair, which the viewport and
+        // the regime inspector use too. This copy gave its second recorder four points a
+        // sample, and every collision forces a point, so a collisional path filled part
+        // way along and was drawn ending short of where the ion went. In vacuum the
+        // recorders are exactly the ones this method built before.
+        var flown = RecordedFlight.Fly(
+            in launch, species, field, settings, detector,
+            model.SampleIntervalSi, samples, 4 * samples, Sampler);
 
-        if (scout.Samples.Count < 2)
+        if (flown.Scout.Count < 2)
         {
             return null;
         }
 
-        var flight = scout.Samples[^1].TimeSeconds - scout.Samples[0].TimeSeconds;
-        var samples = Math.Max(16, spec.TrajectorySamples);
-
-        if (!(flight > 0.0))
-        {
-            return scout.Samples;
-        }
-
-        var recorder = new TrajectoryRecorder(flight / samples, capacity: 4 * samples);
-
-        TrajectoryIntegrator.Integrate(
-            launch, species, field, settings, detector, recorder, Sampler());
-
-        return recorder.Samples.Count >= 2 ? recorder.Samples : scout.Samples;
+        return flown.Fine is { Count: >= 2 } fine ? fine : flown.Scout;
     }
 
     private static void DrawFrame(

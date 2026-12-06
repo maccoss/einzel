@@ -684,7 +684,7 @@ public static class EstimateCommand
             // A fresh sampler per attempt, because CheapestMilliseconds repeats the flight
             // and a shared one would let the second attempt continue the first's draws -
             // a different trajectory, timed as though it were the same one.
-            var gas = DiffusionRun.GasFor(coarse);
+            var gas = DeclaredFlight.GasFor(coarse);
 
             Transport.Integration.TrajectoryResult flown = default!;
 
@@ -696,10 +696,7 @@ public static class EstimateCommand
                     settings,
                     (in Transport.PhaseState state) =>
                         Core.Geometry.Vec3.Dot(state.Position - point, normal),
-                    collisions: gas.IsPresent
-                        ? new Transport.Collisions.CollisionSampler(
-                            gas, species.MassSi, species.ChargeSi, coarse.Gas.Seed)
-                        : null))
+                    collisions: DeclaredFlight.Collisions(coarse, gas, species)))
                 / 1000.0;
             var covered = flown.FlightTimeSeconds;
 

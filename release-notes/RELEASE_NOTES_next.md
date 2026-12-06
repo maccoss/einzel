@@ -436,6 +436,16 @@ become a feature release without being renamed twice.
   first step - and a mean and a spread were being reported over 7.74e-245 of them.
 - **Ponderomotive caches are invalidated from their defining RF state**, not spatial probes,
   and quiver amplitudes are positive for either charge sign.
+- **A picture of a model in gas shows the ions colliding.** The window, `einzel render still`
+  and `einzel export` drew the bundle of a model in gas as vacuum rays, while `einzel run` on
+  the same model collided. Each drawn ion now flies the declared gas on the collision stream
+  the run gives the ion of that index, so it ends where the run's ion ends. Pictures of vacuum
+  models are unchanged, pixel for pixel. A path with more collisions than a path has points is
+  thinned evenly, keeping its ends, and says so (`render.path-thinned`).
+- **`einzel preview` and the secular-frequency figure fly the declared gas.** Both flew a model
+  in gas as though it were in vacuum. A preview of a model that thermalizes no longer reports a
+  straight flight to the detector, and `secularFrequencyX|Y|Z` of a trap in a buffer gas is
+  measured on the damped motion. Numbers for models with no gas are unchanged.
 
 ## Breaking Changes
 
@@ -539,9 +549,9 @@ Carried forward from v26.1.0 until they change:
 - **The shell is partial**: nine of the eleven views in the specification exist. The
   figure composer and scrubbing on the animation timeline are not built. There is one
   shell now - the Windows-only one has been removed - and it runs where the engine runs.
-- **A still or the viewport of a model in gas shows vacuum rays.** `render still` and the window
-  fly the drawn bundle with no collisions, whatever gas the model declares; `einzel run` on the
-  same model collides. The numbers are right and the picture is not.
+- **A still frames the whole flight.** A model in gas whose ions leave the instrument is drawn
+  with the instrument small, and there is no option to frame the instrument alone.
+- **The viewport draws a space-charge model's ions one at a time**, without their mutual force.
 - **A still cannot check the window's own GPU path**, and it does not draw the name of a
   validity violation as text: the codes are in the file's text chunks and on stderr.
 - **No installer and no updater.** The assets are portable: unpack and run.

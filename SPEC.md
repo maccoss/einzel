@@ -2875,13 +2875,38 @@ published numbers.
 - ~~**The viewport and stills sample a driven field at t = 0 with no warning**~~ - **done,
   2026-11-14**: both now carry `render.field-at-instant` naming the instant their contours are
   drawn at (`ProbeTests.AStillAndTheViewportOfADrivenFieldSayWhichInstantTheContoursAre`).
-- **The viewport and `render still` fly a gas model's bundle in vacuum** (confirmed,
-  2026-11-14; not fixed). `ViewportCommand.Fly` hands `TrajectoryIntegrator.Integrate` no
-  collision sampler, so a picture of a model in gas shows vacuum rays while `einzel run` on the
-  same model collides. Found by the einzel-lens gallery, whose pressure figures came out almost
-  identical to its vacuum one; the page says so beside them. The same shape as the figure of
-  merit path flying in vacuum (changelog, "A declared gas took no part in any figure of merit"),
-  in a third consumer.
+- ~~**The viewport and `render still` fly a gas model's bundle in vacuum**~~ - **done,
+  2026-12-05.** `ViewportCommand.Fly` handed `TrajectoryIntegrator.Integrate` no collision
+  sampler, so a picture of a model in gas showed vacuum rays while `einzel run` on the same
+  model collided (found by the einzel-lens gallery; the third consumer with the defect).
+  Enumerating the consumers found two more: the **secular-frequency figure** took the sampler
+  from its setup and never passed it, and **`einzel preview`** flew every model in vacuum. All
+  three now fly the declared gas, and so do the still, `einzel export` and the window, which
+  draw the viewport's bundle. The construction is in one place: `DeclaredCollisions.ForMember`
+  (`Einzel.Transport`, where the renderers can reach it) makes every collision stream, and
+  `DeclaredFlight` (`Einzel.Commands`) resolves the gas and flies a member; nothing outside
+  `Einzel.Transport` constructs a `CollisionSampler`. Seed derivation is unchanged.
+  Evidence: `DeclaredFlightTests` - on the thermalisation example cut to six ions, each drawn
+  ion ends exactly where `FiguresOfMerit.FlyCloud`'s ion of that index ends (bit-equal), under
+  half the vacuum reach and under 1 eV of the 5 eV it was launched with, while the vacuum
+  bundle is straight lines at 5 eV ending `v t` downstream; a preview with the detector a
+  meter off arrives after `L / v` in vacuum and does not arrive in gas.
+  `DeclaredFlightConsumerTests` reads the sources: the eleven files that start a flight are
+  listed, every integrator call passes a collision argument, and no sampler is constructed
+  outside the transport assembly. Mutations: restoring `main`'s `ViewportCommand.cs` fails
+  three `DeclaredFlightTests` and the source scan; an empty stream in `DeclaredFlight.Record`
+  fails those and three `RegimeInspectorTests`. The regime inspector's path through
+  `gas-flow-carry` ended at 242.6 mm of a 1000 mm tube with `main`'s copy, and on the
+  detector plane now. **Vacuum pictures are unchanged**: `render still` (iso) and `render
+  section` of five vacuum examples (einzel-lens, free-flight, quadrupole-rf-stable,
+  mr-tof-oscillations, accelerating-gap) built from `main` and from this branch have identical
+  PNG pixel data and identical SVGs, apart from the engine-version line. **Not re-measured, because nothing
+  published rests on them**: no documented secular frequency or preview is of a model in gas.
+  **Not done**: the viewport still flies a space-charge model's members one at a time, without
+  the mutual force, and says nothing; the section, animation and regime paths still draw one
+  ion; a still frames the whole flight, so a gas picture in which ions leave the instrument
+  zooms out to them (`docs/gallery-einzel-lens.md`) - a frame-the-instrument option does not
+  exist.
 - **The detector plane has no aperture** (reported, 2026-11-14). An ion scattered out through a
   gap between electrodes leaves the solve domain, flies straight on, and is counted as arrived when
   it crosses the plane - at radii of tens of millimetres in the lens gallery's gas runs (rms radii

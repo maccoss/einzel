@@ -129,7 +129,13 @@ public static class PreviewCommand
                 RelativeTolerance = tolerance,
                 MaximumFlightTime = model.MaximumFlightTimeSi,
             },
-            detector);
+            detector,
+
+            // Through the declared gas, on the stream a run gives its ion. A preview is
+            // looser than a run; it is not a different instrument, and before this it was
+            // one: the gas took no part, so a model that thermalizes previewed as a
+            // straight flight to the detector.
+            collisions: DeclaredFlight.Collisions(model, DeclaredFlight.GasFor(model), species));
 
         var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         var seconds = Quantity.Si(result.FlightTimeSeconds, Quantity.From(1.0, "s").Dimension);

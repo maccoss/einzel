@@ -2320,8 +2320,7 @@ public static class RunCommand
         var study = FlightTimeStudy.Run(
             launch, species, field, settings, detector,
             collisions: gas.IsPresent
-                ? () => new Transport.Collisions.CollisionSampler(
-                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed)
+                ? () => DeclaredFlight.Collisions(model, gas, species)!
                 : null);
 
         var finest = study.Runs[^1];
@@ -2413,10 +2412,7 @@ public static class RunCommand
                 launch, species, field,
                 settings with { RelativeTolerance = model.RelativeTolerance },
                 detector, recorder,
-                collisions: gas.IsPresent
-                    ? new Transport.Collisions.CollisionSampler(
-                        gas, species.MassSi, species.ChargeSi, model.Gas.Seed)
-                    : null);
+                collisions: DeclaredFlight.Collisions(model, gas, species));
 
             if (recorder.Samples.Count >= 2)
             {

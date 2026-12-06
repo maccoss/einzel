@@ -910,7 +910,7 @@ public static class FiguresOfMerit
         var arrived = new List<PhaseState>(cloud.Length);
         var losses = new Dictionary<string, int>(StringComparer.Ordinal);
 
-        var gas = DiffusionRun.GasFor(model);
+        var gas = DeclaredFlight.GasFor(model);
         var collisions = 0;
         var scattered = 0;
         var remaining = new List<PhaseState>();
@@ -924,13 +924,8 @@ public static class FiguresOfMerit
             // position in the cloud, so a run is reproducible from its manifest and
             // raising the ion count does not change the flight of any ion already
             // drawn.
-            var sampler = gas.IsPresent
-                ? new Transport.Collisions.CollisionSampler(
-                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed + index)
-                : null;
-
-            var result = TrajectoryIntegrator.Integrate(
-                start, species, field, settings, detector, collisions: sampler);
+            var result = DeclaredFlight.Fly(
+                model, gas, species, field, settings, detector, in start, index, null, out var sampler);
             events.Add(new IonEvent(index, result.Outcome.ToString(), result.StruckSurface, result.FlightTimeSeconds) { Position = result.FinalState.Position });
 
             if (sampler is not null)
@@ -1039,11 +1034,10 @@ public static class FiguresOfMerit
         // change the flight of any ion already drawn. A pushed packet used to refuse a
         // gas because this integrator had nowhere to put one; now the two act together,
         // which is the only way a cooled, space-charge-limited cloud can form.
-        var gas = DiffusionRun.GasFor(model);
+        var gas = DeclaredFlight.GasFor(model);
         var samplers = gas.IsPresent
             ? Enumerable.Range(0, cloud.Length)
-                .Select(index => new Transport.Collisions.CollisionSampler(
-                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed + index))
+                .Select(index => DeclaredFlight.Collisions(model, gas, species, index)!)
                 .ToList()
             : null;
 
@@ -1350,7 +1344,7 @@ public static class FiguresOfMerit
     /// took the path that steps a snapshot" in <c>docs/lessons.md</c>.
     /// </para>
     /// <para>
-    /// The gas is resolved through <see cref="DiffusionRun.GasFor"/>, which is what the
+    /// The gas is resolved through <see cref="DeclaredFlight.GasFor"/>, which is what the
     /// plain path already did through <c>DiffusionRun.Execute</c>'s own default, so an
     /// imported gas field reaches a sequenced figure exactly as it reaches a plain one.
     /// </para>
@@ -1386,7 +1380,7 @@ public static class FiguresOfMerit
 
         if (model.Phases.Count > 0)
         {
-            var sequenced = SequencedRun.Execute(model, field, DiffusionRun.GasFor(model));
+            var sequenced = SequencedRun.Execute(model, field, DeclaredFlight.GasFor(model));
 
             Forward(fieldWarnings, report);
             Forward(sequenced.Warnings, report);
@@ -1862,7 +1856,12 @@ public static class FiguresOfMerit
         var period = driven.ShortestPeriodSeconds;
         var recorder = new TrajectoryRecorder(period / 16.0);
 
-        TrajectoryIntegrator.Integrate(launch, species, field, settings, detector, recorder);
+        // Through the declared gas, which this flight used to leave out: `collisions` came
+        // back from Setup and was dropped on the floor, so the secular line of a trap in a
+        // buffer gas was the line of the same trap in vacuum. Found by enumerating the
+        // consumers that fly an ion, not by a failing test.
+        TrajectoryIntegrator.Integrate(
+            launch, species, field, settings, detector, recorder, collisions?.Invoke());
 
         if (recorder.Samples.Count < 4)
         {
@@ -2251,11 +2250,10 @@ public static class FiguresOfMerit
         // A factory rather than an instance because the flight-time study integrates
         // three times at three tolerances and each pass needs its own stream - sharing
         // one would let the second refinement continue the first's draws.
-        var gas = DiffusionRun.GasFor(model);
+        var gas = DeclaredFlight.GasFor(model);
 
         var collisions = gas.IsPresent
-            ? () => new Transport.Collisions.CollisionSampler(
-                gas, species.MassSi, species.ChargeSi, model.Gas.Seed)
+            ? () => DeclaredFlight.Collisions(model, gas, species)!
             : (Func<Transport.Collisions.CollisionSampler>?)null;
 
         return (launch, species, field, settings, detector, collisions);

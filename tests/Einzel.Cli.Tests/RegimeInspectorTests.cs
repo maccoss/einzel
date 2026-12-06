@@ -196,6 +196,28 @@ public sealed class RegimeInspectorTests(ITestOutputHelper output) : IDisposable
             $"only {profile.Samples.Count} samples: the ion was flown without its gas");
     }
 
+    /// <summary>The profile runs the whole flight, to the detector the model declares.</summary>
+    /// <remarks>
+    /// Every collision forces a recorded point, and the recorder here was sized at four
+    /// points per sample asked for, so a collisional path filled part way along and the
+    /// regime was reported along that part as though it were the flight. The example's
+    /// detector is a plane at 1000 mm and its ion arrives there, so the last point of the
+    /// profile is on that plane - the declared number, not one this engine produced.
+    /// </remarks>
+    [Fact]
+    public void TheProfileReachesTheDetectorHoweverManyCollisionsTheFlightHas()
+    {
+        const int samples = 32;
+
+        var profile = RegimeCommand.Execute(Example("gas-flow-carry"), samples);
+
+        output.WriteLine(
+            $"{profile.Samples.Count} samples, the last at x = {profile.Samples[^1].PositionMm[0]:F3} mm");
+
+        Assert.Equal(1000.0, profile.Samples[^1].PositionMm[0], 6);
+        Assert.InRange(profile.Samples.Count, 9, 4 * samples);
+    }
+
     /// <summary>Vacuum is said, not reported as a table of infinities.</summary>
     /// <remarks>
     /// Every number here is a statement about a gas, and in vacuum they are all infinite

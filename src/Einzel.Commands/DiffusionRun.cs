@@ -110,7 +110,7 @@ public static class DiffusionRun
         // refuses one itself, so the check lives at the function that cannot read a
         // file rather than at each of its callers. A guard per call site is how the
         // one naming only velocityField came to be silent about a pressure field.
-        var gas = resolved ?? GasFor(model);
+        var gas = resolved ?? DeclaredFlight.GasFor(model);
 
         var declared = model.Mobility
             ?? throw new EinzelException(new EinzelError
@@ -252,7 +252,7 @@ public static class DiffusionRun
             });
         }
 
-        var gas = resolved ?? GasFor(model);
+        var gas = resolved ?? DeclaredFlight.GasFor(model);
 
         var grid = GridFor(model);
         var cylindrical = model.Fields.Any(f => f.Solve?.Symmetry == SolveSymmetry.Cylindrical);
@@ -1258,36 +1258,6 @@ public static class DiffusionRun
         }
 
         return warnings;
-    }
-
-    /// <summary>The runtime gas a compiled model describes, imported fields and all.</summary>
-    /// <param name="model">The compiled model.</param>
-    /// <returns>The gas.</returns>
-    /// <exception cref="EinzelException">
-    /// The model declares an imported field and does not know where it was read from.
-    /// </exception>
-    /// <remarks>
-    /// <para>
-    /// A model carries the directory it was loaded from, so a consumer reached through
-    /// a figure of merit can resolve a declared gas field just as <c>einzel run</c>
-    /// can. Before that, <c>einzel test</c> could not test a model with an imported
-    /// field at all - the seam between a study and the transport is a
-    /// <c>Func&lt;CompiledModel, double?&gt;</c> with nowhere to put a path.
-    /// </para>
-    /// <para>
-    /// Where the directory is absent - a document compiled from a string, which is
-    /// what a sweep driver still hands down - <c>FromModel</c> refuses rather than
-    /// returning a uniform stationary gas. That is the safe direction for a loader
-    /// that forgets.
-    /// </para>
-    /// </remarks>
-    internal static BackgroundGas GasFor(CompiledModel model)
-    {
-        ArgumentNullException.ThrowIfNull(model);
-
-        return model.SourceDirectory is { } directory
-            ? Io.GasFlowImport.Resolve(model.Gas, directory)
-            : BackgroundGas.FromModel(model.Gas);
     }
 
     /// <summary>Warnings a diffusive run carries, per REG-2 and TRN-1.</summary>

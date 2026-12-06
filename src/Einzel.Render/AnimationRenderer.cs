@@ -264,10 +264,7 @@ public static class AnimationRenderer
         var collisions = gas ?? Transport.Collisions.BackgroundGas.FromModel(model.Gas);
 
         Transport.Collisions.CollisionSampler? Sampler() =>
-            collisions.IsPresent
-                ? new Transport.Collisions.CollisionSampler(
-                    collisions, species.MassSi, species.ChargeSi, model.Gas.Seed)
-                : null;
+            Transport.Collisions.DeclaredCollisions.ForMember(collisions, species, model.Gas);
         var launch = new PhaseState(model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
 
         var detectorPoint = model.DetectorPoint;
@@ -286,30 +283,18 @@ public static class AnimationRenderer
         // own cadence to learn how long the flight is, then at a cadence chosen from
         // that. Drawing whatever the model samples for its VTU export gave the einzel
         // lens a three-segment curve through a focusing element.
-        var scout = new TrajectoryRecorder(model.SampleIntervalSi);
-
-        TrajectoryIntegrator.Integrate(
-            launch, species, field, settings, detector, scout, Sampler());
-
-        if (scout.Samples.Count < 2)
-        {
-            return scout.Samples;
-        }
-
-        var flight = scout.Samples[^1].TimeSeconds - scout.Samples[0].TimeSeconds;
-
-        if (!(flight > 0.0))
-        {
-            return scout.Samples;
-        }
-
+        //
+        // The pair is RecordedFlight's, shared with the section, the viewport and the
+        // regime inspector, and it gives the second recorder room for every collision the
+        // first one counted. This copy allowed two points a sample, which a collisional
+        // flight fills part way along - a film that stops before the ion does.
         var wanted = Math.Max(64, frames * SamplesPerFrame);
-        var recorder = new TrajectoryRecorder(flight / wanted, capacity: 2 * wanted);
 
-        TrajectoryIntegrator.Integrate(
-            launch, species, field, settings, detector, recorder, Sampler());
+        var flown = RecordedFlight.Fly(
+            in launch, species, field, settings, detector,
+            model.SampleIntervalSi, wanted, 2 * wanted, Sampler);
 
-        return recorder.Samples.Count >= 2 ? recorder.Samples : scout.Samples;
+        return flown.Fine is { Count: >= 2 } fine ? fine : flown.Scout;
     }
 
     private static void RefuseDiffusive(CompiledModel model)

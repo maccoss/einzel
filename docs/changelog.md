@@ -4943,3 +4943,67 @@ Two findings from Stage 1 that bear on the spec:
   flight stepped across them. `PotentialBefore` has a default (the potential at the instant), since
   only a region's fringe reads it. Rectangular drives' edges as switches are left for their own
   change, in SPEC.md's list: they move every digital-drive result.
+
+- **Pictures fly through the gas, and the construction that kept being forgotten is in one
+  place.** The viewport, `einzel render still`, `einzel export` and the window drew a gas
+  model's bundle with no collision sampler: vacuum rays beside a run that collided. Found by the
+  einzel-lens gallery, whose pressure panels came out identical to its vacuum panel under
+  transmissions that had fallen from 56 to 14 percent. The third consumer with this defect,
+  after the figures of merit and the section and animation renderers - and **enumerating the
+  consumers found a fourth and a fifth**: the secular-frequency figure took the sampler back
+  from its setup and never passed it on, and `einzel preview` flew every model in vacuum.
+
+  The integrator's `collisions` parameter defaults to none, so the shortest call to it is a
+  vacuum flight whatever the model says, and each earlier fix wrote `new CollisionSampler(...)`
+  once more at the site it was found. Now `DeclaredCollisions.ForMember` in `Einzel.Transport`
+  makes every stream (by member, and by sequence leg), `DeclaredFlight` in `Einzel.Commands`
+  resolves the gas from the model's own directory and flies a member, and **nothing outside
+  `Einzel.Transport` constructs a sampler**. It sits in the transport assembly because
+  `Einzel.Render` cannot reach the commands. Seed derivation is as it was, moved and not
+  changed.
+
+  | | |
+  | --- | --- |
+  | Drawn ion against `FlyCloud`'s ion of the same index, six ions in 0.01 mbar | end positions **bit-equal** |
+  | The same six in vacuum | 5 eV at every drawn point, ending `v t` = 2778.28 mm downstream |
+  | In gas | 140 to 257 mm, 0.01 to 0.16 eV, about 300 recorded points each |
+  | Stills and sections of five vacuum examples, `main` against this build | **identical pixels and SVGs** |
+  | Preview, detector a meter off | vacuum arrives at `L / v` = 719.870 us; gas does not arrive |
+
+  `DeclaredFlightConsumerTests` reads the sources, so the next consumer is caught the day it is
+  written: the eleven files that start a flight are listed, every integrator call must pass a
+  collision argument, and no sampler may be constructed outside the transport. Six mutations,
+  each failing a test: no sampler in the shared flight; the resample on another member's
+  stream; the recorder not sized for collisions; the preview's and the secular figure's
+  arguments removed; every member on one stream.
+
+  **A collisional path needs a bigger recorder, and the first version dropped the end of it.**
+  Every collision forces a recorded point, and the viewport sized its recorder at four points
+  per sample asked for - enough for a smooth path, and full part way along one with hundreds of
+  collisions, so the path would stop short of where the ion went. The recorder is now sized
+  from the scout flight's own collision count and the path thinned evenly to the old ceiling,
+  first and last points kept, with `render.path-thinned` saying so. In vacuum the count is zero
+  and the ceiling is exactly what it was. The section renderer, the animation renderer and the
+  regime inspector each had their own copy of that scout-then-record pair with the same
+  undersized ceiling; all four now share `RecordedFlight`. The regime inspector's path through
+  `gas-flow-carry` had ended **243 mm into a 1000 mm tube** and reported the regime along that
+  quarter as the flight; it now ends on the detector plane at 1000 mm
+  (`RegimeInspectorTests.TheProfileReachesTheDetectorHoweverManyCollisionsTheFlightHas`).
+
+  **What got wrong on the way.** My sixth mutation - every member on one stream - passed all
+  twelve tests, because the picture and the run both ask the same function and so agree
+  whatever it does; the test that kills it asks that six ions differing only across the beam
+  end at six different x. And the preview test first counted accepted steps, which is zero for
+  a field-free flight in gas and in vacuum alike: the analytic drift between collisions is not
+  a step.
+
+  **The re-rendered gallery panels say something the old ones could not**
+  (`docs/gallery-einzel-lens.md`). The lens is a speck in each: ions scattered out of it wander
+  hundreds of millimeters in the gas for the rest of the 1 ms limit, and a still frames the
+  whole flight. That is where the gallery's "10 to 12 rays still in flight at the time limit,
+  cause not established" went - at 2e-3 Torr the twelve end 160 to 390 mm from the lens,
+  eleven of them behind the source. By which opening they left is not established. A still has no way to frame
+  the instrument alone, so the old pressure figures stay, labeled as drawn before the fix.
+
+  Not done: the viewport flies a space-charge model's members one at a time, without the
+  mutual force, and says nothing.

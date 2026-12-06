@@ -1,0 +1,126 @@
+using Einzel.Core.Geometry;
+using Einzel.Fields;
+using Einzel.Fields.Analytic;
+using Einzel.Transport;
+using Einzel.Transport.Collisions;
+using Einzel.Transport.Integration;
+using Xunit.Abstractions;
+
+namespace Einzel.Transport.Tests;
+
+/// <summary>
+/// A flight recorded for display holds the whole flight, however many collisions it has.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Every collision forces a recorded point. The viewport, the section, the animation and
+/// the regime inspector each sized a recorder for a smooth path, so a collisional path
+/// filled part way along and the rest was dropped. <see cref="RecordedFlight"/> is the
+/// one pair of flights they now share.
+/// </para>
+/// <para>
+/// The expectations are equalities with the flight itself: the last recorded point is
+/// where the integrator says the ion stopped, and in vacuum the record is the one two
+/// plain recorders give.
+/// </para>
+/// </remarks>
+public sealed class RecordedFlightTests(ITestOutputHelper output)
+{
+    private const double Dalton = 1.66053906892e-27;
+
+    private static readonly BackgroundGas Nitrogen = new()
+    {
+        Model = CollisionModel.Langevin,
+        PressureSi = 1.0,
+        TemperatureK = 300.0,
+        MassSi = 28.0134 * Dalton,
+        PolarizabilitySi = 1.74e-30,
+        CrossSectionSi = 250e-20,
+    };
+
+    private static readonly IonSpecies Ion = IonSpecies.FromMassToCharge(500.0, 1);
+
+    private static readonly PhaseState Launch = new(Vec3.Zero, new Vec3(1400.0, 0.0, 0.0));
+
+    private static readonly IntegrationSettings Settings =
+        new() { MaximumFlightTime = 2e-3, RelativeTolerance = 1e-9 };
+
+    private static double Never(in PhaseState state) => 1.0;
+
+    private static CollisionSampler Stream() =>
+        new(Nitrogen, Ion.MassSi, Ion.ChargeSi, 7);
+
+    /// <summary>A collisional record ends where the flight ended, on a ceiling far below its collisions.</summary>
+    [Fact]
+    public void ACollisionalRecordEndsWhereTheFlightEnded()
+    {
+        const int samples = 16;
+        const int ceiling = 64;
+
+        var flown = RecordedFlight.Fly(
+            in Launch, Ion, FieldFreeSpace.Instance, Settings, Never, 1e-6, samples, ceiling, Stream);
+
+        output.WriteLine($"{flown.Collisions} collisions, {flown.Fine!.Count} points");
+
+        // Far more collisions than the ceiling, or the test is not of the thing it names.
+        Assert.True(flown.Collisions > 2 * ceiling);
+
+        // The whole flight: one point per collision at the least, and the last of them
+        // the state the integrator stopped in.
+        Assert.True(flown.Fine.Count > flown.Collisions);
+        Assert.Equal(flown.Result.FinalState.Position, flown.Fine[^1].Position);
+        Assert.Equal(flown.Result.FlightTimeSeconds, flown.Fine[^1].TimeSeconds);
+        Assert.Equal(2e-3, flown.Fine[^1].TimeSeconds, 12);
+    }
+
+    /// <summary>The scout and the fine record are one collisional history, not two.</summary>
+    [Fact]
+    public void TheFineRecordIsTheScoutedFlightAgain()
+    {
+        var flown = RecordedFlight.Fly(
+            in Launch, Ion, FieldFreeSpace.Instance, Settings, Never, 1e-5, 16, 64, Stream);
+
+        Assert.Equal(flown.Scout[^1].Position, flown.Fine![^1].Position);
+        Assert.Equal(flown.Scout[^1].Velocity, flown.Fine[^1].Velocity);
+    }
+
+    /// <summary>In vacuum the record is exactly what two plain recorders give.</summary>
+    [Fact]
+    public void AVacuumRecordIsTheOneTwoPlainRecordersGive()
+    {
+        const int samples = 16;
+        const int ceiling = 64;
+        const double interval = 1e-5;
+
+        var flown = RecordedFlight.Fly(
+            in Launch, Ion, FieldFreeSpace.Instance, Settings, Never, interval, samples, ceiling, () => null);
+
+        var scout = new TrajectoryRecorder(interval);
+
+        TrajectoryIntegrator.Integrate(Launch, Ion, FieldFreeSpace.Instance, Settings, Never, scout);
+
+        var flight = scout.Samples[^1].TimeSeconds - scout.Samples[0].TimeSeconds;
+        var fine = new TrajectoryRecorder(flight / samples, ceiling);
+
+        TrajectoryIntegrator.Integrate(Launch, Ion, FieldFreeSpace.Instance, Settings, Never, fine);
+
+        Assert.Equal(0, flown.Collisions);
+        Assert.Equal(scout.Samples, flown.Scout);
+        Assert.Equal(fine.Samples, flown.Fine);
+    }
+
+    /// <summary>Thinning keeps the first and the last sample, and the count asked for.</summary>
+    [Fact]
+    public void ThinningKeepsBothEnds()
+    {
+        var path = Enumerable.Range(0, 1001)
+            .Select(i => new TrajectorySample(i, new Vec3(i, 0.0, 0.0), Vec3.Zero))
+            .ToList();
+
+        var thinned = RecordedFlight.Thin(path, 11);
+
+        // Evenly by index: 1001 points to 11 is every hundredth, which is arithmetic.
+        Assert.Equal(Enumerable.Range(0, 11).Select(k => 100.0 * k), thinned.Select(s => s.TimeSeconds));
+        Assert.Same(path, RecordedFlight.Thin(path, 1001));
+    }
+}

@@ -2901,6 +2901,16 @@ thing that catches the next one - `TrajectoryFileGasTests` asserts the file's la
 the reported flight time on a model where vacuum and gas differ fifteen-fold, and fails with
 the sampler removed.
 
+**It was then met three more times, and a test per artifact was not what stopped it.** The
+viewport's bundle (and so every still), the secular-frequency figure and `einzel preview` all
+flew in vacuum. The cause is one default: the integrator's `collisions` parameter is optional,
+so the shortest call is the wrong one for any model with a gas, and each fix had added one more
+hand-written sampler at the site it was found. What closes the family is removing the
+hand-writing - every stream comes from `DeclaredCollisions.ForMember` - and a test that reads
+the sources and lists every file that starts a flight (`DeclaredFlightConsumerTests`). Two of
+the three were found by writing that list, not by a wrong number anyone saw. **When the same
+omission has been fixed at three sites, enumerate the sites.**
+
 ## Asking the pressure a question that belongs to the mode, in the renderer
 
 `render section` of a *diffusive* model stamped the figure `QUALIFIED` with

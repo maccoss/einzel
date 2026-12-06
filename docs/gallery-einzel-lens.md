@@ -119,9 +119,11 @@ Reading it against the source:
 
 ![Pressure series, hard-sphere collisions](figures/gallery-einzel-lens-pressure.png)
 
-**Read the tables, not the rays, in this section.** The rays in both pressure figures are drawn
-without collisions (see "The pressure pictures do not show the scattering" below); only the
-numbers are for the beam in gas.
+**Read the tables, not the rays, in the two stacked pressure figures.** Both were rendered by a
+build whose `render still` flew the drawn rays without collisions, so they show the vacuum rays
+of the +42 V panel four times over; only the numbers are for the beam in gas. That defect is
+fixed (see "The pressure pictures" below), and the figure further down, "the rays as flown", is
+from the fixed build.
 
 What the engine reports for each pressure (`einzel run --json`, the `regime` block and the
 ensemble). "Collisions per flight" is the engine's figure for the nominal on-axis ion; the
@@ -168,13 +170,24 @@ Reading it against the source:
 - **A lighter gas.** One run with helium (Langevin, polarizability 0.205 cubic angstroms, mass 4)
   at 1e-3 Torr, 60 rays: 4 collisions in total and 32 of 60 reach the exit plane against 33 of 60
   in vacuum, so helium shows no visible degradation here. Not tabulated further.
-- **The pressure pictures do not show the scattering; the tables do.** In this build `render
-  still` and the viewport fly every ray in vacuum, whatever gas the model declares: they hand the
-  integrator no collision sampler, while `einzel run` on the same model collides. So the rays
-  drawn in the two pressure figures are the vacuum rays of the +42 V panel, and the panels look
-  almost alike. Every number in the pressure tables is from `einzel run` and is for the scattered
-  beam. This is a defect in the drawing path, recorded in SPEC.md's 2026-11-14 review, and not a
-  statement that scattering is hard to see.
+- **The pressure pictures: the two stacked figures predate a fix, and the fixed picture shows
+  something else.** When those two figures were rendered, `render still` and the viewport flew
+  every ray in vacuum, whatever gas the model declared, while `einzel run` on the same model
+  collided. So their rays are the vacuum rays of the +42 V panel and the panels look alike. Every
+  number in the pressure tables is from `einzel run` and is for the scattered beam. **The defect
+  is fixed**: a still now flies each drawn ray through the declared gas, on the collision stream
+  `einzel run` gives the ray of that index, so a drawn ray ends where the run's ion ends
+  (`DeclaredFlightTests`). The same command on the same models now gives this:
+
+  ![The same models as flown: rays through the gas, whole flight in frame](figures/gallery-einzel-lens-pressure-flown.png)
+
+  The lens is the small colored bar the rays fan out from; note each panel's ruler. A still
+  frames the whole flight, and the flight is no longer confined to the lens: ions scattered out
+  of it wander through the gas until the 1 ms limit. At 2e-3 Torr with hard spheres the twelve
+  rays "still in flight" end 160 to 390 mm from the lens, eleven of them behind the source
+  (`einzel run --json`, the per-ion ledger). The vacuum panel is unchanged, pixel for pixel.
+  The stacked figures are kept because there is no way yet to ask a still to frame the
+  instrument alone, and a picture of the scattering inside the bore needs that.
 
 ## Warnings the engine printed, verbatim codes
 
@@ -208,11 +221,14 @@ noise on these runs.
   bore. The engine's own `arrived` number includes those escapees (2 of 22 and 2 of 16 in the
   hard-sphere 1e-3 and 2e-3 Torr runs).
 - **Ions "still in flight at the time limit".** 10 to 12 of 100 rays at 1e-3 and 2e-3 Torr (hard
-  spheres) are neither lost nor arrived after 1 ms. Not investigated; the cause is not
-  established.
-- **`render still` and the viewport draw a model in gas as though it were in vacuum.** Found by
-  this page: the pressure panels came out nearly identical to the vacuum panel. Not fixed in this
-  build.
+  spheres) are neither lost nor arrived after 1 ms. They have left the lens and are wandering
+  in the gas outside it, which the model fills with no walls: see the "rays as flown" figure
+  above. By which opening they left is not established.
+- **`render still` and the viewport drew a model in gas as though it were in vacuum.** Found by
+  this page: the pressure panels came out nearly identical to the vacuum panel. Fixed since; the
+  two stacked pressure figures above are from before the fix.
+- **A still cannot frame the instrument alone.** It frames everything drawn, so a bundle with
+  rays that leave the lens shrinks the lens to a speck.
 - **`render section` draws one ion.** Use `render still` for a bundle.
 - **The regime numbers (mean free path, Knudsen, collisions per flight) are in `--json` only**,
   not in the terminal summary of `einzel run`.
