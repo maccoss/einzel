@@ -31,6 +31,7 @@ public sealed class WrittenCommandLinesTests(ITestOutputHelper output)
     /// </summary>
     private static readonly Dictionary<(string Verb, string Flag), string> Refused = new()
     {
+        [("run", "vtuu")] = "docs/cli.md: the misspelled flag that ran the model when --help was on the line, quoted as what is now refused",
     };
 
     /// <summary>The check itself.</summary>

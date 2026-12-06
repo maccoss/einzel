@@ -98,6 +98,16 @@ public sealed class CommandLine
         {
             var argument = args[i];
 
+            // `-h` is help after a verb as it is in front of one. Read as an argument it was a
+            // project: `einzel init -h` made one in a folder called -h, and `test -h` tested it.
+            // Only where it stands as an argument: a flag's value of -h is that value.
+            if (argument == "-h")
+            {
+                parsed._options["help"] = null;
+                parsed._all.Add(("help", null));
+                continue;
+            }
+
             if (!argument.StartsWith("--", StringComparison.Ordinal))
             {
                 parsed._positional.Add(argument);

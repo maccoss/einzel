@@ -461,6 +461,25 @@ because such a mask really does lose a quarter of an electrode per level.
 anywhere may exceed the applied value, which is an exact check rather than a
 tolerance and the cheapest possible detector of divergence.
 
+**The same check now runs at the end of every source-free solve, not only in tests.**
+`MaximumPrinciple.Check` makes one pass over the nodes against the range of everything
+the mask applied - fixed nodes, cut-arm potentials, and the zero a Dirichlet face no
+node holds falls back to - and a node outside it is `field.outside-applied-range`, a
+validity violation on the `SolveReport`. It is exact for the discretization and not
+only for the continuum: every stencil here writes a free node as a positively weighted
+mean of what its arms reach. The tolerance, 1e-9 of the applied scale, allows for an
+iterate stopped short of converged and nothing else; every shipped solve stays inside
+1e-11, which the corpus survey holds (an ad-hoc run once found them inside 1e-13). A solve
+its document asked to stop early is allowed a hundred times the relative residual it
+stopped at, never more than a tenth of the applied scale: the shipped einzel lens asked
+for 1e-2 stops after one cycle at 3.6e-3 with three nodes 9.99 V above its 500 V, which
+is the iterate short of the solution by the order of its residual, not a solve gone
+somewhere else - and the failures the check exists for are several times the applied
+scale. It is about nodes - the cubic
+interpolants overshoot near a conductor by construction - and a solve with a source is
+exempt, because a charge density lifts a potential above its boundaries and that is
+the physics.
+
 Three approaches were tried and rejected, recorded so they are not re-tried:
 
 - **Agglomerating the mask** (a coarse node is fixed if anything in its 3×3 block
@@ -1158,6 +1177,8 @@ Raising `ResolvedBy` lets the cycle descend further. On the 0.25 mm slabs:
 **Deeper coarsening is thirty times faster, converges cleanly, and is wrong.** It
 reports converged at a healthy factor; only the maximum principle catches it, which is
 the argument for keeping that check as a tolerance-free test rather than a diagnostic.
+(It is both now: the solvers ask it of every source-free solve at run time, with a
+part-per-billion allowance for an unconverged iterate - see "Interior electrodes".)
 
 **The mechanism is sharper than "a coarse grid is cruder", and one plausible explanation
 was checked and rejected.** The coarse levels solve for the *error*, so a coarse mask
@@ -1571,10 +1592,10 @@ between them.
 
 | | |
 | --- | --- |
-| 200 hot macroparticles in 1 Pa of nitrogen, 2 ms, no mutual force | mean energy **0.930** of (3/2)kT, 290 collisions each (the single-ion path gives 0.952 on 288) |
+| 200 hot macroparticles in 1 Pa of nitrogen, 2 ms, no mutual force | mean energy **0.938** of (3/2)kT, 291 collisions each (the single-ion path gives 1.018 on 290) |
 | Collisions the integrator counted against the samplers' own totals | equal |
 | A dense ball released from rest, 100 µs, pushed, in vacuum | RMS radius 0.162 → **28.7 mm** |
-| The same packet, the same push, in 10 Pa of nitrogen | 0.162 → **8.07 mm**, 146 collisions each |
+| The same packet, the same push, in 10 Pa of nitrogen | 0.162 → **7.09 mm**, 145 collisions each |
 
 The third and fourth rows are the point: the vacuum control is what makes "smaller" a
 statement about the gas rather than about a push that never acted, and "larger than it

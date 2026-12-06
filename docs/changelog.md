@@ -4944,6 +4944,257 @@ Two findings from Stage 1 that bear on the spec:
   only a region's fringe reads it. Rectangular drives' edges as switches are left for their own
   change, in SPEC.md's list: they move every digital-drive result.
 
+- **Ions in a gas drew from correlated random streams, and every seeded gas number is now another realization.** Each ion's collision sampler was `new Random(Gas.Seed + index)` - in the ensemble figures, the pushed-packet path, `einzel compare`, the sequenced trajectory leg (which added `phaseIndex * 1_000_003` as well), and in the unit tests that measure equipartition and mobility. .NET's seeded generator is a subtractive one whose state is linear in the seed, so the k-th draw of member i+1 minus the k-th draw of member i is **one constant modulo one**. Reproduced before touching anything: over 2,000 consecutive members, at draws 0, 1, 2, 5, 17 and 100, the spread of that wrapped difference is **1e-14 against 1/sqrt(12) = 0.2887** for independent uniforms, and the correlation between members up to eight apart reaches **0.74 against a sampling error of 0.007**. An ensemble was a lattice across each draw rather than a sample of it. The same spelling made member i+1 of seed s the same ion as member i of seed s+1, so two runs at "different seeds" shared all but one member.
+
+  **`MemberRandom` is the only derivation now, and the old spelling has nowhere to go.** Seed, member index and sequence leg are three arguments, each followed by the SplitMix64 finalizer and never added; the key seeds xoshiro256**. `CollisionSampler`'s and `MemberRandom`'s constructors take the member as a **required** argument, so a call site has no single integer to add an index to, and `MemberStreamSiteTests` reads every `new Random(...)`, `new MemberRandom(...)` and `new CollisionSampler(...)` in `src/` and refuses an argument list with a `+` in it. Mixed streams read 0.286 to 0.294 on the same statistic, the worst of 24 member-to-member correlations is 0.021 against a four-standard-error bound of 0.028, sixteen-bin chi-square across members is 16.2 and 18.2 against a 99.9th percentile of 37.70, and a single-bit change of any argument moves 32.0 of the key's 64 bits on average. Every statistic in `MemberRandomTests` is also applied to `new Random(seed + index)` as its control. **Mutation-checked both ways**: backing the stream with `Random(seed + member)` fails the difference, correlation and sampler tests; replacing the mixed key with the bare sum fails the avalanche, key-collision and sampler tests. **The uniformity test passes under the first mutation**, which is right and worth knowing - a lattice is perfectly uniform, so no marginal test can see this defect.
+
+  **Every stream changed, a single ion's too.** Keeping member zero on the old generator would have meant two generators and a special case; one ion's stream has no neighbor to be correlated with, and any seeded gas result is one realization either way. Re-measured, with what each read on the correlated streams:
+
+  | | before | after |
+  | --- | --- | --- |
+  | Collision rate vs n sigma <g>, 20,000 ions | 0.9995 over 12,076 | 0.9966 over 12,041 |
+  | Equipartition, single-ion path | 0.9524 after 288 | 1.0176 after 290 |
+  | Mason-Schamp mobility, 150 ions | 1.0127 +/- 0.0373 (0.34 sigma) | 1.0323 +/- 0.0380 (0.85 sigma) |
+  | Cross-mode drift, 200 ions | 13.2555 +/- 1.3584, 0.43 s.e. | 13.1428 +/- 1.4233, 0.49 s.e. |
+  | Drift at 166 Td, 120 ions | 265.2 +/- 4.1, 1.393x | 263.7 +/- 3.5, 1.401x |
+  | Packet equipartition, 200 macroparticles | 0.930 | 0.938 |
+  | Pushed ball in 10 Pa, RMS radius | 8.07 mm | 7.09 mm |
+  | Graded gas, ramp and reversed ramp | 11,458 / 19,700 | 11,334 / 19,731 |
+  | Stepped flow, carry against 200 m/s | 204.5 | 199.75 |
+  | Corpus `thermalisation`, of (3/2)kT | 1.0145 | 0.9675 (s.e. 5.3%) |
+
+  The rows that carry a sampling error - the mobility, the cross-mode drift, the 166 Td drift and `thermalisation` - each moved by less than it, so **no conclusion changed**; the rest carry no error and are realizations that moved, the pushed ball by 12% on 60 macroparticles. That is itself a finding, and not one to lean on: these tests average over hundreds of collisions per ion, which is what washes a lattice in the first draws out. The flow-carry difference (120.000 and 0.000) and the two bit-identity controls are unchanged by construction.
+
+  **Two things passed on the old streams by luck, and the new streams said so.** `gas-flow-carry` is **one ion** asserted to 10% of `L/u`, and one ion's first-passage time has a relative standard deviation of `sqrt(2D/(uL))` = **9.0%** by closed form (`D = kT/(m nu)` = 0.81 m^2/s with the momentum-transfer rate, 6.15e3 /s) and **8.0 +/- 0.7%** measured over sixty seeds about a mean of 4970 +/- 52 us. So about one seed in four fails a 10% band with nothing wrong; the declared seed read 4904.5 us before and reads **6039.1** now, 2.3 standard deviations long. Its tolerance is now three of those standard deviations, and **the seed was not changed to find a draw that passes**. Its description had said the ion "diffuses about eight millimetres, 0.8 per cent" - ten times too small, and where that figure came from is not established. And the CLI test for `gas.pressure-extrapolated` needed a collision beyond the imported field on a flight expecting 1.75 of them, so one seed in six has none; it runs at 0.005 mbar now, where that is one in eight thousand. **A stochastic test that has only ever been run on one stream has not been shown to pass.**
+
+  **Also fixed while there**: `FunnelDampingStudy` printed "864.6 m/s of radial speed becomes 255.7" as a quoted sentence under a table that now says 166.9 - a test carrying a number in its prose, which this file has recorded before. The prose points at the table.
+
+  **Not re-measured, because each is hours**: the linear-ion-trap and Stellar scan widths and scan-out efficiencies, the slot exit-optics table, the capacity and Kohn-theorem runs, the low-pressure retuning, and the einzel-lens gallery's gas series. All are seeded gas ensembles, their published values are realizations on the old streams, and the ensemble ones were drawn on a lattice. **Not touched**: the diffusive mode draws nothing; `IonCloud.Draw` and the density-to-trajectory conversion each draw a whole ensemble from one stream in sequence and never derived one per member. Also not re-measured: the PNNL funnel's low-m/z cutoff (trajectory mode, a 20-ion cloud a point, backing a "Met" row of SPEC.md's phase table) and the `einzel compare` figure at 82.8 Td (252.1 +/- 6.8 us). The solver-behaviour version goes to **4**, because every seeded gas result moved; at 3 a gas result stored before this change would have verified as current. **Found on the way and left open**: `einzel preview` flies a gas model in vacuum and says nothing - `gas-flow-carry` previews at 5000.0000 us at every seed, which is how sixty "seeds" first came back identical. `docs/pressure.md`, "One stream per ion".
+
+  **A review found the fix had reached N-1 of N ensemble paths.** A model with a gas and **no cloud** flies its ensemble figures - transmission, resolving power, arrival spread, confined, the focusing coefficients - as a sweep of launch energies, one ion per offset, through a factory in `FiguresOfMerit.Setup`. The first version of this change labeled that factory a single-ion site and gave it `member: 0`, so **every member of the sweep drew the same stream**: not a lattice, identical collisions at identical instants, and a resolving power made of the energy spread alone - **1293.6 on `gas-flow-carry`, where one ion's 9.0% transit spread implies about 2.4**. It predates this change (all members got `Gas.Seed` before) and the change had called it fixed. The factory now takes the member index and each sweep member passes its own; the flight-time study's three refinement passes stay on member zero, since they are one ion flown three times. **And the sweep stopped collapsing in a gas**: a zero energy spread, or a source at rest, used to fly one ion and say every member was the same ion, which stops being true the moment each draws its own stream. **Two things a review measured that the first version's tests could not see**: reverting all four ensemble call sites to `Gas.Seed + index` failed **0 of 67** gas, sequenced, space-charge and compare tests, because each figure the lattice moves moves inside its own sampling error - which is why the guard against that is a source scan rather than a statistic. `ASweepInAGasFliesDistinctIons` flies 21 ions alike through a thin gas with no energy spread and requires an arrival spread above a millionth of the flight: on the shared stream it reads **5.0e-16** (rounding in a standard deviation of identical doubles), with the collapse restored it reads nothing at all, and each mutation fails it alone. Not re-measured, because no published figure was found that rests on it: any ensemble figure of a no-cloud gas model.
+
+  **And a second review found that fix went one figure too far.** The focusing coefficients and the plateau excursion read the same sweep, through `EnergyScan`, and there a stream per offset is wrong the other way: a focusing coefficient is a derivative of flight time with respect to energy and the plateau a difference across it, so decorrelating the offsets puts one ion's whole collisional transit spread into every difference and fits that. **`EnergyScan` now gives every offset member zero's stream - common random numbers** - so the ions meet the same draws and differ in energy alone; the transmission, arrival-spread and `confined` sweeps keep a stream per member. Chosen over fitting ensemble means, which a review also proposed: the quantity asked for is the energy dependence of a flight, an ensemble mean multiplies the cost of a figure an optimizer evaluates hundreds of times, and it would still leave its noise in the higher coefficients. `TheEnergyScanSharesOneCollisionStreamAcrossOffsets` asks for the plateau of a 1e-4 energy spread through a thin Langevin gas - where a collision's instant does not depend on speed, so with shared draws the flight time is smooth in energy - against a hundred times the vacuum closed form `(1 - s)^-1/2 - (1 + s)^-1/2`: **1.01e-4 shared, 0.32 with a stream per offset**. The same review found `transmission` and `confined` still assembling the field inside the member loop, which a gas made expensive - members that stay distinct at zero spread meant twenty-one solves and twenty-one copies of the field's warnings. Both build it once, as `Ensemble` does; `AGasSweepAssemblesItsFieldOnce` counts one assembly for 3 members and for 21, and four with the build back in the loop at three. Both tests fail under their mutation. Still open, and older than the gas: the focusing envelope carries the fit residual as every coefficient's half-width, which understates c2 and c3 (SPEC.md, R0).
+
+- **The pages a newcomer reads are counted and run by tests, and the counting found nine things
+  the pages had wrong.** SPEC's R1 is "somebody else can install it and get through a first
+  hour". The tutorial, the SIMION page and the install page already existed and their links,
+  flags and warning codes were held by tests; nothing held a count, a table or a quoted output.
+  Two test classes do now. `DocumentationCountTests` reads each claim out of the prose and
+  counts the thing itself: templates against `DeviceTemplates` (23, and every name on the
+  templates page), examples against `ExampleModels` (42), the schema version against the
+  reader (0.15), the version against `Directory.Build.props`, the figure-of-merit table against
+  the registry in both directions with its unit column, the exit-code table against the
+  enumeration, the assembly table against `src/`, every verb the dispatcher takes against
+  `docs/cli.md`, every electrode shape the validator names against the pages that list shapes,
+  the shell's view count against the window's own markup, and the archive count, runtime list
+  and installer name against `release.yml`. `TutorialFirstLensTests` runs the tutorial: every
+  `$ einzel` line on the page in order in a fresh project, the edits made from the page's own
+  JSON blocks, and what is printed compared with what is quoted. 29 commands, 123 lines
+  compared in full, 10 in part and 16 by label, about 7 s.
+
+  **What was wrong, all found by writing the consumer.** The figure-of-merit table had 14 of
+  23 rows. `docs/cli.md` said `render still` was refused as not built, and named a
+  `self-update` verb that does not exist. `docs/model-format.md` and the SIMION page both said
+  there is no angular-divergence setting, "on purpose"; a cloud has had `divergence` since the
+  beam work, so a SIMION user was told a thing they would look for first was absent. The
+  model-format page listed three volume primitives of five and three plane ones of four. The
+  architecture table had no `Einzel.Update` row and listed `Einzel.Compute`, which is planned
+  and not built. SPEC's opening line said 1,744 tests "bar the WPF project" and 39 examples,
+  against 2,802 listed test cases in thirteen assemblies with no Windows-only project, and 42.
+  The release page said the checksum file covers the archives; the workflow sums the
+  installer's files too. And both `einzel estimate` excerpts in the tutorial were stale three
+  weeks after they were pasted: 0.87 s and 9.1 MiB quoted against 0.08 s and 8.6 MiB, and 8 s
+  and 81.9 MiB for the scan against 1 s and 77.3 MiB, with a sentence calling the estimate
+  pessimistic that the measured pilot has made untrue (1 s estimated, 1.1 s taken). Every other
+  number on the page was re-run and stands: 8.394351 us, a crossing at 129.115873 mm at 500 V
+  and 96.844457 mm at 600 V, 96.866176 mm with the mesh doubled.
+
+  **The tutorial's prose is checked from the output, not from itself.** The mid-plane is
+  30 + 6 + 24/2 = 48 mm from the parameters the page prints, so "focal length about 81 mm" is
+  the measured crossing less 48; the mesh-doubling paragraph's 0.02 mm and 1 ns are differences
+  of two quoted runs; "the warning is gone" requires the first solve to carry
+  `mesh.node-on-shared-face` and the second, after the edit, to carry none; the scan's 500 V
+  and 600 V rows must be the single runs.
+
+  **Three things I got wrong on the way, each a check with no teeth.** The first tutorial test
+  held every estimate row by its label because the row carries a wall-clock time, so the stale
+  excerpt that motivated the test would have passed it; now only the number directly before
+  ` s` or ` ms` is free and the mesh and the memory are compared. The installer-name check
+  asked whether the workflow's name appears on the install page, and it appears twice, so
+  renaming one occurrence failed nothing; every `-Setup.exe` name on the three release pages
+  must now be the workflow's. And the shape check accepted a shape named anywhere on the page,
+  which is presence and not placement: it found the missing `revolve` and `polygon` and could
+  not have kept them, since every shape has a section of its own.
+
+  **Two reviews then reverted the pages one claim at a time, and 16 of 19 reversions passed.**
+  Each was a check holding less than it said. A label is the words before the first number,
+  so the `--version` line, which starts with one, was held to the empty string - which every
+  line starts with; the `total` and `basis:` rows of the estimate were held to their labels,
+  so the stale excerpt still passed; each count was read at one sentence on one page, so
+  "19 templates, 39 examples, schema 0.9" appended to the README passed; the Windows-only check
+  matched three literal strings, so "The shell is Windows-only and needs WPF" passed; the shape
+  lists, `render still`, `self-update`, the divergence heading, the checksum scope and
+  `Einzel.Compute` could each be restored; the "Not yet built" sentence was cut at the first
+  full stop, inside `Einzel.Compute`, so only the first name was read; and SPEC still said
+  eight views and that the update notice waited on `Einzel.Update`. Now a label must be
+  non-empty and a line carrying a commit, a core count or a rate is held to everything but
+  those; a count of fifteen or more templates or examples, or a schema version, anywhere on a
+  live page is compared; any present-tense line naming WPF, Windows-only or a `-windows` target
+  fails; each shape list is read from the sentence that opens it; `docs/cli.md` must count and
+  name every render sub-verb; and SPEC's view and template counts are read too. All nineteen
+  reversions, re-run, now fail. Two XML remarks in `Einzel.Core` that also denied a divergence
+  setting were corrected; they are comments, and `einzel schema` reads summaries only.
+
+  **Not held by any test**: a claim with no number or name in it; the tutorial on Linux (run here
+  on Windows only, in Release and in Debug); the cold-start timings on the CLI page;
+  and the installer itself, which the workflow builds and nobody outside it has installed -
+  26.1.0 is still a draft release. Following the tutorial re-confirmed five entries in SPEC's
+  "R0, continued" list and fixed none of them, by rule.
+
+  **A third review found three more, and two were checks holding less than they said.** The
+  divergence check matched only "there is no ... divergence setting", so the deleted SIMION
+  bullet, "**No angular divergence setting.**", could be restored and pass; a bullet or heading
+  that opens with the negative now fails, while prose saying the cloud once "had no divergence
+  setting" still passes. The `decimated to` line was held by its label because its point counts
+  follow the step controller, which also freed the tolerance before them - and that is set by
+  the render specification and the page, so `0.14 mm` could become `1.4 mm` unnoticed; the
+  tolerance is compared now and only the counts are free. And `einzel doctor` exits 1 on a
+  machine with no Python, which the install section allows and the test refused: exit 1 is the
+  page's success there when the interpreter is the one and only failing check. All three
+  restored on purpose fail; the doctor rule is tested on its own, since a machine with Python
+  cannot exercise it.
+
+  **A fourth review and the first Linux run, and the page now says what the program does on a
+  machine unlike the one it was written on.** The tutorial test's first run on the Linux runner
+  failed on `einzel report`: the `lens-focus` row read `1 warning(s)` against the page's `0`.
+  The three 500 V runs of that model each printed one line more there than on Windows and the
+  600 V run did not, which is where `CONVERGENCE_ORDER_BELOW_NOMINAL` goes - an order fitted to
+  integrator noise, already a kind the test does not compare whole. A run carries that code once
+  at most, so a report row is now held to its mark, manifest and count of numbers exactly and to
+  the page's warning count or one more, and the page says the row can read one higher elsewhere.
+  The version line required `+<commit>`, which only SourceLink adds and only from a `.git`
+  directory, so the test failed on a build from a source archive; the commit is optional now and
+  the version before it still must equal `<VersionPrefix>`. And the page said a missing
+  interpreter "does not matter" without saying what `doctor` then prints; it now quotes the
+  `WARN python interpreter` line and says `doctor` exits 1. Mutations: requiring the commit
+  again fails three cases, an exact warning count fails one, any higher count fails one, and
+  ignoring the count of numbers fails one.
+
+- **`--help` switched every command-line check off, and most verbs never looked at it.** The
+  review's item was that the CLI accepted any unknown flag: `einzel run m.json --vtuu` ran with
+  defaults and exited 0, the mistake the model format refuses an unknown key for (Amendment 14).
+  Re-checked against a build of the unfixed commit, the flag registry of PR #75
+  (`VerbFlags.ByVerb`) had closed that line - exit 1, the flag as the error's path, JSON under
+  `--json` - and left six others, the first of them the same defect by another door:
+
+  | command line, unfixed | what happened |
+  | --- | --- |
+  | `run m.json --vtuu --help` | ran the model, wrote results, exit 0 |
+  | `test --help`, `init --help` | ran the tests; made a project where it stood |
+  | `run m.json --project a --project b` | ran in `b`, exit 0 |
+  | `validate m.json --json=false` | wrote JSON, exit 0 |
+  | `render --zzz` | the section's usage, the flag never mentioned |
+  | `validate m.json --` | `INTERNAL_ERROR`, exit 6 |
+  | `run -vtu m.json` | "run was given 'm.json', which it does not take" |
+
+  A line asking for help was "left to the verb, as it always was", so nothing on it was checked,
+  and only the verbs that need an argument answered it with a usage. The test that pinned that
+  behavior walked five verbs, **every one of which needs an argument**, so it never met a verb
+  that runs with none - the same shape as a conservation test that only ever saw a uniform field.
+
+  **Now:** `einzel <verb> --help` prints that verb's help and runs nothing; the help is generated
+  from the registry (`VerbHelp`), so a flag cannot be accepted without being listed, and the
+  flags written by hand on the top-level help's verb lines are held to the same registry, so one
+  cannot be listed without being accepted. An unknown flag's refusal names the nearest flag that
+  verb reads (`did you mean --vtu?`; the same spelling in another case, one or two slips, or a
+  prefix) and guesses nothing where none is close. A flag given twice is refused unless the
+  registry says it repeats (`outline --set`, held to the flags the source reads through every
+  occurrence), a switch given a value other than `true` is refused, `render` with no kind is
+  held to every flag any kind reads, a bare `--` is a validation failure, and a word with one
+  dash that is or is near a flag is refused at that word. `render` alone and `render --help`
+  show all four kinds, and the top-level help lists `render still`, which it had omitted.
+
+  `UnknownFlagTests` walks all 38 verbs and sub-verbs - enumerated from the registry and held to
+  the dispatcher's own switch, 31 arms, with count guards - through **168 misspelled flags, 139
+  doubled ones**, every switch given a value and every flag with one dash, and holds the **18
+  command lines the shell journals** to the registry (three flags among them, all read; the MCP
+  server journals and starts none). Expectations are the registry's own statement or arithmetic
+  on a spelling: a flag with its last letter doubled is one slip from itself. **Thirteen
+  mutations, all caught**: the unknown-flag refusal (6 tests fail), the suggestion (2), help
+  before the verb (8), each of the twice, switch-value, no-name, no-kind and one-dash checks
+  (1 or 2 each), a flag added to or dropped from the generated help, a misspelled flag on a
+  top-level help line, the `render still` line removed, and a misspelled flag in the shell's
+  journal.
+
+  **Three things got wrong on the way.** The page describing the fix quoted `einzel run m.json
+  --vtuu --help`, and `WrittenCommandLinesTests` - which holds every written command line to
+  the registry - failed on it, forty-eight minutes into the one full run of the CLI tests; it
+  is now the one named exemption there. `CommandLineMatrixTests` built its value cases on
+  command lines that already carried the flag under test, so once a doubled flag was refused
+  every such case was about the doubling. And **the mutation check for help reproduced the
+  defect it was checking**: with the help answer removed, `init --help` scaffolded a project in
+  the test output folder, which had to be removed by hand - a later `einzel test` run from
+  there would have found it. **And the first commit left the line in front of every verb**:
+  `einzel --version --zzz` printed the version and `einzel --help --zzz` the help, dropping the
+  word, and `einzel help run` printed the top-level help where the verb's was asked for. Both
+  now take nothing after them but `--json` - and help a command, whose help it then is, the
+  same bytes as `einzel run --help` - and refuse anything else at the word (exit 1, JSON under
+  `--json`). Six cases and the `--json` control; mutated twice (the trailing words ignored:
+  nine fail; `--json` refused too: six fail).
+
+  **A review of the branch found the same defect by the short door, and four smaller ones.**
+  `-h` was help only in front of a verb: after one it was an argument, so `einzel init -h` made a
+  project in a folder called `-h` and `test -h` tested it. It is help wherever it stands as an
+  argument now (a flag's value of `-h` is still that value). A help request is held to itself:
+  `--help=no` and `--help --help` are refused as any switch would be, and `ext bogus --help` or
+  `help ext bogus` is refused as an unknown action where it answered with every action's help;
+  the rest of a line asking for help is still not read, so `run m.json --vtuu --help` is run's
+  help, as decided. `einzel --version --json zzz` was refused at `/args/1`, which is `--json`;
+  the path is now the word's own place. `einzel --version --json` and `einzel --help --json`
+  write JSON (the version; every command's help from the registry) where they wrote text, and
+  `einzel --json run ...`, `--json` in front of the verb, is refused as JSON at `/args/0` saying
+  where it goes, where it was an "unknown command" with nothing on stdout. And `ext --help` left
+  out bare `ext`'s own `--project`, which `ext --project p` accepts; the family help lists the
+  bare entry now. Fourteen test cases failed before the fix and pass after; nine mutations, each caught by
+  the test written for it.
+
+  **A second review found the help paths still trusting what they were handed.** `einzel ext -h
+  list` was the whole family's help and `ext -h bogus` no refusal, because the sub-verb scan
+  stopped at the single dash; it skips `-h` as it skips `--help` now (a `-h` that is a flag's value
+  is still consumed by the flag). `run --help --json=false` and `help run --json=false` wrote JSON,
+  and `--version --json --json` was answered: a help or version request now refuses `--json` given
+  a value or twice, as a verb that runs does. `help run --help=no` and `help run --help` were
+  answered, the leading `help` not being a word the parser reads; it now counts toward help asked
+  for twice. And `einzel --version --` and `--help --=x` were exit 6 again - the top-level refusal
+  built a flag path from the empty name - and a name of only spaces (`"-- "`) reached the same
+  throw on every verb; both are located at the word's place. Fifteen new cases; six mutations,
+  each caught. Left: the per-verb help says which flags a verb reads and whether
+  each takes a value, not what each means. `docs/cli.md`.
+
+- **A solve now checks its own potential against what was applied, and says so when it is outside.** The maximum principle - a potential with no charge in it takes its extremes on its boundaries - is this project's cheapest exact detector of a solve that went somewhere else, and it lived only in tests. `einzel solve` printed each channel's peak potential and compared it with nothing, so the two failures on record here (486 V in a box whose electrodes held 100, reported as converged at a healthy factor; four discs reaching 1e134 V) were caught by a test and by the coarsening guard and would not have been caught by a run. Recorded as R0 in the 2026-11-14 review and still true on this checkout: neither solver, no builder and no verb read a node value against a range.
+
+  **One pass at the end of every source-free solve, in the solver** (`MaximumPrinciple.Check`, 2-D and 3-D), because that is the one place every solve passes through with its mask in hand. The range is everything the mask applied: the fixed nodes (electrodes, edge profiles, grounded faces), the potentials on cut arms of free nodes, and the zero a Dirichlet face no node holds falls back to. Per solve, so a driven or staged geometry is checked channel by channel against that channel's own pattern, and the finding names the channel. A node outside by more than 1e-9 of the applied scale, or not finite, is **`field.outside-applied-range`**, a ValidityViolation on `SolveReport.Warnings`, giving the count, the range, the worst node and where it is. It is exact for the discretization and not only for the continuum - every stencil here writes a free node as a positively weighted mean of what its arms reach - so the tolerance allows for an unconverged iterate and nothing else. About nodes: a bicubic through the step at a conductor reads above 100 V of 100 applied by construction, and a test pins that as not a finding. **A solve with a source is exempt**, with the control that the check itself would have fired on it.
+
+  **The tolerance was measured, and the first one was a guess a thousand times too loose.** It was written as 1e-6, "ACC-1's own budget", on the argument that a V-cycle's coarse correction is not a convex combination and an unconverged iterate may sit a hair outside. Running the corpus at tighter settings instead: all **59 solves of the 44 solved elements** in the shipped templates and examples are silent at 1e-9 **and at 1e-13**. So it is 1e-9, four orders above what was measured and three inside the budget.
+
+  **The seams were the work, as usual.** Every builder wrote `report with { Warnings = <the mesh's> }`, which is assignment: putting the finding on the solver's report and changing nothing else would have dropped it in all five builder routes, with every solver-level test green. They add now. A driven build returned the report of its *slowest* channel and read warnings off its *first*, so a violation in any other channel had two ways to vanish; each channel's finding is now carried, named `basis channel N, in units of its own weight`, and a test disturbs one channel at a time to hold it. From there it rides the path the shared-face warning already used - `FieldAssembly.BuildReported` to `run`, `preview`, figures and the study ledger; `channels[0].Report.Warnings` to `solve` and `export` - and each is driven end to end, against the same command undisturbed. The bare `FieldAssembly.Build` refuses, since a bare field has nowhere to carry a violation. **`einzel solve` exits 4 on it** and its `--json` gains `withinAppliedRange` beside `converged`, which still reports the residual alone: they are different findings, and that verb's exit code is how a script asks whether a solve can be trusted. `run` carries it and exits as it would have.
+
+  **A correct solver cannot be made to fail by a document**, so three things stand in for one: a field corrupted by hand and given to the check; a real solve stopped after one cycle from a starting field at 1e6 V, which reports the violation through the solver's own return with nothing touched afterwards; and, for the seams, `MaximumPrinciple.DisturbForTest`, an internal per-flow hook that moves one node after the last cycle.
+
+  **Got wrong on the way.** The end-to-end hook first set the middle node of the mesh to a megavolt, which is on the ion's axis: `sweep` answered `CONVERGENCE_FAILED: the unperturbed model did not produce a figure of merit` and the test read that as the warning having been dropped. It disturbs a corner node by ten volts now, and asserts the flight exits as the clean one did. And the first mutation run reported the plane solver's check deleted with all 23 solver tests still green - the script had rebuilt one test project and run another against a stale copy of the assembly. Twice in this project a mutation has "passed" on a binary that did not contain it.
+
+  **Mutation-checked nineteen ways, each rebuilt into both test projects and each failing its own tests.** The check deleted from the plane solver fails 6 of the 23 solver-and-builder tests and all 8 end-to-end ones; from the volume solver, 6 of 23. Each of the five builder merges put back to assignment or to "the first channel's" fails the builder tests for its route (2 or 3 of 23), and the two plane ones also fail the verbs that read them (`run`, `preview`, the figure and the study through the static build; `solve` and `export` through `SolveChannels`). `FieldAssembly` dropping it fails 4 and 5. Cut-arm potentials left out of the range fail the thin-conductor test in each dimension and nothing else; the source exemption removed fails the Poisson test in each; NaN written as two comparisons fails the not-a-number test; the unpinned-face zero left out fails two; a tolerance in fixed volts fails the scaling test; `solve` exiting on the residual alone, or reading no warnings off its channels, fails both `solve` tests. The end-to-end tests are cross-sections, so the volume solver's check is held by the builder tests alone.
+
+  **And it found a real divergence on its first outing - which is not what it was first recorded as.** Asked whether a box of mirror faces, where nothing pins the potential but two small conductors, could trip the check on a solve that was fine: a hand-built 17-node mask with 2x2x2-node cubes at 1000 and 1010 V **runs away to 6.6e7 V in three cycles**, which the check names from the solver's own return. It was first written down as an open defect of "the 3-D coarse levels for a domain nothing grounds". A review found the attribution untested, and it was wrong: the mask was handed to the solver with no coarsening function and no declared smallest feature, so the rediscretized hierarchy descended unguarded and *projected* the mask, keeping even-indexed nodes - the cubes at 4-5 and 12-13 sit at 2 and 6, then 1 and 3, and the three-node level samples 0, 8 and 16 and holds neither, a mirror box with nothing fixed. The same mask on the Galerkin hierarchy converges inside its range in 21 cycles, and the same cubes declared as geometry through `GeometryBuilder3D` never coarsen at all (the representability guard; 25 cycles, silent). So it is a property of that hand-built route, pinned both ways. Deleting the volume solver's check fails 7 of the solver-and-builder tests.
+
+  **A review pass on the branch, and what it changed.** `einzel export` refused an unconverged channel - "a picture of an unconverged field would look like a result" - and wrote a field outside its applied range with only a header warning; it now refuses that too, and writes no file. `einzel test` already refused through the bare `FieldAssembly.Build`, but under `CONVERGENCE_FAILED` with advice to go and read the residual, which had met its tolerance; the warning's code now leads the constraint and the advice is the defect's. The corpus survey read only the first channel's report and its control was a single-channel lens, so a broken merge would have hidden every later channel; it reads every report now, at 1e-11 rather than the shipped 1e-9 so the margin the tolerance claims is held, with a second control on the funnel's second channel. And three tests were added because three mutations passed: the tolerance loosened a million times (every probe was a multiple of the constant - one at a fixed part per million now), the no-free-node return left unchecked, and the NaN-poisoning `Widen` rewritten plainly. **The last one was not only untested, it was wrong**: `!(value >= lo)` took a NaN in and then let the next finite value replace it, so a NaN applied value poisoned the range only if it came last in the scan. It is sticky now.
+
+  **A second review found two more holes, both real.** `export --composite` samples the summed field through the probe rather than through the per-channel writer, so it carried the warning in its header and wrote the `.composite.vti` with exit 0; both exports now refuse through one function, before a dry run answers. And an applied value of plus or minus infinity was taken into the range as an end of it, which made the tolerance infinite and accepted every node, infinite ones included: `Widen` now poisons the range for any applied value that is not finite, not NaN alone. Both mutation-checked: `Widen` back to NaN-only fails the two infinity cases of `AnAppliedValueThatIsNotFiniteIsAFinding` and passes the NaN one; the composite refusal removed fails `AnExportedFieldIsRefused(composite: True)` and passes the per-channel case.
+
+  **And a loose solve the document asked for was reported as a broken one.** An element may declare its own `tolerance`, and nothing bounds it; the allowance was a part per billion of the applied scale whatever the solve was asked to reach. Measured by loosening the shipped templates: the einzel lens at 1e-1 or 1e-2 stops after one cycle at a relative residual of 3.6e-3 with three nodes 9.99 V above its 500 V (2.0e-2 of the scale, 5.5 times the residual), and at 1e-3 after two cycles at 1.5e-4 with 3384 nodes up to 3.0e-5 V below zero - `einzel solve` exited 4 on all three, a quick look read as a solver that cannot be trusted. Five other 2-D templates stayed inside at every looseness tried. The allowance is now `MaximumPrinciple.AllowanceFraction`: a hundred times the residual the solve stopped at (final over initial, so a solve that converged far below a loose request is still held tightly), never below 1e-9 and never above a tenth of the applied scale, which stays well short of the factor-of-several failures - 486 V of 100 is 3.86 of the scale outside. The corpus survey still holds every shipped solve to 1e-11, since its override replaces the whole allowance. Mutation-checked: holding the allowance at 1e-9 fails the three loosened lenses (`ALooseSolveTheDocumentAskedForIsNotAFinding`), the closed-form allowance cases and `ANodeTheResidualAccountsForIsNotAFinding`; passing zero for the residual from the plane solver fails the three lenses. The control `ALooseSolveIsStillHeldToItsResidual` - the same loose lens with a node at a kilovolt - stays a finding. Not covered by a test: the volume solver's passing of its residual, which is the same one line as the plane solver's; no shipped volume template overshoots cheaply enough to make one.
+
+  **Not done.** `SensitivityFields` discards the report of the solve it runs, and `PlanarMirror.Build` and `BasisFieldSet` keep reports whose warnings nothing reads - library routes outside `FieldAssembly`, left for their own change. No published number moves: the check reads a solved field and changes none.
+
 - **The space-charge packet integrator had one of the single-ion path's four time guards, and now has all of them.** The 2026-11-14 review recorded `PacketIntegrator` as having none: no RF-period step cap, no landing on sequencer switches, a resolution cap computed once from launch speed, and a step accepted at the smallest size with its error above tolerance. Re-established on the code before changing anything: **landing on switches was already there**, from the sequence-boundary work (PR #76); the other three were open, and each is now reproduced by a test that fails without its guard.
 
   | | without the guard | with it | reference |

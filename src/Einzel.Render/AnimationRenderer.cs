@@ -266,7 +266,7 @@ public static class AnimationRenderer
         Transport.Collisions.CollisionSampler? Sampler() =>
             collisions.IsPresent
                 ? new Transport.Collisions.CollisionSampler(
-                    collisions, species.MassSi, species.ChargeSi, model.Gas.Seed)
+                    collisions, species.MassSi, species.ChargeSi, model.Gas.Seed, member: 0)
                 : null;
         var launch = new PhaseState(model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
 

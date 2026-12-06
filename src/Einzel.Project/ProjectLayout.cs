@@ -144,10 +144,12 @@ public static class EngineBuild
     /// (FLD-3) and recorded in every manifest.
     /// </summary>
     /// <remarks>
-    /// 4: the space-charge packet integrator gained the single-ion path's time guards - a step
-    /// per twentieth of the drive period, a step per resolution length from the speed and
-    /// acceleration the packet has now, the smallest step enforced - so a packet's numbers
-    /// moved, and a manifest written before them must read as drifted rather than current.
+    /// 4: every seeded result in a gas moved when each ion's collision stream was made
+    /// independent (a mixed per-member key rather than seed plus index); and the space-charge
+    /// packet integrator gained the single-ion path's time guards - a step per twentieth of the
+    /// drive period, a step per resolution length from the speed and acceleration the packet has
+    /// now, the smallest step enforced - so a packet's numbers moved. A manifest written before
+    /// either must read as drifted rather than current.
     /// </remarks>
     public const int SolverBehaviourVersion = 4;
 

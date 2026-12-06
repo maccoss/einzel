@@ -61,7 +61,7 @@ public sealed class GasFlowTransportTests(ITestOutputHelper output)
         var species = Peptide;
         var field = UniformField.Create(fieldSi);
 
-        var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, seed);
+        var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, seed, member: 0);
         var recorder = new TrajectoryRecorder(seconds / 400.0);
 
         TrajectoryIntegrator.Integrate(
@@ -161,7 +161,7 @@ public sealed class GasFlowTransportTests(ITestOutputHelper output)
         var species = Peptide;
         var field = UniformField.Create(new Vec3(2.0e3, 0.0, 0.0));
 
-        var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 11);
+        var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 11, member: 0);
         var recorder = new TrajectoryRecorder(2.0e-6);
 
         TrajectoryIntegrator.Integrate(
@@ -217,7 +217,7 @@ public sealed class GasFlowTransportTests(ITestOutputHelper output)
         var gas = Nitrogen(Vec3.Zero, flow);
 
         var species = Peptide;
-        var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 3);
+        var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 3, member: 0);
 
         Assert.False(sampler.SampledOutsideFlow);
 
