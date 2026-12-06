@@ -441,11 +441,15 @@ become a feature release without being renamed twice.
   the drive's shortest period, is capped at one mesh cell of travel at the packet's present
   speed (it was the speed at launch, so a packet released at rest had no cap and could step
   across a short element after a field-free gap), and a step that cannot meet its tolerance at
-  the smallest size ends the run as `StepSizeUnderflow` where it used to be taken silently. A
-  driven packet run, and a packet run through a solved field in which the ions gain speed,
-  takes different steps than before and its numbers move within tolerance; a packet in a
-  static analytic field is unchanged. The published linear-ion-trap space-charge figures were
-  not re-run.
+  the smallest size ends the packet's members as `StepSizeUnderflow` where it used to be taken
+  silently. A cloud the integrator gave up on part way - packet or independent ions - now
+  carries the validity violation `ensemble.integration-incomplete` on its numbers and marks the
+  run incomplete, where the members were only counted as losses. A driven packet run, and any
+  packet run through a solved field, takes different steps than before and its numbers move
+  within tolerance; a packet in a static analytic field takes the same steps, but now ends in
+  underflow where it used to accept a step at the smallest size (only with a raised smallest
+  step or a tolerance near 1e-14 at a declared discontinuity). The published linear-ion-trap
+  space-charge figures were not re-run.
 
 ## Breaking Changes
 

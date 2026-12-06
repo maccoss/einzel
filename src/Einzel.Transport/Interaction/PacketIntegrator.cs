@@ -894,7 +894,7 @@ public static class PacketIntegrator
     }
 
     /// <summary>
-    /// How long until the first macroparticle has travelled one resolution length of the field,
+    /// How long until the first macroparticle has traveled one resolution length of the field,
     /// from the speed and the acceleration it has now.
     /// </summary>
     /// <remarks>

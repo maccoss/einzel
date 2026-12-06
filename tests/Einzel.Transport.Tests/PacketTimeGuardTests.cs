@@ -37,7 +37,7 @@ public sealed class PacketTimeGuardTests(ITestOutputHelper output)
 
     private static TrajectoryStopFunction Never => (in PhaseState _) => 1.0;
 
-    // Where the lens element's box begins, in metres along the flight.
+    // Where the lens element's box begins, in meters along the flight.
     private const double LensFromX = 0.400;
 
     /// <summary>
@@ -206,20 +206,20 @@ public sealed class PacketTimeGuardTests(ITestOutputHelper output)
 
             var speedAtSwitch = launch[k].Velocity.X + (chargeToMass * First * Phase);
             var speed = speedAtSwitch + (chargeToMass * Second * after);
-            var travelled = (launch[k].Velocity.X * Phase) + (0.5 * chargeToMass * First * Phase * Phase)
+            var traveled = (launch[k].Velocity.X * Phase) + (0.5 * chargeToMass * First * Phase * Phase)
                 + (speedAtSwitch * after) + (0.5 * chargeToMass * Second * after * after);
 
             output.WriteLine(
-                $"member {k}: x {member.FinalState.Position.X:R} m against {travelled:R}; single ion {single.FinalState.Position.X:R}");
+                $"member {k}: x {member.FinalState.Position.X:R} m against {traveled:R}; single ion {single.FinalState.Position.X:R}");
 
             Assert.Equal(TrajectoryOutcome.MaximumFlightTimeReached, member.Outcome);
             Assert.Equal(ceiling, member.FlightTimeSeconds);
             Assert.Equal(single.FlightTimeSeconds, member.FlightTimeSeconds);
 
             Assert.True(Math.Abs(member.FinalState.Velocity.X - speed) <= 1e-9 * speed);
-            Assert.True(Math.Abs(member.FinalState.Position.X - travelled) <= 1e-9 * travelled);
+            Assert.True(Math.Abs(member.FinalState.Position.X - traveled) <= 1e-9 * traveled);
             Assert.True(Math.Abs(member.FinalState.Velocity.X - single.FinalState.Velocity.X) <= 1e-9 * speed);
-            Assert.True(Math.Abs(member.FinalState.Position.X - single.FinalState.Position.X) <= 1e-9 * travelled);
+            Assert.True(Math.Abs(member.FinalState.Position.X - single.FinalState.Position.X) <= 1e-9 * traveled);
         }
 
         // A step spanning the switch is refused again and again down to the smallest step.
@@ -315,6 +315,12 @@ public sealed class PacketTimeGuardTests(ITestOutputHelper output)
     /// outcome exists for. A step straddling the jump is refused however short, down to the
     /// smallest; accepted there, the packet crossed the jump on a step whose error was above
     /// tolerance and reported an ordinary flight.
+    /// <para>
+    /// The smallest step is raised to 1e-10 s for it. At the default 1e-18 s both this path and
+    /// the single-ion path fly the same jump straight through with an ordinary outcome, so the
+    /// guard is not a detector of an undeclared jump; it stops a step being accepted that the
+    /// controller has already given up on.
+    /// </para>
     /// </remarks>
     [Fact]
     public void APacketThatCannotMeetItsToleranceReportsUnderflow()
@@ -356,6 +362,123 @@ public sealed class PacketTimeGuardTests(ITestOutputHelper output)
                 Math.Abs(member.FlightTimeSeconds - reaches) <= 1e-8,
                 $"the packet gave up at {member.FlightTimeSeconds:R} s, and its leading member reaches the jump at {reaches:R} s");
         }
+    }
+
+    /// <summary>
+    /// A step cut to the flight's ceiling closer than the smallest step is taken even across a
+    /// jump that puts its error above tolerance, as the single-ion path ends such a flight at its
+    /// ceiling; a step of exactly the smallest size that ends on the ceiling is not exempt.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The two cases differ in one number and sit either side of the exemption. Both straddle the
+    /// same undeclared thousand-fold jump, so the error estimate of either step is far above
+    /// tolerance. A ceiling half the smallest step away is a sliver the single-ion path never
+    /// steps at all - it ends the flight there - and the packet, which steps it, must end the
+    /// same way. A ceiling exactly the smallest step away is an ordinary step at the smallest
+    /// size, which the single-ion path refuses, shrinks below the smallest and reports as
+    /// underflow; the packet must too, because a step ending on the ceiling is not therefore
+    /// accurate.
+    /// </para>
+    /// <para>
+    /// Neither depends on a step sequence: the ceiling is the first step's length, so the
+    /// packet's first step is the one in question.
+    /// </para>
+    /// </remarks>
+    [Theory]
+    [InlineData(0.5, TrajectoryOutcome.MaximumFlightTimeReached)]
+    [InlineData(1.0, TrajectoryOutcome.StepSizeUnderflow)]
+    public void AStepCutToTheCeilingIsExemptOnlyWhenShorterThanTheSmallest(
+        double ceilingInSmallestSteps, TrajectoryOutcome expected)
+    {
+        var species = Ion;
+        const double JumpX = 1e-3;
+        const double Smallest = 1e-10;
+        const double Speed = 1e3;
+        var field = new UndeclaredJump(JumpX, 1e3, 1e6);
+
+        var ceiling = ceilingInSmallestSteps * Smallest;
+        var settings = new IntegrationSettings { MinimumStep = Smallest, MaximumFlightTime = ceiling };
+
+        // Launched so that each member reaches the jump half way through the ceiling.
+        var behind = 0.5 * Speed * ceiling;
+        var launch = new[]
+        {
+            new PhaseState(new Vec3(JumpX - behind, 0.0, 0.0), new Vec3(Speed, 0.0, 0.0)),
+            new PhaseState(new Vec3(JumpX - behind, 1e-3, 0.0), new Vec3(Speed, 0.0, 0.0)),
+        };
+
+        var single = TrajectoryIntegrator.Integrate(launch[0], species, field, settings);
+        var packet = PacketIntegrator.Fly(launch, species, field, interaction: null, settings, Never);
+
+        output.WriteLine($"ceiling {ceiling:E2} s; single ion {single.Outcome}; packet {packet.Members[0].Outcome} after {packet.Steps} steps, {packet.RejectedSteps} refused");
+
+        Assert.Equal(expected, single.Outcome);
+
+        foreach (var member in packet.Members)
+        {
+            Assert.Equal(expected, member.Outcome);
+        }
+    }
+
+    /// <summary>
+    /// A packet released at rest in a gridded field covers at most one resolution length a step
+    /// from its first step on, and lands where the closed form puts it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The field is uniform and declares a resolution length, so the error estimate is zero on
+    /// every step - Dormand-Prince integrates a constant acceleration exactly - and nothing but
+    /// the resolution cap holds the step. From rest at x = 0 the packet is at a t^2 / 2 at time t,
+    /// so the number of steps it needs to reach its final position one length at a time is
+    /// fixed by arithmetic.
+    /// </para>
+    /// <para>
+    /// This is the case the cap's acceleration term exists for: a member at rest has no speed to
+    /// divide by, and a cap of length over speed alone is infinite on the first step. The caller
+    /// names a first step as long as the whole flight, which the error estimate - exact here -
+    /// would accept, so only the acceleration term stands between the packet and crossing a
+    /// hundred lengths in one step. Left to the default first step it does not show: that is a
+    /// small fraction of a step, and by the time five-fold growth has brought it to a length the
+    /// packet is already moving.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void APacketFromRestTakesAStepPerResolutionLength()
+    {
+        var species = Ion;
+        const double Volts = 1e3;
+        const double Length = 1e-4;
+        const double Ceiling = 1e-5;
+        var field = new UniformWithResolution(Volts, Length);
+
+        var settings = new IntegrationSettings { InitialStep = Ceiling, MaximumFlightTime = Ceiling };
+        var launch = new[]
+        {
+            new PhaseState(Vec3.Zero, Vec3.Zero),
+            new PhaseState(new Vec3(0.0, 1e-3, 0.0), Vec3.Zero),
+        };
+
+        var packet = PacketIntegrator.Fly(launch, species, field, interaction: null, settings, Never);
+
+        var acceleration = species.ChargeSi / species.MassSi * Volts;
+        var traveled = 0.5 * acceleration * Ceiling * Ceiling;
+        var lengths = traveled / Length;
+
+        output.WriteLine($"{traveled * 1e3:F4} mm traveled, {lengths:F2} resolution lengths, {packet.Steps} steps, {packet.RejectedSteps} refused");
+
+        foreach (var member in packet.Members)
+        {
+            Assert.Equal(TrajectoryOutcome.MaximumFlightTimeReached, member.Outcome);
+            Assert.True(
+                Math.Abs(member.FinalState.Position.X - traveled) <= 1e-9 * traveled,
+                $"ended at {member.FinalState.Position.X:R} m against {traveled:R} m");
+        }
+
+        // At most one length a step: no fewer steps than lengths covered. And not wildly more,
+        // so the bound is the cap's and not some other limit's.
+        Assert.True(packet.Steps >= Math.Floor(lengths), $"{packet.Steps} steps across {lengths:F2} resolution lengths");
+        Assert.True(packet.Steps <= 2.0 * lengths, $"{packet.Steps} steps across {lengths:F2} resolution lengths");
     }
 
     private static double Transverse(Vec3 v) => Math.Sqrt((v.X * v.X) + (v.Y * v.Y));
@@ -425,12 +548,22 @@ public sealed class PacketTimeGuardTests(ITestOutputHelper output)
             Electrodes =
             [
                 .. Slit("lensEntrance", LensFromX + 0.011, 0.0),
-                .. Slit("lensCentre", LensFromX + 0.014, 60.0),
+                .. Slit("lensCenter", LensFromX + 0.014, 60.0),
                 .. Slit("lensExit", LensFromX + 0.017, 0.0),
             ],
         };
 
         return new SuperposedField([GeometryBuilder.Build(release).Field, GeometryBuilder.Build(lens).Field]);
+    }
+
+    // A uniform field along x that says it is stored on a grid of the given resolution.
+    private sealed class UniformWithResolution(double volts, double length) : IElectrostaticField
+    {
+        public double ResolutionLength => length;
+
+        public Vec3 ElectricFieldAt(in Vec3 position) => new(volts, 0.0, 0.0);
+
+        public double PotentialAt(in Vec3 position) => -volts * position.X;
     }
 
     // A uniform field that jumps at a plane and does not declare it.
