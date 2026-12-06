@@ -2850,16 +2850,25 @@ published numbers.
   unpinned Dirichlet face falls back to - per channel for a driven or staged geometry, and a
   node more than 1e-9 of the applied scale outside it (or not finite) is
   `field.outside-applied-range`, a ValidityViolation on `SolveReport.Warnings`; `einzel solve`
-  exits 4 on it. A solve with a source is exempt. Evidence: `MaximumPrincipleTests` (23, including a real solve stopped after
-  one cycle that reports it unprompted, both exemptions with their controls, and each builder
-  route with one channel disturbed at a time), `MaximumPrincipleSurfaceTests` (`solve`, `run`,
+  exits 4 on it. A solve with a source is exempt. Evidence: `MaximumPrincipleTests` (26
+  cases, including a real solve stopped after one cycle and a real volume solve that diverges,
+  each reporting it unprompted, the source
+  exemption in each dimension with its control, and each builder route with one channel
+  disturbed at a time), `MaximumPrincipleSurfaceTests` (`solve`, `run`,
   `preview`, `export`, `render section`, `sweep`, each against the same command undisturbed),
   and `MaximumPrincipleCorpusTests` (every shipped template and example, channel by channel,
   silent; the same survey of one disturbed solve as its control). Mutation-checked: see
   `docs/changelog.md`. **Not done:** `SensitivityFields` and `PlanarMirror.Build` call the
   solver themselves and still discard or do not surface its report, and `BasisFieldSet` keeps
   its reports without anything reading their warnings; the mean-field and particle-in-cell
-  solves have a source and are rightly outside it.
+  solves have a source and are rightly outside it. No published number moves and none needs
+  re-measuring: the check reads a solved field and changes none.
+  **Found by it, and open:** a 17-node volume with every face a mirror and two 2x2x2-node
+  cubes at 1000 and 1010 V diverges in 3 cycles to 6.6e7 V (4,897 of 4,913 nodes outside),
+  reported as not converged; the same arrangement in the plane stays inside its range at 33
+  and 65 nodes. No shipped model has an all-mirror volume, so nothing shipped is affected;
+  `AVolumeSolveThatDivergesSaysSo` pins the finding and should become silence when the 3-D
+  coarse levels are fixed for a domain nothing grounds.
 - **An expression or derived parameter can be NaN or infinite and validate** (reported).
   Literals are checked for finiteness; the expression branch and `ParameterSurface`'s derived
   branch are not, and the validator's `<= 0` guards pass NaN. The 3-D cell-size fix closed one

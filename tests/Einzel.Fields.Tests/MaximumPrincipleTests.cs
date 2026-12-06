@@ -363,6 +363,52 @@ public sealed class MaximumPrincipleTests(ITestOutputHelper output)
         Assert.Equal(Code, Assert.Single(report3.Warnings).Code);
     }
 
+    [Fact]
+    public void AVolumeSolveThatDivergesSaysSo()
+    {
+        // A construction that really diverges, found while asking whether a box of mirror
+        // faces - where nothing pins the potential but two small conductors - could trip the
+        // check on a solve that was fine. In the plane it does not: two 2x2-node conductors at
+        // 1000 and 1010 V in a mirrored box stay inside 1000..1010 at 33 and 65 nodes a side.
+        // In a volume the same arrangement, cubes of 2x2x2 nodes on a 17-node mirrored box,
+        // runs away on its coarse levels within a few cycles. That is a solver defect recorded
+        // in SPEC.md, not something this test wants; what it holds is that the run-time check
+        // names it, from the solver's own return, with nothing touched afterwards. If the
+        // solver is fixed this solve converges inside its range, and the assertion should
+        // become silence.
+        var grid = new Grid3D(0.0, 0.0, 0.0, 0.001, 0.001, 0.001, 17, 17, 17);
+        var mask = new DirichletMask3D(grid)
+        {
+            LowerX = EdgeCondition.Neumann,
+            UpperX = EdgeCondition.Neumann,
+            LowerY = EdgeCondition.Neumann,
+            UpperY = EdgeCondition.Neumann,
+            LowerZ = EdgeCondition.Neumann,
+            UpperZ = EdgeCondition.Neumann,
+        };
+
+        for (var d = 0; d < 2; d++)
+        {
+            for (var e = 0; e < 2; e++)
+            {
+                for (var f = 0; f < 2; f++)
+                {
+                    mask.Fix(4 + d, 4 + e, 4 + f, 1000.0);
+                    mask.Fix(12 + d, 12 + e, 12 + f, 1010.0);
+                }
+            }
+        }
+
+        var (_, report) = PoissonSolver3D.Solve(mask, tolerance: 1e-10, maximumCycles: 200);
+        var warning = Assert.Single(report.Warnings);
+
+        output.WriteLine($"converged {report.Converged}, {report.Cycles} cycles: {warning.Message}");
+
+        Assert.Equal(Code, warning.Code);
+        Assert.Equal(WarningSeverity.ValidityViolation, warning.Severity);
+        Assert.Contains("1000 V to 1010 V", warning.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>Moves one node of chosen solves far outside anything applied, until disposed.</summary>
     private sealed class Disturbed : IDisposable
     {
