@@ -756,7 +756,7 @@ public static class SequencedRun
         var samplers = gas.IsPresent
             ? Enumerable.Range(0, states.Length).Select(i => new CollisionSampler(
                 gas, species.MassSi, species.ChargeSi,
-                unchecked(model.Gas.Seed + i + phaseIndex * 1_000_003))).ToArray()
+                model.Gas.Seed, member: i, leg: phaseIndex)).ToArray()
             : null;
         IReadOnlyList<PacketMember> members;
         if (model.ModelsSpaceCharge && states.Length > 1)

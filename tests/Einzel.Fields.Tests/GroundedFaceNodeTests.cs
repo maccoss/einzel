@@ -85,9 +85,10 @@ public sealed class GroundedFaceNodeTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The claim the warning makes, checked directly: a trillionth of a cell decides whether
-    /// the edge node holds the plate or the ground - and the field beside the contact moves
-    /// with it by a fifth of the applied potential, while no free node's solution moves at all.
+    /// A trillionth of a cell used to decide whether the edge node holds the plate or the
+    /// ground; within the face slack it holds the plate either way. A face moved off the edge
+    /// by more than the slack still lets the ground have it, and the field beside the contact
+    /// steps by a fifth of the applied potential, while no free node's solution moves at all.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -105,13 +106,18 @@ public sealed class GroundedFaceNodeTests(ITestOutputHelper output)
     /// </para>
     /// </remarks>
     [Fact]
-    public void ATrillionthOfACellDecidesWhetherTheEdgeNodeHoldsThePlate()
+    public void ATrillionthOfACellNoLongerDecidesWhetherTheEdgeNodeHoldsThePlate()
     {
         var grid = PlaneGrid();
         var nudge = 1e-12 * grid.SpacingX;
 
+        // A rounding either way: the plate holds the edge node.
+        Assert.Equal(100.0, GeometryBuilder.BuildMask(Flush(Half + nudge), grid).ValueAt(16, 6));
+        Assert.Equal(100.0, GeometryBuilder.BuildMask(Flush(Half - nudge), grid).ValueAt(16, 6));
+
+        // A millionth of a cell short is past the slack, and the ground has it: the step.
         var inside = Flush(Half + nudge);
-        var outside = Flush(Half - nudge);
+        var outside = Flush(Half - (1e-6 * grid.SpacingX));
 
         var maskIn = GeometryBuilder.BuildMask(inside, grid);
         var maskOut = GeometryBuilder.BuildMask(outside, grid);
@@ -147,7 +153,7 @@ public sealed class GroundedFaceNodeTests(ITestOutputHelper output)
         var moved = fieldIn.PotentialAt(corner) - fieldOut.PotentialAt(corner);
 
         output.WriteLine(
-            $"edge node (16, 6) holds {maskOut.ValueAt(16, 6)} V with the face a trillionth of a cell short "
+            $"edge node (16, 6) holds {maskOut.ValueAt(16, 6)} V with the face a millionth of a cell short "
             + $"and {maskIn.ValueAt(16, 6)} V a trillionth past; half a cell off the corner the potential "
             + $"moves {moved:F3} V, and three cells away {fieldIn.PotentialAt(away) - fieldOut.PotentialAt(away):G3} V");
 
@@ -171,16 +177,17 @@ public sealed class GroundedFaceNodeTests(ITestOutputHelper output)
 
     /// <summary>
     /// A conductor lying outside the domain against its edge is in the solve through the edge
-    /// nodes alone, so there the coin decides whether it is in the solve at all.
+    /// nodes alone: within the face slack it is in, whichever way its face rounds, and a hair
+    /// further out it is not.
     /// </summary>
     /// <remarks>
     /// The arm from the free column beside the edge reaches the conductor at exactly its far
     /// end, which the cut links do not record, so the stencil reads the edge node's value: the
-    /// plate's potential when the edge node is on it, zero when it is a trillionth of a cell
-    /// clear. Every free node in the domain moves.
+    /// plate's potential when the edge node is on it, zero when it is clear. Every free node in
+    /// the domain moves. A trillionth of a cell used to decide it; now a millionth does.
     /// </remarks>
     [Fact]
-    public void AConductorOutsideTheDomainAgainstTheEdgeIsInTheSolveOnlyByTheCoin()
+    public void AConductorOutsideTheDomainAgainstTheEdgeIsInTheSolveWithinTheSlackOnly()
     {
         var grid = PlaneGrid();
         var nudge = 1e-12 * grid.SpacingX;
@@ -188,15 +195,19 @@ public sealed class GroundedFaceNodeTests(ITestOutputHelper output)
         CompiledSolvedField Outside(double face) => Plane([Plate(face, face + 0.005)]);
 
         var (touching, _) = GeometryBuilder.Build(Outside(Half - nudge));
-        var (clear, _) = GeometryBuilder.Build(Outside(Half + nudge));
+        var (rounded, _) = GeometryBuilder.Build(Outside(Half + nudge));
+        var (clear, _) = GeometryBuilder.Build(Outside(Half + (1e-6 * grid.SpacingX)));
 
         var center = new Vec3(0.0, grid.Y(6), 0.0);
 
         output.WriteLine(
             $"at the center of the domain: {touching.PotentialAt(center):F4} V with the plate touching the edge, "
-            + $"{clear.PotentialAt(center):F4} V with it a trillionth of a cell clear");
+            + $"{rounded.PotentialAt(center):F4} V with it a trillionth of a cell clear, "
+            + $"{clear.PotentialAt(center):F4} V a millionth clear");
 
         Assert.InRange(touching.PotentialAt(center), 1.0, 100.0);
+        // The same mesh: the two differ only where the solve stopped, a part in 1e10 of applied.
+        Assert.Equal(touching.PotentialAt(center), rounded.PotentialAt(center), 1e-8);
         Assert.Equal(0.0, clear.PotentialAt(center));
 
         foreach (var face in new[] { Half - nudge, Half, Half + nudge })
@@ -269,7 +280,6 @@ public sealed class GroundedFaceNodeTests(ITestOutputHelper output)
     public void ANeumannEdgeTakesNoPart()
     {
         var grid = PlaneGrid();
-        var nudge = 1e-12 * grid.SpacingX;
 
         CompiledSolvedField Mirrored(double face) =>
             Plane([Plate(grid.X(12), face)], right: BoundaryKind.Neumann);
@@ -283,7 +293,7 @@ public sealed class GroundedFaceNodeTests(ITestOutputHelper output)
 
         Assert.Null(GeometryBuilder.NodesOnSharedFaces(crossing, grid));
 
-        var nudged = Mirrored(Half - nudge);
+        var nudged = Mirrored(Half - (1e-6 * grid.SpacingX));
         var free = GeometryBuilder.SolveChannels(nudged).Single();
 
         // A channel carries its mask's counts and not the mask, so the mask is built again
@@ -438,7 +448,7 @@ public sealed class GroundedFaceNodeTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ABoxFlushWithAGroundedFaceIsFlaggedAndTheCoinIsReal()
+    public void ABoxFlushWithAGroundedFaceIsFlaggedAndTheStepBesideItIsReal()
     {
         var grid = Volume();
         var nudge = 1e-12 * grid.SpacingZ;
@@ -452,9 +462,12 @@ public sealed class GroundedFaceNodeTests(ITestOutputHelper output)
         Assert.Equal(grid.Z(16), found.Z);
 
         var inside = GeometryBuilder3D.BuildMask(Box(grid.Z(12), Half + nudge), grid);
-        var outside = GeometryBuilder3D.BuildMask(Box(grid.Z(12), Half - nudge), grid);
+        var rounded = GeometryBuilder3D.BuildMask(Box(grid.Z(12), Half - nudge), grid);
+        var outside = GeometryBuilder3D.BuildMask(Box(grid.Z(12), Half - (1e-6 * grid.SpacingZ)), grid);
 
+        // A rounding either way holds the plate; a millionth of a cell short, the ground.
         Assert.Equal(100.0, inside.Value(8, 8, 16));
+        Assert.Equal(100.0, rounded.Value(8, 8, 16));
         Assert.Equal(0.0, outside.Value(8, 8, 16));
 
         Assert.Null(GeometryBuilder3D.NodesOnSharedFaces(Box(grid.Z(12), Half + Quarter), grid));

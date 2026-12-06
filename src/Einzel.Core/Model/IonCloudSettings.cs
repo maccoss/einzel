@@ -12,11 +12,12 @@ namespace Einzel.Core.Model;
 /// time. Three of those four are this.
 /// </para>
 /// <para>
-/// The knobs are deliberately few, and the one that is missing is missing on
-/// purpose. Angular divergence is <em>not</em> a separate setting, because a
-/// thermal cloud already has one: an ion with a sideways thermal velocity is an
-/// ion launched at an angle, and offering both would let a document say two
-/// things about the same physics and be believed twice.
+/// The knobs are deliberately few. Angular divergence is one of them
+/// (<see cref="DivergenceRadians"/>) and is separate from the temperature: a
+/// thermal cloud already has an angular spread, since an ion with a sideways
+/// thermal velocity is an ion launched at an angle, but a temperature cannot say
+/// what an aperture does - a cone with a hard largest angle, at no change of
+/// energy. The two may be declared together, and they add.
 /// </para>
 /// </remarks>
 public sealed record IonCloudSettings

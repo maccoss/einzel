@@ -721,7 +721,7 @@ public static class EstimateCommand
                         Core.Geometry.Vec3.Dot(state.Position - point, normal),
                     collisions: gas.IsPresent
                         ? new Transport.Collisions.CollisionSampler(
-                            gas, species.MassSi, species.ChargeSi, coarse.Gas.Seed)
+                            gas, species.MassSi, species.ChargeSi, coarse.Gas.Seed, member: 0)
                         : null))
                 / 1000.0;
             var covered = flown.FlightTimeSeconds;

@@ -387,7 +387,8 @@ public static class ParameterScan
         // machine - which also breaks `verify`, since the result would no longer match.
         //
         // The seeds do not depend on the order either: a cloud draws from its own declared
-        // seed and a collision sampler from the gas seed plus the ion's index, so a point
+        // seed and a collision sampler from the gas seed and the ion's index, mixed rather
+        // than added (MemberRandom), so a point
         // computes the same number wherever it runs.
         //
         // MEMORY IS THE CONSTRAINT, NOT CORES. Each point in flight holds its own solved

@@ -107,7 +107,8 @@ libraries for its platform.
 | `einzel-osx-x64` | ubuntu-latest (cross-publish) | tar.gz |
 | `einzel-osx-arm64` | ubuntu-latest (cross-publish) | tar.gz |
 
-plus `SHA256SUMS.txt`, one file over all six. Each archive holds `einzel` (the command line),
+plus the Windows installer's files (below) and `SHA256SUMS.txt`, one file over every
+published asset: the six archives and the installer's files. Each archive holds `einzel` (the command line),
 `einzel-mcp` (the live-session server) and `einzel-shell` (the Avalonia window from
 `src/Einzel.Shell`), with `LICENSE`, `README.md` and a `PORTABLE.txt` that says what is and is
 not included. **One archive per platform rather than a CLI one and a window one**, because

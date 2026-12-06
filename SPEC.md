@@ -20,7 +20,7 @@ that has drifted is worse than none, because it is trusted.
 
 ## Where the project is
 
-**1,744 tests across thirteen assemblies, green on Windows and (bar the WPF project) Linux.** Warnings are errors; XML documentation is required on public API. Build clean. The EX-1 example corpus runs as a gate inside that suite (EX-2): 39 examples, every expectation a closed form, a published value, or an exact invariant.
+**2,802 tests across thirteen assemblies (test cases listed on 2026-12-05), run on Windows and Linux by CI; there is no Windows-only test project now.** Warnings are errors; XML documentation is required on public API. Build clean. The EX-1 example corpus runs as a gate inside that suite (EX-2): 42 examples, every expectation a closed form, a published value, or an exact invariant. `DocumentationCountTests` counts the assemblies and the examples in this paragraph; the test total is not counted by anything and is dated for that reason.
 
 | | Requirements |
 | --- | --- |
@@ -58,22 +58,23 @@ from the register means nothing.
 ```
 Einzel.Core  Fields  Transport  Analysis  Library  Sweeps
 Einzel.Io  Project  Extensions  Render  Commands  Cli
-Einzel.Mcp  Shell  Wpf
+Einzel.Mcp  Shell  Update
 ```
 
 ### What does not
 
 ```
 Einzel.Compute      the SIMD and ILGPU dispatch layer (CMP-1, PERF-5)
-Einzel.Update       release check, staging, version policy (all of UPD, DST)
 ```
 
-The second is load-bearing for requirements that are otherwise met on paper:
-without `Einzel.Update`, GRD-11's defect taint has no published floor to compare a
-version against, and none of §18 can be exercised. The shell exists with eight of
+`Einzel.Update` (the launch-time release check, staging, and the installer's hooks) arrived
+with the installer and has met a stub feed only: no release is published, so GRD-11's defect
+taint still has no published floor to compare a version against. **The `UPD-*` register rows
+below still read Not built and have not been re-statused against it** (found 2026-12-05; each
+row needs its own evidence, which is its own change). The shell exists with nine of
 §16's eleven views built and two partly built - the sequence editor shows a timeline
-without editing it, and the animation timeline has no scrubbing - while the update notice
-waits on `Einzel.Update` (see [the shell section](#the-shell-and-the-rest-of-16)).
+without editing it, and the animation timeline has no scrubbing - and the update notice is
+one of the nine (see [the shell section](#the-shell-and-the-rest-of-16)).
 
 The shell is a **deliverable rather than a permission**, and the Windows GUI capability was
 part of why the toolchain is C# - a rationale r06 never records. It is `Einzel.Shell` on
@@ -151,7 +152,7 @@ Einzel. **That, rather than a date, is the trigger.**
 | 3 | Mathieu diagram reproduced | Met twice — ideal field q = 0.90684, solved round rods q = 0.90525 |
 | 3 | Quadrupole transmission against resolution | **Met** — the band closes onto the tabulated apex q = 0.70600, R rising 1.6 to 15.6, both edges bisected to ACC-6 |
 | 3 | Funnel transmission against a published benchmark | **Met, with stated caveats, on the PNNL 100-electrode funnel.** Both published curves on one template, one per transport mode: Kim et al. 2000's transmission against RF amplitude in the diffusive mode (threshold ~14 Vpp against a measured 16, nothing tuned; the plateau's absolute 65 % is not compared, since space charge and the inlet are not modelled), and Page et al. 2006's low-m/z cutoff in the collision-by-collision mode (mechanism, shape and gradient ordering reproduced; hard spheres 17–22 % low in frequency, Langevin on the measurement, the two bracketing the curve). `docs/literature-targets.md` §5; handoff 76–78. |
-| 3 | Cross-mode agreement in the overlap band | Met — 0.43 standard errors |
+| 3 | Cross-mode agreement in the overlap band | Met — 0.49 standard errors |
 | 4 | Trap sequences (§21 lists them under Phase 4) | **Partly met on a published trap.** The 2002 LTQ cross-section as `linear-ion-trap`: resonance ejection at the paper's working point, and a mass-selective-instability scan at its 5,555 u/s giving unit resolution from m/z 195 to 1522 as the paper claims; the ramp is a phase staircase, the axial sections are not modelled, and passage through the ejection slot depends on a slot profile the paper does not give. Amendment 37; `docs/literature-targets.md` §2. |
 
 ---
@@ -2290,7 +2291,7 @@ requirement rather than two because of AGT-2, and Amendment 25 strengthens it: e
 shell action should be *expressible* as a CLI invocation and journalled as one, so a
 human's session hands over to an agent and back in the same vocabulary.
 
-**Eight of the eleven views exist**, and the window opens on a model: `einzel-shell
+**Nine of the eleven views exist**, and the window opens on a model: `einzel-shell
 models/reflectron.json` gives a parameter tree, a trajectory bundle coloured by energy over
 the drawn instrument and field, the journal, results grouped by §12's accuracy class, the
 regime along the path, and the declared timeline. `ShellSession` holds one model, the shared journal, and every
@@ -2364,7 +2365,7 @@ Every view §16 requires:
 | Project view with model-drift and engine-drift state | **Built** | `einzel project` - the models, studies, figures, tests and extensions, with each model in one of four states. The drift itself is `einzel verify`'s, which already separates what invalidates a result from what merely annotates it; **what verify cannot answer is what has never been run**, since it walks the manifests and a model with no result is reported by neither its success nor its failure. That is the state most models in a working project are in. Building it found a defect in verify - see Amendment 30. |
 | Extension manager | **Built** | **LIC-2 is met** (its register row has the evidence). It needed nothing new below the shell: the manifest already carried `licence` beside trust level, versions and compatible range, and `einzel ext list` already surfaced it, so the pane is presentation over `ExtensionCommand.List`. What the sandbox does not enforce is printed on the pane rather than behind a control. An SPDX identifier by convention rather than by validation: a checker that recognised some spellings and not others would report an unrecognised licence as no licence, which is the failure the field exists to prevent |
 | Journal with agent and human attribution | **Built** | `SessionJournal` in `Einzel.Commands`, rendered by the window beside the model tree, with the same entries an MCP client writes. A person sees what an agent did to their model, by name, and can undo it - which is MCP-1 and GRD-9 arriving where they were always aimed. Beneath it the same actions as `einzel` command lines (Amendment 25) |
-| Update notice with UPD-3's deferral options | Not built | Needs the whole of §18 |
+| Update notice with UPD-3's deferral options | **Built** | `UpdateNoticeBar` over `Einzel.Update`'s `UpdateWorkflow`: non-modal, offered once at launch, with download, restart, skip-this-version and not-now. Its decisions are tested against a stub feed (`Einzel.Update.Tests`); it has never met a published release, and the `UPD-*` register rows have not been re-statused. |
 
 **One view now exists on the CLI and not in the window**: `einzel render surface`, the
 potential-energy surface (2026-11-14). That is the direction AGT-2 allows - nothing exists *only*
@@ -2613,7 +2614,7 @@ in a table.
 | --- | --- | --- | --- |
 | `REG-1` | Trajectory integration and statistical diffusion are peer implementations of ITransportMode . | **Met** | Both modes are `ITransportMode` implementations and both are available. `ProducesTrajectories` is on the interface so a renderer asks rather than infers. |
 | `REG-2` | The engine computes the governing dimensionless numbers along every path and raises a non-suppressible warning when the selected mode is outside validity. | **Met** | Knudsen, mean free path, collisions per flight and per RF cycle computed on every run and **reported whether or not anything crosses a threshold**. A regime violation gets its own exit code. The effective-field path now refuses spectra it cannot average correctly, ignores inactive generators when choosing the period, and reports the same quiver for either charge sign (`RfValidityRegressionTests`, `QuiverIsAnAmplitudeForEitherChargeSign`; Amendment 46). |
-| `REG-3` | In the overlap band both modes run on the same model and the comparison is a supported operation with its own report. Accuracy classes Class T, timing. ... | **Met** | Trajectory 13.2555 +/- 1.3584 m/s against diffusion 13.8418 - 0.43 standard errors, between machineries sharing only a cross section. `einzel compare` is the supported operation. |
+| `REG-3` | In the overlap band both modes run on the same model and the comparison is a supported operation with its own report. Accuracy classes Class T, timing. ... | **Met** | Trajectory 13.1428 +/- 1.4233 m/s against diffusion 13.8418 - 0.49 standard errors, between machineries sharing only a cross section (re-measured on independent per-ion streams; 13.2555 +/- 1.3584 and 0.43 on the correlated ones). `einzel compare` is the supported operation. |
 
 ### Rendering (§17)
 
@@ -2867,22 +2868,118 @@ a review's say-so.
 **R0. Defects that can give a wrong number quietly.** Each is small; two may mean re-running
 published numbers.
 
-- **Per-ion collision streams are not independent** (seeding confirmed, correlation reported as
-  measured). Each ion's sampler is `new Random(Gas.Seed + index)` (`FiguresOfMerit.cs:907`,
-  `:1024`, `ModeComparison.cs:288`, `SequencedRun.cs:737`), and .NET's seeded generator is
-  linear in the seed: the k-th draw of seed s+1 minus that of seed s was one constant over 2,000
-  seeds. Every ensemble statistic in gas - equipartition, mobility, the bootstrap intervals -
-  assumes independent ions. Hash the seed or use a counter-based generator per ion, add a
-  cross-stream independence test, then re-measure the gas ensemble figures.
-- **`PacketIntegrator` has none of the single-ion path's time guards** (confirmed): no
-  RF-period step cap, no landing on sequencer switches, and a resolution cap computed once from
-  launch speed, so a packet launched at rest has none. No test flies a packet in a driven or
-  staged field. It also accepts a step at the minimum size with the error norm above one and
-  says nothing (reported), where the single-ion path reports `StepSizeUnderflow`.
-- **No run-time maximum-principle check** (confirmed). `einzel solve` prints the peak potential
-  and nothing compares it with what was applied, so the "486 V of 100, reported as converged"
-  class is caught by tests and the coarsening guard and never by a run. One pass over the
-  array, a warning on a source-free solve whose peak exceeds the applied range.
+- ~~**Per-ion collision streams are not independent**~~ **Fixed, and the cheap figures
+  re-measured.** Every per-member stream is now `MemberRandom` (SplitMix64-mixed key of seed,
+  member and leg, seeding xoshiro256**), whose constructor and `CollisionSampler`'s take the
+  member as a required argument; `MemberStreamSiteTests` refuses a stream in `src/` seeded
+  with a sum. Measured: the wrapped difference of consecutive members' draws spreads 1e-14
+  on `Random(seed + index)` against 0.286-0.294 mixed (independent uniforms 0.2887), and
+  member correlations 0.74 against 0.021. A no-cloud energy sweep in a gas also gave every
+  member one stream, now one each - except the scan behind the focusing coefficients and the
+  plateau excursion, which takes a derivative or difference across energy and so shares member
+  zero's stream at every offset on purpose (common random numbers;
+  `TheEnergyScanSharesOneCollisionStreamAcrossOffsets`). The solver-behaviour version is 4. Re-measured values,
+  and the two tests that had passed by luck, are in the changelog entry. **Not
+  re-measured** (hours each): the linear-ion-trap and Stellar scan figures, the slot
+  exit-optics table, the capacity and Kohn-theorem runs, the low-pressure retuning, the
+  einzel-lens gallery's gas series, the PNNL funnel cutoff, and `einzel compare` at 82.8 Td.
+  **Open, found on the way: `einzel preview` flies a gas model in vacuum and says nothing.**
+- **The focusing coefficients' envelope understates the higher orders** (a review of the gas
+  stream fix, pre-existing and not about the gas). `FocusingMeasured` carries
+  `ResidualOfFit / spread` as the 68% half-width of every coefficient, c1, c2 and c3 alike,
+  while a least-squares fit's uncertainty grows with the order (the cubic term divides by the
+  spread cubed). Propagate the fit's covariance per coefficient. In a gas the scan uses common
+  random numbers, so what the residual sees is the energy dependence, not collision noise.
+- ~~**`PacketIntegrator` has none of the single-ion path's time guards**~~ - **done,
+  2026-12-05**, three of the four here and the fourth already by the sequence-boundary work
+  (PR #76, `PacketSwitchLandingTests`). Re-established on the checkout before changing anything:
+  landing on switches was present; the other three were open and each is reproduced by a test
+  that fails without its guard (`PacketTimeGuardTests`). **The RF-period cap**: the same twenty
+  steps a cycle, read from the single-ion path's own constant. A uniform 1 MHz drive flown with
+  a first step of ninety periods - every Dormand-Prince stage on a whole cycle - ended at
+  34,735 m/s in 3 steps where the closed form is at rest (quiver speed 3.07 m/s); capped, 4e-10
+  m/s. In an ideal quadrupole at a loose tolerance, 4.8 steps a cycle and 2.8e-2 of the
+  excursion from the single-ion flights after 200 cycles; capped, 20.0 and 9.6e-6. **The
+  resolution cap** is now also taken every step, per member, as the time to travel one
+  resolution length from the speed and acceleration it has now: a packet released at rest in one
+  solved element stepped across a three-plate lens in another, 400 mm on with exactly zero field
+  between, and arrived 3.7e-3 early; with the cap, 7e-9 and 9e-9 from its single-ion flights.
+  **Underflow**: a step at the smallest size with its error above tolerance ends the packet as
+  `StepSizeUnderflow`; at an undeclared thousand-fold field jump the packet used to fly on to
+  its time limit and report an ordinary outcome. A step cut to a switch or the ceiling closer
+  than the smallest step is still taken, as the single-ion path ends or restarts there; one of
+  exactly the smallest size is not (both pinned by a test, either way round). **And the outcome
+  reaches the run**: `einzel run`, `einzel test` and every study figure read a cloud through
+  `FiguresOfMerit.FlyCloud`, which counted an underflowed member as a loss and said nothing,
+  while the run's completion came from the single-ion nominal flight. A cloud the integrator
+  gave up on now carries `ensemble.integration-incomplete` (a validity violation) on its
+  numbers and into a study's ledger, and clears the run's `completed`; the same holds for the
+  independent-ion path, which had the same silence. **What moves**: every driven packet run
+  (`direct` or `pic` space charge with a drive) and every packet run through a gridded field
+  takes a different step sequence, within tolerance - the per-step cap is below the launch cap
+  as soon as a member accelerates at all; a packet in a static analytic field takes the same
+  steps, but now ends as `StepSizeUnderflow` where it used to accept a step at the smallest
+  size, which at a declared discontinuity happens only with a raised smallest step or a
+  tolerance near 1e-14 (the single-ion path underflows there too). **A review of the change
+  added four more.** The travel cap predicts from the speed and acceleration at a step's start, so
+  a member at rest in a field ramping up from zero has neither and the cap is infinite; the step
+  is now also measured after it is taken and refused when it carried a member more than two
+  resolution lengths (a 0 to 1000 V/m ramp over 10 us, first step the whole flight: 1 step across
+  32 lengths before, 34 after, landing on the closed form `q E0 T^2 / 6m`). A field whose caps ask
+  for less than the smallest step - a 1 MHz drive with a smallest step of 1e-7 s - is now
+  `StepSizeUnderflow` before the step, as on the single-ion path, where it was stepped below the
+  floor. `ensemble.integration-incomplete` is carried on the confined fraction as on the
+  transmission beside it, and `FiguresOfMerit.Measure` puts every warning the measurement earned on
+  its envelope whether or not a callback was passed, which is how `einzel results` asks. And the
+  solver-behavior version (`SolverBehaviourVersion`) goes to 4, so a packet manifest written before these guards reads as
+  drifted under `einzel verify`. **Not re-measured**: the linear-ion-trap
+  space-charge figures (the cooled-slice shifts, the 400-macroparticle scan, the thirteen-run
+  volume capacity study), which are hours to days and are chaotic ensembles compared against
+  their own realization spread. **Not done**: the
+  turning-point cap is not carried over, so a static gas-free packet in a mirror does not take
+  the single-ion path's steps (it is off in the single-ion path for driven and collisional
+  flights and section 11's own finding is that it does not help); the per-step resolution cap
+  is one length and ignores `ResolutionCellsPerStep`, because the packet still looks for an
+  electrode only where a step ends; no case was found where the packet underflows and the
+  single-ion nominal flight does not, so clearing `completed` on the cloud alone is untested;
+  and the single-ion path's own gap, an ion at rest at zero potential, is the separate item
+  below.
+- **No run-time maximum-principle check** (confirmed; **done 2026-12-05**). `einzel solve`
+  printed the peak potential and nothing compared it with what was applied, so the "486 V of
+  100, reported as converged" class was caught by tests and the coarsening guard and never by a
+  run. Both solvers now end every source-free solve with one pass over the nodes against the
+  range of everything applied to that solve - fixed nodes, cut-arm potentials, and the zero an
+  unpinned Dirichlet face falls back to - per channel for a driven or staged geometry, and a
+  node more than 1e-9 of the applied scale outside it (a hundred times the residual the solve
+  stopped at, to at most a tenth, where the document asked for a loose solve), or not finite, or
+  an applied value that is not finite, is `field.outside-applied-range`, a ValidityViolation on `SolveReport.Warnings`;
+  `einzel solve` exits 4 on it, `export` refuses to write it, per channel or `--composite`, and
+  `test` refuses with the code named. A solve
+  with a source is exempt. Evidence: `MaximumPrincipleTests` (39
+  cases, including a real solve stopped after one cycle and a real volume solve that diverges,
+  each reporting it unprompted, the source
+  exemption in each dimension with its control, and each builder route with one channel
+  disturbed at a time), `MaximumPrincipleSurfaceTests` (`solve`, `run`,
+  `preview`, `export` and `export --composite`, `test`, `render section`, `sweep`, each against the same command
+  undisturbed), and `MaximumPrincipleCorpusTests` (every shipped template and example, every
+  channel's report, silent at 1e-11 - a hundredth of the shipped allowance; controls on a
+  static lens and on the second channel of the driven funnel; the lens loosened to 1e-1, 1e-2
+  and 1e-3 silent at the shipped allowance, with a kilovolt node as its control). Mutation-checked: see
+  `docs/changelog.md`. **Not done:** `SensitivityFields` and `PlanarMirror.Build` call the
+  solver themselves and still discard or do not surface its report, and `BasisFieldSet` keeps
+  its reports without anything reading their warnings; the mean-field and particle-in-cell
+  solves have a source and are rightly outside it. No published number moves and none needs
+  re-measuring: the check reads a solved field and changes none.
+  **Found by it, and not a defect any document reaches:** a hand-built 17-node mask with
+  every face a mirror and two 2x2x2-node cubes at 1000 and 1010 V, handed to
+  `PoissonSolver3D.Solve` with no coarsening function and no declared smallest feature,
+  diverges in 3 cycles to 6.6e7 V, reported as not converged. The projected coarse levels keep
+  even-indexed nodes, so the three-node level holds neither cube and is a mirror box with
+  nothing fixed. The Galerkin hierarchy on the same mask converges inside its range (21
+  cycles), and the same cubes declared as geometry and built by `GeometryBuilder3D` are held
+  at the finest level by the representability guard (25 cycles, silent).
+  `AVolumeSolveThatDivergesSaysSo` and `TheSameMirroredCubesDeclaredAsGeometryStayInside` pin
+  both halves.
 - **An expression or derived parameter can be NaN or infinite and validate** (reported).
   Literals are checked for finiteness; the expression branch and `ParameterSurface`'s derived
   branch are not, and the validator's `<= 0` guards pass NaN. The 3-D cell-size fix closed one
@@ -2896,7 +2993,12 @@ published numbers.
   drift of order 0.5 (`docs/gallery-einzel-lens.md`): a non-suppressible violation that cannot
   mean what it says, which is the kind readers learn to skim.
 - **An ion at rest at zero potential has no resolution step cap** (reported; the consequence,
-  stepping through an electrode one cell thick, is suspected and untested).
+  stepping through an electrode one cell thick, is suspected and untested). Measured by a
+  review probe of the packet fix: an ion held at rest at earth by a staged solved field, then
+  pushed, through a solved lens 400 mm on - the single-ion flight arrived at 10,845 m/s where
+  the potentials allow 5,564, 4.6e-2 early against a reference held to 5 ns steps, while the
+  packet with its per-step cap was 3e-8 from it. So packet and single-ion parity does not hold
+  for a staged at-rest launch through a gridded field until this is fixed.
 - **Mean-field space charge has no dielectric-relaxation step limit** (suspected). At the TIMS
   capacity study's 10^8 row the relaxation time is of order 14 ns against a 56 ns step; halve
   the step or refresh every step before leaning on that row or its unexplained 19 percent.
@@ -2907,8 +3009,18 @@ published numbers.
   so within about two cells of a conductor the field is first order whatever the solve
   achieved. No test measures field error against distance from a cut surface, and slots and
   apertures are where ions pass that close.
-- **The CLI accepts any unknown `--flag`** (confirmed): `--vtuu` runs with defaults and exits
-  0. The model format refuses an unknown key for exactly this reason (Amendment 14).
+- ~~**The CLI accepts any unknown `--flag`** (confirmed): `--vtuu` runs with defaults and exits
+  0. The model format refuses an unknown key for exactly this reason (Amendment 14).~~ **Done,
+  2026-12-06.** Every verb and sub-verb refuses an unknown, doubled or valueless flag, a switch
+  given a value, and a one-dash flag, as exit 1 with the flag as the error's path and JSON under
+  `--json`, suggesting the nearest flag the verb reads; `einzel <verb> --help` (or `-h`) is
+  generated from the same registry (`VerbFlags.ByVerb`) and runs nothing. Evidence:
+  `UnknownFlagTests` walks all 38 registry keys, held to the dispatcher's arms with count
+  guards, and holds the help, the top-level help's verb lines and the shell's 18 journalled
+  command lines to the registry; the MCP server starts no command line. Story and mutation
+  checks in `docs/changelog.md`. **Left:** the per-verb help says which flags a verb reads, not
+  what each means; a line asking for help is not read past the command and its sub-verb; the
+  shell's `einzel undo` (below) is unchanged.
 - ~~**The viewport and stills sample a driven field at t = 0 with no warning**~~ - **done,
   2026-11-14**: both now carry `render.field-at-instant` naming the instant their contours are
   drawn at (`ProbeTests.AStillAndTheViewportOfADrivenFieldSayWhichInstantTheContoursAre`).
@@ -2940,7 +3052,13 @@ published numbers.
 **R0, continued: what a newcomer and an index found.** Writing the first-lens tutorial meant
 following it, and compiling `docs/warning-codes.md` meant reading every construction site. Both
 are the "write the consumer" move that found the report's defects, and both found things no
-test had: all reported, none re-checked unless marked.
+test had: all reported, none re-checked unless marked. **Re-checked on 2026-12-05 and still
+so**: the lens's first-solve warning (the tutorial's test asserts it) and the missing
+axis-crossing figure, by running the tutorial; and by hand, outside it, `outline --set`
+writing an out-of-bounds value while exiting 1, its `--dry-run` skipping the check,
+`einzel test --help` running the tests, `einzel render --help` showing the section usage only,
+the top-level help omitting `render still`, and `einzel new` onto an existing file reporting
+`SCHEMA_INVALID`.
 
 - ~~**The printed interval on a solved model covers the integrator alone.**~~ The lens run
   reported +/- 1.5e-8 us; doubling the mesh moves the flight time 1.07e-3 us, about 100,000
@@ -2996,8 +3114,9 @@ test had: all reported, none re-checked unless marked.
   skips the bounds check.
 - **Help**: `einzel test --help` runs the tests; `einzel render --help` shows the section usage
   only; the top-level help omits `render still`.
-- `einzel new` onto an existing file reports `SCHEMA_INVALID`; `estimate` said 8 s for a scan
-  that took 0.86 s; scan rows carry no interval; the report page prints an interval as
+- `einzel new` onto an existing file reports `SCHEMA_INVALID`; ~~`estimate` said 8 s for a scan
+  that took 0.86 s~~ (re-run 2026-12-05: 1 s estimated against 1.1 s, the solve rate now being
+  measured by a pilot); scan rows carry no interval; the report page prints an interval as
   "6.771252 to 6.771252 (100 %)" and counts a study as a run; no example scan study ships.
 - **Warning text that describes an older build**: `regime.overlap-band` and
   `regime.trajectory-above-validity` say the diffusive mode is not built, and
@@ -3011,16 +3130,42 @@ test had: all reported, none re-checked unless marked.
 - **Results and regime cannot be stopped from the window**, because their command objects take
   no token and call back at no point; the window's Stop is for a watch only.
 
-**R1. Somebody else can install it and get through a first hour.** In progress on
-`review/installable-and-usable`. The release workflow published `Einzel.Wpf` as the only shell
-and had no macOS asset (confirmed), so deleting WPF as item 5 plans would have shipped no
-window at all — **settled**: the workflow now carries the Avalonia shell in every archive,
-macOS included, and `Einzel.Wpf` is deleted (item 5.4); the Avalonia window now has a Stop for a
-watched run (`ShellSession.WatchAsync` takes the token), opens a model and starts one from a
-template - what it still cannot do is stop results or regime; README, `docs/README.md`,
-`docs/shell.md`, `docs/architecture.md` and `docs/model-format.md` say 19 templates, schema 0.9
-and a Windows shell against 23, 0.14 and Avalonia; and there is no first-lens tutorial, no
-page mapping SIMION's terms onto these, and no index of warning and error codes.
+**R1. Somebody else can install it and get through a first hour.** **The documents are
+written and held by tests, on Windows (2026-12-05); what is left is a published release, the
+`UPD-*` rows, and three things in the window.** As recorded on 2026-11-14 the release workflow
+published `Einzel.Wpf` as the only shell and had no macOS asset, the pages said 19 templates,
+schema 0.9 and a Windows shell against 23, 0.14 and Avalonia, and there was no first-lens
+tutorial, no page mapping SIMION's terms onto these, and no index of warning and error codes.
+What is true now (the findings are in `docs/changelog.md`, under "The pages a newcomer reads"):
+
+- **The release workflow** carries the Avalonia shell in every archive, macOS included, and
+  `Einzel.Wpf` is deleted (item 5.4). The Avalonia window has a Stop for a watched run
+  (`ShellSession.WatchAsync` takes the token), opens a model and starts one from a template.
+- **The three pages exist**: `docs/tutorial-first-lens.md`, `docs/coming-from-simion.md` and
+  `docs/warning-codes.md`, the last held to the source by `DocumentationWarningCodeTests`.
+- **The tutorial is run by a test.** `TutorialFirstLensTests` runs every `$ einzel` line on the
+  page in order in a fresh project, with the page's own edits, and compares what is printed with
+  what is quoted: text exactly, numbers to 1e-5, wall-clock times free. A line that carries a
+  commit, a core count or a pilot's rate is held to the part that is the model's or the tree's.
+- **Counts are counted.** `DocumentationCountTests` holds to the code and the release workflow:
+  the template, example and schema-version statements (the listed sentences, and a sweep of the
+  README and every live page under `docs/` for any other), the version, the figure-of-merit,
+  exit-code and source-cloud tables, the verbs and `render` sub-verbs, the assembly lists here,
+  in `CLAUDE.md` and in `docs/architecture.md`, the electrode-shape lists, the shell's view
+  count here and in `docs/shell.md`, the release pages' assets and checksum scope, and that no
+  sentence names the WPF shell as a present fact.
+- **Still open.** No release is published (26.1.0 is a draft on GitHub): the installer and the
+  archives have been built by the workflow and installed by nobody, and the update check has
+  met a stub feed only. **The `UPD-1` to `UPD-12` register rows still read Not built** although
+  `Einzel.Update` and the window's notice exist; re-statusing them needs evidence row by row
+  and was not done here. The tutorial test's first Linux run on CI found the report's
+  warning count is the machine's (a convergence order fitted to noise), now held to the page's or
+  one more; a build without git history, which prints the version with no commit, is allowed and
+  untried. The window cannot stop results or regime, and nothing starts it in CI.
+- **Not held by any test**: prose with no number or name in it (two pages said there was no
+  divergence setting, and it was found by reading `einzel schema`); the test total in this
+  file's opening line, which is dated; the cold-start timings in `docs/cli.md`; the archive
+  sizes in `release-notes/README.md`.
 
 **R2. Magnetic fields.** Three reviewers ranked this the largest gap independently: there is no
 B field and no velocity-dependent force anywhere. A uniform or imported B plus a v x B term in
@@ -3311,7 +3456,7 @@ the UI and render threads.
     The remainder is the front end: the entrance funnel and the gate the operating
     sequence opens and closes (see the TIMS front-end entry).
 
-5. **The shell (§16).** **Eight of the eleven views exist** — the table in
+5. **The shell (§16).** **Nine of the eleven views exist** — the table in
     [the shell section](#the-shell-and-the-rest-of-16) is the current one; this entry
     said three for a while after it stopped being true. The window opens on a model, and
     what remains divides into three kinds rather than one:
@@ -3333,8 +3478,8 @@ the UI and render threads.
       which is the first of §16's views to need nothing: `ExtensionCommand.List` already
       returned every field the pane shows, because `einzel ext list` had already been made
       to answer the same question.
-    - **A view that needs a whole assembly.** The update notice needs §18 and
-      `Einzel.Update`, which does not exist.
+    - ~~**A view that needs a whole assembly.**~~ **Built**: the update notice arrived
+      with `Einzel.Update` and the installer, and has met a stub feed only.
 
     **Twice a view could not be built until a command existed, and both times the
     command layer gained the capability.** The model tree needed `einzel outline`,
@@ -3403,8 +3548,7 @@ the UI and render threads.
 
     **Next, in order of what unblocks the most:** the density cloud, which needs only a
     surface since the density is already computed and contoured; the figure composer, whose
-    seam is already text the CLI executes; then the animation timeline's scrubbing. The
-    update notice needs `Einzel.Update`, which does not exist.
+    seam is already text the CLI executes; then the animation timeline's scrubbing.
 
     **The port to Avalonia is finished and WPF is deleted (2026-11-09).** Every view written
     for WPF from there would have been written twice. The four steps, all done:
@@ -3791,6 +3935,49 @@ the UI and render threads.
      Nothing warns. `PaulTrapEndcapHoleStudy.ABoreFaceOnANodeRowIsAStepNothingWarnsOf`
      asserts the step is there, so it fails the day this is fixed. A worked case to fix
      against, and a reason to rank the fix above the warning.
+     **Done as far as a tolerance can go, 2026-12-06 (GitHub issue 59).** Measured: 16 of 44
+     shipped solved elements have arms in the plane of a free conductor face on an interior
+     node plane (`FaceOnNodePlaneSurveyTests`, with a planted control). **The rounding is
+     fixed**: the raster and the cut links take one slack, `SharedFaceNodes.ToleranceFraction`
+     of a cell (`GeometryBuilder.FaceSlack`), for every primitive with a planar face in 2-D and
+     3-D, so a face within it of a node plane is one mask whichever way its arithmetic rounds,
+     and the mask of a geometry with no such face is bit-identical (asserted over every
+     shipped element). The side taken is the limit from the conductor's side, chosen by
+     measurement: on a 100 V plate, the node beside the corner is 89.1414 V on the row and
+     89.1522 / 89.1425 / 89.1415 V at 1e-2 / 1e-3 / 1e-4 cells inside, 78.4745 V at 1e-6 to
+     1e-3 cells outside, against 86.14 and 86.54 V from a mesh sixteen times finer (which
+     straddles a step of its own, 0.40 V) - within 3.1 V on the conductor's side, at least
+     7.6 V off on the other. **The step is not removable by a tolerance**: a face
+     clear of the row on its open side is a corner between grid lines, which axis-aligned cut
+     links cannot see, so the field still steps (10.7 V of 100 there; 0.215 V of 400 on the Paul
+     trap's bore). The band where the mesh cannot tell that side from the row - within the cut
+     links' 1e-3-cell floor - now carries the qualified, non-suppressible
+     `mesh.face-beside-node-plane` (`tims-front-end`, `tims-tandem` as shipped; found at every
+     uncut arm near a conductor, so a strip thinner than a cell beside a line of nodes is
+     found too, where no link is floored); the solver-behaviour version is 4; the Paul trap
+     bore test asserts the on-row value is the limit from the metal and the step beside it is
+     warned of. The same slack settles the two-conductor and grounded-face coins by a rule
+     (last-declared conductor holds a node, first-declared an arm; the conductor holds a
+     grounded-face node), so `mesh.node-on-shared-face` now warns of that rule and its step
+     rather than of a coin. What moved (ten masks; every other shipped element's is
+     bit-identical): `rectilinear-trap-extraction` transmission 1020 to 1017 of 2000 and
+     `pnnl-ion-funnel` at 15 Vpp 0.58275 to 0.58312, both re-measured on both builds, its
+     published threshold curve unchanged to every printed digit; `astral-3d` 1.7e-8 in flight
+     time; the Paul trap and linear ion traps nothing reported (`docs/numerics.md`). The Astral
+     and Paul-trap figures were measured earlier in this work and not repeated after its last
+     edits, which changed test and warning text only. **The requested test (a) is met on the
+     conductor's side only**: a face 1e-6 of a cell clear of the plane on the open side is a
+     step, found in every configuration a reviewer tried (plate faces on rows and columns,
+     a cylindrical cross-section's radial face, cylinder caps and sides, a tilted box), and
+     beyond the warning's 1e-3-cell band a sweep that moves a face across a plane of nodes
+     crosses it unwarned - every face position on the open side, out to the next plane, has
+     it, so a wider band would mark nearly every geometry with a corner. A review then made
+     the shared-face detector ask with the mask's slack (it had counted no arm where the
+     mask cut two faces straddling a row by ulps). **Left open**: removing the step needs a
+     discretization that cuts arms passing near a corner without crossing it, which was not
+     attempted; the FLD-1 sensitivity solve discards its solve report, so no mesh warning
+     reaches a sensitivity field; and the diffusive density grid's absorber raster still uses
+     the exact comparison.
 
 
 12. **Distribution, and the trigger is a person rather than a date.** Fourteen of the
@@ -4121,8 +4308,8 @@ cannot load" call for three different things from a reader.
    the first reading assumed.
 
    ~~Remaining: an MR-TOF and a thermalisation.~~ **`thermalisation` now ships** —
-   0.039339 eV against (3/2)kT = 0.038778 on 240 ions, 1.45% high against a 5.3%
-   standard error. It needed a new figure, `meanKineticEnergy`, because equipartition is
+   0.037517 eV against (3/2)kT = 0.038778 on 240 ions, 3.25% low against a 5.3%
+   standard error (0.039339 before per-ion streams were made independent). It needed a new figure, `meanKineticEnergy`, because equipartition is
    the sharpest check the collision models have and was measured only in a unit test.
 
    **Building it found two defects, both larger than the example.** A declared gas took
@@ -4357,7 +4544,7 @@ cannot load" call for three different things from a reader.
    at the wrong place still passes because the count lands *close to* the thin gas.
    What discriminates is **reversing the ramp** — same densities, same box, opposite
    arrangement, so anything blind to position gives the two an identical count.
-   11,458 against 19,700.
+   11,334 against 19,731.
 
    **And the same seam broke a fourth time, in the file whose comment says it is the
    third.** `SampledOutsideDensity` was added to `CollisionSampler` beside
