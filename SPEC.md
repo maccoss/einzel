@@ -2975,7 +2975,10 @@ test had: all reported, none re-checked unless marked.
   `mesh.not-in-interval` saying so, counted per evaluation in a study; no mesh estimate is made
   for them. The companion solve is announced before it starts, and the estimate bills its
   flight at the ladder's finest tolerance (the pilot times 100^(1/5)) and its memory on top of
-  the declared field's. **Still open**: `einzel test` and the sequenced and diffusive paths fly
+  the declared field's; a study bills neither, nor counts the companion's peak in its memory.
+  A companion flight over the ACC-4 energy-drift budget is declined, and the companion solve's
+  own mesh findings travel with the estimate, labelled as the companion's; a trap's `confined`
+  carries the cloud note with the other cloud figures (second review, 2026-12-06). **Still open**: `einzel test` and the sequenced and diffusive paths fly
   one mesh and say nothing about it; the solver-behaviour version was not
   advanced (no value moved), so `verify` does not mark older results, whose intervals are the
   narrow ones, stale.

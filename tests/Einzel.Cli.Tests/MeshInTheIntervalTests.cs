@@ -460,6 +460,10 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
         Assert.Contains(
             solved.Ensemble.ResolvingPower!.Warnings, w => w.Code == MeshUncertainty.NotInIntervalCode);
 
+        // A trap's confinement is a cloud figure too, and the one most likely read alone.
+        Assert.Contains(
+            solved.Ensemble.Confined.Warnings, w => w.Code == MeshUncertainty.NotInIntervalCode);
+
         Assert.DoesNotContain(
             analytic.Ensemble!.Transmission.Warnings, w => w.Code.StartsWith("mesh.", StringComparison.Ordinal));
     }
@@ -574,6 +578,79 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
 
         Assert.NotNull(made!.ResidualSi);
         Assert.Null(made.Note);
+
+        // A companion flight that reaches the detector over the ACC-4 energy-drift budget is
+        // not differenced either. The field pushes the ion while its potential says nothing
+        // happened, so energy is not conserved by construction: 1 V/m over half a millimeter
+        // is 5e-4 eV against the 2.6 eV of an m/z 500 ion at 1000 m/s, a drift of 2e-4.
+        TrajectoryStopFunction halfway = (in PhaseState state) => state.Position.X + 0.5e-3;
+        var drifted = MeshUncertainty.EstimateWith(
+            model, launch, IonSpecies.FromModel(model), settings, halfway, Arrived(),
+            _ => ((Fields.IElectrostaticField)new Nonconservative(1.0), none));
+
+        output.WriteLine($"drifted: {drifted?.Note?.Message}");
+
+        Assert.Null(drifted!.ResidualSi);
+        Assert.Equal(MeshUncertainty.NotInIntervalCode, drifted.Note!.Code);
+        Assert.Contains("ACC-4", drifted.Note.Message, StringComparison.Ordinal);
+
+        // Its control: the same field held conservative, the same flight, is differenced.
+        var held = MeshUncertainty.EstimateWith(
+            model, launch, IonSpecies.FromModel(model), settings, halfway, Arrived(),
+            _ => ((Fields.IElectrostaticField)Fields.UniformField.Create(new Core.Geometry.Vec3(1.0, 0.0, 0.0)), none));
+
+        Assert.NotNull(held!.ResidualSi);
+    }
+
+    /// <summary>A uniform field whose potential is zero everywhere: the field does work the potential does not account for.</summary>
+    private sealed class Nonconservative(double fieldVoltsPerMeter) : Fields.IElectrostaticField
+    {
+        public Core.Geometry.Vec3 ElectricFieldAt(in Core.Geometry.Vec3 position) => new(fieldVoltsPerMeter, 0.0, 0.0);
+
+        public double PotentialAt(in Core.Geometry.Vec3 position) => 0.0;
+    }
+
+    /// <summary>
+    /// What the companion's own mesh was found to do travels with the estimate, labelled as the
+    /// companion's, and reaches the flight time's warnings; what is not a mesh finding stays
+    /// behind, since the declared field reports it already.
+    /// </summary>
+    [Fact]
+    public void TheCompanionsMeshFindingsTravelWithTheEstimate()
+    {
+        var model = ModelValidator.Validate(ModelJson.Parse(DeviceTemplates.Read("einzel-lens"))).Model!;
+        var launch = new PhaseState(default, new Core.Geometry.Vec3(-1000.0, 0.0, 0.0));
+        var settings = new IntegrationSettings { MaximumFlightTime = 1e-6, MaximumSteps = 10_000 };
+        TrajectoryStopFunction behind = (in PhaseState state) => state.Position.X + 0.5e-3;
+
+        var face = new ValidityWarning(
+            Fields.Solved.SharedFaceNodes.Code, "a face on a node plane", WarningSeverity.Qualified);
+        var region = new ValidityWarning(
+            "field.region-step", "a bounded element's potential steps", WarningSeverity.Qualified);
+
+        var estimate = MeshUncertainty.EstimateWith(
+            model, launch, IonSpecies.FromModel(model), settings, behind, Arrived(),
+            _ => ((Fields.IElectrostaticField)Fields.FieldFreeSpace.Instance, (IReadOnlyList<ValidityWarning>)[face, region]));
+
+        Assert.NotNull(estimate!.ResidualSi);
+
+        var carried = Assert.Single(estimate.CompanionWarnings);
+
+        Assert.Equal(Fields.Solved.SharedFaceNodes.Code, carried.Code);
+        Assert.Equal(WarningSeverity.Qualified, carried.Severity);
+        Assert.StartsWith("in the companion solve at twice the cell size", carried.Message, StringComparison.Ordinal);
+        Assert.EndsWith("a face on a node plane", carried.Message, StringComparison.Ordinal);
+
+        var time = Core.Units.Quantity.Si(1e-6, Core.Units.Dimension.TimeDimension);
+        var ladder = new Measured(
+            time,
+            UncertaintyInterval.Symmetric(time, Core.Units.Quantity.Si(1e-15, Core.Units.Dimension.TimeDimension), 1.0),
+            new Evidence.Convergence("integrator tolerance", 1.0, 1.0, 1e-15),
+            []);
+
+        var combined = MeshUncertainty.Combine(ladder, estimate);
+
+        Assert.Contains(combined.Warnings, w => w == carried);
     }
 
     /// <summary>
@@ -755,6 +832,70 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
         Assert.True(
             beyondFlights - lensSolve < 0.5 * single.MeshCompanionSeconds,
             $"an evaluation was billed {beyondFlights - lensSolve:G4} s beyond its solve, against a companion of {single.MeshCompanionSeconds:G4} s");
+
+        // And the breakdown says so: the study's total leaves the companion out, so a cost
+        // field naming it would not add up to the operation costed.
+        Assert.Equal(0.0, study.MeshCompanionSeconds);
+    }
+
+    /// <summary>
+    /// A study's memory is the declared mesh's, even where the run's own peak is the
+    /// companion's: no evaluation builds the companion.
+    /// </summary>
+    /// <remarks>
+    /// The companion sets a run's peak only on a model with many elements, since it is built on
+    /// top of everything the declared ones retain. For N copies of the lens's solve the
+    /// declared timeline peaks at (N-1) r + p and the companion at N r + (N-1) r' + p', with p
+    /// and r what one declared solve peaks at and retains and p', r' the companion's - all
+    /// arithmetic on the declaration. N is the smallest for which the companion is the larger.
+    /// </remarks>
+    [Fact]
+    public void AStudysMemoryLeavesOutTheCompanionThatSetTheRunsPeak()
+    {
+        var lensText = DeviceTemplates.Read("einzel-lens");
+        var lens = ModelValidator.Validate(ModelJson.Parse(lensText)).Model!;
+        var plane = lens.Fields.Single(f => f.Solve is not null).Solve!;
+
+        var declared = Fields.Solved.GeometryBuilder.Memory(plane);
+        var companion = Fields.Solved.GeometryBuilder.Memory(plane with { CellSize = plane.CellSize * MeshUncertainty.CellRatio });
+
+        var copies = 1 + (int)Math.Floor(
+            (declared.PeakBytes - companion.PeakBytes - declared.RetainedBytes) / companion.RetainedBytes) + 1;
+
+        const double Mebibyte = 1024.0 * 1024.0;
+
+        var declaredPeak = (((copies - 1) * declared.RetainedBytes) + declared.PeakBytes) / Mebibyte;
+        var companionPeak =
+            ((copies * declared.RetainedBytes) + ((copies - 1) * companion.RetainedBytes) + companion.PeakBytes) / Mebibyte;
+
+        output.WriteLine($"{copies} copies: declared {declaredPeak:G6} MiB, with the companion {companionPeak:G6} MiB");
+
+        Assert.True(companionPeak > declaredPeak);
+
+        var document = System.Text.Json.Nodes.JsonNode.Parse(lensText)!;
+        var fields = document["fields"]!.AsArray();
+        var element = fields.Single()!.ToJsonString();
+
+        for (var copy = 1; copy < copies; copy++)
+        {
+            fields.Add(System.Text.Json.Nodes.JsonNode.Parse(element));
+        }
+
+        Write("many", document.ToJsonString());
+
+        var studyPath = Path.Combine(_root, "studies", "many-scan.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(studyPath)!);
+        File.WriteAllText(
+            studyPath,
+            """{ "schemaVersion": "0.1", "name": "many", "model": "../models/many.json", "figureOfMerit": "flightTime", "maxParallelism": 1, "scan": { "parameter": "centrePotential", "from": 490, "to": 510, "unit": "V", "points": 3 } }""");
+
+        var run = EstimateCommand.Execute(Path.Combine(_root, "models", "many.json"), calibrate: false);
+        var study = EstimateCommand.ForStudy(studyPath, calibrate: false);
+
+        output.WriteLine($"run {run.MemoryMiB:G6} MiB; study, one evaluation {study.Study!.MemoryMiBPerEvaluation:G6} MiB");
+
+        Assert.Equal(companionPeak, run.MemoryMiB, companionPeak * 1e-9);
+        Assert.Equal(declaredPeak, study.Study.MemoryMiBPerEvaluation, declaredPeak * 1e-9);
     }
 
     /// <summary>

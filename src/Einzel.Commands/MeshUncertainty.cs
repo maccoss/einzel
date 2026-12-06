@@ -25,7 +25,14 @@ namespace Einzel.Commands;
 /// The flight time through the companion solve, or NaN where none was flown.
 /// </param>
 public sealed record MeshEstimate(
-    double? ResidualSi, ValidityWarning? Note, double CompanionFlightTimeSeconds = double.NaN);
+    double? ResidualSi, ValidityWarning? Note, double CompanionFlightTimeSeconds = double.NaN)
+{
+    /// <summary>
+    /// What the companion solve's own mesh was found to do, each message labelled as the
+    /// companion's; empty where nothing was found or no estimate was made.
+    /// </summary>
+    public IReadOnlyList<ValidityWarning> CompanionWarnings { get; init; } = [];
+}
 
 /// <summary>
 /// Puts the mesh into the interval of a result computed through a solved field (GRD-1).
@@ -62,8 +69,9 @@ public sealed record MeshEstimate(
 /// <b>Where it cannot be trusted it is not printed.</b> A flight in gas is one collisional
 /// history and a second mesh draws a different one; a flight that did not reach the detector
 /// has no arrival time to difference; an axis already at the mesh's two-interval minimum does
-/// not coarsen; a companion that cannot hold an electrode would measure the electrode's loss.
-/// Each of those carries <see cref="NotInIntervalCode"/> instead, naming the
+/// not coarsen; a companion that cannot hold an electrode would measure the electrode's loss;
+/// a companion flight that reached the detector over the ACC-4 energy-drift budget is not
+/// sound enough to difference. Each of those carries <see cref="NotInIntervalCode"/> instead, naming the
 /// cell size - never silence.
 /// </para>
 /// </remarks>
@@ -402,6 +410,7 @@ public static class MeshUncertainty
         }
 
         TrajectoryResult companion;
+        IReadOnlyList<ValidityWarning> companionWarnings;
 
         try
         {
@@ -414,6 +423,30 @@ public static class MeshUncertainty
                     $"the companion solve at twice the cell size is itself in question ({defect.Code}), "
                     + "so a difference against it would not measure the mesh");
             }
+
+            // A face two conductors share, or a grounded face a conductor lies in, sampled by
+            // the companion's mesh: which side a node or an arm falls is the last bit of
+            // arithmetic, so the companion's field carries a step its declared counterpart
+            // may not, and a difference against it could measure that coin toss. Only
+            // Qualified, so the check above lets it through; the declared mesh's own
+            // instance of it is already on the result, but not the companion's.
+            //
+            // Not declined but carried, labelled as the companion's, with the estimate (GRD-2):
+            // the shipped einzel lens carries a grounded-face finding on both its meshes, one
+            // measured to move nothing, and declining on it would take the estimate from the
+            // model it was built for. Every mesh finding the companion's build reports goes,
+            // not only this code - a reader decides what it is worth, and cannot if it is gone.
+            companionWarnings =
+            [
+                .. warnings
+                    .Where(w => w.Severity != WarningSeverity.Advisory
+                        && w.Code.StartsWith("mesh.", StringComparison.Ordinal))
+                    .Select(w => w with
+                    {
+                        Message = "in the companion solve at twice the cell size that estimates the "
+                            + "mesh's share of this interval, not in the declared one: " + w.Message,
+                    }),
+            ];
 
             companion = TrajectoryIntegrator.Integrate(launch, species, field, finestSettings, detector);
         }
@@ -439,10 +472,30 @@ public static class MeshUncertainty
                 + "evidence the declared mesh is too coarse for this flight");
         }
 
+        // Reaching the detector says the companion flight ended where it should, not that it
+        // was integrated soundly: the integrator records its energy drift and still reports
+        // StopConditionMet past the budget. The ladder checks this for every rung; a flight
+        // flown beside the ladder is held to the same ACC-4 budget, or it would supply an
+        // unqualified mesh component from a defective flight. NaN for a driven field, which
+        // conserves no energy, and a comparison with NaN is false - no budget to fail.
+        if (companion.MaximumRelativeEnergyDrift > FlightTimeStudy.EnergyDriftBudget)
+        {
+            return Without(
+                model,
+                "through a solve at twice the cell size the same ion drifted "
+                + companion.MaximumRelativeEnergyDrift.ToString("G3", Inv)
+                + " in relative energy, over the ACC-4 budget of "
+                + FlightTimeStudy.EnergyDriftBudget.ToString("G3", Inv)
+                + ", so that flight is not sound enough to difference against");
+        }
+
         return new MeshEstimate(
             Math.Abs(companion.FlightTimeSeconds - finest.FlightTimeSeconds),
             null,
-            companion.FlightTimeSeconds);
+            companion.FlightTimeSeconds)
+        {
+            CompanionWarnings = companionWarnings,
+        };
     }
 
     /// <summary>The note a preview carries: it flies one mesh and estimates nothing.</summary>
@@ -568,7 +621,7 @@ public static class MeshUncertainty
                 Quantity.Si(halfWidth, value.Dimension),
                 Math.Min(uncertainty.ConfidenceLevel, EstimateConfidence)),
             convergence with { MeshResidualSi = mesh, MeshMeasure = TwoLevelMeasure },
-            warnings);
+            [.. warnings, .. estimate.CompanionWarnings]);
     }
 
     private static MeshEstimate Without(CompiledModel model, string reason) => new(

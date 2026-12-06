@@ -53,7 +53,12 @@ public static class FlightTimeStudy
     public const double NominalOrder = 1.0;
 
     /// <summary>ACC-4: energy drift in a static field is budgeted at 1 ppm.</summary>
-    private const double EnergyDriftBudget = 1e-6;
+    /// <remarks>
+    /// Public because a flight flown outside the ladder - the mesh estimate's companion -
+    /// has to be held to the same budget, and a second copy of the number is how two
+    /// budgets come to differ.
+    /// </remarks>
+    public const double EnergyDriftBudget = 1e-6;
 
     /// <summary>Runs the study.</summary>
     /// <param name="initialState">Starting position and velocity, in SI.</param>

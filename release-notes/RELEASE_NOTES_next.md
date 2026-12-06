@@ -449,7 +449,10 @@ become a feature release without being renamed twice.
   the coarser mesh's cells, every `preview` - the result carries `mesh.not-in-interval`.
   **Intervals on solved models are wider than in earlier
   results; the values are unchanged.** Analytic models are unchanged. `einzel estimate` bills
-  the second solve and its flight (`meshCompanionSeconds`). A cloud's figures, every figure the
+  the second solve and its flight (`meshCompanionSeconds`); a study bills neither and reports
+  zero there. A companion flight over the ACC-4 energy-drift budget is not used, and any mesh
+  finding on the companion's own grid is carried on the flight time, labelled as the
+  companion's. A cloud's figures (a trap's `confined` included), every figure the
   results view measures, and every study, scan, optimization and boundary search through a
   solved field fly the declared mesh alone and carry `mesh.not-in-interval` to say so.
 

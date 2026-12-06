@@ -5079,3 +5079,30 @@ Two findings from Stage 1 that bear on the spec:
 
   Each fails its own test, with one exception: the memory term survives, as said above. SPEC.md
   Amendment 58; `docs/cli.md`.
+
+  **A second review found the companion trusted further than it had been checked.** Two
+  things about the companion flight itself went unread. Its solve's warnings were read only
+  for a validity violation, so a mesh finding on the companion's own grid - a shared or
+  grounded face on its node planes, which is Qualified - qualified the difference taken
+  against it and reached nobody. Declining on it was considered and rejected: the shipped lens
+  carries a grounded-face finding measured to move nothing, and declining would take the
+  estimate from the model it was built for. Every non-advisory `mesh.` finding of the companion's
+  build now travels with the estimate onto the flight time, its message labelled as the
+  companion's. And the companion's arrival was taken as a sound flight, but the integrator
+  reports reaching the detector whatever its energy drift; the ladder checks ACC-4 for every
+  rung and the companion is now held to the same budget (`FlightTimeStudy.EnergyDriftBudget`,
+  made public so there is one number), declining with `mesh.not-in-interval` past it. Checked
+  on a field whose potential ignores the work it does - 1 V/m over half a millimeter, a drift
+  of 2e-4 on an m/z 500 ion at 1000 m/s - against the same field conservative as the control.
+
+  Three more were places the previous round reached and stopped one short. A trap's
+  `confined` was the one cloud figure serialized without the run's warnings, so a solved
+  trap's confinement said nothing about the mesh; it carries them as the transmission does. A
+  study started its memory range from the run's peak, which may be the companion's - a peak no
+  evaluation reaches and that taking maxima over the range cannot remove. It now starts from
+  the declared timeline. The companion sets the peak only with many elements, since it is
+  built on top of everything the declared ones retain: 48 copies of the lens solve is the
+  smallest such model, computed from the lens's own memory statement, and the test is built
+  from that arithmetic. And a study's estimate still reported the run's `meshCompanionSeconds`
+  beside a total that left it out; it reports zero. Each of the five was mutation-checked and
+  fails its own test.

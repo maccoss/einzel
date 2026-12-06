@@ -719,7 +719,10 @@ public static class RunCommand
         {
             Launched = launched,
             Arrived = arrived,
-            Confined = MeasuredJson.From(confined, "1"),
+            // Carried like the transmission beside it: a trap's confinement is the cloud
+            // figure most likely to be read alone, and it must say what its interval leaves
+            // out as the others do (GRD-2).
+            Confined = MeasuredJson.From(Carry(confined, warnings), "1"),
             Collisions = flight.Collisions,
             ScatteredIons = flight.ScatteredIons,
 

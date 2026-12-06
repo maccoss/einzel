@@ -667,7 +667,8 @@ with the same flight 1 mm from the plates it is 4,600 times the real refinement.
 
 Where the difference would not measure the mesh the run carries `mesh.not-in-interval`
 instead, non-suppressible, naming the cell size: a flight in gas, a flight that did not
-reach the detector on either mesh, an axis that cannot coarsen, and an electrode the
+reach the detector on either mesh, a companion flight over the ACC-4 energy-drift budget
+(which reaching the detector does not rule out), an axis that cannot coarsen, and an electrode the
 coarser mesh cannot hold - one whose smallest half-extent is less than the coarser mesh's
 largest node spacing, the volume solver's own rule for how far its multigrid may coarsen.
 The shipped parallel-plate example is the case that forced it: 1 mm plates on a 1 mm
@@ -675,9 +676,12 @@ cell, whose 2 mm companion moved the flight 0.035 us where refining to 0.5 mm mo
 1.1e-7 us. Of the shipped templates and examples a run would otherwise estimate, 12 now
 decline on that rule: the funnels' rings, the Kingdon wire, the Paul trap's entrance stop,
 the linear traps' detector plates and end lenses, and the Astral foil.
+Where the estimate is made, any mesh finding the companion solve's own grid reports - a
+shared or grounded face on its node planes, say - is carried on the flight time with its
+message labelled as the companion's, since it qualifies the difference.
 `einzel preview` skips the second solve and always carries it. An analytic model has no
 mesh and is unchanged to the bit. **Only the single-ion flight time carries the mesh.**
-The cloud's figures below it, every figure the results view measures, and every study,
+The cloud's figures below it (`confined` included), every figure the results view measures, and every study,
 scan, optimization and boundary search fly the declared mesh alone and carry
 `mesh.not-in-interval` to say their intervals leave it out - a study counts it per
 evaluation. `einzel test` and a sequenced or diffusive run still fly one mesh and say
@@ -1609,7 +1613,9 @@ step controller's exponent; and its solve's peak memory goes on top of what the 
 field retains, since that field is still live. It is reported as `meshCompanionSeconds` and
 named in the basis line. A study's figures of merit
 fly the declared mesh alone, so a study's estimate subtracts it rather than multiplying it
-by the evaluation count.
+by the evaluation count, reports `meshCompanionSeconds` as zero, and takes one evaluation's
+memory from the declared mesh alone - with many elements the companion, built on top of
+everything they retain, can set a run's peak that no evaluation reaches.
 
 ### The mesh you get is not the mesh you asked for
 

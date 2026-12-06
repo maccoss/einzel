@@ -187,7 +187,7 @@ public sealed record EstimateOutcome
     /// <remarks>
     /// Split out because it is paid once by <c>einzel run</c> and not at all by a study,
     /// whose figures of merit fly the declared mesh alone - so a study subtracts it rather
-    /// than multiplying it by its evaluation count.
+    /// than multiplying it by its evaluation count, and reports zero here.
     /// </remarks>
     public double MeshCompanionSeconds { get; init; }
 
@@ -207,6 +207,17 @@ public sealed record EstimateOutcome
     /// density at the ends of a study's range without building the field again to find out.
     /// </remarks>
     internal bool CycleAveraged { get; init; }
+
+    /// <summary>
+    /// The run's peak memory without the mesh companion's build, in mebibytes; null where the
+    /// estimate made no such distinction and <see cref="MemoryMiB"/> is it.
+    /// </summary>
+    /// <remarks>
+    /// Internal, and so never serialized: a study's evaluations never build the companion, and
+    /// <see cref="EstimateCommand.ForStudy"/> starts its range from this rather than from a peak
+    /// the companion may have set, which a range that only takes maxima could never take out.
+    /// </remarks>
+    internal double? DeclaredMemoryMiB { get; init; }
 
     /// <summary>
     /// How far the repeated pilots spread, as a fraction of the cheapest.
@@ -1299,6 +1310,7 @@ public static class EstimateCommand
 
         // The density is stepped over the solved fields, which stay live for the whole run.
         var memory = Timeline(plans, diffusiveMemory);
+        var declaredMemory = memory;
 
         // THE COMPANION IS SOLVED WHILE THE DECLARED FIELD IS STILL LIVE - the run still has
         // the ensemble and REG-2 to fly through it - so its build peak goes on top of
@@ -1403,6 +1415,7 @@ public static class EstimateCommand
             Elements = elements,
             Seconds = seconds,
             MemoryMiB = memory,
+            DeclaredMemoryMiB = declaredMemory,
 
             // A trajectory cost that could not be measured is not a cost of nothing: the gate
             // refuses rather than pass a number that leaves out the flights.
@@ -1901,8 +1914,14 @@ public static class EstimateCommand
         // the declaration, so every end is costed whatever the study's length, and it is the
         // largest rather than the mean because it has to fit at every point, where the time is
         // paid on average.
+        //
+        // And from the declared mesh alone: an evaluation never builds the mesh companion a run
+        // makes, so a peak the companion set is no evaluation's, and taking maxima over the range
+        // could never remove it - multiplied by the evaluations in flight besides.
+        var nominalMemory = model.DeclaredMemoryMiB ?? model.MemoryMiB;
+
         var (memoryPerEvaluation, dearest) = RangeMemory(
-            document, directory, model.MemoryMiB, model.CycleAveraged, Extremes(study));
+            document, directory, nominalMemory, model.CycleAveraged, Extremes(study));
 
         var (inFlight, concurrency) = InFlight(study, kind);
         var memory = memoryPerEvaluation * inFlight;
@@ -1915,7 +1934,7 @@ public static class EstimateCommand
                 Inv,
                 $" One evaluation's peak is taken at the dearest end of the study's range, where "
                 + $"{dearest} is varied: {Size(memoryPerEvaluation * Mebibyte)} there against "
-                + $"{Size(model.MemoryMiB * Mebibyte)} at the declared values.");
+                + $"{Size(nominalMemory * Mebibyte)} at the declared values.");
         }
 
         var fits = CapacityNote(
@@ -1934,6 +1953,11 @@ public static class EstimateCommand
         {
             Seconds = seconds,
             MemoryMiB = memory,
+            DeclaredMemoryMiB = memory,
+
+            // No evaluation solves the companion, and the total above leaves it out; a
+            // breakdown that still named its cost would not add up to the operation costed.
+            MeshCompanionSeconds = 0.0,
             AboveThreshold = seconds > threshold || !trajectoryMeasured,
             TrajectoryMeasured = trajectoryMeasured,
             Basis = basis,
