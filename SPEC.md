@@ -2970,8 +2970,10 @@ What is true now (the findings are in `docs/changelog.md`, under "The pages a ne
   archives have been built by the workflow and installed by nobody, and the update check has
   met a stub feed only. **The `UPD-1` to `UPD-12` register rows still read Not built** although
   `Einzel.Update` and the window's notice exist; re-statusing them needs evidence row by row
-  and was not done here. The tutorial test has run on Windows only; CI is its first run on
-  Linux. The window cannot stop results or regime, and nothing starts it in CI.
+  and was not done here. The tutorial test's first Linux run on CI found the report's
+  warning count is the machine's (a convergence order fitted to noise), now held to the page's or
+  one more; a build without git history, which prints the version with no commit, is allowed and
+  untried. The window cannot stop results or regime, and nothing starts it in CI.
 - **Not held by any test**: prose with no number or name in it (two pages said there was no
   divergence setting, and it was found by reading `einzel schema`); the test total in this
   file's opening line, which is dated; the cold-start timings in `docs/cli.md`; the archive

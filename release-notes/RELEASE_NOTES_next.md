@@ -329,6 +329,8 @@ become a feature release without being renamed twice.
   test runs every command on the page and compares the output with what the page quotes, so
   the page cannot drift from the build. Its two `einzel estimate` excerpts had: they now read
   0.08 s and 8.6 MiB for the lens solve and 1 s for the nine-point scan, which takes 1.1 s.
+  The page says what `einzel doctor` prints and exits without Python, and the test passes on
+  Linux and on a build from a source archive, which has no commit to print.
 - **The reference pages are counted against the code.** The figure-of-merit table in
   `docs/cli.md` lists all 23 figures (it had 14); `docs/model-format.md` documents a cloud's
   `divergence`, which it and `docs/coming-from-simion.md` had said did not exist, and names the

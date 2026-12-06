@@ -79,11 +79,14 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
         new(new(@"^steps\b"), "the step count follows the step controller's last bits"),
         new(new(@"^decimated to\b"), "the point counts follow the step count; the tolerance is the drawing's and is compared", Decimation),
         new(new(@"^\[Qualified\] CONVERGENCE_ORDER_BELOW_NOMINAL"), "an order fitted to noise, and on how many points"),
+        new(ReportRow(), "a run's warning count includes CONVERGENCE_ORDER_BELOW_NOMINAL, an order fitted to noise", ReportCount),
     ];
 
     /// <summary>
     /// A line that carries the version and then the commit: the version the page writes is the
-    /// tree's, and the command printed that version followed by a commit.
+    /// tree's, and the command printed that version, followed by a commit where the build had
+    /// one. The commit comes from SourceLink, which reads the <c>.git</c> directory, so a build
+    /// from a source archive prints the version alone; the version is held either way.
     /// </summary>
     private static string? VersionThenCommit(string quoted, IReadOnlyList<string> lines, string before, string after)
     {
@@ -95,9 +98,50 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
             return $"and the version in the tree is {version}";
         }
 
-        var wanted = new Regex(before + Regex.Escape(version) + @"\+[0-9a-f]{7,40}" + after);
+        var wanted = new Regex(before + Regex.Escape(version) + @"(?:\+[0-9a-f]{7,40})?" + after);
 
         return lines.Any(wanted.IsMatch) ? null : $"and the command printed no line matching {wanted}";
+    }
+
+    /// <summary>
+    /// A row of <c>einzel report</c>: its mark, its manifest and its count of numbers are the
+    /// session's and are compared; its count of warnings is the page's or one more. Each run's
+    /// tolerance ladder fits an observed order to integrator noise, and where the fit lands
+    /// below the threshold the run carries CONVERGENCE_ORDER_BELOW_NOMINAL. On the Linux runner
+    /// the <c>lens-focus</c> row read one warning where Windows reads none, and the three
+    /// 500 V runs of it each printed one line more than on Windows while the 600 V run did
+    /// not. A run carries that code once at most, so one more is the whole range.
+    /// </summary>
+    private static string? ReportCount(string quoted, Command command, IReadOnlyList<string> lines)
+    {
+        var written = ReportRow().Match(Normalize(quoted));
+
+        if (!written.Success)
+        {
+            return "and it is not of the form 'MARK manifest N number(s), W warning(s)'";
+        }
+
+        var warnings = int.Parse(written.Groups[4].Value, CultureInfo.InvariantCulture);
+
+        foreach (var line in lines)
+        {
+            var printed = ReportRow().Match(line);
+
+            if (printed.Success
+                && printed.Groups[1].Value == written.Groups[1].Value
+                && printed.Groups[2].Value == written.Groups[2].Value
+                && printed.Groups[3].Value == written.Groups[3].Value
+                && printed.Groups[5].Value == written.Groups[5].Value)
+            {
+                var count = int.Parse(printed.Groups[4].Value, CultureInfo.InvariantCulture);
+
+                return count == warnings || count == warnings + 1
+                    ? null
+                    : $"and the command printed {count} warning(s) for {written.Groups[2].Value}";
+            }
+        }
+
+        return $"and the command printed no '{written.Groups[1].Value} {written.Groups[2].Value} {written.Groups[3].Value} number(s)' row";
     }
 
     /// <summary>The runtime's major version is the one this test, and so the command, runs on.</summary>
@@ -408,6 +452,19 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
     [InlineData("<tree>+<commit>", "<tree>+93cc46fbfbf155aa7359516006a7ae2d018f3cbf", true)]
     [InlineData("25.9.9+<commit>", "<tree>+93cc46fbfbf155aa7359516006a7ae2d018f3cbf", false)]
     [InlineData("<tree>+<commit>", "anything at all", false)]
+    [InlineData("<tree>+<commit>", "<tree>", true)]
+    [InlineData("<tree>+<commit>", "<tree>+", false)]
+    [InlineData("<tree>+<commit>", "<tree>-dirty", false)]
+    [InlineData("<tree>+<commit>", "25.9.9", false)]
+    [InlineData("ok engine <tree>+<commit>", "ok engine <tree>", true)]
+    [InlineData("engine <tree>+<commit>, model sha256:8a298b2...", "engine <tree>, model sha256:ffee", true)]
+    [InlineData("ok results/lens-focus.manifest.json 2 number(s), 0 warning(s)", "ok results/lens-focus.manifest.json 2 number(s), 0 warning(s)", true)]
+    [InlineData("ok results/lens-focus.manifest.json 2 number(s), 0 warning(s)", "ok results/lens-focus.manifest.json 2 number(s), 1 warning(s)", true)]
+    [InlineData("ok results/lens-focus.manifest.json 2 number(s), 0 warning(s)", "ok results/lens-focus.manifest.json 2 number(s), 2 warning(s)", false)]
+    [InlineData("ok results/lens-focus.manifest.json 2 number(s), 1 warning(s)", "ok results/lens-focus.manifest.json 2 number(s), 0 warning(s)", false)]
+    [InlineData("ok results/lens-focus.manifest.json 2 number(s), 0 warning(s)", "ok results/lens-focus.manifest.json 3 number(s), 0 warning(s)", false)]
+    [InlineData("ok results/lens-focus.manifest.json 2 number(s), 0 warning(s)", "STALE results/lens-focus.manifest.json 2 number(s), 0 warning(s)", false)]
+    [InlineData("ok results/lens-focus.manifest.json 2 number(s), 0 warning(s)", "ok results/einzel-lens.manifest.json 2 number(s), 0 warning(s)", false)]
     [InlineData("ok engine <tree>+<commit>", "ok engine <tree>+93cc46f", true)]
     [InlineData("ok engine 25.9.9+<commit>", "ok engine <tree>+93cc46f", false)]
     [InlineData("ok runtime 8.0.1", "ok runtime 8.0.1", false)]
@@ -895,6 +952,9 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
     /// <summary>An ellipsis, a hash, or a number that is not part of a word.</summary>
     [GeneratedRegex(@"\.\.\.|sha256:[0-9a-f]+(?:\.\.\.)?|(?<![A-Za-z_0-9.])[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?(?![A-Za-z_0-9])")]
     private static partial Regex Token();
+
+    [GeneratedRegex(@"^(ok|STALE|study|NOANSWER|BROKEN) (results/\S+) (\d+) number\(s\), (\d+) warning\(s\)(.*)$")]
+    private static partial Regex ReportRow();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

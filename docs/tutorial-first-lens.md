@@ -60,9 +60,13 @@ ok   examples             accelerating-gap, bounded-accelerating-gap, cyclotron,
 ...
 ```
 
-The part after the `+` is the commit the build came from. `doctor` says what this
-copy can do. Its last two lines, left out here, are about Python extensions, which
-this tutorial does not use: a missing interpreter there does not matter here.
+The part after the `+` is the commit the build came from; a build from a source
+archive with no git history prints the version alone. `doctor` says what this copy
+can do. Its last two lines, left out here, are about Python extensions, which this
+tutorial does not use. On a machine without Python the first of them reads
+`WARN python interpreter   not found: extensions cannot run. Install python3, or put it on the path`
+and `doctor` exits with code 1, because a check failed. Nothing in this tutorial
+needs the interpreter, so carry on.
 
 ## 1. Create a project
 
@@ -651,6 +655,11 @@ ok       results\einzel-lens.manifest.json               2 number(s), 0 warning(
   [Advisory] report.study-not-rendered: 1 stored answer(s) here belong to studies rather than runs - a sweep, scan, optimisation or boundary search - and this report does not draw that kind yet. They are complete, and readable through the study verbs' own `--json`
 ...\lens-tutorial\report.html
 ```
+
+A row's warning count can be one higher on another machine. Each run fits an
+observed convergence order to integrator noise, and where the fit lands low the run
+carries a `CONVERGENCE_ORDER_BELOW_NOMINAL` warning (the scan in step 10 shows one).
+On the Linux build machine the `lens-focus` row reads `1 warning(s)`.
 
 Open `report.html` in a browser. The advisory is about this build, not your model:
 the report does not yet draw scan tables, so the scan appears as a stub and its

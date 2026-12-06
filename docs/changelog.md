@@ -5032,3 +5032,19 @@ Two findings from Stage 1 that bear on the spec:
   page's success there when the interpreter is the one and only failing check. All three
   restored on purpose fail; the doctor rule is tested on its own, since a machine with Python
   cannot exercise it.
+
+  **A fourth review and the first Linux run, and the page now says what the program does on a
+  machine unlike the one it was written on.** The tutorial test's first run on the Linux runner
+  failed on `einzel report`: the `lens-focus` row read `1 warning(s)` against the page's `0`.
+  The three 500 V runs of that model each printed one line more there than on Windows and the
+  600 V run did not, which is where `CONVERGENCE_ORDER_BELOW_NOMINAL` goes - an order fitted to
+  integrator noise, already a kind the test does not compare whole. A run carries that code once
+  at most, so a report row is now held to its mark, manifest and count of numbers exactly and to
+  the page's warning count or one more, and the page says the row can read one higher elsewhere.
+  The version line required `+<commit>`, which only SourceLink adds and only from a `.git`
+  directory, so the test failed on a build from a source archive; the commit is optional now and
+  the version before it still must equal `<VersionPrefix>`. And the page said a missing
+  interpreter "does not matter" without saying what `doctor` then prints; it now quotes the
+  `WARN python interpreter` line and says `doctor` exits 1. Mutations: requiring the commit
+  again fails three cases, an exact warning count fails one, any higher count fails one, and
+  ignoring the count of numbers fails one.
