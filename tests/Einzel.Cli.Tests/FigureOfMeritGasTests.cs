@@ -89,6 +89,86 @@ public sealed class FigureOfMeritGasTests
         Assert.Equal(figure.Value, again!.Value, 1e-12);
     }
 
+    /// <summary>In a gas, the members of an energy-sweep ensemble are different ions.</summary>
+    /// <remarks>
+    /// <para>
+    /// A model with no cloud is flown as a sweep of launch energies, one ion per offset.
+    /// Every member used to be handed the same collision stream, so in a gas they
+    /// collided at the same instants with the same draws and the ensemble saw none of
+    /// the collisional spread: on the corpus's gas-flow-carry example a resolving power
+    /// of 1293.6, where one ion's 9% transit spread implies about 2.4.
+    /// </para>
+    /// <para>
+    /// The sharpest form is a sweep with <b>no</b> energy spread, where the launch gives
+    /// every member the same start and only the gas can tell them apart. Two things kept
+    /// that case at a single ion: the shared stream, and the ensemble collapsing a
+    /// zero-spread sweep to one member as degenerate. Both are wrong once the members
+    /// draw their own streams, and either restored fails this test - the shared stream
+    /// with a spread of exactly zero, the collapse with no peak at all.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void ASweepInAGasFliesDistinctIons()
+    {
+        var model = Compile(Tube(withGas: true, pressureMbar: 0.001));
+
+        var spread = FiguresOfMerit.Evaluator("arrivalSpread", energySpread: 0.0, ions: 21)(model);
+        var flight = FiguresOfMerit.Evaluator("flightTime")(model);
+
+        Assert.NotNull(spread);
+        Assert.NotNull(flight);
+
+        // Relative to the flight and far above rounding: a standard deviation of 21
+        // identical doubles is not exactly zero, it is a few ulps of the mean. One part
+        // in a million is ten orders above that and orders below what a collision does
+        // to a 1 eV ion.
+        Assert.True(
+            spread.Value / flight.Value > 1e-6,
+            $"21 ions launched alike through a gas arrived with a spread of "
+            + $"{spread.Value / flight.Value:E3} of the flight; independent collision streams "
+            + "cannot all give one arrival time");
+    }
+
+    /// <summary>
+    /// The energy scan behind the focusing fit and the plateau takes common random numbers.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A focusing coefficient is a derivative of flight time with respect to energy, and
+    /// the plateau excursion a difference across energy. In a gas each offset of the scan
+    /// draws member zero's collision stream, so what differs between offsets is the energy
+    /// and nothing else. Giving each offset its own stream - which the transmission and
+    /// arrival-spread sweeps rightly do - puts one ion's whole collisional transit spread
+    /// into every difference, and the plateau then measures the gas rather than the optics.
+    /// </para>
+    /// <para>
+    /// Langevin rather than hard spheres, because a Langevin collision's instant does not
+    /// depend on the ion's speed: with the draws shared, every offset collides at the same
+    /// instants, and the post-collision velocity is continuous in the pre-collision one, so
+    /// the flight time is a smooth function of the launch energy. Over a fractional energy
+    /// spread s the excursion is then of order s, as in vacuum, where it is exactly
+    /// <c>(1 - s)^-1/2 - (1 + s)^-1/2</c>. The bound is a hundred times that; per-offset
+    /// streams give the collisional spread instead, orders above it.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void TheEnergyScanSharesOneCollisionStreamAcrossOffsets()
+    {
+        var model = Compile(Tube(withGas: true, pressureMbar: 0.003, langevin: true));
+        const double spread = 1e-4;
+
+        var plateau = FiguresOfMerit.Evaluator("energyPlateau", energySpread: spread, ions: 21)(model);
+
+        Assert.NotNull(plateau);
+
+        var vacuum = (1.0 / Math.Sqrt(1.0 - spread)) - (1.0 / Math.Sqrt(1.0 + spread));
+        Assert.True(
+            plateau.Value < 100.0 * vacuum,
+            $"the plateau excursion over a {spread:E0} energy spread in a gas was "
+            + $"{plateau.Value:E3}, against {vacuum:E3} in vacuum; offsets drawing their own "
+            + "collision streams measure the gas rather than the energy dependence");
+    }
+
     private static double? Evaluate(string json) =>
         FiguresOfMerit.Evaluator("flightTime")(Compile(json));
 
@@ -104,10 +184,21 @@ public sealed class FigureOfMeritGasTests
         return model!;
     }
 
-    private static string Tube(bool withGas, double pressureMbar = 1.0)
+    private static string Tube(bool withGas, double pressureMbar = 1.0, bool langevin = false)
     {
         var gas = !withGas
             ? string.Empty
+            : langevin
+            ? $$"""
+            ,
+            "gas": {
+              "model": "langevin",
+              "pressure": { "value": {{pressureMbar}}, "unit": "mbar" },
+              "temperature": { "value": 300.0, "unit": "K" },
+              "mass": { "value": 28.0134, "unit": "Da" },
+              "polarizability": { "value": 1.7403e-30, "unit": "m^3" }
+            }
+            """
             : $$"""
             ,
             "gas": {

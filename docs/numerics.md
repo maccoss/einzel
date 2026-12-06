@@ -1571,10 +1571,10 @@ between them.
 
 | | |
 | --- | --- |
-| 200 hot macroparticles in 1 Pa of nitrogen, 2 ms, no mutual force | mean energy **0.930** of (3/2)kT, 290 collisions each (the single-ion path gives 0.952 on 288) |
+| 200 hot macroparticles in 1 Pa of nitrogen, 2 ms, no mutual force | mean energy **0.938** of (3/2)kT, 291 collisions each (the single-ion path gives 1.018 on 290) |
 | Collisions the integrator counted against the samplers' own totals | equal |
 | A dense ball released from rest, 100 µs, pushed, in vacuum | RMS radius 0.162 → **28.7 mm** |
-| The same packet, the same push, in 10 Pa of nitrogen | 0.162 → **8.07 mm**, 146 collisions each |
+| The same packet, the same push, in 10 Pa of nitrogen | 0.162 → **7.09 mm**, 145 collisions each |
 
 The third and fourth rows are the point: the vacuum control is what makes "smaller" a
 statement about the gas rather than about a push that never acted, and "larger than it
