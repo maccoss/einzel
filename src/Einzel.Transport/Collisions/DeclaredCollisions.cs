@@ -28,12 +28,6 @@ namespace Einzel.Transport.Collisions;
 /// </remarks>
 public static class DeclaredCollisions
 {
-    /// <summary>
-    /// How far apart the streams of successive sequence legs are seeded, so the same
-    /// member does not restart the same stream at every phase boundary.
-    /// </summary>
-    private const int LegStride = 1_000_003;
-
     /// <summary>The collision stream for one member of the packet a model declares.</summary>
     /// <param name="gas">
     /// The gas, already resolved - imported fields read from the model's own directory.
@@ -53,9 +47,16 @@ public static class DeclaredCollisions
     /// </returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <remarks>
+    /// <para>
     /// A new sampler on every call, because a sampler carries the random state: two
     /// integrations of one member that are meant to be the same flight (a scout and its
     /// resample, the rungs of a convergence ladder) each need the stream from its start.
+    /// </para>
+    /// <para>
+    /// The seed, the member and the leg go to the sampler separately and are mixed there
+    /// (<see cref="MemberRandom"/>), never added: <c>seed + member</c> gave every ion a
+    /// stream correlated with its neighbor's.
+    /// </para>
     /// </remarks>
     public static CollisionSampler? ForMember(
         BackgroundGas gas,
@@ -69,8 +70,7 @@ public static class DeclaredCollisions
 
         return gas.IsPresent
             ? new CollisionSampler(
-                gas, species.MassSi, species.ChargeSi,
-                unchecked(declared.Seed + member + (leg * LegStride)))
+                gas, species.MassSi, species.ChargeSi, declared.Seed, member, leg)
             : null;
     }
 }

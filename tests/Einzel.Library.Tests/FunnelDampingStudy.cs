@@ -111,7 +111,7 @@ public sealed class FunnelDampingStudy(ITestOutputHelper output)
                 (in PhaseState state) => Vec3.Dot(state.Position - detectorPoint, detectorNormal);
 
             var sampler = gas.IsPresent
-                ? new CollisionSampler(gas, species.MassSi, species.ChargeSi, model.Gas.Seed)
+                ? new CollisionSampler(gas, species.MassSi, species.ChargeSi, model.Gas.Seed, member: 0)
                 : null;
 
             var result = TrajectoryIntegrator.Integrate(
@@ -139,9 +139,12 @@ public sealed class FunnelDampingStudy(ITestOutputHelper output)
         }
 
         output.WriteLine(string.Empty);
-        output.WriteLine("The damping is real and it is visible: 864.6 m/s of radial speed becomes");
-        output.WriteLine("255.7, and 1.59 mm of exit radius becomes 0.42. That is a funnel doing the");
-        output.WriteLine("thing a funnel is for, and none of it existed before there was a gas.");
+        output.WriteLine("The damping is real and it is visible in the last row against the first:");
+        output.WriteLine("the radial speed and the exit radius both fall several-fold. That is a");
+        output.WriteLine("funnel doing the thing a funnel is for, and none of it existed before there");
+        output.WriteLine("was a gas. Each gas row is ONE ion on one random stream, so its figures are");
+        output.WriteLine("a realization and move with the stream; the numbers are in the table and");
+        output.WriteLine("are not repeated in this prose, where they went stale once already.");
         output.WriteLine(string.Empty);
         output.WriteLine("Two things it also shows, both awkward and both worth knowing. At 1e-3 mbar");
         output.WriteLine("an ion crosses this funnel in a few microseconds and collides with nothing");

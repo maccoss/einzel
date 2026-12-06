@@ -54,6 +54,9 @@ public sealed partial class DeclaredFlightConsumerTests(ITestOutputHelper output
     {
         ["src/Einzel.Library/MirrorPair.cs"] =
             "a mirror pair built in code from a profile: no model document, so no gas block",
+        ["src/Einzel.Commands/MeshUncertainty.cs"] =
+            "the mesh estimate's companion flight, which declines any model that declares a gas "
+            + "before it flies, so it only ever flies a vacuum",
     };
 
     /// <summary>The calls that start a flight.</summary>

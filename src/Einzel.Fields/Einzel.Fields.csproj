@@ -18,6 +18,10 @@
          against on every shipped template (CMP-1), and the templates live in Library. -->
     <InternalsVisibleTo Include="Einzel.Library.Tests" />
     <InternalsVisibleTo Include="Einzel.Fields.Tests" />
+    <!-- For MaximumPrinciple.DisturbForTest alone: no document makes a correct solver return a
+         field that breaks the maximum principle, and what needs driving end to end is whether
+         the finding reaches each verb. -->
+    <InternalsVisibleTo Include="Einzel.Cli.Tests" />
   </ItemGroup>
 
 </Project>

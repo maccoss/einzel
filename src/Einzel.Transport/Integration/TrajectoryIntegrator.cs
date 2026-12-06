@@ -631,8 +631,12 @@ public static class TrajectoryIntegrator
     /// more than accuracy alone would need; it is set by the fact that the error
     /// estimator cannot see a phase it never sampled, which no order of accuracy
     /// repairs.
+    /// <para>
+    /// Internal rather than private so that the packet integrator, which is written beside
+    /// this one rather than through it, is held to the same number and not to a copy of it.
+    /// </para>
     /// </remarks>
-    private const double StepsPerRfPeriod = 20.0;
+    internal const double StepsPerRfPeriod = 20.0;
 
     /// <summary>
     /// The largest fraction of a cyclotron turn a step may span: one twentieth, 18 degrees.

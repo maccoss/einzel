@@ -336,6 +336,28 @@ public sealed record CompiledElectrode
     public bool IsDriven => Taps.Any(t => t.Amplitude != 0.0);
 
     /// <summary>
+    /// The smallest half-extent of this electrode, in metres, or positive infinity for an
+    /// edge profile.
+    /// </summary>
+    /// <remarks>
+    /// The cross-section's counterpart of the volume electrode's own
+    /// <c>CharacteristicSize</c>, with the same meaning: a conductor is resolved by a mesh
+    /// whose cells are no larger than this. A polygon is measured by its bounding box, which
+    /// is exact for a plate and a rod and too generous for a thin limb of a large outline.
+    /// An edge profile lies along a domain edge, on grid lines at every resolution, so no
+    /// mesh resolves it any better or worse than another.
+    /// </remarks>
+    public double CharacteristicSize => Shape switch
+    {
+        ElectrodeShape.Disc => Radius,
+        ElectrodeShape.Rectangle => 0.5 * Math.Min(Math.Abs(MaxX - MinX), Math.Abs(MaxY - MinY)),
+        ElectrodeShape.Polygon => 0.5 * Math.Min(
+            Vertices.Max(v => v.X) - Vertices.Min(v => v.X),
+            Vertices.Max(v => v.Y) - Vertices.Min(v => v.Y)),
+        _ => double.PositiveInfinity,
+    };
+
+    /// <summary>
     /// Signed distance to this electrode's surface: negative inside the
     /// conductor, positive outside, zero on it.
     /// </summary>
@@ -438,6 +460,19 @@ public sealed record CompiledElectrode
     public bool Contains(double x, double y) => SignedDistance(x, y) <= 0.0;
 
     /// <summary>
+    /// Whether a point lies within this electrode's conductor, or within
+    /// <paramref name="slack"/> of its surface.
+    /// </summary>
+    /// <param name="x">x, in meters.</param>
+    /// <param name="y">y, in meters.</param>
+    /// <param name="slack">
+    /// How far outside the surface still counts as on it, in meters. What a mesh passes so
+    /// that a node a rounding off a face is the same node as one exactly on it.
+    /// </param>
+    /// <returns><see langword="true"/> when inside, on the surface, or that near it.</returns>
+    public bool Contains(double x, double y, double slack) => SignedDistance(x, y) <= slack;
+
+    /// <summary>
     /// Where an axis-aligned segment first enters this electrode's conductor, as a
     /// fraction of the segment.
     /// </summary>
@@ -466,7 +501,45 @@ public sealed record CompiledElectrode
     /// any thickness.
     /// </para>
     /// </remarks>
-    public double? FirstEntry(double fromX, double fromY, double toX, double toY)
+    public double? FirstEntry(double fromX, double fromY, double toX, double toY) =>
+        FirstEntry(fromX, fromY, toX, toY, 0.0);
+
+    /// <summary>
+    /// Where an axis-aligned segment first enters this electrode's conductor, counting a
+    /// segment that runs within <paramref name="slack"/> of a face's plane as running in it.
+    /// </summary>
+    /// <param name="fromX">Segment start x, in meters.</param>
+    /// <param name="fromY">Segment start y, in meters.</param>
+    /// <param name="toX">Segment end x, in meters.</param>
+    /// <param name="toY">Segment end y, in meters.</param>
+    /// <param name="slack">
+    /// How far off a face's plane a segment parallel to it may lie and still be met by the
+    /// conductor, in meters. Zero is the exact test.
+    /// </param>
+    /// <returns>
+    /// The fraction along the segment at which the conductor is first met, or null when the
+    /// segment misses it entirely.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// <b>A segment lying in the plane of a face has no parameter at which it enters that
+    /// face - it is in the conductor's surface for its whole length or beside it for all of
+    /// it - so the answer is a comparison of two coordinates, and an exact comparison is
+    /// decided by their last bit.</b> A stencil arm in a row of nodes that a face lies on is
+    /// that segment. On one side of the rounding it meets the conductor where the face ends,
+    /// at its side face; on the other it misses, and runs on to a node a cell past the
+    /// corner. The slack makes the two sides one: within it the segment is in the face, which
+    /// is the limit from the side on which the conductor contains the row - the only one of
+    /// the two in which the mesh sees the corner where it is.
+    /// </para>
+    /// <para>
+    /// The slack widens the comparison and nothing else. The fraction at which a face
+    /// crossing the segment is met is computed from the face where it is declared, so a
+    /// geometry with no face within the slack of a segment's line is answered exactly as
+    /// <see cref="FirstEntry(double, double, double, double)"/> answers it, to the bit.
+    /// </para>
+    /// </remarks>
+    public double? FirstEntry(double fromX, double fromY, double toX, double toY, double slack)
     {
         // The interval of the segment parameter over which each shape is entered.
         double low;
@@ -476,8 +549,8 @@ public sealed record CompiledElectrode
         {
             case ElectrodeShape.Rectangle:
             {
-                if (!Slab(fromX, toX, MinX, MaxX, out var xLow, out var xHigh)
-                    || !Slab(fromY, toY, MinY, MaxY, out var yLow, out var yHigh))
+                if (!Slab(fromX, toX, MinX, MaxX, slack, out var xLow, out var xHigh)
+                    || !Slab(fromY, toY, MinY, MaxY, slack, out var yLow, out var yHigh))
                 {
                     return null;
                 }
@@ -521,13 +594,14 @@ public sealed record CompiledElectrode
                 // A segment starting inside is met at once; otherwise the first
                 // crossing of any edge is the entry, because a segment that starts
                 // outside cannot cross into the interior anywhere but at an edge.
-                if (Contains(fromX, fromY))
+                if (Contains(fromX, fromY, slack))
                 {
                     return 0.0;
                 }
 
                 var dx = toX - fromX;
                 var dy = toY - fromY;
+                var length = slack > 0.0 ? Math.Sqrt((dx * dx) + (dy * dy)) : 0.0;
                 var first = double.PositiveInfinity;
                 var count = Vertices.Count;
 
@@ -539,20 +613,54 @@ public sealed record CompiledElectrode
                     var ey = by - ay;
                     var denominator = (dx * ey) - (dy * ex);
 
-                    if (denominator == 0.0)
+                    var qx = ax - fromX;
+                    var qy = ay - fromY;
+
+                    // Parallel, including collinear. A collinear overlap is a segment
+                    // running along the surface: the nodes on it are already classified as
+                    // conductor by SignedDistance, and where the segment reaches the edge is
+                    // a crossing of the edge next to it, at the vertex they share. Collinear
+                    // to within the slack, not only exactly: an edge meant to lie along a
+                    // row of nodes is written as expressions and lies along it to a
+                    // rounding, and that rounding over this denominator is a crossing
+                    // anywhere along the segment at all.
+                    if (denominator == 0.0
+                        || (slack > 0.0
+                            && Math.Abs((qx * dy) - (qy * dx)) <= slack * length
+                            && Math.Abs(((bx - fromX) * dy) - ((by - fromY) * dx)) <= slack * length))
                     {
-                        // Parallel, including collinear. A collinear overlap is a
-                        // segment running along the surface, and the nodes on it
-                        // are already classified as conductor by SignedDistance.
                         continue;
                     }
 
-                    var qx = ax - fromX;
-                    var qy = ay - fromY;
                     var t = ((qx * ey) - (qy * ex)) / denominator;
                     var u = ((qx * dy) - (qy * dx)) / denominator;
 
-                    if (t >= 0.0 && t <= 1.0 && u >= 0.0 && u <= 1.0)
+                    // The edge's own span, widened until the segment's line passes within
+                    // the slack of the vertex at that end: a segment in the plane of one edge
+                    // meets the next edge at the vertex the two share, where u is zero or one
+                    // to a rounding. The crossing lies |u| edge lengths past the vertex, and
+                    // that far along the edge is |u| |denominator| / length off the segment's
+                    // line, whatever angle the two make.
+                    var span = slack > 0.0 ? slack * length / Math.Abs(denominator) : 0.0;
+
+                    if (u < 0.0 || u > 1.0)
+                    {
+                        if (u < -span || u > 1.0 + span)
+                        {
+                            continue;
+                        }
+
+                        // Past the vertex, within the widening. The line of the edge crosses
+                        // the segment |u| edge lengths beyond the vertex, which for an edge
+                        // nearly along the segment is up to a cell from it - before a corner
+                        // the segment has not reached, or on an arm that never reaches the
+                        // conductor at all. The crossing the widening is for is the vertex,
+                        // so it is reported at the vertex's own place along the segment.
+                        var (vx, vy) = u < 0.0 ? (ax, ay) : (bx, by);
+                        t = (((vx - fromX) * dx) + ((vy - fromY) * dy)) / (length * length);
+                    }
+
+                    if (t >= 0.0 && t <= 1.0)
                     {
                         first = Math.Min(first, t);
                     }
@@ -581,15 +689,17 @@ public sealed record CompiledElectrode
     /// the whole line or none of it. Returning an unbounded interval for the
     /// constant case lets the caller intersect the two axes uniformly.
     /// </remarks>
-    private static bool Slab(double from, double to, double minimum, double maximum, out double low, out double high)
+    private static bool Slab(
+        double from, double to, double minimum, double maximum, double slack, out double low, out double high)
     {
         var delta = to - from;
 
         if (delta == 0.0)
         {
+            // The one comparison a face on a row of nodes turns on. See FirstEntry.
             low = double.NegativeInfinity;
             high = double.PositiveInfinity;
-            return from >= minimum && from <= maximum;
+            return from >= minimum - slack && from <= maximum + slack;
         }
 
         var a = (minimum - from) / delta;

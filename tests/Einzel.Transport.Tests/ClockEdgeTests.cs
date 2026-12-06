@@ -357,7 +357,8 @@ public sealed class ClockEdgeTests(ITestOutputHelper output)
             },
             Ion.MassSi,
             Ion.ChargeSi,
-            seed: 20261124);
+            seed: 20261124,
+            member: 0);
 
         var flight = TrajectoryIntegrator.Integrate(
             new PhaseState(Vec3.Zero, new Vec3(300.0, 0.0, 0.0)),

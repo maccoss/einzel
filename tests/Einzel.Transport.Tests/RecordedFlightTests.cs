@@ -48,7 +48,7 @@ public sealed class RecordedFlightTests(ITestOutputHelper output)
     private static double Never(in PhaseState state) => 1.0;
 
     private static CollisionSampler Stream() =>
-        new(Nitrogen, Ion.MassSi, Ion.ChargeSi, 7);
+        new(Nitrogen, Ion.MassSi, Ion.ChargeSi, 7, member: 0);
 
     /// <summary>A collisional record ends where the flight ended, on a ceiling far below its collisions.</summary>
     [Fact]
@@ -228,7 +228,7 @@ public sealed class RecordedFlightTests(ITestOutputHelper output)
 
         var flown = RecordedFlight.Fly(
             in Launch, Ion, driven, settings, Never, 3.3e-7, 7, 64,
-            () => new CollisionSampler(Thin, Ion.MassSi, Ion.ChargeSi, 7));
+            () => new CollisionSampler(Thin, Ion.MassSi, Ion.ChargeSi, 7, member: 0));
 
         var bare = new TrajectoryRecorder(3.3e-7);
 

@@ -362,7 +362,15 @@ public sealed class GasPressureSurfaceTests : IDisposable
         // declared, which is a thousandfold denser gas and a REGIME_INVALID exit. The
         // warning under test was present there too; the model was simply describing a
         // run this mode does not describe.
-        WriteField("short.vti", _ => 0.001);
+        //
+        // And at 0.005 mbar rather than 0.001, because the warning is raised by a
+        // collision that happens out there and at 0.001 mbar the flight expects fewer
+        // than two of them: e^-1.75, about one seed in six, has none, and the test
+        // then asserted on the luck of one stream. It passed until the streams were
+        // re-derived (MemberRandom). At 0.005 mbar the Langevin rate is 7e4 /s, a
+        // 20 eV ion needs at least 126 us for the 350 mm beyond the field, and no
+        // collision in that is e^-9, about one seed in eight thousand.
+        WriteField("short.vti", _ => 0.005);
 
         var model = BeyondTheField();
 
@@ -404,7 +412,7 @@ public sealed class GasPressureSurfaceTests : IDisposable
             "maximumFlightTime": { "value": 2000, "unit": "us" },
             "gas": {
               "model": "langevin",
-              "pressure": { "value": 0.001, "unit": "mbar" },
+              "pressure": { "value": 0.005, "unit": "mbar" },
               "mass": { "value": 28.0134, "unit": "Da" },
               "polarizability": { "value": 1.74, "unit": "Å^3" },
               "crossSection": { "value": 250, "unit": "Å^2" },
@@ -437,7 +445,10 @@ public sealed class GasPressureSurfaceTests : IDisposable
     public void APictureOfAFlightOutsideTheImportedFieldSaysSoToo()
     {
         Project();
-        WriteField("short.vti", _ => 0.001);
+
+        // 0.005 mbar for the reason the test above gives: the warning needs a collision
+        // beyond the field, and at 0.001 mbar one stream in six has none.
+        WriteField("short.vti", _ => 0.005);
 
         var model = BeyondTheField();
 
@@ -486,7 +497,10 @@ public sealed class GasPressureSurfaceTests : IDisposable
     public void ADrawingAndAFigureOfAFlightOutsideTheImportedFieldSaySo()
     {
         Project();
-        WriteField("short.vti", _ => 0.001);
+
+        // 0.005 mbar for the reason the test above gives: the warning needs a collision
+        // beyond the field, and at 0.001 mbar one stream in six has none.
+        WriteField("short.vti", _ => 0.005);
 
         var model = Compile(BeyondTheField());
         var gas = DeclaredFlight.GasFor(model);

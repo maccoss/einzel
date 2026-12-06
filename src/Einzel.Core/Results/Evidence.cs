@@ -45,7 +45,49 @@ public abstract record Evidence
         string Measure,
         double ObservedOrder,
         double NominalOrder,
-        double ResidualSi) : Evidence;
+        double ResidualSi) : Evidence
+    {
+        /// <summary>
+        /// The discretization component of the interval, in SI units of the reported
+        /// quantity, or null where the interval carries none: an analytic model, which has
+        /// no mesh, or a result whose warnings say the mesh is not in the interval.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// A two-level estimate: how far the reported quantity moved between the declared
+        /// mesh and a companion solve at twice the cell size. At a nominal second order
+        /// that is three times the Richardson estimate of the fine mesh's error, which is
+        /// Roache's grid convergence index for a two-grid study, safety factor included.
+        /// It is an estimate and not a bound - where a mesh sits against the geometry can
+        /// move a result as much as its size does, and two levels cannot see that.
+        /// </para>
+        /// <para>
+        /// Separate from <see cref="ResidualSi"/> because a tolerance ladder flown through
+        /// one solved field measures the integrator and nothing else: the interval used to
+        /// carry that alone and read as the whole uncertainty.
+        /// </para>
+        /// </remarks>
+        public double? MeshResidualSi { get; init; }
+
+        /// <summary>
+        /// How <see cref="MeshResidualSi"/> was measured, in words, or null where the
+        /// interval carries no mesh component.
+        /// </summary>
+        /// <remarks>
+        /// Carried beside the number so that a consumer reading the evidence alone - a
+        /// result document, a report page - is told it is an estimate and not a bound,
+        /// rather than only a reader of the terminal.
+        /// </remarks>
+        public string? MeshMeasure { get; init; }
+
+        /// <summary>
+        /// Which component of the interval is the larger: "mesh" or "integrator", or null
+        /// where there is no mesh component to compare.
+        /// </summary>
+        public string? Dominant => MeshResidualSi is { } mesh
+            ? mesh > ResidualSi ? "mesh" : "integrator"
+            : null;
+    }
 
     /// <summary>
     /// A result found by search: an optimiser's answer, supported by how many

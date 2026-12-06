@@ -47,6 +47,17 @@ public sealed class ExportMemoryTests(ITestOutputHelper output) : IDisposable
     /// reproduced locally: run after the whole assembly, the old form read 8.24 against 7.19 and
     /// 7.18 MiB.
     /// </para>
+    /// <para>
+    /// <b>And each reading alone is still above that baseline, so only their difference is
+    /// asserted.</b> On Linux CI (run 47683123221, PR #78) the readings came out at 3.11 MiB at the
+    /// large element's file and <i>-5.00</i> MiB at the small one's - a negative live set where a
+    /// 0.13 MiB solve was alive, so about 5 MiB present at the baseline had been released during
+    /// the export, and the large reading fell below the 4 MiB the test then demanded of it alone.
+    /// The difference was 8.11 MiB, the large solve. Reproduced on Windows at 6.6 and -1.5 MiB,
+    /// but only after the whole of <c>MeshInTheIntervalTests</c> ran earlier in the process; over
+    /// seven orderings of earlier tests each reading moved by up to 3 MiB and the difference was
+    /// 8.11 MiB every time. What is released is not established.
+    /// </para>
     /// </remarks>
     [Fact]
     public void ASecondElementIsSolvedWithoutTheFirstStillHeld()
@@ -70,12 +81,17 @@ public sealed class ExportMemoryTests(ITestOutputHelper output) : IDisposable
         output.WriteLine(FormattableString.Invariant(
             $"held {large / 1048576.0:F2} MiB at the large element's file and {small / 1048576.0:F2} MiB at the small one's"));
 
-        // Enough at the first file to tell one solve from two, and at the second a fraction of it:
-        // queued, the large solve was alive at both files and the two readings were the same.
-        Assert.True(large > 4 * 1048576, $"{large} bytes held at the large element's file - too little to tell one solve from two");
+        // Between the two files the large solve was let go: the second reading is at least four
+        // MiB - half the large solve - below the first. Queued, the large solve was alive at both
+        // files and the second reading was the first plus the small solve, so this difference
+        // was at most zero. A difference of two readings of one run, because whatever the
+        // baseline holds that the run then releases cancels in it and not in either reading.
+        var released = large - small;
+
         Assert.True(
-            small < 0.25 * large,
-            FormattableString.Invariant($"{small} bytes held at the small element's file against {large} at the large one's: the large solve is still held"));
+            released > 4 * 1048576,
+            FormattableString.Invariant(
+                $"{released} bytes let go between the large element's file ({large}) and the small one's ({small}): the large solve is still held"));
     }
 
     // What the export holds above its own start, at the moment each element's file is staged.
