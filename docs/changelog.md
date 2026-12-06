@@ -5019,3 +5019,16 @@ Two findings from Stage 1 that bear on the spec:
   and the installer itself, which the workflow builds and nobody outside it has installed -
   26.1.0 is still a draft release. Following the tutorial re-confirmed five entries in SPEC's
   "R0, continued" list and fixed none of them, by rule.
+
+  **A third review found three more, and two were checks holding less than they said.** The
+  divergence check matched only "there is no ... divergence setting", so the deleted SIMION
+  bullet, "**No angular divergence setting.**", could be restored and pass; a bullet or heading
+  that opens with the negative now fails, while prose saying the cloud once "had no divergence
+  setting" still passes. The `decimated to` line was held by its label because its point counts
+  follow the step controller, which also freed the tolerance before them - and that is set by
+  the render specification and the page, so `0.14 mm` could become `1.4 mm` unnoticed; the
+  tolerance is compared now and only the counts are free. And `einzel doctor` exits 1 on a
+  machine with no Python, which the install section allows and the test refused: exit 1 is the
+  page's success there when the interpreter is the one and only failing check. All three
+  restored on purpose fail; the doctor rule is tested on its own, since a machine with Python
+  cannot exercise it.

@@ -77,7 +77,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
         new(new(@"^energy drift\b"), "parts in a billion, different on each math library"),
         new(new(@"^energyDrift\b"), "the same quantity, in a test's report"),
         new(new(@"^steps\b"), "the step count follows the step controller's last bits"),
-        new(new(@"^decimated to\b"), "the sample count follows the step count"),
+        new(new(@"^decimated to\b"), "the point counts follow the step count; the tolerance is the drawing's and is compared", Decimation),
         new(new(@"^\[Qualified\] CONVERGENCE_ORDER_BELOW_NOMINAL"), "an order fitted to noise, and on how many points"),
     ];
 
@@ -113,6 +113,25 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
         return lines.Any(l => l.StartsWith($"ok runtime {major}.", StringComparison.Ordinal))
             ? null
             : $"and the command printed no 'ok runtime {major}.' line";
+    }
+
+    /// <summary>
+    /// "decimated to D mm; trajectory N points to M": the counts follow the step controller,
+    /// but D comes from the render specification and the page's dimensions, so it is compared.
+    /// </summary>
+    private static string? Decimation(string quoted, Command command, IReadOnlyList<string> lines)
+    {
+        var written = DecimationLine().Match(Normalize(quoted));
+        var printed = lines.Select(l => DecimationLine().Match(l)).FirstOrDefault(m => m.Success);
+
+        if (!written.Success || printed is null)
+        {
+            return "and one of the two is not of the form 'decimated to D mm; trajectory N points to M'";
+        }
+
+        return written.Groups[1].Value == printed.Groups[1].Value
+            ? null
+            : $"and the command decimated to {printed.Groups[1].Value} mm";
     }
 
     /// <summary>"in flight N at once, M MiB each": M is the model's, N is the machine's.</summary>
@@ -279,7 +298,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
                             printed.Add((command, lines));
                             output.WriteLine($"$ einzel {string.Join(' ', command.Arguments)}   -> exit {exit}, {lines.Count} lines, {command.Quoted.Count} quoted");
 
-                            if (exit != expectedExit)
+                            if (exit != expectedExit && !OnlyThePythonInterpreterIsMissing(command, exit, lines))
                             {
                                 wrong.Add($"`einzel {string.Join(' ', command.Arguments)}` exited {exit}, and the page shows it "
                                     + (expectedExit == 0 ? "succeeding" : "reporting a stale result")
@@ -635,6 +654,43 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
     private static string Normalize(string line) =>
         Spaces().Replace(line.Replace('\\', '/'), " ").Trim();
 
+    /// <summary>
+    /// <c>einzel doctor</c> exits 1 when any check fails, and a machine without Python fails
+    /// the interpreter check. The page leaves those lines out and says the interpreter does not
+    /// matter here, so that one failure, and only that one, is the page's success.
+    /// </summary>
+    private static bool OnlyThePythonInterpreterIsMissing(Command command, int exit, IReadOnlyList<string> lines)
+    {
+        if (exit != 1 || command.Arguments is not ["doctor", ..])
+        {
+            return false;
+        }
+
+        var warnings = lines.Where(l => l.StartsWith("WARN", StringComparison.Ordinal)).ToList();
+
+        return warnings.Count == 1 && warnings[0].StartsWith("WARN python interpreter ", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The doctor allowance admits a missing interpreter and nothing else: another failing
+    /// check, a second warning beside it, or another verb are all still failures.
+    /// </summary>
+    [Fact]
+    public void DoctorMayFailOnlyForAMissingInterpreter()
+    {
+        var doctor = new Command(["doctor"], []);
+        string[] ok = ["ok engine 26.1.0+abc1234", "ok runtime 10.0.15"];
+        var python = "WARN python interpreter not found: extensions cannot run. Install python3, or put it on the path";
+        var schema = "WARN schema descriptions unavailable: no XML documentation beside the engine";
+
+        Assert.True(OnlyThePythonInterpreterIsMissing(doctor, 1, [.. ok, python]));
+        Assert.False(OnlyThePythonInterpreterIsMissing(doctor, 1, [.. ok, schema]));
+        Assert.False(OnlyThePythonInterpreterIsMissing(doctor, 1, [.. ok, python, schema]));
+        Assert.False(OnlyThePythonInterpreterIsMissing(doctor, 1, [.. ok]));
+        Assert.False(OnlyThePythonInterpreterIsMissing(doctor, 6, [.. ok, python]));
+        Assert.False(OnlyThePythonInterpreterIsMissing(new Command(["validate", "m.json"], []), 1, [.. ok, python]));
+    }
+
     private static (int Exit, List<string> Lines) Cli(string[] arguments)
     {
         var stdout = new StringWriter();
@@ -845,6 +901,9 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
 
     [GeneratedRegex(@"^in flight (\d+) at once, (\d+(?:\.\d+)?) MiB each$")]
     private static partial Regex InFlightLine();
+
+    [GeneratedRegex(@"^decimated to (\S+) mm; trajectory \d+ points to \d+$")]
+    private static partial Regex DecimationLine();
 
     [GeneratedRegex(@"^total \d+(?:\.\d+)? m?s, peak (\d+(?:\.\d+)?) MiB$")]
     private static partial Regex TotalLine();

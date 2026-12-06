@@ -600,6 +600,12 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
         foreach (var text in new[] { section, simion })
         {
             Assert.DoesNotMatch(@"[Tt]here is (deliberately )?no (angular[- ])?divergence setting", text);
+
+            // The form the SIMION page had: a bullet or heading that opens with the negative.
+            // Prose saying the cloud once "had no divergence setting" is history and passes.
+            Assert.DoesNotMatch(
+                new Regex(@"^[ \t]*(?:[-*+][ \t]+|#+[ \t]+)?(?:\*\*|__|\*|_)?No (?:angular[- ])?divergence\b", RegexOptions.Multiline | RegexOptions.IgnoreCase),
+                text);
         }
     }
 
