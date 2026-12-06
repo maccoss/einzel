@@ -327,6 +327,14 @@ become a feature release without being renamed twice.
 
 ## Bug Fixes
 
+- **A mistyped flag is refused with the flag that was meant.** `einzel run m.json --vtuu` says
+  `unknown flag --vtuu for run -- did you mean --vtu?` and lists what `run` reads; an unknown
+  command does the same (`did you mean 'run'?`). `einzel render --zzz`, with no kind named, is
+  now refused by name too, a bare `--` is a validation failure where it was an internal
+  error, and a flag written with one dash (`run -vtu m.json`) is refused at that word where the
+  model after it used to be blamed. `einzel render` alone and `einzel render --help` show all
+  four kinds, and the top-level help lists `render still`.
+
 - **Two unnamed electrodes in a driven or sequenced solve were solved at the same potential.**
   Every unnamed electrode was called `electrode`, and a driven or sequenced geometry is solved
   through channels keyed by name, so the later of two set both: a deflector of two unnamed
@@ -438,6 +446,17 @@ become a feature release without being renamed twice.
   and quiver amplitudes are positive for either charge sign.
 
 ## Breaking Changes
+
+- **`einzel <verb> --help` prints that verb's help and does not run the verb.** It lists every
+  flag the verb reads and whether each takes a value, on stdout, exit 0 (as JSON under
+  `--json`). Before, most verbs ignored `--help`: `einzel test --help` ran the tests, `einzel
+  init --help` created a project in the current folder, and a line with `--help` on it was not
+  checked at all, so `einzel run m.json --vtuu --help` ran the model. A script that relied on
+  `--help` being ignored now gets the help instead.
+- **A flag given twice is an error**, except `outline --set`, which is meant to repeat. The last
+  occurrence used to win without a word: `--project a --project b` ran in `b`.
+- **A switch given a value other than `true` is an error.** `--json=false` used to write JSON
+  and `--dry-run=false` used to be a dry run. `--json=true` still means `--json`.
 
 - **A diffusive detector must coincide with a supported grid face, and one that does not is
   refused.** Its position was previously ignored - the collecting face was chosen from its

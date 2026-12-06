@@ -4943,3 +4943,61 @@ Two findings from Stage 1 that bear on the spec:
   flight stepped across them. `PotentialBefore` has a default (the potential at the instant), since
   only a region's fringe reads it. Rectangular drives' edges as switches are left for their own
   change, in SPEC.md's list: they move every digital-drive result.
+
+- **`--help` switched every command-line check off, and most verbs never looked at it.** The
+  review's item was that the CLI accepted any unknown flag: `einzel run m.json --vtuu` ran with
+  defaults and exited 0, the mistake the model format refuses an unknown key for (Amendment 14).
+  Re-checked against a build of the unfixed commit, the flag registry of PR #75
+  (`VerbFlags.ByVerb`) had closed that line - exit 1, the flag as the error's path, JSON under
+  `--json` - and left six others, the first of them the same defect by another door:
+
+  | command line, unfixed | what happened |
+  | --- | --- |
+  | `run m.json --vtuu --help` | ran the model, wrote results, exit 0 |
+  | `test --help`, `init --help` | ran the tests; made a project where it stood |
+  | `run m.json --project a --project b` | ran in `b`, exit 0 |
+  | `validate m.json --json=false` | wrote JSON, exit 0 |
+  | `render --zzz` | the section's usage, the flag never mentioned |
+  | `validate m.json --` | `INTERNAL_ERROR`, exit 6 |
+  | `run -vtu m.json` | "run was given 'm.json', which it does not take" |
+
+  A line asking for help was "left to the verb, as it always was", so nothing on it was checked,
+  and only the verbs that need an argument answered it with a usage. The test that pinned that
+  behavior walked five verbs, **every one of which needs an argument**, so it never met a verb
+  that runs with none - the same shape as a conservation test that only ever saw a uniform field.
+
+  **Now:** `einzel <verb> --help` prints that verb's help and runs nothing; the help is generated
+  from the registry (`VerbHelp`), so a flag cannot be accepted without being listed, and the
+  flags written by hand on the top-level help's verb lines are held to the same registry, so one
+  cannot be listed without being accepted. An unknown flag's refusal names the nearest flag that
+  verb reads (`did you mean --vtu?`; the same spelling in another case, one or two slips, or a
+  prefix) and guesses nothing where none is close. A flag given twice is refused unless the
+  registry says it repeats (`outline --set`, held to the flags the source reads through every
+  occurrence), a switch given a value other than `true` is refused, `render` with no kind is
+  held to every flag any kind reads, a bare `--` is a validation failure, and a word with one
+  dash that is or is near a flag is refused at that word. `render` alone and `render --help`
+  show all four kinds, and the top-level help lists `render still`, which it had omitted.
+
+  `UnknownFlagTests` walks all 38 verbs and sub-verbs - enumerated from the registry and held to
+  the dispatcher's own switch, 31 arms, with count guards - through **168 misspelled flags, 139
+  doubled ones**, every switch given a value and every flag with one dash, and holds the **18
+  command lines the shell journals** to the registry (three flags among them, all read; the MCP
+  server journals and starts none). Expectations are the registry's own statement or arithmetic
+  on a spelling: a flag with its last letter doubled is one slip from itself. **Thirteen
+  mutations, all caught**: the unknown-flag refusal (6 tests fail), the suggestion (2), help
+  before the verb (8), each of the twice, switch-value, no-name, no-kind and one-dash checks
+  (1 or 2 each), a flag added to or dropped from the generated help, a misspelled flag on a
+  top-level help line, the `render still` line removed, and a misspelled flag in the shell's
+  journal.
+
+  **Three things got wrong on the way.** The page describing the fix quoted `einzel run m.json
+  --vtuu --help`, and `WrittenCommandLinesTests` - which holds every written command line to
+  the registry - failed on it, forty-eight minutes into the one full run of the CLI tests; it
+  is now the one named exemption there. `CommandLineMatrixTests` built its value cases on
+  command lines that already carried the flag under test, so once a doubled flag was refused
+  every such case was about the doubling. And **the mutation check for help reproduced the
+  defect it was checking**: with the help answer removed, `init --help` scaffolded a project in
+  the test output folder, which had to be removed by hand - a later `einzel test` run from
+  there would have found it. Left: `einzel --version --zzz` and `einzel --help --zzz` still
+  answer and ignore the extra word, and the per-verb help says which flags a verb reads and
+  whether each takes a value, not what each means. `docs/cli.md`.

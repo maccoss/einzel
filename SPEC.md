@@ -2870,8 +2870,29 @@ published numbers.
   so within about two cells of a conductor the field is first order whatever the solve
   achieved. No test measures field error against distance from a cut surface, and slots and
   apertures are where ions pass that close.
-- **The CLI accepts any unknown `--flag`** (confirmed): `--vtuu` runs with defaults and exits
-  0. The model format refuses an unknown key for exactly this reason (Amendment 14).
+- ~~**The CLI accepts any unknown `--flag`** (confirmed): `--vtuu` runs with defaults and exits
+  0. The model format refuses an unknown key for exactly this reason (Amendment 14).~~ **Done,
+  in two steps.** The per-verb flag registry (`VerbFlags.ByVerb`, PR #75) already refused a flag
+  a verb does not read, a value flag given none, and a stray argument, as exit 1 with the flag
+  as the error's path and JSON under `--json`. Re-checked on 2026-12-05 against a build of the
+  unfixed commit, six holes were left, all now closed: **`--help` anywhere on the line switched
+  every check off and most verbs never looked at it**, so `run m.json --vtuu --help` ran the
+  model and exited 0, `test --help` ran the tests and `init --help` made a project; a flag given
+  twice kept the last without a word (`--project a --project b` ran in b); a switch given a
+  value was on whatever the value (`--json=false` wrote JSON); `render --zzz` had no table to be
+  checked against; a bare `--` was an internal error, exit 6; and a flag written with one dash
+  (`run -vtu m.json`) blamed the model after it. The refusal now names the nearest flag the
+  verb reads (`did you mean --vtu?`), and `einzel <verb> --help` is generated from the registry
+  and runs nothing, so a flag cannot be accepted without being listed. Evidence:
+  `UnknownFlagTests` walks every verb and sub-verb the dispatcher names (38 keys, with count
+  guards; 168 misspelled flags, 139 doubled ones) with each of its flags misspelled, doubled,
+  written with one dash, and - for switches - given a value, holds every verb's help and the
+  top-level help's verb lines to the registry, and holds the 18 command lines the shell
+  journals to it too; mutation-checked thirteen ways, every one caught (`docs/changelog.md`).
+  The MCP server journals and starts no command line. **Left:** `einzel --version --zzz` and
+  `einzel --help --zzz` still answer and ignore the extra word; and the per-verb help says
+  which flags a verb reads and whether each takes a value, not what each means. The shell's
+  `einzel undo` (below) is the one journalled line that names no verb, and is unchanged.
 - ~~**The viewport and stills sample a driven field at t = 0 with no warning**~~ - **done,
   2026-11-14**: both now carry `render.field-at-instant` naming the instant their contours are
   drawn at (`ProbeTests.AStillAndTheViewportOfADrivenFieldSayWhichInstantTheContoursAre`).

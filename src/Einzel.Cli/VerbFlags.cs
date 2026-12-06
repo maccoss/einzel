@@ -47,6 +47,118 @@ public sealed record VerbFlags(
     /// </remarks>
     public int Required { get; init; }
 
+    /// <summary>
+    /// Flags that may be given more than once, each occurrence meaning "and also":
+    /// <c>outline --set a=1 --set b=2</c>. Any other flag given twice is refused, because one of
+    /// the two was going to be dropped without a word - <c>--project a --project b</c> ran in b.
+    /// </summary>
+    /// <remarks>
+    /// <c>VerbFlagsTests</c> holds this to the flags the source reads through
+    /// <see cref="CommandLine.Values"/>, the only reader that sees every occurrence.
+    /// </remarks>
+    public IReadOnlySet<string> Repeatable { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>Every flag the verb reads, the global ones included and refused spellings left out, in order.</summary>
+    public IReadOnlyList<string> Read =>
+        [.. Switches.Concat(Values).Concat(Optional).Concat(Global).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+    /// <summary>Whether a flag never takes a value for this verb.</summary>
+    /// <param name="flag">The flag, without its dashes.</param>
+    /// <returns>True for the verb's switches and the global ones.</returns>
+    public bool IsSwitch(string flag) => Switches.Contains(flag) || Global.Contains(flag);
+
+    /// <summary>
+    /// The flag this verb reads that a mistyped one most likely meant, or null where none is close.
+    /// </summary>
+    /// <param name="flag">The flag as typed, without its dashes.</param>
+    /// <returns>The nearest flag the verb reads, without dashes, or null.</returns>
+    /// <remarks>
+    /// The same spelling in another case, then one that the typed flag begins or is begun by
+    /// (<c>--output</c> for <c>--out</c>), then the fewest single-character slips - a letter
+    /// added, dropped, changed, or two swapped. At most two slips, and at most one for a flag of
+    /// three letters or fewer than six: <c>--vtuu</c> is <c>--vtu</c>, and <c>--to</c> is not
+    /// <c>--at</c>. Ties go to the first in order, so the answer does not depend on a set's order.
+    /// </remarks>
+    public string? Nearest(string flag) => NearestOf(flag, Read);
+
+    /// <summary>The word in a list that a mistyped one most likely meant, or null where none is close.</summary>
+    /// <param name="typed">The word as typed.</param>
+    /// <param name="known">The words it may have meant.</param>
+    /// <returns>The nearest, or null.</returns>
+    public static string? NearestOf(string typed, IEnumerable<string> known)
+    {
+        ArgumentNullException.ThrowIfNull(typed);
+        ArgumentNullException.ThrowIfNull(known);
+
+        var candidates = known.Order(StringComparer.Ordinal).ToList();
+
+        if (typed.Length == 0)
+        {
+            return null;
+        }
+
+        if (candidates.FirstOrDefault(c => string.Equals(c, typed, StringComparison.OrdinalIgnoreCase)) is { } cased)
+        {
+            return cased;
+        }
+
+        string? best = null;
+        var least = int.MaxValue;
+
+        foreach (var candidate in candidates)
+        {
+            var slips = Slips(typed.ToUpperInvariant(), candidate.ToUpperInvariant());
+            var allowed = Math.Max(typed.Length, candidate.Length) >= 6 ? 2 : 1;
+
+            // Among equally near flags, the one the typed flag begins with or is the beginning
+            // of: --height-mm-per-vv is one slip from --height-mm-per-v and from
+            // --height-mm-per-ev, and it is the first with a letter held down.
+            if (slips <= allowed && (slips < least || (slips == least && !Begins(typed, best!) && Begins(typed, candidate))))
+            {
+                best = candidate;
+                least = slips;
+            }
+        }
+
+        return best ?? candidates.FirstOrDefault(c => c.Length >= 3 && typed.Length >= 3 && Begins(typed, c));
+    }
+
+    private static bool Begins(string typed, string candidate) =>
+        typed.StartsWith(candidate, StringComparison.OrdinalIgnoreCase) || candidate.StartsWith(typed, StringComparison.OrdinalIgnoreCase);
+
+    // The optimal-string-alignment distance: insertions, deletions, substitutions, and a swap of
+    // two neighbors, each counted once.
+    private static int Slips(string a, string b)
+    {
+        var d = new int[a.Length + 1, b.Length + 1];
+
+        for (var i = 0; i <= a.Length; i++)
+        {
+            d[i, 0] = i;
+        }
+
+        for (var j = 0; j <= b.Length; j++)
+        {
+            d[0, j] = j;
+        }
+
+        for (var i = 1; i <= a.Length; i++)
+        {
+            for (var j = 1; j <= b.Length; j++)
+            {
+                var cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + cost);
+
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1])
+                {
+                    d[i, j] = Math.Min(d[i, j], d[i - 2, j - 2] + 1);
+                }
+            }
+        }
+
+        return d[a.Length, b.Length];
+    }
+
     /// <summary>Whether the verb knows this flag at all.</summary>
     /// <param name="flag">The flag, without its dashes.</param>
     /// <returns>True for a switch, a flag that takes a value or may, a refused spelling, or a global flag.</returns>
@@ -55,8 +167,9 @@ public sealed record VerbFlags(
 
     /// <summary>
     /// Flags every verb accepts: <c>--json</c> (CLI-1 - a verb with nothing to put in JSON still
-    /// accepts it, so an agent need not special-case one). <c>--help</c> is not checked at all: a
-    /// command line asking for it is left to the verb, as it always was.
+    /// accepts it, so an agent need not special-case one). <c>--help</c> is not listed because it
+    /// never reaches a verb: a command line asking for it is answered with the verb's help
+    /// (<see cref="VerbHelp"/>), generated from this registry, and the verb does not run.
     /// </summary>
     public static readonly IReadOnlySet<string> Global = new HashSet<string>(StringComparer.Ordinal) { "json" };
 
@@ -112,7 +225,7 @@ public sealed record VerbFlags(
         ["init"] = Of(["dry-run"], ["vcs"], 1),
         ["new"] = Of(["dry-run"], ["from-example", "from-template"], 1, required: 1),
         ["validate"] = Of([], [], 1, required: 1),
-        ["outline"] = Of(["dry-run"], ["set"], 1, required: 1),
+        ["outline"] = Of(["dry-run"], ["set"], 1, required: 1) with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "set" } },
         ["project"] = Of([], ["project"], 1),
         ["estimate"] = Of(["no-calibrate"], ["threshold", "snapshots", "project"], 1, required: 1),
         ["solve"] = Of([], [], 1, required: 1),
@@ -318,6 +431,36 @@ public sealed record VerbFlags(
         return (
             members.SelectMany(f => f.Switches).Where(s => !taking.Contains(s)).ToHashSet(StringComparer.Ordinal),
             members.SelectMany(f => f.Optional).ToHashSet(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Every flag any sub-verb of a verb reads, as one set: what a command line naming the verb
+    /// and no sub-verb is checked against, so <c>render --zzz</c> is refused by name where no
+    /// kind of render reads it.
+    /// </summary>
+    /// <param name="verb">The verb.</param>
+    /// <returns>The union, taking any number of arguments; null for a verb with no sub-verbs.</returns>
+    public static VerbFlags? Union(string verb)
+    {
+        ArgumentNullException.ThrowIfNull(verb);
+
+        if (Family(verb) is null)
+        {
+            return null;
+        }
+
+        var prefix = verb + " ";
+        var members = ByVerb.Where(e => e.Key == verb || e.Key.StartsWith(prefix, StringComparison.Ordinal)).Select(e => e.Value).ToList();
+
+        return new VerbFlags(
+            members.SelectMany(f => f.Switches).ToHashSet(StringComparer.Ordinal),
+            members.SelectMany(f => f.Values).ToHashSet(StringComparer.Ordinal),
+            members.SelectMany(f => f.Refused).ToHashSet(StringComparer.Ordinal),
+            int.MaxValue,
+            members.SelectMany(f => f.Optional).ToHashSet(StringComparer.Ordinal))
+        {
+            Repeatable = members.SelectMany(f => f.Repeatable).ToHashSet(StringComparer.Ordinal),
+        };
     }
 
     private static VerbFlags Of(

@@ -271,6 +271,13 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         Assert.True(violations.Count == 0, $"{violations.Count} of {ran.Values.Sum()} command lines:\n" + string.Join("\n", violations));
     }
 
+    private static string[] Without(string[] form, string flag)
+    {
+        var at = Array.IndexOf(form, "--" + flag);
+
+        return at < 0 ? form : [.. form.Take(at), .. form.Skip(at + 2)];
+    }
+
     private static IEnumerable<Case> Cases()
     {
         foreach (var (verb, flags) in VerbFlags.ByVerb.OrderBy(v => v.Key, StringComparer.Ordinal))
@@ -302,7 +309,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
 
             foreach (var flag in flags.Values.Concat(flags.Optional).Order(StringComparer.Ordinal))
             {
-                var form = Forms.GetValueOrDefault((verb, flag), given);
+                // Without the flag itself, where the verb's command line already gives it: a
+                // flag given twice is refused, so the case would be about that and not its value.
+                var form = Without(Forms.GetValueOrDefault((verb, flag), given), flag);
                 var (good, bad) = Overrides.TryGetValue((verb, flag), out var own) ? own : Samples[flag];
                 var optional = flags.Optional.Contains(flag);
 

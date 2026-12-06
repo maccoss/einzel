@@ -150,6 +150,16 @@ public static class Program
         // would have escaped the catch-all the first time and never reached here.
         var options = parsed!;
 
+        // --help after a verb is that verb's help and nothing else: the verb does not run. It
+        // was "left to the verb", and most verbs never looked - `einzel test --help` ran the
+        // tests, `einzel init --help` made a project where it stood, and since a command line
+        // asking for help was not checked either, `run m.json --vtuu --help` ran the model.
+        if (options.Has("help") && VerbHelp.For(args, Usage) is { } help)
+        {
+            Console.Out.Write(options.Has("json") ? CommandJson.Write(help) : help.Text());
+            return (int)ExitCode.Success;
+        }
+
         if (Malformed(args, options))
         {
             return (int)ExitCode.ValidationFailure;
@@ -198,9 +208,10 @@ public static class Program
     /// <remarks>
     /// Asked of the verb's own flags (<see cref="VerbFlags.ByVerb"/>), so a flag is called
     /// "unknown" only where that verb does not read it and "takes a value" only where it is one
-    /// that verb reads as a value. A verb this does not know - an unknown command, <c>render</c>
-    /// with no sub-verb - and any command line asking for <c>--help</c> are left to the verb, as
-    /// they always were.
+    /// that verb reads as a value. An unknown command is left to the "unknown command" answer;
+    /// <c>render</c> with no kind is held to every flag any kind reads; and a command line asking
+    /// for <c>--help</c> never gets here - <see cref="Dispatch"/> answers it with the verb's help
+    /// (<see cref="VerbHelp"/>) before anything is checked or run.
     /// </remarks>
     private static bool Malformed(string[] args, CommandLine options) =>
         CommandLineProblem(args, options) is { } refusal && !Refuse(options, refusal);
@@ -248,9 +259,28 @@ public static class Program
             };
         }
 
+        // A bare `--`, or `--=x`: a flag with no name. Not the end-of-options mark other tools
+        // read it as - nothing here reads it so - and it reached FlagPath.Of("") as an internal
+        // error, exit 6, on every verb.
+        if (options.Flags.Contains(string.Empty))
+        {
+            return new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/args",
+                Constraint = "'--' with no name after it is not a flag, and einzel does not read it as the end of the flags",
+                Suggestion = "leave it out; an argument that begins with a dash is written with its folder, as ./-name.json",
+            };
+        }
+
         if (VerbFlags.For(args) is not var (key, flags))
         {
-            return null;
+            // A verb with sub-verbs given none - `render --zzz` - has no table of its own, and
+            // its flags went unchecked on the way to a usage that did not mention them. Held to
+            // every flag any of its sub-verbs reads: one that none reads is refused by name.
+            return args.Length > 0 && VerbFlags.Union(args[0]) is { } union
+                ? options.Flags.Where(f => !union.Knows(f)).Select(f => UnknownFlag(args[0], union, f)).FirstOrDefault()
+                : null;
         }
 
         EinzelError? refusal = null;
@@ -259,18 +289,42 @@ public static class Program
         {
             if (!flags.Knows(flag))
             {
-                var reads = $"the flags {key} reads are {Listed(flags.Switches.Concat(flags.Values).Concat(flags.Optional).Concat(VerbFlags.Global))}";
+                refusal = UnknownFlag(key, flags, flag);
+                break;
+            }
+
+            // A flag given twice, where the verb reads it once: one of the two was dropped
+            // without a word - the last won, so `--project a --project b` ran in b and
+            // `--width-mm 80 ... --width-mm 160` drew 160. Refused, as the model format refuses a
+            // key written twice; only a flag that means "and also" (--set) may repeat.
+            var times = options.Values(flag).Count;
+
+            if (times > 1 && !flags.Repeatable.Contains(flag) && !flags.Refused.Contains(flag))
+            {
+                var given = options.Values(flag).Where(v => v is not null).Distinct(StringComparer.Ordinal).ToList();
 
                 refusal = new EinzelError
                 {
                     Code = ErrorCodes.SchemaInvalid,
                     Path = FlagPath.Of(flag),
-                    Constraint = flag == "dry-run"
-                        ? $"unknown flag --dry-run for {key}: {key} has no --dry-run, and a dry run of it is not built"
-                        : $"unknown flag --{flag} for {key}",
-                    Suggestion = flag == "dry-run"
-                        ? $"to see what {key} would do without writing anything, 'einzel preview <model.json>' evaluates the model and 'einzel estimate <model.json>' states what it would cost; {reads}"
-                        : reads,
+                    Constraint = $"--{flag} was given {times} times, and {key} reads it once"
+                        + (given.Count > 1 ? $" (it was given {string.Join(" and ", given.Select(v => $"'{v}'"))})" : string.Empty),
+                    Suggestion = $"give --{flag} once",
+                };
+                break;
+            }
+
+            // A switch given a value. `--json=true` is --json, as it has been; any other value
+            // was read as the switch being on - `--json=false` wrote JSON, `--vtu=no` wrote the
+            // file, `--dry-run=false` was a dry run.
+            if (flags.IsSwitch(flag) && options.Value(flag) is { } on && on != "true")
+            {
+                refusal = new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = FlagPath.Of(flag),
+                    Constraint = $"--{flag} is a switch and takes no value, and was given '{on}'",
+                    Suggestion = $"write --{flag} alone to turn it on, and leave it out to leave it off",
                 };
                 break;
             }
@@ -329,6 +383,22 @@ public static class Program
                 };
                 break;
             }
+        }
+
+        // A flag written with one dash: `run -vtu m.json`. Only two dashes make a flag, so -vtu
+        // was read as an argument and the refusal blamed the word after it ("run was given
+        // 'm.json', which it does not take"). Refused at the word itself, where it is - or is a
+        // slip or two from - a flag the verb reads. A file whose name begins with a dash and is
+        // near no flag is left as it was.
+        if (refusal is null && options.Positional.Select((p, i) => (p, i)).FirstOrDefault(a => OneDashFlag(a.p, flags) is not null) is { p: not null } dashed)
+        {
+            refusal = new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/args/" + dashed.i.ToString(CultureInfo.InvariantCulture),
+                Constraint = $"'{dashed.p}' is written with one dash, and a flag takes two",
+                Suggestion = $"did you mean --{OneDashFlag(dashed.p, flags)}? the flags {key} reads are {Listed(flags.Read)}",
+            };
         }
 
         // An argument of nothing, or only spaces, is no model, file or name: `run ""` reached
@@ -569,6 +639,43 @@ public static class Program
         }
     }
 
+    /// <summary>The refusal of a flag a verb does not read, naming the nearest one it does.</summary>
+    private static EinzelError UnknownFlag(string key, VerbFlags flags, string flag)
+    {
+        var reads = $"the flags {key} reads are {Listed(flags.Read)}; 'einzel {key} --help' says what each takes";
+        var nearest = flags.Nearest(flag);
+
+        return new EinzelError
+        {
+            Code = ErrorCodes.SchemaInvalid,
+            Path = FlagPath.Of(flag),
+            Constraint = flag == "dry-run"
+                ? $"unknown flag --dry-run for {key}: {key} has no --dry-run, and a dry run of it is not built"
+                : $"unknown flag --{flag} for {key}",
+            Suggestion = flag == "dry-run"
+                ? $"to see what {key} would do without writing anything, 'einzel preview <model.json>' evaluates the model and 'einzel estimate <model.json>' states what it would cost; {reads}"
+                : nearest is null ? reads : $"did you mean --{nearest}? {reads}",
+        };
+    }
+
+    /// <summary>
+    /// The flag a word written with one dash stands for - <c>-vtu</c>, <c>-dryrun</c>,
+    /// <c>-out=x.svg</c> - or null where it is not one: no dash, a number, a name with a dot or a
+    /// slash in it, or a word near no flag the verb reads.
+    /// </summary>
+    private static string? OneDashFlag(string word, VerbFlags flags)
+    {
+        if (word.Length < 2 || word[0] != '-' || !char.IsAsciiLetter(word[1]))
+        {
+            return null;
+        }
+
+        var cut = word.IndexOf('=', StringComparison.Ordinal);
+        var name = cut < 0 ? word[1..] : word[1..cut];
+
+        return name.All(c => char.IsAsciiLetter(c) || c == '-') ? flags.Nearest(name) : null;
+    }
+
     // Flag names as a refusal lists them: sorted, each with its dashes.
     private static string Listed(IEnumerable<string> names) =>
         string.Join(", ", names.Order(StringComparer.Ordinal).Select(n => "--" + n));
@@ -655,8 +762,14 @@ public static class Program
     private static bool NamesAFile(CommandLine options) =>
         options.Positional.Count > 0 && !string.IsNullOrWhiteSpace(options.Positional[0]);
 
-    private static int Unknown(string verb, CommandLine options) =>
-        UsageRefusal(options, $"unknown command '{verb}'\n" + Usage, $"'{verb}' is not a command einzel has", "/args/0");
+    private static int Unknown(string verb, CommandLine options)
+    {
+        var nearest = VerbFlags.NearestOf(verb.TrimStart('-'), VerbFlags.ByVerb.Keys.Select(k => k.Split(' ')[0]).Distinct(StringComparer.Ordinal));
+        var meant = nearest is null ? string.Empty : $" (did you mean '{nearest}'?)";
+
+        return UsageRefusal(
+            options, $"unknown command '{verb}'{meant}\n" + Usage, $"'{verb}' is not a command einzel has{meant}", "/args/0");
+    }
 
     /// <summary>The exit code for a refusal, by the class of its error (CLI-3).</summary>
     private static ExitCode ExitFor(EinzelError error) => error.Code switch
@@ -2550,6 +2663,13 @@ public static class Program
 
         var positional = kind is null ? options.Positional : options.Positional.Skip(1).ToList();
 
+        // `render` alone names no kind: every kind's usage, where it printed the section's alone
+        // and a reader could not learn from it that stills, surfaces and animations exist.
+        if (kind is null && positional.Count == 0)
+        {
+            return UsageRefusal(options, VerbHelp.For(["render"], Usage)!.Text(), "render needs a kind and a model");
+        }
+
         if (kind is not (null or "section") || positional.Count == 0)
         {
             Console.Error.WriteLine(
@@ -3955,7 +4075,7 @@ public static class Program
         return directory?.FullName ?? Directory.GetCurrentDirectory();
     }
 
-    private const string Usage =
+    internal const string Usage =
         """
         einzel - open-source, agent-native ion optics
 
@@ -3993,6 +4113,7 @@ public static class Program
           compare <model.json>          run both transport modes and report the disagreement
           render section <model.json>   draw a plane through the instrument as SVG or PDF
           render animation <spec.json>  frames on a declared playback mapping (RND-7)
+          render still <model.json>     the 3D viewport's picture of the instrument, as a PNG
           render surface <model.json>   the potential on a plane drawn as height, as a PNG
           ext list | test | register    the extension authoring loop
           agents-md [dir]               regenerate the platform layer of AGENTS.md
