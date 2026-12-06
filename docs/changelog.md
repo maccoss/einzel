@@ -5018,3 +5018,64 @@ Two findings from Stage 1 that bear on the spec:
   version is not advanced, since no value moved, so `verify` does not flag stored results
   whose intervals are the narrow ones. SPEC.md Amendment 58; `docs/cli.md`, "What the interval
   on a flight time is made of".
+
+- **The mesh in the interval, reviewed: the volume check passed because the interval was
+  useless, and four places were billed or silent.** A review of the two-level mesh estimate
+  above found nothing wrong with the lens and five things wrong around it.
+
+  **The volume test held a closed form inside an interval three hundred thousand times too
+  wide.** The parallel-plate example's 1 mm plates hold no node of a 2 mm companion, so the
+  companion solved a different instrument and its 0.035 us difference measured the plates'
+  loss rather than the mesh's error, which a real refinement to 0.5 mm puts at 1.1e-7 us. The
+  closed form, 6.9e-7 us away, fell inside because nearly everything did. Such a companion is
+  now declined (`MeshUncertainty.UnresolvedFeature`). It uses the volume solver's own
+  coarsening rule: when an electrode's smallest half-extent is smaller than the companion's
+  largest node spacing, the flight time carries `mesh.not-in-interval` naming that electrode.
+  The test now uses 4 mm plates checked against a real refinement: estimate 4.90e-5 us, actual
+  movement 1.17e-5 us, a ratio of 4.18, which is about what second order predicts. **The flight
+  had to stay 2 mm from the plates.** At 1 mm the companion's stencil reaches the plate and
+  the estimate overstates 4,600-fold. A two-level estimate is only as good as the companion's
+  view of the geometry near the beam. Of the shipped templates and examples, twelve that were
+  estimated before are now declined: the funnels' rings, the Kingdon wire, the Paul trap's
+  entrance stop, the linear traps' detector plates and end lenses, and the Astral foil. This
+  was surveyed on their grids, not by running them.
+
+  **Two of the four "covered elsewhere" claims were not true.** The shell's results view
+  measures figures through `FiguresOfMerit.Measure`, which carried no note, so its
+  transmission sat bare beside a flight time whose interval did include the mesh. The note
+  is now attached there, which also covers every other caller of `Measure`. Studies, scans,
+  optimizations and boundary searches said nothing at all. Every evaluation now carries
+  `mesh.not-in-interval`, and the ledger counts it "on N of N evaluations". The test's first
+  draft asserted 2 of 2 on a two-point scan and got 3 of 3, because a scan also evaluates the
+  nominal.
+
+  **The estimate billed the companion flight at the declared tolerance and left it out of
+  memory.** The companion flies at the ladder's finest rung, 100 times tighter, and the step
+  controller's exponent is -1/5, so it costs 100^(1/5) = 2.51 pilots, not one. It is also
+  built while the declared field is still alive, so its peak sits on top of that field's
+  retained bytes. Both are now billed. The memory term never sets the peak on any shipped
+  single-element model (lens: 2.18 MiB on top against 8.59 MiB declared), so the test checks
+  the arithmetic, and a mutation that drops the term survives it. That is stated rather than
+  hidden. The study subtraction and the volume rate, both from the previous commit, were
+  untested and now have tests.
+
+  **The second solve is announced before it starts**, as Amendment 44 asks of anything that
+  takes minutes on a volume. The release note had attributed the tutorial focus model's
+  1.07e-3 us to the shipped lens, whose doubling moves it 2.45e-5 us. That is corrected.
+
+  Mutation-checked fifteen ways, one each:
+  - dropping the mesh term
+  - the feature screen
+  - the violation, outcome and catch guards
+  - the `Measure` note
+  - the study note
+  - the study subtraction
+  - the volume rate
+  - the flight factor
+  - the z-axis clause
+  - the terminal breakdown
+  - the report wording
+  - the announcement
+
+  Each fails its own test, with one exception: the memory term survives, as said above. SPEC.md
+  Amendment 58; `docs/cli.md`.

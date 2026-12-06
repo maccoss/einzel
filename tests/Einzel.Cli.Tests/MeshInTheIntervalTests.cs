@@ -172,32 +172,101 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
     }
 
     /// <summary>
-    /// On a volume solve the closed form lies inside the reported interval, and outside the
-    /// integrator's share of it.
+    /// The parallel-plate volume example with plates thick enough for the companion to hold:
+    /// 4 mm plates, a 1 mm cell, so a 2 mm companion still has a cell inside each half-plate.
+    /// The domain is pulled in so that a real refinement to 0.5 mm is affordable in a test,
+    /// and the flight is kept 3 mm clear of each plate rather than 1 mm. At 1 mm the
+    /// companion's interpolation stencil around the launch point reaches into the plate, its
+    /// flight time is 3 percent out (0.88211 against 0.91046 us at 0.5 mm), and the estimate
+    /// overstates the real refinement 4,600 times: safe, but a measure of the companion
+    /// rather than of the declared mesh.
+    /// </summary>
+    private static string ThickPlates(double cellMm)
+    {
+        var plates = ExampleModels.Read("parallel-plate-gap-3d");
+
+        plates = Edit(plates, "\"plateThickness\": \\{\\s*\"value\": 1.0", "\"plateThickness\": { \"value\": 4.0");
+        plates = Edit(plates, "\"plateHalfWidth\": \\{\\s*\"value\": 20.0", "\"plateHalfWidth\": { \"value\": 12.0");
+        plates = Edit(plates, "\"behind\": \\{\\s*\"value\": 10.0", "\"behind\": { \"value\": 4.0");
+        plates = Edit(plates, "\"flightHalf\": \\{\\s*\"value\": 4.0", "\"flightHalf\": { \"value\": 2.0");
+
+        return Edit(
+            plates,
+            "\"cellSize\": \\{\\s*\"value\": 1.0",
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"\"cellSize\": {{ \"value\": {cellMm:R}"));
+    }
+
+    /// <summary>
+    /// On a volume solve the reported interval covers what a real refinement moves the flight
+    /// time by, and the integrator's share alone does not.
     /// </summary>
     /// <remarks>
-    /// Two plates 10 mm apart at 1000 V, an ion of m/z 500 released at rest and flown 8 mm:
-    /// t = sqrt(2 d m / (q E)), arithmetic the engine has no part in.
+    /// The expectation is the refinement, run here: the same plates at half the cell. A
+    /// first version checked the shipped example against its closed form and passed for the
+    /// wrong reason - its 2 mm companion lost the 1 mm plates and inflated the interval three
+    /// hundred thousand times past the mesh's real error, wide enough to hold almost anything.
     /// </remarks>
     [Fact]
-    public void AVolumeSolvesIntervalHoldsTheClosedForm()
+    public void AVolumeSolvesIntervalCoversARealRefinement()
+    {
+        var declared = Run("plates", ThickPlates(1.0));
+        var refined = Run("plates-refined", ThickPlates(0.5));
+
+        Assert.Equal("StopConditionMet", declared.Outcome);
+        Assert.Equal("StopConditionMet", refined.Outcome);
+
+        var moved = Math.Abs(refined.FlightTime.Value - declared.FlightTime.Value);
+        var halfWidth = HalfWidth(declared.FlightTime);
+        var integrator = declared.FlightTime.Evidence.Residual!.Value * 1e6;
+        var mesh = declared.FlightTime.Evidence.MeshResidual!.Value * 1e6;
+
+        output.WriteLine(
+            $"refining 1 -> 0.5 mm moved the flight time {moved:G4} us; interval +/- {halfWidth:G4} us "
+            + $"= integrator {integrator:G4} + mesh {mesh:G4} (mesh over movement {mesh / moved:G3})");
+
+        Assert.True(moved > 100.0 * integrator, $"moved {moved:G4} us against an integrator residual of {integrator:G4} us");
+        Assert.True(moved <= halfWidth, $"the mesh moved the flight time {moved:G4} us, outside +/- {halfWidth:G4} us");
+        Assert.DoesNotContain(declared.FlightTime.Warnings, w => w.Code == MeshUncertainty.NotInIntervalCode);
+
+        // And it is an estimate of the right size, not merely a wide one. At order p the
+        // difference 2h -> h is (2^p - 1) C h^p and h -> h/2 is (1 - 2^-p) C h^p, a ratio of
+        // 2^p: four at the nominal second order, and 2 to 8 between orders one and three.
+        Assert.InRange(mesh / moved, 2.0, 8.0);
+    }
+
+    /// <summary>
+    /// Where the companion's mesh cannot hold an electrode the declared mesh does, the
+    /// estimate is declined and the result says so, naming the electrode.
+    /// </summary>
+    /// <remarks>
+    /// The shipped example: 1 mm plates on a 1 mm cell, so a 2 mm companion spaces its nodes
+    /// twice the plate's thickness apart. Differencing against it measured the plate it lost,
+    /// 0.035 us, where refining to 0.5 mm moves the answer 1.1e-7 us.
+    /// </remarks>
+    [Fact]
+    public void ACompanionThatLosesAnElectrodeIsNotDifferenced()
     {
         var run = Run("plates", ExampleModels.Read("parallel-plate-gap-3d"));
 
-        const double Dalton = 1.66053906660e-27;
-        const double Charge = 1.602176634e-19;
+        var note = Assert.Single(run.FlightTime.Warnings, w => w.Code == MeshUncertainty.NotInIntervalCode);
 
-        var exact = Math.Sqrt(2.0 * 8e-3 * 500.0 * Dalton / (Charge * (1000.0 / 10e-3))) * 1e6;
-        var error = Math.Abs(run.FlightTime.Value - exact);
-        var integrator = run.FlightTime.Evidence.Residual!.Value * 1e6;
+        output.WriteLine(note.Message);
 
-        output.WriteLine(
-            $"closed form {exact:G10} us, flown {run.FlightTime.Value:G10} us, error {error:G3} us; "
-            + $"interval +/- {HalfWidth(run.FlightTime):G3} us of which the integrator is {integrator:G3}");
+        Assert.Null(run.FlightTime.Evidence.MeshResidual);
+        Assert.Equal(1.0, run.FlightTime.Uncertainty.ConfidenceLevel);
+        Assert.Contains("electrode 'lower' is 1 mm across", note.Message, StringComparison.Ordinal);
+        Assert.Contains("1 mm cell", note.Message, StringComparison.Ordinal);
 
-        Assert.NotNull(run.FlightTime.Evidence.MeshResidual);
-        Assert.True(error > integrator, "the control: the integrator's residual alone does not reach the closed form");
-        Assert.InRange(exact, run.FlightTime.Uncertainty.Lower, run.FlightTime.Uncertainty.Upper);
+        var model = ModelValidator.Validate(ModelJson.Parse(ExampleModels.Read("parallel-plate-gap-3d"))).Model!;
+
+        Assert.NotNull(MeshUncertainty.UnresolvedFeature(model));
+        Assert.False(MeshUncertainty.Attempted(model));
+
+        // The control: plates four times as thick are held, and the estimate is made.
+        var thick = ModelValidator.Validate(ModelJson.Parse(ThickPlates(1.0))).Model!;
+
+        Assert.Null(MeshUncertainty.UnresolvedFeature(thick));
+        Assert.True(MeshUncertainty.Attempted(thick));
     }
 
     /// <summary>A model with nothing solved has no mesh, and its envelope is not touched.</summary>
@@ -259,6 +328,19 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
 
         Assert.Contains("along y", MeshUncertainty.UnchangedAxis(squat), StringComparison.Ordinal);
         Assert.False(MeshUncertainty.Attempted(squat));
+
+        // And in a volume, along the third axis alone: a box a millimeter deep at a 1 mm
+        // cell is at two intervals along z at this size and at twice it, while x and y halve.
+        var plates = ModelValidator.Validate(ModelJson.Parse(ThickPlates(1.0))).Model!;
+        var flat = plates with
+        {
+            Fields = [.. plates.Fields.Select(f => f.Solve3D is { } v
+                ? f with { Solve3D = v with { MinZ = -0.5e-3, MaxZ = 0.5e-3 } }
+                : f)],
+        };
+
+        Assert.Null(MeshUncertainty.UnchangedAxis(plates));
+        Assert.Contains("(solved3d) along z", MeshUncertainty.UnchangedAxis(flat), StringComparison.Ordinal);
 
         var arrived = new TrajectoryResult
         {
@@ -426,5 +508,286 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
 
         Assert.Equal(0.0, gap.MeshCompanionSeconds);
         Assert.DoesNotContain("mesh's share", gap.Basis, StringComparison.Ordinal);
+    }
+
+    private static TrajectoryResult Arrived() => new()
+    {
+        FinalState = default,
+        FlightTimeSeconds = 1e-6,
+        Outcome = TrajectoryOutcome.StopConditionMet,
+        TimeCompensation = 0.0,
+        AcceptedSteps = 1,
+        RejectedSteps = 0,
+        FieldEvaluations = 0,
+        AnalyticDriftDistance = 0.0,
+        MaximumRelativeEnergyDrift = 0.0,
+    };
+
+    /// <summary>
+    /// A companion that cannot be trusted is not differenced: one whose solve carries a
+    /// validity violation, one the geometry could not be solved at, and one the ion does not
+    /// reach the detector through. Each costs the result its mesh component and says so;
+    /// none costs the run.
+    /// </summary>
+    [Fact]
+    public void ACompanionThatCannotBeTrustedIsNotDifferenced()
+    {
+        var model = ModelValidator.Validate(ModelJson.Parse(DeviceTemplates.Read("einzel-lens"))).Model!;
+
+        Assert.True(MeshUncertainty.Attempted(model));
+
+        // The ion flies away from a plane it can never reach, so a companion built from
+        // nothing at all keeps it from arriving.
+        var launch = new PhaseState(default, new Core.Geometry.Vec3(-1000.0, 0.0, 0.0));
+        var settings = new IntegrationSettings { MaximumFlightTime = 1e-6, MaximumSteps = 10_000 };
+        TrajectoryStopFunction detector = (in PhaseState state) => state.Position.X - 1.0;
+
+        IReadOnlyList<ValidityWarning> none = [];
+        var unconverged = new ValidityWarning(
+            "field.not-converged", "the companion solve stopped short of its tolerance", WarningSeverity.ValidityViolation);
+
+        var cases = new (string Name, Func<CompiledModel, (Fields.IElectrostaticField, IReadOnlyList<ValidityWarning>)> Build, string Phrase)[]
+        {
+            ("violation", _ => ((Fields.IElectrostaticField)Fields.FieldFreeSpace.Instance, (IReadOnlyList<ValidityWarning>)[unconverged]), "field.not-converged"),
+            ("refused", _ => throw new InvalidOperationException("no mesh fits"), "could not be solved"),
+            ("not arriving", _ => ((Fields.IElectrostaticField)Fields.FieldFreeSpace.Instance, none), "MaximumFlightTimeReached"),
+        };
+
+        foreach (var (name, build, phrase) in cases)
+        {
+            var estimate = MeshUncertainty.EstimateWith(
+                model, launch, IonSpecies.FromModel(model), settings, detector, Arrived(), build);
+
+            output.WriteLine($"{name}: {estimate?.Note?.Message}");
+
+            Assert.NotNull(estimate);
+            Assert.Null(estimate!.ResidualSi);
+            Assert.Equal(MeshUncertainty.NotInIntervalCode, estimate.Note!.Code);
+            Assert.Contains(phrase, estimate.Note.Message, StringComparison.Ordinal);
+        }
+
+        // The control: the same companion, clean, and arriving, IS differenced.
+        TrajectoryStopFunction behind = (in PhaseState state) => state.Position.X + 1.0e-3;
+        var made = MeshUncertainty.EstimateWith(
+            model, launch, IonSpecies.FromModel(model), settings, behind, Arrived(),
+            _ => ((Fields.IElectrostaticField)Fields.FieldFreeSpace.Instance, none));
+
+        Assert.NotNull(made!.ResidualSi);
+        Assert.Null(made.Note);
+    }
+
+    /// <summary>
+    /// A figure of merit made through a solved field says its interval leaves the mesh out
+    /// wherever it is made - the shell's results view builds its figures through
+    /// <c>FiguresOfMerit.Measure</c>, not through the run's ensemble.
+    /// </summary>
+    [Fact]
+    public void AFigureOfMeritMeasuredAnywhereSaysTheMeshIsNotInItsInterval()
+    {
+        var trap = ModelValidator.Validate(ModelJson.Parse(
+            Edit(DeviceTemplates.Read("rectilinear-trap"), "\"ions\": 2000", "\"ions\": 60"))).Model!;
+        var analytic = ModelValidator.Validate(ModelJson.Parse(ExampleModels.Read("turn-around-time"))).Model!;
+
+        var transmission = FiguresOfMerit.Measure("transmission", trap);
+
+        Assert.NotNull(transmission);
+        Assert.Contains(transmission!.Warnings, w => w.Code == MeshUncertainty.NotInIntervalCode);
+
+        var control = FiguresOfMerit.Measure("transmission", analytic);
+
+        Assert.NotNull(control);
+        Assert.DoesNotContain(control!.Warnings, w => w.Code == MeshUncertainty.NotInIntervalCode);
+    }
+
+    /// <summary>
+    /// A study through a solved field says, counted per evaluation, that nothing it reports
+    /// holds the mesh - a scan here, and a sweep, an optimization and a boundary search by
+    /// the same evaluator.
+    /// </summary>
+    [Fact]
+    public void AStudyThroughASolvedFieldSaysTheMeshIsNotInIt()
+    {
+        Write("lens", DeviceTemplates.Read("einzel-lens"));
+        Write("mirror", ExampleModels.Read("single-stage-reflectron"));
+
+        ScanOutcome Scan(string model, string parameter, string unit, double from, double to)
+        {
+            var path = Path.Combine(_root, "studies", model + ".json");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $$"""{ "schemaVersion": "0.1", "name": "{{model}}", "model": "../models/{{model}}.json", "figureOfMerit": "flightTime", "scan": { "parameter": "{{parameter}}", "from": {{from}}, "to": {{to}}, "unit": "{{unit}}", "points": 2 } }"""));
+
+            return StudyCommand.Scan(path, new Project.ProjectLayout(_root));
+        }
+
+        var lens = Scan("lens", "centrePotential", "V", 490.0, 510.0);
+        var gap = Scan("mirror", "turningDepth", "mm", 45.0, 55.0);
+
+        var note = Assert.Single(lens.Warnings, w => w.Code == MeshUncertainty.NotInIntervalCode);
+
+        output.WriteLine(note.Message);
+
+        Assert.Equal(WarningSeverity.Qualified, note.Severity);
+        // On every evaluation the scan made, the nominal included, however many that is.
+        Assert.Matches(@"\(on ([0-9]+) of \1 evaluations\)$", note.Message);
+        Assert.DoesNotContain(gap.Warnings, w => w.Code == MeshUncertainty.NotInIntervalCode);
+    }
+
+    /// <summary>
+    /// What the terminal and the report page say about a solved run's interval: its two
+    /// components and which dominates, and that the mesh's share is an estimate. And the
+    /// companion solve is announced before it starts.
+    /// </summary>
+    [Fact]
+    public void TheTerminalAndTheReportSayWhatTheIntervalIsMadeOf()
+    {
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var previousOut = Console.Out;
+        var previousError = Console.Error;
+        int code;
+
+        int initialized;
+        string path;
+
+        try
+        {
+            Console.SetOut(stdout);
+            Console.SetError(stderr);
+            initialized = Program.Main(["init", _root]);
+            path = Write("lens", DeviceTemplates.Read("einzel-lens"));
+            stdout.GetStringBuilder().Clear();
+            stderr.GetStringBuilder().Clear();
+            code = Program.Main(["run", path]);
+        }
+        finally
+        {
+            Console.SetOut(previousOut);
+            Console.SetError(previousError);
+        }
+
+        output.WriteLine(stdout.ToString());
+
+        Assert.Equal(0, initialized);
+        Assert.Equal(0, code);
+        Assert.Matches("interval = integrator [0-9.E+-]+ \\+ mesh [0-9.E+-]+ us; the mesh dominates", stdout.ToString());
+        Assert.Contains("solving the field again at twice the cell size", stderr.ToString(), StringComparison.Ordinal);
+
+        var report = ReportCommand.Execute(_root);
+        var flight = report.Runs.SelectMany(r => r.Numbers).Single(n => n.Name == "flight time");
+
+        Assert.Contains("includes the mesh by a two-level estimate, not a bound", flight.Evidence, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The companion's flight is billed at the ladder's finest tolerance, two decades tighter
+    /// than the pilot's, by the step controller's one-fifth power; a volume's companion at
+    /// the volume rate; and a study's evaluation does not pay for a companion at all.
+    /// </summary>
+    [Fact]
+    public void TheEstimateBillsTheCompanionFlightVolumeAndStudyCorrectly()
+    {
+        // The factor is arithmetic: (10^2)^(1/5).
+        Assert.Equal(Math.Pow(100.0, 0.2), EstimateCommand.CompanionFlightFactor, 12);
+
+        var text = DeviceTemplates.Read("einzel-lens");
+        var lensPath = Write("lens", text);
+        var model = ModelValidator.Validate(ModelJson.Parse(text)).Model!;
+        var fine = Fields.Solved.GeometryBuilder.BuildGrid(model.Fields.Single(f => f.Solve is not null).Solve!);
+        var companionNodes = Assert.Single(MeshUncertainty.CompanionNodes(model)).Nodes;
+
+        const double PilotSeconds = 2.0;
+
+        EstimateOutcome piloted;
+
+        using (EstimateCommand.PilotsForTestBy(_ => new EstimateCommand.Pilot(PilotSeconds, "forced", true, 1e-6)))
+        {
+            piloted = EstimateCommand.Execute(lensPath, calibrate: true);
+        }
+
+        var solve = piloted.Elements.Sum(e => e.Seconds);
+        var expected = (solve * companionNodes / fine.NodeCount) + (PilotSeconds * EstimateCommand.CompanionFlightFactor);
+
+        output.WriteLine($"companion billed {piloted.MeshCompanionSeconds:G6} s against {expected:G6} s");
+
+        Assert.Equal(PilotSeconds, piloted.TrajectorySeconds, 12);
+        Assert.Equal(expected, piloted.MeshCompanionSeconds, expected * 1e-9);
+
+        // A volume: billed at the volume rate, which is not the plane's.
+        var platesText = ThickPlates(1.0);
+        var platesPath = Write("plates", platesText);
+        var plates = ModelValidator.Validate(ModelJson.Parse(platesText)).Model!;
+        var volume = plates.Fields.Single(f => f.Solve3D is not null).Solve3D!;
+        var volumeFine = Fields.Solved.GeometryBuilder3D.BuildGrid(new Fields.Solved.Geometry3D(
+            volume.MinX, volume.MinY, volume.MinZ, volume.MaxX, volume.MaxY, volume.MaxZ,
+            volume.CellSize, volume.Electrodes, volume.Tolerance));
+        var volumeCompanion = Assert.Single(MeshUncertainty.CompanionNodes(plates));
+
+        Assert.True(volumeCompanion.Volume);
+
+        var costed = EstimateCommand.Execute(platesPath, calibrate: false);
+        var volumeSolve = costed.Elements.Sum(e => e.Seconds);
+        var volumeExpected = volumeSolve * volumeCompanion.Nodes / volumeFine.NodeCount;
+
+        Assert.True(volumeExpected > 0.0);
+        Assert.Equal(volumeExpected, costed.MeshCompanionSeconds, volumeExpected * 1e-9);
+
+        // A study: one evaluation solves the declared mesh and flies its figure, and makes
+        // no companion. With no calibration the model's own cost is its solve and its
+        // companion alone, so what an evaluation costs beyond its flights is the solve and
+        // the document's compilation - milliseconds - and not the companion on top.
+        var studyPath = Path.Combine(_root, "studies", "lens-scan.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(studyPath)!);
+        File.WriteAllText(
+            studyPath,
+            """{ "schemaVersion": "0.1", "name": "lens", "model": "../models/lens.json", "figureOfMerit": "flightTime", "scan": { "parameter": "centrePotential", "from": 490, "to": 510, "unit": "V", "points": 3 } }""");
+
+        var single = EstimateCommand.Execute(lensPath, calibrate: false);
+        var study = EstimateCommand.ForStudy(studyPath, calibrate: false);
+        var beyondFlights = study.Study!.SecondsPerEvaluation - (study.Study.Members * study.TrajectorySeconds);
+        var lensSolve = single.Elements.Sum(e => e.Seconds);
+
+        output.WriteLine(
+            $"evaluation beyond its flights {beyondFlights:G4} s; solve {lensSolve:G4} s; companion {single.MeshCompanionSeconds:G4} s");
+
+        Assert.True(single.MeshCompanionSeconds > 0.0);
+        Assert.True(
+            beyondFlights - lensSolve < 0.5 * single.MeshCompanionSeconds,
+            $"an evaluation was billed {beyondFlights - lensSolve:G4} s beyond its solve, against a companion of {single.MeshCompanionSeconds:G4} s");
+    }
+
+    /// <summary>
+    /// The run's peak memory holds the companion's build on top of what the declared mesh
+    /// retains, because the declared field is still live when the companion is solved.
+    /// </summary>
+    /// <remarks>
+    /// On the shipped lens that is 0.51 + 2.18 MiB against the declared solve's own 8.59 MiB
+    /// peak, so the companion does not set the run's peak - nor can it on any single-element
+    /// model, since a companion holds a quarter of the nodes in a plane and an eighth in a
+    /// volume while what a solve retains is a small part of what it peaks at. What is
+    /// checked is that the arithmetic is the timeline's and that the peak is the larger.
+    /// </remarks>
+    [Fact]
+    public void TheEstimatesMemoryHoldsTheCompanionOnTopOfTheDeclaredField()
+    {
+        var text = DeviceTemplates.Read("einzel-lens");
+        var model = ModelValidator.Validate(ModelJson.Parse(text)).Model!;
+        var plane = model.Fields.Single(f => f.Solve is not null).Solve!;
+
+        var declared = Fields.Solved.GeometryBuilder.Memory(plane);
+        var companion = Fields.Solved.GeometryBuilder.Memory(plane with { CellSize = plane.CellSize * MeshUncertainty.CellRatio });
+
+        const double Mebibyte = 1024.0 * 1024.0;
+
+        var onTop = (declared.RetainedBytes + companion.PeakBytes) / Mebibyte;
+        var costed = EstimateCommand.Execute(Write("lens", text), calibrate: false);
+
+        output.WriteLine(
+            $"declared peak {declared.PeakBytes / Mebibyte:G4} MiB, retained {declared.RetainedBytes / Mebibyte:G4}, "
+            + $"companion peak {companion.PeakBytes / Mebibyte:G4}; estimate {costed.MemoryMiB:G4} MiB");
+
+        Assert.Equal(onTop, EstimateCommand.CompanionPeakMiB(model, [declared]), onTop * 1e-12);
+        Assert.Equal(Math.Max(declared.PeakBytes / Mebibyte, onTop), costed.MemoryMiB, costed.MemoryMiB * 1e-9);
     }
 }

@@ -2332,6 +2332,16 @@ public static class RunCommand
         // once at the finest rung's settings; null for a model with nothing solved, which
         // is then untouched to the bit. Where no estimate can be made the flight time
         // carries a note saying the interval leaves the mesh out, never silence.
+        //
+        // Announced BEFORE it starts (Amendment 44): on a volume template the companion is
+        // seconds to minutes of solving, and a run that goes quiet after "stepping" for that
+        // long reads as one that has hung.
+        if (finest.Outcome == TrajectoryOutcome.StopConditionMet && MeshUncertainty.Attempted(model))
+        {
+            announce?.Invoke(
+                "  solving the field again at twice the cell size, to estimate the mesh's share of the interval");
+        }
+
         var mesh = MeshUncertainty.Estimate(
             model,
             launch,

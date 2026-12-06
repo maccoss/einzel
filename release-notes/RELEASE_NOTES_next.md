@@ -437,19 +437,21 @@ become a feature release without being renamed twice.
 - **Ponderomotive caches are invalidated from their defining RF state**, not spatial probes,
   and quiver amplitudes are positive for either charge sign.
 - **The interval on a flight time through a solved field includes the mesh.** It was the
-  integrator's convergence alone: +/- 1.5e-8 us on the einzel lens, whose flight time moves by
-  up to 1.07e-3 us when the mesh is doubled. `einzel run` now solves each meshed element a
+  integrator's convergence alone: +/- 1.5e-8 us on the shipped einzel lens, whose flight time
+  moves 2.4e-5 us when the mesh is doubled, about 1,600 times that (and 1.07e-3 us on the
+  tutorial's focus model at 600 V). `einzel run` now solves each meshed element a
   second time at twice the cell size, flies the same ion through it, and adds the movement to
   the interval, printed as its own component (`meshResidual`, `dominant` and `meshMeasure` in
   `--json`). This
   is a two-level estimate, not a bound, and the output says so; such an interval is quoted at
   a confidence level of 0.68 rather than 1. Where it cannot be made - a
-  flight in gas, a flight that does not reach the detector, every `preview` - the result
-  carries `mesh.not-in-interval`. **Intervals on solved models are wider than in earlier
+  flight in gas, a flight that does not reach the detector, an electrode thinner than two of
+  the coarser mesh's cells, every `preview` - the result carries `mesh.not-in-interval`.
+  **Intervals on solved models are wider than in earlier
   results; the values are unchanged.** Analytic models are unchanged. `einzel estimate` bills
-  the second solve (`meshCompanionSeconds`). A cloud's figures fly the declared mesh alone and
-  carry `mesh.not-in-interval` to say so; a study's figures of merit still do not include the
-  mesh and say nothing.
+  the second solve and its flight (`meshCompanionSeconds`). A cloud's figures, every figure the
+  results view measures, and every study, scan, optimization and boundary search through a
+  solved field fly the declared mesh alone and carry `mesh.not-in-interval` to say so.
 
 ## Breaking Changes
 

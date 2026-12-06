@@ -55,13 +55,15 @@ public sealed record MeshEstimate(
 /// 1.7 times short at 48; on the tutorial's focus model at 600 V it covers at 24, is 4
 /// percent short at 48 and ten times short at 12. And it overstates where the coarser
 /// level stops resolving a feature the declared one resolves: on the parallel-plate
-/// volume example it is 0.035 us against a true error of 6.9e-7 us.
+/// volume example it was 0.035 us against a true error of 6.9e-7 us, which is why such a
+/// companion is now declined (<see cref="UnresolvedFeature"/>).
 /// </para>
 /// <para>
 /// <b>Where it cannot be trusted it is not printed.</b> A flight in gas is one collisional
 /// history and a second mesh draws a different one; a flight that did not reach the detector
 /// has no arrival time to difference; an axis already at the mesh's two-interval minimum does
-/// not coarsen. Each of those carries <see cref="NotInIntervalCode"/> instead, naming the
+/// not coarsen; a companion that cannot hold an electrode would measure the electrode's loss.
+/// Each of those carries <see cref="NotInIntervalCode"/> instead, naming the
 /// cell size - never silence.
 /// </para>
 /// </remarks>
@@ -135,8 +137,82 @@ public static class MeshUncertainty
             && !model.NeedsSequencedTransport
             && model.TransportMode != "diffusion"
             && !model.Gas.IsPresent
-            && UnchangedAxis(model) is null;
+            && UnchangedAxis(model) is null
+            && UnresolvedFeature(model) is null;
     }
+
+    /// <summary>
+    /// Names an electrode the companion solve's mesh is too coarse to resolve, or null where
+    /// every electrode is resolved at twice the cell size.
+    /// </summary>
+    /// <param name="model">The validated model.</param>
+    /// <returns>A phrase naming the electrode, its size and the companion's cell, or null.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
+    /// <remarks>
+    /// <para>
+    /// <b>A difference against a solve that lost a feature measures the loss, not the
+    /// mesh.</b> On the parallel-plate volume example, 1 mm plates at a 1 mm cell, the 2 mm
+    /// companion moved the flight time 0.035 us where refining to 0.5 mm moves it 1.1e-7 us:
+    /// an interval three hundred thousand times too wide, which happened to contain the
+    /// closed form because it contained nearly everything.
+    /// </para>
+    /// <para>
+    /// The test is the volume solver's own rule for how far its multigrid hierarchy may
+    /// coarsen: a conductor is resolved while the cell's largest spacing is no larger than
+    /// the conductor's smallest half-extent. Asked of the companion's grid. A conductor of no
+    /// thickness - a sheet - is left out, since no mesh resolves it better than another. It
+    /// is a screen and not a proof: an electrode is measured by its bounding box, which a
+    /// thin limb of a large outline passes.
+    /// </para>
+    /// </remarks>
+    public static string? UnresolvedFeature(CompiledModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+
+        for (var index = 0; index < model.Fields.Count; index++)
+        {
+            var element = model.Fields[index];
+
+            if (element.Solve is { } plane)
+            {
+                var coarse = GeometryBuilder.BuildGrid(plane with { CellSize = plane.CellSize * CellRatio });
+                var spacing = Math.Max(coarse.SpacingX, coarse.SpacingY);
+
+                foreach (var electrode in plane.Electrodes)
+                {
+                    if (Unresolved(electrode.CharacteristicSize, spacing))
+                    {
+                        return Feature(index, "solved2d", electrode.Name, electrode.CharacteristicSize, spacing);
+                    }
+                }
+            }
+
+            if (element.Solve3D is { } volume)
+            {
+                var spacing = GeometryBuilder3D.BuildGrid(Declared(volume, CellRatio)).MaximumSpacing;
+
+                foreach (var electrode in volume.Electrodes)
+                {
+                    if (Unresolved(electrode.CharacteristicSize, spacing))
+                    {
+                        return Feature(index, "solved3d", electrode.Name, electrode.CharacteristicSize, spacing);
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static bool Unresolved(double halfExtent, double spacing) =>
+        halfExtent > 0.0 && double.IsFinite(halfExtent) && spacing > halfExtent;
+
+    private static string Feature(int index, string kind, string name, double halfExtent, double spacing) =>
+        string.Create(
+            Inv,
+            $"field element {index} ({kind}): electrode '{name}' is {2.0 * halfExtent * 1e3:G4} mm across "
+            + $"at its thinnest, and a solve at twice the cell size spaces its nodes {spacing * 1e3:G4} mm "
+            + $"apart, more than half of that");
 
     /// <summary>The same model with every solved element's cell size doubled.</summary>
     /// <param name="model">The validated model.</param>
@@ -263,7 +339,22 @@ public static class MeshUncertainty
         IonSpecies species,
         IntegrationSettings finestSettings,
         TrajectoryStopFunction detector,
-        TrajectoryResult finest)
+        TrajectoryResult finest) =>
+        EstimateWith(model, launch, species, finestSettings, detector, finest, FieldAssembly.BuildReported);
+
+    /// <summary>
+    /// <see cref="Estimate(CompiledModel, PhaseState, IonSpecies, IntegrationSettings, TrajectoryStopFunction, TrajectoryResult)"/>
+    /// with the companion's field built by <paramref name="build"/>, so a test can hand it a
+    /// companion that is unconverged, refused or does not let the ion arrive.
+    /// </summary>
+    internal static MeshEstimate? EstimateWith(
+        CompiledModel model,
+        PhaseState launch,
+        IonSpecies species,
+        IntegrationSettings finestSettings,
+        TrajectoryStopFunction detector,
+        TrajectoryResult finest,
+        Func<CompiledModel, (IElectrostaticField Field, IReadOnlyList<ValidityWarning> Warnings)> build)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(finestSettings);
@@ -301,11 +392,20 @@ public static class MeshUncertainty
                 + "to difference against");
         }
 
+        if (UnresolvedFeature(model) is { } lost)
+        {
+            return Without(
+                model,
+                $"{lost}, so a difference against that solve would measure the feature it lost "
+                + "rather than the declared mesh's error. The declared mesh has fewer than four "
+                + "cells across that electrode itself");
+        }
+
         TrajectoryResult companion;
 
         try
         {
-            var (field, warnings) = FieldAssembly.BuildReported(Coarsened(model));
+            var (field, warnings) = build(Coarsened(model));
 
             if (warnings.FirstOrDefault(w => w.Severity == WarningSeverity.ValidityViolation) is { } defect)
             {
@@ -362,17 +462,20 @@ public static class MeshUncertainty
     }
 
     /// <summary>
-    /// The note a cloud's figures carry: their intervals are over the ions flown, through
-    /// one mesh.
+    /// The note a figure of merit carries: its interval is over the ions it flew or the fit
+    /// it made, through one mesh.
     /// </summary>
     /// <param name="model">The validated model.</param>
     /// <returns>The note, or null for a model with no solved element.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
     /// <remarks>
-    /// The single-ion flight time above a cloud's figures carries a mesh component; a
-    /// transmission or a resolving power printed under it carries a sampling interval and
+    /// The single-ion flight time beside these figures carries a mesh component; a
+    /// transmission or a resolving power printed with it carries a sampling interval and
     /// nothing about the mesh, and would otherwise be read the same way. Estimating it
     /// would mean flying the whole cloud through the companion solve, which is not done.
+    /// Attached wherever such a figure is made - <c>einzel run</c>'s ensemble and every
+    /// figure <c>FiguresOfMerit.Measure</c> returns - so no surface that shows one shows it
+    /// without this.
     /// </remarks>
     public static ValidityWarning? CloudNote(CompiledModel model)
     {
@@ -381,11 +484,40 @@ public static class MeshUncertainty
         return HasSolvedElement(model)
             ? new ValidityWarning(
                 NotInIntervalCode,
-                "the interval on this figure is over the ions the cloud flew and leaves out the "
-                + $"mesh the field was solved on ({Cells(model)}): every ion flew the one declared "
-                + "mesh, and the companion solve that puts the mesh into the single-ion flight "
-                + "time's interval is not flown by the cloud. Do not read the interval as the "
-                + "uncertainty of the number - refine the cell size and compare",
+                "the interval on this figure is over the ions it flew or the fit it made, and "
+                + $"leaves out the mesh the field was solved on ({Cells(model)}): every ion flew "
+                + "the one declared mesh, and the companion solve that puts the mesh into the "
+                + "single-ion flight time's interval is not flown for this figure. Do not read the "
+                + "interval as the uncertainty of the number - refine the cell size and compare",
+                WarningSeverity.Qualified)
+            : null;
+    }
+
+    /// <summary>
+    /// The note a study, scan, optimization or boundary search carries for every evaluation
+    /// it made through a solved field.
+    /// </summary>
+    /// <param name="model">The model as the evaluation compiled it.</param>
+    /// <returns>The note, or null for a model with no solved element.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
+    /// <remarks>
+    /// A boundary is reported as a bracket and an optimum as the spread of its final simplex,
+    /// both printed as GRD-1 intervals and both computed through one declared mesh. Nothing
+    /// in a study estimates the mesh - doing so would double every evaluation's solve - so
+    /// each evaluation says so, and the ledger counts how many did.
+    /// </remarks>
+    public static ValidityWarning? StudyNote(CompiledModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+
+        return HasSolvedElement(model)
+            ? new ValidityWarning(
+                NotInIntervalCode,
+                "every number this study reports, and every interval on one - a bracket, a "
+                + "spread, a distribution - was computed through the one mesh the field was "
+                + $"solved on ({Cells(model)}) and leaves that mesh's discretization error out: "
+                + "no evaluation solves a second mesh to estimate it. Refine the cell size and "
+                + "compare before reading an interval as the uncertainty of the number",
                 WarningSeverity.Qualified)
             : null;
     }

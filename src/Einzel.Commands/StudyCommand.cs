@@ -361,6 +361,14 @@ public static class StudyCommand
 
             try
             {
+                // Every evaluation through a solved field flies one mesh, and nothing in a
+                // study estimates the other: a bracket or a spread printed as an interval
+                // would otherwise read as covering it. Counted per evaluation, like any code.
+                if (MeshUncertainty.StudyNote(model) is { } unmeshed)
+                {
+                    evaluation.Add(unmeshed);
+                }
+
                 return build(evaluation)(model);
             }
             finally

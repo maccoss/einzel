@@ -327,6 +327,25 @@ public static class FiguresOfMerit
 
         _ = Describe(name);
 
+        var measured = MeasureThroughOneMesh(name, model, energySpread, ions, report);
+
+        // EVERY ENVELOPE THIS RETURNS SAYS WHETHER IT HOLDS THE MESH, here rather than at each
+        // consumer. The note was added to `einzel run`'s ensemble and not to the shell's
+        // results view, which builds its figures through this method - so the same
+        // resolving power carried the note on one surface and not on the other, beside a
+        // flight time whose interval does include the mesh.
+        return measured is not null && MeshUncertainty.CloudNote(model) is { } unmeshed
+            ? measured.WithWarning(unmeshed)
+            : measured;
+    }
+
+    private static Core.Results.Measured? MeasureThroughOneMesh(
+        string name,
+        CompiledModel model,
+        double energySpread,
+        int ions,
+        Action<Core.Results.ValidityWarning>? report)
+    {
         return name switch
         {
             // The arrival-time peak's own statistics, resampled over the arrivals that

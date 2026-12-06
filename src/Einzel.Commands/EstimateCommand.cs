@@ -1300,6 +1300,16 @@ public static class EstimateCommand
         // The density is stepped over the solved fields, which stay live for the whole run.
         var memory = Timeline(plans, diffusiveMemory);
 
+        // THE COMPANION IS SOLVED WHILE THE DECLARED FIELD IS STILL LIVE - the run still has
+        // the ensemble and REG-2 to fly through it - so its build peak goes on top of
+        // everything the declared elements retain, not beside them.
+        var companion = MeshUncertainty.Attempted(model);
+
+        if (companion)
+        {
+            memory = Math.Max(memory, CompanionPeakMiB(model, plans));
+        }
+
         var firmness = Math.Max(planeRate.Item3, volumeRate.Item3);
 
         if (firmness > 0.0)
@@ -1349,7 +1359,7 @@ public static class EstimateCommand
         // little, since a grid keeps one node more than half on each axis.
         var companionSeconds = 0.0;
 
-        if (MeshUncertainty.Attempted(model))
+        if (companion)
         {
             foreach (var (_, isVolume, companionNodes) in MeshUncertainty.CompanionNodes(model))
             {
@@ -1358,15 +1368,22 @@ public static class EstimateCommand
 
             var companionSolves = companionSeconds;
 
-            companionSeconds += trajectory.Seconds;
+            // FLOWN AT THE LADDER'S FINEST RUNG, not at the declared tolerance the pilot used:
+            // two decades tighter. The step controller's exponent is a fifth, so the step
+            // count - and with it the flight's cost - grows as the tolerance ratio to the
+            // one-fifth power. A scaling of the measured pilot, not a second pilot.
+            var companionFlight = trajectory.Seconds * CompanionFlightFactor;
+
+            companionSeconds += companionFlight;
             seconds += companionSeconds;
 
             basis = basis + string.Create(
                 Inv,
                 $" A run also solves every meshed element again at {MeshUncertainty.CellRatio:G2}x the "
-                + $"cell size ({companionSolves:G3} s) and flies the nominal ion through that once, to "
-                + $"estimate the mesh's share of the flight time's interval; a study's figures of "
-                + $"merit do not.");
+                + $"cell size ({companionSolves:G3} s) and flies the nominal ion through that once at "
+                + $"the convergence ladder's finest tolerance ({companionFlight:G3} s, the pilot scaled "
+                + $"by {CompanionFlightFactor:G3} for the tighter tolerance), to estimate the mesh's "
+                + $"share of the flight time's interval; a study's figures of merit do not.");
         }
 
         var selfFieldSeconds = 0.0;
@@ -1445,9 +1462,30 @@ public static class EstimateCommand
     /// next one holds - not the largest element's alone. A density is stepped through all of them,
     /// so it goes on top of everything they retain.
     /// </remarks>
-    private static double Timeline(IReadOnlyList<SolveMemory?> plans, double? diffusiveMiB)
+    private static double Timeline(IReadOnlyList<SolveMemory?> plans, double? diffusiveMiB) =>
+        Timeline(plans, diffusiveMiB, 0.0);
+
+    /// <summary>
+    /// What a run peaks at while it solves the mesh companion: everything the declared
+    /// elements retain, with the companion's own elements built on top of it, in mebibytes.
+    /// </summary>
+    internal static double CompanionPeakMiB(CompiledModel model, IReadOnlyList<SolveMemory?> declared) =>
+        Timeline(
+            Plans(MeshUncertainty.Coarsened(model)),
+            null,
+            declared.Sum(plan => plan?.RetainedBytes ?? 0.0));
+
+    /// <summary>
+    /// How much more the companion flight costs than the pilot: the step controller's
+    /// exponent is a fifth, and the ladder's finest rung is
+    /// <c>10^(DefaultRefinements - 1)</c> tighter than the declared tolerance.
+    /// </summary>
+    internal static readonly double CompanionFlightFactor =
+        Math.Pow(Math.Pow(10.0, Transport.Integration.FlightTimeStudy.DefaultRefinements - 1), 0.2);
+
+    private static double Timeline(IReadOnlyList<SolveMemory?> plans, double? diffusiveMiB, double alreadyRetainedBytes)
     {
-        var retained = 0.0;
+        var retained = alreadyRetainedBytes;
         var peak = 0.0;
 
         foreach (var plan in plans)

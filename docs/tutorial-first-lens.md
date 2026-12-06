@@ -244,6 +244,7 @@ boundary it is not harmless, which is why it is reported every time.
 $ einzel run models/einzel-lens.json --vtu
   solving the field, which for a large geometry is the longest single step of a run
   the field is solved in 0.3 s; stepping now
+  solving the field again at twice the cell size, to estimate the mesh's share of the interval
   the field was solved again at twice the cell size; the flight time moved 3.02E-05 us
 flight time   8.394351 +/- 3.02E-05 us
               convergence in integrator tolerance, observed order 0.897 of 1
@@ -369,6 +370,7 @@ y = +1 mm), and the flight ends when the ion crosses to the other side.
 $ einzel run models/lens-focus.json
   solving the field, which for a large geometry is the longest single step of a run
   the field is solved in 0.3 s; stepping now
+  solving the field again at twice the cell size, to estimate the mesh's share of the interval
   the field was solved again at twice the cell size; the flight time moved 0.0178 us
 flight time   6.771252 +/- 0.0178 us
               convergence in integrator tolerance, observed order 0.833 of 1
@@ -435,6 +437,7 @@ wrote models/lens-focus.json
 $ einzel run models/lens-focus.json
   solving the field, which for a large geometry is the longest single step of a run
   the field is solved in 0.5 s; stepping now
+  solving the field again at twice the cell size, to estimate the mesh's share of the interval
   the field was solved again at twice the cell size; the flight time moved 0.00107 us
 flight time   5.342176 +/- 0.00107 us
               convergence in integrator tolerance, observed order 1.84 of 1
