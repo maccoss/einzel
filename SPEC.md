@@ -2858,10 +2858,42 @@ published numbers.
   launch speed, so a packet launched at rest has none. No test flies a packet in a driven or
   staged field. It also accepts a step at the minimum size with the error norm above one and
   says nothing (reported), where the single-ion path reports `StepSizeUnderflow`.
-- **No run-time maximum-principle check** (confirmed). `einzel solve` prints the peak potential
-  and nothing compares it with what was applied, so the "486 V of 100, reported as converged"
-  class is caught by tests and the coarsening guard and never by a run. One pass over the
-  array, a warning on a source-free solve whose peak exceeds the applied range.
+- **No run-time maximum-principle check** (confirmed; **done 2026-12-05**). `einzel solve`
+  printed the peak potential and nothing compared it with what was applied, so the "486 V of
+  100, reported as converged" class was caught by tests and the coarsening guard and never by a
+  run. Both solvers now end every source-free solve with one pass over the nodes against the
+  range of everything applied to that solve - fixed nodes, cut-arm potentials, and the zero an
+  unpinned Dirichlet face falls back to - per channel for a driven or staged geometry, and a
+  node more than 1e-9 of the applied scale outside it (a hundred times the residual the solve
+  stopped at, to at most a tenth, where the document asked for a loose solve), or not finite, or
+  an applied value that is not finite, is `field.outside-applied-range`, a ValidityViolation on `SolveReport.Warnings`;
+  `einzel solve` exits 4 on it, `export` refuses to write it, per channel or `--composite`, and
+  `test` refuses with the code named. A solve
+  with a source is exempt. Evidence: `MaximumPrincipleTests` (39
+  cases, including a real solve stopped after one cycle and a real volume solve that diverges,
+  each reporting it unprompted, the source
+  exemption in each dimension with its control, and each builder route with one channel
+  disturbed at a time), `MaximumPrincipleSurfaceTests` (`solve`, `run`,
+  `preview`, `export` and `export --composite`, `test`, `render section`, `sweep`, each against the same command
+  undisturbed), and `MaximumPrincipleCorpusTests` (every shipped template and example, every
+  channel's report, silent at 1e-11 - a hundredth of the shipped allowance; controls on a
+  static lens and on the second channel of the driven funnel; the lens loosened to 1e-1, 1e-2
+  and 1e-3 silent at the shipped allowance, with a kilovolt node as its control). Mutation-checked: see
+  `docs/changelog.md`. **Not done:** `SensitivityFields` and `PlanarMirror.Build` call the
+  solver themselves and still discard or do not surface its report, and `BasisFieldSet` keeps
+  its reports without anything reading their warnings; the mean-field and particle-in-cell
+  solves have a source and are rightly outside it. No published number moves and none needs
+  re-measuring: the check reads a solved field and changes none.
+  **Found by it, and not a defect any document reaches:** a hand-built 17-node mask with
+  every face a mirror and two 2x2x2-node cubes at 1000 and 1010 V, handed to
+  `PoissonSolver3D.Solve` with no coarsening function and no declared smallest feature,
+  diverges in 3 cycles to 6.6e7 V, reported as not converged. The projected coarse levels keep
+  even-indexed nodes, so the three-node level holds neither cube and is a mirror box with
+  nothing fixed. The Galerkin hierarchy on the same mask converges inside its range (21
+  cycles), and the same cubes declared as geometry and built by `GeometryBuilder3D` are held
+  at the finest level by the representability guard (25 cycles, silent).
+  `AVolumeSolveThatDivergesSaysSo` and `TheSameMirroredCubesDeclaredAsGeometryStayInside` pin
+  both halves.
 - **An expression or derived parameter can be NaN or infinite and validate** (reported).
   Literals are checked for finiteness; the expression branch and `ParameterSurface`'s derived
   branch are not, and the validator's `<= 0` guards pass NaN. The 3-D cell-size fix closed one

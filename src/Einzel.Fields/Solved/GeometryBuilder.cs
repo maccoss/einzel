@@ -920,25 +920,35 @@ public static class GeometryBuilder
         var grid = BuildGrid(solve);
         var patterns = Patterns(solve);
         var solves = new List<ChannelSolve>(patterns.Count);
-        IReadOnlyList<Core.Results.ValidityWarning>? warnings = null;
+        IReadOnlyList<Core.Results.ValidityWarning>? mesh = null;
+        var channels = solve.Drives.Count > 0 || solve.Stages.Count > 0;
+        var ofSolves = new List<Core.Results.ValidityWarning>();
 
         for (var index = 0; index < patterns.Count; index++)
         {
             var potentialOf = patterns[index];
             var channel = SolvePattern(solve, grid, potentialOf, askMesh: index == 0);
 
-            // Every channel carries the same finding, because every channel solves on the
-            // same mesh round the same conductors; einzel solve reports it once per element.
-            warnings ??= channel.MeshWarnings;
+            mesh ??= channel.MeshWarnings;
+
+            // What the solver said of its own result, which is each channel's own: a
+            // pattern that left its applied range is one pattern, and is named.
+            ofSolves.AddRange(channels ? MaximumPrinciple.InChannel(channel.Report.Warnings, index) : channel.Report.Warnings);
 
             solves.Add(new ChannelSolve(
-                index, channel.FixedNodes, channel.CutLinks, channel.Potential, channel.Report with { Warnings = warnings ?? [] })
+                index, channel.FixedNodes, channel.CutLinks, channel.Potential, channel.Report)
             {
                 Holding = [.. solve.Electrodes.Select(e => Held(e, potentialOf))],
             });
         }
 
-        return solves;
+        // Every channel carries the element's findings - the mesh's, which are the same for
+        // every channel because every channel solves on the same mesh round the same
+        // conductors, and every channel's own - so einzel solve reports them once per element
+        // by reading any one.
+        IReadOnlyList<Core.Results.ValidityWarning> warnings = [.. mesh ?? [], .. ofSolves];
+
+        return [.. solves.Select(channel => channel with { Report = channel.Report with { Warnings = warnings } })];
     }
 
     /// <summary>Solves one channel's pattern, and lets go of everything but its potential.</summary>
@@ -1103,7 +1113,11 @@ public static class GeometryBuilder
         var (potential, report) = PoissonSolver2D.Solve(
             mask, solve.Tolerance, maximumCycles: 400, coarsen: coarse => BuildMask(solve, coarse));
 
-        report = report with { Warnings = SharedFaceNodes.Warnings(NodesOnSharedFaces(solve, grid, mask)) };
+        // Added to what the solver said of its own result, never in place of it.
+        report = report with
+        {
+            Warnings = [.. SharedFaceNodes.Warnings(NodesOnSharedFaces(solve, grid, mask)), .. report.Warnings],
+        };
 
         var solved = new SolvedField2D(
             potential,
@@ -1182,6 +1196,7 @@ public static class GeometryBuilder
 
         SolveReport worst = new(true, 0, 0.0, 0.0, 0.0);
         IReadOnlyList<Core.Results.ValidityWarning>? meshWarnings = null;
+        var ofSolves = new List<Core.Results.ValidityWarning>();
         IElectrostaticField? metal = null;
 
         for (var index = 0; index < groups.Count; index++)
@@ -1196,6 +1211,7 @@ public static class GeometryBuilder
                 SolvePattern(solve, grid, Weighted(group.Pattern), askMesh: index == 0);
 
             meshWarnings ??= warnings;
+            ofSolves.AddRange(MaximumPrinciple.InChannel(report.Warnings, index));
 
             IElectrostaticField basis = new SolvedField2D(
                 potential,
@@ -1230,9 +1246,13 @@ public static class GeometryBuilder
         // property of the mesh and the conductors, and every channel solves on both. Asked of
         // the first channel while its mask was in hand; a geometry with no channel is asked
         // node by node, as it always was.
+        //
+        // And every channel's own findings beside it, not the worst channel's alone: "worst"
+        // is by cycle count, and a pattern that left its applied range need not be the one
+        // that took longest.
         worst = worst with
         {
-            Warnings = meshWarnings ?? SharedFaceNodes.Warnings(NodesOnSharedFaces(solve, grid)),
+            Warnings = [.. meshWarnings ?? SharedFaceNodes.Warnings(NodesOnSharedFaces(solve, grid)), .. ofSolves],
         };
 
         // There is always a channel: a geometry with nothing on any electrode is given one of
