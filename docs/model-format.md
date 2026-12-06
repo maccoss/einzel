@@ -882,7 +882,8 @@ budget, and presented as an intermittent transmission loss rather than a fault.
 
 ### Electrodes
 
-Three primitives to begin with, chosen for coverage rather than convenience; a fourth,
+Three primitives to begin with - `rectangle`, `disc` and `edgeProfile` - chosen for
+coverage rather than convenience; a fourth,
 `polygon`, takes any closed outline and has its own section below.
 
 ```json

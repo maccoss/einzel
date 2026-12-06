@@ -58,22 +58,23 @@ from the register means nothing.
 ```
 Einzel.Core  Fields  Transport  Analysis  Library  Sweeps
 Einzel.Io  Project  Extensions  Render  Commands  Cli
-Einzel.Mcp  Shell  Wpf
+Einzel.Mcp  Shell  Update
 ```
 
 ### What does not
 
 ```
 Einzel.Compute      the SIMD and ILGPU dispatch layer (CMP-1, PERF-5)
-Einzel.Update       release check, staging, version policy (all of UPD, DST)
 ```
 
-The second is load-bearing for requirements that are otherwise met on paper:
-without `Einzel.Update`, GRD-11's defect taint has no published floor to compare a
-version against, and none of §18 can be exercised. The shell exists with eight of
+`Einzel.Update` (the launch-time release check, staging, and the installer's hooks) arrived
+with the installer and has met a stub feed only: no release is published, so GRD-11's defect
+taint still has no published floor to compare a version against. **The `UPD-*` register rows
+below still read Not built and have not been re-statused against it** (found 2026-12-05; each
+row needs its own evidence, which is its own change). The shell exists with nine of
 §16's eleven views built and two partly built - the sequence editor shows a timeline
-without editing it, and the animation timeline has no scrubbing - while the update notice
-waits on `Einzel.Update` (see [the shell section](#the-shell-and-the-rest-of-16)).
+without editing it, and the animation timeline has no scrubbing - and the update notice is
+one of the nine (see [the shell section](#the-shell-and-the-rest-of-16)).
 
 The shell is a **deliverable rather than a permission**, and the Windows GUI capability was
 part of why the toolchain is C# - a rationale r06 never records. It is `Einzel.Shell` on
@@ -2253,7 +2254,7 @@ requirement rather than two because of AGT-2, and Amendment 25 strengthens it: e
 shell action should be *expressible* as a CLI invocation and journalled as one, so a
 human's session hands over to an agent and back in the same vocabulary.
 
-**Eight of the eleven views exist**, and the window opens on a model: `einzel-shell
+**Nine of the eleven views exist**, and the window opens on a model: `einzel-shell
 models/reflectron.json` gives a parameter tree, a trajectory bundle coloured by energy over
 the drawn instrument and field, the journal, results grouped by §12's accuracy class, the
 regime along the path, and the declared timeline. `ShellSession` holds one model, the shared journal, and every
@@ -2327,7 +2328,7 @@ Every view §16 requires:
 | Project view with model-drift and engine-drift state | **Built** | `einzel project` - the models, studies, figures, tests and extensions, with each model in one of four states. The drift itself is `einzel verify`'s, which already separates what invalidates a result from what merely annotates it; **what verify cannot answer is what has never been run**, since it walks the manifests and a model with no result is reported by neither its success nor its failure. That is the state most models in a working project are in. Building it found a defect in verify - see Amendment 30. |
 | Extension manager | **Built** | **LIC-2 is met** (its register row has the evidence). It needed nothing new below the shell: the manifest already carried `licence` beside trust level, versions and compatible range, and `einzel ext list` already surfaced it, so the pane is presentation over `ExtensionCommand.List`. What the sandbox does not enforce is printed on the pane rather than behind a control. An SPDX identifier by convention rather than by validation: a checker that recognised some spellings and not others would report an unrecognised licence as no licence, which is the failure the field exists to prevent |
 | Journal with agent and human attribution | **Built** | `SessionJournal` in `Einzel.Commands`, rendered by the window beside the model tree, with the same entries an MCP client writes. A person sees what an agent did to their model, by name, and can undo it - which is MCP-1 and GRD-9 arriving where they were always aimed. Beneath it the same actions as `einzel` command lines (Amendment 25) |
-| Update notice with UPD-3's deferral options | Not built | Needs the whole of §18 |
+| Update notice with UPD-3's deferral options | **Built** | `UpdateNoticeBar` over `Einzel.Update`'s `UpdateWorkflow`: non-modal, offered once at launch, with download, restart, skip-this-version and not-now. Its decisions are tested against a stub feed (`Einzel.Update.Tests`); it has never met a published release, and the `UPD-*` register rows have not been re-statused. |
 
 **One view now exists on the CLI and not in the window**: `einzel render surface`, the
 potential-energy surface (2026-11-14). That is the direction AGT-2 allows - nothing exists *only*
@@ -2903,10 +2904,13 @@ published numbers.
 **R0, continued: what a newcomer and an index found.** Writing the first-lens tutorial meant
 following it, and compiling `docs/warning-codes.md` meant reading every construction site. Both
 are the "write the consumer" move that found the report's defects, and both found things no
-test had: all reported, none re-checked unless marked. **Re-checked on 2026-12-05 while
-running the tutorial, and still so**: the lens's first-solve warning, the missing axis-crossing
-figure, `outline --set` writing an out-of-bounds value and its `--dry-run` skipping the check,
-the three help entries, and `einzel new` onto an existing file.
+test had: all reported, none re-checked unless marked. **Re-checked on 2026-12-05 and still
+so**: the lens's first-solve warning (the tutorial's test asserts it) and the missing
+axis-crossing figure, by running the tutorial; and by hand, outside it, `outline --set`
+writing an out-of-bounds value while exiting 1, its `--dry-run` skipping the check,
+`einzel test --help` running the tests, `einzel render --help` showing the section usage only,
+the top-level help omitting `render still`, and `einzel new` onto an existing file reporting
+`SCHEMA_INVALID`.
 
 - **The printed interval on a solved model covers the integrator alone.** The lens run reports
   +/- 1.5e-8 us; doubling the mesh moves the flight time 1.07e-3 us, about 100,000 times that,
@@ -2938,46 +2942,40 @@ the three help entries, and `einzel new` onto an existing file.
 - **Results and regime cannot be stopped from the window**, because their command objects take
   no token and call back at no point; the window's Stop is for a watch only.
 
-**R1. Somebody else can install it and get through a first hour.** **The documents are done
-and held by tests (2026-12-05); what is left is a published release and three things in the
-window.** As recorded on 2026-11-14 the release workflow published `Einzel.Wpf` as the only
-shell and had no macOS asset, the pages said 19 templates, schema 0.9 and a Windows shell
-against 23, 0.14 and Avalonia, and there was no first-lens tutorial, no page mapping SIMION's
-terms onto these, and no index of warning and error codes. What is true now:
+**R1. Somebody else can install it and get through a first hour.** **The documents are
+written and held by tests, on Windows (2026-12-05); what is left is a published release, the
+`UPD-*` rows, and three things in the window.** As recorded on 2026-11-14 the release workflow
+published `Einzel.Wpf` as the only shell and had no macOS asset, the pages said 19 templates,
+schema 0.9 and a Windows shell against 23, 0.14 and Avalonia, and there was no first-lens
+tutorial, no page mapping SIMION's terms onto these, and no index of warning and error codes.
+What is true now (the findings are in `docs/changelog.md`, under "The pages a newcomer reads"):
 
 - **The release workflow** carries the Avalonia shell in every archive, macOS included, and
   `Einzel.Wpf` is deleted (item 5.4). The Avalonia window has a Stop for a watched run
   (`ShellSession.WatchAsync` takes the token), opens a model and starts one from a template.
-  **Still open**: it cannot stop results or regime; no release has been published (26.1.0 is a
-  draft on GitHub), so the installer and the archives have been built by the workflow and
-  installed by nobody outside it; nothing starts the window in CI.
 - **The three pages exist**: `docs/tutorial-first-lens.md`, `docs/coming-from-simion.md` and
-  `docs/warning-codes.md`, the last already held to the source by
-  `DocumentationWarningCodeTests`.
-- **The tutorial is run by a test.** `TutorialFirstLensTests` reads the page, runs every
-  `$ einzel` line on it in order in a fresh project, makes the edits the page describes from
-  the page's own JSON blocks, and compares what the commands print with what the page quotes
-  (text exactly, numbers to 1e-5, machine-dependent lines by their label). It was needed
-  within three weeks of the page being written: both `estimate` excerpts had gone stale (0.87 s
-  and 9.1 MiB quoted against 0.08 s and 8.6 MiB, and a sentence calling the estimate
-  pessimistic that the measured pilot has made untrue). The page now starts at install
-  (`einzel --version`, `einzel doctor`) and every command on it was re-run on this checkout.
-- **Counts are counted.** `DocumentationCountTests` holds the template count, the schema
-  version, the version in the tree, the test-assembly and example counts in this file's opening
-  line, the figure-of-merit table, the exit-code table, the verb list, the assembly table, the
-  electrode shapes, the shell's view count and the release pages' asset names to the code and
-  the workflow. Writing it found, beyond the items of 2026-11-14 that had already been
-  corrected by hand: the figure-of-merit table listing 14 of 23; `docs/cli.md` saying `render
-  still` is not built; `docs/model-format.md` listing three volume shapes of five and three
-  plane shapes of four; `docs/architecture.md`'s table without `Einzel.Update`; this file's
-  opening line saying 39 examples and "bar the WPF project"; and **both
-  `docs/model-format.md` and the SIMION page saying there is no angular-divergence setting**,
-  which `source.cloud.divergence` has been since the Kingdon trap. That last one is prose with
-  no count in it, and no test here would have found it; it was found by checking the SIMION
-  page's claims against `einzel schema`.
-- **Not held by any test**: prose claims without a number or a name in them (the divergence
-  statement above is the example), the quoted cold-start timings in `docs/cli.md`, and the
-  archive sizes in `release-notes/README.md`.
+  `docs/warning-codes.md`, the last held to the source by `DocumentationWarningCodeTests`.
+- **The tutorial is run by a test.** `TutorialFirstLensTests` runs every `$ einzel` line on the
+  page in order in a fresh project, with the page's own edits, and compares what is printed with
+  what is quoted: text exactly, numbers to 1e-5, wall-clock times free. A line that carries a
+  commit, a core count or a pilot's rate is held to the part that is the model's or the tree's.
+- **Counts are counted.** `DocumentationCountTests` holds to the code and the release workflow:
+  the template, example and schema-version statements (the listed sentences, and a sweep of the
+  README and every live page under `docs/` for any other), the version, the figure-of-merit,
+  exit-code and source-cloud tables, the verbs and `render` sub-verbs, the assembly lists here,
+  in `CLAUDE.md` and in `docs/architecture.md`, the electrode-shape lists, the shell's view
+  count here and in `docs/shell.md`, the release pages' assets and checksum scope, and that no
+  sentence names the WPF shell as a present fact.
+- **Still open.** No release is published (26.1.0 is a draft on GitHub): the installer and the
+  archives have been built by the workflow and installed by nobody, and the update check has
+  met a stub feed only. **The `UPD-1` to `UPD-12` register rows still read Not built** although
+  `Einzel.Update` and the window's notice exist; re-statusing them needs evidence row by row
+  and was not done here. The tutorial test has run on Windows only; CI is its first run on
+  Linux. The window cannot stop results or regime, and nothing starts it in CI.
+- **Not held by any test**: prose with no number or name in it (two pages said there was no
+  divergence setting, and it was found by reading `einzel schema`); the test total in this
+  file's opening line, which is dated; the cold-start timings in `docs/cli.md`; the archive
+  sizes in `release-notes/README.md`.
 
 **R2. Magnetic fields.** Three reviewers ranked this the largest gap independently: there is no
 B field and no velocity-dependent force anywhere. A uniform or imported B plus a v x B term in
@@ -3268,7 +3266,7 @@ the UI and render threads.
     The remainder is the front end: the entrance funnel and the gate the operating
     sequence opens and closes (see the TIMS front-end entry).
 
-5. **The shell (§16).** **Eight of the eleven views exist** — the table in
+5. **The shell (§16).** **Nine of the eleven views exist** — the table in
     [the shell section](#the-shell-and-the-rest-of-16) is the current one; this entry
     said three for a while after it stopped being true. The window opens on a model, and
     what remains divides into three kinds rather than one:
@@ -3290,8 +3288,8 @@ the UI and render threads.
       which is the first of §16's views to need nothing: `ExtensionCommand.List` already
       returned every field the pane shows, because `einzel ext list` had already been made
       to answer the same question.
-    - **A view that needs a whole assembly.** The update notice needs §18 and
-      `Einzel.Update`, which does not exist.
+    - ~~**A view that needs a whole assembly.**~~ **Built**: the update notice arrived
+      with `Einzel.Update` and the installer, and has met a stub feed only.
 
     **Twice a view could not be built until a command existed, and both times the
     command layer gained the capability.** The model tree needed `einzel outline`,
@@ -3360,8 +3358,7 @@ the UI and render threads.
 
     **Next, in order of what unblocks the most:** the density cloud, which needs only a
     surface since the density is already computed and contoured; the figure composer, whose
-    seam is already text the CLI executes; then the animation timeline's scrubbing. The
-    update notice needs `Einzel.Update`, which does not exist.
+    seam is already text the CLI executes; then the animation timeline's scrubbing.
 
     **The port to Avalonia is finished and WPF is deleted (2026-11-09).** Every view written
     for WPF from there would have been written twice. The four steps, all done:

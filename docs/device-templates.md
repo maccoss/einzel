@@ -1734,9 +1734,9 @@ usually the previous phase's and the disagreement it introduces lives at the end
 walking toward. The refusal names the stage.
 
 The geometry is fixed across states, so the expensive half is unchanged: one
-intersection test, or one witness search, per pair. **None of the twenty-two shipped
-templates is affected**, which is what makes this a guard written before the case
-rather than a fix after it.
+intersection test, or one witness search, per pair. **None of the twenty-two templates
+shipped when this was written is affected**, which is what makes this a guard written
+before the case rather than a fix after it.
 
 ## `paul-trap` — the 3-D quadrupole trap, and where its cut-off really is
 

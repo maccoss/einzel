@@ -17,10 +17,12 @@ You will:
 7. scan the voltage with a study file,
 8. pin a result with a test, and write a report.
 
-Every command below was run, in this order, on the 26.1.0 Release build. The
-output excerpts are copied from that session. Where lines are left out you will
-see `...`; long paths are shortened the same way. Your timings will differ, and
-so will the path separators if you are not on Windows.
+Every command below was run, in this order, on the 26.1.0 Release build, on
+Windows. The output excerpts are copied from those runs, and a test runs the page
+again on every change and compares what the commands print with what is quoted
+here. Where lines are left out you will see `...`; long paths are shortened the
+same way, and the commit a build came from is written `<commit>`. Your timings
+will differ, and so will the path separators if you are not on Windows.
 
 A test, `TutorialFirstLensTests`, reads this page, runs every `$ einzel` line on
 it in order, makes the edits it describes, and compares what the commands print
@@ -47,9 +49,9 @@ Open a new terminal and check:
 
 ```
 $ einzel --version
-26.1.0+93cc46fbfbf155aa7359516006a7ae2d018f3cbf
+26.1.0+<commit>
 $ einzel doctor
-ok   engine               26.1.0+93cc46fbfbf155aa7359516006a7ae2d018f3cbf
+ok   engine               26.1.0+<commit>
 ok   runtime              10.0.15
 ok   platform             Microsoft Windows 10.0.26300
 ok   schema descriptions  available
@@ -290,7 +292,7 @@ flight time   8.394351 +/- 1.49E-08 us
 energy drift  1.87E-009 relative (ACC-4 budget 1e-6)
 steps         3257, 0.0000 m advanced analytically
 final x       161.000000 mm
-engine        26.1.0+6ed90fd2f4578e17bbcb4eed4afa8dfba028c1e6, model sha256:8a298b2...
+engine        26.1.0+<commit>, model sha256:8a298b2...
 
 wrote results\einzel-lens.manifest.json
 wrote .einzel\einzel-lens.trajectory.vtu

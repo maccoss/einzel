@@ -48,13 +48,108 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
     {
         var templates = DeviceTemplates.Names().Count;
 
-        var stated = Claim(
-            "docs/extending.md",
-            @"\*\*([A-Za-z-]+|\d+) device templates have cost");
+        foreach (var (page, pattern) in new[]
+        {
+            ("docs/extending.md", @"\*\*([A-Za-z-]+|\d+) device templates have cost"),
+            ("SPEC.md", @"\| `LIB-1` \|[^\n]*\| \*\*Met\*\* \| ([A-Za-z-]+|\d+) device templates, all data"),
+            ("SPEC.md", @"\| `LIB-1` \|[^\n]* ([A-Za-z-]+|\d+) templates have cost [a-z]+ schema versions"),
+        })
+        {
+            var stated = Claim(page, pattern);
 
-        output.WriteLine($"templates: stated {stated}, shipped {templates}");
+            output.WriteLine($"{page,-20} templates: stated {stated}, shipped {templates}");
 
-        Assert.Equal(templates, Number(stated));
+            Assert.True(
+                Number(stated) == templates,
+                $"{page} says {stated} templates and {templates} ship");
+        }
+
+        // The register row's count of schema versions, as the extending page's below.
+        Assert.Equal(
+            ModelSchema.SupportedVersions.Count - 1,
+            Number(Claim("SPEC.md", @"\| `LIB-1` \|[^\n]* templates have cost ([a-z-]+) schema versions")));
+    }
+
+    /// <summary>
+    /// A count of fifteen or more templates or examples, on any page that describes the
+    /// present, is the count of all of them.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The claims the other tests read are sentences this file knows about. The defect this
+    /// class was written for was a number on five pages at once, and the next such number will
+    /// be in a sentence nobody listed. So every page is swept: a small number before
+    /// "templates" or "examples" is a subset ("three examples", "eleven templates and six
+    /// examples trip"), and a large one is a statement about the library.
+    /// </para>
+    /// <para>
+    /// A dated count is allowed where the paragraph says it is dated, and
+    /// <see cref="DatedCounts"/> lists each with the words that date it. An entry that no
+    /// longer matches anything fails, so the list cannot outlive what it excuses.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void ALargeCountOfTemplatesOrExamplesIsTheWholeCount()
+    {
+        var templates = DeviceTemplates.Names().Count;
+        var examples = ExampleModels.Names.Count;
+        var wrong = new List<string>();
+        var read = 0;
+        var excused = new HashSet<(string, string)>();
+
+        foreach (var page in LivePages())
+        {
+            foreach (var (paragraph, line) in Paragraphs(Read(page)))
+            {
+                foreach (Match claim in LargeCount().Matches(paragraph))
+                {
+                    int stated;
+
+                    try
+                    {
+                        stated = Number(claim.Groups[1].Value);
+                    }
+                    catch (FormatException)
+                    {
+                        // "the templates", "these examples": not a count.
+                        continue;
+                    }
+
+                    if (stated < 15)
+                    {
+                        continue;
+                    }
+
+                    read++;
+
+                    var dated = DatedCounts.FirstOrDefault(d => d.Page == page && paragraph.Contains(d.Words, StringComparison.Ordinal));
+
+                    if (dated != default)
+                    {
+                        excused.Add(dated);
+                        continue;
+                    }
+
+                    var actual = claim.Groups[2].Value == "templates" ? templates : examples;
+
+                    if (stated != actual)
+                    {
+                        wrong.Add($"{page}:{line}: '{claim.Value}', and there are {actual}");
+                    }
+                }
+            }
+        }
+
+        output.WriteLine($"{read} large counts read; {templates} templates, {examples} examples; {excused.Count} dated");
+
+        // The control: the sweep reads the sentence the first test in this class reads.
+        Assert.True(read >= 2, $"only {read} counts of templates or examples were read from the pages");
+        Assert.True(wrong.Count == 0, "not the whole count:\n  " + string.Join("\n  ", wrong));
+
+        foreach (var dated in DatedCounts)
+        {
+            Assert.True(excused.Contains(dated), $"{dated.Page} no longer has a dated count beside '{dated.Words}': remove it from DatedCounts");
+        }
     }
 
     /// <summary>Every shipped template has a place in the page that describes them.</summary>
@@ -99,6 +194,34 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
                 stated == current,
                 $"{page} says schema {stated} and this build writes {current}");
         }
+
+        // And anywhere else: a page that says what the schema is names this one, and no page
+        // names a version this build cannot read.
+        var named = 0;
+
+        foreach (var page in LivePages())
+        {
+            foreach (var (paragraph, line) in Paragraphs(Read(page)))
+            {
+                foreach (Match version in Regex.Matches(paragraph, @"\b[Ss]chema(?: version)? \**(\d+\.\d+)\b"))
+                {
+                    named++;
+
+                    Assert.True(
+                        ModelSchema.SupportedVersions.Contains(version.Groups[1].Value),
+                        $"{page}:{line} names schema {version.Groups[1].Value}, which this build does not read");
+                }
+
+                foreach (Match claim in Regex.Matches(paragraph, @"\b(?:at|current|currently|writes|now|is|latest) schema(?: version)?(?: is)? \**(\d+\.\d+)\b"))
+                {
+                    Assert.True(
+                        claim.Groups[1].Value == current,
+                        $"{page}:{line} says '{claim.Value}' and this build writes {current}");
+                }
+            }
+        }
+
+        Assert.True(named >= 10, $"only {named} schema versions were read from the pages");
 
         // "Twenty-three device templates have cost fourteen schema versions": the versions a
         // template has cost are the ones after the first, which every build could read.
@@ -238,11 +361,60 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
         Assert.True(verbs.Count >= 20, $"only {verbs.Count} verbs were read from the switch");
 
         var page = Read("docs/cli.md");
-        var missing = verbs.Where(v => !page.Contains($"`einzel {v}", StringComparison.Ordinal)).ToList();
+        // The verb whole: `einzel agents-md` does not show `einzel agents`.
+        var missing = verbs
+            .Where(v => !Regex.IsMatch(page, "`einzel " + Regex.Escape(v) + @"(?![A-Za-z-])"))
+            .ToList();
 
         output.WriteLine($"{verbs.Count} verbs, {missing.Count} not on the page");
 
         Assert.True(missing.Count == 0, "docs/cli.md does not show: " + string.Join(", ", missing));
+
+        // The things `render` draws, read from where the dispatcher tells them apart.
+        var render = Regex.Match(program, "word is ((?:\"[a-z]+\"(?: or )?)+)");
+
+        Assert.True(render.Success, "the render sub-verbs were not found in Program.cs");
+
+        var kinds = Regex.Matches(render.Groups[1].Value, "\"([a-z]+)\"").Select(m => m.Groups[1].Value).ToList();
+
+        Assert.True(kinds.Count >= 4 && kinds.Contains("still"), $"only {string.Join(", ", kinds)} were read as render sub-verbs");
+
+        foreach (var kind in kinds)
+        {
+            Assert.True(
+                page.Contains($"| `einzel render {kind} ", StringComparison.Ordinal),
+                $"docs/cli.md's verb table has no row for `einzel render {kind}`");
+
+            // The page once said `still` "is named and refused with a reason", across a line
+            // break and with no "not built" in it, so the sentence is read whole.
+            Assert.DoesNotMatch(@"`(render )?" + kind + @"`[^.]{0,160}\b((is|are) not (yet )?built|named and refused)", page);
+        }
+
+        // And the page says so in one sentence, which names every one and counts them.
+        Assert.Equal(kinds.Count, Number(Claim("docs/cli.md", @"All ([a-z]+) render verbs -\s+[^-]+?\s+- exist\.", RegexOptions.Singleline)));
+
+        var named = Claim("docs/cli.md", @"All [a-z]+ render verbs -\s+([^-]+?)\s+- exist\.", RegexOptions.Singleline);
+
+        foreach (var kind in kinds)
+        {
+            Assert.True(
+                named.Contains($"`{kind}`", StringComparison.Ordinal),
+                $"docs/cli.md's sentence on the render verbs does not name `{kind}`");
+        }
+
+        // A verb the page says is not built is one the dispatcher does not take, and an
+        // assembly it says a verb needs is one that is missing.
+        foreach (Match notBuilt in Regex.Matches(page, @"Not (?:yet )?built: (?:an? )?`([a-z-]+)`"))
+        {
+            Assert.False(verbs.Contains(notBuilt.Groups[1].Value), $"docs/cli.md says `{notBuilt.Groups[1].Value}` is not built, and the dispatcher takes it");
+        }
+
+        foreach (Match needs in Regex.Matches(page, @"`([a-z-]+)`, which needs `Einzel\.([A-Za-z]+)`"))
+        {
+            Assert.False(
+                Directory.Exists(Path.Combine(RepositoryRoot(), "src", "Einzel." + needs.Groups[2].Value)),
+                $"docs/cli.md says `{needs.Groups[1].Value}` needs Einzel.{needs.Groups[2].Value}, as though that were missing, and it exists");
+        }
     }
 
     /// <summary>The architecture page's table is the assemblies under <c>src/</c>.</summary>
@@ -274,11 +446,59 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
         Assert.True(gone.Count == 0, "docs/architecture.md's table lists assemblies that do not exist: " + string.Join(", ", gone));
 
         // What the page says is not built must really be absent.
-        var sentenceEnd = page.IndexOf('.', tableEnd + "Not yet built: `Einzel.".Length);
+        // The sentence ends at a full stop followed by white space: the one inside `Einzel.X`
+        // is followed by a letter.
+        var sentence = Regex.Match(page[tableEnd..], @"^.*?\.(?=\s)", RegexOptions.Singleline).Value;
+        var notBuilt = Regex.Matches(sentence, @"`(Einzel\.[A-Za-z]+)`").Select(m => m.Groups[1].Value).ToList();
 
-        foreach (var name in Regex.Matches(page[tableEnd..sentenceEnd], @"`(Einzel\.[A-Za-z]+)`").Select(m => m.Groups[1].Value))
+        Assert.True(notBuilt.Count > 0, "docs/architecture.md's 'Not yet built' sentence names no assembly");
+
+        foreach (var name in notBuilt)
         {
             Assert.False(present.Contains(name), $"docs/architecture.md says {name} is not yet built, and src/{name} exists");
+        }
+
+        // CLAUDE.md carries the same list as a block of `Einzel.Name   what it is` lines: every
+        // assembly that exists has a line, and a line for one that does not says so.
+        var block = Regex.Matches(Read("CLAUDE.md"), @"^(Einzel\.[A-Za-z]+) {2,}([^\r\n]*)", RegexOptions.Multiline)
+            .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value, StringComparer.Ordinal);
+
+        Assert.True(block.Count >= 10, $"only {block.Count} assemblies were read from CLAUDE.md's block");
+
+        foreach (var name in present)
+        {
+            Assert.True(block.ContainsKey(name), $"CLAUDE.md's assembly block has no line for {name}");
+        }
+
+        foreach (var (name, what) in block.Where(b => !present.Contains(b.Key)))
+        {
+            Assert.True(
+                what.Contains("not built", StringComparison.Ordinal),
+                $"CLAUDE.md's assembly block lists {name}, which is not under src/, without saying it is not built");
+        }
+
+        // SPEC.md says it as two blocks, and for a month listed the deleted WPF project under
+        // the first and Einzel.Update under the second.
+        var spec = Read("SPEC.md");
+        var exists = Regex.Match(spec, @"### What exists\s+```\s+(.*?)```", RegexOptions.Singleline);
+        var doesNot = Regex.Match(spec, @"### What does not\s+```\s+(.*?)```", RegexOptions.Singleline);
+
+        Assert.True(exists.Success && doesNot.Success, "SPEC.md no longer has its 'What exists' and 'What does not' blocks");
+
+        var listed = Regex.Matches(exists.Groups[1].Value, @"[A-Z][A-Za-z]+")
+            .Select(m => m.Value)
+            .Where(w => w != "Einzel")
+            .Select(w => "Einzel." + w)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.True(
+            listed.SetEquals(present),
+            "SPEC.md's 'What exists' block and src/ differ by: "
+            + string.Join(", ", listed.Except(present).Concat(present.Except(listed)).Order(StringComparer.Ordinal)));
+
+        foreach (var name in Regex.Matches(doesNot.Groups[1].Value, @"^(Einzel\.[A-Za-z]+)", RegexOptions.Multiline).Select(m => m.Groups[1].Value))
+        {
+            Assert.False(present.Contains(name), $"SPEC.md lists {name} under 'What does not' exist, and src/{name} exists");
         }
     }
 
@@ -308,16 +528,78 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
 
         Assert.True(shapes.Count >= 8, $"only {shapes.Count} shapes were read from the validator");
 
-        foreach (var page in ShapePages)
-        {
-            var text = Read(page);
-            // Backticked in prose, or quoted as the value a document writes.
-            var missing = shapes
-                .Where(s => !text.Contains($"`{s}`", StringComparison.Ordinal)
-                    && !text.Contains($"\"shape\": \"{s}\"", StringComparison.Ordinal))
-                .ToList();
+        var planeShapes = Regex.Matches(plane.Groups[1].Value, "[a-zA-Z]+").Select(m => m.Value).ToList();
+        var volumeShapes = shapes.Except(planeShapes, StringComparer.Ordinal).ToList();
 
-            Assert.True(missing.Count == 0, $"{page} does not name the shape(s): " + string.Join(", ", missing));
+        Assert.True(planeShapes.Count >= 4 && volumeShapes.Count >= 5, "the plane and volume shapes were not told apart");
+
+        // Where a page lists the shapes, the list is whole. Each list is found by the words
+        // that open it, because every shape is also mentioned somewhere else on its page, and
+        // a check that a shape appears anywhere on the page holds no list to anything.
+        foreach (var (page, opens, expected) in new[]
+        {
+            ("docs/model-format.md", "primitives to begin with", planeShapes),
+            ("docs/model-format.md", "Three simple primitives:", volumeShapes),
+            ("docs/device-templates.md", "The two-dimensional primitives are", shapes),
+            ("docs/coming-from-simion.md", "- **2-D:**", planeShapes),
+            ("docs/coming-from-simion.md", "- **3-D:**", volumeShapes),
+        })
+        {
+            var list = Paragraphs(Read(page)).Select(p => p.Text).FirstOrDefault(p => p.Contains(opens, StringComparison.Ordinal));
+
+            Assert.True(list is not null, $"{page} no longer has the list that opens '{opens}'");
+
+            var missing = expected.Where(s => !list!.Contains($"`{s}`", StringComparison.Ordinal)).ToList();
+
+            Assert.True(missing.Count == 0, $"{page}'s list opening '{opens}' does not name: " + string.Join(", ", missing));
+        }
+    }
+
+    /// <summary>
+    /// The table of what a source cloud declares has a row for every property the document
+    /// type has.
+    /// </summary>
+    /// <remarks>
+    /// Two pages said there is no angular-divergence setting for as long as there had been one.
+    /// That was prose with no count in it; this is the nearest thing to it that can be counted.
+    /// </remarks>
+    [Fact]
+    public void TheCloudTableIsTheCloudDocument()
+    {
+        var properties = typeof(CloudDocument).GetProperties()
+            .Where(p => p.DeclaringType == typeof(CloudDocument) && p.Name != "EqualityContract")
+            .Select(p => char.ToLowerInvariant(p.Name[0]) + p.Name[1..])
+            .ToList();
+
+        Assert.True(properties.Count >= 6 && properties.Contains("ions"), $"only {string.Join(", ", properties)} were read from CloudDocument");
+
+        var page = Read("docs/model-format.md");
+        var start = page.IndexOf("### The source cloud", StringComparison.Ordinal);
+
+        Assert.True(start >= 0, "docs/model-format.md has no 'The source cloud' section");
+
+        var section = page[start..page.IndexOf("\n## ", start, StringComparison.Ordinal)];
+        var rows = FigureRow().Matches(section).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+
+        output.WriteLine($"{properties.Count} properties, {rows.Count} rows");
+
+        var missing = properties.Where(p => !rows.Contains(p)).ToList();
+        var extra = rows.Where(r => !properties.Contains(r)).ToList();
+
+        Assert.True(missing.Count == 0, "docs/model-format.md's cloud table lacks: " + string.Join(", ", missing));
+        Assert.True(extra.Count == 0, "docs/model-format.md's cloud table lists what a cloud does not have: " + string.Join(", ", extra));
+
+        // The SIMION page describes the same cloud in a sentence.
+        var simion = Read("docs/coming-from-simion.md");
+
+        if (properties.Contains("divergence"))
+        {
+            Assert.True(simion.Contains("`divergence`", StringComparison.Ordinal), "docs/coming-from-simion.md does not name the cloud's `divergence`");
+        }
+
+        foreach (var text in new[] { section, simion })
+        {
+            Assert.DoesNotMatch(@"[Tt]here is (deliberately )?no (angular[- ])?divergence setting", text);
         }
     }
 
@@ -343,6 +625,28 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
         output.WriteLine($"views: stated {stated}; {tabs.Count} tabs ({string.Join(", ", tabs)}) and {notTabs} others");
 
         Assert.Equal(tabs.Count + notTabs, stated);
+
+        // SPEC.md says it three times, and for a while said eight in all three while the
+        // shell page said nine.
+        var spec = Read("SPEC.md");
+        var inSpec = Regex.Matches(spec, @"\*\*([A-Za-z-]+) of the eleven views exist\*\*")
+            .Concat(Regex.Matches(spec, @"The shell exists with ([a-z-]+) of\s+§16's eleven views built"))
+            .Select(m => m.Groups[1].Value)
+            .ToList();
+
+        Assert.True(inSpec.Count == 3, $"SPEC.md states the view count in {inSpec.Count} places this test can read, and it was three");
+
+        foreach (var count in inSpec)
+        {
+            Assert.True(Number(count) == tabs.Count + notTabs, $"SPEC.md says {count} of the eleven views exist, and the window has {tabs.Count + notTabs}");
+        }
+
+        // The update notice is one of them: no page may say it waits on an assembly that is there.
+        if (Directory.Exists(Path.Combine(RepositoryRoot(), "src", "Einzel.Update")))
+        {
+            Assert.DoesNotMatch(@"`Einzel\.Update`,? which does not exist|waits on `Einzel\.Update`", spec);
+            Assert.DoesNotMatch(@"\| Update notice[^|]*\| Not built \|", spec);
+        }
 
         var opening = Read("docs/shell.md");
         opening = opening[..opening.IndexOf("**There was a second shell", StringComparison.Ordinal)];
@@ -402,6 +706,18 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
             releases.Contains($"--version {vpk} ", StringComparison.Ordinal),
             $"release-notes/README.md's local packing recipe does not use vpk {vpk}, which the workflow pins");
 
+        // What the one checksum file covers is what the workflow feeds to sha256sum.
+        var sums = Regex.Match(workflow, @"\{ find ([^\n]+)\n\s+find ([^\n]+)\n\s+\} \| xargs -0 sha256sum");
+
+        Assert.True(sums.Success, "the checksum step was not found in release.yml");
+        Assert.Contains("einzel-installer", sums.Groups[2].Value, StringComparison.Ordinal);
+
+        var covers = Claim("release-notes/README.md", @"`SHA256SUMS\.txt`, one file over ([^.]+)\.", RegexOptions.Singleline);
+
+        Assert.True(
+            covers.Contains("installer", StringComparison.Ordinal) && covers.Contains("archives", StringComparison.Ordinal),
+            $"release-notes/README.md says SHA256SUMS.txt is over '{covers}', and the workflow sums the archives and the installer's files");
+
         // The three executables every archive is checked to hold.
         var apps = Regex.Match(workflow, @"for app in ((?:[a-z-]+:[A-Za-z.]+ ?)+);").Groups[1].Value
             .Split(' ', StringSplitOptions.RemoveEmptyEntries)
@@ -434,67 +750,98 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
     /// <remarks>
     /// <para>
     /// The WPF shell was deleted on 2026-11-09 and several pages went on describing it. History
-    /// is allowed to mention it - <c>docs/shell.md</c> tells the story of the replacement at
-    /// length, and the chronological records are records - so what is refused is narrow: the
-    /// project name <c>Einzel.Wpf</c> outside a page that tells that history, a
-    /// <c>net10.0-windows</c> target stated outside it, and the phrase "Windows-only" anywhere
-    /// it is not about the deleted shell.
+    /// is allowed to mention it, so what is refused is a sentence that names it - "WPF",
+    /// "Windows-only", a <c>-windows</c> target, the project or its assembly - with nothing in
+    /// the same sentence that puts it in the past or denies it: was, had, gone, deleted, no,
+    /// not, refuses. A line of a fenced block is a sentence of its own, which is what an
+    /// assembly table row is.
+    /// </para>
+    /// <para>
+    /// <b>What this cannot see.</b> A sentence that says the shell is Windows-only and also
+    /// happens to contain "was" or "not" passes; so does one that says it without any of the
+    /// words above ("the window needs DirectX"). It is a net for the statements that were
+    /// actually left behind, not a reading of the page. The pages that are records - the
+    /// changelog, the lessons, the Astral log, the findings - are not read, and of
+    /// <c>docs/shell.md</c>, most of which was written about the WPF shell, only the opening
+    /// that describes the present one. Of <c>SPEC.md</c>, the section that says where the
+    /// project is.
     /// </para>
     /// </remarks>
     [Fact]
     public void NoPageDescribesAWindowsOnlyShell()
     {
-        var pages = new List<string> { "README.md", "CLAUDE.md", "release-notes/README.md" };
+        var texts = new List<(string Page, string Text)>
+        {
+            ("CLAUDE.md", Read("CLAUDE.md")),
+            ("release-notes/README.md", Read("release-notes/README.md")),
+        };
 
-        pages.AddRange(
-            Directory.EnumerateFiles(Path.Combine(RepositoryRoot(), "docs"), "*.md")
-                .Select(p => "docs/" + Path.GetFileName(p))
-                .Where(p => p is not ("docs/changelog.md" or "docs/astral-log.md" or "docs/lessons.md"
-                    or "docs/shell.md" or "docs/spec-findings.md"))
-                .Order(StringComparer.Ordinal));
+        texts.AddRange(LivePages().Where(p => p != "docs/shell.md").Select(p => (p, Read(p))));
+
+        var shell = Read("docs/shell.md");
+        var history = shell.IndexOf("**There was a second shell", StringComparison.Ordinal);
+
+        Assert.True(history > 0, "docs/shell.md no longer marks where its account of the WPF shell begins");
+
+        texts.Add(("docs/shell.md (opening)", shell[..history]));
+
+        var spec = Read("SPEC.md");
+        var where = spec.IndexOf("## Where the project is", StringComparison.Ordinal);
+        var delivery = spec.IndexOf("## Delivery: planned against actual", StringComparison.Ordinal);
+
+        Assert.True(where > 0 && delivery > where, "SPEC.md no longer has its 'Where the project is' section");
+
+        texts.Add(("SPEC.md (where the project is)", spec[where..delivery]));
 
         var wrong = new List<string>();
-        var read = 0;
+        var sentences = 0;
+        var named = 0;
 
-        foreach (var page in pages)
+        foreach (var (page, text) in texts)
         {
-            var lines = Read(page).Split('\n');
-            read += lines.Length;
-
-            for (var i = 0; i < lines.Length; i++)
+            foreach (var (paragraph, line) in Paragraphs(text))
             {
-                var line = lines[i];
-
-                if (line.Contains("Einzel.Wpf", StringComparison.Ordinal)
-                    || line.Contains("einzel-shell-wpf", StringComparison.Ordinal))
+                foreach (var sentence in SentenceEnd().Split(paragraph))
                 {
-                    // The release pages name the retired assembly as the thing the workflow
-                    // refuses to ship, and CLAUDE.md records its deletion.
-                    if (line.Contains("refus", StringComparison.Ordinal)
-                        || line.Contains("gone", StringComparison.Ordinal)
-                        || line.Contains("deleted", StringComparison.Ordinal))
+                    sentences++;
+
+                    if (!WindowsShellTerm().IsMatch(sentence))
                     {
                         continue;
                     }
 
-                    wrong.Add($"{page}:{i + 1}: names the WPF project as though it existed");
-                }
+                    named++;
 
-                if (line.Contains("WPF (Windows-only)", StringComparison.Ordinal)
-                    || line.Contains("Einzel.Wpf         shell", StringComparison.Ordinal)
-                    || Regex.IsMatch(line, @"\bthe (WPF|Windows) shell (is|draws|opens|shows|has)\b"))
-                {
-                    wrong.Add($"{page}:{i + 1}: describes a WPF or Windows shell in the present tense");
+                    if (!PastOrDenied().IsMatch(sentence))
+                    {
+                        wrong.Add($"{page}:{line}: '{sentence.Trim()}'");
+                    }
                 }
             }
         }
 
-        Assert.True(read > 5000, $"only {read} lines were read across {pages.Count} pages");
+        output.WriteLine($"{texts.Count} pages, {sentences} sentences, {named} naming the WPF shell, {wrong.Count} as a present fact");
 
-        output.WriteLine($"{pages.Count} pages, {read} lines, {wrong.Count} wrong");
+        Assert.True(sentences > 3000, $"only {sentences} sentences were read across {texts.Count} pages");
 
-        Assert.Empty(wrong);
+        // The control: the history is on these pages, so a net that caught nothing would be
+        // one that had stopped reading.
+        Assert.True(named >= 5, $"only {named} sentences naming the WPF shell were found, and the pages tell its history");
+        Assert.True(wrong.Count == 0, "described as a present fact:\n  " + string.Join("\n  ", wrong));
     }
+
+    /// <summary>The net itself: what it catches and what it lets by.</summary>
+    [Theory]
+    [InlineData("The shell is Windows-only and needs WPF.", true)]
+    [InlineData("The window is a Windows (WPF) application targeting net10.0-windows.", true)]
+    [InlineData("1,744 tests across thirteen assemblies, green on Windows and (bar the WPF project) Linux.", true)]
+    [InlineData("Einzel.Wpf         shell, viewport, panels (WPF, Windows-only)", true)]
+    [InlineData("There was a second shell on WPF, Windows-only, and it was deleted.", false)]
+    [InlineData("There is no Windows-only test project now.", false)]
+    [InlineData("The workflow refuses an archive that holds `einzel-shell-wpf`.", false)]
+    [InlineData("The shell runs on Windows, Linux and macOS.", false)]
+    public void ASentenceAboutTheWpfShellIsCaughtUnlessItIsHistory(string sentence, bool caught) =>
+        Assert.Equal(caught, WindowsShellTerm().IsMatch(sentence) && !PastOrDenied().IsMatch(sentence));
 
     /// <summary>The model tree, the viewport and the update notice: views with no tab.</summary>
     private static readonly string[] ViewsThatAreNotTabs =
@@ -507,9 +854,99 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
     /// <summary>The pages that say what a release holds.</summary>
     private static readonly string[] ReleasePages = ["README.md", "docs/install.md", "release-notes/README.md"];
 
-    /// <summary>The pages that list the electrode shapes.</summary>
-    private static readonly string[] ShapePages =
-        ["docs/model-format.md", "docs/coming-from-simion.md", "docs/device-templates.md"];
+    /// <summary>
+    /// Counts that are dated where they stand, and the words in the same paragraph that date
+    /// them.
+    /// </summary>
+    private static readonly (string Page, string Words)[] DatedCounts =
+    [
+        ("docs/cli.md", "corpus examples there were"),
+        ("docs/numerics.md", "the other twenty-six examples"),
+        ("docs/device-templates.md", "templates shipped when this was written"),
+    ];
+
+    /// <summary>
+    /// The README and the pages under <c>docs/</c> that describe the present. The four left out
+    /// are records, in which a count or a version is what was true on the day it was written.
+    /// </summary>
+    private static List<string> LivePages()
+    {
+        var pages = new List<string> { "README.md" };
+
+        pages.AddRange(
+            Directory.EnumerateFiles(Path.Combine(RepositoryRoot(), "docs"), "*.md")
+                .Select(p => "docs/" + Path.GetFileName(p))
+                .Where(p => p is not ("docs/changelog.md" or "docs/astral-log.md" or "docs/lessons.md" or "docs/spec-findings.md"))
+                .Order(StringComparer.Ordinal));
+
+        Assert.True(pages.Count >= 15, $"only {pages.Count} pages were found under docs/");
+
+        return pages;
+    }
+
+    /// <summary>
+    /// A page as paragraphs with the line each starts on: wrapped lines joined with a space, a
+    /// list item, a heading or a table row a paragraph of its own, and each line of a fenced
+    /// block likewise.
+    /// </summary>
+    private static List<(string Text, int Line)> Paragraphs(string page)
+    {
+        var paragraphs = new List<(string, int)>();
+        var current = new List<string>();
+        var startedAt = 0;
+        var fenced = false;
+        var lines = page.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+
+        void Close()
+        {
+            if (current.Count > 0)
+            {
+                paragraphs.Add((string.Join(' ', current), startedAt));
+                current.Clear();
+            }
+        }
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i].Trim();
+
+            if (line.StartsWith("```", StringComparison.Ordinal))
+            {
+                Close();
+                fenced = !fenced;
+                continue;
+            }
+
+            if (line.Length == 0)
+            {
+                Close();
+                continue;
+            }
+
+            var alone = fenced || line.StartsWith('|') || line.StartsWith('#');
+
+            if (alone || line.StartsWith("- ", StringComparison.Ordinal))
+            {
+                Close();
+            }
+
+            if (current.Count == 0)
+            {
+                startedAt = i + 1;
+            }
+
+            current.Add(line);
+
+            if (alone)
+            {
+                Close();
+            }
+        }
+
+        Close();
+
+        return paragraphs;
+    }
 
     private static string Claim(string page, string pattern, RegexOptions options = RegexOptions.Multiline)
     {
@@ -594,6 +1031,22 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
         // when it cannot find what it checks is worse than one that is absent.
         throw new FileNotFoundException("SPEC.md is not above the test binary");
     }
+
+    /// <summary>A count written before "templates" or "examples", with the usual words between.</summary>
+    [GeneratedRegex(@"\b([A-Za-z]+(?:-[a-z]+)?|\d+) (?:device |shipped |reference |corpus |worked )*(templates|examples)\b")]
+    private static partial Regex LargeCount();
+
+    /// <summary>Where one sentence ends and the next begins.</summary>
+    [GeneratedRegex(@"(?<=[.!?])[*""')\]]*\s+(?=[A-Z*`""(\[])")]
+    private static partial Regex SentenceEnd();
+
+    /// <summary>What names the deleted shell or its platform.</summary>
+    [GeneratedRegex(@"Windows-only|-windows\b|\bWPF\b|Einzel\.Wpf|einzel-shell-wpf")]
+    private static partial Regex WindowsShellTerm();
+
+    /// <summary>What puts a sentence in the past, or denies what it names.</summary>
+    [GeneratedRegex(@"\b(was|were|had|gone|deleted|retired|removed|replaced|refus\w+|existed|preceded|froze|never|no|not|until|came first)\b")]
+    private static partial Regex PastOrDenied();
 
     /// <summary>A row of the figure-of-merit table: its backticked name in the first column.</summary>
     [GeneratedRegex(@"^\| `([A-Za-z0-9]+)` \|", RegexOptions.Multiline)]

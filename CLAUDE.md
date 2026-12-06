@@ -126,7 +126,7 @@ einzel ext test|register | schema | templates | examples
 einzel agents-md | doctor | self-update
 ```
 
-That block is section 15's list. What is built is what `einzel --help` prints, which a test holds to the dispatcher: it adds `outline`, `probe`, `scan`, `boundary`, `optimise`, `compare`, `project`, `report`, `render surface` and `agents`, and there is no `self-update` verb (the installed window checks at launch through `Einzel.Update`; the CLI never touches the network).
+That block is section 15's list. What is built is what the dispatcher in `src/Einzel.Cli/Program.cs` takes, and `docs/cli.md` lists it (a test holds that page to the dispatcher). It adds `outline`, `probe`, `scan`, `boundary`, `optimise`, `compare`, `project`, `report`, `render still`, `render surface`, `ext list` and `agents`; `einzel --help` prints all of it but `render still`, an omission recorded in SPEC.md. There is no `self-update` verb (the installed window checks at launch through `Einzel.Update`; the CLI never touches the network).
 
 CLI contract: `--json` on every verb, results on stdout and diagnostics on stderr, documented distinct exit codes per failure class, `--dry-run` on every mutating command, deterministic output ordering, and cold start to first output under 500 ms with no network call in that path (CLI-1..6, PERF-8).
 

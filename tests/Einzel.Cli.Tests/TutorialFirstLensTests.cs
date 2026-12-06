@@ -32,8 +32,11 @@ namespace Einzel.Cli.Tests;
 /// for anything, as the page says it does; numbers are compared to a relative 1e-5, because a
 /// flight time's last digits differ between the Windows and Linux math libraries. Lines whose
 /// content is a property of the machine or of the commit - timings, the measured solve rate,
-/// the engine's commit, hashes, an interval that is integrator noise - are held to their label
-/// alone, and <see cref="MachineDependent"/> lists each kind with its reason.
+/// the engine's commit, hashes, an interval that is integrator noise - are not compared whole,
+/// and <see cref="MachineDependent"/> lists each kind with its reason and with what of it is
+/// still held: the version before the commit, the runtime's major version, an estimate's
+/// memory and the sentences of its account that do not depend on the machine. A kind with
+/// nothing to hold is held to its label, which is never empty.
 /// </para>
 /// <para>
 /// <b>This is not an engine regression test and its numbers are not expectations of the
@@ -46,23 +49,161 @@ namespace Einzel.Cli.Tests;
 public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
 {
     /// <summary>
-    /// Quoted lines held to their label alone, each with why its content cannot be held.
+    /// A kind of quoted line that cannot be compared whole: what marks it, why, and what of it
+    /// is held all the same. <see cref="Hold"/> returns what is wrong, or null; where it is
+    /// absent the line is held to its label.
     /// </summary>
-    private static readonly (Regex Pattern, string Why)[] MachineDependent =
+    private sealed record Kind(Regex Pattern, string Why, Func<string, Command, IReadOnlyList<string>, string?>? Hold = null);
+
+    /// <summary>The kinds, each with why its content cannot be held whole.</summary>
+    private static readonly Kind[] MachineDependent =
     [
-        (new(@"^\d+\.\d+\.\d+\+"), "the version line carries the commit"),
-        (new(@"^ok\s+(engine|runtime|platform)\b"), "doctor's account of this machine"),
-        (new(@"^(total|in flight)\b"), "an estimate total: how many cores run at once, and a time rounded to a second"),
-        (new(@"^basis:"), "the estimate's account of its own pilot, which takes one of two wordings by how long the pilot ran"),
-        (new(@"^engine\b"), "the commit, and a hash of the model text"),
-        (new(@"cycles at factor"), "a residual at the edge of double precision"),
-        (new(@"^convergence in\b"), "the observed order is a fit to integrator noise"),
-        (new(@"^energy drift\b"), "parts in a billion, different on each math library"),
-        (new(@"^energyDrift\b"), "the same quantity, in a test's report"),
-        (new(@"^steps\b"), "the step count follows the step controller's last bits"),
-        (new(@"^decimated to\b"), "the sample count follows the step count"),
-        (new(@"^\[Qualified\] CONVERGENCE_ORDER_BELOW_NOMINAL"), "an order fitted to noise, and on how many points"),
+        new(new(@"^\d+\.\d+\.\d+\+"), "the version line carries the commit",
+            (quoted, _, lines) => VersionThenCommit(quoted, lines, @"^", @"$")),
+        new(new(@"^ok engine\b"), "doctor's engine line carries the commit",
+            (quoted, _, lines) => VersionThenCommit(quoted, lines, @"^ok engine ", @"$")),
+        new(new(@"^ok runtime\b"), "the runtime's patch version is this machine's", RuntimeMajor),
+        new(new(@"^ok platform\b"), "doctor's account of this machine"),
+        new(new(@"^in flight\b"), "how many evaluations run at once is how many cores there are", InFlight),
+        new(new(@"^total\b"), "a time rounded to a second, and a peak that is the memory of however many run at once", Total),
+        new(new(@"^basis:"), "the estimate's account of its own pilot, which takes one of two wordings by how long the pilot ran", Basis),
+        new(new(@"^engine\b"), "the commit, and a hash of the model text",
+            (quoted, _, lines) => VersionThenCommit(quoted, lines, @"^engine ", @", model sha256:[0-9a-f]+")),
+        new(new(@"cycles at factor"), "a residual at the edge of double precision",
+            (_, _, lines) => lines.Any(l => Regex.IsMatch(l, @"^\d+ cycles at factor \d+\.\d+, residual \S+ of initial$"))
+                ? null
+                : "and the command printed no line of the form 'N cycles at factor F, residual R of initial'"),
+        new(new(@"^convergence in\b"), "the observed order is a fit to integrator noise"),
+        new(new(@"^energy drift\b"), "parts in a billion, different on each math library"),
+        new(new(@"^energyDrift\b"), "the same quantity, in a test's report"),
+        new(new(@"^steps\b"), "the step count follows the step controller's last bits"),
+        new(new(@"^decimated to\b"), "the sample count follows the step count"),
+        new(new(@"^\[Qualified\] CONVERGENCE_ORDER_BELOW_NOMINAL"), "an order fitted to noise, and on how many points"),
     ];
+
+    /// <summary>
+    /// A line that carries the version and then the commit: the version the page writes is the
+    /// tree's, and the command printed that version followed by a commit.
+    /// </summary>
+    private static string? VersionThenCommit(string quoted, IReadOnlyList<string> lines, string before, string after)
+    {
+        var version = TreeVersion.Value;
+        var written = Regex.Match(Normalize(quoted), before + @"(\d+\.\d+\.\d+)\+");
+
+        if (!written.Success || written.Groups[1].Value != version)
+        {
+            return $"and the version in the tree is {version}";
+        }
+
+        var wanted = new Regex(before + Regex.Escape(version) + @"\+[0-9a-f]{7,40}" + after);
+
+        return lines.Any(wanted.IsMatch) ? null : $"and the command printed no line matching {wanted}";
+    }
+
+    /// <summary>The runtime's major version is the one this test, and so the command, runs on.</summary>
+    private static string? RuntimeMajor(string quoted, Command command, IReadOnlyList<string> lines)
+    {
+        var major = Environment.Version.Major.ToString(CultureInfo.InvariantCulture);
+
+        if (!Regex.IsMatch(Normalize(quoted), @"^ok runtime " + major + @"\.\d"))
+        {
+            return $"and the runtime is .NET {major}";
+        }
+
+        return lines.Any(l => l.StartsWith($"ok runtime {major}.", StringComparison.Ordinal))
+            ? null
+            : $"and the command printed no 'ok runtime {major}.' line";
+    }
+
+    /// <summary>"in flight N at once, M MiB each": M is the model's, N is the machine's.</summary>
+    private static string? InFlight(string quoted, Command command, IReadOnlyList<string> lines)
+    {
+        var written = InFlightLine().Match(Normalize(quoted));
+        var printed = lines.Select(l => InFlightLine().Match(l)).FirstOrDefault(m => m.Success);
+
+        if (!written.Success || printed is null)
+        {
+            return "and one of the two is not of the form 'in flight N at once, M MiB each'";
+        }
+
+        return written.Groups[2].Value == printed.Groups[2].Value
+            ? null
+            : $"and the command printed {printed.Groups[2].Value} MiB each";
+    }
+
+    /// <summary>
+    /// "total T s, peak P MiB". Where one thing runs at a time the peak is the model's and is
+    /// compared; where several do, it is the page's own N times its own M, since N is the
+    /// machine's.
+    /// </summary>
+    private static string? Total(string quoted, Command command, IReadOnlyList<string> lines)
+    {
+        var written = TotalLine().Match(Normalize(quoted));
+        var printed = lines.Select(l => TotalLine().Match(l)).FirstOrDefault(m => m.Success);
+
+        if (!written.Success || printed is null)
+        {
+            return "and one of the two is not of the form 'total T s, peak P MiB'";
+        }
+
+        var peak = double.Parse(written.Groups[1].Value, CultureInfo.InvariantCulture);
+        var parallel = command.Quoted.Select(q => InFlightLine().Match(Normalize(q))).FirstOrDefault(m => m.Success);
+
+        if (parallel is null)
+        {
+            return written.Groups[1].Value == printed.Groups[1].Value
+                ? null
+                : $"and the command printed a peak of {printed.Groups[1].Value} MiB";
+        }
+
+        var product = int.Parse(parallel.Groups[1].Value, CultureInfo.InvariantCulture)
+            * double.Parse(parallel.Groups[2].Value, CultureInfo.InvariantCulture);
+
+        return Math.Abs(peak - product) <= 0.01 * product
+            ? null
+            : $"and the page's own 'in flight' line makes the peak {product.ToString("0.0", CultureInfo.InvariantCulture)} MiB";
+    }
+
+    /// <summary>
+    /// The estimate's account of itself. Its sentences about the pilot - a rate, a time, a
+    /// spread - are this machine's; the ones about the mesh and the next step in cost are the
+    /// model's, and each of those the page quotes must be in what was printed.
+    /// </summary>
+    private static string? Basis(string quoted, Command command, IReadOnlyList<string> lines)
+    {
+        var printed = lines.FirstOrDefault(l => l.StartsWith("basis:", StringComparison.Ordinal));
+
+        if (printed is null)
+        {
+            return "and the command printed no 'basis:' line";
+        }
+
+        var held = 0;
+
+        foreach (var fragment in Normalize(quoted).Split("...", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            foreach (var sentence in Regex.Split(fragment, @"(?<=\.) ").Select(f => f.Trim().TrimEnd(',').Trim()))
+            {
+                if (sentence.Length == 0 || OfThePilot().IsMatch(sentence))
+                {
+                    continue;
+                }
+
+                held++;
+
+                if (!printed.Contains(sentence, StringComparison.Ordinal))
+                {
+                    return $"and the command's basis line does not say\n      {sentence}";
+                }
+            }
+        }
+
+        return held >= 2 ? null : "and fewer than two of its sentences are ones that can be held to the model";
+    }
+
+    private static readonly Lazy<string> TreeVersion = new(() => Regex.Match(
+        File.ReadAllText(Path.Combine(RepositoryRoot(), "Directory.Build.props")),
+        @"<VersionPrefix>\s*([0-9.]+)\s*</VersionPrefix>").Groups[1].Value);
 
     /// <summary>Text after which a number is an interval or a residual, and is not compared.</summary>
     private static readonly string[] FreeAfter = ["+/- ", "off by "];
@@ -100,6 +241,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
         var wrong = new List<string>();
         var printed = new List<(Command Command, List<string> Lines)>();
         var compared = 0;
+        var inPart = 0;
         var byLabel = 0;
 
         Directory.CreateDirectory(work);
@@ -147,11 +289,28 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
 
                             foreach (var quoted in command.Quoted)
                             {
-                                var label = LabelIfMachineDependent(quoted);
+                                var kind = MachineDependent.FirstOrDefault(m => m.Pattern.IsMatch(Normalize(quoted)));
 
-                                if (label is not null)
+                                if (kind?.Hold is not null)
                                 {
+                                    inPart++;
+
+                                    if (kind.Hold(quoted, command, lines) is { } problem)
+                                    {
+                                        wrong.Add($"`einzel {string.Join(' ', command.Arguments)}`: the page quotes\n      {quoted}\n    {problem}");
+                                    }
+
+                                    continue;
+                                }
+
+                                if (kind is not null)
+                                {
+                                    var label = Label(quoted);
+
                                     byLabel++;
+
+                                    // An empty label starts every line, and would hold nothing.
+                                    Assert.True(label.Length > 0, $"'{quoted}' has no label to be held to: give its kind a check of its own");
 
                                     if (!lines.Any(l => l.StartsWith(label, StringComparison.Ordinal)))
                                     {
@@ -192,7 +351,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
             }
         }
 
-        output.WriteLine($"{printed.Count} commands run; {compared} quoted lines compared in full, {byLabel} by label");
+        output.WriteLine($"{printed.Count} commands run; {compared} quoted lines compared in full, {inPart} in part, {byLabel} by label");
 
         Assert.True(compared >= 90, $"only {compared} quoted lines were compared in full");
         Assert.True(
@@ -220,6 +379,59 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
     [InlineData("field 0  1025x65 at 0.1621 x 0.1875 mm (stretched)", "field 0 2049x65 at 0.1621 x 0.1875 mm (stretched)", false)]
     public void AQuotedLineMatchesOnlyWhatItQuotes(string quoted, string printedLine, bool matches) =>
         Assert.Equal(matches, Mismatch(quoted, [Normalize(printedLine)]) is null);
+
+    /// <summary>
+    /// A line that cannot be compared whole is still held to what of it is the model's or the
+    /// tree's. <c>&lt;tree&gt;</c> stands for the version in the tree, which this must not
+    /// restate.
+    /// </summary>
+    [Theory]
+    [InlineData("<tree>+<commit>", "<tree>+93cc46fbfbf155aa7359516006a7ae2d018f3cbf", true)]
+    [InlineData("25.9.9+<commit>", "<tree>+93cc46fbfbf155aa7359516006a7ae2d018f3cbf", false)]
+    [InlineData("<tree>+<commit>", "anything at all", false)]
+    [InlineData("ok engine <tree>+<commit>", "ok engine <tree>+93cc46f", true)]
+    [InlineData("ok engine 25.9.9+<commit>", "ok engine <tree>+93cc46f", false)]
+    [InlineData("ok runtime 8.0.1", "ok runtime 8.0.1", false)]
+    [InlineData("engine <tree>+<commit>, model sha256:8a298b2...", "engine <tree>+93cc46f, model sha256:ffee", true)]
+    [InlineData("engine <tree>+<commit>, model sha256:8a298b2...", "engine 25.9.9+93cc46f, model sha256:ffee", false)]
+    [InlineData("9 cycles at factor 0.0412, residual 3.43E-013 of initial", "8 cycles at factor 0.0398, residual 1.02E-012 of initial", true)]
+    [InlineData("9 cycles at factor 0.0412, residual 3.43E-013 of initial", "solved in 271 ms", false)]
+    [InlineData("total 0 s, peak 8.6 MiB", "total 3 s, peak 8.6 MiB", true)]
+    [InlineData("total 1 s, peak 9.1 MiB", "total 0 s, peak 8.6 MiB", false)]
+    [InlineData("in flight 9 at once, 8.6 MiB each", "in flight 4 at once, 8.6 MiB each", true)]
+    [InlineData("in flight 9 at once, 9.1 MiB each", "in flight 9 at once, 8.6 MiB each", false)]
+    [InlineData(
+        "basis: Plane solves: 1.25 s per million nodes, measured on this machine - 16,929 nodes in 21 ms, ... The mesh is 0.162 x 0.188 mm against a requested 0.208 mm, ... which is 3.9x less. ...",
+        "basis: Plane solves: 13 s per million nodes, the documented rate. The mesh is 0.162 x 0.188 mm against a requested 0.208 mm, because. Cost: 0.0169 M nodes, which is 3.9x less. Memory.",
+        true)]
+    [InlineData(
+        "basis: Plane solves: 1.25 s per million nodes, measured on this machine - 16,929 nodes in 21 ms, ... The mesh is 0.162 x 0.188 mm against a requested 0.208 mm, ... which is 4.2x less. ...",
+        "basis: Plane solves: 13 s per million nodes, the documented rate. The mesh is 0.162 x 0.188 mm against a requested 0.208 mm, because. Cost: 0.0169 M nodes, which is 3.9x less. Memory.",
+        false)]
+    public void ALineThatCannotBeComparedWholeIsStillHeld(string quoted, string printedLine, bool holds)
+    {
+        quoted = quoted.Replace("<tree>", TreeVersion.Value, StringComparison.Ordinal);
+        printedLine = printedLine.Replace("<tree>", TreeVersion.Value, StringComparison.Ordinal);
+
+        var kind = MachineDependent.First(m => m.Pattern.IsMatch(Normalize(quoted)));
+
+        Assert.NotNull(kind.Hold);
+        Assert.Equal(holds, kind.Hold(quoted, new Command([], [quoted]), [Normalize(printedLine)]) is null);
+    }
+
+    /// <summary>
+    /// Where several evaluations run at once the quoted peak is the page's own count times its
+    /// own memory for each, since the count is the machine's.
+    /// </summary>
+    [Theory]
+    [InlineData("total 1 s, peak 77.3 MiB", true)]
+    [InlineData("total 8 s, peak 81.9 MiB", false)]
+    public void AParallelPeakIsThePagesOwnProduct(string total, bool holds)
+    {
+        var command = new Command([], ["in flight 9 at once, 8.6 MiB each", total]);
+
+        Assert.Equal(holds, Total(total, command, ["in flight 4 at once, 8.6 MiB each", "total 2 s, peak 34.4 MiB"]) is null);
+    }
 
     /// <summary>
     /// The page's own arithmetic: the positions and focal lengths its prose states follow from
@@ -321,26 +533,35 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
             }
         }
 
+        // "the scan took 1.1 s against the estimated 1 s": the second number is the page's own
+        // quoted estimate. The first is a wall-clock time and is nobody's to hold.
+        var took = Regex.Match(page.Replace('\n', ' '), @"the scan took [0-9.]+ s against the estimated ([0-9.]+) s\b");
+        var estimated = printed
+            .Where(p => p.Command.Arguments is ["estimate", var what] && what.StartsWith("studies/", StringComparison.Ordinal))
+            .SelectMany(p => p.Command.Quoted)
+            .Select(q => Regex.Match(Normalize(q), @"^total ([0-9.]+) s,"))
+            .FirstOrDefault(m => m.Success);
+
+        if (!took.Success || estimated is null)
+        {
+            wrong.Add("the page no longer says how long the scan took against its estimate, or no longer quotes the estimate's total");
+        }
+        else if (took.Groups[1].Value != estimated.Groups[1].Value)
+        {
+            wrong.Add($"the prose says the scan was estimated at {took.Groups[1].Value} s and the estimate the page quotes says {estimated.Groups[1].Value} s");
+        }
+
         output.WriteLine($"focus at {focus[0].X:F3} mm (500 V), {focus[1].X:F3} mm (600 V), {focus[2].X:F3} mm on the doubled mesh; midplane {midplane} mm");
 
         return wrong;
     }
 
-    private static string? LabelIfMachineDependent(string quoted)
-    {
-        var line = Normalize(quoted);
-
-        if (!MachineDependent.Any(m => m.Pattern.IsMatch(line)))
-        {
-            return null;
-        }
-
-        // The words before the first one that carries a digit, two at most: "energy drift",
-        // "ok platform", "steps", "basis: Plane".
-        var words = line.Split(' ').TakeWhile(w => !w.Any(char.IsAsciiDigit)).Take(2).ToList();
-
-        return string.Join(' ', words);
-    }
+    /// <summary>
+    /// The words before the first one that carries a digit, two at most: "energy drift",
+    /// "ok platform", "steps".
+    /// </summary>
+    private static string Label(string quoted) =>
+        string.Join(' ', Normalize(quoted).Split(' ').TakeWhile(w => !w.Any(char.IsAsciiDigit)).Take(2));
 
     /// <summary>Why no printed line matches a quoted one, or null when one does.</summary>
     private static string? Mismatch(string quoted, IReadOnlyList<string> printedLines)
@@ -621,6 +842,19 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
+
+    [GeneratedRegex(@"^in flight (\d+) at once, (\d+(?:\.\d+)?) MiB each$")]
+    private static partial Regex InFlightLine();
+
+    [GeneratedRegex(@"^total \d+(?:\.\d+)? m?s, peak (\d+(?:\.\d+)?) MiB$")]
+    private static partial Regex TotalLine();
+
+    /// <summary>
+    /// What marks a sentence of the estimate's account as this machine's: that it was measured
+    /// here, or a wall-clock time, a rate or a spread.
+    /// </summary>
+    [GeneratedRegex(@"measured|[0-9] m?s\b|spread|the documented rate|pilot")]
+    private static partial Regex OfThePilot();
 
     /// <summary>The unit of a wall-clock time, directly after its number.</summary>
     [GeneratedRegex(@" m?s(?![A-Za-z])")]

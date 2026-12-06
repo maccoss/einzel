@@ -4958,8 +4958,8 @@ Two findings from Stage 1 that bear on the spec:
   the shell's view count against the window's own markup, and the archive count, runtime list
   and installer name against `release.yml`. `TutorialFirstLensTests` runs the tutorial: every
   `$ einzel` line on the page in order in a fresh project, the edits made from the page's own
-  JSON blocks, and what is printed compared with what is quoted. 29 commands, 115 lines
-  compared in full and 34 by label, about 7 s.
+  JSON blocks, and what is printed compared with what is quoted. 29 commands, 123 lines
+  compared in full, 10 in part and 16 by label, about 7 s.
 
   **What was wrong, all found by writing the consumer.** The figure-of-merit table had 14 of
   23 rows. `docs/cli.md` said `render still` was refused as not built, and named a
@@ -4991,10 +4991,28 @@ Two findings from Stage 1 that bear on the spec:
   ` s` or ` ms` is free and the mesh and the memory are compared. The installer-name check
   asked whether the workflow's name appears on the install page, and it appears twice, so
   renaming one occurrence failed nothing; every `-Setup.exe` name on the three release pages
-  must now be the workflow's. And the shape check accepts a shape named anywhere on the page,
-  which is presence and not placement: it is what found the missing `revolve` and `polygon`,
-  and it would not notice one moved to the wrong list. Eighteen mutations of the pages, one at
-  a time, each fail the test that names the claim.
+  must now be the workflow's. And the shape check accepted a shape named anywhere on the page,
+  which is presence and not placement: it found the missing `revolve` and `polygon` and could
+  not have kept them, since every shape has a section of its own.
+
+  **Two reviews then reverted the pages one claim at a time, and 16 of 19 reversions passed.**
+  Each was a check holding less than it said. A label is the words before the first number,
+  so the `--version` line, which starts with one, was held to the empty string - which every
+  line starts with; the `total` and `basis:` rows of the estimate were held to their labels,
+  so the stale excerpt still passed; each count was read at one sentence on one page, so
+  "19 templates, 39 examples, schema 0.9" appended to the README passed; the Windows-only check
+  matched three literal strings, so "The shell is Windows-only and needs WPF" passed; the shape
+  lists, `render still`, `self-update`, the divergence heading, the checksum scope and
+  `Einzel.Compute` could each be restored; the "Not yet built" sentence was cut at the first
+  full stop, inside `Einzel.Compute`, so only the first name was read; and SPEC still said
+  eight views and that the update notice waited on `Einzel.Update`. Now a label must be
+  non-empty and a line carrying a commit, a core count or a rate is held to everything but
+  those; a count of fifteen or more templates or examples, or a schema version, anywhere on a
+  live page is compared; any present-tense line naming WPF, Windows-only or a `-windows` target
+  fails; each shape list is read from the sentence that opens it; `docs/cli.md` must count and
+  name every render sub-verb; and SPEC's view and template counts are read too. All nineteen
+  reversions, re-run, now fail. Two XML remarks in `Einzel.Core` that also denied a divergence
+  setting were corrected; they are comments, and `einzel schema` reads summaries only.
 
   **Not held by any test**: a claim with no number or name in it; the tutorial on Linux (run here
   on Windows only, in Release and in Debug); the cold-start timings on the CLI page;
