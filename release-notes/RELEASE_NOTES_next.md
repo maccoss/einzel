@@ -441,13 +441,15 @@ become a feature release without being renamed twice.
   side face or ran past it to a node a cell away according to a rounding (GitHub issue 59;
   16 of 44 shipped solved elements have such a face). The mesh now takes the face as on the
   plane within a billionth of a cell, in cross-sections and volumes, and the arms end at the
-  face's edge. Three shipped models' numbers move: `rectilinear-trap` and
-  `rectilinear-trap-extraction` (transmission 0.5100 to 0.5085; the field is mirror-symmetric
-  again) and `pnnl-ion-funnel` (in the fourth decimal; its published threshold curve is
-  unchanged). **The field still steps as a face leaves a plane of nodes on
-  the side away from the conductor**; a face within a thousandth of a cell of a plane on that
-  side now carries the warning `mesh.face-beside-node-plane`, which `tims-front-end` and
-  `tims-tandem` do as shipped. The same tolerance settles a face two conductors share, or a
+  face's edge. Ten shipped masks change; the numbers that move beyond the eighth digit are
+  `rectilinear-trap` and `rectilinear-trap-extraction` (transmission 0.5100 to 0.5085; the
+  mesh is its own mirror image again) and `pnnl-ion-funnel` (in the fourth decimal; its
+  published threshold curve is unchanged), and `astral-3d`'s flight time moves 1.7e-8.
+  **The field still steps as a face leaves a plane of nodes on the side away from the
+  conductor**; a face within a thousandth of a cell of a plane on that side now carries the
+  warning `mesh.face-beside-node-plane`, which `tims-front-end` and `tims-tandem` do as
+  shipped. Moving such a face further out silences the warning and keeps the step; the warning
+  says to move it onto the plane or past it. The same tolerance settles a face two conductors share, or a
   conductor meets the grounded boundary on, by a fixed rule rather than a rounding;
   `mesh.node-on-shared-face` still warns there, and now says so.
 

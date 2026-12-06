@@ -383,11 +383,11 @@ public sealed record CompiledElectrode3D
     /// Whether a point lies within this electrode's conductor, or within
     /// <paramref name="slack"/> of its surface.
     /// </summary>
-    /// <param name="x">x, in metres.</param>
-    /// <param name="y">y, in metres.</param>
-    /// <param name="z">z, in metres.</param>
+    /// <param name="x">x, in meters.</param>
+    /// <param name="y">y, in meters.</param>
+    /// <param name="z">z, in meters.</param>
     /// <param name="slack">
-    /// How far outside the surface still counts as on it, in metres. What a mesh passes so
+    /// How far outside the surface still counts as on it, in meters. What a mesh passes so
     /// that a node a rounding off a face is the same node as one exactly on it.
     /// </param>
     /// <returns><see langword="true"/> when inside, on the surface, or that near it.</returns>
@@ -558,15 +558,15 @@ public sealed record CompiledElectrode3D
     /// Where a segment first enters this electrode's conductor, counting a segment that runs
     /// within <paramref name="slack"/> of a face as running in it.
     /// </summary>
-    /// <param name="fromX">Segment start x, in metres.</param>
-    /// <param name="fromY">Segment start y, in metres.</param>
-    /// <param name="fromZ">Segment start z, in metres.</param>
-    /// <param name="toX">Segment end x, in metres.</param>
-    /// <param name="toY">Segment end y, in metres.</param>
-    /// <param name="toZ">Segment end z, in metres.</param>
+    /// <param name="fromX">Segment start x, in meters.</param>
+    /// <param name="fromY">Segment start y, in meters.</param>
+    /// <param name="fromZ">Segment start z, in meters.</param>
+    /// <param name="toX">Segment end x, in meters.</param>
+    /// <param name="toY">Segment end y, in meters.</param>
+    /// <param name="toZ">Segment end z, in meters.</param>
     /// <param name="slack">
     /// How far off a face a segment parallel to it may lie and still be met by the conductor,
-    /// in metres. Zero is the exact test.
+    /// in meters. Zero is the exact test.
     /// </param>
     /// <returns>The fraction at which the conductor is first met, or null when missed.</returns>
     /// <remarks>

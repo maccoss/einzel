@@ -79,10 +79,13 @@ public sealed record FaceBesideNodePlane(
                 + $"from the plane, and an arm in the plane passes the face's edge without meeting it and runs on to a node "
                 + $"a cell beyond: the mesh sees that edge up to a cell from where it is. With the face on the plane of "
                 + $"nodes, or anywhere on the conductor's side of it, the arm ends at the edge, and the solved field differs "
-                + $"from this one by a first-order amount - a step, not a slope. Put the face on the plane of nodes (within "
-                + $"{SharedFaceNodes.ToleranceFraction:G3} of a cell, where it is solved as on it) or move the face or the "
-                + $"solve domain by a few hundredths of a cell, and do not read a sensitivity off a face moved across a "
-                + $"plane of nodes."),
+                + $"from this one by a first-order amount - a step, not a slope. Move the face onto the plane of nodes (within "
+                + $"{SharedFaceNodes.ToleranceFraction:G3} of a cell, where it is solved as on it) or past it, so that the plane "
+                + $"lies inside the conductor - or move the solve domain so that the plane of nodes moves the other way. "
+                + $"Moving the face further from the plane on this side silences this warning and keeps the error: every "
+                + $"position on this side of the plane, out to the next plane of nodes, is solved with the arm running past "
+                + $"the edge, and nothing warns of it beyond {CutLinks.MinimumFraction:G3} of a cell. Do not read a "
+                + $"sensitivity off a face moved across a plane of nodes."),
             WarningSeverity.Qualified);
     }
 

@@ -432,7 +432,7 @@ public static class GeometryBuilder3D
 
     /// <summary>
     /// How near a face a node, or a stencil arm lying parallel to it, must be to count as on
-    /// it, in metres: <see cref="SharedFaceNodes.ToleranceFraction"/> of the grid's finest
+    /// it, in meters: <see cref="SharedFaceNodes.ToleranceFraction"/> of the grid's finest
     /// spacing.
     /// </summary>
     /// <param name="grid">The grid a mask is being built on.</param>
@@ -480,7 +480,8 @@ public static class GeometryBuilder3D
     /// <summary>
     /// Finds where a mesh samples a face two conductors share while holding different
     /// excitations - a node on it, or a stencil arm that first meets metal on it - so that
-    /// which conductor the sample is credited to is decided by rounding.
+    /// which conductor the sample is credited to is decided by a rule rather than by the
+    /// geometry, and a face moved off the node by more than the slack is solved the other way.
     /// </summary>
     /// <param name="geometry">The geometry.</param>
     /// <param name="grid">The finest grid it is solved on.</param>
@@ -499,21 +500,24 @@ public static class GeometryBuilder3D
     /// <see cref="SharedFaceNodes.ToleranceFraction"/> of the finest spacing. An <b>arm</b>
     /// from a free node samples a face when the point where it first meets one conductor is
     /// within the same distance of the other's surface, and nothing is nearer along it - that
-    /// is the entry the cut link records, and which of the two conductors it records is then
-    /// whichever the rounding put in front.
+    /// is the entry the cut link records. Where the two entries are equal it records the
+    /// conductor declared first; where they agree only to a rounding - two corners written as
+    /// different expressions - it records whichever is nearer, which is still a rounding. Both
+    /// are asked with the mask's own face slack, so the detector and the mask cannot disagree
+    /// about whether an arm in a face's plane meets it.
     /// </para>
     /// <para>
     /// <b>The arms are the case that mattered.</b> <c>astral-3d</c>'s foil stripes are thinner
     /// than a cell and hold no node at all, so with its mesh shift removed the node test finds
-    /// nothing; the coin was tossed on the arms lying in the plane of each shared face.
+    /// nothing; what decided them was the arms lying in the plane of each shared face.
     /// </para>
     /// <para>
     /// A pair counts when it disagrees in <em>any</em> state the instrument has - asked
     /// through <see cref="ElectrodeOverlap3D.StatesOf"/> and
     /// <see cref="ElectrodeOverlap3D.Agrees"/>, the overlap check's own functions, so the two
     /// questions asked of a pair cannot come to disagree about what "different excitations"
-    /// means. A pair that agrees everywhere shares a face harmlessly: either answer to the
-    /// coin toss is the same potential.
+    /// means. A pair that agrees everywhere shares a face harmlessly: whichever conductor a
+    /// sample is credited to, it is the same potential.
     /// </para>
     /// <para>
     /// <b>Only nodes near both bounding boxes are visited</b>: a point on both surfaces is in
@@ -542,7 +546,10 @@ public static class GeometryBuilder3D
 
         var electrodes = geometry.Electrodes;
         var states = ElectrodeOverlap3D.StatesOf(electrodes, geometry.Stages);
-        var tolerance = SharedFaceNodes.ToleranceFraction * grid.MinimumSpacing;
+        // The mask's own face slack, used for the node test and the arm entries alike: the
+        // detector must ask the question the mask was built with, or the two part company on
+        // exactly the faces it exists to find.
+        var tolerance = FaceSlack(grid);
         var reach = Math.Max(grid.SpacingX, Math.Max(grid.SpacingY, grid.SpacingZ));
 
         var nodes = new HashSet<long>();
@@ -598,7 +605,7 @@ public static class GeometryBuilder3D
                             var x = grid.X(ii);
 
                             // The same coordinates the rasterizer and the cut links use,
-                            // which is the point: the coin is tossed in this arithmetic.
+                            // which is the point: the mask is decided in this arithmetic.
                             var da = Math.Abs(a.SignedDistance(x, y, z));
 
                             if (da > reach + tolerance)
@@ -642,14 +649,14 @@ public static class GeometryBuilder3D
                                 // surface too - the nearer such point, when both qualify.
                                 var entry = double.PositiveInfinity;
 
-                                if (SharedFaceNodes.Interior(a.FirstEntry(x, y, z, tx, ty, tz), out var ea)
+                                if (SharedFaceNodes.Interior(a.FirstEntry(x, y, z, tx, ty, tz, tolerance), out var ea)
                                     && Math.Abs(b.SignedDistance(
                                         x + (ea * (tx - x)), y + (ea * (ty - y)), z + (ea * (tz - z)))) <= tolerance)
                                 {
                                     entry = ea;
                                 }
 
-                                if (SharedFaceNodes.Interior(b.FirstEntry(x, y, z, tx, ty, tz), out var eb)
+                                if (SharedFaceNodes.Interior(b.FirstEntry(x, y, z, tx, ty, tz, tolerance), out var eb)
                                     && Math.Abs(a.SignedDistance(
                                         x + (eb * (tx - x)), y + (eb * (ty - y)), z + (eb * (tz - z)))) <= tolerance)
                                 {
@@ -671,7 +678,7 @@ public static class GeometryBuilder3D
                                     break;
                                 }
 
-                                if (Shadowed(electrodes, x, y, z, tx, ty, tz, entry))
+                                if (Shadowed(electrodes, x, y, z, tx, ty, tz, entry, tolerance))
                                 {
                                     continue;
                                 }
@@ -713,7 +720,7 @@ public static class GeometryBuilder3D
     /// <summary>
     /// Nodes on a grounded face of the domain that lie on the surface of an electrode holding
     /// something other than zero volts in some state, so that whether the electrode or the face
-    /// claims them is decided by rounding.
+    /// claims them is decided by a rule rather than by the geometry.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -721,7 +728,9 @@ public static class GeometryBuilder3D
     /// face node to zero unless an electrode has claimed it first, and an electrode claims it by
     /// <c>Contains</c> - signed distance at most zero - against the node's coordinate, origin plus
     /// index times spacing, which need not equal the declared domain bound. So a node on the face
-    /// that is on the electrode's surface holds the electrode's potential or zero on the last bit.
+    /// that is within the face slack of the electrode's surface holds the electrode's potential,
+    /// and one a little further out holds zero: a step, where it was the last bit before the
+    /// slack.
     /// </para>
     /// <para>
     /// Nodes only, for the reason the plane gives: a face node is fixed either way and the face
@@ -884,14 +893,14 @@ public static class GeometryBuilder3D
     /// </summary>
     private static bool Shadowed(
         IReadOnlyList<CompiledElectrode3D> electrodes,
-        double fromX, double fromY, double fromZ, double toX, double toY, double toZ, double entry)
+        double fromX, double fromY, double fromZ, double toX, double toY, double toZ, double entry, double slack)
     {
         // By index: enumerating the interface allocates an enumerator a call.
         for (var at = 0; at < electrodes.Count; at++)
         {
             var electrode = electrodes[at];
 
-            if (electrode.FirstEntry(fromX, fromY, fromZ, toX, toY, toZ) is { } nearer
+            if (electrode.FirstEntry(fromX, fromY, fromZ, toX, toY, toZ, slack) is { } nearer
                 && nearer > 0.0
                 && nearer < entry - SharedFaceNodes.ToleranceFraction)
             {
@@ -1444,9 +1453,9 @@ public static class GeometryBuilder3D
     /// </para>
     /// <para>
     /// Only a node no electrode has claimed, so an electrode reaching the face holds it -
-    /// and an electrode whose face is flush with the domain's holds the nodes on it or
-    /// leaves them grounded according to the rounding, which
-    /// <see cref="NodesOnSharedFaces"/> reports.
+    /// and an electrode whose face is flush with the domain's holds the nodes on it - within
+    /// the face slack, by a rule rather than by the rounding - and leaves them grounded a
+    /// little further out, which <see cref="NodesOnSharedFaces"/> reports.
     /// </para>
     /// </remarks>
     private static void PinFaces(DirichletMask3D mask, Grid3D grid)

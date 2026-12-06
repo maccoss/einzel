@@ -34,10 +34,12 @@ namespace Einzel.Fields.Solved;
 /// rounded nearer. Since the face slack (<see cref="GeometryBuilder.FaceSlack"/>, GitHub
 /// issue 59) a node within <see cref="ToleranceFraction"/> of a cell of the face is in both
 /// and goes to the conductor written last, and an arm in the face's plane enters both at one
-/// point and is cut against the one written first. That is the same answer however the face
-/// rounds, but it is settled by declaration order rather than by anything about the geometry,
-/// and a face moved off the node by more than the slack is solved the other way: a step of
-/// up to a cell.
+/// point and is cut against the one written first when the two entries are equal. That is the
+/// same answer however the face rounds, but it is settled by declaration order rather than by
+/// anything about the geometry, and a face moved off the node by more than the slack is solved
+/// the other way: a step of up to a cell. One rounding is left: where the two conductors'
+/// entries along the arm are set by corners written as different expressions, they agree
+/// only to a rounding and the nearer is cut against, whatever the declaration order.
 /// </para>
 /// <para>
 /// <b>The arms are not a refinement of the idea; they are where the case that found it
@@ -179,7 +181,8 @@ public sealed record SharedFaceNodes(
         sentences.Add(
             char.ToUpperInvariant(decided[0]) + decided[1..]
             + " settled within a billionth of a cell by a rule - a node to the conductor declared last, "
-            + "or on a grounded face to the conductor, and an arm to the conductor declared first - rather "
+            + "or on a grounded face to the conductor, and an arm to the conductor declared first where the two "
+            + "conductors' entries are equal (where they agree only to a rounding, the nearer) - rather "
             + "than by the geometry, and a face moved off the node by more than that is solved the other "
             + "way: a step of up to a cell rather than discretization error, and one no refinement ladder "
             + "can see, because a power-of-two mesh puts the same face on a node at every rung.");

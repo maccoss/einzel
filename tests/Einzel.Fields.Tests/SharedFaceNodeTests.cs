@@ -286,6 +286,60 @@ public sealed class SharedFaceNodeTests(ITestOutputHelper output)
         Assert.Null(GeometryBuilder3D.NodesOnSharedFaces(Stripes(face + (0.25 * grid.SpacingZ)), grid));
     }
 
+    /// <summary>
+    /// Two stripes whose shared face is written as two expressions that straddle the plane of
+    /// nodes by an ulp each way: the mask cuts the in-plane arms, so the detector must count
+    /// them too.
+    /// </summary>
+    /// <remarks>
+    /// The near stripe ends one ulp below the plane and the far one starts one ulp above it,
+    /// so an exact slab test on the arm's z misses both and an arm along the plane meets
+    /// neither. The mask's cut test widens that comparison by the face slack and cuts the arm
+    /// against the stripe declared first. A detector asking the exact question would see no
+    /// arm and no node, report nothing, and the warning and the mask would be decided by two
+    /// different predicates.
+    /// </remarks>
+    [Fact]
+    public void StripesWhoseFaceStraddlesThePlaneByUlpsAreCountedAsTheMaskCutsThem()
+    {
+        var grid = Volume();
+        var face = grid.Z(10);
+        var y0 = grid.Y(10) + (0.3 * grid.SpacingY);
+        var y1 = grid.Y(10) + (0.6 * grid.SpacingY);
+
+        CompiledElectrode3D Stripe(string name, double minZ, double maxZ, double volts) => new()
+        {
+            Name = name,
+            Shape = Electrode3DShape.Box,
+            MinX = grid.X(4),
+            MaxX = grid.X(12),
+            MinY = y0,
+            MaxY = y1,
+            MinZ = minZ,
+            MaxZ = maxZ,
+            Potential = volts,
+        };
+
+        var geometry = new Geometry3D(
+            -Half, -Half, -Half, Half, Half, Half, Cell,
+            [
+                Stripe("near", grid.Z(4), Math.BitDecrement(face), 100.0),
+                Stripe("far", Math.BitIncrement(face), grid.Z(12), -100.0),
+            ],
+            Tolerance: 1e-9);
+
+        // The mask cuts the in-plane arm against the stripe declared first.
+        var mask = GeometryBuilder3D.BuildMask(geometry, grid);
+        Assert.Equal(0.3, mask.Cuts!.Fraction(8, 10, 10, Arm3D.North, out var potential), 12);
+        Assert.Equal(100.0, potential);
+
+        var found = GeometryBuilder3D.NodesOnSharedFaces(geometry, grid);
+
+        Assert.NotNull(found);
+        Assert.Equal(0, found.Nodes);
+        Assert.Equal(18, found.Arms);
+    }
+
     [Fact]
     public void AnArmWhoseTieIsBehindANearerConductorDecidesNothing()
     {
@@ -511,6 +565,48 @@ public sealed class SharedFaceNodeTests(ITestOutputHelper output)
         Assert.Equal(2, found.Arms);
 
         Assert.Null(GeometryBuilder.NodesOnSharedFaces(Strips(face + (0.25 * grid.SpacingX)), grid));
+    }
+
+    [Fact]
+    public void PlaneStripesWhoseFaceStraddlesTheColumnByUlpsAreCountedAsTheMaskCutsThem()
+    {
+        // The plane half of the straddling stripes: the near strip ends one ulp left of the
+        // column and the far one starts one ulp right of it, so an exact slab test misses both
+        // on the column's y arms while the mask's slack cuts them.
+        var grid = PlaneGrid();
+        var face = grid.X(10);
+        var y0 = grid.Y(10) + (0.3 * grid.SpacingY);
+        var y1 = grid.Y(10) + (0.6 * grid.SpacingY);
+
+        var strips = new CompiledSolvedField
+        {
+            MinX = -Half, MinY = -Half, MaxX = Half, MaxY = Half,
+            CellSize = Cell,
+            Tolerance = 1e-10,
+            Electrodes =
+            [
+                new CompiledElectrode
+                {
+                    Name = "near", Shape = ElectrodeShape.Rectangle,
+                    MinX = grid.X(4), MaxX = Math.BitDecrement(face), MinY = y0, MaxY = y1, Potential = 100.0,
+                },
+                new CompiledElectrode
+                {
+                    Name = "far", Shape = ElectrodeShape.Rectangle,
+                    MinX = Math.BitIncrement(face), MaxX = grid.X(12), MinY = y0, MaxY = y1, Potential = -100.0,
+                },
+            ],
+        };
+
+        var mask = GeometryBuilder.BuildMask(strips, grid);
+        Assert.Equal(0.3, mask.Cuts!.Fraction(10, 10, StencilDirection.North), 12);
+        Assert.Equal(100.0, mask.Cuts.Potential(10, 10, StencilDirection.North));
+
+        var found = GeometryBuilder.NodesOnSharedFaces(strips, grid);
+
+        Assert.NotNull(found);
+        Assert.Equal(0, found.Nodes);
+        Assert.Equal(2, found.Arms);
     }
 
     [Fact]

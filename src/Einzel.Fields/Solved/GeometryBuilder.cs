@@ -75,12 +75,12 @@ public static class GeometryBuilder
         return BuildMask(solve, grid, potentialOf, FaceSlack(grid));
     }
 
-    /// <summary>Rasterises the declared electrodes onto a mask, with a stated face slack.</summary>
+    /// <summary>Rasterizes the declared electrodes onto a mask, with a stated face slack.</summary>
     /// <param name="solve">The declared geometry.</param>
-    /// <param name="grid">The grid to rasterise onto.</param>
+    /// <param name="grid">The grid to rasterize onto.</param>
     /// <param name="potentialOf">Optional override of each electrode's potential.</param>
     /// <param name="slack">
-    /// How near a face a node or a parallel arm counts as on it, in metres. Zero is the
+    /// How near a face a node or a parallel arm counts as on it, in meters. Zero is the
     /// exact comparison every mask was built with before <see cref="FaceSlack"/>.
     /// </param>
     /// <returns>The mask.</returns>
@@ -143,7 +143,7 @@ public static class GeometryBuilder
 
     /// <summary>
     /// How near a face a node, or a stencil arm lying parallel to it, must be to count as on
-    /// it, in metres: <see cref="SharedFaceNodes.ToleranceFraction"/> of the grid's finest
+    /// it, in meters: <see cref="SharedFaceNodes.ToleranceFraction"/> of the grid's finest
     /// spacing.
     /// </summary>
     /// <param name="grid">The grid a mask is being built on.</param>
@@ -282,8 +282,9 @@ public static class GeometryBuilder
     /// Electrodes are rasterised first and are not overwritten, so a plate that
     /// reaches the edge of the domain still holds the edge. Which edge nodes it reaches
     /// is decided by rasterization, so a plate whose face is <em>flush</em> with the edge
-    /// holds the nodes on that face or leaves them grounded according to the rounding -
-    /// which <see cref="NodesOnSharedFaces"/> reports.
+    /// holds the nodes on that face - within the face slack, by a rule rather than by the
+    /// rounding - and leaves them grounded a little further out: a step that
+    /// <see cref="NodesOnSharedFaces"/> reports.
     /// </para>
     /// </remarks>
     private static void PinDirichletEdges(DirichletMask mask, Grid2D grid)
@@ -428,7 +429,8 @@ public static class GeometryBuilder
     /// <summary>
     /// Finds where a mesh samples a face two conductors share while holding different
     /// excitations - a node on it, or a stencil arm that first meets metal on it - so that
-    /// which conductor the sample is credited to is decided by rounding.
+    /// which conductor the sample is credited to is decided by a rule rather than by the
+    /// geometry, and a face moved off the node by more than the slack is solved the other way.
     /// </summary>
     /// <param name="solve">The declared geometry.</param>
     /// <param name="grid">The finest grid it is solved on.</param>
@@ -450,12 +452,12 @@ public static class GeometryBuilder
     /// only nodes within a cell of both bounding boxes are visited.
     /// </para>
     /// <para>
-    /// <b>The plane's node coin is tossed a little differently, and it is still a coin.</b> A
-    /// rectangle is rasterized by index, inclusive at both ends so abutting electrodes share
-    /// their contact nodes, and whether the node on a shared face falls inside each range is a
-    /// <c>Floor</c> and a <c>Ceiling</c> of a computed quotient. It is never left free, but it
-    /// holds one potential or the other according to the rounding - or, when both ranges
-    /// include it, according to which electrode was declared last.
+    /// <b>The plane's node is settled by the raster's range.</b> A rectangle is rasterized by
+    /// index, inclusive at both ends so abutting electrodes share their contact nodes, and the
+    /// range is settled by comparing node coordinates with each face widened by the face slack
+    /// (<see cref="GeometryBuilder.FaceSlack"/>). A node on a shared face is therefore in both
+    /// ranges whichever way the face rounds, and holds the potential of the electrode declared
+    /// last. That is a rule rather than the geometry, so it is still reported.
     /// </para>
     /// <para>
     /// <b>A grounded edge of the domain counts as a conductor at zero volts</b>, and nodes on
@@ -479,7 +481,10 @@ public static class GeometryBuilder
 
         var electrodes = solve.Electrodes;
         var states = ElectrodeOverlap.StatesOf(electrodes, solve.Stages);
-        var tolerance = SharedFaceNodes.ToleranceFraction * grid.MinimumSpacing;
+        // The mask's own face slack, used for the node test and the arm entries alike: the
+        // detector must ask the question the mask was built with, or the two part company on
+        // exactly the faces it exists to find.
+        var tolerance = FaceSlack(grid);
         var reach = Math.Max(grid.SpacingX, grid.SpacingY);
 
         var nodes = new HashSet<long>();
@@ -569,13 +574,13 @@ public static class GeometryBuilder
                             // surface too - the nearer such point, when both qualify.
                             var entry = double.PositiveInfinity;
 
-                            if (SharedFaceNodes.Interior(a.FirstEntry(x, y, tx, ty), out var ea)
+                            if (SharedFaceNodes.Interior(a.FirstEntry(x, y, tx, ty, tolerance), out var ea)
                                 && Math.Abs(b.SignedDistance(x + (ea * (tx - x)), y + (ea * (ty - y)))) <= tolerance)
                             {
                                 entry = ea;
                             }
 
-                            if (SharedFaceNodes.Interior(b.FirstEntry(x, y, tx, ty), out var eb)
+                            if (SharedFaceNodes.Interior(b.FirstEntry(x, y, tx, ty, tolerance), out var eb)
                                 && Math.Abs(a.SignedDistance(x + (eb * (tx - x)), y + (eb * (ty - y)))) <= tolerance)
                             {
                                 entry = Math.Min(entry, eb);
@@ -595,7 +600,7 @@ public static class GeometryBuilder
                                 break;
                             }
 
-                            if (Shadowed(electrodes, x, y, tx, ty, entry))
+                            if (Shadowed(electrodes, x, y, tx, ty, entry, tolerance))
                             {
                                 continue;
                             }
@@ -634,7 +639,7 @@ public static class GeometryBuilder
     /// <summary>
     /// Nodes on a grounded edge of the domain that lie on the surface of an electrode holding
     /// something other than zero volts in some state, so that whether the electrode or the
-    /// edge claims them is decided by rounding.
+    /// edge claims them is decided by a rule rather than by the geometry.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -642,13 +647,15 @@ public static class GeometryBuilder
     /// "Domain edges"): <see cref="PinDirichletEdges"/> fixes an edge node to zero unless an
     /// electrode has claimed it first, and an electrode claims it by containing it. So a node
     /// on the edge that is on the electrode's surface - on a face flush with the edge, or where
-    /// a face crossing the edge meets it - holds the electrode's potential or zero on the last
-    /// bit.
+    /// a face crossing the edge meets it - holds the electrode's potential when it is within the
+    /// face slack of the electrode's surface and zero a little further out: a step, where it was
+    /// the last bit before the slack.
     /// </para>
     /// <para>
     /// Nodes only. An edge node is fixed either way and the edge is never a cut target, so no
     /// arm samples the boundary; an arm that reaches a flipped node uncut - from a conductor
-    /// lying outside the domain against it - reads the node's value, which is the node's coin.
+    /// lying outside the domain against it - reads the node's value, and so takes the node's
+    /// step with it.
     /// </para>
     /// <para>
     /// "Holds something other than zero" is the overlap check's own reading, asked of the
@@ -777,14 +784,14 @@ public static class GeometryBuilder
     /// </summary>
     private static bool Shadowed(
         IReadOnlyList<CompiledElectrode> electrodes,
-        double fromX, double fromY, double toX, double toY, double entry)
+        double fromX, double fromY, double toX, double toY, double entry, double slack)
     {
         // By index, as CutTowards: enumerating the interface allocates an enumerator a call.
         for (var at = 0; at < electrodes.Count; at++)
         {
             var electrode = electrodes[at];
 
-            if (electrode.FirstEntry(fromX, fromY, toX, toY) is { } nearer
+            if (electrode.FirstEntry(fromX, fromY, toX, toY, slack) is { } nearer
                 && nearer > 0.0
                 && nearer < entry - SharedFaceNodes.ToleranceFraction)
             {

@@ -26,7 +26,7 @@ namespace Einzel.Library.Tests;
 /// <para>
 /// <b>The fourth is the claim that makes the slack safe</b>: an element with no such arm has
 /// the mask it always had, bit for bit - every fixed flag, fixed value, cut fraction and cut
-/// potential, with each electrode labelled by its position so that a swapped winner shows.
+/// potential, with each electrode labeled by its position so that a swapped winner shows.
 /// That is asserted for every element here, not for a sample.
 /// </para>
 /// <para>
@@ -361,7 +361,7 @@ public sealed class FaceOnNodePlaneSurveyTests(ITestOutputHelper output) : IDisp
         }
     }
 
-    /// <summary>Each electrode labelled by one plus its position, keyed by identity.</summary>
+    /// <summary>Each electrode labeled by one plus its position, keyed by identity.</summary>
     private static Func<T, double> Labels<T>(IReadOnlyList<T> electrodes)
         where T : class
     {

@@ -202,7 +202,7 @@ A conductor's planar face lies within a thousandth of a cell of a plane of mesh 
 - **Severity:** Qualified
 - **Raised by:** `run`, `preview`, `solve`, `export`, figures
 - **When:** A free node has a cut arm floored at `CutLinks.MinimumFraction` (1e-3 of a cell) and an uncut arm arriving at it along the face passes the face's edge. The face is solved as that far from the plane, and the arm passing its edge runs on to a node a cell beyond, so the mesh sees the edge up to a cell from where it is. A face on the plane (within 1e-9 of a cell), or on the conductor's side of it, has the arm end at the edge, and the field differs by a first-order amount: a step, not a slope.
-- **What to do:** Put the face on the plane of nodes, or move the face or the solve domain by a few hundredths of a cell. Do not read a sensitivity off a face moved across a plane of nodes.
+- **What to do:** Move the face onto the plane of nodes or past it, so the plane lies inside the conductor, or move the solve domain so the plane moves the other way. Moving the face further out on the open side silences the warning and keeps the error: every position out to the next plane of nodes is solved with the arm running past the edge, and nothing warns beyond 1e-3 of a cell. Do not read a sensitivity off a face moved across a plane of nodes.
 - **Source:** `Einzel.Fields/Solved/FaceBesideNodePlane.cs:55`
 
 ### mesh.node-on-shared-face
@@ -211,7 +211,7 @@ A mesh node or stencil arm lies on a face shared by conductors that disagree, or
 
 - **Severity:** Qualified
 - **Raised by:** `run`, `preview`, `solve`, `export`, figures
-- **When:** Nodes, arms or boundary nodes within 1e-9 of the finest spacing of such a face; which conductor holds them is settled by a rule (a node to the conductor declared last, or on a grounded face to the conductor; an arm to the conductor declared first) rather than by the geometry, and a face moved off the node by more than that tolerance is solved the other way - a step of up to a cell, not discretization error.
+- **When:** Nodes, arms or boundary nodes within 1e-9 of the finest spacing of such a face; which conductor holds them is settled by a rule (a node to the conductor declared last, or on a grounded face to the conductor; an arm to the conductor declared first where the two entries are equal, and to the nearer where they agree only to a rounding) rather than by the geometry, and a face moved off the node by more than that tolerance is solved the other way - a step of up to a cell, not discretization error.
 - **What to do:** Move the solve domain by about a tenth of a cell, or leave a gap; at the grounded face, carry the conductor past it or use an edge profile.
 - **Source:** `Einzel.Fields/Solved/SharedFaceNodes.cs:84`
 

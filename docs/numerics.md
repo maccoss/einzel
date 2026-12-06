@@ -237,8 +237,11 @@ entry rounded nearer and carries that conductor's potential.
 **Since the face slack (issue 59, "A face on a plane of nodes" below) it is a rule rather than
 a coin**: within a billionth of a cell of the face a node is in both conductors and goes to the
 one written last, and an arm in the face's plane enters both at one point and is cut against
-the one written first - the same answer whichever way the face rounds
-(`SharedFaceNodeTests`). That is still not the geometry deciding, and a face moved off the
+the one written first when the two entries are equal - the same answer whichever way the face
+rounds (`SharedFaceNodeTests`). Where the entries are set by corners written as two different
+expressions they agree only to a rounding, and the arm is cut against the nearer whatever the
+declaration order: that rounding is left. The detector asks with the mask's own slack, so it
+counts the arms the mask cuts. That is still not the geometry deciding, and a face moved off the
 node by more than the slack is solved the other way, so the warning stands unchanged.
 
 **No refinement ladder can see it.** Interval counts are powers of two over a fixed
@@ -472,9 +475,12 @@ face on row 8 of a 1 mm mesh, read at the node beside its corner on that row
 | +1e-2 / +0.26 | 78.3405 / 75.0889 |
 | the same point on a mesh sixteen times finer, -1e-2 / +1e-2 | 86.5356 / 86.1398 |
 
-Both sides are smooth and they do not meet: **10.67 V of 100 between them**. The fine mesh is
-continuous across the row, as the physics is, and puts the answer at 86.3; the side with the
-row inside the conductor is 2.8 V from it and the other 7.9 V. So the on-row mesh is the
+Both sides are smooth and they do not meet: **10.67 V of 100 between them**. The fine mesh
+is not a continuous reference here - the face is on one of its rows too, and a hundredth of a
+coarse cell is 0.16 of a fine one, so its two values straddle its own step of 0.40 V, about a
+twenty-seventh of the coarse one, as a first-order error on a sixteenth of the cell should be.
+Both of them, 86.14 and 86.54 V, are within 3.1 V of the side with the row inside the
+conductor and at least 7.6 V from the other. So the on-row mesh is the
 limit from the conductor's side - the arm ends at the corner, where the corner is - and is
 the continuous extension of those solutions to what the slope accounts for (1.08e-6 V for a
 millionth of a cell, measured 1e-6 at the six decimals printed). In a volume the same: a box's face on a plane gives
@@ -494,6 +500,13 @@ from the conductor's side up to and including the plane of nodes, and steps as t
 leaves it on the open side.** A scheme that removed the step would have to cut arms that
 pass near a conductor without meeting it, at a potential it does not know; that is a
 different discretization and was not attempted.
+
+**Not covered.** The slack is the field mesh's. The diffusive mode's absorber and seed raster
+on the density grid (`DiffusionRun`) still classifies a density-grid node with the exact
+`Contains`, so a conductor face on a density-grid row is absorbing or not by the last bit
+there; and the FLD-1 sensitivity solve (`SensitivityFields.SolveAt`) discards its solve report,
+so no mesh warning reaches a sensitivity field, which is the consumer most likely to move a
+face across a plane of nodes. Both are left for their own change.
 
 **What says so now.** `mesh.face-beside-node-plane` (`FaceBesideNodePlane`, qualified, not
 suppressible) is raised when a face lies within the cut links' minimum fraction - a

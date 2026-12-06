@@ -4956,9 +4956,10 @@ Two findings from Stage 1 that bear on the spec:
 
   **Which side, by measurement, not by taste.** A 100 V plate's node beside its corner reads
   89.1522 / 89.1425 / 89.1415 V with the face 1e-2 / 1e-3 / 1e-4 cells inside the row and
-  89.1414 on it; 78.4745 V at 1e-6, 1e-4 and 1e-3 cells outside; 86.3 V on a mesh sixteen
-  times finer. The on-row mesh is the continuous extension of the conductor's side, which is
-  also the nearer to the fine answer (2.8 V against 7.9). **The other side is a step, and no
+  89.1414 on it; 78.4745 V at 1e-6, 1e-4 and 1e-3 cells outside; 86.14 and 86.54 V on a mesh
+  sixteen times finer, which straddles its own, sixteen-times-smaller step there. The on-row
+  mesh is the continuous extension of the conductor's side, which is also the nearer to both
+  fine values (within 3.1 V, against at least 7.6). **The other side is a step, and no
   tolerance removes it**: with the row a hair outside, the arm from beyond the corner crosses
   no metal and the mesh sees the corner up to a cell out - the ordinary error of a corner
   between grid lines, which axis-aligned cut links cannot see. Within the cut links'
@@ -4987,3 +4988,28 @@ Two findings from Stage 1 that bear on the spec:
   Mutation-checked three ways: the slack set to zero fails 16 of 47 tests in the four classes,
   the rectangle's slab comparison alone made exact fails 3, the raster's node range alone
   taken from the quotient fails 5.
+
+
+  **A review of it found the detector asking a different question from the mask.** The cut
+  links took the slack and `NodesOnSharedFaces` still asked the exact one, so two stripes whose
+  shared face straddles a row by an ulp each way had both in-plane arms cut by the mask -
+  against the stripe declared first, a rule - and no arm counted by the detector, no node either,
+  and no warning: 18 arms in a volume and 2 in a plane, reported as 0. The detector and its
+  shadow test now ask with the mask's own slack; reverting that fails exactly the two new
+  straddling tests. Three more gaps the same review measured: a cylinder's side had a slack
+  line no test reached (now a case in the rounding test; restoring the exact radius fails it,
+  and the case needs a looser fraction tolerance because an arm tangent to the side moves as
+  the square root of the radius's rounding - 7e-8 of a cell for a trillionth - which is a
+  continuous root, not a coin); a polygon edge collinear with a row to within the slack must
+  be passed over, or its near-parallel crossing lands anywhere along the arm - built here at
+  0.2 of a cell against a corner at 0.3, and pinned; and the warning told the reader to move
+  a face "a few hundredths of a cell", which on the open side silences it and keeps the 10.7 V
+  step. It now says onto the plane or past it, and that nothing warns further out.
+  **Two claims were wrong as written**: the fine-mesh reference was called continuous across
+  the row when its face sits on its own row and the two values read straddle a 0.40 V step of
+  its own, and an arm in a shared face's plane was said to go to the conductor declared first
+  however the face rounds - true when the two entries tie exactly, and still the nearer of them
+  when two corners written as different expressions agree only to a rounding. Left out of this
+  change, and said: the FLD-1 sensitivity solve discards its solve report, so no mesh warning
+  reaches a sensitivity field; and the diffusive absorber raster on the density grid still
+  classifies nodes with the exact comparison.

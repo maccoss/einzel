@@ -134,6 +134,55 @@ public sealed class FaceOnNodePlaneTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A polygon edge meant to lie along a row of nodes but written slightly slanted - both
+    /// ends within the slack of the row, its line crossing the row just before the plate's
+    /// corner - is the face on the row, and the arm along the row still ends at the corner.
+    /// </summary>
+    /// <remarks>
+    /// The widened span that lets an arm in the plane of one edge meet the next edge at their
+    /// shared vertex is the slack over the denominator, and for an edge nearly parallel to the
+    /// arm that is wide enough to accept the two lines' crossing wherever it falls. Here it
+    /// falls a fifth of a cell along the arm, a tenth of a cell short of the corner, so an
+    /// edge collinear to within the slack must be passed over rather than crossed - or the arm
+    /// is cut at 0.2 of a cell against a face whose corner is at 0.3.
+    /// </remarks>
+    [Fact]
+    public void AnEdgeAlongTheRowToWithinTheSlackIsNotCrossedShortOfTheCorner()
+    {
+        var level = Plate(0.0, polygon: true);
+        var plate = level.Electrodes[0];
+        var grid = GeometryBuilder.BuildGrid(level);
+        var h = grid.SpacingX;
+
+        var (x0, x1) = (plate.MinX, plate.MaxX);
+        var row = grid.Y(8);
+
+        // The edge's line crosses the row at x0 - 0.1 h: a drop of delta at x0 and of delta
+        // plus epsilon at x1, with delta (x1 - x0) / epsilon = 0.1 h. Both ends lie within
+        // 5.4e-13 m of the row, inside the 1e-12 m slack of a millimeter cell.
+        const double delta = 1e-14;
+        var epsilon = delta * (x1 - x0) / (0.1 * h);
+        Assert.True(delta + epsilon < GeometryBuilder.FaceSlack(grid));
+
+        var slanted = level with
+        {
+            Electrodes =
+            [
+                plate with
+                {
+                    Vertices = [(x0, row - delta), (x1, row - delta - epsilon), (x1, plate.MaxY), (x0, plate.MaxY)],
+                    MinY = row - delta - epsilon,
+                },
+            ],
+        };
+
+        var mask = Mask(slanted);
+
+        Assert.Equal(0.3, mask.Cuts!.Fraction(5, 8, StencilDirection.East), 9);
+        Assert.Equal(0, Differences(Mask(level), mask, ARounding));
+    }
+
+    /// <summary>
     /// The control that says the test above is about the slack: built with the exact
     /// comparison every mask used before it, the same two roundings are two different masks.
     /// </summary>
@@ -204,9 +253,13 @@ public sealed class FaceOnNodePlaneTests(ITestOutputHelper output)
             Assert.Equal(on, At(cells), 8);
         }
 
-        // Which limit is right: the same plate on a mesh sixteen times finer, where the face
-        // is on a row of that mesh too, read at the same point either side of the row. The
-        // fine field is continuous there, so the two bracket what the coarse mesh is after.
+        // Which limit is right: the same plate on a mesh sixteen times finer, read at the same
+        // point a hundredth of a coarse cell either side of the row. The face is on a row of
+        // that mesh too, and a hundredth of a coarse cell is 0.16 of a fine one, so the fine
+        // mesh straddles its own step there - not a continuous reference, but one whose step
+        // is first order in its own cell and so a small fraction of the coarse one. Both of
+        // its values must then be nearer the coarse on-row value than the coarse value beside
+        // the row.
         double Fine(double cells)
         {
             var solve = Plate(cells, cell: 0.001 / 16.0);
@@ -225,12 +278,18 @@ public sealed class FaceOnNodePlaneTests(ITestOutputHelper output)
             $"sixteen times finer: {fineInside:F4} V and {fineOutside:F4} V a hundredth of a coarse cell either side; "
             + $"coarse on the row {on:F4} V, coarse a millionth of a cell clear of it {beside:F4} V"));
 
-        var reference = 0.5 * (fineInside + fineOutside);
-
-        Assert.True(Math.Abs(fineInside - fineOutside) < 1.0, "the fine field is not continuous across the row");
+        // The fine mesh's own step: a sixteenth of the cell, so of order a sixteenth of the
+        // coarse step; an eighth is the bound, and 0.40 V against 10.67 V is what it measures.
         Assert.True(
-            Math.Abs(on - reference) < 0.5 * Math.Abs(beside - reference),
-            "the limit taken on the row is not the nearer of the two to the fine mesh");
+            Math.Abs(fineInside - fineOutside) < Math.Abs(beside - on) / 8.0,
+            "the fine reference steps across its row by more than a first-order error on a sixteenth of the cell");
+
+        foreach (var reference in new[] { fineInside, fineOutside })
+        {
+            Assert.True(
+                Math.Abs(on - reference) < 0.5 * Math.Abs(beside - reference),
+                "the limit taken on the row is not the nearer of the two to the fine mesh");
+        }
     }
 
     /// <summary>
@@ -313,6 +372,17 @@ public sealed class FaceOnNodePlaneTests(ITestOutputHelper output)
                 CentreX = grid.X(8) + (0.13 * h), CentreY = grid.Y(8) + (0.21 * h), Radius = 3.3 * h,
                 Lower = plane, Upper = top,
             },
+            "cylinder side" => new CompiledElectrode3D
+            {
+                // Not a planar face, but the same question: the axis through node column
+                // (8, 8) and a radius of three whole cells put the line of nodes (11, 8, k) on
+                // the side, so the arms along z from there lie in it. The caps sit between
+                // planes, so the arm from below the lower cap meets the rim and is cut there
+                // or not according to the radius's last bit. A positive offset shrinks it.
+                Name = shape, Shape = Electrode3DShape.Cylinder, Potential = Applied, Axis = CylinderAxis.Z,
+                CentreX = grid.X(8), CentreY = grid.Y(8), Radius = (3.0 - cells) * h,
+                Lower = grid.Z(4) + (0.3 * h), Upper = top,
+            },
             "prism cap" => new CompiledElectrode3D
             {
                 Name = shape, Shape = Electrode3DShape.Prism, Potential = Applied, Axis = CylinderAxis.Z,
@@ -377,6 +447,7 @@ public sealed class FaceOnNodePlaneTests(ITestOutputHelper output)
     [Theory]
     [InlineData("box")]
     [InlineData("cylinder cap")]
+    [InlineData("cylinder side")]
     [InlineData("prism cap")]
     [InlineData("prism side")]
     [InlineData("revolve flat face")]
@@ -398,13 +469,21 @@ public sealed class FaceOnNodePlaneTests(ITestOutputHelper output)
 
         Assert.True(held > 0, $"{shape}: no node of the plane is in the conductor");
 
+        // A curved side has arms tangent to it as well as arms lying in it: the y arm along
+        // x = 11 grazes the cylinder at node (11, 8), and a tangent root moves as the square
+        // root of the radius's rounding - 7e-8 of a cell for a trillionth of one, 2e-5 for a
+        // ten-billionth. That is the root being continuous, not a coin: the cut and the fixed
+        // node it ends against hold the same potential. So the tolerance on a fraction is the
+        // square root of the largest rounding for that face alone.
+        var within = shape == "cylinder side" ? 1e-4 : ARounding;
+
         foreach (var cells in Roundings)
         {
-            Assert.Equal(0, Differences(on, Mask(Volume(shape, cells)), ARounding));
+            Assert.Equal(0, Differences(on, Mask(Volume(shape, cells)), within));
         }
 
         var exact = Differences(
-            Mask(Volume(shape, -1e-12), slack: 0.0), Mask(Volume(shape, +1e-12), slack: 0.0), ARounding);
+            Mask(Volume(shape, -1e-12), slack: 0.0), Mask(Volume(shape, +1e-12), slack: 0.0), within);
 
         output.WriteLine($"{shape}: {held} nodes of the plane held; the exact comparison differs across a rounding in {exact} places");
 
