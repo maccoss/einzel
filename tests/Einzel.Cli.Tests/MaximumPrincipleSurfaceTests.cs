@@ -199,14 +199,66 @@ public sealed class MaximumPrincipleSurfaceTests : IDisposable
     }
 
     [Fact]
-    public void AnExportedFieldCarriesIt()
+    public void AnExportedFieldIsRefused()
     {
+        // Export refuses an unconverged channel because a file of it would look like a result,
+        // and a field outside the range of what was applied is worse than unconverged: the
+        // same refusal, naming what was found, and no file.
         var model = Write();
 
-        var (clean, disturbed) = Both("export", model, "--json");
+        var clean = Run("export", model, "--json");
 
+        Assert.Equal(0, clean.ExitCode);
         Assert.DoesNotContain(Code, clean.Stdout + clean.Stderr, StringComparison.Ordinal);
-        Assert.Contains(Code, disturbed.Stdout, StringComparison.Ordinal);
+        Assert.NotEmpty(Directory.GetFiles(_root, "*.vti", SearchOption.AllDirectories));
+
+        foreach (var file in Directory.GetFiles(_root, "*.vti", SearchOption.AllDirectories))
+        {
+            File.Delete(file);
+        }
+
+        MaximumPrinciple.DisturbForTest.Value = values => values[^2] = 10.0;
+
+        (int ExitCode, string Stdout, string Stderr) disturbed;
+
+        try
+        {
+            disturbed = Run("export", model, "--json");
+        }
+        finally
+        {
+            MaximumPrinciple.DisturbForTest.Value = null;
+        }
+
+        Assert.Equal(4, disturbed.ExitCode);
+        Assert.Contains(Code, disturbed.Stdout + disturbed.Stderr, StringComparison.Ordinal);
+        Assert.Contains("CONVERGENCE_FAILED", disturbed.Stdout + disturbed.Stderr, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFiles(_root, "*.vti", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void AProjectTestNamesItWhenItRefuses()
+    {
+        // `einzel test` evaluates through the bare build, which refuses a field it cannot taint.
+        // The refusal must name what was found, not send the reader to a residual that met its
+        // tolerance. Expected flight: 50 mm at sqrt(2 qV/m) for 1000 V and 100 Da, 1.138 us.
+        var model = Write();
+
+        File.WriteAllText(Path.Combine(_root, "tests", "deflector.json"), """
+        {
+          "model": "../models/deflector.json",
+          "expect": [{ "figureOfMerit": "flightTime", "value": 1.138, "unit": "us", "tolerance": 0.01 }]
+        }
+        """);
+
+        var (clean, disturbed) = Both("test", _root, "--json");
+
+        Assert.True(clean.ExitCode == 0, $"{clean.Stdout}{clean.Stderr}");
+        Assert.DoesNotContain(Code, clean.Stdout + clean.Stderr, StringComparison.Ordinal);
+        Assert.NotEqual(0, disturbed.ExitCode);
+        Assert.Contains(Code, disturbed.Stdout + disturbed.Stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain("residual and the convergence factor", disturbed.Stdout + disturbed.Stderr, StringComparison.Ordinal);
+        Assert.True(File.Exists(model));
     }
 
     [Fact]

@@ -201,6 +201,80 @@ public sealed class MaximumPrincipleTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void AMicrovoltPerVoltOutsideIsAlwaysAFinding()
+    {
+        // The probes above are multiples of the tolerance itself, so they scale with whatever
+        // value it holds and would pass it loosened a million times. This one is fixed: a part
+        // per million of what was applied - ACC-1's whole budget, on a potential - is outside,
+        // whatever the constant says.
+        var mask = Plate2D();
+        var (potential, _) = PoissonSolver2D.Solve(mask);
+
+        potential[5, 7] = 100.0 + (1e-6 * 100.0);
+
+        var found = MaximumPrinciple.Check(mask, potential);
+
+        Assert.NotNull(found);
+        Assert.Equal(1, found.Nodes);
+    }
+
+    [Fact]
+    public void AnAppliedValueThatIsNotANumberIsAFinding()
+    {
+        // A range that ignored a NaN applied value would be a range of what happened to be
+        // finite, and the solve beside it would read as inside. Moved after a correct solve,
+        // so every node is finite and only the applied value can say anything is wrong.
+        var plane = Plate2D();
+        var (potential2, _) = PoissonSolver2D.Solve(plane);
+        plane.Fix(16, 16, double.NaN);
+
+        var volume = Plate3D();
+        var (potential3, _) = PoissonSolver3D.Solve(volume);
+        volume.Fix(8, 8, 8, double.NaN);
+
+        Assert.NotNull(MaximumPrinciple.Check(plane, potential2));
+        Assert.NotNull(MaximumPrinciple.Check(volume, potential3));
+    }
+
+    [Fact]
+    public void ASolveWithNothingFreeIsCheckedToo()
+    {
+        // Every node fixed, so the residual is zero before a cycle and the solvers return early.
+        // That return is a solve too, and its field reaches whoever asked like any other.
+        var plane = new DirichletMask(new Grid2D(0.0, 0.0, 0.001, 5, 5));
+        plane.FixRectangle(0, 0, 4, 4, 5.0);
+
+        var volume = new DirichletMask3D(new Grid3D(0.0, 0.0, 0.0, 0.001, 0.001, 0.001, 3, 3, 3));
+
+        for (var k = 0; k < 3; k++)
+        {
+            for (var j = 0; j < 3; j++)
+            {
+                for (var i = 0; i < 3; i++)
+                {
+                    volume.Fix(i, j, k, 5.0);
+                }
+            }
+        }
+
+        var (_, quiet2) = PoissonSolver2D.Solve(plane);
+        var (_, quiet3) = PoissonSolver3D.Solve(volume);
+
+        Assert.Equal(0, quiet2.Cycles);
+        Assert.Equal(0, quiet3.Cycles);
+        Assert.Empty(quiet2.Warnings);
+        Assert.Empty(quiet3.Warnings);
+
+        using var disturbed = new Disturbed();
+
+        var (_, found2) = PoissonSolver2D.Solve(plane);
+        var (_, found3) = PoissonSolver3D.Solve(volume);
+
+        Assert.Equal(Code, Assert.Single(found2.Warnings).Code);
+        Assert.Equal(Code, Assert.Single(found3.Warnings).Code);
+    }
+
+    [Fact]
     public void ASurfaceBetweenNodesIsPartOfWhatWasAppliedInThePlane()
     {
         // A conductor too thin to hold a node exists only where it cuts arms. Leave the cut
@@ -368,14 +442,72 @@ public sealed class MaximumPrincipleTests(ITestOutputHelper output)
     {
         // A construction that really diverges, found while asking whether a box of mirror
         // faces - where nothing pins the potential but two small conductors - could trip the
-        // check on a solve that was fine. In the plane it does not: two 2x2-node conductors at
-        // 1000 and 1010 V in a mirrored box stay inside 1000..1010 at 33 and 65 nodes a side.
-        // In a volume the same arrangement, cubes of 2x2x2 nodes on a 17-node mirrored box,
-        // runs away on its coarse levels within a few cycles. That is a solver defect recorded
-        // in SPEC.md, not something this test wants; what it holds is that the run-time check
-        // names it, from the solver's own return, with nothing touched afterwards. If the
-        // solver is fixed this solve converges inside its range, and the assertion should
-        // become silence.
+        // check on a solve that was fine. Built by hand and handed to the solver with no
+        // coarsening function and no declared smallest feature, so nothing stops the
+        // rediscretized hierarchy descending and each coarse level is the fine mask PROJECTED,
+        // keeping the even-indexed nodes: the cubes at nodes 4-5 and 12-13 sit at 2 and 6, then
+        // at 1 and 3, and the three-node level samples 0, 8 and 16 and holds neither. That
+        // level has every face a mirror and nothing fixed, a problem with no unique solution,
+        // and its correction runs away. What this test holds is that the run-time check names
+        // it, from the solver's own return, with nothing touched afterwards.
+        //
+        // It is a property of that hand-built route, not of anything a document reaches: the
+        // Galerkin hierarchy on the same mask converges inside the range (the control below),
+        // and the same cubes declared as geometry and built by GeometryBuilder3D are stopped
+        // from coarsening by the representability guard (the next test).
+        var (_, report) = PoissonSolver3D.Solve(MirroredCubes(), tolerance: 1e-10, maximumCycles: 200, galerkin: false);
+        var warning = Assert.Single(report.Warnings);
+
+        output.WriteLine($"projected: converged {report.Converged}, {report.Cycles} cycles, {report.Levels} levels: {warning.Message}");
+
+        Assert.Equal(Code, warning.Code);
+        Assert.Equal(WarningSeverity.ValidityViolation, warning.Severity);
+        Assert.Contains("1000 V to 1010 V", warning.Message, StringComparison.Ordinal);
+
+        var (_, galerkin) = PoissonSolver3D.Solve(MirroredCubes(), tolerance: 1e-10, maximumCycles: 200, galerkin: true);
+
+        output.WriteLine($"Galerkin: converged {galerkin.Converged}, {galerkin.Cycles} cycles, {galerkin.Levels} levels");
+
+        Assert.True(galerkin.Converged);
+        Assert.Empty(galerkin.Warnings);
+    }
+
+    [Fact]
+    public void TheSameMirroredCubesDeclaredAsGeometryStayInside()
+    {
+        // The arrangement above, as a document would declare it: two 1.2 mm cubes at 1000 and
+        // 1010 V in a 16 mm box whose every face is a mirror, at a 1 mm cell. The builder's
+        // coarse levels are guarded, so this is the route the claim "nothing shipped reaches
+        // it" rests on.
+        static CompiledElectrode3D Cube(string name, double low, double volts) => new()
+        {
+            Name = name,
+            Shape = Electrode3DShape.Box,
+            MinX = low, MaxX = low + 0.0012,
+            MinY = low, MaxY = low + 0.0012,
+            MinZ = low, MaxZ = low + 0.0012,
+            Potential = volts,
+        };
+
+        var mirror = EdgeCondition.Neumann;
+        var geometry = new Geometry3D(
+            0.0, 0.0, 0.0, 0.016, 0.016, 0.016, 0.001,
+            [Cube("low", 0.0039, 1000.0), Cube("high", 0.0119, 1010.0)])
+        {
+            Faces = [mirror, mirror, mirror, mirror, mirror, mirror],
+        };
+
+        var (_, report) = GeometryBuilder3D.Build(geometry);
+
+        output.WriteLine($"converged {report.Converged}, {report.Cycles} cycles, {report.Levels} levels");
+
+        Assert.True(report.Converged);
+        Assert.DoesNotContain(report.Warnings, w => w.Code == Code);
+    }
+
+    /// <summary>Two 2x2x2-node cubes at 1000 and 1010 V in a 17-node box whose every face is a mirror.</summary>
+    private static DirichletMask3D MirroredCubes()
+    {
         var grid = new Grid3D(0.0, 0.0, 0.0, 0.001, 0.001, 0.001, 17, 17, 17);
         var mask = new DirichletMask3D(grid)
         {
@@ -399,14 +531,7 @@ public sealed class MaximumPrincipleTests(ITestOutputHelper output)
             }
         }
 
-        var (_, report) = PoissonSolver3D.Solve(mask, tolerance: 1e-10, maximumCycles: 200);
-        var warning = Assert.Single(report.Warnings);
-
-        output.WriteLine($"converged {report.Converged}, {report.Cycles} cycles: {warning.Message}");
-
-        Assert.Equal(Code, warning.Code);
-        Assert.Equal(WarningSeverity.ValidityViolation, warning.Severity);
-        Assert.Contains("1000 V to 1010 V", warning.Message, StringComparison.Ordinal);
+        return mask;
     }
 
     /// <summary>Moves one node of chosen solves far outside anything applied, until disposed.</summary>
@@ -667,5 +792,11 @@ public sealed class MaximumPrincipleTests(ITestOutputHelper output)
         // A bare field has no envelope to carry a violation on, so it is refused, not hidden.
         var refused = Assert.Throws<EinzelException>(() => FieldAssembly.Build(model));
         Assert.Contains("outside the range of everything applied", refused.Errors[0].Constraint, StringComparison.Ordinal);
+
+        // The machine-readable name of what was found leads, so `einzel test --json` carries
+        // it; and the advice is not to go and read the residual, which met its tolerance.
+        Assert.StartsWith($"{Code}: ", refused.Errors[0].Constraint, StringComparison.Ordinal);
+        Assert.DoesNotContain("residual and the convergence factor", refused.Errors[0].Suggestion, StringComparison.Ordinal);
+        Assert.Contains("whatever its residual says", refused.Errors[0].Suggestion, StringComparison.Ordinal);
     }
 }

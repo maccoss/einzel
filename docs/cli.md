@@ -783,8 +783,13 @@ outside is `field.outside-applied-range` in the same list - a validity violation
 the channel, the range, the worst node and where it is. `withinAppliedRange` says it
 beside `converged`, which still reports the residual alone, and **`solve` exits 4 on
 either**: this verb's exit code is how a script asks whether a solve can be trusted.
-`run` and the rest carry the violation and exit as they would have. See
-`docs/numerics.md`, "Interior electrodes".
+`export` refuses such a channel as it refuses an unconverged one, and writes no file: a
+`.vti` is the form most likely to be opened by someone who never sees the warning, and a
+field outside its applied range is worse than unconverged. `test` meets it through the bare
+build, which refuses with the warning's code leading the constraint. `run`, `preview`,
+figures and studies carry the violation and exit as they would have; `estimate` times a
+coarse solve and produces no field, so it does not report it. See `docs/numerics.md`,
+"Interior electrodes".
 
 **It solved the planar mirror pair without its boards.** An edge profile keeps its
 volts in its profile and its scalar potential is zero; the channel decomposition was

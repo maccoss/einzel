@@ -700,7 +700,8 @@ public static class ExportCommand
         Action<TextWriter, string, IReadOnlyList<string>> Write);
 
     /// <summary>
-    /// Refuses an unconverged element, then stages one file per channel in the export's set, with
+    /// Refuses an unconverged element, or one whose nodes leave the range of what was applied,
+    /// then stages one file per channel in the export's set, with
     /// the element's provenance and warnings in its header; the caller commits the set. Under a
     /// dry run there is no set, and only the paths are returned.
     /// </summary>
@@ -730,6 +731,24 @@ public static class ExportCommand
                     Suggestion = "a picture of an unconverged field would look like a result; run "
                         + "'einzel solve' to see the residual and the convergence factor for every "
                         + "channel",
+                });
+            }
+
+            // Refused for the same reason and more so: a field whose nodes leave the range of
+            // what was applied is not the solution of this geometry whatever its residual says,
+            // and a file is the form most likely to be opened by someone who never sees the
+            // warning that came with it. `einzel solve` fails on this too; the verbs that carry
+            // a field inside an envelope (run, preview, figures, studies) taint instead.
+            if (channel.Report.Warnings.FirstOrDefault(w => w.Code == MaximumPrinciple.Code) is { } outside)
+            {
+                throw new EinzelException(new EinzelError
+                {
+                    Code = ErrorCodes.ConvergenceFailed,
+                    Path = $"/fields/{element.Index}",
+                    Constraint = $"{MaximumPrinciple.Code}: {outside.Message}",
+                    Suggestion = "a picture of a field outside the range of what was applied to it "
+                        + "would look like a result; run 'einzel solve' to see which channel, and "
+                        + "change the cell size so the smallest electrode spans several cells",
                 });
             }
         }

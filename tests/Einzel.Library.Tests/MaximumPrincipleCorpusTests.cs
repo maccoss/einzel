@@ -17,9 +17,16 @@ namespace Einzel.Library.Tests;
 /// <c>einzel solve</c> does and asks that none says so.
 /// </para>
 /// <para>
-/// The control is the same survey of one template with one node moved after its solve: a
+/// It surveys at an allowance a hundred times tighter than the one that ships, 1e-11 of the
+/// applied scale against 1e-9, so the margin the shipped tolerance claims is held rather than
+/// asserted, and a solver change that moved a shipped solve to within a hair of the tolerance
+/// fails here before it fails a run.
+/// </para>
+/// <para>
+/// The controls are the same survey of one template with one node moved after its solve: a
 /// sweep that read the wrong list, or solved nothing, would pass the first test and fail
-/// that one.
+/// them. One is a static single-channel lens; the other moves a node in the second channel
+/// of a driven funnel, so a sweep that read only the first channel's report would miss it.
 /// </para>
 /// </remarks>
 public sealed class MaximumPrincipleCorpusTests(ITestOutputHelper output) : IDisposable
@@ -35,6 +42,9 @@ public sealed class MaximumPrincipleCorpusTests(ITestOutputHelper output) : IDis
         }
     }
 
+    /// <summary>The allowance the survey holds every shipped solve to: a hundredth of the shipped one.</summary>
+    private const double SurveyTolerance = 1e-11;
+
     [Fact]
     public void NoShippedSolveLeavesItsAppliedRange()
     {
@@ -42,20 +52,30 @@ public sealed class MaximumPrincipleCorpusTests(ITestOutputHelper output) : IDis
         var elements = 0;
         var findings = new List<string>();
 
-        foreach (var name in DeviceTemplates.Names())
+        Assert.True(SurveyTolerance < MaximumPrinciple.ToleranceFraction / 10.0);
+        MaximumPrinciple.ToleranceForTest.Value = SurveyTolerance;
+
+        try
         {
-            Inspect($"template {name}", DeviceTemplates.Read(name), null, findings, ref elements, ref solves);
+            foreach (var name in DeviceTemplates.Names())
+            {
+                Inspect($"template {name}", DeviceTemplates.Read(name), null, findings, ref elements, ref solves);
+            }
+
+            foreach (var name in ExampleModels.Names)
+            {
+                var directory = Path.Combine(_assets, name);
+                Directory.CreateDirectory(directory);
+                ExampleModels.WriteAssets(name, directory);
+                Inspect($"example {name}", ExampleModels.Read(name), directory, findings, ref elements, ref solves);
+            }
+        }
+        finally
+        {
+            MaximumPrinciple.ToleranceForTest.Value = null;
         }
 
-        foreach (var name in ExampleModels.Names)
-        {
-            var directory = Path.Combine(_assets, name);
-            Directory.CreateDirectory(directory);
-            ExampleModels.WriteAssets(name, directory);
-            Inspect($"example {name}", ExampleModels.Read(name), directory, findings, ref elements, ref solves);
-        }
-
-        output.WriteLine($"{elements} solved elements, {solves} solves");
+        output.WriteLine($"{elements} solved elements, {solves} solves, all inside {SurveyTolerance:G2} of their applied scale");
 
         // A survey that inspected nothing would find nothing.
         Assert.True(elements > 30, $"only {elements} solved elements were inspected");
@@ -86,6 +106,41 @@ public sealed class MaximumPrincipleCorpusTests(ITestOutputHelper output) : IDis
         output.WriteLine(found);
         Assert.Contains("1 of ", found, StringComparison.Ordinal);
         Assert.Contains("1E+09 V", found, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheSurveySeesAChannelThatIsNotTheFirst()
+    {
+        var solves = 0;
+        var elements = 0;
+        var findings = new List<string>();
+        var seen = 0;
+
+        // Only the second solve: the funnel's second basis channel.
+        MaximumPrinciple.DisturbForTest.Value = values =>
+        {
+            if (seen++ == 1)
+            {
+                values[values.Length / 2] = 1e9;
+            }
+        };
+
+        try
+        {
+            Inspect("template ion-funnel", DeviceTemplates.Read("ion-funnel"), null, findings, ref elements, ref solves);
+        }
+        finally
+        {
+            MaximumPrinciple.DisturbForTest.Value = null;
+        }
+
+        Assert.Equal(1, elements);
+        Assert.Equal(2, solves);
+        Assert.Equal(2, seen);
+
+        var found = Assert.Single(findings);
+        output.WriteLine(found);
+        Assert.Contains("basis channel 1,", found, StringComparison.Ordinal);
     }
 
     private void Inspect(
@@ -120,13 +175,14 @@ public sealed class MaximumPrincipleCorpusTests(ITestOutputHelper output) : IDis
 
             output.WriteLine($"{label}, field {index}: {reports.Count} solve(s)");
 
-            // Every channel's report carries the whole element's findings, so the first is all of them.
-            if (reports.Count > 0)
-            {
-                findings.AddRange(reports[0].Warnings
-                    .Where(w => w.Code == MaximumPrinciple.Code)
-                    .Select(w => $"{label}, field {index}: {w.Message}"));
-            }
+            // Every channel's report is meant to carry the whole element's findings, but the
+            // survey does not lean on that: it reads them all, and counts each finding once.
+            findings.AddRange(reports
+                .SelectMany(r => r.Warnings)
+                .Where(w => w.Code == MaximumPrinciple.Code)
+                .Select(w => w.Message)
+                .Distinct(StringComparer.Ordinal)
+                .Select(m => $"{label}, field {index}: {m}"));
         }
     }
 

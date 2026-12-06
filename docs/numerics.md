@@ -468,8 +468,8 @@ node holds falls back to - and a node outside it is `field.outside-applied-range
 validity violation on the `SolveReport`. It is exact for the discretization and not
 only for the continuum: every stencil here writes a free node as a positively weighted
 mean of what its arms reach. The tolerance, 1e-9 of the applied scale, allows for an
-iterate stopped short of converged and nothing else; every shipped solve (59, over 44
-solved elements) stays inside at 1e-13. It is about nodes - the cubic
+iterate stopped short of converged and nothing else; every shipped solve stays inside
+1e-11, which the corpus survey holds (an ad-hoc run once found them inside 1e-13). It is about nodes - the cubic
 interpolants overshoot near a conductor by construction - and a solve with a source is
 exempt, because a charge density lifts a potential above its boundaries and that is
 the physics.

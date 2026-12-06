@@ -35,8 +35,9 @@ become a feature release without being renamed twice.
   check that at every mesh node when a solve ends. A solve that diverged or converged on the
   wrong problem - 486 V in a box whose electrodes hold 100, in the case this project once
   measured - used to be reported as converged; it now carries a validity violation that cannot
-  be suppressed, on `einzel solve`, `run`, `preview`, `export`, every figure and every study.
-  `einzel solve` exits 4 on it and its `--json` gains `withinAppliedRange`. No shipped template
+  be suppressed, on `einzel solve`, `run`, `preview`, every figure and every study.
+  `einzel solve` exits 4 on it and its `--json` gains `withinAppliedRange`; `einzel export`
+  refuses to write such a field and `einzel test` refuses with the code named. No shipped template
   or example trips it. Space-charge solves, which have charge in them, are exempt.
 - **`einzel solve` reports warnings**, in `--json` and on stderr. It reported residuals and node
   counts and nothing else.

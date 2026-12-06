@@ -74,11 +74,12 @@ public sealed record MaximumPrinciple(
     /// iterate may sit a hair outside.
     /// </para>
     /// <para>
-    /// Measured rather than assumed: all 59 solves of the 44 solved elements in the shipped
-    /// templates and examples stay inside at 1e-13 of the applied scale, so a part per
-    /// billion leaves four orders of room for another machine's arithmetic and is three
-    /// orders inside ACC-1's part per million. The failures this exists for are a factor of
-    /// several.
+    /// Measured rather than assumed: every solve of every solved element in the shipped
+    /// templates and examples stays inside at 1e-11 of the applied scale, which
+    /// <c>MaximumPrincipleCorpusTests</c> holds by surveying them at that tighter allowance
+    /// (an ad-hoc run once found them inside 1e-13). A part per billion leaves two orders of
+    /// room above what is held, and is three orders inside ACC-1's part per million. The
+    /// failures this exists for are a factor of several.
     /// </para>
     /// </remarks>
     public const double ToleranceFraction = 1e-9;
@@ -95,6 +96,13 @@ public sealed record MaximumPrinciple(
     /// other do not see it; null everywhere else.
     /// </remarks>
     internal static readonly AsyncLocal<Disturbance?> DisturbForTest = new();
+
+    /// <summary>
+    /// For tests alone: an allowance to use in place of <see cref="ToleranceFraction"/>, so a
+    /// survey can hold the shipped solves to a tighter margin than the one that ships. Per
+    /// asynchronous flow, and null everywhere else.
+    /// </summary>
+    internal static readonly AsyncLocal<double?> ToleranceForTest = new();
 
     /// <summary>What <see cref="DisturbForTest"/> does to the node values.</summary>
     /// <param name="values">The solved potential, node by node.</param>
@@ -296,15 +304,28 @@ public sealed record MaximumPrinciple(
 
     private static void Widen(double value, ref double lo, ref double hi)
     {
-        // Written so that a NaN applied value poisons the range instead of vanishing from it:
-        // every comparison with NaN is false, and a range that ignored one would be a range
-        // of what happened to be finite.
-        if (!(value >= lo))
+        // A NaN applied value poisons the range instead of vanishing from it, and stays: a
+        // range that ignored one would be a range of what happened to be finite. The first
+        // version wrote this as `!(value >= lo)`, which took a NaN in and then let the next
+        // finite value replace it, so it poisoned the range only if it came last in the scan.
+        if (double.IsNaN(value))
+        {
+            lo = double.NaN;
+            hi = double.NaN;
+            return;
+        }
+
+        if (double.IsNaN(lo))
+        {
+            return;
+        }
+
+        if (value < lo)
         {
             lo = value;
         }
 
-        if (!(value <= hi))
+        if (value > hi)
         {
             hi = value;
         }
@@ -331,7 +352,7 @@ public sealed record MaximumPrinciple(
             return false;
         }
 
-        var tolerance = ToleranceFraction * Math.Max(hi - lo, Math.Max(Math.Abs(lo), Math.Abs(hi)));
+        var tolerance = (ToleranceForTest.Value ?? ToleranceFraction) * Math.Max(hi - lo, Math.Max(Math.Abs(lo), Math.Abs(hi)));
         var floor = lo - tolerance;
         var ceiling = hi + tolerance;
 

@@ -16,7 +16,7 @@ Defined in `src/Einzel.Core/Errors/ExitCode.cs`; the mapping from an error code 
 | 1 | `ValidationFailure` | Model or study failed validation: schema, units, bounds, solvability. Also the default for any error code without a special mapping, and for a missing file or directory. | every other code, including `GRID_TOO_LARGE`, `COST_GATE_REFUSED`, `ENGINE_PIN_MISMATCH` |
 | 2 | `RegimeViolation` | The transport mode is outside its validity (REG-2). A completed `run` also exits 2 when its flight-time warnings include a `regime.*` ValidityViolation. | `REGIME_INVALID` |
 | 3 | `CostGateRefused` | `einzel estimate` found the cost above the threshold (GRD-8). The study itself is not blocked; `--threshold <seconds>` moves the gate. | none (returned by the estimate path directly) |
-| 4 | `ConvergenceFailure` | A solve, ensemble or optimisation failed to converge, or a `run` did not complete (the integrator gave up). | `CONVERGENCE_FAILED` |
+| 4 | `ConvergenceFailure` | A solve, ensemble or optimisation failed to converge, or a `run` did not complete (the integrator gave up); and `solve`, `export` and `test` on a solve whose nodes leave the range of what was applied to it (`field.outside-applied-range`). | `CONVERGENCE_FAILED` |
 | 5 | `EnginePinMismatch` | Declared in the enum for UPD-5. **No code path returns it** at this commit. | none |
 | 6 | `InternalError` | A defect in the platform. Also returned for an unexpected `IOException` or `UnauthorizedAccessException`. | `INTERNAL_ERROR` |
 
@@ -35,7 +35,7 @@ Warning severity ladder (`WarningSeverity`, `src/Einzel.Core/Results/ValidityWar
 | `ValidityViolation` | Computed outside the validity of the model used (GRD-3, REG-2). | No, in any mode |
 | `Provenance` | Records how a number was produced or measured (preview tier, third-party extension, engine below the floor, a definition). Travels with the artifact. | No |
 
-Suppressibility is computed from severity, not set by a caller. A non-suppressible warning does not change the exit code by itself (taint, never block); it stays attached to the number it qualifies.
+Suppressibility is computed from severity, not set by a caller. A non-suppressible warning does not change the exit code by itself (taint, never block); it stays attached to the number it qualifies. One exception: `field.outside-applied-range` says a field is not a solution at all, so the verbs whose product is the field or a pass/fail on it - `solve`, `export` and `test` - exit 4 on it, while `run`, `preview`, figures and studies carry it.
 
 Where warnings appear:
 
@@ -180,8 +180,8 @@ A field element's solve stopped short of its tolerance.
 Mesh nodes of a solved potential lie outside the range of everything applied to the solve.
 
 - **Severity:** ValidityViolation
-- **Raised by:** `run`, `preview`, `solve`, `export`, figures, studies (on `SolveReport.Warnings`, via `FieldAssembly.BuildReported`)
-- **When:** After every solve with no source (Laplace), in two and three dimensions and per basis channel of a driven or sequenced geometry: a node more than 1e-9 of the applied scale outside the range of the fixed nodes, the cut-arm potentials and the zero an unpinned Dirichlet face falls back to, or a node that is not finite. About nodes only - the interpolant overshoots near a conductor by construction. A solve with a source (space charge) is exempt. The bare `FieldAssembly.Build` throws `CONVERGENCE_FAILED` instead, and `einzel solve` exits 4 (its `--json` says `withinAppliedRange: false`); the other verbs carry it and exit as they would have.
+- **Raised by:** `run`, `preview`, `solve`, `export`, `test`, figures, studies (on `SolveReport.Warnings`, via `FieldAssembly.BuildReported`)
+- **When:** After every solve with no source (Laplace), in two and three dimensions and per basis channel of a driven or sequenced geometry: a node more than 1e-9 of the applied scale outside the range of the fixed nodes, the cut-arm potentials and the zero an unpinned Dirichlet face falls back to, or a node that is not finite. About nodes only - the interpolant overshoots near a conductor by construction. A solve with a source (space charge) is exempt. The bare `FieldAssembly.Build` throws `CONVERGENCE_FAILED` with this code leading its constraint instead, which is how `einzel test` meets it; `einzel export` refuses the same way and writes no file; `einzel solve` exits 4 (its `--json` says `withinAppliedRange: false`); `run`, `preview`, figures and studies carry it and exit as they would have. `einzel estimate` times a coarse solve and produces no field, so it does not report it.
 - **What to do:** Do not use the result: a potential with no charge in it takes its extremes on its boundaries, exactly so for this discretization, so the solve diverged, stopped far short, or converged on a different problem. Change the cell size so the smallest electrode spans several cells, run `einzel solve` for the per-channel residuals, and report the model.
 - **Source:** `Einzel.Fields/Solved/MaximumPrinciple.cs`
 
