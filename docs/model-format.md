@@ -258,6 +258,7 @@ why resolving powers here have carried the caveat "energy aberration only".
 | `transverseSpread` | Gaussian width across the direction of travel. Costs transmission |
 | `longitudinalSpread` | Gaussian width along it. Costs arrival time directly — two ions a millimetre apart are a millimetre of flight path apart |
 | `energyFractionSpread` | Gaussian width of the acceleration energy. Supply ripple, not temperature |
+| `divergence` | Half-angle of the cone the beam fills, with its unit (`deg`, `mrad`). Directions are drawn uniformly in solid angle inside it: what an aperture or an upstream optic left behind |
 
 Every spread defaults to zero, so a model that says nothing about a cloud launches
 exactly what it launched before. That is not only backward compatibility: a spread
@@ -273,11 +274,16 @@ The default is the conservative reading — the ions simulated are the ions
 present — so a dense packet is never silently treated as sparse. Set
 `"population": 1` when sampling an intrinsic source property one ion at a time.
 
-**There is no angular-divergence setting, on purpose.** A thermal cloud already
-has one — an ion with sideways thermal velocity is an ion launched at an angle —
-and offering both would let a document say two things about the same physics and
-be believed twice. Energy spread *is* separate, because supply ripple varies the
-energy without varying the direction, which a temperature cannot express.
+**`divergence` is a cone, not a Gaussian, and it is separate from the temperature.**
+A thermal cloud already has an angular spread — an ion with sideways thermal velocity
+is an ion launched at an angle — and for a long time that was the reason this format
+had no divergence setting at all. It has one now because a temperature cannot say what
+an aperture does: a beam that has passed a defining aperture fills a cone with a hard
+largest angle and nothing beyond it, at no change of energy. The two may be declared
+together and they add (a warm source behind an aperture). The unit is required: an
+angle is dimensionless in SI, so `20` and `20 deg` differ by a factor of 57. Energy
+spread is separate again, because supply ripple varies the energy without varying the
+direction.
 
 **A packet may start at rest.** `accelerationPotential` of zero used to be a
 validation error - "or the ion never moves" - which is true of a beam and false of
@@ -382,8 +388,10 @@ there each distinct phase is its own supply and the solve count says so.
 }
 ```
 
-Three primitives: `box` (a plate, a segment wall, a housing), `cylinder` (a rod, a
-tube, a ring - along `x`, `y` or `z`), and `sphere` (a bead, a rounded end).
+Three simple primitives: `box` (a plate, a segment wall, a housing), `cylinder` (a rod, a
+tube, a ring - along `x`, `y` or `z`), and `sphere` (a bead, a rounded end). Two more take
+an outline: `prism` (a polygon extruded along an axis) and `revolve` (a polygon swept
+round an axis), each described in its own section below.
 Everything else is as it is for `solved2d`: repeats, drives, stages, sub-cell
 boundaries, solid electrodes.
 
@@ -927,7 +935,9 @@ budget, and presented as an intermittent transmission loss rather than a fault.
 
 ### Electrodes
 
-Three primitives, chosen for coverage rather than convenience.
+Three primitives to begin with - `rectangle`, `disc` and `edgeProfile` - chosen for
+coverage rather than convenience; a fourth,
+`polygon`, takes any closed outline and has its own section below.
 
 ```json
 { "name": "plate", "shape": "rectangle",
@@ -1144,6 +1154,21 @@ land exactly on a declared field discontinuity**, because a shared step cannot l
 on a surface each macroparticle reaches at its own instant. It caps the step short
 of the first arrival instead. That is why this is the reference method for space
 charge rather than a replacement for the path that carries ACC-1.
+
+What it shares with the single-ion path is every guard about time except the turning-point
+cap. A step may
+not exceed a twentieth of the drive's shortest period, by the same constant; it is cut
+to land on a sequencer switch; it may not carry any member more than one resolution
+length of a gridded field, measured from the speed and acceleration that member has at
+that step and not only from the packet's speed at launch, which for a packet released
+at rest is no limit at all; and a step at the smallest size whose error is still above
+tolerance ends the packet as `StepSizeUnderflow` instead of being taken, which `einzel
+run` and every figure of merit report as `ensemble.integration-incomplete`. The
+resolution length is one per step, not `ResolutionCellsPerStep`, because the packet looks
+for an electrode only where a step ends. The turning-point cap is left out: it is off in
+the single-ion path for a driven or collisional flight, and where it does act the
+measurements say it does not help - so a static packet in a mirror does not take the
+single-ion path's steps.
 
 ## Bounding an analytic element, so two instruments can share a document
 

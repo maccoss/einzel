@@ -122,6 +122,18 @@ public sealed record SolveOutcome
     /// silently skipped.
     /// </remarks>
     public bool Converged => Elements.Count > 0 && Elements.All(e => e.Converged);
+
+    /// <summary>
+    /// Whether every solve kept its nodes within the range of what was applied to it.
+    /// </summary>
+    /// <remarks>
+    /// Beside <see cref="Converged"/> and not folded into it, because they are different
+    /// findings: a residual that met its tolerance says the iteration satisfied its own
+    /// equations, and this says whether the result can be the solution of the problem that
+    /// was posed. A solve has reached 486 V in a box whose electrodes held 100 with the
+    /// first true. The verb fails on either.
+    /// </remarks>
+    public bool WithinAppliedRange => !Warnings.Any(w => w.Code == MaximumPrinciple.Code);
 }
 
 /// <summary>

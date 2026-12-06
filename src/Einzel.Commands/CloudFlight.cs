@@ -112,4 +112,23 @@ public sealed record CloudFlight(
     /// this seam, which is where evidence about a computation has been dropped before.
     /// </remarks>
     public IReadOnlyList<Core.Results.ValidityWarning> DetectorWarnings { get; init; } = [];
+
+    /// <summary>
+    /// What the flight itself earned about its own quality, to be carried onto every number
+    /// read off it.
+    /// </summary>
+    /// <remarks>
+    /// Empty for a flight in which every ion's integration finished. A member the integrator
+    /// gave up on - a step-size underflow, an exhausted step budget - is counted among the
+    /// losses under its own name, and a count in a loss table reads as something the
+    /// instrument did. This is where the flight says it was the integration instead.
+    /// </remarks>
+    public IReadOnlyList<Core.Results.ValidityWarning> Warnings { get; init; } = [];
+
+    /// <summary>
+    /// False when the integrator gave up on any member, so the flight stops part way for a
+    /// numerical reason and the figures read off it are of a packet that was not flown to
+    /// its end.
+    /// </summary>
+    public bool Finished { get; init; } = true;
 }

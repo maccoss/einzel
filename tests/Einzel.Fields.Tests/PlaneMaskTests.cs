@@ -21,7 +21,7 @@ namespace Einzel.Fields.Tests;
 /// <para>
 /// <b>The reference is the definition, written here</b>: an arm from a free node is cut at the
 /// nearest positive first entry over every electrode, earlier electrodes winning ties, and holds
-/// that electrode's potential. It shares only <see cref="CompiledElectrode.FirstEntry"/> with
+/// that electrode's potential. It shares only <see cref="CompiledElectrode.FirstEntry(double, double, double, double)"/> with
 /// the builder, and it is compared bit for bit.
 /// </para>
 /// </remarks>

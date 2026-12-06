@@ -315,10 +315,13 @@ public sealed record SourceDocument
 /// turn-around time.
 /// </para>
 /// <para>
-/// There is deliberately no angular-divergence setting. A thermal cloud already
-/// has one - an ion with sideways thermal velocity is an ion launched at an
-/// angle - and offering both would let a document say two things about the same
-/// physics and be believed twice.
+/// Angular divergence is a setting of its own (<see cref="Divergence"/>) and is
+/// separate from the temperature. A thermal cloud already has an angular spread -
+/// an ion with sideways thermal velocity is an ion launched at an angle - and for a
+/// long time that was the reason there was no divergence setting. There is one now
+/// because a temperature cannot say what an aperture does: a cone with a hard
+/// largest angle, at no change of energy. The two may be declared together, and
+/// they add.
 /// </para>
 /// </remarks>
 public sealed record CloudDocument

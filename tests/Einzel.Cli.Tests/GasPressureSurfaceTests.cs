@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
+using Einzel.Commands;
+
 namespace Einzel.Cli.Tests;
 
 /// <summary>
@@ -360,42 +362,17 @@ public sealed class GasPressureSurfaceTests : IDisposable
         // declared, which is a thousandfold denser gas and a REGIME_INVALID exit. The
         // warning under test was present there too; the model was simply describing a
         // run this mode does not describe.
-        WriteField("short.vti", _ => 0.001);
+        //
+        // And at 0.005 mbar rather than 0.001, because the warning is raised by a
+        // collision that happens out there and at 0.001 mbar the flight expects fewer
+        // than two of them: e^-1.75, about one seed in six, has none, and the test
+        // then asserted on the luck of one stream. It passed until the streams were
+        // re-derived (MemberRandom). At 0.005 mbar the Langevin rate is 7e4 /s, a
+        // 20 eV ion needs at least 126 us for the 350 mm beyond the field, and no
+        // collision in that is e^-9, about one seed in eight thousand.
+        WriteField("short.vti", _ => 0.005);
 
-        var model = Path.Combine(_root, "models", "beyond-the-field.json");
-
-        File.WriteAllText(model, $$"""
-        {
-          "schemaVersion": "0.4",
-          "name": "beyond-the-field",
-          "description": "A trajectory flight that leaves the imported pressure field.",
-          "ion": { "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 1 },
-          "source": {
-            "position": { "value": [0, 0, 0], "unit": "mm" },
-            "direction": { "value": [1, 0, 0] },
-            "accelerationPotential": { "value": 20, "unit": "V" }
-          },
-          "fields": [ { "type": "fieldFree" } ],
-          "detector": {
-            "planePoint": { "value": [400, 0, 0], "unit": "mm" },
-            "normal": { "value": [-1, 0, 0] }
-          },
-          "transport": {
-            "mode": "trajectory",
-            "maximumFlightTime": { "value": 2000, "unit": "us" },
-            "gas": {
-              "model": "langevin",
-              "pressure": { "value": 0.001, "unit": "mbar" },
-              "mass": { "value": 28.0134, "unit": "Da" },
-              "polarizability": { "value": 1.74, "unit": "Å^3" },
-              "crossSection": { "value": 250, "unit": "Å^2" },
-              "pressureField": {
-                "path": "short.vti", "array": "pressure", "unit": "mbar"
-              }
-            }
-          }
-        }
-        """);
+        var model = BeyondTheField();
 
         var (exitCode, stdout, stderr) = Run("run", model, "--json");
 
@@ -407,6 +384,178 @@ public sealed class GasPressureSurfaceTests : IDisposable
             .ToList();
 
         Assert.Contains("gas.pressure-extrapolated", codes);
+    }
+
+    /// <summary>A trajectory flight that leaves a short imported pressure field.</summary>
+    private string BeyondTheField(string fields = """[ { "type": "fieldFree" } ]""", string version = "0.4")
+    {
+        var model = Path.Combine(_root, "models", "beyond-the-field.json");
+
+        File.WriteAllText(model, $$"""
+        {
+          "schemaVersion": "{{version}}",
+          "name": "beyond-the-field",
+          "description": "A trajectory flight that leaves the imported pressure field.",
+          "ion": { "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 1 },
+          "source": {
+            "position": { "value": [0, 0, 0], "unit": "mm" },
+            "direction": { "value": [1, 0, 0] },
+            "accelerationPotential": { "value": 20, "unit": "V" }
+          },
+          "fields": {{fields}},
+          "detector": {
+            "planePoint": { "value": [400, 0, 0], "unit": "mm" },
+            "normal": { "value": [-1, 0, 0] }
+          },
+          "transport": {
+            "mode": "trajectory",
+            "maximumFlightTime": { "value": 2000, "unit": "us" },
+            "gas": {
+              "model": "langevin",
+              "pressure": { "value": 0.005, "unit": "mbar" },
+              "mass": { "value": 28.0134, "unit": "Da" },
+              "polarizability": { "value": 1.74, "unit": "Å^3" },
+              "crossSection": { "value": 250, "unit": "Å^2" },
+              "pressureField": {
+                "path": "short.vti", "array": "pressure", "unit": "mbar"
+              }
+            }
+          }
+        }
+        """);
+
+        return model;
+    }
+
+    /// <summary>
+    /// The pictures, the preview and the regime profile of that flight carry the same warning.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// They fly the same member through the same stream as the run, so the stream says the
+    /// same thing about its own quality on each of them. Before, those paths flew the gas
+    /// and dropped what the sampler said: a picture claiming to be the run's flight with
+    /// the run's caveat missing.
+    /// </para>
+    /// <para>
+    /// The viewport's message counts the paths it holds for: one ion, one path.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void APictureOfAFlightOutsideTheImportedFieldSaysSoToo()
+    {
+        Project();
+
+        // 0.005 mbar for the reason the test above gives: the warning needs a collision
+        // beyond the field, and at 0.001 mbar one stream in six has none.
+        WriteField("short.vti", _ => 0.005);
+
+        var model = BeyondTheField();
+
+        var viewport = Einzel.Commands.ViewportCommand.Execute(model).Warnings;
+        var preview = Einzel.Commands.PreviewCommand.Execute(model).FlightTime.Warnings;
+        var regime = Einzel.Commands.RegimeCommand.Execute(model).Warnings;
+
+        var drawn = Assert.Single(viewport, w => w.Code == "gas.pressure-extrapolated");
+        Assert.StartsWith("on 1 of 1 drawn paths: ", drawn.Message, StringComparison.Ordinal);
+        Assert.Equal(Einzel.Core.Results.WarningSeverity.Qualified, drawn.Severity);
+
+        Assert.Contains(preview, w => w.Code == "gas.pressure-extrapolated");
+        Assert.Contains(regime, w => w.Code == "gas.pressure-extrapolated");
+    }
+
+    private static Einzel.Core.Model.CompiledModel Compile(string path)
+    {
+        var validation = Einzel.Core.Model.ModelValidator.Validate(
+            Einzel.Io.ModelJson.Parse(File.ReadAllText(path)), null, Path.GetDirectoryName(path));
+
+        Assert.True(validation.IsValid, string.Join("; ", validation.Errors.Select(e => e.Constraint)));
+
+        return validation.Model!;
+    }
+
+    /// <summary>
+    /// A section, an animation and the figures of merit that fly an ion of their own carry
+    /// the flight's warning too.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Each of these flew the gas and dropped what the sampler said: the section and the
+    /// animation returned only the samples, and the secular-frequency, oscillation and
+    /// focusing figures and the cloud flight made their sampler inline and let it go after
+    /// the flight. The
+    /// same member through the same stream says the same thing about its own quality on
+    /// each, so each must carry it.
+    /// </para>
+    /// <para>
+    /// The secular figure needs a drive, so it is asked of the same flight with an ideal RF
+    /// quadrupole laid along the flight's own axis: on that axis the quadrupole's field is
+    /// exactly zero, so the ion flies the same straight line out of the imported field.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void ADrawingAndAFigureOfAFlightOutsideTheImportedFieldSaySo()
+    {
+        Project();
+
+        // 0.005 mbar for the reason the test above gives: the warning needs a collision
+        // beyond the field, and at 0.001 mbar one stream in six has none.
+        WriteField("short.vti", _ => 0.005);
+
+        var model = Compile(BeyondTheField());
+        var gas = DeclaredFlight.GasFor(model);
+
+        var section = Einzel.Render.SectionRenderer.Render(model, new Einzel.Render.RenderSpec(), gas: gas);
+
+        Assert.Contains(section.Warnings, w => w.Code == "gas.pressure-extrapolated");
+
+        var frames = Einzel.Render.AnimationRenderer.Render(
+            model,
+            new Einzel.Render.RenderSpec(),
+            new Einzel.Render.AnimationSpec
+            {
+                FramesPerSecond = 2,
+                Phases = [new Einzel.Render.AnimationPhase(2e-3, 1e-3)],
+            },
+            gas: gas);
+
+        Assert.All(frames, frame =>
+            Assert.Contains(frame.Figure.Warnings, w => w.Code == "gas.pressure-extrapolated"));
+
+        foreach (var figure in new[] { "oscillationFrequencyX", "focusingC1" })
+        {
+            var reported = new List<Einzel.Core.Results.ValidityWarning>();
+
+            FiguresOfMerit.Evaluator(figure, report: reported.Add)(model);
+
+            Assert.True(
+                reported.Any(w => w.Code == "gas.pressure-extrapolated"),
+                $"{figure} dropped its flight's warning");
+        }
+
+        // The cloud flight every ensemble figure is built on, which made its sampler per
+        // ion and counted its collisions without passing on what it said.
+        var cloud = new List<Einzel.Core.Results.ValidityWarning>();
+
+        FiguresOfMerit.FlyCloud(model, cloud.Add);
+
+        Assert.Contains(cloud, w => w.Code == "gas.pressure-extrapolated");
+
+        var driven = Compile(BeyondTheField(
+            """
+            [ { "type": "idealQuadrupoleRf", "axis": "x",
+                "directPotential": { "value": 0, "unit": "V" },
+                "driveAmplitude": { "value": 100, "unit": "V" },
+                "driveFrequency": { "value": 1, "unit": "MHz" },
+                "inscribedRadius": { "value": 4, "unit": "mm" } } ]
+            """,
+            Einzel.Core.Model.ModelSchema.CurrentVersion));
+
+        var secular = new List<Einzel.Core.Results.ValidityWarning>();
+
+        FiguresOfMerit.Evaluator("secularFrequencyY", report: secular.Add)(driven);
+
+        Assert.Contains(secular, w => w.Code == "gas.pressure-extrapolated");
     }
 
     /// <summary>A study over a model with an imported field runs, rather than refusing.</summary>

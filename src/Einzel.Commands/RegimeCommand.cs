@@ -130,7 +130,7 @@ public static class RegimeCommand
         // Resolved, not built fresh: an imported velocity or pressure field needs the
         // model's own directory, and a gas rebuilt without it reports a jet as standing
         // still - the silent drop the resolution exists to prevent.
-        var gas = Io.GasFlowImport.Resolve(model.Gas, model.SourceDirectory ?? ".");
+        var gas = DeclaredFlight.GasFor(model);
 
         if (!gas.IsPresent)
         {
@@ -169,7 +169,7 @@ public static class RegimeCommand
             return new RegimeProfile(absolute, model.TransportMode, 0.0, [], [], warnings);
         }
 
-        var path = Flown(model, field, gas, samples);
+        var path = Flown(model, field, gas, samples, warnings);
 
         if (path.Count == 0)
         {
@@ -337,16 +337,13 @@ public static class RegimeCommand
     /// </para>
     /// </remarks>
     private static IReadOnlyList<TrajectorySample> Flown(
-        CompiledModel model, IElectrostaticField field, BackgroundGas gas, int samples)
+        CompiledModel model, IElectrostaticField field, BackgroundGas gas, int samples, List<ValidityWarning> warnings)
     {
         var species = IonSpecies.FromModel(model);
 
-        CollisionSampler? Collisions() => gas.IsPresent
-            ? new CollisionSampler(gas, species.MassSi, species.ChargeSi, model.Gas.Seed)
-            : null;
-
         var detectorPoint = model.DetectorPoint;
         var detectorNormal = model.DetectorNormal;
+
         TrajectoryStopFunction detector =
             (in PhaseState state) => Vec3.Dot(state.Position - detectorPoint, detectorNormal);
 
@@ -360,30 +357,44 @@ public static class RegimeCommand
             model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
 
         // Scouted at the model's own cadence to learn how long the flight is, then flown
-        // again at a cadence chosen from it. The same pattern the section renderer and the
-        // viewport use, and for the same reason: the model's cadence is chosen for VTU.
-        var scout = new TrajectoryRecorder(model.SampleIntervalSi);
+        // again at a cadence chosen from it - the pair of flights the section renderer and
+        // the viewport use, and now literally the same one (RecordedFlight). This copy
+        // sized its recorder at four points per sample, which a collisional flight fills
+        // part way along: the path through the corpus's gas-flow example ended 243 mm
+        // into a meter, and the regime was reported along that quarter as though it were
+        // the flight.
+        var ceiling = 4 * samples;
 
-        TrajectoryIntegrator.Integrate(
-            launch, species, field, settings, detector, scout, Collisions());
+        var flown = DeclaredFlight.Record(
+            model, gas, species, field, settings, detector, in launch, 0, samples, ceiling);
 
-        if (scout.Samples.Count < 2)
+        // What the collision stream said about its own quality, as a run would say it: the
+        // profile is reported along this flight, so the flight's caveats are the profile's.
+        warnings.AddRange(flown.CollisionWarnings);
+
+        if (flown.Scout.Count < 2)
         {
             return [];
         }
 
-        var flight = scout.Samples[^1].TimeSeconds - scout.Samples[0].TimeSeconds;
+        // Thinned evenly to the points a profile carries, first and last kept, so the
+        // profile covers the whole flight however many collisions it has - and said so,
+        // because a regime number is measured at the kept points only, and the dropped
+        // ones may hold where it was worst (GRD-12, as the viewport says it).
+        var recorded = flown.Fine ?? flown.Scout;
 
-        if (flight <= 0.0)
+        if (recorded.Count > ceiling)
         {
-            return scout.Samples;
+            warnings.Add(new ValidityWarning(
+                "regime.path-thinned",
+                $"the flight recorded {recorded.Count} points and the profile carries {ceiling}, "
+                + "so it was thinned evenly by index, first and last kept. The regime numbers "
+                + "are measured at the kept points only; a point between them, at a collision "
+                + "the profile did not keep, may be where a number was worst. Ask for more "
+                + "samples to keep more of them",
+                WarningSeverity.Provenance));
         }
 
-        var recorder = new TrajectoryRecorder(flight / samples, capacity: 4 * samples);
-
-        TrajectoryIntegrator.Integrate(
-            launch, species, field, settings, detector, recorder, Collisions());
-
-        return recorder.Samples;
+        return RecordedFlight.Thin(recorded, ceiling);
     }
 }

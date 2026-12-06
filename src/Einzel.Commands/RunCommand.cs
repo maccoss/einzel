@@ -625,7 +625,7 @@ public sealed record RunOutcome
 public static class RunCommand
 {
     /// <summary>Flies the declared cloud and reports what it did.</summary>
-    private static EnsembleOutcome? Ensemble(
+    private static (EnsembleOutcome Outcome, bool Finished) Ensemble(
         CompiledModel model, IReadOnlyList<ValidityWarning> fieldWarnings)
     {
         var flight = FiguresOfMerit.FlyCloud(model);
@@ -697,6 +697,9 @@ public static class RunCommand
                 // Said on the figures the arrivals feed, since those are what the ions that
                 // left the instrument were counted into.
                 .. flight.DetectorWarnings,
+                // The flight's own account of itself: an integrator that gave up on members
+                // of the cloud says so on every number read off what was left.
+                .. flight.Warnings,
                 .. SpaceChargeWarnings(
                     charge, limit, model,
                     (double)charge.Population / Math.Max(1, model.Cloud.Ions)),
@@ -719,11 +722,15 @@ public static class RunCommand
             new Evidence.Ensemble(launched, launched >= 100),
             []);
 
-        return new EnsembleOutcome
+        return (new EnsembleOutcome
         {
             Launched = launched,
             Arrived = arrived,
-            Confined = MeasuredJson.From(confined, "1"),
+            // The same warnings as the transmission beside it (GRD-2): a trap's confinement is
+            // the cloud figure most likely to be read alone, so it must say what its interval
+            // leaves out as the others do, and a member the integrator gave up on is not held,
+            // so an unfinished cloud lowers this fraction for a numerical reason.
+            Confined = MeasuredJson.From(Carry(confined, warnings), "1"),
             Collisions = flight.Collisions,
             ScatteredIons = flight.ScatteredIons,
 
@@ -761,7 +768,7 @@ public static class RunCommand
             // null rather than passed through, because the alternative is a
             // not-a-number in a document format that cannot represent one.
             PacketTwissAlpha = packet is { Wider.GeometricM: > 0.0 } p ? p.Wider.TwissAlpha : null,
-        };
+        }, flight.Finished);
     }
 
     /// <summary>
@@ -1331,8 +1338,7 @@ public static class RunCommand
     {
         // The one place that knows where the model file is, so the one place that can
         // resolve a declared gas field.
-        var resolved = Io.GasFlowImport.Resolve(
-            model.Gas, Path.GetDirectoryName(validation.ModelPath) ?? ".");
+        var resolved = DeclaredFlight.GasFor(model);
 
         // THE CHECKPOINT, IF ANYBODY IS WATCHING. Created before the run rather than after
         // it, which is the whole point: this is the path a TIMS study takes, and it is the
@@ -1597,8 +1603,7 @@ public static class RunCommand
         bool exportVtu,
         RunProgress? progress)
     {
-        var resolved = Io.GasFlowImport.Resolve(
-            model.Gas, Path.GetDirectoryName(validation.ModelPath) ?? ".");
+        var resolved = DeclaredFlight.GasFor(model);
 
         var watcher = Watch(progress, project, validation);
 
@@ -1845,8 +1850,7 @@ public static class RunCommand
 
         // The one place that knows where the model file is, so the one place that can
         // resolve a declared velocity field.
-        var resolved = Io.GasFlowImport.Resolve(
-            model.Gas, Path.GetDirectoryName(validation.ModelPath) ?? ".");
+        var resolved = DeclaredFlight.GasFor(model);
 
         var watcher = Watch(progress, project, validation);
 
@@ -2311,8 +2315,7 @@ public static class RunCommand
         // gas with no flow in it and no complaint - which is the failure the sampler
         // used to refuse a flow outright to prevent, and removing that refusal
         // without this would have reintroduced it exactly.
-        var gas = Io.GasFlowImport.Resolve(
-            model.Gas, Path.GetDirectoryName(validation.ModelPath) ?? ".");
+        var gas = DeclaredFlight.GasFor(model);
 
         // The reportable number comes from the convergence study, not from a
         // single integration: one run has no honest uncertainty to quote.
@@ -2324,11 +2327,43 @@ public static class RunCommand
         var study = FlightTimeStudy.Run(
             launch, species, field, settings, detector,
             collisions: gas.IsPresent
-                ? () => new Transport.Collisions.CollisionSampler(
-                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed)
+                ? () => DeclaredFlight.Collisions(model, gas, species)!
                 : null);
 
         var finest = study.Runs[^1];
+
+        // THE MESH, which the ladder above cannot see: it refines the integrator through
+        // one solved field, so its residual says nothing about the field's own
+        // discretization. Estimated from a companion solve at twice the cell size, flown
+        // once at the finest rung's settings; null for a model with nothing solved, which
+        // is then untouched to the bit. Where no estimate can be made the flight time
+        // carries a note saying the interval leaves the mesh out, never silence.
+        //
+        // Announced BEFORE it starts (Amendment 44): on a volume template the companion is
+        // seconds to minutes of solving, and a run that goes quiet after "stepping" for that
+        // long reads as one that has hung.
+        if (finest.Outcome == TrajectoryOutcome.StopConditionMet && MeshUncertainty.Attempted(model))
+        {
+            announce?.Invoke(
+                "  solving the field again at twice the cell size, to estimate the mesh's share of the interval");
+        }
+
+        var mesh = MeshUncertainty.Estimate(
+            model,
+            launch,
+            species,
+            FlightTimeStudy.Refined(settings, FlightTimeStudy.DefaultRefinements - 1),
+            detector,
+            finest);
+
+        if (mesh is not null)
+        {
+            announce?.Invoke(mesh.ResidualSi is { } moved
+                ? string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"  the field was solved again at twice the cell size; the flight time moved {moved * 1e6:G3} us")
+                : "  the mesh's share of the interval was not estimated; see the warning");
+        }
 
         // REG-2: the governing dimensionless numbers, computed rather than assumed,
         // and a non-suppressible warning where the selected mode is outside its
@@ -2403,7 +2438,8 @@ public static class RunCommand
         var (nominalMissed, detectorWarnings) =
             DetectorTally.OfOneIon(model, finest.Outcome, finest.FinalState.Position);
 
-        var flightTime = Carry(study.FlightTime, [.. fieldWarnings, .. detectorWarnings]);
+        var flightTime = Carry(
+            MeshUncertainty.Combine(study.FlightTime, mesh), [.. fieldWarnings, .. detectorWarnings]);
 
         Directory.CreateDirectory(project.Results);
         var manifestPath = Path.Combine(project.Results, $"{stem}.manifest.json");
@@ -2423,10 +2459,7 @@ public static class RunCommand
                 launch, species, field,
                 settings with { RelativeTolerance = model.RelativeTolerance },
                 detector, recorder,
-                collisions: gas.IsPresent
-                    ? new Transport.Collisions.CollisionSampler(
-                        gas, species.MassSi, species.ChargeSi, model.Gas.Seed)
-                    : null);
+                collisions: DeclaredFlight.Collisions(model, gas, species));
 
             if (recorder.Samples.Count >= 2)
             {
@@ -2496,7 +2529,21 @@ public static class RunCommand
         // measured uncertainty for a sampled one.
         if (model.Cloud.IsCloud)
         {
-            run = run with { Ensemble = Ensemble(model, fieldWarnings) };
+            // The cloud flies the declared mesh alone, so its figures say that their
+            // intervals leave the mesh out - beside a flight time whose interval now
+            // carries it, silence would read as the same coverage.
+            var (ensemble, finished) = Ensemble(
+                model,
+                MeshUncertainty.CloudNote(model) is { } unmeshed
+                    ? [.. fieldWarnings, unmeshed]
+                    : fieldWarnings);
+
+            // The nominal ion finishing is not the cloud finishing. Completion asks whether
+            // the engine computed what the document describes, and a cloud the integrator gave
+            // up on part way is one it did not - whichever path flew it. The two differ for a
+            // space-charge packet in particular: its shared step cannot land on a declared
+            // field jump and the single-ion flight this was read off can.
+            run = run with { Ensemble = ensemble, Completed = run.Completed && finished };
         }
 
         var resultPath = Path.Combine(project.Results, $"{stem}.result.json");

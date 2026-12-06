@@ -690,6 +690,17 @@ every analysis the window runs and could not see what the window shows, so a per
 looking at a viewport and an agent reasoning about the same model were looking at
 different things (AGT-2's missing half).
 
+**The drawn bundle is the flown bundle.** Each drawn ion goes through the gas the model
+declares, on the collision stream `einzel run` gives the ion of that index, so it ends where
+the run's ion ends (`DeclaredFlightTests`); it was once flown in vacuum whatever the model
+said. A path with more collisions than a path has points is thinned evenly, its ends kept, and
+`render.path-thinned` says so. A collisional path whose time ran out ends on the flight's
+final state, which the integrator does not force a sample at. The bundle carries what the
+run says about the flight - REG-2's warnings from `DeclaredFlight.RegimeWarnings`, and the
+collision stream's own flags, counted over the paths they held on. Two limits: the picture
+frames the whole flight, so ions that leave the instrument shrink it; and a space-charge
+model's ions are drawn without their mutual force, which `render.no-space-charge` says.
+
 **One composition, two consumers.** The scene is `ViewportCommand`'s; the colors, the layers
 and their order, which are translucent and whether they hide what is drawn after them, and
 the lighting are `ViewportPicture.Compose`; the camera is `Framing`. The window's GL control

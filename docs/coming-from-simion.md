@@ -66,8 +66,11 @@ What differs:
 - **Each axis rounds its interval count up to a power of two.** The mesh is never
   coarser than requested, and cost changes in steps. `einzel estimate` reports the
   step.
-- **Mesh error is your job to check.** A run's interval covers the integrator, not
-  the mesh. Refine the cell size and compare, as the tutorial does.
+- **Mesh error is estimated, and still yours to check.** A run solves each field a
+  second time at twice the cell size, flies the same ion through it, and adds how
+  far the flight time moved to the interval, beside the integrator's share. That
+  is a two-level estimate, not a bound; where none can be made the run says so
+  (`mesh.not-in-interval`). Refine the cell size and compare, as the tutorial does.
 - **Meshes have limits.** A 3-D mesh is capped at 64 million nodes, refused at
   validation with the finest cell size that would fit.
 
@@ -144,7 +147,8 @@ the axis, and is checked against the Bessel-function penetration into a tube.
 In Einzel the `ion` block gives `massToCharge` (in Da) and `chargeNumber`. The
 `source` block gives a position, a direction and an `accelerationPotential`, which
 is an energy, not a speed. An optional `cloud` adds an ion count, a seed, a
-temperature, transverse and longitudinal Gaussian widths and an energy spread. A
+temperature, transverse and longitudinal Gaussian widths, an energy spread and a
+cone half-angle (`divergence`). A
 packet may start at rest for a pulsed extraction. See
 [Model format](model-format.md#the-source-cloud).
 
@@ -156,8 +160,11 @@ What differs:
 - **One ion species per trajectory run.** To compare masses, make `massToCharge` an
   expression over a parameter and scan it. Several `species` at once exist only in
   the diffusive density mode.
-- **No angular divergence setting.** A thermal cloud already has one; declaring both
-  would say the same thing twice.
+- **The distributions are fixed kinds, not a list you write.** Positions and energy
+  are Gaussian, thermal velocities are Maxwellian at the declared temperature, and
+  `divergence` fills a cone uniformly in solid angle. There is no arithmetic or
+  random sequence per coordinate as a `.FLY2` has, no particle list read from a
+  file, **no time of birth** (every ion starts at t = 0) and no per-particle color.
 
 ## Fly'm
 
@@ -197,8 +204,14 @@ Einzel writes a fixed set of outputs (see [CLI](cli.md#files-a-run-writes)):
 - `einzel export`: the solved field as VTK ImageData (`.vti`).
 - Diffusive runs: the density as `.vti` and the arrival profile as `.csv`.
 
-What differs: you cannot add your own recording events or quantities. If you need
-something not written, it has to come from those files.
+What differs: you cannot add your own recording events or quantities, and there is
+**no recording at a plane or at a crossing** other than the one detector plane and the
+electrode surfaces. If you need something not written, it has to come from those files.
+
+To read the potential or the field at a point, which in SIMION is the cursor readout,
+use `einzel probe models/x.json --at-mm x,y,z`, or `--line-mm ... --to-mm ...` for a
+line of samples. `einzel export --composite` writes the summed potential and E on a
+grid.
 
 ## User programs and time-varying voltages
 

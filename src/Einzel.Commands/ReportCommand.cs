@@ -782,7 +782,12 @@ public static class ReportCommand
                 flight.Value.ToString("G7", System.Globalization.CultureInfo.InvariantCulture),
                 flight.Unit,
                 Interval(flight),
-                flight.Evidence.Kind);
+
+                // The interval on a solved model is two components, and the page shows
+                // only their sum: so it says the mesh's share is in it and is an estimate.
+                flight.Evidence.MeshResidual is null
+                    ? flight.Evidence.Kind
+                    : $"{flight.Evidence.Kind}; the interval includes the mesh by a two-level estimate, not a bound");
         }
 
         if (run.Ensemble is { } ensemble)
