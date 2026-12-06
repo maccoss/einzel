@@ -2886,8 +2886,18 @@ published numbers.
   so within about two cells of a conductor the field is first order whatever the solve
   achieved. No test measures field error against distance from a cut surface, and slots and
   apertures are where ions pass that close.
-- **The CLI accepts any unknown `--flag`** (confirmed): `--vtuu` runs with defaults and exits
-  0. The model format refuses an unknown key for exactly this reason (Amendment 14).
+- ~~**The CLI accepts any unknown `--flag`** (confirmed): `--vtuu` runs with defaults and exits
+  0. The model format refuses an unknown key for exactly this reason (Amendment 14).~~ **Done,
+  2026-12-06.** Every verb and sub-verb refuses an unknown, doubled or valueless flag, a switch
+  given a value, and a one-dash flag, as exit 1 with the flag as the error's path and JSON under
+  `--json`, suggesting the nearest flag the verb reads; `einzel <verb> --help` (or `-h`) is
+  generated from the same registry (`VerbFlags.ByVerb`) and runs nothing. Evidence:
+  `UnknownFlagTests` walks all 38 registry keys, held to the dispatcher's arms with count
+  guards, and holds the help, the top-level help's verb lines and the shell's 18 journalled
+  command lines to the registry; the MCP server starts no command line. Story and mutation
+  checks in `docs/changelog.md`. **Left:** the per-verb help says which flags a verb reads, not
+  what each means; a line asking for help is not read past the command and its sub-verb; the
+  shell's `einzel undo` (below) is unchanged.
 - ~~**The viewport and stills sample a driven field at t = 0 with no warning**~~ - **done,
   2026-11-14**: both now carry `render.field-at-instant` naming the instant their contours are
   drawn at (`ProbeTests.AStillAndTheViewportOfADrivenFieldSayWhichInstantTheContoursAre`).

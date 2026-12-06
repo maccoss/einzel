@@ -134,21 +134,54 @@ public static class Program
 
     private static int Dispatch(string[] args, CommandLine? parsed)
     {
-        if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
+        if (args.Length == 0)
         {
             Console.Out.Write(Usage);
             return (int)ExitCode.Success;
         }
 
-        if (args[0] is "--version")
+        if (args[0] is "-h" or "--help" or "help" or "--version")
         {
-            Console.Out.WriteLine(EngineBuild.Version);
-            return (int)ExitCode.Success;
+            return TopLevel(args, parsed!);
+        }
+
+        // A flag every verb reads, written in front of the verb: the parser skips the first word,
+        // so `einzel --json run m.json` was "unknown command '--json'", with nothing on stdout
+        // although JSON was asked for. Refused naming where it goes, as JSON, since it was.
+        if (args[0] is "--json" || args[0].StartsWith("--json=", StringComparison.Ordinal))
+        {
+            var misplaced = new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/args/0",
+                Constraint = $"'{args[0]}' stands where the command goes",
+                Suggestion = "write --json after the command, as 'einzel <command> ... --json'",
+            };
+
+            Console.Error.WriteLine(misplaced.ToString());
+            WriteRefusal(json: true, [misplaced]);
+            return (int)ExitCode.ValidationFailure;
         }
 
         // Parsed once, by Main, inside its catch: parsed again here, a failure in the parse
         // would have escaped the catch-all the first time and never reached here.
         var options = parsed!;
+
+        // --help after a verb is that verb's help and nothing else: the verb does not run. It
+        // was "left to the verb", and most verbs never looked - `einzel test --help` ran the
+        // tests, `einzel init --help` made a project where it stood, and since a command line
+        // asking for help was not checked either, `run m.json --vtuu --help` ran the model. The
+        // request is held to itself first (HelpProblem): the rest of the line is not read.
+        if (options.Has("help") && VerbHelp.For(args, Usage) is { } help)
+        {
+            if (Malformed(args, options))
+            {
+                return (int)ExitCode.ValidationFailure;
+            }
+
+            Console.Out.Write(options.Has("json") ? CommandJson.Write(help) : help.Text());
+            return (int)ExitCode.Success;
+        }
 
         if (Malformed(args, options))
         {
@@ -198,9 +231,10 @@ public static class Program
     /// <remarks>
     /// Asked of the verb's own flags (<see cref="VerbFlags.ByVerb"/>), so a flag is called
     /// "unknown" only where that verb does not read it and "takes a value" only where it is one
-    /// that verb reads as a value. A verb this does not know - an unknown command, <c>render</c>
-    /// with no sub-verb - and any command line asking for <c>--help</c> are left to the verb, as
-    /// they always were.
+    /// that verb reads as a value. An unknown command is left to the "unknown command" answer;
+    /// <c>render</c> with no kind is held to every flag any kind reads; and a command line asking
+    /// for <c>--help</c> never gets here - <see cref="Dispatch"/> answers it with the verb's help
+    /// (<see cref="VerbHelp"/>) before anything is checked or run.
     /// </remarks>
     private static bool Malformed(string[] args, CommandLine options) =>
         CommandLineProblem(args, options) is { } refusal && !Refuse(options, refusal);
@@ -224,33 +258,148 @@ public static class Program
         return CommandLineProblem(args, CommandLine.Parse(args));
     }
 
-    private static EinzelError? CommandLineProblem(string[] args, CommandLine options)
+    /// <summary>A sub-verb the verb does not have, refused naming those it has; null where there is none.</summary>
+    /// <param name="args">The raw arguments, verb first.</param>
+    /// <param name="path">Where the verb stands on the line as the user typed it.</param>
+    private static EinzelError? UnknownSubVerbError(IReadOnlyList<string> args, string path)
     {
-        if (options.Has("help"))
+        if (VerbFlags.UnknownSubVerb(args) is not { } unknown)
         {
             return null;
         }
 
-        // A sub-verb its verb does not have, refused naming those it has: with no flag table to
-        // check against, the flags after it went unchecked.
-        if (VerbFlags.UnknownSubVerb(args) is { } unknown)
-        {
-            var (article, noun) = args[0] == "render" ? ("a", "kind") : ("an", "action");
-            var whose = args[0].EndsWith('s') ? args[0] + "'" : args[0] + "'s";
+        var (article, noun) = args[0] == "render" ? ("a", "kind") : ("an", "action");
+        var whose = args[0].EndsWith('s') ? args[0] + "'" : args[0] + "'s";
 
+        return new EinzelError
+        {
+            Code = ErrorCodes.SchemaInvalid,
+            Path = path,
+            Constraint = $"'{unknown}' is not {article} {noun} {args[0]} has",
+            Suggestion = $"{whose} {noun}s are {string.Join(", ", VerbFlags.SubVerbsOf(args[0]))}"
+                + (args[0] == "render" ? "; a model given after the flags is drawn as a section, as in 'einzel render --dry-run <model.json>'" : string.Empty),
+        };
+    }
+
+    /// <summary>
+    /// What is wrong with a request for help itself, or null: <c>--help</c> given a value other
+    /// than <c>true</c>, or more than once, as any switch is refused; and a sub-verb the verb does
+    /// not have, which answered with every sub-verb's help.
+    /// </summary>
+    /// <remarks>
+    /// Nothing else on the line is read: help wins, and lists the flags the verb does read, so
+    /// <c>run m.json --vtuu --help</c> is run's help. What is checked is only what the help request
+    /// is made of - a switch, and the command it names.
+    /// </remarks>
+    private static EinzelError? HelpProblem(IReadOnlyList<string> args, CommandLine options, string verbPath) =>
+        HelpRequestProblem(options, leading: 0) ?? UnknownSubVerbError(args, verbPath);
+
+    /// <summary>
+    /// What is wrong with the switches a request for help or the version is made of, or null:
+    /// <c>--help</c> or <c>--json</c> given a value other than <c>true</c>, or given more than once.
+    /// </summary>
+    /// <param name="options">The parsed command line.</param>
+    /// <param name="leading">
+    /// Requests for help written as the first word, which the parser does not read: one for
+    /// <c>einzel help run</c>, so <c>einzel help run --help</c> is help asked for twice, as
+    /// <c>einzel run --help --help</c> is.
+    /// </param>
+    /// <remarks>
+    /// <c>--json</c> is checked because the answer is written by it: a help path asked
+    /// <c>options.Has("json")</c>, true for any value, so <c>run --help --json=false</c> wrote JSON
+    /// where the same switch on a verb that runs is refused.
+    /// </remarks>
+    private static EinzelError? HelpRequestProblem(CommandLine options, int leading)
+    {
+        var given = options.Values("help");
+
+        if (given.FirstOrDefault(v => v is not null && v != "true") is { } value)
+        {
             return new EinzelError
             {
                 Code = ErrorCodes.SchemaInvalid,
-                Path = "/args/0",
-                Constraint = $"'{unknown}' is not {article} {noun} {args[0]} has",
-                Suggestion = $"{whose} {noun}s are {string.Join(", ", VerbFlags.SubVerbsOf(args[0]))}"
-                    + (args[0] == "render" ? "; a model given after the flags is drawn as a section, as in 'einzel render --dry-run <model.json>'" : string.Empty),
+                Path = FlagPath.Of("help"),
+                Constraint = $"--help is a switch and takes no value, and was given '{value}'",
+                Suggestion = "write --help alone",
+            };
+        }
+
+        if (given.Count + leading > 1)
+        {
+            return new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = FlagPath.Of("help"),
+                Constraint = $"help was asked for {given.Count + leading} times",
+                Suggestion = leading > 0 ? "ask for help once, as 'einzel help <command>' or 'einzel <command> --help'" : "give --help once",
+            };
+        }
+
+        var json = options.Values("json");
+
+        if (json.FirstOrDefault(v => v is not null && v != "true") is { } format)
+        {
+            return new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = FlagPath.Of("json"),
+                Constraint = $"--json is a switch and takes no value, and was given '{format}'",
+                Suggestion = "write --json alone to turn it on, and leave it out to leave it off",
+            };
+        }
+
+        if (json.Count > 1)
+        {
+            return new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = FlagPath.Of("json"),
+                Constraint = $"--json was given {json.Count} times",
+                Suggestion = "give --json once",
+            };
+        }
+
+        return null;
+    }
+
+    private static EinzelError? CommandLineProblem(string[] args, CommandLine options)
+    {
+        if (options.Has("help"))
+        {
+            return HelpProblem(args, options, "/args/0");
+        }
+
+        // A sub-verb its verb does not have, refused naming those it has: with no flag table to
+        // check against, the flags after it went unchecked.
+        if (UnknownSubVerbError(args, "/args/0") is { } unknown)
+        {
+            return unknown;
+        }
+
+        // A bare `--`, or `--=x`: a flag with no name. Not the end-of-options mark other tools
+        // read it as - nothing here reads it so - and it reached FlagPath.Of("") as an internal
+        // error, exit 6, on every verb.
+        // A name of only spaces - `"-- "`, `"-- =x"` - is no name either, and reached
+        // FlagPath.Of the same way.
+        if (options.Flags.Any(string.IsNullOrWhiteSpace))
+        {
+            return new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/args",
+                Constraint = "'--' with no name after it is not a flag, and einzel does not read it as the end of the flags",
+                Suggestion = "leave it out; an argument that begins with a dash is written with its folder, as ./-name.json",
             };
         }
 
         if (VerbFlags.For(args) is not var (key, flags))
         {
-            return null;
+            // A verb with sub-verbs given none - `render --zzz` - has no table of its own, and
+            // its flags went unchecked on the way to a usage that did not mention them. Held to
+            // every flag any of its sub-verbs reads: one that none reads is refused by name.
+            return args.Length > 0 && VerbFlags.Union(args[0]) is { } union
+                ? options.Flags.Where(f => !union.Knows(f)).Select(f => UnknownFlag(args[0], union, f)).FirstOrDefault()
+                : null;
         }
 
         EinzelError? refusal = null;
@@ -259,18 +408,42 @@ public static class Program
         {
             if (!flags.Knows(flag))
             {
-                var reads = $"the flags {key} reads are {Listed(flags.Switches.Concat(flags.Values).Concat(flags.Optional).Concat(VerbFlags.Global))}";
+                refusal = UnknownFlag(key, flags, flag);
+                break;
+            }
+
+            // A flag given twice, where the verb reads it once: one of the two was dropped
+            // without a word - the last won, so `--project a --project b` ran in b and
+            // `--width-mm 80 ... --width-mm 160` drew 160. Refused, as the model format refuses a
+            // key written twice; only a flag that means "and also" (--set) may repeat.
+            var times = options.Values(flag).Count;
+
+            if (times > 1 && !flags.Repeatable.Contains(flag) && !flags.Refused.Contains(flag))
+            {
+                var given = options.Values(flag).Where(v => v is not null).Distinct(StringComparer.Ordinal).ToList();
 
                 refusal = new EinzelError
                 {
                     Code = ErrorCodes.SchemaInvalid,
                     Path = FlagPath.Of(flag),
-                    Constraint = flag == "dry-run"
-                        ? $"unknown flag --dry-run for {key}: {key} has no --dry-run, and a dry run of it is not built"
-                        : $"unknown flag --{flag} for {key}",
-                    Suggestion = flag == "dry-run"
-                        ? $"to see what {key} would do without writing anything, 'einzel preview <model.json>' evaluates the model and 'einzel estimate <model.json>' states what it would cost; {reads}"
-                        : reads,
+                    Constraint = $"--{flag} was given {times} times, and {key} reads it once"
+                        + (given.Count > 1 ? $" (it was given {string.Join(" and ", given.Select(v => $"'{v}'"))})" : string.Empty),
+                    Suggestion = $"give --{flag} once",
+                };
+                break;
+            }
+
+            // A switch given a value. `--json=true` is --json, as it has been; any other value
+            // was read as the switch being on - `--json=false` wrote JSON, `--vtu=no` wrote the
+            // file, `--dry-run=false` was a dry run.
+            if (flags.IsSwitch(flag) && options.Value(flag) is { } on && on != "true")
+            {
+                refusal = new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = FlagPath.Of(flag),
+                    Constraint = $"--{flag} is a switch and takes no value, and was given '{on}'",
+                    Suggestion = $"write --{flag} alone to turn it on, and leave it out to leave it off",
                 };
                 break;
             }
@@ -329,6 +502,22 @@ public static class Program
                 };
                 break;
             }
+        }
+
+        // A flag written with one dash: `run -vtu m.json`. Only two dashes make a flag, so -vtu
+        // was read as an argument and the refusal blamed the word after it ("run was given
+        // 'm.json', which it does not take"). Refused at the word itself, where it is - or is a
+        // slip or two from - a flag the verb reads. A file whose name begins with a dash and is
+        // near no flag is left as it was.
+        if (refusal is null && options.Positional.Select((p, i) => (p, i)).FirstOrDefault(a => OneDashFlag(a.p, flags) is not null) is { p: not null } dashed)
+        {
+            refusal = new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/args/" + dashed.i.ToString(CultureInfo.InvariantCulture),
+                Constraint = $"'{dashed.p}' is written with one dash, and a flag takes two",
+                Suggestion = $"did you mean --{OneDashFlag(dashed.p, flags)}? the flags {key} reads are {Listed(flags.Read)}",
+            };
         }
 
         // An argument of nothing, or only spaces, is no model, file or name: `run ""` reached
@@ -569,6 +758,43 @@ public static class Program
         }
     }
 
+    /// <summary>The refusal of a flag a verb does not read, naming the nearest one it does.</summary>
+    private static EinzelError UnknownFlag(string key, VerbFlags flags, string flag)
+    {
+        var reads = $"the flags {key} reads are {Listed(flags.Read)}; 'einzel {key} --help' says what each takes";
+        var nearest = flags.Nearest(flag);
+
+        return new EinzelError
+        {
+            Code = ErrorCodes.SchemaInvalid,
+            Path = FlagPath.Of(flag),
+            Constraint = flag == "dry-run"
+                ? $"unknown flag --dry-run for {key}: {key} has no --dry-run, and a dry run of it is not built"
+                : $"unknown flag --{flag} for {key}",
+            Suggestion = flag == "dry-run"
+                ? $"to see what {key} would do without writing anything, 'einzel preview <model.json>' evaluates the model and 'einzel estimate <model.json>' states what it would cost; {reads}"
+                : nearest is null ? reads : $"did you mean --{nearest}? {reads}",
+        };
+    }
+
+    /// <summary>
+    /// The flag a word written with one dash stands for - <c>-vtu</c>, <c>-dryrun</c>,
+    /// <c>-out=x.svg</c> - or null where it is not one: no dash, a number, a name with a dot or a
+    /// slash in it, or a word near no flag the verb reads.
+    /// </summary>
+    private static string? OneDashFlag(string word, VerbFlags flags)
+    {
+        if (word.Length < 2 || word[0] != '-' || !char.IsAsciiLetter(word[1]))
+        {
+            return null;
+        }
+
+        var cut = word.IndexOf('=', StringComparison.Ordinal);
+        var name = cut < 0 ? word[1..] : word[1..cut];
+
+        return name.All(c => char.IsAsciiLetter(c) || c == '-') ? flags.Nearest(name) : null;
+    }
+
     // Flag names as a refusal lists them: sorted, each with its dashes.
     private static string Listed(IEnumerable<string> names) =>
         string.Join(", ", names.Order(StringComparer.Ordinal).Select(n => "--" + n));
@@ -655,8 +881,105 @@ public static class Program
     private static bool NamesAFile(CommandLine options) =>
         options.Positional.Count > 0 && !string.IsNullOrWhiteSpace(options.Positional[0]);
 
-    private static int Unknown(string verb, CommandLine options) =>
-        UsageRefusal(options, $"unknown command '{verb}'\n" + Usage, $"'{verb}' is not a command einzel has", "/args/0");
+    /// <summary>
+    /// <c>einzel --help</c> and <c>einzel --version</c>, which read nothing after them but
+    /// <c>--json</c> - and a verb, after help, whose help it then is.
+    /// </summary>
+    /// <remarks>
+    /// Both answered whatever followed and dropped it: <c>einzel --version --zzz</c> printed the
+    /// version, and <c>einzel help run</c> printed the top-level help where the verb's was asked
+    /// for. A word they do not read is refused as any verb refuses one.
+    /// </remarks>
+    private static int TopLevel(string[] args, CommandLine options)
+    {
+        // The switches the request is made of, held as a verb's help holds them: `--version
+        // --json --json` and `help run --json=false` were answered, the second as JSON. A
+        // leading help word counts toward help asked for twice.
+        if (HelpRequestProblem(options, leading: args[0] is "--version" ? 0 : 1) is { } request)
+        {
+            Refuse(options, request);
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        var rest = args.Skip(1).Where(a => a is not "--json" && a != "--json=true").ToArray();
+
+        // Where the first word it does not read stands on the line as typed: rest has --json
+        // taken out, so its own index is not the line's.
+        var at = rest.Length > 0 ? "/args/" + Array.IndexOf(args, rest[0], 1).ToString(CultureInfo.InvariantCulture) : "/args/1";
+
+        if (args[0] is not "--version" && rest.Length > 0 && !rest[0].StartsWith('-'))
+        {
+            if (VerbHelp.For(rest, Usage) is { } help)
+            {
+                // Held to what `<command> --help` is held to: a sub-verb the command does not have
+                // is refused, where it answered with every sub-verb. The words after the command
+                // are not read, as they are not after --help.
+                if (UnknownSubVerbError(rest, at) is { } unknown)
+                {
+                    Refuse(options, unknown);
+                    return (int)ExitCode.ValidationFailure;
+                }
+
+                Console.Out.Write(options.Has("json") ? CommandJson.Write(help) : help.Text());
+                return (int)ExitCode.Success;
+            }
+
+            return Unknown(rest[0], options, at);
+        }
+
+        if (rest.Length > 0)
+        {
+            var word = rest[0];
+
+            // A flag with no name - `--`, `--=x`, or only spaces - has no flag path: located at
+            // its place on the line, where FlagPath.Of("") was an internal error, exit 6.
+            var name = word.StartsWith("--", StringComparison.Ordinal) ? word[2..].Split('=')[0] : null;
+            var known = args[0] is "--version" ? "--version" : "--help";
+
+            Refuse(
+                options,
+                new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = string.IsNullOrWhiteSpace(name) ? at : FlagPath.Of(name),
+                    Constraint = $"'{args[0]}' reads no '{word}'; it takes nothing after it but --json"
+                        + (known == "--help" ? " or a command" : string.Empty),
+                    Suggestion = known == "--help"
+                        ? "'einzel <command> --help' lists the flags a command reads"
+                        : $"drop '{word}'",
+                });
+
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        // CLI-1: under --json, a document - the version, or every command's help from the
+        // registry - where both wrote their text whatever was asked.
+        var json = options.Has("json");
+
+        if (args[0] is "--version")
+        {
+            Console.Out.Write(json ? CommandJson.Write(new VersionOutcome(EngineBuild.Version)) : EngineBuild.Version + Environment.NewLine);
+        }
+        else
+        {
+            Console.Out.Write(json ? CommandJson.Write(VerbHelp.All(Usage)) : Usage);
+        }
+
+        return (int)ExitCode.Success;
+    }
+
+    /// <summary>What <c>einzel --version --json</c> writes.</summary>
+    /// <param name="Version">The engine version, as <c>einzel --version</c> prints it.</param>
+    private sealed record VersionOutcome(string Version);
+
+    private static int Unknown(string verb, CommandLine options, string path = "/args/0")
+    {
+        var nearest = VerbFlags.NearestOf(verb.TrimStart('-'), VerbFlags.ByVerb.Keys.Select(k => k.Split(' ')[0]).Distinct(StringComparer.Ordinal));
+        var meant = nearest is null ? string.Empty : $" (did you mean '{nearest}'?)";
+
+        return UsageRefusal(
+            options, $"unknown command '{verb}'{meant}\n" + Usage, $"'{verb}' is not a command einzel has{meant}", path);
+    }
 
     /// <summary>The exit code for a refusal, by the class of its error (CLI-3).</summary>
     private static ExitCode ExitFor(EinzelError error) => error.Code switch
@@ -2550,6 +2873,13 @@ public static class Program
 
         var positional = kind is null ? options.Positional : options.Positional.Skip(1).ToList();
 
+        // `render` alone names no kind: every kind's usage, where it printed the section's alone
+        // and a reader could not learn from it that stills, surfaces and animations exist.
+        if (kind is null && positional.Count == 0)
+        {
+            return UsageRefusal(options, VerbHelp.For(["render"], Usage)!.Text(), "render needs a kind and a model");
+        }
+
         if (kind is not (null or "section") || positional.Count == 0)
         {
             Console.Error.WriteLine(
@@ -3955,7 +4285,7 @@ public static class Program
         return directory?.FullName ?? Directory.GetCurrentDirectory();
     }
 
-    private const string Usage =
+    internal const string Usage =
         """
         einzel - open-source, agent-native ion optics
 
@@ -3993,6 +4323,7 @@ public static class Program
           compare <model.json>          run both transport modes and report the disagreement
           render section <model.json>   draw a plane through the instrument as SVG or PDF
           render animation <spec.json>  frames on a declared playback mapping (RND-7)
+          render still <model.json>     the 3D viewport's picture of the instrument, as a PNG
           render surface <model.json>   the potential on a plane drawn as height, as a PNG
           ext list | test | register    the extension authoring loop
           agents-md [dir]               regenerate the platform layer of AGENTS.md

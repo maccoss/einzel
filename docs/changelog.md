@@ -5079,3 +5079,94 @@ Two findings from Stage 1 that bear on the spec:
   `WARN python interpreter` line and says `doctor` exits 1. Mutations: requiring the commit
   again fails three cases, an exact warning count fails one, any higher count fails one, and
   ignoring the count of numbers fails one.
+
+- **`--help` switched every command-line check off, and most verbs never looked at it.** The
+  review's item was that the CLI accepted any unknown flag: `einzel run m.json --vtuu` ran with
+  defaults and exited 0, the mistake the model format refuses an unknown key for (Amendment 14).
+  Re-checked against a build of the unfixed commit, the flag registry of PR #75
+  (`VerbFlags.ByVerb`) had closed that line - exit 1, the flag as the error's path, JSON under
+  `--json` - and left six others, the first of them the same defect by another door:
+
+  | command line, unfixed | what happened |
+  | --- | --- |
+  | `run m.json --vtuu --help` | ran the model, wrote results, exit 0 |
+  | `test --help`, `init --help` | ran the tests; made a project where it stood |
+  | `run m.json --project a --project b` | ran in `b`, exit 0 |
+  | `validate m.json --json=false` | wrote JSON, exit 0 |
+  | `render --zzz` | the section's usage, the flag never mentioned |
+  | `validate m.json --` | `INTERNAL_ERROR`, exit 6 |
+  | `run -vtu m.json` | "run was given 'm.json', which it does not take" |
+
+  A line asking for help was "left to the verb, as it always was", so nothing on it was checked,
+  and only the verbs that need an argument answered it with a usage. The test that pinned that
+  behavior walked five verbs, **every one of which needs an argument**, so it never met a verb
+  that runs with none - the same shape as a conservation test that only ever saw a uniform field.
+
+  **Now:** `einzel <verb> --help` prints that verb's help and runs nothing; the help is generated
+  from the registry (`VerbHelp`), so a flag cannot be accepted without being listed, and the
+  flags written by hand on the top-level help's verb lines are held to the same registry, so one
+  cannot be listed without being accepted. An unknown flag's refusal names the nearest flag that
+  verb reads (`did you mean --vtu?`; the same spelling in another case, one or two slips, or a
+  prefix) and guesses nothing where none is close. A flag given twice is refused unless the
+  registry says it repeats (`outline --set`, held to the flags the source reads through every
+  occurrence), a switch given a value other than `true` is refused, `render` with no kind is
+  held to every flag any kind reads, a bare `--` is a validation failure, and a word with one
+  dash that is or is near a flag is refused at that word. `render` alone and `render --help`
+  show all four kinds, and the top-level help lists `render still`, which it had omitted.
+
+  `UnknownFlagTests` walks all 38 verbs and sub-verbs - enumerated from the registry and held to
+  the dispatcher's own switch, 31 arms, with count guards - through **168 misspelled flags, 139
+  doubled ones**, every switch given a value and every flag with one dash, and holds the **18
+  command lines the shell journals** to the registry (three flags among them, all read; the MCP
+  server journals and starts none). Expectations are the registry's own statement or arithmetic
+  on a spelling: a flag with its last letter doubled is one slip from itself. **Thirteen
+  mutations, all caught**: the unknown-flag refusal (6 tests fail), the suggestion (2), help
+  before the verb (8), each of the twice, switch-value, no-name, no-kind and one-dash checks
+  (1 or 2 each), a flag added to or dropped from the generated help, a misspelled flag on a
+  top-level help line, the `render still` line removed, and a misspelled flag in the shell's
+  journal.
+
+  **Three things got wrong on the way.** The page describing the fix quoted `einzel run m.json
+  --vtuu --help`, and `WrittenCommandLinesTests` - which holds every written command line to
+  the registry - failed on it, forty-eight minutes into the one full run of the CLI tests; it
+  is now the one named exemption there. `CommandLineMatrixTests` built its value cases on
+  command lines that already carried the flag under test, so once a doubled flag was refused
+  every such case was about the doubling. And **the mutation check for help reproduced the
+  defect it was checking**: with the help answer removed, `init --help` scaffolded a project in
+  the test output folder, which had to be removed by hand - a later `einzel test` run from
+  there would have found it. **And the first commit left the line in front of every verb**:
+  `einzel --version --zzz` printed the version and `einzel --help --zzz` the help, dropping the
+  word, and `einzel help run` printed the top-level help where the verb's was asked for. Both
+  now take nothing after them but `--json` - and help a command, whose help it then is, the
+  same bytes as `einzel run --help` - and refuse anything else at the word (exit 1, JSON under
+  `--json`). Six cases and the `--json` control; mutated twice (the trailing words ignored:
+  nine fail; `--json` refused too: six fail).
+
+  **A review of the branch found the same defect by the short door, and four smaller ones.**
+  `-h` was help only in front of a verb: after one it was an argument, so `einzel init -h` made a
+  project in a folder called `-h` and `test -h` tested it. It is help wherever it stands as an
+  argument now (a flag's value of `-h` is still that value). A help request is held to itself:
+  `--help=no` and `--help --help` are refused as any switch would be, and `ext bogus --help` or
+  `help ext bogus` is refused as an unknown action where it answered with every action's help;
+  the rest of a line asking for help is still not read, so `run m.json --vtuu --help` is run's
+  help, as decided. `einzel --version --json zzz` was refused at `/args/1`, which is `--json`;
+  the path is now the word's own place. `einzel --version --json` and `einzel --help --json`
+  write JSON (the version; every command's help from the registry) where they wrote text, and
+  `einzel --json run ...`, `--json` in front of the verb, is refused as JSON at `/args/0` saying
+  where it goes, where it was an "unknown command" with nothing on stdout. And `ext --help` left
+  out bare `ext`'s own `--project`, which `ext --project p` accepts; the family help lists the
+  bare entry now. Fourteen test cases failed before the fix and pass after; nine mutations, each caught by
+  the test written for it.
+
+  **A second review found the help paths still trusting what they were handed.** `einzel ext -h
+  list` was the whole family's help and `ext -h bogus` no refusal, because the sub-verb scan
+  stopped at the single dash; it skips `-h` as it skips `--help` now (a `-h` that is a flag's value
+  is still consumed by the flag). `run --help --json=false` and `help run --json=false` wrote JSON,
+  and `--version --json --json` was answered: a help or version request now refuses `--json` given
+  a value or twice, as a verb that runs does. `help run --help=no` and `help run --help` were
+  answered, the leading `help` not being a word the parser reads; it now counts toward help asked
+  for twice. And `einzel --version --` and `--help --=x` were exit 6 again - the top-level refusal
+  built a flag path from the empty name - and a name of only spaces (`"-- "`) reached the same
+  throw on every verb; both are located at the word's place. Fifteen new cases; six mutations,
+  each caught. Left: the per-verb help says which flags a verb reads and whether
+  each takes a value, not what each means. `docs/cli.md`.

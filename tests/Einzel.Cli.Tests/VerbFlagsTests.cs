@@ -195,9 +195,14 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// <c>--help</c> after any verb does what it did before the command line was checked: the
-    /// verb's own answer, never a refusal of <c>--help</c> itself.
+    /// <c>--help</c> after any verb is that verb's help, never a refusal of <c>--help</c> itself
+    /// and never the verb run: exit 0, on stdout, with the flags the verb reads.
     /// </summary>
+    /// <remarks>
+    /// It used to be "left to the verb", which for these five was the usage on stderr and exit 1 -
+    /// and for a verb that needs no argument was the verb running (<c>einzel test --help</c> ran
+    /// the tests). <c>UnknownFlagTests</c> holds every verb's help to the registry.
+    /// </remarks>
     /// <param name="verb">The verb and sub-verb.</param>
     [Theory]
     [InlineData("validate")]
@@ -208,15 +213,15 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
     public void HelpAfterAVerbIsTheVerbsOwnAnswer(string verb)
     {
         var words = verb.Split(' ');
-        var (helped, _, helpErr) = Cli([.. words, "--help"]);
-        var (bare, _, bareErr) = Cli(words);
+        var (helped, helpOut, helpErr) = Cli([.. words, "--help"]);
 
-        output.WriteLine(helpErr);
+        output.WriteLine(helpOut);
 
-        Assert.Equal(bare, helped);
-        Assert.Equal(bareErr, helpErr);
-        Assert.DoesNotContain("takes a value", helpErr, StringComparison.Ordinal);
-        Assert.DoesNotContain("unknown flag", helpErr, StringComparison.Ordinal);
+        Assert.Equal(0, helped);
+        Assert.Equal(string.Empty, helpErr);
+        Assert.StartsWith("usage: einzel " + verb, helpOut, StringComparison.Ordinal);
+        Assert.Contains($"flags {verb} reads:", helpOut, StringComparison.Ordinal);
+        Assert.DoesNotContain("unknown flag", helpOut, StringComparison.Ordinal);
     }
 
     /// <summary>An unknown verb is reported as one, whatever flags follow it.</summary>
@@ -446,7 +451,11 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         Assert.Contains("--progress takes an interval in seconds, and '1e400' is not one", stderr, StringComparison.Ordinal);
     }
 
-    /// <summary>A later explicit value is the value: the last occurrence on the line, as for any flag.</summary>
+    /// <summary>
+    /// The parser keeps every occurrence and reads the last as the value. That is the parser
+    /// alone: a flag given twice is refused before a verb sees it unless the registry says it
+    /// repeats (<c>UnknownFlagTests.AFlagGivenTwiceIsRefusedUnlessItRepeats</c>).
+    /// </summary>
     [Fact]
     public void ALaterExplicitValueWins()
     {
