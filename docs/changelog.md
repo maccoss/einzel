@@ -4943,3 +4943,74 @@ Two findings from Stage 1 that bear on the spec:
   flight stepped across them. `PotentialBefore` has a default (the potential at the instant), since
   only a region's fringe reads it. Rectangular drives' edges as switches are left for their own
   change, in SPEC.md's list: they move every digital-drive result.
+
+- **The detector had no edge, so an ion that left the instrument sideways was counted as transmitted.**
+  A detector was a point and a normal, the integrator stops an ion where it crosses that plane, and
+  every loop that counts arrivals compared the outcome with `StopConditionMet` and asked nothing
+  else. An ion scattered out through a gap between two tubes leaves the solve domain, flies on in a
+  straight line and crosses the plane wherever that line takes it. On the kept einzel-lens gallery
+  model at 1e-3 Torr the run said 22 of 100 arrived, and two of the 22 crossed at **297 and 411 mm**
+  from the axis of a lens with a 3 mm bore. The gallery had cut them by hand.
+
+  **Two changes, and the second is the one that matters for a model nobody edits.** `detector.radius`
+  (schema **0.16**, an expression like any placement) makes the detector a disc about its plane
+  point. A crossing outside it still ends the flight - the ion is past the detector - and is the
+  named loss `missed the detector` (ACC-5), `MissedDetector` in the per-ion ledger and on a
+  single-ion run, on every path that counts: the cloud loop, the pushed packet, the single-ion
+  figures, a sequenced trajectory leg and the mode comparison. One question in one place
+  (`CompiledModel.IsOnDetector`, counted by `DetectorTally`), where it had been five comparisons.
+  **With no radius every count is what it was** - the same crossings to the bit, asserted - and a
+  run that counted an arrival outside the *shadow* of every solved domain now carries
+  `detector.arrivals-beyond-instrument`, Qualified and not suppressible, with how many and how far.
+  The same lens model now says "2 of 22 counted arrival(s) ... up to 411.1 mm", and with a 3 mm
+  radius reports 20 arrived and 2 missed, which is the gallery table's own 20.
+
+  **The shadow, chosen over a multiple of the instrument's size.** It is the bounding box of every
+  solved domain - a mirrored half included, a cylindrical half-plane revolved, a cross-section
+  unbounded along z - grown to hold the source and the detector point, and projected onto the plane
+  along its normal. A multiple needs a number, and any number is wrong for some instrument: a
+  detector well off the axis of a long analyzer, or a wide one behind a narrow lens. The shadow
+  needs none. It is a box, so it errs toward silence - an ion that leaves through a gap and lands
+  back inside the box's shadow is not noticed - and a model with no solved domain declares no walls
+  and is never warned about.
+
+  | check, in exactly zero field | expected | measured |
+  | --- | --- | --- |
+  | parallel Gaussian beam, sigma 1 mm, through a 1.5 mm disc, 4,000 ions | `1 - exp(-R^2/2 sigma^2)` = 0.6753 | within 4 standard errors |
+  | thermal point source, 300 K, 1 kV, 1 m, through a 4 mm disc | Rayleigh at `sqrt(kT/m) L / v` = 3.595 mm | within 4 standard errors |
+  | the same beam with and without a radius | the same crossings | equal to the bit, every ion |
+  | arrivals outside a 10 mm strip's shadow, 515 mm downstream | `erfc(h / sigma root 2)` | within 4 standard errors, and the warning's count equals the ledger's |
+
+  **Survey of what ships**, each run once through `einzel run`: 34 trajectory examples and 16 templates, none carries the new warning and none changed its exit code; `astral-3d`, `compact-astral-3d` and `linear-ion-trap-3d` likewise, at four minutes each. Re-run on the final build over 32 examples and the 16 cross-section templates: every one exit 0, none warned. Not surveyed: the six diffusive examples (a density has no crossings, and none declares a radius), `pnnl-ion-funnel` and the three TIMS templates, for their run time.
+
+  **What was got wrong on the way.** The warning first said the ions "left the solved geometry
+  through its side". Writing the closed-form test showed that is not what the criterion detects:
+  in that test almost every flagged ion left through the domain's open end and simply spread wider
+  than the domain before reaching a detector half a meter on. Both are the same finding about the
+  count - it holds only for a detector larger than the instrument in front of it - so the message
+  now says either, and it is Qualified and not a validity violation. And **the diffusive mode first
+  refused a radius** smaller than its collecting face, on the argument that refusing beats one
+  mode honoring the extent and the other dropping it. True, and a third option existed: the
+  solver already names every face a cell loses ions across, so a window on the collecting face
+  changes a name and no coefficient. A cell whose node lies outside the radius gives its ions
+  to `missed the detector`; the density is the same to the bit (asserted, every node), a
+  uniform density splits in the ratio of the cells inside (9 of 33, by counting), and a point
+  release lands in the window with the first-passage probability. Exact on a cylindrical grid,
+  where the face coordinate is the radius; a strip on a cross-section, which the run says with
+  `detector.radius-as-strip`. And the tests passed on their first run, which says nothing; what
+  says something is that five mutations (the radius ignored, the shadow never consulted, the
+  warning dropped between the flight and the run's result, the window never attached to the
+  grid's edges, the window ignored by the solver) fail seven, two, one, one and three of them.
+  Four more paths were wired with no test of their own until a second pass gave each one: a
+  sequenced trajectory leg, the trajectory side of `einzel compare`, a radius written as an
+  expression over a parameter, and the refusal of a radius about an off-axis point on a
+  cylindrical density. Reverting the one line each depends on fails that test and no other.
+  **And measuring the mutations nearly measured the wrong build**: a mutated file restored by
+  moving its backup back carries the backup's older timestamp, so an incremental build of
+  another project skipped it and the next mutation ran against a stale assembly - thirteen
+  failures where the shadow mutation alone fails two. Touch what you restore.
+
+  **Not done.** The viewport and stills do not draw the disc, and the viewport's fate label
+  counts against the same edge with no test of its own. The format still carries one detector; nothing here makes a second harder. No
+  template or example was given a radius, so no published number moved, and the gallery page's
+  other rows were not re-run.
