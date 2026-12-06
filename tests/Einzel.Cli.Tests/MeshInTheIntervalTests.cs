@@ -119,7 +119,8 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
     /// <remarks>
     /// The expectation is the refinement itself, run here: the same model at twice the
     /// cells per bore radius. With the mesh component removed the interval is the
-    /// integrator's alone, four to five orders too narrow, and this fails.
+    /// integrator's alone, about three orders too narrow on the shipped lens and five on the
+    /// focus model, and this fails.
     /// </remarks>
     [Theory]
     [InlineData(false)]
@@ -150,8 +151,16 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
             + $"= integrator {integrator:G4} + mesh {mesh:G4}");
 
         // The defect, so the test cannot pass on a model where the mesh did not matter: the
-        // refinement moves the answer by far more than the integrator's residual.
-        Assert.True(moved > 1000.0 * integrator, $"moved {moved:G4} us against an integrator residual of {integrator:G4} us");
+        // refinement moves the answer by far more than the integrator's residual. A hundred
+        // times, not a thousand: the residual is the disagreement of the tolerance ladder's
+        // rungs, a noise-floor quantity set by the last bits of the step sequence, and those
+        // follow the platform's libm (Math.Pow in the step controller). On the shipped lens it
+        // is 1.485e-8 us on Windows and 3.592e-8 us on Linux (CI run 47683123221) - 1,650 and
+        // 682 times under the 2.45e-5 us the refinement moves, which is the same on both to
+        // three figures, as is the mesh's share (3.017e-5 and 3.019e-5 us). So the mesh
+        // estimate is made on both; only the floor under it moves. A hundred still means the
+        // integrator alone would leave the move outside the interval by two orders.
+        Assert.True(moved > 100.0 * integrator, $"moved {moved:G4} us against an integrator residual of {integrator:G4} us");
 
         // The claim.
         Assert.True(moved <= halfWidth, $"the mesh moved the flight time {moved:G4} us, outside +/- {halfWidth:G4} us");

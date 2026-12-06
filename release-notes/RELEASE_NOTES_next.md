@@ -438,7 +438,8 @@ become a feature release without being renamed twice.
   and quiver amplitudes are positive for either charge sign.
 - **The interval on a flight time through a solved field includes the mesh.** It was the
   integrator's convergence alone: +/- 1.5e-8 us on the shipped einzel lens, whose flight time
-  moves 2.4e-5 us when the mesh is doubled, about 1,600 times that (and 1.07e-3 us on the
+  moves 2.4e-5 us when the mesh is doubled, about 1,600 times that on Windows and 680 on
+  Linux, where the integrator's floor is 3.6e-8 us (and 1.07e-3 us on the
   tutorial's focus model at 600 V). `einzel run` now solves each meshed element a
   second time at twice the cell size, flies the same ion through it, and adds the movement to
   the interval, printed as its own component (`meshResidual`, `dominant` and `meshMeasure` in

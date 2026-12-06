@@ -5106,3 +5106,22 @@ Two findings from Stage 1 that bear on the spec:
   from that arithmetic. And a study's estimate still reported the run's `meshCompanionSeconds`
   beside a total that left it out; it reports zero. Each of the five was mutation-checked and
   fails its own test.
+
+  **Two tests failed on the Linux runner and neither was the engine.** The lens refinement
+  test's guard asked that doubling the mesh move the flight time more than a thousand times the
+  integrator's residual. It moved 2.45e-5 us on both platforms, the mesh's share was 3.019e-5
+  us on Linux against 3.017e-5 on Windows, so the estimate is made on both and the claim held;
+  what differed is the residual under it, 3.592e-8 us against 1.485e-8 - the disagreement of
+  the tolerance ladder's rungs, a noise floor set by the last bits of the step sequence, which
+  follow the platform's libm. 682 times is under a thousand. The guard is now a hundred, which
+  still leaves the move two orders outside an interval of the integrator alone, and dropping the
+  mesh share from the half-width still fails both cases. `ExportMemoryTests` read 3.11 MiB at the
+  large element's file and **-5.00 MiB** at the small one's - a negative live set where a solve
+  was alive, so something present at its baseline was released during the export, and the
+  large reading fell under the 4 MiB the test demanded of it alone. Reproduced here, at 6.6
+  and -1.5 MiB, but only after this PR's whole new test class ran earlier in the process; no
+  subset of it does it, and across seven orderings each reading moved by up to 3 MiB while
+  their difference was 8.11 MiB every time. The test now asserts the difference, more than 4
+  MiB let go between the two files; holding every element's solve to the end of the export
+  makes it -0.15 MiB and fails. No export code changed in this PR; what is released is not
+  established.
