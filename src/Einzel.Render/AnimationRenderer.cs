@@ -126,7 +126,8 @@ public static class AnimationRenderer
         }
 
         var (field, fieldWarnings) = FieldAssembly.BuildReported(model);
-        var samples = densities is null ? Fly(model, field, frames.Count, gas) : [];
+        var drawn = densities is null ? Fly(model, field, frames.Count, gas) : null;
+        var samples = drawn?.Samples ?? [];
 
         // Anchored once across the animation. The decades are measured from the peak,
         // and a diffusing packet's peak falls as it spreads - so levels taken per frame
@@ -203,6 +204,7 @@ public static class AnimationRenderer
                 Field = field,
                 FieldWarnings = fieldWarnings,
                 Trajectory = densities is null ? samples : null,
+                TrajectoryWarnings = drawn?.Warnings ?? [],
                 AtSeconds = frame.SimulatedSeconds,
                 PotentialRange = range,
                 DensityPeak = peak,
@@ -248,7 +250,7 @@ public static class AnimationRenderer
             : $"t = {at:F3} µs  ·  {instant}";
     }
 
-    internal static IReadOnlyList<TrajectorySample> Fly(
+    internal static SectionRenderer.DrawnFlight Fly(
         CompiledModel model,
         IElectrostaticField field,
         int frames,
@@ -294,7 +296,8 @@ public static class AnimationRenderer
             in launch, species, field, settings, detector,
             model.SampleIntervalSi, wanted, 2 * wanted, Sampler);
 
-        return flown.Fine is { Count: >= 2 } fine ? fine : flown.Scout;
+        return new SectionRenderer.DrawnFlight(
+            flown.Fine is { Count: >= 2 } fine ? fine : flown.Scout, flown.CollisionWarnings);
     }
 
     private static void RefuseDiffusive(CompiledModel model)

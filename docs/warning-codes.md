@@ -589,7 +589,7 @@ The regime profile's path was thinned to the points a profile carries.
 - **Raised by:** `einzel regime`
 - **When:** The flight recorded more than four points per sample asked for, which happens in a gas: every collision is a recorded kink. Thinned evenly by index; the first and last points are kept, and the regime numbers are measured at the kept points only.
 - **What to do:** Ask for more samples to keep more of the collisions.
-- **Source:** `Einzel.Commands/RegimeCommand.cs` (`Flown`)
+- **Source:** `src/Einzel.Commands/RegimeCommand.cs` (`Flown`)
 
 ### regime.trajectory-above-validity
 
@@ -1331,7 +1331,7 @@ The drawn paths of a space-charge model are flown without the mutual force.
 - **Raised by:** viewport, `render still`
 - **When:** The model declares space charge and its cloud has more than one member. `einzel run` flies the packet together; the picture flies each member alone, so a drawn ion does not end where the run's ion of that index ends.
 - **What to do:** Read the run's numbers for the pushed packet; read the picture as each ion's flight alone.
-- **Source:** `Einzel.Commands/ViewportCommand.cs` (the bundle loop in `Execute`)
+- **Source:** `src/Einzel.Commands/ViewportCommand.cs` (the bundle loop in `Execute`)
 
 ### render.no-trajectories
 
@@ -1351,7 +1351,7 @@ Some drawn paths were thinned to the number of points a path carries.
 - **Raised by:** viewport, `render still`
 - **When:** A path recorded more than four points per sample asked for, which happens in a gas: every collision is a kink that is recorded. Thinned evenly by index; the first and last points are kept.
 - **What to do:** Informational. Ask for more samples per path to keep more of the kinks.
-- **Source:** `Einzel.Commands/ViewportCommand.cs` (the bundle loop in `Execute`)
+- **Source:** `src/Einzel.Commands/ViewportCommand.cs` (the bundle loop in `Execute`)
 
 ### render.phase
 

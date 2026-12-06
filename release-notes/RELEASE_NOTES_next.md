@@ -452,7 +452,9 @@ become a feature release without being renamed twice.
   in gas as though it were in vacuum. A preview of a model that thermalizes no longer reports a
   straight flight to the detector, and `secularFrequencyX|Y|Z` of a trap in a buffer gas is
   measured on the damped motion. Numbers for models with no gas are unchanged. A preview in gas
-  carries the regime and collision warnings a run of the same flight carries.
+  carries the regime and collision warnings a run of the same flight carries. So do `render section`,
+  every frame of `render animation`, and the secular-frequency, oscillation, focusing and
+  ensemble figures.
 
 ## Breaking Changes
 

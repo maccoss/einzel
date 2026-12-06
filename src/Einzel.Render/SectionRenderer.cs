@@ -119,6 +119,18 @@ public static class SectionRenderer
         /// </remarks>
         public IReadOnlyList<TrajectorySample>? Trajectory { get; init; }
 
+        /// <summary>
+        /// What the collision stream said about its own quality while
+        /// <see cref="Trajectory"/> was flown, carried onto every frame per GRD-2.
+        /// </summary>
+        /// <remarks>
+        /// The flight is flown once for the whole animation, so the evidence about it is
+        /// gathered once too and handed to each frame beside it. A frame drawn from a
+        /// flight through an extrapolated gas field and stamped with nothing to say so
+        /// would be the run's caveat dropped at the seam between flying and drawing.
+        /// </remarks>
+        public IReadOnlyList<ValidityWarning> TrajectoryWarnings { get; init; } = [];
+
         /// <summary>The instant this frame shows, in seconds.</summary>
         /// <remarks>
         /// <para>
@@ -250,9 +262,24 @@ public static class SectionRenderer
 
         var drawable = mode?.ProducesTrajectories ?? true;
 
-        var flown = spec.Trajectory && drawable
-            ? plan?.Trajectory ?? FlyForDrawing(model, spec, field, gas)
-            : null;
+        IReadOnlyList<TrajectorySample>? flown = null;
+
+        if (spec.Trajectory && drawable)
+        {
+            // The flight's own warnings travel with it - a collision rate bound exceeded,
+            // an imported pressure or flow field sampled past its extent - whether it was
+            // flown here or handed over by an animation that flew it once for every frame.
+            if (plan?.Trajectory is { } planned)
+            {
+                flown = planned;
+                warnings = [.. warnings, .. plan.TrajectoryWarnings];
+            }
+            else if (FlyForDrawing(model, spec, field, gas) is { } drawn)
+            {
+                flown = drawn.Samples;
+                warnings = [.. warnings, .. drawn.Warnings];
+            }
+        }
 
         // GRD-2: whatever the caller established about the validity of this flight
         // taints the drawing of it, with the same hatched rule a short-converged field
@@ -1236,7 +1263,7 @@ public static class SectionRenderer
     /// at once.
     /// </para>
     /// </remarks>
-    internal static IReadOnlyList<TrajectorySample>? FlyForDrawing(
+    internal static DrawnFlight? FlyForDrawing(
         CompiledModel model,
         RenderSpec spec,
         IElectrostaticField field,
@@ -1288,8 +1315,17 @@ public static class SectionRenderer
             return null;
         }
 
-        return flown.Fine is { Count: >= 2 } fine ? fine : flown.Scout;
+        return new DrawnFlight(
+            flown.Fine is { Count: >= 2 } fine ? fine : flown.Scout, flown.CollisionWarnings);
     }
+
+    /// <summary>A flight flown to be drawn, and what its collision stream said about it.</summary>
+    /// <param name="Samples">The path.</param>
+    /// <param name="Warnings">
+    /// The stream's own warnings, from <see cref="RecordedFlight.CollisionWarnings"/>; empty in vacuum.
+    /// </param>
+    internal sealed record DrawnFlight(
+        IReadOnlyList<TrajectorySample> Samples, IReadOnlyList<ValidityWarning> Warnings);
 
     private static void DrawFrame(
         List<ScenePath> paths,

@@ -165,6 +165,90 @@ public sealed class RecordedFlightTests(ITestOutputHelper output)
         Assert.Equal(flown.Result.FlightTimeSeconds, fine[^1].TimeSeconds);
     }
 
+    /// <summary>
+    /// A scout whose regular samples alone outnumber its first ceiling is flown again until
+    /// it holds the whole flight, not left a prefix with the end appended.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The default scout holds 200,000 points. A 7 MHz drive over 2 ms is stepped some
+    /// hundreds of thousands of times, and at a 2 ns interval nearly every step offers a
+    /// point, so the regular samples alone outnumber the scout before any collision forces
+    /// one - and room for the collisions, the single retry this replaced, leaves it truncated.
+    /// </para>
+    /// <para>
+    /// The expectation is the flight itself: the scout is what a recorder with no practical
+    /// limit records of the same flight on the same stream, point for point.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void AScoutIsFlownAgainUntilItIsWhole()
+    {
+        const double interval = 2e-9;
+
+        var driven = OscillatingUniformField.Create(
+            new Vec3(0.0, 2000.0, 0.0), Einzel.Core.Units.Quantity.From(7.0, "MHz"));
+
+        var flown = RecordedFlight.Fly(
+            in Launch, Ion, driven, Settings, Never, interval, 16, 64, Stream);
+
+        var unlimited = new TrajectoryRecorder(interval, 100_000_000);
+
+        TrajectoryIntegrator.Integrate(Launch, Ion, driven, Settings, Never, unlimited, Stream());
+
+        output.WriteLine(
+            $"{flown.Collisions} collisions, {flown.Scout.Count} scout points against {unlimited.Samples.Count} unlimited");
+
+        // More regular samples than the default scout plus a point a collision, or the
+        // test is not of the thing it names.
+        Assert.False(unlimited.Truncated);
+        Assert.True(unlimited.Samples.Count > 200_000 + flown.Collisions);
+
+        Assert.Equal(unlimited.Samples, flown.Scout.Take(unlimited.Samples.Count));
+        Assert.InRange(flown.Scout.Count - unlimited.Samples.Count, 0, 1);
+    }
+
+    /// <summary>A gas so thin nothing collides, in vacuum's place.</summary>
+    private static readonly BackgroundGas Thin = Nitrogen with { PressureSi = 1e-30 };
+
+    /// <summary>
+    /// A gas flight with no accepted collision still ends where the flight ended: the end
+    /// is completed for a flight with a gas stream, not for one that happened to collide.
+    /// </summary>
+    /// <remarks>
+    /// An RF field is stepped finely, so the time limit falls between two regular samples;
+    /// the expectation is the state the integrator stopped in, at the time limit.
+    /// </remarks>
+    [Fact]
+    public void AZeroCollisionGasRecordEndsWhereTheFlightEnded()
+    {
+        var driven = OscillatingUniformField.Create(new Vec3(0.0, 2000.0, 0.0), Einzel.Core.Units.Quantity.From(1.3, "MHz"));
+
+        var settings = Settings with { MaximumFlightTime = 1.0e-5 };
+
+        var flown = RecordedFlight.Fly(
+            in Launch, Ion, driven, settings, Never, 3.3e-7, 7, 64,
+            () => new CollisionSampler(Thin, Ion.MassSi, Ion.ChargeSi, 7));
+
+        var bare = new TrajectoryRecorder(3.3e-7);
+
+        TrajectoryIntegrator.Integrate(Launch, Ion, driven, settings, Never, bare);
+
+        output.WriteLine(
+            $"{flown.Collisions} collisions; bare record ends at {bare.Samples[^1].TimeSeconds:R} of {flown.Result.FlightTimeSeconds:R}");
+
+        Assert.Equal(0, flown.Collisions);
+        Assert.Equal(TrajectoryOutcome.MaximumFlightTimeReached, flown.Result.Outcome);
+
+        // The case is the one the test names: the plain record stops short of the end.
+        Assert.True(bare.Samples[^1].TimeSeconds < flown.Result.FlightTimeSeconds);
+
+        Assert.Equal(flown.Result.FinalState.Position, flown.Scout[^1].Position);
+        Assert.Equal(1.0e-5, flown.Scout[^1].TimeSeconds, 15);
+        Assert.Equal(flown.Result.FinalState.Position, flown.Fine![^1].Position);
+        Assert.Equal(flown.Result.FlightTimeSeconds, flown.Fine[^1].TimeSeconds);
+    }
+
     /// <summary>Thinning keeps the first and the last sample, and the count asked for.</summary>
     [Fact]
     public void ThinningKeepsBothEnds()

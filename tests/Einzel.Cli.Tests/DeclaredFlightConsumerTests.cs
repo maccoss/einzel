@@ -57,7 +57,11 @@ public sealed partial class DeclaredFlightConsumerTests(ITestOutputHelper output
     };
 
     /// <summary>The calls that start a flight.</summary>
-    [GeneratedRegex(@"\b(TrajectoryIntegrator\.Integrate|PacketIntegrator\.Fly|FlightTimeStudy\.Run|RecordedFlight\.Fly|DeclaredFlight\.Fly|DeclaredFlight\.Record)\s*\(")]
+    /// <remarks>
+    /// <c>FlyReported</c> is the figures of merit's own wrapper round the integrator, which
+    /// keeps the stream's warnings; it takes its collisions as an argument like the rest.
+    /// </remarks>
+    [GeneratedRegex(@"\b(TrajectoryIntegrator\.Integrate|PacketIntegrator\.Fly|FlightTimeStudy\.Run|RecordedFlight\.Fly|DeclaredFlight\.Fly|DeclaredFlight\.Record|FlyReported)\s*\(")]
     private static partial Regex FlightCall();
 
     /// <summary>A sampler constructed by name, or target-typed into a declared variable.</summary>

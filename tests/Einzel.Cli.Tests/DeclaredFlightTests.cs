@@ -218,14 +218,14 @@ public sealed class DeclaredFlightTests(ITestOutputHelper output) : IDisposable
         var field = Einzel.Fields.FieldAssembly.Build(model);
         var gas = DeclaredFlight.GasFor(model);
 
-        var section = Einzel.Render.SectionRenderer.FlyForDrawing(model, new Einzel.Render.RenderSpec(), field, gas)!;
-        var animation = Einzel.Render.AnimationRenderer.Fly(model, field, 24, gas);
+        var section = Einzel.Render.SectionRenderer.FlyForDrawing(model, new Einzel.Render.RenderSpec(), field, gas)!.Samples;
+        var animation = Einzel.Render.AnimationRenderer.Fly(model, field, 24, gas).Samples;
 
         Assert.Equal(end, section[^1].Position);
         Assert.Equal(end, animation[^1].Position);
 
         var straight = Einzel.Render.SectionRenderer.FlyForDrawing(
-            vacuum, new Einzel.Render.RenderSpec(), Einzel.Fields.FieldAssembly.Build(vacuum), DeclaredFlight.GasFor(vacuum))!;
+            vacuum, new Einzel.Render.RenderSpec(), Einzel.Fields.FieldAssembly.Build(vacuum), DeclaredFlight.GasFor(vacuum))!.Samples;
 
         output.WriteLine($"gas ends at x = {end.X * 1e3:F3} mm, vacuum at {straight[^1].Position.X * 1e3:F3} mm");
 

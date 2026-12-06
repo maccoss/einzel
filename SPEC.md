@@ -2927,6 +2927,27 @@ published numbers.
   animation and regime paths still draw one ion; a still frames the whole flight
   (`docs/gallery-einzel-lens.md`) and has no frame-the-instrument option. The scout re-fly in
   `RecordedFlight` (past 200,000 scouted points) is defensive and untested.
+  **A second review, 2026-12-06, found four more places the evidence or the end was lost.**
+  (1) `render section` and `render animation` returned only the drawn samples, so the stream's
+  own flags never reached the figure or any frame; `SectionRenderer.FlyForDrawing` and
+  `AnimationRenderer.Fly` return them beside the path and `FramePlan.TrajectoryWarnings`
+  carries them to every frame. (2) The secular-frequency, oscillation and focusing figures and
+  `FiguresOfMerit.FlyCloud` made their sampler inline and let it go; they fly through one
+  `FlyReported` that forwards the stream's warnings to the sink
+  (`GasPressureSurfaceTests.ADrawingAndAFigureOfAFlightOutsideTheImportedFieldSaySo`, each of
+  the five omissions mutation-checked against it). (3) `RecordedFlight`'s scout was retried
+  once, with room for the collisions only, and could stay truncated where the regular samples
+  alone outnumber it - the fine cadence then chosen from a prefix; it is now flown again until
+  whole (`AScoutIsFlownAgainUntilItIsWhole`, against an unlimited recorder of the same stream:
+  339,931 points against the 200,000 default). (4) A gas flight with no accepted collision was
+  treated as vacuum and kept its short end; the gas-only branches now ask whether there is a
+  stream, not whether it collided (`AZeroCollisionGasRecordEndsWhereTheFlightEnded`). The
+  scout re-fly is therefore tested now; the other items under **Not done** stand. **Open**: a drawn
+  record in a gas keeps every collision until the caller thins it, so its memory is bounded by
+  the step limit rather than by the picture - about 2 x 56 bytes a collision, over a gigabyte at
+  10^7 collisions (mbar-scale gas over milliseconds; the corpus's flights have hundreds to about
+  12,000). The fix is a recorder that thins by index as it fills, keeping its first and last
+  points, so the whole flight is covered at a bounded size; not built.
 - **The detector plane has no aperture** (reported, 2026-11-14). An ion scattered out through a
   gap between electrodes leaves the solve domain, flies straight on, and is counted as arrived when
   it crosses the plane - at radii of tens of millimetres in the lens gallery's gas runs (rms radii

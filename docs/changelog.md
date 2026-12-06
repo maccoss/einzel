@@ -5057,3 +5057,22 @@ Two findings from Stage 1 that bear on the spec:
   a plain trajectory flight; a model with any diffusive phase is drawn as a density); one ion in
   the section, the animation and the regime profile; a still framing the instrument alone. The
   scout re-fly in `RecordedFlight`, past 200,000 scouted points, is defensive and untested.
+
+  **A second review of the same branch found the evidence dropped at four more seams.** The
+  section and the animation returned only the drawn samples, so `gas.pressure-extrapolated` and
+  its siblings reached the viewport and the preview and never a figure or a frame; both now
+  return the stream's warnings beside the path, and an animation hands them to every frame
+  through `FramePlan.TrajectoryWarnings`. The secular-frequency figure - and with it the
+  oscillation and focusing figures and `FlyCloud`, found by reading the file rather than the
+  comment - made a sampler inline and let it go after the flight; they fly through one
+  `FlyReported` that forwards what the stream said, and the source scan counts it as a flight.
+  `RecordedFlight`'s scout was retried once with room for the collisions, which leaves it
+  truncated whenever the regular samples alone outnumber the default 200,000 - a 7 MHz drive
+  over 2 ms offers 339,931 - and the fine cadence was then chosen from a prefix; it is flown
+  again, doubling, until whole. And a gas flight with no accepted collision was treated as
+  vacuum: its end was not completed and its recorders were not grown, because the gate asked the
+  collision count rather than whether there was a stream. Each fix was mutation-checked against
+  its own test: the section's and the animation's warnings dropped, `FlyReported` not
+  forwarding, the secular figure back on the bare integrator, `FlyCloud` not forwarding (each
+  fails `ADrawingAndAFigureOfAFlightOutsideTheImportedFieldSaySo`), the single retry
+  (`AScoutIsFlownAgainUntilItIsWhole`) and the count gate (`AZeroCollisionGasRecordEndsWhereTheFlightEnded`).

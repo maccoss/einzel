@@ -96,17 +96,30 @@ public sealed record RecordedFlight(
         var scout = new TrajectoryRecorder(scoutInterval);
         var sampler = stream();
 
+        // Whether this flight has a gas at all, which is not whether it collided: a thin
+        // gas can schedule no accepted collision in the whole flight and still be a gas
+        // flight. Every gas-only branch below asks this and not the count, so a
+        // zero-collision gas flight is treated as a gas flight and a vacuum one (a null
+        // stream) is left exactly as it always was.
+        var collisional = sampler is not null;
+
         var result = TrajectoryIntegrator.Integrate(
             launch, species, field, settings, detector, scout, sampler);
 
         var collisions = sampler?.Collisions ?? 0;
 
         // A scout cut short by its own ceiling has lost the end of the flight, and the
-        // end is what the cadence is chosen from. Only a collisional flight is flown
-        // again: a vacuum one is left exactly as it always was.
-        if (scout.Truncated && collisions > 0)
+        // end is what the cadence is chosen from. Only a gas flight is flown again: a
+        // vacuum one is left exactly as it always was. Flown again until it is whole -
+        // room for every collision is not enough where the regular samples alone exceed
+        // the first ceiling, and a scout that is still truncated would hand the fine
+        // recorder a cadence chosen from a prefix of the flight.
+        var scoutCapacity = scout.Capacity;
+
+        while (scout.Truncated && collisional && scoutCapacity < int.MaxValue / 2)
         {
-            scout = new TrajectoryRecorder(scoutInterval, scout.Capacity + collisions);
+            scoutCapacity = Math.Max(scoutCapacity + collisions, 2 * scoutCapacity);
+            scout = new TrajectoryRecorder(scoutInterval, scoutCapacity);
 
             sampler = stream();
 
@@ -121,7 +134,7 @@ public sealed record RecordedFlight(
 
         if (scout.Samples.Count < 2)
         {
-            return new RecordedFlight(result, EndedWhereFlown(scout.Samples, result, collisions), null, collisions)
+            return new RecordedFlight(result, EndedWhereFlown(scout.Samples, result, collisional), null, collisions)
             {
                 CollisionWarnings = warnings,
             };
@@ -131,7 +144,7 @@ public sealed record RecordedFlight(
 
         if (!(flight > 0.0))
         {
-            return new RecordedFlight(result, EndedWhereFlown(scout.Samples, result, collisions), null, collisions)
+            return new RecordedFlight(result, EndedWhereFlown(scout.Samples, result, collisional), null, collisions)
             {
                 CollisionWarnings = warnings,
             };
@@ -148,7 +161,7 @@ public sealed record RecordedFlight(
         // Room for one point per collision is enough where the flight between collisions
         // is a straight line. Where it is not, a collision can cost more than one point,
         // and a recorder that still filled is given more until it holds the whole path.
-        while (fine.Truncated && collisions > 0 && capacity < int.MaxValue / 2)
+        while (fine.Truncated && collisional && capacity < int.MaxValue / 2)
         {
             capacity *= 2;
             fine = new TrajectoryRecorder(flight / samples, capacity);
@@ -159,8 +172,8 @@ public sealed record RecordedFlight(
 
         return new RecordedFlight(
             result,
-            EndedWhereFlown(scout.Samples, result, collisions),
-            EndedWhereFlown(fine.Samples, result, collisions),
+            EndedWhereFlown(scout.Samples, result, collisional),
+            EndedWhereFlown(fine.Samples, result, collisional),
             collisions)
         {
             CollisionWarnings = warnings,
@@ -170,7 +183,10 @@ public sealed record RecordedFlight(
     /// <summary>The path, ending where the flight ended.</summary>
     /// <param name="samples">The recorded path.</param>
     /// <param name="result">How the flight ended.</param>
-    /// <param name="collisions">How many collisions it had.</param>
+    /// <param name="collisional">
+    /// Whether the flight had a gas stream at all - not whether it collided, since a gas
+    /// flight with no accepted collision still runs out of time between samples.
+    /// </param>
     /// <returns>The path, with the flight's final state appended where it was not recorded.</returns>
     /// <remarks>
     /// <para>
@@ -183,7 +199,8 @@ public sealed record RecordedFlight(
     /// the 10 V/m case <c>DeclaredFlightTests</c> pins.
     /// </para>
     /// <para>
-    /// Only a collisional flight is completed here, because a vacuum picture is meant to be
+    /// Only a gas flight is completed here - one with a stream, whether or not it
+    /// collided - because a vacuum picture is meant to be
     /// unchanged by this class to the last bit. In vacuum the gap rarely opens - with no
     /// collisions cutting them, the steps near the ceiling are long against the interval
     /// and the last one lands on a sample (four ions in the same 10 V/m field, timed out,
@@ -192,9 +209,9 @@ public sealed record RecordedFlight(
     /// </para>
     /// </remarks>
     private static IReadOnlyList<TrajectorySample> EndedWhereFlown(
-        IReadOnlyList<TrajectorySample> samples, TrajectoryResult result, int collisions)
+        IReadOnlyList<TrajectorySample> samples, TrajectoryResult result, bool collisional)
     {
-        if (collisions == 0 || samples.Count == 0 || !(samples[^1].TimeSeconds < result.FlightTimeSeconds))
+        if (!collisional || samples.Count == 0 || !(samples[^1].TimeSeconds < result.FlightTimeSeconds))
         {
             return samples;
         }
