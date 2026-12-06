@@ -460,7 +460,9 @@ become a feature release without being renamed twice.
 - **A flag given twice is an error**, except `outline --set`, which is meant to repeat. The last
   occurrence used to win without a word: `--project a --project b` ran in `b`.
 - **A switch given a value other than `true` is an error.** `--json=false` used to write JSON
-  and `--dry-run=false` used to be a dry run. `--json=true` still means `--json`.
+  and `--dry-run=false` used to be a dry run. `--json=true` still means `--json`. The same holds
+  on a request for help: `einzel run --help --json=false` is refused, and so is help asked for
+  twice, including `einzel help run --help`.
 
 - **A diffusive detector must coincide with a supported grid face, and one that does not is
   refused.** Its position was previously ignored - the collecting face was chosen from its

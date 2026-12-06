@@ -936,7 +936,8 @@ b. Only a flag that means "and also" may repeat, which the registry states (`Rep
 --set`) and `UnknownFlagTests` holds to the flags the source reads through every occurrence. **A
 switch given a value** other than `true` is refused: `--json=false` wrote JSON and `--dry-run=false`
 was a dry run. **A verb with kinds, given none** (`render --zzz`) is held to every flag any of its
-kinds reads. **A bare `--`** is refused as a flag with no name; it was an internal error, exit 6, and
+kinds reads. **A bare `--`** (or `--=x`, or a name of only spaces, on a verb or after `einzel
+--version` and `einzel --help`) is refused as a flag with no name; it was an internal error, exit 6, and
 einzel does not read it as the end of the flags. **A flag written with one dash** (`run -vtu m.json`)
 is refused at the word, naming the flag, where the word is or is near a flag the verb reads: only two
 dashes make a flag, so it was read as an argument and the refusal blamed the model after it. A word
@@ -957,8 +958,10 @@ the same registry, so one cannot be documented without being accepted. What the 
 is a sentence per flag - the registry says which flags a verb reads, not what they mean; this page
 does. `einzel help run` and `einzel --help run` are the same help as `einzel run --help`, and `-h`
 after a verb is `--help` as it is in front of one (`einzel init -h` made a project called `-h`).
-**A help request is checked for what it is made of and nothing else**: `--help` given a value or
-twice is refused, and so is a sub-verb the verb does not have (`ext bogus --help`, `help ext bogus`);
+**A help request is checked for what it is made of and nothing else**: `--help` or `--json` given a
+value or twice is refused (`run --help --json=false` wrote JSON; `help run --help` asks twice, the
+leading `help` counting), and so is a sub-verb the verb does not have (`ext bogus --help`, `ext -h
+bogus`, `help ext bogus`);
 every other word after the command is not read, so `einzel run m.json --vtuu --help` is run's help
 rather than a refusal of `--vtuu`. Bare `einzel --help` and `einzel --version` take nothing after them
 but `--json` - `einzel --version --zzz` printed the version and dropped the word, and is now refused at

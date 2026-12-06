@@ -291,7 +291,25 @@ public static class Program
     /// <c>run m.json --vtuu --help</c> is run's help. What is checked is only what the help request
     /// is made of - a switch, and the command it names.
     /// </remarks>
-    private static EinzelError? HelpProblem(IReadOnlyList<string> args, CommandLine options, string verbPath)
+    private static EinzelError? HelpProblem(IReadOnlyList<string> args, CommandLine options, string verbPath) =>
+        HelpRequestProblem(options, leading: 0) ?? UnknownSubVerbError(args, verbPath);
+
+    /// <summary>
+    /// What is wrong with the switches a request for help or the version is made of, or null:
+    /// <c>--help</c> or <c>--json</c> given a value other than <c>true</c>, or given more than once.
+    /// </summary>
+    /// <param name="options">The parsed command line.</param>
+    /// <param name="leading">
+    /// Requests for help written as the first word, which the parser does not read: one for
+    /// <c>einzel help run</c>, so <c>einzel help run --help</c> is help asked for twice, as
+    /// <c>einzel run --help --help</c> is.
+    /// </param>
+    /// <remarks>
+    /// <c>--json</c> is checked because the answer is written by it: a help path asked
+    /// <c>options.Has("json")</c>, true for any value, so <c>run --help --json=false</c> wrote JSON
+    /// where the same switch on a verb that runs is refused.
+    /// </remarks>
+    private static EinzelError? HelpRequestProblem(CommandLine options, int leading)
     {
         var given = options.Values("help");
 
@@ -306,18 +324,42 @@ public static class Program
             };
         }
 
-        if (given.Count > 1)
+        if (given.Count + leading > 1)
         {
             return new EinzelError
             {
                 Code = ErrorCodes.SchemaInvalid,
                 Path = FlagPath.Of("help"),
-                Constraint = $"help was asked for {given.Count} times",
-                Suggestion = "give --help once",
+                Constraint = $"help was asked for {given.Count + leading} times",
+                Suggestion = leading > 0 ? "ask for help once, as 'einzel help <command>' or 'einzel <command> --help'" : "give --help once",
             };
         }
 
-        return UnknownSubVerbError(args, verbPath);
+        var json = options.Values("json");
+
+        if (json.FirstOrDefault(v => v is not null && v != "true") is { } format)
+        {
+            return new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = FlagPath.Of("json"),
+                Constraint = $"--json is a switch and takes no value, and was given '{format}'",
+                Suggestion = "write --json alone to turn it on, and leave it out to leave it off",
+            };
+        }
+
+        if (json.Count > 1)
+        {
+            return new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = FlagPath.Of("json"),
+                Constraint = $"--json was given {json.Count} times",
+                Suggestion = "give --json once",
+            };
+        }
+
+        return null;
     }
 
     private static EinzelError? CommandLineProblem(string[] args, CommandLine options)
@@ -337,7 +379,9 @@ public static class Program
         // A bare `--`, or `--=x`: a flag with no name. Not the end-of-options mark other tools
         // read it as - nothing here reads it so - and it reached FlagPath.Of("") as an internal
         // error, exit 6, on every verb.
-        if (options.Flags.Contains(string.Empty))
+        // A name of only spaces - `"-- "`, `"-- =x"` - is no name either, and reached
+        // FlagPath.Of the same way.
+        if (options.Flags.Any(string.IsNullOrWhiteSpace))
         {
             return new EinzelError
             {
@@ -848,6 +892,15 @@ public static class Program
     /// </remarks>
     private static int TopLevel(string[] args, CommandLine options)
     {
+        // The switches the request is made of, held as a verb's help holds them: `--version
+        // --json --json` and `help run --json=false` were answered, the second as JSON. A
+        // leading help word counts toward help asked for twice.
+        if (HelpRequestProblem(options, leading: args[0] is "--version" ? 0 : 1) is { } request)
+        {
+            Refuse(options, request);
+            return (int)ExitCode.ValidationFailure;
+        }
+
         var rest = args.Skip(1).Where(a => a is not "--json" && a != "--json=true").ToArray();
 
         // Where the first word it does not read stands on the line as typed: rest has --json
@@ -877,6 +930,10 @@ public static class Program
         if (rest.Length > 0)
         {
             var word = rest[0];
+
+            // A flag with no name - `--`, `--=x`, or only spaces - has no flag path: located at
+            // its place on the line, where FlagPath.Of("") was an internal error, exit 6.
+            var name = word.StartsWith("--", StringComparison.Ordinal) ? word[2..].Split('=')[0] : null;
             var known = args[0] is "--version" ? "--version" : "--help";
 
             Refuse(
@@ -884,7 +941,7 @@ public static class Program
                 new EinzelError
                 {
                     Code = ErrorCodes.SchemaInvalid,
-                    Path = word.StartsWith("--", StringComparison.Ordinal) ? FlagPath.Of(word[2..].Split('=')[0]) : at,
+                    Path = string.IsNullOrWhiteSpace(name) ? at : FlagPath.Of(name),
                     Constraint = $"'{args[0]}' reads no '{word}'; it takes nothing after it but --json"
                         + (known == "--help" ? " or a command" : string.Empty),
                     Suggestion = known == "--help"

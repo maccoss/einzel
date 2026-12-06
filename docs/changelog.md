@@ -5020,5 +5020,17 @@ Two findings from Stage 1 that bear on the spec:
   where it goes, where it was an "unknown command" with nothing on stdout. And `ext --help` left
   out bare `ext`'s own `--project`, which `ext --project p` accepts; the family help lists the
   bare entry now. Fourteen test cases failed before the fix and pass after; nine mutations, each caught by
-  the test written for it. Left: the per-verb help says which flags a verb reads and whether
+  the test written for it.
+
+  **A second review found the help paths still trusting what they were handed.** `einzel ext -h
+  list` was the whole family's help and `ext -h bogus` no refusal, because the sub-verb scan
+  stopped at the single dash; it skips `-h` as it skips `--help` now (a `-h` that is a flag's value
+  is still consumed by the flag). `run --help --json=false` and `help run --json=false` wrote JSON,
+  and `--version --json --json` was answered: a help or version request now refuses `--json` given
+  a value or twice, as a verb that runs does. `help run --help=no` and `help run --help` were
+  answered, the leading `help` not being a word the parser reads; it now counts toward help asked
+  for twice. And `einzel --version --` and `--help --=x` were exit 6 again - the top-level refusal
+  built a flag path from the empty name - and a name of only spaces (`"-- "`) reached the same
+  throw on every verb; both are located at the word's place. Fifteen new cases; six mutations,
+  each caught. Left: the per-verb help says which flags a verb reads and whether
   each takes a value, not what each means. `docs/cli.md`.

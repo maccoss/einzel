@@ -267,6 +267,10 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
         // --help is read through Values for the opposite reason: to refuse it given twice. It is
         // in no verb's table, since it never reaches a verb.
         Assert.True(read.Remove("help"), "--help is no longer read through Values, so it can be given twice unrefused");
+
+        // --json likewise, on a request for help or the version, which answer before a verb's
+        // table is consulted; on a verb that runs, the table refuses it given twice.
+        Assert.True(read.Remove("json"), "--json is no longer read through Values, so help can be asked for with it twice unrefused");
         Assert.NotEmpty(read);
         Assert.True(listed.SetEquals(read), $"repeatable {string.Join(",", listed)} but read through Values: {string.Join(",", read)}");
 
@@ -311,7 +315,8 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
 
         foreach (var (key, _) in Verbs())
         {
-            foreach (var nameless in new[] { "--", "--=x" })
+            // A name of only spaces is no name either: it reached FlagPath.Of("  ") the same way.
+            foreach (var nameless in new[] { "--", "--=x", "--  ", "-- =x" })
             {
                 var (code, stdout, stderr) = Cli([.. key.Split(' '), nameless]);
 
@@ -322,7 +327,20 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
             }
         }
 
-        Assert.True(ran >= 76, $"only {ran} command lines were run");
+        Assert.True(ran >= 152, $"only {ran} command lines were run");
+
+        // The same in front of the verb, where --version and --help read the line themselves.
+        foreach (var first in new[] { "--version", "--help", "help" })
+        {
+            foreach (var nameless in new[] { "--", "--=x", "--  " })
+            {
+                var (code, stdout, stderr) = Cli(first, nameless, "--json");
+
+                Assert.True(code == 1, $"einzel {first} {nameless} exited {code}: {stderr}");
+                using var document = JsonDocument.Parse(stdout);
+                Assert.Equal("/args/1", document.RootElement.GetProperty("errors")[0].GetProperty("path").GetString());
+            }
+        }
     }
 
     /// <summary>
@@ -782,6 +800,17 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
     [InlineData("/args/0", "ext", "bogus", "--help")]
     [InlineData("/args/0", "agents", "bogus", "--help")]
     [InlineData("/args/1", "help", "ext", "bogus")]
+    [InlineData("/args/0", "ext", "-h", "bogus")]
+    [InlineData("/args/--help", "help", "run", "--help=no")]
+    [InlineData("/args/--help", "help", "run", "--help")]
+    [InlineData("/args/--help", "--help", "run", "--help", "--help")]
+    [InlineData("/args/--help", "-h", "-h")]
+    [InlineData("/args/--json", "run", "--help", "--json=false")]
+    [InlineData("/args/--json", "run", "--help", "--json", "--json")]
+    [InlineData("/args/--json", "help", "run", "--json=false")]
+    [InlineData("/args/--json", "--version", "--json", "--json")]
+    [InlineData("/args/--json", "--help", "--json", "--json")]
+    [InlineData("/args/--json", "--version", "--json=false")]
     public void AHelpRequestIsHeldToItself(string path, params string[] args)
     {
         var (code, stdout, stderr) = Cli([.. args, "--json"]);
@@ -798,6 +827,39 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
         Assert.Equal(0, Cli("run", "m.json", "--help=true").ExitCode);
         Assert.Equal(0, Cli("ext", "list", "--help").ExitCode);
         Assert.Equal(0, Cli("help", "ext", "list").ExitCode);
+        Assert.Equal(0, Cli("run", "--help", "--json=true").ExitCode);
+        Assert.Equal(0, Cli("--version", "--json=true").ExitCode);
+    }
+
+    /// <summary>
+    /// <c>--json=false</c> on a request for help or the version is refused, as on any verb that
+    /// runs: the help paths asked whether --json was there, true for any value, and wrote JSON.
+    /// </summary>
+    [Theory]
+    [InlineData("run", "--help", "--json=false")]
+    [InlineData("help", "run", "--json=false")]
+    [InlineData("--help", "--json=no")]
+    public void AHelpRequestRefusesAJsonSwitchGivenAValue(params string[] args)
+    {
+        var (code, _, stderr) = Cli(args);
+
+        Assert.Equal((int)ExitCode.ValidationFailure, code);
+        Assert.Contains("at /args/--json: --json is a switch and takes no value", stderr, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// <c>-h</c> before a sub-verb is read as <c>--help</c> is: <c>ext -h list</c> is list's help,
+    /// where the sub-verb scan stopped at the single dash and answered with every ext action.
+    /// </summary>
+    [Fact]
+    public void ShortHelpBeforeASubVerbIsThatSubVerbsHelp()
+    {
+        Assert.Equal("list", VerbFlags.SubVerb(["ext", "-h", "list"]));
+        Assert.Equal(Cli("ext", "list", "--help").Stdout, Cli("ext", "-h", "list").Stdout);
+        Assert.Equal(Cli("render", "still", "--help").Stdout, Cli("render", "-h", "still").Stdout);
+
+        // The control: -h as a flag's value is that value, and the sub-verb after it is still found.
+        Assert.Equal("list", VerbFlags.SubVerb(["ext", "--project", "-h", "list"]));
     }
 
     /// <summary>

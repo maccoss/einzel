@@ -365,6 +365,14 @@ public sealed record VerbFlags(
         {
             var argument = args[i];
 
+            // `-h` is help, as the parser reads it, so it is skipped like --help: stopping at it
+            // made `ext -h list` the whole family's help and `ext -h bogus` no refusal at all. A
+            // -h that is a flag's value never gets here - the flag before it consumed it.
+            if (argument == "-h")
+            {
+                continue;
+            }
+
             if (!argument.StartsWith("--", StringComparison.Ordinal))
             {
                 // A single dash is not a flag here and never was a sub-verb: it is left to the
