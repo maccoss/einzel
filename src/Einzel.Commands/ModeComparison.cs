@@ -304,7 +304,7 @@ public static class ModeComparison
 
         for (var i = 0; i < cloud.Length; i++)
         {
-            var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, model.Gas.Seed + i);
+            var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, model.Gas.Seed, i);
 
             var result = TrajectoryIntegrator.Integrate(
                 cloud[i], species, field, settings, detector, collisions: sampler);

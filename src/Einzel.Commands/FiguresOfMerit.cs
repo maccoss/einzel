@@ -142,9 +142,12 @@ public sealed record FigureOfMeritInfo(
 /// change to the sweep drivers.
 /// </para>
 /// <para>
-/// Everything here is Class T: deterministic trajectories through a static field,
-/// no collisions, no space charge. An ensemble here is a spread of launch
-/// energies, not a thermal distribution.
+/// Everything here is Class T: trajectories through a static field, no space
+/// charge. An ensemble here is a spread of launch energies, not a thermal
+/// distribution. A declared gas takes part, and each member of the ensemble then
+/// draws its own collision stream (<see cref="Transport.Collisions.MemberRandom"/>) -
+/// except the energy scan behind the focusing coefficients and the plateau, which is a
+/// difference across energy and shares one stream across its offsets.
 /// </para>
 /// </remarks>
 public static class FiguresOfMerit
@@ -608,7 +611,8 @@ public static class FiguresOfMerit
         // centring the answer on the least accurate point available. The cost is
         // three integrations per evaluation instead of one, which a sweep pays.
         var study = FlightTimeStudy.Run(
-            launch, species, field, settings, detector, collisions: collisions);
+            launch, species, field, settings, detector,
+            collisions: collisions is null ? null : () => collisions(0));
 
         var (_, _, _, studyWarnings) = study.FlightTime;
         Forward(studyWarnings, report);
@@ -657,6 +661,20 @@ public static class FiguresOfMerit
     /// One solve for the whole scan, since an energy offset changes how fast the ion is
     /// launched and nothing about the field.
     /// </para>
+    /// <para>
+    /// <b>One collision stream for every offset, in a gas</b> - common random numbers.
+    /// The scan feeds a derivative with respect to energy (the focusing fit) and a
+    /// difference across energy (the plateau excursion), and both are properties of the
+    /// optics. Every offset draws member zero's stream, so the ions meet the same draws
+    /// and what differs between them is the energy alone; giving each offset its own
+    /// stream, as the transmission, arrival-spread and confined sweeps rightly do, would
+    /// put one ion's whole collisional transit spread (9% on gas-flow-carry) into every
+    /// difference and fit that instead. Chosen over fitting ensemble means because the
+    /// quantity asked for is the energy dependence of <i>a</i> flight, not of a mean over
+    /// collision histories, and because an ensemble mean would multiply the cost of a
+    /// figure an optimizer evaluates hundreds of times while still leaving its noise in
+    /// the higher coefficients.
+    /// </para>
     /// </remarks>
     private static List<(double EnergyFraction, double FlightTime)> EnergyScan(
         CompiledModel model, double spread, int ions, Action<Core.Results.ValidityWarning>? report)
@@ -670,9 +688,10 @@ public static class FiguresOfMerit
             var fraction = (2.0 * k / (members - 1.0)) - 1.0;
             var offset = spread * fraction;
 
+            // Member zero for every offset: common random numbers, see the remarks.
             var result = TrajectoryIntegrator.Integrate(
                 LaunchAt(model, offset), species, field, settings, detector,
-                collisions: collisions?.Invoke());
+                collisions: collisions?.Invoke(0));
 
             if (result.Outcome == TrajectoryOutcome.StopConditionMet)
             {
@@ -855,7 +874,7 @@ public static class FiguresOfMerit
 
             var result = TrajectoryIntegrator.Integrate(
                 LaunchAt(model, offset), species, field, settings, detector,
-                collisions: collisions?.Invoke());
+                collisions: collisions?.Invoke(k));
 
             if (result.Outcome == TrajectoryOutcome.StopConditionMet)
             {
@@ -923,10 +942,12 @@ public static class FiguresOfMerit
             // One stream per ion, derived from the declared seed and the ion's
             // position in the cloud, so a run is reproducible from its manifest and
             // raising the ion count does not change the flight of any ion already
-            // drawn.
+            // drawn. The seed and the index go in separately and are mixed, never
+            // added: seed + index gave every ion a stream correlated with its
+            // neighbor's.
             var sampler = gas.IsPresent
                 ? new Transport.Collisions.CollisionSampler(
-                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed + index)
+                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed, index)
                 : null;
 
             var result = TrajectoryIntegrator.Integrate(
@@ -1043,7 +1064,7 @@ public static class FiguresOfMerit
         var samplers = gas.IsPresent
             ? Enumerable.Range(0, cloud.Length)
                 .Select(index => new Transport.Collisions.CollisionSampler(
-                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed + index))
+                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed, index))
                 .ToList()
             : null;
 
@@ -1790,7 +1811,7 @@ public static class FiguresOfMerit
         var recorder = new TrajectoryRecorder(interval, capacity: 16384);
 
         TrajectoryIntegrator.Integrate(
-            launch, species, field, settings, detector, recorder, collisions?.Invoke());
+            launch, species, field, settings, detector, recorder, collisions?.Invoke(0));
 
         if (recorder.Samples.Count < 8)
         {
@@ -1948,8 +1969,12 @@ public static class FiguresOfMerit
             return ions;
         }
 
+        // A gas is what keeps the members apart when the launch does not: each one draws its
+        // own collision stream, so they are not the same ion and collapsing them would report
+        // one realization of the gas as though it were the distribution.
         var reason =
-            model.LaunchSpeedSi() == 0.0 ? "the source starts at rest, so every launch speed is zero"
+            DiffusionRun.GasFor(model).IsPresent ? null
+            : model.LaunchSpeedSi() == 0.0 ? "the source starts at rest, so every launch speed is zero"
             : spread == 0.0 ? "the energy spread is zero"
             : null;
 
@@ -1996,14 +2021,19 @@ public static class FiguresOfMerit
         var arrived = 0;
         var members = Distinct(model, spread, ions, report);
 
+        // Solved once, not once per member, as `Ensemble` does: an energy offset changes
+        // the launch and nothing about the field. In a gas the members are distinct even at
+        // rest or at zero spread, so a per-member solve here cost one solve per member and
+        // forwarded the field's warnings once per member.
+        var (_, species, field, settings, detector, collisions) = Setup(model, report: report);
+
         for (var k = 0; k < members; k++)
         {
             var fraction = members == 1 ? 0.0 : (2.0 * k / (members - 1.0)) - 1.0;
 
-            var (launch, species, field, settings, detector, collisions) = Setup(model, spread * fraction, report);
-
             var result = TrajectoryIntegrator.Integrate(
-                launch, species, field, settings, detector, collisions: collisions?.Invoke());
+                LaunchAt(model, spread * fraction), species, field, settings, detector,
+                collisions: collisions?.Invoke(k));
 
             if (result.Outcome == TrajectoryOutcome.StopConditionMet)
             {
@@ -2118,14 +2148,19 @@ public static class FiguresOfMerit
         var held = 0;
         var members = Distinct(model, spread, ions, report);
 
+        // Solved once, not once per member, as `Ensemble` does: an energy offset changes
+        // the launch and nothing about the field. In a gas the members are distinct even at
+        // rest or at zero spread, so a per-member solve here cost one solve per member and
+        // forwarded the field's warnings once per member.
+        var (_, species, field, settings, detector, collisions) = Setup(model, report: report);
+
         for (var k = 0; k < members; k++)
         {
             var fraction = members == 1 ? 0.0 : (2.0 * k / (members - 1.0)) - 1.0;
 
-            var (launch, species, field, settings, detector, collisions) = Setup(model, spread * fraction, report);
-
             var result = TrajectoryIntegrator.Integrate(
-                launch, species, field, settings, detector, collisions: collisions?.Invoke());
+                LaunchAt(model, spread * fraction), species, field, settings, detector,
+                collisions: collisions?.Invoke(k));
 
             if (result.Outcome == TrajectoryOutcome.MaximumFlightTimeReached
                 && result.StruckSurface is null)
@@ -2204,7 +2239,7 @@ public static class FiguresOfMerit
 
     private static (PhaseState Launch, IonSpecies Species, IElectrostaticField Field,
         IntegrationSettings Settings, TrajectoryStopFunction Detector,
-        Func<Transport.Collisions.CollisionSampler>? Collisions) Setup(
+        Func<int, Transport.Collisions.CollisionSampler>? Collisions) Setup(
         CompiledModel model,
         double energyOffset = 0.0,
         Action<Core.Results.ValidityWarning>? report = null)
@@ -2253,10 +2288,16 @@ public static class FiguresOfMerit
         // one would let the second refinement continue the first's draws.
         var gas = DiffusionRun.GasFor(model);
 
+        // INDEXED BY MEMBER. The energy-sweep ensemble flies one ion per offset through
+        // this factory, and it used to hand every one of them the same stream - so in a
+        // gas the members collided at the same instants with the same draws, and a
+        // resolving power came out of the energy spread alone, ignoring the collisional
+        // spread that dominates it (1293.6 on gas-flow-carry, where one ion's 9% transit
+        // spread implies about 2.4). A single ion is member zero.
         var collisions = gas.IsPresent
-            ? () => new Transport.Collisions.CollisionSampler(
-                gas, species.MassSi, species.ChargeSi, model.Gas.Seed)
-            : (Func<Transport.Collisions.CollisionSampler>?)null;
+            ? member => new Transport.Collisions.CollisionSampler(
+                gas, species.MassSi, species.ChargeSi, model.Gas.Seed, member)
+            : (Func<int, Transport.Collisions.CollisionSampler>?)null;
 
         return (launch, species, field, settings, detector, collisions);
     }

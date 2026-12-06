@@ -126,6 +126,76 @@ public sealed class SweepSolveCostTests(ITestOutputHelper output)
         Assert.Equal(few, many);
     }
 
+    /// <summary>
+    /// A transmission or confinement sweep in a gas assembles its field once, not once per
+    /// member.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// In a gas the members of a no-cloud sweep each draw their own collision stream, so they
+    /// stay distinct even where the launch makes them alike - a source at rest, or no energy
+    /// spread - and the sweep flies all of them. <c>transmission</c> and <c>confined</c>
+    /// built the field inside that loop, so a gas sweep of twenty-one members solved
+    /// twenty-one times and forwarded the field's warnings twenty-one times. Counted with
+    /// zero spread, where only the gas keeps the members apart: three members and twenty-one
+    /// assemble one field each way, and with the build back in the loop the counts are the
+    /// member counts.
+    /// </para>
+    /// </remarks>
+    [Theory]
+    [InlineData("transmission")]
+    [InlineData("confined")]
+    public void AGasSweepAssemblesItsFieldOnce(string figure)
+    {
+        var validation = ModelValidator.Validate(ModelJson.Parse(GasTube));
+        Assert.True(validation.IsValid, validation.IsValid ? string.Empty : validation.Errors[0].Constraint);
+        var model = validation.Model!;
+
+        int Builds(int members)
+        {
+            using (FieldAssembly.CountBuildsForTest(out var counter))
+            {
+                FiguresOfMerit.Evaluator(figure, energySpread: 0.0, ions: members)(model);
+                return counter.Builds;
+            }
+        }
+
+        Assert.Equal(1, Builds(3));
+        Assert.Equal(1, Builds(21));
+    }
+
+    // A field-free tube in a thin gas: the ion arrives, and nothing about the launch tells the
+    // members apart, so the sweep is distinct only through the gas.
+    private const string GasTube = """
+        {
+          "schemaVersion": "0.5",
+          "name": "gas-sweep-solve-count",
+          "ion": { "massToCharge": { "value": 500.0, "unit": "Da" }, "chargeNumber": 1 },
+          "source": {
+            "position": { "value": [0.0, 0.0, 0.0], "unit": "mm" },
+            "direction": { "value": [1, 0, 0] },
+            "accelerationPotential": { "value": 1.0, "unit": "V" }
+          },
+          "fields": [ { "type": "fieldFree" } ],
+          "detector": {
+            "planePoint": { "value": [40.0, 0.0, 0.0], "unit": "mm" },
+            "normal": { "value": [-1, 0, 0] }
+          },
+          "transport": {
+            "mode": "trajectory",
+            "relativeTolerance": 1e-09,
+            "maximumFlightTime": { "value": 500.0, "unit": "us" },
+            "gas": {
+              "model": "hardSphere",
+              "pressure": { "value": 0.001, "unit": "mbar" },
+              "temperature": { "value": 300.0, "unit": "K" },
+              "mass": { "value": 28.0134, "unit": "Da" },
+              "crossSection": { "value": 2.5e-18, "unit": "m^2" }
+            }
+          }
+        }
+        """;
+
     /// <summary>Hoisting the solve did not move the answer.</summary>
     /// <remarks>
     /// <para>

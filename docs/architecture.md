@@ -19,9 +19,10 @@ Engine outward. Each references only what is above it in this list.
 | `Einzel.Commands` | Command objects: every operation as one serialisable thing |
 | `Einzel.Cli` | The primary surface |
 | `Einzel.Mcp` | The live-session server, over one shared attributed journal |
+| `Einzel.Update` | The installed window's update check: the release feed, version policy, and the install and uninstall hooks. Referenced by the shell alone |
 | `Einzel.Shell` | The shell: §16's views on Avalonia, plain `net10.0`, reaching the engine only through `Einzel.Commands` |
 
-Not yet built: `Einzel.Compute` (`Einzel.Update`, the shell's update check, exists). The
+Not yet built: `Einzel.Compute`. The
 shell has a model tree edited through the journal, a viewport with orbit, pan and zoom, and
 journal, results, regime, sequence, project and extension panels, plus the tests that keep
 invariant 1 and UI-1 true; the figure composer and animation scrubbing are not built. There
@@ -101,7 +102,7 @@ and a sphere are one routine, and a shape added to the format needs no change in
 LIB-1 states the test: if supporting a new device requires a change below
 `Einzel.Library`, either it is genuinely novel physics or the abstraction is
 wrong, and almost always the second. A mirror pair and a quadrupole currently
-share no code at all — they name the same three electrode primitives in different
+share no code at all — they name the same few electrode primitives in different
 arrangements. See [Device templates](device-templates.md).
 
 ### 3. No extension code inside the engine loop

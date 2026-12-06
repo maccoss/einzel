@@ -131,10 +131,10 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `--progress [<seconds>]` | `run` and both render verbs: how often to say where the transport has got to, on stderr. Thirty seconds by default and when given bare, `0` for silence |
 | `--project <dir>` | Project root; otherwise inferred by walking up from the model |
 
-Not yet built: `self-update`, which needs `Einzel.Update`. Of the render verbs
-`section` and `animation` exist; `still` is a raster projection, nothing here
-rasterises, and it is named and refused with a reason rather than falling through as
-an unknown verb - "not built yet" and "you spelled it wrong" are different problems.
+Not built: a `self-update` verb. `Einzel.Update` exists and the installed window uses it
+for its one check at launch ([Installing Einzel](install.md)); nothing on the command line
+drives it, because the command line never touches the network. All four render verbs -
+`section`, `still`, `surface` and `animation` - exist.
 
 **`render animation` takes a spec and never a bare model, and there is no `--rate`
 flag.** RND-7 makes the time mapping non-optional, so the interface is arranged such
@@ -482,8 +482,8 @@ almost every warning there is. A mark on everything marks nothing, which is GRD-
 argument met from the other direction. The hatch is now for `ValidityViolation` alone.
 
 The masthead's headline count moved for the same reason: "runs carrying an unsuppressible
-warning" is nearly every run there is - eleven of this project's thirty-nine corpus examples
-carry one while behaving exactly as designed - so what is counted is runs computed *outside
+warning" is nearly every run there is - eleven of the thirty-nine corpus examples there were
+when this was counted carry one while behaving exactly as designed - so what is counted is runs computed *outside
 validity*.
 
 ## Studies
@@ -572,6 +572,18 @@ Python objectives will register into the same place when extensions land.
 | `secularFrequencyX` | kHz | Strongest line below the drive in the ion's motion along x — the slow oscillation in the effective RF well |
 | `secularFrequencyY` | kHz | The same along y |
 | `secularFrequencyZ` | kHz | The same along z |
+| `oscillationFrequencyX` | kHz | Strongest periodic line in the ion's motion along x over the whole record. Needs no drive: for an electrostatic orbital trap it is the axial oscillation the instrument measures mass by |
+| `oscillationFrequencyY` | kHz | The same along y |
+| `oscillationFrequencyZ` | kHz | The same along z |
+| `radialSpread` | mm | Standard deviation of a diffusive run's density across the direction of travel, about the packet's own centroid. What confinement in a gas is measured by |
+| `meanKineticEnergy` | eV | Mean kinetic energy of the ions still in flight at the end. Against a gas, what equipartition fixes at (3/2)kT |
+| `focusingC1` | 1 | Magnitude of the first-order time-energy coefficient of a mirror system. Zero is a first-order energy focus |
+| `focusingC2` | 1 | The same for the second-order coefficient |
+| `focusingC3` | 1 | The same for the third-order coefficient |
+| `energyPlateau` | 1 | Peak-to-peak excursion of the flight time across the declared energy spread, as a fraction of the nominal flight time, read from the raw energy scan with no fit |
+
+`einzel schema --study` lists the same names from the registry itself, and a test holds this
+table to it (`DocumentationCountTests`).
 
 **`mobilityResolvingPower` is read against the ramp, not off a peak alone.** The peak
 is the ion-weighted mean arrival and the width is `2 sqrt(2 ln 2) sigma_t`, because the
