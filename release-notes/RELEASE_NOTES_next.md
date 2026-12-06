@@ -451,7 +451,8 @@ become a feature release without being renamed twice.
   shipped. Moving such a face further out silences the warning and keeps the step; the warning
   says to move it onto the plane or past it. The same tolerance settles a face two conductors share, or a
   conductor meets the grounded boundary on, by a fixed rule rather than a rounding;
-  `mesh.node-on-shared-face` still warns there, and now says so.
+  `mesh.node-on-shared-face` still warns there, and now says so. **The solver-behaviour
+  version advances to 4** for this change, since masks and so numbers moved.
 
 ## Breaking Changes
 

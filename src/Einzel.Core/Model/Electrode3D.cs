@@ -899,12 +899,25 @@ public sealed record CompiledElectrode3D
 
             // The edge's own span, widened until the segment's line passes within the slack
             // of the corner at that end: a segment in the plane of one side meets the next
-            // side at the corner the two share, where u is zero or one to a rounding. A
-            // crossing too many costs nothing, since each interval between crossings is
-            // decided at its midpoint.
+            // side at the corner the two share, where u is zero or one to a rounding.
             var span = slack > 0.0 ? slack * length / Math.Abs(denominator) : 0.0;
 
-            if (t > 0.0 && t < 1.0 && u >= -span && u <= 1.0 + span)
+            if (u < 0.0 || u > 1.0)
+            {
+                if (u < -span || u > 1.0 + span)
+                {
+                    continue;
+                }
+
+                // Past the corner, within the widening: the crossing of the edge's line lies
+                // |u| edge lengths beyond it, which for an edge nearly along the segment is up
+                // to a cell away. The crossing the widening exists for is the corner itself,
+                // so it is reported at the corner's own place along the segment.
+                var (cx, cy) = u < 0.0 ? (ax, ay) : (bx, by);
+                t = (((cx - fromA) * da) + ((cy - fromB) * db)) / (length * length);
+            }
+
+            if (t > 0.0 && t < 1.0)
             {
                 crossings[found++] = t;
             }
@@ -922,9 +935,18 @@ public sealed record CompiledElectrode3D
             }
 
             var middle = 0.5 * (start + end);
+            var distance = PolygonDistance(fromA + (da * middle), fromB + (db * middle));
+
             // On a side, within the slack, is in it: a segment lying in a side's plane has
             // every midpoint on the outline, where the signed distance is zero to a rounding.
-            if (PolygonDistance(fromA + (da * middle), fromB + (db * middle)) > slack)
+            // But only an interval that is on the side from end to end: one whose midpoint
+            // is outside by less than the slack and whose start is further out is running
+            // up to a side at a grazing angle, and its entry is the crossing that ends it,
+            // not where it began - a free node is never within the slack of a surface.
+            if (distance > slack
+                || (distance > 0.0
+                    && (PolygonDistance(fromA + (da * start), fromB + (db * start)) > slack
+                        || PolygonDistance(fromA + (da * end), fromB + (db * end)) > slack)))
             {
                 continue;
             }
@@ -1231,12 +1253,17 @@ public sealed record CompiledElectrode3D
             var middle = 0.5 * (start + end);
 
             // Within the slack of the surface is on it: a segment lying in a flat face or an
-            // end cap has every midpoint there, at a signed distance of zero to a rounding.
-            if (Contains(
-                fromX + ((toX - fromX) * middle),
-                fromY + ((toY - fromY) * middle),
-                fromZ + ((toZ - fromZ) * middle),
-                slack))
+            // end cap has every midpoint there, at a signed distance of zero to a rounding -
+            // and both its ends, which is what separates it from an interval running up to
+            // the surface at a grazing angle from further out. See PrismEntry.
+            double At(double fraction) => SignedDistance(
+                fromX + ((toX - fromX) * fraction),
+                fromY + ((toY - fromY) * fraction),
+                fromZ + ((toZ - fromZ) * fraction));
+
+            var distance = At(middle);
+
+            if (distance <= 0.0 || (distance <= slack && At(start) <= slack && At(end) <= slack))
             {
                 return Math.Max(start, 0.0);
             }

@@ -806,7 +806,7 @@ public static class GeometryBuilder
     /// The box a plane electrode's surface lies within, or null for one with no surface to
     /// locate.
     /// </summary>
-    private static (double MinX, double MinY, double MaxX, double MaxY)? BoundsOf(
+    internal static (double MinX, double MinY, double MaxX, double MaxY)? BoundsOf(
         CompiledElectrode electrode) =>
         electrode.Shape switch
         {

@@ -621,7 +621,24 @@ public sealed record CompiledElectrode
                     // line, whatever angle the two make.
                     var span = slack > 0.0 ? slack * length / Math.Abs(denominator) : 0.0;
 
-                    if (t >= 0.0 && t <= 1.0 && u >= -span && u <= 1.0 + span)
+                    if (u < 0.0 || u > 1.0)
+                    {
+                        if (u < -span || u > 1.0 + span)
+                        {
+                            continue;
+                        }
+
+                        // Past the vertex, within the widening. The line of the edge crosses
+                        // the segment |u| edge lengths beyond the vertex, which for an edge
+                        // nearly along the segment is up to a cell from it - before a corner
+                        // the segment has not reached, or on an arm that never reaches the
+                        // conductor at all. The crossing the widening is for is the vertex,
+                        // so it is reported at the vertex's own place along the segment.
+                        var (vx, vy) = u < 0.0 ? (ax, ay) : (bx, by);
+                        t = (((vx - fromX) * dx) + ((vy - fromY) * dy)) / (length * length);
+                    }
+
+                    if (t >= 0.0 && t <= 1.0)
                     {
                         first = Math.Min(first, t);
                     }

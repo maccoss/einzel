@@ -5013,3 +5013,28 @@ Two findings from Stage 1 that bear on the spec:
   change, and said: the FLD-1 sensitivity solve discards its solve report, so no mesh warning
   reaches a sensitivity field; and the diffusive absorber raster on the density grid still
   classifies nodes with the exact comparison.
+
+  **A second review found three ways the slack moved an entry it was not written for, and the
+  solver-behaviour version left at 3.** All three were run as the reviewer described before
+  changing anything, and each new test was run with its fix reverted and fails
+  (`FaceSlackEntryTests`, six). A prism's or revolved outline's interval between crossings was
+  decided at its midpoint, so a segment grazing a side - starting 1.5e-12 m off it, outside a
+  1e-12 m slack, and crossing it at 0.6 of its length - was "in" the side from where it began,
+  entry zero, and a free node's real cut was discarded; an interval whose midpoint is outside
+  but within the slack now counts only if both its ends are within the slack too, and the
+  crossing is found at 0.6 with or without the slack. A polygon edge's widened span accepted
+  where the edge's *line* crosses the arm, which for an edge at a small angle is up to a cell
+  from the vertex the widening was for: a vertex 1e-13 m off the arm at 0.3 mm gave an entry
+  at 0.2 mm, before the corner, and a vertex half a thousandth of a cell off and 1.2 cells
+  along gave a cut at 0.7 on an arm that never reaches the conductor. A crossing in the
+  widening is now reported at the vertex's own place along the segment, in the plane polygon
+  and the prism alike: 0.3 exactly, and no entry. And `mesh.face-beside-node-plane` searched
+  only beside a link floored at the minimum fraction, which a strip a third of a cell wide a
+  millionth of a cell beside a column does not have - no node near it, nothing floored, and the
+  column arm passing it unmet, cut 0.3 and 0.4 from its two ends once the strip is on the column.
+  The search now asks every uncut arm near each conductor, culled by its box and the signed
+  distance of the arm's start, and reports the clearance where the arm passes rather than at
+  the node it ends on; a strip and a box thinner than a cell are each found with two arms and a
+  clearance of 1e-6 of a cell. The survey of every shipped element is unchanged by all three,
+  masks and warnings alike. `EngineBuild.SolverBehaviourVersion` goes from 3 to 4, so `einzel
+  verify` reports results made with the old masks as stale.

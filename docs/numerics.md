@@ -513,7 +513,10 @@ suppressible) is raised when a face lies within the cut links' minimum fraction 
 thousandth of a cell - of a plane of nodes on its open side without being on it: there the
 cut links floor the arm, so every clearance in the band is solved as the same mesh, and it is
 the one across the step from the face on the plane. It names the arm count, one conductor
-and where. Beyond the band nothing warns: that is a corner between grid lines, which every
+and where. It is found by asking every uncut arm near each conductor whether the conductor
+widened by that band would meet it part way, not only at nodes with a floored link: a strip
+thinner than a cell lying a millionth of a cell beside a line of nodes floors nothing and holds
+no node, and moving it onto the line still cuts the arm along it from both ends. Beyond the band nothing warns: that is a corner between grid lines, which every
 geometry has and a refinement ladder measures. **A sweep or a sensitivity field that moves a
 face across a plane of nodes still crosses the step**, at evaluations that each look clean.
 

@@ -3731,7 +3731,9 @@ the UI and render threads.
      links cannot see, so the field still steps (10.7 V of 100 there; 0.215 V of 400 on the Paul
      trap's bore). The band where the mesh cannot tell that side from the row - within the cut
      links' 1e-3-cell floor - now carries the qualified, non-suppressible
-     `mesh.face-beside-node-plane` (`tims-front-end`, `tims-tandem` as shipped); the Paul trap
+     `mesh.face-beside-node-plane` (`tims-front-end`, `tims-tandem` as shipped; found at every
+     uncut arm near a conductor, so a strip thinner than a cell beside a line of nodes is
+     found too, where no link is floored); the solver-behaviour version is 4; the Paul trap
      bore test asserts the on-row value is the limit from the metal and the step beside it is
      warned of. The same slack settles the two-conductor and grounded-face coins by a rule
      (last-declared conductor holds a node, first-declared an arm; the conductor holds a

@@ -14,8 +14,8 @@ namespace Einzel.Fields.Solved;
 /// <param name="Y">The example's y, in meters.</param>
 /// <param name="Z">The example's z, in meters, or null for a cross-section.</param>
 /// <param name="OffsetCells">
-/// How far the conductor's surface is from the node the arm ends on, as a fraction of the
-/// finest spacing.
+/// How far the conductor's surface is from the arm's line where the arm passes it, as a
+/// fraction of the finest spacing.
 /// </param>
 /// <remarks>
 /// <para>
@@ -74,7 +74,7 @@ public sealed record FaceBesideNodePlane(
                 invariant,
                 $"{arms} beside a conductor face that lies within {CutLinks.MinimumFraction:G3} of a cell of a plane of mesh nodes "
                 + $"without lying on it - for example past the edge of '{Electrode}' at {at}, whose surface is "
-                + $"{OffsetCells:G3} of a cell from the node the arm ends on. The cut links do not resolve a surface "
+                + $"{OffsetCells:G3} of a cell from the arm's line where the arm passes it. The cut links do not resolve a surface "
                 + $"nearer a node than {CutLinks.MinimumFraction:G3} of a cell, so the face is solved as though it were that far "
                 + $"from the plane, and an arm in the plane passes the face's edge without meeting it and runs on to a node "
                 + $"a cell beyond: the mesh sees that edge up to a cell from where it is. With the face on the plane of "
@@ -109,11 +109,26 @@ public sealed record FaceBesideNodePlane(
     /// <returns>What was found, or null when there is none.</returns>
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
     /// <remarks>
-    /// Reads the mask before it asks the geometry anything: only a free node with an arm
-    /// floored at the minimum fraction can have a face that near it, and a mask with no such
-    /// arm is answered from one number. For each such node, the arms that arrive at it along
-    /// the face - from a free neighbor, uncut - are asked whether a conductor widened by the
-    /// floor would have met them part way. One that would is an arm passing a face's edge.
+    /// <para>
+    /// Every arm from a free node to a free node that the mask left uncut is asked whether a
+    /// conductor widened by the floor would have met it part way. One that would is an arm
+    /// passing a face that lies within the floor of its line - the face's edge, or a whole
+    /// conductor thinner than a cell lying beside the arm with no node anywhere near it.
+    /// </para>
+    /// <para>
+    /// <b>Not only beside a floored link.</b> An earlier version read the mask first and asked
+    /// only at nodes with an arm floored at the minimum fraction, which finds a face whose
+    /// plane runs under a row of nodes. A strip a third of a cell wide lying a millionth of a
+    /// cell beside a column has no node under it and floors nothing, and the arm along the
+    /// column still passes it unmet - moved onto the column, the same strip cuts that arm from
+    /// both ends. So each electrode's own neighborhood is searched instead, culled by its
+    /// bounding box and by the signed distance of the arm's start, which cannot be further
+    /// from the surface than an arm's length plus the band if the arm comes within the band.
+    /// </para>
+    /// <para>
+    /// An arm whose widened entry is within twice the band of its far end is the floor itself
+    /// - a node within the band of a face, held by a floored link - and is not reported.
+    /// </para>
     /// </remarks>
     public static FaceBesideNodePlane? Find(CompiledSolvedField solve, Grid2D grid, DirichletMask mask)
     {
@@ -121,78 +136,71 @@ public sealed record FaceBesideNodePlane(
         ArgumentNullException.ThrowIfNull(grid);
         ArgumentNullException.ThrowIfNull(mask);
 
-        if (mask.Cuts is not { } cuts || cuts.SmallestFraction > CutLinks.MinimumFraction)
-        {
-            return null;
-        }
-
         var slack = GeometryBuilder.FaceSlack(grid);
+        var cuts = mask.Cuts;
+        var reach = Math.Max(grid.SpacingX, grid.SpacingY);
         var arms = new HashSet<long>();
         (string Electrode, double X, double Y, double Offset)? example = null;
 
-        for (var j = 0; j < grid.CountY; j++)
+        foreach (var electrode in solve.Electrodes)
         {
-            for (var i = 0; i < grid.CountX; i++)
+            if (GeometryBuilder.BoundsOf(electrode) is not { } box)
             {
-                if (mask.IsFixed(i, j))
-                {
-                    continue;
-                }
+                continue;
+            }
 
-                for (var direction = 0; direction < 4; direction++)
+            var widest = (CutLinks.MinimumFraction * reach) + slack + reach;
+            var (iLo, iHi) = SharedFaceNodes.Range(
+                grid.OriginX, grid.SpacingX, grid.CountX, box.MinX - widest, box.MaxX + widest);
+            var (jLo, jHi) = SharedFaceNodes.Range(
+                grid.OriginY, grid.SpacingY, grid.CountY, box.MinY - widest, box.MaxY + widest);
+
+            for (var j = jLo; j <= jHi; j++)
+            {
+                for (var i = iLo; i <= iHi; i++)
                 {
-                    if (cuts.Fraction(i, j, (StencilDirection)direction) > CutLinks.MinimumFraction)
+                    if (mask.IsFixed(i, j)
+                        || electrode.SignedDistance(grid.X(i), grid.Y(j)) > widest)
                     {
                         continue;
                     }
 
-                    // The face is along x when the floored arm points along y, and the other
-                    // way round; the arms that run beside it arrive along the face.
-                    var alongX = direction >= 2;
-                    var band = (CutLinks.MinimumFraction * (alongX ? grid.SpacingY : grid.SpacingX)) + slack;
-
-                    for (var side = -1; side <= 1; side += 2)
+                    for (var direction = 0; direction < 4; direction++)
                     {
-                        var (pi, pj) = alongX ? (i + side, j) : (i, j + side);
+                        var (pi, pj, length) = direction switch
+                        {
+                            0 => (i + 1, j, grid.SpacingX),
+                            1 => (i - 1, j, grid.SpacingX),
+                            2 => (i, j + 1, grid.SpacingY),
+                            _ => (i, j - 1, grid.SpacingY),
+                        };
 
-                        if (pi < 0 || pj < 0 || pi >= grid.CountX || pj >= grid.CountY || mask.IsFixed(pi, pj))
+                        if (pi < 0 || pj < 0 || pi >= grid.CountX || pj >= grid.CountY || mask.IsFixed(pi, pj)
+                            || (cuts is not null && cuts.Fraction(i, j, (StencilDirection)direction) < 1.0))
                         {
                             continue;
                         }
 
-                        // From the neighbor back to this node.
-                        var back = alongX
-                            ? (side < 0 ? StencilDirection.East : StencilDirection.West)
-                            : (side < 0 ? StencilDirection.North : StencilDirection.South);
+                        // The band across the arm: the floor is a fraction of the spacing
+                        // normal to the face, and the arm runs along it.
+                        var normal = direction < 2 ? grid.SpacingY : grid.SpacingX;
+                        var band = (CutLinks.MinimumFraction * normal) + slack;
+                        var (fromX, fromY, toX, toY) = (grid.X(i), grid.Y(j), grid.X(pi), grid.Y(pj));
 
-                        if (cuts.Fraction(pi, pj, back) < 1.0)
+                        if (electrode.FirstEntry(fromX, fromY, toX, toY, band) is not { } entry
+                            || entry <= 0.0
+                            || entry >= 1.0 - (2.0 * band / length))
                         {
                             continue;
                         }
 
-                        var (fromX, fromY, toX, toY) = (grid.X(pi), grid.Y(pj), grid.X(i), grid.Y(j));
-
-                        for (var at = 0; at < solve.Electrodes.Count; at++)
+                        if (arms.Add((((long)j * grid.CountX) + i) * 4 + direction))
                         {
-                            var electrode = solve.Electrodes[at];
-
-                            if (electrode.FirstEntry(fromX, fromY, toX, toY, band) is not { } entry
-                                || entry <= 0.0
-                                || entry >= 1.0 - SharedFaceNodes.ToleranceFraction)
-                            {
-                                continue;
-                            }
-
-                            if (arms.Add((((long)pj * grid.CountX) + pi) * 4 + (int)back))
-                            {
-                                example ??= (
-                                    electrode.Name,
-                                    fromX + (entry * (toX - fromX)),
-                                    fromY + (entry * (toY - fromY)),
-                                    electrode.SignedDistance(toX, toY) / grid.MinimumSpacing);
-                            }
-
-                            break;
+                            example ??= (
+                                electrode.Name,
+                                fromX + (entry * (toX - fromX)),
+                                fromY + (entry * (toY - fromY)),
+                                PassingDistance(electrode, fromX, fromY, toX, toY, entry, band) / grid.MinimumSpacing);
                         }
                     }
                 }
@@ -215,96 +223,80 @@ public sealed record FaceBesideNodePlane(
         ArgumentNullException.ThrowIfNull(grid);
         ArgumentNullException.ThrowIfNull(mask);
 
-        if (mask.Cuts is not { } cuts || cuts.SmallestFraction > CutLinks3D.MinimumFraction)
-        {
-            return null;
-        }
-
         var slack = GeometryBuilder3D.FaceSlack(grid);
+        var cuts = mask.Cuts;
+        var reach = Math.Max(grid.SpacingX, Math.Max(grid.SpacingY, grid.SpacingZ));
+        var widest = (CutLinks3D.MinimumFraction * reach) + slack + reach;
         var arms = new HashSet<long>();
         (string Electrode, double X, double Y, double Z, double Offset)? example = null;
 
         Span<double> spacing = [grid.SpacingX, grid.SpacingY, grid.SpacingZ];
         Span<int> step = stackalloc int[3];
 
-        for (var k = 0; k < grid.CountZ; k++)
+        foreach (var electrode in geometry.Electrodes)
         {
-            for (var j = 0; j < grid.CountY; j++)
-            {
-                for (var i = 0; i < grid.CountX; i++)
-                {
-                    if (mask.IsFixed(i, j, k) || cuts.CutArms(i, j, k) == 0)
-                    {
-                        continue;
-                    }
+            var (minX, minY, minZ, maxX, maxY, maxZ) = electrode.Bounds;
+            var (iLo, iHi) = SharedFaceNodes.Range(grid.OriginX, grid.SpacingX, grid.CountX, minX - widest, maxX + widest);
+            var (jLo, jHi) = SharedFaceNodes.Range(grid.OriginY, grid.SpacingY, grid.CountY, minY - widest, maxY + widest);
+            var (kLo, kHi) = SharedFaceNodes.Range(grid.OriginZ, grid.SpacingZ, grid.CountZ, minZ - widest, maxZ + widest);
 
-                    for (var arm = 0; arm < 6; arm++)
+            for (var k = kLo; k <= kHi; k++)
+            {
+                for (var j = jLo; j <= jHi; j++)
+                {
+                    for (var i = iLo; i <= iHi; i++)
                     {
-                        if (cuts.Fraction(i, j, k, (Arm3D)arm, out _) > CutLinks3D.MinimumFraction)
+                        if (mask.IsFixed(i, j, k)
+                            || electrode.SignedDistance(grid.X(i), grid.Y(j), grid.Z(k)) > widest)
                         {
                             continue;
                         }
 
-                        // Arms come in pairs along x, y, z, in that order.
-                        var normal = arm / 2;
-                        var band = (CutLinks3D.MinimumFraction * spacing[normal]) + slack;
-
-                        for (var axis = 0; axis < 3; axis++)
+                        for (var arm = 0; arm < 6; arm++)
                         {
-                            if (axis == normal)
+                            // Arms come in pairs along x, y, z, in that order.
+                            var axis = arm / 2;
+                            step.Clear();
+                            step[axis] = arm % 2 == 0 ? 1 : -1;
+
+                            var (pi, pj, pk) = (i + step[0], j + step[1], k + step[2]);
+
+                            if (pi < 0 || pj < 0 || pk < 0
+                                || pi >= grid.CountX || pj >= grid.CountY || pk >= grid.CountZ
+                                || mask.IsFixed(pi, pj, pk)
+                                || (cuts is not null && cuts.Fraction(i, j, k, (Arm3D)arm, out _) < 1.0))
                             {
                                 continue;
                             }
 
-                            for (var side = -1; side <= 1; side += 2)
+                            // The face may lie across either of the two other axes; the
+                            // band is the wider of their floors.
+                            var normal = Math.Max(spacing[(axis + 1) % 3], spacing[(axis + 2) % 3]);
+                            var band = (CutLinks3D.MinimumFraction * normal) + slack;
+                            var (fromX, fromY, fromZ) = (grid.X(i), grid.Y(j), grid.Z(k));
+                            var (toX, toY, toZ) = (grid.X(pi), grid.Y(pj), grid.Z(pk));
+
+                            if (electrode.FirstEntry(fromX, fromY, fromZ, toX, toY, toZ, band) is not { } entry
+                                || entry <= 0.0
+                                || entry >= 1.0 - (2.0 * band / spacing[axis]))
                             {
-                                step.Clear();
-                                step[axis] = side;
+                                continue;
+                            }
 
-                                var (pi, pj, pk) = (i + step[0], j + step[1], k + step[2]);
+                            if (arms.Add((grid.Index(i, j, k) * 6L) + arm))
+                            {
+                                var (x, y, z) = (
+                                    fromX + (entry * (toX - fromX)),
+                                    fromY + (entry * (toY - fromY)),
+                                    fromZ + (entry * (toZ - fromZ)));
 
-                                if (pi < 0 || pj < 0 || pk < 0
-                                    || pi >= grid.CountX || pj >= grid.CountY || pk >= grid.CountZ
-                                    || mask.IsFixed(pi, pj, pk))
-                                {
-                                    continue;
-                                }
-
-                                // From the neighbor back to this node: the positive arm of
-                                // the axis when the neighbor is on its negative side.
-                                var back = (Arm3D)((2 * axis) + (side < 0 ? 0 : 1));
-
-                                if (cuts.Fraction(pi, pj, pk, back, out _) < 1.0)
-                                {
-                                    continue;
-                                }
-
-                                var (fromX, fromY, fromZ) = (grid.X(pi), grid.Y(pj), grid.Z(pk));
-                                var (toX, toY, toZ) = (grid.X(i), grid.Y(j), grid.Z(k));
-
-                                for (var at = 0; at < geometry.Electrodes.Count; at++)
-                                {
-                                    var electrode = geometry.Electrodes[at];
-
-                                    if (electrode.FirstEntry(fromX, fromY, fromZ, toX, toY, toZ, band) is not { } entry
-                                        || entry <= 0.0
-                                        || entry >= 1.0 - SharedFaceNodes.ToleranceFraction)
-                                    {
-                                        continue;
-                                    }
-
-                                    if (arms.Add((grid.Index(pi, pj, pk) * 6L) + (int)back))
-                                    {
-                                        example ??= (
-                                            electrode.Name,
-                                            fromX + (entry * (toX - fromX)),
-                                            fromY + (entry * (toY - fromY)),
-                                            fromZ + (entry * (toZ - fromZ)),
-                                            electrode.SignedDistance(toX, toY, toZ) / grid.MinimumSpacing);
-                                    }
-
-                                    break;
-                                }
+                                example ??= (
+                                    electrode.Name,
+                                    x,
+                                    y,
+                                    z,
+                                    PassingDistance(electrode, fromX, fromY, fromZ, toX, toY, toZ, entry, band)
+                                        / grid.MinimumSpacing);
                             }
                         }
                     }
@@ -314,4 +306,39 @@ public sealed record FaceBesideNodePlane(
 
         return example is { } e ? new FaceBesideNodePlane(arms.Count, e.Electrode, e.X, e.Y, e.Z, e.Offset) : null;
     }
+
+    /// <summary>
+    /// Where along an arm to measure how far the surface is from its line: the middle of the
+    /// stretch the widened conductor occupies, between the entry from each end. For a face
+    /// lying beside the arm that is the face's clearance from the plane of nodes.
+    /// </summary>
+    private static double PassingDistance(
+        CompiledElectrode electrode, double fromX, double fromY, double toX, double toY, double entry, double band)
+    {
+        var at = Passing(entry, electrode.FirstEntry(toX, toY, fromX, fromY, band));
+
+        return electrode.SignedDistance(fromX + (at * (toX - fromX)), fromY + (at * (toY - fromY)));
+    }
+
+    /// <summary>The volume half of the same measurement.</summary>
+    private static double PassingDistance(
+        CompiledElectrode3D electrode,
+        double fromX,
+        double fromY,
+        double fromZ,
+        double toX,
+        double toY,
+        double toZ,
+        double entry,
+        double band)
+    {
+        var at = Passing(entry, electrode.FirstEntry(toX, toY, toZ, fromX, fromY, fromZ, band));
+
+        return electrode.SignedDistance(
+            fromX + (at * (toX - fromX)), fromY + (at * (toY - fromY)), fromZ + (at * (toZ - fromZ)));
+    }
+
+    /// <summary>The middle of the stretch between the entries from the two ends.</summary>
+    private static double Passing(double entry, double? fromTheOtherEnd) =>
+        0.5 * (entry + (1.0 - Math.Clamp(fromTheOtherEnd ?? 0.0, 0.0, 1.0)));
 }
