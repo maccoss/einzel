@@ -4974,3 +4974,108 @@ Two findings from Stage 1 that bear on the spec:
   **A review found the fix had reached N-1 of N ensemble paths.** A model with a gas and **no cloud** flies its ensemble figures - transmission, resolving power, arrival spread, confined, the focusing coefficients - as a sweep of launch energies, one ion per offset, through a factory in `FiguresOfMerit.Setup`. The first version of this change labeled that factory a single-ion site and gave it `member: 0`, so **every member of the sweep drew the same stream**: not a lattice, identical collisions at identical instants, and a resolving power made of the energy spread alone - **1293.6 on `gas-flow-carry`, where one ion's 9.0% transit spread implies about 2.4**. It predates this change (all members got `Gas.Seed` before) and the change had called it fixed. The factory now takes the member index and each sweep member passes its own; the flight-time study's three refinement passes stay on member zero, since they are one ion flown three times. **And the sweep stopped collapsing in a gas**: a zero energy spread, or a source at rest, used to fly one ion and say every member was the same ion, which stops being true the moment each draws its own stream. **Two things a review measured that the first version's tests could not see**: reverting all four ensemble call sites to `Gas.Seed + index` failed **0 of 67** gas, sequenced, space-charge and compare tests, because each figure the lattice moves moves inside its own sampling error - which is why the guard against that is a source scan rather than a statistic. `ASweepInAGasFliesDistinctIons` flies 21 ions alike through a thin gas with no energy spread and requires an arrival spread above a millionth of the flight: on the shared stream it reads **5.0e-16** (rounding in a standard deviation of identical doubles), with the collapse restored it reads nothing at all, and each mutation fails it alone. Not re-measured, because no published figure was found that rests on it: any ensemble figure of a no-cloud gas model.
 
   **And a second review found that fix went one figure too far.** The focusing coefficients and the plateau excursion read the same sweep, through `EnergyScan`, and there a stream per offset is wrong the other way: a focusing coefficient is a derivative of flight time with respect to energy and the plateau a difference across it, so decorrelating the offsets puts one ion's whole collisional transit spread into every difference and fits that. **`EnergyScan` now gives every offset member zero's stream - common random numbers** - so the ions meet the same draws and differ in energy alone; the transmission, arrival-spread and `confined` sweeps keep a stream per member. Chosen over fitting ensemble means, which a review also proposed: the quantity asked for is the energy dependence of a flight, an ensemble mean multiplies the cost of a figure an optimizer evaluates hundreds of times, and it would still leave its noise in the higher coefficients. `TheEnergyScanSharesOneCollisionStreamAcrossOffsets` asks for the plateau of a 1e-4 energy spread through a thin Langevin gas - where a collision's instant does not depend on speed, so with shared draws the flight time is smooth in energy - against a hundred times the vacuum closed form `(1 - s)^-1/2 - (1 + s)^-1/2`: **1.01e-4 shared, 0.32 with a stream per offset**. The same review found `transmission` and `confined` still assembling the field inside the member loop, which a gas made expensive - members that stay distinct at zero spread meant twenty-one solves and twenty-one copies of the field's warnings. Both build it once, as `Ensemble` does; `AGasSweepAssemblesItsFieldOnce` counts one assembly for 3 members and for 21, and four with the build back in the loop at three. Both tests fail under their mutation. Still open, and older than the gas: the focusing envelope carries the fit residual as every coefficient's half-width, which understates c2 and c3 (SPEC.md, R0).
+
+- **The pages a newcomer reads are counted and run by tests, and the counting found nine things
+  the pages had wrong.** SPEC's R1 is "somebody else can install it and get through a first
+  hour". The tutorial, the SIMION page and the install page already existed and their links,
+  flags and warning codes were held by tests; nothing held a count, a table or a quoted output.
+  Two test classes do now. `DocumentationCountTests` reads each claim out of the prose and
+  counts the thing itself: templates against `DeviceTemplates` (23, and every name on the
+  templates page), examples against `ExampleModels` (42), the schema version against the
+  reader (0.15), the version against `Directory.Build.props`, the figure-of-merit table against
+  the registry in both directions with its unit column, the exit-code table against the
+  enumeration, the assembly table against `src/`, every verb the dispatcher takes against
+  `docs/cli.md`, every electrode shape the validator names against the pages that list shapes,
+  the shell's view count against the window's own markup, and the archive count, runtime list
+  and installer name against `release.yml`. `TutorialFirstLensTests` runs the tutorial: every
+  `$ einzel` line on the page in order in a fresh project, the edits made from the page's own
+  JSON blocks, and what is printed compared with what is quoted. 29 commands, 123 lines
+  compared in full, 10 in part and 16 by label, about 7 s.
+
+  **What was wrong, all found by writing the consumer.** The figure-of-merit table had 14 of
+  23 rows. `docs/cli.md` said `render still` was refused as not built, and named a
+  `self-update` verb that does not exist. `docs/model-format.md` and the SIMION page both said
+  there is no angular-divergence setting, "on purpose"; a cloud has had `divergence` since the
+  beam work, so a SIMION user was told a thing they would look for first was absent. The
+  model-format page listed three volume primitives of five and three plane ones of four. The
+  architecture table had no `Einzel.Update` row and listed `Einzel.Compute`, which is planned
+  and not built. SPEC's opening line said 1,744 tests "bar the WPF project" and 39 examples,
+  against 2,802 listed test cases in thirteen assemblies with no Windows-only project, and 42.
+  The release page said the checksum file covers the archives; the workflow sums the
+  installer's files too. And both `einzel estimate` excerpts in the tutorial were stale three
+  weeks after they were pasted: 0.87 s and 9.1 MiB quoted against 0.08 s and 8.6 MiB, and 8 s
+  and 81.9 MiB for the scan against 1 s and 77.3 MiB, with a sentence calling the estimate
+  pessimistic that the measured pilot has made untrue (1 s estimated, 1.1 s taken). Every other
+  number on the page was re-run and stands: 8.394351 us, a crossing at 129.115873 mm at 500 V
+  and 96.844457 mm at 600 V, 96.866176 mm with the mesh doubled.
+
+  **The tutorial's prose is checked from the output, not from itself.** The mid-plane is
+  30 + 6 + 24/2 = 48 mm from the parameters the page prints, so "focal length about 81 mm" is
+  the measured crossing less 48; the mesh-doubling paragraph's 0.02 mm and 1 ns are differences
+  of two quoted runs; "the warning is gone" requires the first solve to carry
+  `mesh.node-on-shared-face` and the second, after the edit, to carry none; the scan's 500 V
+  and 600 V rows must be the single runs.
+
+  **Three things I got wrong on the way, each a check with no teeth.** The first tutorial test
+  held every estimate row by its label because the row carries a wall-clock time, so the stale
+  excerpt that motivated the test would have passed it; now only the number directly before
+  ` s` or ` ms` is free and the mesh and the memory are compared. The installer-name check
+  asked whether the workflow's name appears on the install page, and it appears twice, so
+  renaming one occurrence failed nothing; every `-Setup.exe` name on the three release pages
+  must now be the workflow's. And the shape check accepted a shape named anywhere on the page,
+  which is presence and not placement: it found the missing `revolve` and `polygon` and could
+  not have kept them, since every shape has a section of its own.
+
+  **Two reviews then reverted the pages one claim at a time, and 16 of 19 reversions passed.**
+  Each was a check holding less than it said. A label is the words before the first number,
+  so the `--version` line, which starts with one, was held to the empty string - which every
+  line starts with; the `total` and `basis:` rows of the estimate were held to their labels,
+  so the stale excerpt still passed; each count was read at one sentence on one page, so
+  "19 templates, 39 examples, schema 0.9" appended to the README passed; the Windows-only check
+  matched three literal strings, so "The shell is Windows-only and needs WPF" passed; the shape
+  lists, `render still`, `self-update`, the divergence heading, the checksum scope and
+  `Einzel.Compute` could each be restored; the "Not yet built" sentence was cut at the first
+  full stop, inside `Einzel.Compute`, so only the first name was read; and SPEC still said
+  eight views and that the update notice waited on `Einzel.Update`. Now a label must be
+  non-empty and a line carrying a commit, a core count or a rate is held to everything but
+  those; a count of fifteen or more templates or examples, or a schema version, anywhere on a
+  live page is compared; any present-tense line naming WPF, Windows-only or a `-windows` target
+  fails; each shape list is read from the sentence that opens it; `docs/cli.md` must count and
+  name every render sub-verb; and SPEC's view and template counts are read too. All nineteen
+  reversions, re-run, now fail. Two XML remarks in `Einzel.Core` that also denied a divergence
+  setting were corrected; they are comments, and `einzel schema` reads summaries only.
+
+  **Not held by any test**: a claim with no number or name in it; the tutorial on Linux (run here
+  on Windows only, in Release and in Debug); the cold-start timings on the CLI page;
+  and the installer itself, which the workflow builds and nobody outside it has installed -
+  26.1.0 is still a draft release. Following the tutorial re-confirmed five entries in SPEC's
+  "R0, continued" list and fixed none of them, by rule.
+
+  **A third review found three more, and two were checks holding less than they said.** The
+  divergence check matched only "there is no ... divergence setting", so the deleted SIMION
+  bullet, "**No angular divergence setting.**", could be restored and pass; a bullet or heading
+  that opens with the negative now fails, while prose saying the cloud once "had no divergence
+  setting" still passes. The `decimated to` line was held by its label because its point counts
+  follow the step controller, which also freed the tolerance before them - and that is set by
+  the render specification and the page, so `0.14 mm` could become `1.4 mm` unnoticed; the
+  tolerance is compared now and only the counts are free. And `einzel doctor` exits 1 on a
+  machine with no Python, which the install section allows and the test refused: exit 1 is the
+  page's success there when the interpreter is the one and only failing check. All three
+  restored on purpose fail; the doctor rule is tested on its own, since a machine with Python
+  cannot exercise it.
+
+  **A fourth review and the first Linux run, and the page now says what the program does on a
+  machine unlike the one it was written on.** The tutorial test's first run on the Linux runner
+  failed on `einzel report`: the `lens-focus` row read `1 warning(s)` against the page's `0`.
+  The three 500 V runs of that model each printed one line more there than on Windows and the
+  600 V run did not, which is where `CONVERGENCE_ORDER_BELOW_NOMINAL` goes - an order fitted to
+  integrator noise, already a kind the test does not compare whole. A run carries that code once
+  at most, so a report row is now held to its mark, manifest and count of numbers exactly and to
+  the page's warning count or one more, and the page says the row can read one higher elsewhere.
+  The version line required `+<commit>`, which only SourceLink adds and only from a `.git`
+  directory, so the test failed on a build from a source archive; the commit is optional now and
+  the version before it still must equal `<VersionPrefix>`. And the page said a missing
+  interpreter "does not matter" without saying what `doctor` then prints; it now quotes the
+  `WARN python interpreter` line and says `doctor` exits 1. Mutations: requiring the commit
+  again fails three cases, an exact warning count fails one, any higher count fails one, and
+  ignoring the count of numbers fails one.
