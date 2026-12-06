@@ -52,7 +52,7 @@ public sealed class CrossModeTests(ITestOutputHelper output)
 
         for (var i = 0; i < ions; i++)
         {
-            var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 5150 + i);
+            var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 5150, member: i);
 
             var result = TrajectoryIntegrator.Integrate(
                 new PhaseState(Vec3.Zero, Vec3.Zero),

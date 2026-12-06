@@ -472,9 +472,13 @@ public static class GeometryBuilder3D
             maximumCycles: 200,
             coarsen: Coarsener(geometry));
 
+        // Added to what the solver said of its own result, never in place of it.
         return (
             new SolvedField3D(potential, geometry.Electrodes),
-            report with { Warnings = MeshWarnings(geometry, grid, mask) });
+            report with
+            {
+                Warnings = [.. MeshWarnings(geometry, grid, mask), .. report.Warnings],
+            });
     }
 
     /// <summary>
@@ -964,7 +968,10 @@ public static class GeometryBuilder3D
         // Once per geometry rather than per channel: which nodes sit on a shared face is a
         // property of the mesh and the conductors, and every channel solves on both. The
         // first channel's solve asks it while its mask is still in hand; see SolveGroup.
-        var meshWarnings = solves.Count > 0 ? solves[0].Report.Warnings : SharedFaceNodes.Warnings(null);
+        //
+        // Every channel's own findings come with it: the first channel's report carries the
+        // mesh's and its own, the rest carry their own. See SolveGroup.
+        IReadOnlyList<Core.Results.ValidityWarning> meshWarnings = [.. solves.SelectMany(channel => channel.Report.Warnings)];
 
         var channels = new List<IElectrostaticField>(groups.Count);
         var direct = new List<double>(groups.Count);
@@ -1128,17 +1135,22 @@ public static class GeometryBuilder3D
             [
                 new ChannelSolve(
                     0, mask.FixedCount, mask.Cuts?.CutCount ?? 0, potential,
-                    report with { Warnings = MeshWarnings(geometry, grid, mask) })
+                    report with
+                    {
+                        Warnings = [.. MeshWarnings(geometry, grid, mask), .. report.Warnings],
+                    })
                 {
                     Holding = [.. geometry.Electrodes.Select(e => e.Potential)],
                 },
             ];
         }
 
-        // Every channel carries the same finding, because every channel solves on the same
-        // mesh round the same conductors; einzel solve reports it once per element.
+        // Every channel carries the element's findings - the mesh's, the same for every
+        // channel because every channel solves on the same mesh round the same conductors,
+        // and each channel's own, named by channel - so einzel solve reports them once per
+        // element by reading any one.
         var solves = SolveGroups(geometry, Groups(geometry));
-        var warnings = solves.Count > 0 ? solves[0].Report.Warnings : SharedFaceNodes.Warnings(null);
+        IReadOnlyList<Core.Results.ValidityWarning> warnings = [.. solves.SelectMany(channel => channel.Report.Warnings)];
 
         return [.. solves.Select(channel => channel with { Report = channel.Report with { Warnings = warnings } })];
     }
@@ -1265,10 +1277,13 @@ public static class GeometryBuilder3D
         // sit on a shared face is a property of the mesh and the conductors and every channel
         // solves on both - and keeping a mask for the question afterwards is what this method
         // exists to stop.
-        if (index == 0)
-        {
-            report = report with { Warnings = MeshWarnings(geometry, grid, mask) };
-        }
+        //
+        // What the solver said of its own result is every channel's own, and stays, named by
+        // channel since each is solved in units of its own weight.
+        IReadOnlyList<Core.Results.ValidityWarning> mesh =
+            index == 0 ? MeshWarnings(geometry, grid, mask) : [];
+
+        report = report with { Warnings = [.. mesh, .. MaximumPrinciple.InChannel(report.Warnings, index)] };
 
         // The counts, not the mask: holding the mask kept every solved channel's cut links
         // alive through every later channel's solve. See ChannelSolve.

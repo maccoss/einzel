@@ -342,7 +342,7 @@ public static class RegimeCommand
         var species = IonSpecies.FromModel(model);
 
         CollisionSampler? Collisions() => gas.IsPresent
-            ? new CollisionSampler(gas, species.MassSi, species.ChargeSi, model.Gas.Seed)
+            ? new CollisionSampler(gas, species.MassSi, species.ChargeSi, model.Gas.Seed, member: 0)
             : null;
 
         var detectorPoint = model.DetectorPoint;

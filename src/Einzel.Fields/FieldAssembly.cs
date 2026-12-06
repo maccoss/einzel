@@ -249,14 +249,26 @@ public static class FieldAssembly
 
         if (defects.Count > 0)
         {
+            // The error class stays the solve's (exit 4, as `einzel solve` exits on either
+            // finding), but the warning's own code leads the constraint and the advice is the
+            // defect's: a field whose nodes leave the applied range may have met its residual,
+            // and telling its reader to go and look at the residual sends them to the one
+            // number that says nothing is wrong.
+            var first = defects[0];
+            var outside = first.Code == Solved.MaximumPrinciple.Code;
+
             throw new Core.Errors.EinzelException(new Core.Errors.EinzelError
             {
                 Code = Core.Errors.ErrorCodes.ConvergenceFailed,
                 Path = "/fields",
-                Constraint = defects[0].Message,
-                Suggestion = "run 'einzel solve' to see the residual and the convergence factor "
-                    + "for every element and channel, or use FieldAssembly.BuildReported to carry "
-                    + "the warning onto a result instead of failing",
+                Constraint = $"{first.Code}: {first.Message}",
+                Suggestion = outside
+                    ? "the solve's nodes leave the range of what was applied to it, whatever its "
+                        + "residual says; run 'einzel solve' to see which element and channel, and "
+                        + "change the cell size so the smallest electrode spans several cells"
+                    : "run 'einzel solve' to see the residual and the convergence factor "
+                        + "for every element and channel, or use FieldAssembly.BuildReported to carry "
+                        + "the warning onto a result instead of failing",
             });
         }
 

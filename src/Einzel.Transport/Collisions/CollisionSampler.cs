@@ -24,7 +24,7 @@ public sealed class CollisionSampler
     private readonly BackgroundGas _gas;
     private readonly double _ionMass;
     private readonly double _charge;
-    private readonly Random _random;
+    private readonly MemberRandom _random;
 
     /// <summary>How many thermal speeds of headroom the null-collision bound carries.</summary>
     /// <remarks>
@@ -39,9 +39,20 @@ public sealed class CollisionSampler
     /// <param name="gas">The gas.</param>
     /// <param name="ionMassSi">Ion mass, in kilograms.</param>
     /// <param name="chargeSi">Ion charge, in coulombs.</param>
-    /// <param name="seed">The random seed for this ion.</param>
+    /// <param name="seed">The declared random seed, the same for every ion of a run.</param>
+    /// <param name="member">
+    /// This ion's index in its ensemble; zero for a single ion. Required, and
+    /// separate from the seed, because the spelling it replaces - a seed with the
+    /// index added to it - gave the members of an ensemble correlated streams.
+    /// </param>
+    /// <param name="leg">Which leg of a multi-leg flight this sampler is for.</param>
     /// <exception cref="ArgumentNullException"><paramref name="gas"/> is null.</exception>
     /// <remarks>
+    /// <para>
+    /// The stream is <see cref="MemberRandom"/>'s, which mixes the three integers
+    /// rather than adding them. Never pass <c>seed + index</c> as the seed.
+    /// </para>
+    /// <para>
     /// A gas flow that varies with position used to be refused here, because a
     /// collision was drawn from a time and a velocity with no place to evaluate the
     /// flow at. Refusing was right at the time - the alternative would have been a
@@ -49,15 +60,17 @@ public sealed class CollisionSampler
     /// declared jet as though the gas were standing still, which is exactly the
     /// mistake GAS-1 exists to prevent. The position is now carried into the draw,
     /// so the sampler sees the flow where the ion actually is.
+    /// </para>
     /// </remarks>
-    public CollisionSampler(BackgroundGas gas, double ionMassSi, double chargeSi, int seed)
+    public CollisionSampler(
+        BackgroundGas gas, double ionMassSi, double chargeSi, int seed, int member, int leg = 0)
     {
         ArgumentNullException.ThrowIfNull(gas);
 
         _gas = gas;
         _ionMass = ionMassSi;
         _charge = chargeSi;
-        _random = new Random(seed);
+        _random = new MemberRandom(seed, member, leg);
     }
 
     /// <summary>The gas this sampler draws from.</summary>
