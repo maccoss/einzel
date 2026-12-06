@@ -158,6 +158,36 @@ Einzel. **That, rather than a date, is the trigger.**
 
 ## Amendments to the specification
 
+### 58 - An interval is of something, and GRD-1 does not say of what
+
+**GRD-1, ACC-3.** GRD-1 asks that every result carry an "uncertainty or confidence interval,
+ensemble size or convergence measure" and is silent on what the uncertainty must cover. A
+tolerance ladder satisfies it to the letter - an interval, a convergence measure, an observed
+order - and through a solved field that interval is the integrator's distance from its own limit
+*in that field*, which says nothing about the field. **Measured**: the einzel lens printed
++/- 1.5e-8 us; doubling the mesh moves the tutorial's focus model 1.07e-3 us, 100,000 times
+that; and the parallel-plate volume example printed +/- 1.5e-11 us on a flight time 6.9e-7 us
+from its closed form. GRD-1 was met and the envelope read as an uncertainty it was not. ACC-3
+makes grid convergence a first-class *test*; nothing made it part of a *result*.
+
+**Recommend GRD-1 say that an interval names the error sources it covers, and that a source
+known to exist and not covered is stated on the result.** Built for the single-ion flight time
+of `einzel run`: a mesh component from a companion solve at twice the cell size, named in the
+evidence beside the integrator's, and the Qualified `mesh.not-in-interval` wherever none is
+made (a flight in gas, a flight that does not arrive, an axis that cannot coarsen, `preview`,
+a cloud's figures). **"Names", not "bounds", and that is measured too**: against the next real
+refinement the two-level difference covers five of eight rungs checked on the lens and its
+focus model, is 4 percent short once, 1.7x short once and 10x short once, because the lens's
+ladder is not monotone - where a mesh sits moves the answer as much as how fine it is
+(Amendment 55), and two levels cannot see that. It overstates 5e4-fold where the coarser level
+stops resolving a feature (1 mm plates on a 2 mm cell). So what the envelope gains is the right
+order of magnitude and the name of the larger source, not a guarantee - and an interval carrying
+the estimate is quoted at 0.68, the level used here for a standard error, rather than the 1 the
+ladder's residual is quoted at. That level is a convention: five of eight does not contradict it
+and cannot establish it. Not covered, and silent:
+every figure of merit in a study, scan or `einzel test`, and the sequenced and diffusive paths.
+`MeshInTheIntervalTests`; `docs/cli.md`, "What the interval on a flight time is made of".
+
 ### 57 - The grounded boundary is a conductor, and a conductor flush with it is the same coin toss
 
 **ACC-3, GRD-2, and Amendment 56.** Amendment 56 left one case stated and unchecked: a
@@ -2511,7 +2541,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `GRD-1` | No bare numbers Every quantitative result carries value, units, uncertainty or confidence interval, ensemble size or convergence measure, and active warnings. The API offers no ... | **Partial** | Structurally enforced where it is enforced: `Measured` has no public way to read a bare value, and a test that tried had to go through `Deconstruct`. **But most figures of merit had no enveloped path at all** - `FiguresOfMerit.Evaluator` returns a bare double because ranking needs an ordering, a deliberate exception argued where it is taken, and the consequence nobody had written down is that twelve of the fourteen figures existed *only* in the excepted form. `FiguresOfMerit.Measure` is the counterpart: **1 of 15 figures carried an envelope, now 5**, by resampling the ion cloud. Validated against two closed forms the code has no part in - the mean's sigma/sqrt(N) at 0.987/1.022/0.996 and the median's sqrt(pi/2)sigma/sqrt(N) at 0.975/1.041/0.940. The remaining ten are named on every result by `results.no-envelope` rather than printed bare. See Amendment 28. |
+| `GRD-1` | No bare numbers Every quantitative result carries value, units, uncertainty or confidence interval, ensemble size or convergence measure, and active warnings. The API offers no ... | **Partial** | Structurally enforced where it is enforced: `Measured` has no public way to read a bare value, and a test that tried had to go through `Deconstruct`. **But most figures of merit had no enveloped path at all** - `FiguresOfMerit.Evaluator` returns a bare double because ranking needs an ordering, a deliberate exception argued where it is taken, and the consequence nobody had written down is that twelve of the fourteen figures existed *only* in the excepted form. `FiguresOfMerit.Measure` is the counterpart: **1 of 15 figures carried an envelope, now 5**, by resampling the ion cloud. Validated against two closed forms the code has no part in - the mean's sigma/sqrt(N) at 0.987/1.022/0.996 and the median's sqrt(pi/2)sigma/sqrt(N) at 0.975/1.041/0.940. The remaining ten are named on every result by `results.no-envelope` rather than printed bare. See Amendment 28. **And an interval covered one of two error sources on a solved model** (Amendment 58): the flight time of `einzel run` now carries a named two-level mesh component, checked against a real refinement on the lens and a closed form on a volume (`MeshInTheIntervalTests`), or `mesh.not-in-interval` where none is made; a study's figures of merit still fly one mesh and say nothing. |
 | `GRD-2` | Warnings propagate Validity warnings travel with the result through every layer — engine, command layer, CLI output, MCP response, exported file, rendered ... | **Met** | **Now enumerated rather than asserted.** The requirement names its own population — seven layers — so `WarningPropagationTests` is one test per layer, with the MCP one next door in `Einzel.Mcp.Tests`. The exported file is checked by **set equality with the result**, not containment, because a file carrying one warning and dropping the rest passes any weaker check. **This row previously read "exported VTU/VTI files and figures" and was wrong on both**: the trajectory `.vtu` carried no warnings at all, and the figure carried neither the warnings nor the gas. See Amendment 29. **`einzel export`'s field volumes carry them too**, once the solvers had one to give: `mesh.node-on-shared-face` reached `run`, `preview` and `solve` and was dropped by `export`, in both dimensions. It is now in each `.vti`'s header with its severity and on the outcome's `warnings`, in 2-D and 3-D, with a quarter-cell-off control that must stay quiet (`FieldExportTests`). |
 | `GRD-3` | Warnings above threshold are not suppressible Validity violations cannot be silenced by any caller, including in batch mode. | **Met** | Validity violations carry a non-suppressible severity and no caller can silence them. |
 | `GRD-4` | Validity is checked, not assumed Regime applicability, mesh convergence, ensemble convergence, adiabaticity, and the §10 linearization residual are ... | **Met** | Regime applicability, mesh convergence, ensemble convergence and the linearisation residual are all computed rather than assumed. |
@@ -2905,10 +2935,37 @@ following it, and compiling `docs/warning-codes.md` meant reading every construc
 are the "write the consumer" move that found the report's defects, and both found things no
 test had: all reported, none re-checked unless marked.
 
-- **The printed interval on a solved model covers the integrator alone.** The lens run reports
-  +/- 1.5e-8 us; doubling the mesh moves the flight time 1.07e-3 us, about 100,000 times that,
-  and nothing on the run says the mesh is not in the interval. GRD-1's envelope is carrying one
-  of two error sources and reading as both. This is the largest of the list.
+- ~~**The printed interval on a solved model covers the integrator alone.**~~ The lens run
+  reported +/- 1.5e-8 us; doubling the mesh moves the flight time 1.07e-3 us, about 100,000
+  times that, and nothing on the run said the mesh was not in the interval. **Done for the
+  single-ion flight time of `einzel run`, 2026-12-05** (reproduced first, on the shipped lens
+  and on the tutorial's focus model at 600 V, where the 1.07e-3 was measured). A run now solves
+  every meshed element again at twice the cell size, flies the nominal ion through it at the
+  ladder's finest tolerance, and adds the movement to the half-width as a named component
+  (`MeshUncertainty`; `meshResidual`, `dominant` and `meshMeasure` in the evidence, an
+  `interval = integrator ... + mesh ...` line in the terminal; Amendment 58). Such an interval
+  is quoted at a confidence level of 0.68 where the ladder's own is quoted at 1 - a convention
+  for an estimate that is not a bound, not a measured coverage. The lens prints +/- 3.02e-5 us, the focus model
+  +/- 7.12e-3 us against the 1.07e-3 us a real refinement moves it, and the parallel-plate
+  volume example's closed form is inside its interval where the integrator's 1.5e-11 us was
+  five orders short of the 6.9e-7 us error
+  (`MeshInTheIntervalTests`, three of which fail with the mesh term removed). An analytic model
+  is untouched to the bit; `einzel estimate` bills the companion solve and flight and a study
+  does not pay it; `preview`, a flight in gas, a flight that does not reach the detector and an
+  axis that cannot coarsen carry the non-suppressible `mesh.not-in-interval` instead.
+  **It is an estimate and labeled as one, and measured to be one**: against the next real
+  refinement it covers on the shipped lens at 12 and 24 cells per bore radius and is 1.7x short
+  at 48, and on the focus model covers at 24, is 4 percent short at 48 and 10x short at 12 - the
+  lens ladder is not monotone, which is the node-plane coin of issue #59 rather than anything
+  two levels can see. It overstates 5e4-fold on the parallel plates, whose 1 mm plates the
+  companion stops resolving. The cloud's figures on the same run fly the declared mesh alone
+  and carry `mesh.not-in-interval` saying so; no mesh estimate is made for them. **Still
+  open**: every figure of merit in a study, scan or `einzel test`, and the sequenced and
+  diffusive paths, fly one mesh and say nothing about it; the solver-behaviour version was not
+  advanced (no value moved), so `verify` does not mark older results, whose intervals are the
+  narrow ones, stale.
+  Not re-measured: no published interval outside `docs/tutorial-first-lens.md` and `docs/cli.md`
+  was found to quote a solved model's integrator-only width, and those two are updated.
 - **The shipped `einzel-lens` warns on its first solve** (`mesh.node-on-shared-face`, 148 nodes
   - one of the seventeen recorded under item 11), so the namesake template's first run is a
   caveat. The tutorial edits one bound to clear it; the template should not need that.

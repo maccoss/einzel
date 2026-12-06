@@ -148,6 +148,13 @@ public static class PreviewCommand
                     + $"{model.RelativeTolerance:G3}, with no convergence study behind it. This number is for "
                     + "looking at, not for quoting; run 'einzel run' for a result with an interval",
                     WarningSeverity.Provenance),
+
+                // A run estimates the mesh's share of its interval from a second, coarser
+                // solve. A preview skips that - it is the cheap tier - and so has to say
+                // that nothing about its number covers the mesh.
+                .. MeshUncertainty.PreviewNote(model) is { } excluded
+                    ? new[] { excluded }
+                    : [],
                 .. fieldWarnings,
             ]);
 

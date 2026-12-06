@@ -66,8 +66,11 @@ What differs:
 - **Each axis rounds its interval count up to a power of two.** The mesh is never
   coarser than requested, and cost changes in steps. `einzel estimate` reports the
   step.
-- **Mesh error is your job to check.** A run's interval covers the integrator, not
-  the mesh. Refine the cell size and compare, as the tutorial does.
+- **Mesh error is estimated, and still yours to check.** A run solves each field a
+  second time at twice the cell size, flies the same ion through it, and adds how
+  far the flight time moved to the interval, beside the integrator's share. That
+  is a two-level estimate, not a bound; where none can be made the run says so
+  (`mesh.not-in-interval`). Refine the cell size and compare, as the tutorial does.
 - **Meshes have limits.** A 3-D mesh is capped at 64 million nodes, refused at
   validation with the finest cell size that would fit.
 

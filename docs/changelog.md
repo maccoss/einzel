@@ -4943,3 +4943,78 @@ Two findings from Stage 1 that bear on the spec:
   flight stepped across them. `PotentialBefore` has a default (the potential at the instant), since
   only a region's fringe reads it. Rectangular drives' edges as switches are left for their own
   change, in SPEC.md's list: they move every digital-drive result.
+
+- **The interval on a solved model carried one of two error sources and read as both.** The
+  tolerance ladder refines the integrator through one solved field, so its residual is the
+  integrator's distance from its own limit in that field and says nothing about the field.
+  Reproduced before anything was changed: the shipped einzel lens printed **+/- 1.49e-8 us**
+  on 8.394351, and the tutorial's focus model at 600 V printed +/- 1.05e-8 us on a flight time
+  that goes 5.341109 to 5.342176 when the mesh is doubled - **1.07e-3 us, 100,000 times the
+  interval**, with nothing on the run saying the mesh was not in it.
+
+  `MeshUncertainty` puts it in. Where any element is solved, the model is solved again at
+  twice the cell size (`CompiledModel with` a doubled `CellSize` on every solved element),
+  the nominal ion is flown through that once at the ladder's finest settings
+  (`FlightTimeStudy.Refined`, so the rung is not restated), and the movement is added to the
+  half-width - summed, not in quadrature, since both are deterministic distances from a limit.
+  `Evidence.Convergence` carries `MeshResidualSi`, `Dominant` and `MeshMeasure` (the words
+  "a two-level estimate ... not a bound", so the label is in the result document and on the
+  report page and not only in the terminal), the JSON carries them, and the terminal prints `interval = integrator 1.49E-08 + mesh 3.02E-05 us; the mesh dominates`
+  with a line saying it is a two-level estimate and not a bound.
+
+  | | integrator | mesh, two-level | what a real refinement moves it |
+  | --- | --- | --- | --- |
+  | `einzel-lens`, 24 cells per bore radius | 1.49e-8 us | 3.02e-5 us | 2.45e-5 us (to 48) |
+  | focus model, 600 V, 24 | 1.05e-8 us | 7.12e-3 us | 1.07e-3 us (to 48) |
+  | `parallel-plate-gap-3d` | 1.5e-11 us | 3.5e-2 us | 6.9e-7 us from its closed form |
+  | `segmented-quadrupole` | 6.8e-9 us | 3.8e-2 us on 54.01 | not refined |
+  | `c-trap` | 3.3e-6 us | 1.19 us on 53.46 | not refined |
+
+  **Twice the cell really is a different mesh on every axis**, checked on the grids rather
+  than assumed: each axis rounds its interval count up to a power of two, so a doubled cell
+  halves the count exactly, until an axis reaches the two-interval minimum and stays. That
+  case is asked of `GeometryBuilder.BuildGrid` for both levels and declined. **An analytic
+  model is bit-identical**: no estimate is made and `Combine` hands back the same object.
+  `einzel estimate` bills the companion at the declared solve's rate and the companion's own
+  node count plus one flight (`meshCompanionSeconds`), and a study subtracts it, because a
+  figure of merit flies the declared mesh alone and multiplying a solve no study makes by the
+  evaluation count is the over-billing the cost gate has already been caught at once.
+
+  **Where the difference would not measure the mesh it is not printed**, and the flight time
+  carries the Qualified `mesh.not-in-interval` naming the cell size instead: a flight in gas
+  (one collisional history; a second mesh draws another), a flight that did not end at the
+  detector on either mesh, an axis that cannot coarsen, a companion solve that failed, and
+  every `preview`. Six of the corpus's eighteen solved examples take that route - the traps and the
+  deliberate losses - and pay for no second solve.
+
+  **It is an estimate, and measuring it against real refinements is what says how much of
+  one.** At a nominal second order the two-level difference is Roache's grid convergence
+  index with its two-grid safety factor of three. The lens's ladder is not second order and
+  not monotone - 5.347538, 5.348228, 5.341109, 5.342176, 5.341064 us at 6, 12, 24, 48 and 96
+  cells per bore radius on the focus model - so of eight rungs checked against the next
+  refinement (the shipped lens and the focus model, at 6, 12, 24 and 48 cells) the estimate
+  covers five, is 4 percent short once, 1.7x short once and **ten times short at 12 cells**
+  on the focus model. That scatter is where the mesh sits rather than how fine it is
+  (issue #59's node-plane step), which two levels cannot see and the label says. In the other
+  direction it overstates 5e4-fold on the parallel plates, because the companion's 1 mm plates
+  are thinner than its cell: the estimate reports the coarser level's failure to resolve them.
+
+  **Two things got wrong on the way.** The first draft's remarks said the estimate covers the
+  lens "at 12, 24 and 96" - 96 was never measured, since covering it needs a 192 rung; the
+  sentence was written from the shape the numbers were expected to have. And the first survey
+  script took the first key of `einzel examples --json`, which is `kind`, and reported a
+  missing model named `kind`. **A cloud's figures say it too**: a transmission or a resolving
+  power printed under a flight time whose interval now carries the mesh would be read the same
+  way, and every ion of the cloud flies the declared mesh alone, so those carry
+  `mesh.not-in-interval` as well - a note, with no estimate behind it. **And the envelope
+  stopped claiming certainty for it**: the ladder's interval is quoted at a confidence level
+  of 1, and the widened one inherited that beside evidence saying "not a bound", which the
+  report page would have printed as "(100 %)". An interval carrying the mesh estimate is
+  quoted at 0.68, the level this surface uses for a standard error - a convention for an
+  estimate of an error's size, which five of eight does not contradict and cannot establish.
+  **Not done**: a mesh
+  estimate for the cloud's figures; every figure of merit in a study or `einzel test`, and the
+  sequenced and diffusive paths, still fly one mesh and say nothing; the solver-behaviour
+  version is not advanced, since no value moved, so `verify` does not flag stored results
+  whose intervals are the narrow ones. SPEC.md Amendment 58; `docs/cli.md`, "What the interval
+  on a flight time is made of".

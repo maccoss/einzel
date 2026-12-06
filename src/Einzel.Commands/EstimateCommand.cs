@@ -180,6 +180,18 @@ public sealed record EstimateOutcome
     public double SelfFieldSeconds { get; init; }
 
     /// <summary>
+    /// What estimating the mesh's share of the flight time's interval costs, of
+    /// <see cref="Seconds"/>: every solved element solved again at twice the cell size, and
+    /// one more flight. Zero where a run makes no such estimate.
+    /// </summary>
+    /// <remarks>
+    /// Split out because it is paid once by <c>einzel run</c> and not at all by a study,
+    /// whose figures of merit fly the declared mesh alone - so a study subtracts it rather
+    /// than multiplying it by its evaluation count.
+    /// </remarks>
+    public double MeshCompanionSeconds { get; init; }
+
+    /// <summary>
     /// Whether what the trajectories cost was measured. Where it was not - every pilot failed - the
     /// seconds leave the flights out, and <see cref="AboveThreshold"/> is set so the gate refuses
     /// rather than pass a figure that is missing a term.
@@ -1329,6 +1341,34 @@ public static class EstimateCommand
             basis = basis + " " + fits;
         }
 
+        // THE COMPANION SOLVE A RUN MAKES TO PUT THE MESH IN ITS INTERVAL: every solved
+        // element again at twice the cell size, and the nominal ion flown once through it.
+        // Billed under the same conditions the run tests before it solves anything, at the
+        // same rates as the declared solves, from the companion's own node counts - which
+        // the grid's rounding makes a quarter in a plane and an eighth in a volume, less a
+        // little, since a grid keeps one node more than half on each axis.
+        var companionSeconds = 0.0;
+
+        if (MeshUncertainty.Attempted(model))
+        {
+            foreach (var (_, isVolume, companionNodes) in MeshUncertainty.CompanionNodes(model))
+            {
+                companionSeconds += (isVolume ? volumeRate.Item1 : planeRate.Item1) * companionNodes / 1e6;
+            }
+
+            var companionSolves = companionSeconds;
+
+            companionSeconds += trajectory.Seconds;
+            seconds += companionSeconds;
+
+            basis = basis + string.Create(
+                Inv,
+                $" A run also solves every meshed element again at {MeshUncertainty.CellRatio:G2}x the "
+                + $"cell size ({companionSolves:G3} s) and flies the nominal ion through that once, to "
+                + $"estimate the mesh's share of the flight time's interval; a study's figures of "
+                + $"merit do not.");
+        }
+
         var selfFieldSeconds = 0.0;
 
         if (model.ModelsSpaceCharge)
@@ -1354,6 +1394,7 @@ public static class EstimateCommand
             Basis = basis,
             TrajectorySeconds = trajectory.Seconds,
             SelfFieldSeconds = selfFieldSeconds,
+            MeshCompanionSeconds = companionSeconds,
             TrajectoryMeasured = trajectory.Measured,
             PilotSpread = Math.Max(planeRate.Item3, volumeRate.Item3),
             CycleAveraged = cycleAveraged,
@@ -1756,11 +1797,17 @@ public static class EstimateCommand
         // and its flights. It was billed the whole run's density stepping on top.
         var solves = model.Elements.Sum(element => element.Seconds);
 
+        // What one run of the model costs WITHOUT the companion solve it makes for the mesh's
+        // share of its interval: an evaluation is a figure of merit through the declared
+        // mesh, and multiplying the companion by the evaluation count would bill solves no
+        // study makes.
+        var runSeconds = model.Seconds - model.MeshCompanionSeconds;
+
         var perEvaluation = sequencedFlights && !runsTheSequence
             ? compile + solves + (packet ? flight + model.SelfFieldSeconds : billed * flight)
             : sequencedFlights || !wholeRun
-            ? compile + model.Seconds - (flown * model.TrajectorySeconds) + (billed * flight)
-            : compile + model.Seconds;
+            ? compile + runSeconds - (flown * model.TrajectorySeconds) + (billed * flight)
+            : compile + runSeconds;
 
         var seconds = evaluations * perEvaluation;
 

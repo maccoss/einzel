@@ -3632,6 +3632,21 @@ public static class Program
             Console.Out.WriteLine(
                 $"              {flight.Evidence.Kind} in {flight.Evidence.Measure}, {convergence}");
 
+            // Which of the two error sources the interval is made of. It carried the
+            // integrator's alone and read as both; on a solved model the mesh is usually
+            // the larger by orders of magnitude, so the split is printed rather than left
+            // for a reader to infer from the width.
+            if (flight.Evidence is { MeshResidual: { } meshResidual, Residual: { } integratorResidual })
+            {
+                var scale = Einzel.Core.Units.UnitRegistry.Resolve(flight.Unit).SiFactor;
+
+                Console.Out.WriteLine(string.Create(
+                    invariant,
+                    $"              interval = integrator {integratorResidual / scale:G3} + mesh "
+                    + $"{meshResidual / scale:G3} {flight.Unit}; the {flight.Evidence.Dominant} dominates"));
+                Console.Out.WriteLine($"              mesh: {flight.Evidence.MeshMeasure}");
+            }
+
             // Said in words rather than printed as NaN. There are two ways to have no
             // energy invariant to measure - a driven field does work deliberately, and an
             // ion launched at rest at zero potential has no scale to be relative to - and

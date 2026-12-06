@@ -628,6 +628,50 @@ Output is converted into the figure's own unit before it leaves - a nominal of
 1.018e-5 printed beside the label "µs" is a bare number wearing a unit, which is
 the thing GRD-1 exists to prevent rather than a formatting nicety.
 
+### What the interval on a flight time is made of
+
+Two error sources, printed separately. The **integrator**: the flight is repeated at three
+tolerances through one field, and the residual between the two finest is its share. The
+**mesh**: where any field element is solved, the model is solved again at twice the cell
+size, the same ion is flown through it at the finest tolerance, and how far the flight
+time moved is the mesh's share. The half-width is their sum - both are deterministic
+distances from a limit, and nothing says they point opposite ways.
+
+```
+flight time   8.394351 +/- 3.02E-05 us
+              convergence in integrator tolerance, observed order 0.897 of 1
+              interval = integrator 1.49E-08 + mesh 3.02E-05 us; the mesh dominates
+              mesh: a two-level estimate, the same ion through a solve at twice the cell size - not a bound
+```
+
+In `--json` the evidence carries `residual` (the integrator's, in SI), `meshResidual`,
+`dominant`, and `meshMeasure`, which says in words that the mesh's share is a two-level
+estimate and not a bound. An interval that carries a mesh estimate is quoted at a
+confidence level of 0.68, the level this surface uses for a standard error, where the
+integrator's interval alone is quoted at 1: an estimate of an error's size is a standard
+uncertainty, not a bound. That level is a convention, not a measured coverage. **The interval used to be the integrator's share alone**, which on the einzel
+lens was +/- 1.5e-8 us beside a flight time that doubling the mesh moves by up to
+1.07e-3 us.
+
+**The mesh's share is an estimate, not a bound.** At a nominal second order the two-level
+difference is three times the Richardson estimate of the declared mesh's error - Roache's
+grid convergence index for two grids - but a lens's refinement ladder is not monotone,
+because where a mesh sits against the geometry matters as much as its size. Measured
+against the next real refinement: on the shipped lens it covers the movement at 12 and 24
+cells per bore radius and is 1.7 times short at 48; on the tutorial's focus model at 600 V
+it covers at 24, is 4 percent short at 48 and ten times short at 12. It also overstates
+where the coarser level stops resolving something the declared one resolves: 0.035 us on
+the parallel-plate volume example, whose true error against its closed form is 6.9e-7 us.
+
+Where the difference would not measure the mesh the run carries `mesh.not-in-interval`
+instead, non-suppressible, naming the cell size: a flight in gas, a flight that did not
+reach the detector on either mesh, an axis that cannot coarsen. `einzel preview` skips the
+second solve and always carries it. An analytic model has no mesh and is unchanged to the
+bit. **Only the single-ion flight time carries the mesh.** The cloud's figures below it
+fly the declared mesh alone and carry `mesh.not-in-interval` to say their intervals leave
+it out. Every figure of merit in a study or `einzel test`, and a sequenced or diffusive
+run, still flies one mesh and says nothing about it.
+
 ### What a cloud adds to a run
 
 A model that declares a source cloud gets the statistical half of a result
@@ -1538,6 +1582,19 @@ measured.
 
 Measured end to end on a volume model: **6.25 s estimated against 7.06 s actual**, where
 the same model estimated 1.81 s before.
+
+### A run's second solve is billed, and a study's is not
+
+`einzel run` on a model with a solved field solves every meshed element a second time at
+twice the cell size and flies the nominal ion through it once, to put the mesh into the
+flight time's interval (see "What the interval on a flight time is made of"). The estimate
+bills that under the same conditions the run tests before solving anything - a trajectory
+run in vacuum, not sequenced, every axis able to coarsen - at the declared solve's rate and
+the companion's own node count: a quarter of the nodes in a plane and an eighth in a
+volume, less a little, since a grid keeps one node more than half on each axis. It is
+reported as `meshCompanionSeconds` and named in the basis line. A study's figures of merit
+fly the declared mesh alone, so a study's estimate subtracts it rather than multiplying it
+by the evaluation count.
 
 ### The mesh you get is not the mesh you asked for
 
