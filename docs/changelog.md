@@ -4943,3 +4943,47 @@ Two findings from Stage 1 that bear on the spec:
   flight stepped across them. `PotentialBefore` has a default (the potential at the instant), since
   only a region's fringe reads it. Rectangular drives' edges as switches are left for their own
   change, in SPEC.md's list: they move every digital-drive result.
+
+- **A face on a plane of mesh nodes is one mesh, not one of two by the last bit - and what a
+  tolerance cannot fix is now said.** GitHub issue 59 counted it: 16 of 44 shipped solved
+  elements have a free conductor face on an interior node plane, and on an einzel lens with a
+  SIMION reference the two outcomes moved the focal length 0.04 to 0.18 percent. Two
+  comparisons decided it independently - the raster's `Ceiling` of a quotient and the entry
+  test's exact slab comparison on an arm's constant coordinate - and they could disagree. Both
+  now take one slack, a billionth of a cell (`GeometryBuilder.FaceSlack`), in every primitive
+  with a planar face, 2-D and 3-D; the raster's node range is settled by the same comparison
+  on the same node coordinates the entry test sees, the quotient only proposing it.
+
+  **Which side, by measurement, not by taste.** A 100 V plate's node beside its corner reads
+  89.1522 / 89.1425 / 89.1415 V with the face 1e-2 / 1e-3 / 1e-4 cells inside the row and
+  89.1414 on it; 78.4745 V at 1e-6, 1e-4 and 1e-3 cells outside; 86.3 V on a mesh sixteen
+  times finer. The on-row mesh is the continuous extension of the conductor's side, which is
+  also the nearer to the fine answer (2.8 V against 7.9). **The other side is a step, and no
+  tolerance removes it**: with the row a hair outside, the arm from beyond the corner crosses
+  no metal and the mesh sees the corner up to a cell out - the ordinary error of a corner
+  between grid lines, which axis-aligned cut links cannot see. Within the cut links'
+  thousandth-of-a-cell floor that side is indistinguishable from the row in the document and
+  a step away in the field, so it now carries `mesh.face-beside-node-plane` (qualified, not
+  suppressible); `tims-front-end` and `tims-tandem` carry it as shipped. The Paul trap bore
+  test that was written to fail on this day now asserts both halves: on the row the limit from
+  the metal (3.81e-6 V for a millionth of bore against 3.82e-6 from the slope), a millionth
+  wider 0.2154 V away and warned of.
+
+  **The slack reached further than the issue.** It settles the two-conductor and
+  grounded-face coins too: a node on a face two conductors share now goes to the one declared
+  last whichever way the face rounds, an arm in its plane to the one declared first, and a
+  node on a grounded face to the conductor. Four `SharedFaceNodeTests` and four
+  `GroundedFaceNodeTests` asserted the coin and were rewritten to assert the rule and the step
+  a millionth of a cell away; `mesh.node-on-shared-face` now says "a rule rather than the
+  geometry" where it said "a coin toss". **The first version of this change left those eight
+  failing** - the survey and the new tests were green and nobody had run the class next door.
+
+  **What moved.** Ten masks changed and every other shipped element's mask is bit-identical,
+  asserted for all of them. `rectilinear-trap-extraction`: 1020 to 1017 of 2000 ions arrive
+  (measured on both builds), the mesh mirror-symmetric again. `pnnl-ion-funnel` at 15 Vpp:
+  0.58275 to 0.58312, and its published threshold curve re-measured at all five amplitudes is
+  unchanged to every printed digit (0.165 / 0.583 / 0.911 / 0.973 / 0.990). `astral-3d`: 1.7e-8 in flight
+  time. `paul-trap` and the linear ion traps: nothing reported moved. The corpus gate passes.
+  Mutation-checked three ways: the slack set to zero fails 16 of 47 tests in the four classes,
+  the rectangle's slab comparison alone made exact fails 3, the raster's node range alone
+  taken from the quotient fails 5.

@@ -70,6 +70,29 @@ public static class GeometryBuilder
     public static DirichletMask BuildMask(
         CompiledSolvedField solve, Grid2D grid, Func<CompiledElectrode, double>? potentialOf = null)
     {
+        ArgumentNullException.ThrowIfNull(grid);
+
+        return BuildMask(solve, grid, potentialOf, FaceSlack(grid));
+    }
+
+    /// <summary>Rasterises the declared electrodes onto a mask, with a stated face slack.</summary>
+    /// <param name="solve">The declared geometry.</param>
+    /// <param name="grid">The grid to rasterise onto.</param>
+    /// <param name="potentialOf">Optional override of each electrode's potential.</param>
+    /// <param name="slack">
+    /// How near a face a node or a parallel arm counts as on it, in metres. Zero is the
+    /// exact comparison every mask was built with before <see cref="FaceSlack"/>.
+    /// </param>
+    /// <returns>The mask.</returns>
+    /// <remarks>
+    /// The reference (CMP-1), reachable so that the slack can be checked against it: a
+    /// geometry with no face on a line of nodes must give the same mask at zero slack and at
+    /// the slack a solve uses, bit for bit, and one with such a face must differ only by the
+    /// rounding the slack exists to remove.
+    /// </remarks>
+    internal static DirichletMask BuildMask(
+        CompiledSolvedField solve, Grid2D grid, Func<CompiledElectrode, double>? potentialOf, double slack)
+    {
         ArgumentNullException.ThrowIfNull(solve);
         ArgumentNullException.ThrowIfNull(grid);
 
@@ -91,7 +114,7 @@ public static class GeometryBuilder
             switch (electrode.Shape)
             {
                 case ElectrodeShape.Rectangle:
-                    RasteriseRectangle(mask, grid, electrode, potential);
+                    RasteriseRectangle(mask, grid, electrode, potential, slack);
                     break;
 
                 case ElectrodeShape.Disc:
@@ -99,7 +122,7 @@ public static class GeometryBuilder
                     break;
 
                 case ElectrodeShape.Polygon:
-                    RasterisePolygon(mask, grid, electrode, potential);
+                    RasterisePolygon(mask, grid, electrode, potential, slack);
                     break;
 
                 case ElectrodeShape.EdgeProfile:
@@ -113,10 +136,62 @@ public static class GeometryBuilder
         }
 
         PinDirichletEdges(mask, grid);
-        AddCuts(solve, grid, mask, potentialOf);
+        AddCuts(solve, grid, mask, potentialOf, slack);
 
         return mask;
     }
+
+    /// <summary>
+    /// How near a face a node, or a stencil arm lying parallel to it, must be to count as on
+    /// it, in metres: <see cref="SharedFaceNodes.ToleranceFraction"/> of the grid's finest
+    /// spacing.
+    /// </summary>
+    /// <param name="grid">The grid a mask is being built on.</param>
+    /// <returns>The slack handed to every containment and entry test of that mask.</returns>
+    /// <remarks>
+    /// <para>
+    /// <b>One number for the raster and the cut links, so the two cannot disagree about a
+    /// face on a line of nodes.</b> Whether a node is in a conductor and whether an arm
+    /// running along the conductor's face meets it are both comparisons of a face's
+    /// coordinate with a node's. Exact, each is decided by the last bit of an expression
+    /// against <c>origin + index * spacing</c>, and the two can land on opposite sides: a row
+    /// of nodes left free a rounding outside the face whose arms are nonetheless cut at the
+    /// side face, or a row fixed whose arms run past the corner to a node a cell beyond it.
+    /// Within the slack a node is on the face and an arm along it is in it, both ways round.
+    /// </para>
+    /// <para>
+    /// <b>Which of the two sides is taken is not arbitrary.</b> A face on a row of nodes is
+    /// the limit of two families of meshes. With the conductor containing the row, the arms
+    /// in the row end at the conductor's corner, where it is. With the row a hair outside,
+    /// its nodes under the face sit at the conductor's potential all the same - a cut arm of
+    /// the minimum length holds them there - but the arm from the last node beyond the corner
+    /// runs a whole cell to reach one of them, so the mesh sees the corner up to a cell
+    /// further out than it is. Measured against a mesh sixteen times finer on a plate in a
+    /// grounded box, the first is 2.8 V of 100 from the fine answer at the node beside the
+    /// corner and the second 7.9 V. The slack takes the first.
+    /// </para>
+    /// <para>
+    /// <b>It removes the rounding, not the step.</b> Those two families differ by a
+    /// first-order amount at any offset the slack does not cover, so the solved field still
+    /// steps as a face clears a row of nodes by more than this. See <c>docs/numerics.md</c>,
+    /// "A face on a node plane".
+    /// </para>
+    /// </remarks>
+    internal static double FaceSlack(Grid2D grid) => SharedFaceNodes.ToleranceFraction * grid.MinimumSpacing;
+
+    /// <summary>Every warning one solve's mesh earns, asked of a finest-level mask.</summary>
+    /// <param name="solve">The declared geometry.</param>
+    /// <param name="grid">The finest grid.</param>
+    /// <param name="mask">Any finest-level mask of this geometry on this grid.</param>
+    /// <returns>The warnings to put on the solve's report.</returns>
+    /// <remarks>
+    /// One function for the three places a plane solve assembles its report, so a finding
+    /// added here cannot reach two of them and miss the third.
+    /// </remarks>
+    internal static IReadOnlyList<Core.Results.ValidityWarning> MeshWarnings(
+        CompiledSolvedField solve, Grid2D grid, DirichletMask mask) =>
+        FaceBesideNodePlane.Warnings(
+            NodesOnSharedFaces(solve, grid, mask), FaceBesideNodePlane.Find(solve, grid, mask));
 
     /// <summary>What each edge of a solve's mask is, the axis of an axisymmetric solve included.</summary>
     /// <remarks>
@@ -261,7 +336,11 @@ public static class GeometryBuilder
     /// </para>
     /// </remarks>
     private static void AddCuts(
-        CompiledSolvedField solve, Grid2D grid, DirichletMask mask, Func<CompiledElectrode, double>? potentialOf)
+        CompiledSolvedField solve,
+        Grid2D grid,
+        DirichletMask mask,
+        Func<CompiledElectrode, double>? potentialOf,
+        double slack)
     {
         var cuts = new CutLinks(grid);
 
@@ -274,10 +353,10 @@ public static class GeometryBuilder
                     continue;
                 }
 
-                CutTowards(solve, grid, cuts, potentialOf, i, j, 1, 0, StencilDirection.East);
-                CutTowards(solve, grid, cuts, potentialOf, i, j, -1, 0, StencilDirection.West);
-                CutTowards(solve, grid, cuts, potentialOf, i, j, 0, 1, StencilDirection.North);
-                CutTowards(solve, grid, cuts, potentialOf, i, j, 0, -1, StencilDirection.South);
+                CutTowards(solve, grid, cuts, potentialOf, slack, i, j, 1, 0, StencilDirection.East);
+                CutTowards(solve, grid, cuts, potentialOf, slack, i, j, -1, 0, StencilDirection.West);
+                CutTowards(solve, grid, cuts, potentialOf, slack, i, j, 0, 1, StencilDirection.North);
+                CutTowards(solve, grid, cuts, potentialOf, slack, i, j, 0, -1, StencilDirection.South);
             }
         }
 
@@ -289,6 +368,7 @@ public static class GeometryBuilder
         Grid2D grid,
         CutLinks cuts,
         Func<CompiledElectrode, double>? potentialOf,
+        double slack,
         int i,
         int j,
         int di,
@@ -320,7 +400,7 @@ public static class GeometryBuilder
         {
             var electrode = electrodes[at];
 
-            if (electrode.FirstEntry(fromX, fromY, toX, toY) is not { } entry || entry >= nearest)
+            if (electrode.FirstEntry(fromX, fromY, toX, toY, slack) is not { } entry || entry >= nearest)
             {
                 continue;
             }
@@ -740,17 +820,77 @@ public static class GeometryBuilder
         kind == BoundaryKind.Neumann ? EdgeCondition.Neumann : EdgeCondition.Dirichlet;
 
     private static void RasteriseRectangle(
-        DirichletMask mask, Grid2D grid, CompiledElectrode electrode, double potential)
+        DirichletMask mask, Grid2D grid, CompiledElectrode electrode, double potential, double slack)
     {
-        // Half-open in index space but inclusive in coordinate space: a node lying
-        // on the boundary of the rectangle belongs to it, so two abutting
-        // electrodes share their contact nodes rather than leaving a gap.
-        var i0 = (int)Math.Ceiling((electrode.MinX - grid.OriginX) / grid.SpacingX);
-        var i1 = (int)Math.Floor((electrode.MaxX - grid.OriginX) / grid.SpacingX);
-        var j0 = (int)Math.Ceiling((electrode.MinY - grid.OriginY) / grid.SpacingY);
-        var j1 = (int)Math.Floor((electrode.MaxY - grid.OriginY) / grid.SpacingY);
+        // Inclusive in coordinate space: a node lying on the boundary of the
+        // rectangle belongs to it, so two abutting electrodes share their contact
+        // nodes rather than leaving a gap. On the boundary to within the slack, so
+        // that a face a rounding short of a line of nodes holds it as one exactly on
+        // it does; see FaceSlack.
+        var (i0, i1) = NodesWithin(electrode.MinX, electrode.MaxX, slack, grid.OriginX, grid.SpacingX, grid.CountX);
+        var (j0, j1) = NodesWithin(electrode.MinY, electrode.MaxY, slack, grid.OriginY, grid.SpacingY, grid.CountY);
 
         mask.FixRectangle(i0, j0, i1, j1, potential);
+    }
+
+    /// <summary>
+    /// The nodes along one axis whose coordinate lies within an interval widened by a slack,
+    /// as an inclusive index range (empty when the low end is above the high one).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Decided by the comparison the entry test makes, on the coordinate the entry test
+    /// is handed.</b> A quotient rounded up or down says which node a face is next to, and
+    /// near enough to a node it says so by its own rounding - which need not be the rounding
+    /// of <c>origin + index * spacing</c> against the face, the comparison
+    /// <see cref="CompiledElectrode.FirstEntry(double, double, double, double, double)"/>
+    /// makes for an arm along that line of nodes. So the quotient only proposes the range,
+    /// and each end is then moved until the node coordinates themselves say it is right: a
+    /// line of nodes is in the rectangle exactly when an arm along it is in the rectangle's
+    /// face, with no rounding between the two.
+    /// </para>
+    /// <para>
+    /// With no slack the quotient is taken as it comes, which is how every mask was
+    /// rasterized before the slack: the reference has to be the thing it is a reference for.
+    /// </para>
+    /// </remarks>
+    private static (int Low, int High) NodesWithin(
+        double minimum, double maximum, double slack, double origin, double spacing, int count)
+    {
+        if (slack <= 0.0)
+        {
+            return ((int)Math.Ceiling((minimum - origin) / spacing), (int)Math.Floor((maximum - origin) / spacing));
+        }
+
+        var lower = minimum - slack;
+        var upper = maximum + slack;
+
+        // Clamped in floating point before the cast, a node past each end of the grid, so a
+        // rectangle far outside the domain cannot overflow an int on its way to being clipped.
+        var low = (int)Math.Clamp(Math.Ceiling((lower - origin) / spacing), -1.0, count);
+        var high = (int)Math.Clamp(Math.Floor((upper - origin) / spacing), -1.0, count);
+
+        while (low > 0 && origin + ((low - 1) * spacing) >= lower)
+        {
+            low--;
+        }
+
+        while (low < count && origin + (low * spacing) < lower)
+        {
+            low++;
+        }
+
+        while (high < count - 1 && origin + ((high + 1) * spacing) <= upper)
+        {
+            high++;
+        }
+
+        while (high >= 0 && origin + (high * spacing) > upper)
+        {
+            high--;
+        }
+
+        return (low, high);
     }
 
     private static void RasteriseDisc(
@@ -788,7 +928,7 @@ public static class GeometryBuilder
     /// agree about where the surface is.
     /// </summary>
     private static void RasterisePolygon(
-        DirichletMask mask, Grid2D grid, CompiledElectrode electrode, double potential)
+        DirichletMask mask, Grid2D grid, CompiledElectrode electrode, double potential, double slack)
     {
         var i0 = Math.Max(0, (int)Math.Floor((electrode.MinX - grid.OriginX) / grid.SpacingX));
         var i1 = Math.Min(grid.CountX - 1, (int)Math.Ceiling((electrode.MaxX - grid.OriginX) / grid.SpacingX));
@@ -801,7 +941,7 @@ public static class GeometryBuilder
 
             for (var i = i0; i <= i1; i++)
             {
-                if (electrode.Contains(grid.X(i), y))
+                if (electrode.Contains(grid.X(i), y, slack))
                 {
                     mask.Fix(i, j, potential);
                 }
@@ -972,7 +1112,7 @@ public static class GeometryBuilder
             maximumCycles: 400,
             coarsen: coarse => BuildMask(solve, coarse, potentialOf));
 
-        var warnings = askMesh ? SharedFaceNodes.Warnings(NodesOnSharedFaces(solve, grid, mask)) : null;
+        var warnings = askMesh ? MeshWarnings(solve, grid, mask) : null;
 
         return (potential, report, mask.FixedCount, mask.Cuts?.CutCount ?? 0, warnings);
     }
@@ -1103,7 +1243,7 @@ public static class GeometryBuilder
         var (potential, report) = PoissonSolver2D.Solve(
             mask, solve.Tolerance, maximumCycles: 400, coarsen: coarse => BuildMask(solve, coarse));
 
-        report = report with { Warnings = SharedFaceNodes.Warnings(NodesOnSharedFaces(solve, grid, mask)) };
+        report = report with { Warnings = MeshWarnings(solve, grid, mask) };
 
         var solved = new SolvedField2D(
             potential,
@@ -1232,7 +1372,7 @@ public static class GeometryBuilder
         // node by node, as it always was.
         worst = worst with
         {
-            Warnings = meshWarnings ?? SharedFaceNodes.Warnings(NodesOnSharedFaces(solve, grid)),
+            Warnings = meshWarnings ?? MeshWarnings(solve, grid, BuildMask(solve, grid)),
         };
 
         // There is always a channel: a geometry with nothing on any electrode is given one of
@@ -1415,7 +1555,7 @@ public static class GeometryBuilder
 
     /// <summary>What an electrode holds in a mask built with <paramref name="potentialOf"/>.</summary>
     /// <remarks>
-    /// The one definition <see cref="BuildMask"/> rasterizes with and
+    /// The one definition <see cref="BuildMask(CompiledSolvedField, Grid2D, Func{CompiledElectrode, double}?)"/> rasterizes with and
     /// <see cref="ChannelSolve.Holding"/> reports, so the two cannot disagree. With no
     /// override an edge profile is applied as written, a scale of one on the profile that
     /// holds its volts; with one, the override is that scale.

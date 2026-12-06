@@ -271,7 +271,9 @@ public sealed class PaulTrapEndcapHoleStudy(ITestOutputHelper output)
 
     /// <summary>
     /// The hole the measurements use has its bore face clear of the mesh's node rows at both
-    /// meshes; a hole whose face lies on a row sits on a step in the field, and nothing warns.
+    /// meshes; a hole whose face lies on a row is solved as the limit from the metal's side of
+    /// the row whichever way its arithmetic rounds, and one a hair clear of the row on the
+    /// open side is across a step, which the engine now says.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -283,18 +285,21 @@ public sealed class PaulTrapEndcapHoleStudy(ITestOutputHelper output)
     /// axial potential by the slope times the change.
     /// </para>
     /// <para>
-    /// <b>A hole whose face is on a row is the open single-conductor coincidence</b>
-    /// (<c>docs/numerics.md</c>, SPEC.md "What to do next" item 11), and the second half
-    /// measures it rather than claiming it away: as a declared hole crosses 0.5 mm, exactly
-    /// four spacings, the axial potential at 0.8 z0 steps by 0.215 V of 400 V on the ring, for
-    /// a change of a nanometre - what 12 micrometres of bore is worth just above the row. On
-    /// the row it holds the value from below. No warning is raised: <c>mesh.node-on-shared-face</c>
-    /// is about two conductors, or one and the grounded boundary. Asserted so that the day the
-    /// engine closes that gap this fails and the template's advice is revisited.
+    /// <b>A hole whose face is on a row was the open single-conductor coincidence</b>
+    /// (<c>docs/numerics.md</c>, "A face on a plane of nodes"). Two halves, and this test used
+    /// to assert only that both were unfixed. <b>The rounding is gone</b>: a 0.5 mm hole,
+    /// exactly four spacings, is one mesh for any bore within a rounding of the row, and its
+    /// field is the continuous extension of the fields with the row inside the endcap - a
+    /// bore a millionth narrower moves the axial potential by the slope times that and no
+    /// more. <b>The step is not gone</b>, and cannot be by a tolerance: a bore a millionth
+    /// wider leaves the row in the open, the arms along it cross no metal, and the axial
+    /// potential at 0.8 z0 moves 0.215 V of the ring's 400. That side now carries
+    /// <c>mesh.face-beside-node-plane</c>. Asserted both ways, so that a change which removes
+    /// the step revisits the warning and one which loses the warning is seen.
     /// </para>
     /// </remarks>
     [Fact]
-    public void ABoreFaceOnANodeRowIsAStepNothingWarnsOf()
+    public void ABoreFaceOnANodeRowIsTheLimitFromTheMetalAndTheStepBesideItIsWarnedOf()
     {
         foreach (var cells in new[] { 20.0, 40.0 })
         {
@@ -324,34 +329,64 @@ public sealed class PaulTrapEndcapHoleStudy(ITestOutputHelper output)
         var endcapRadius = Compile(Trap()).Parameters["endcapOuterRadius"].SiValue;
         var solid = Probe(0.0);
 
-        double Step(double fraction, string label)
+        Assert.DoesNotContain(FaceBesideNodePlane.Code, solid.Warnings, StringComparison.Ordinal);
+
+        // The measured hole: continuous both ways, and no warning the solid trap does not carry.
         {
-            var below = Probe(fraction * (1.0 - 1e-6));
-            var above = Probe(fraction * (1.0 + 1e-6));
-            var slope = Math.Abs(Probe(fraction * (1.0 + 1e-3)).Potential - above.Potential) / (1e-3 * fraction);
-            var expected = slope * 2e-6 * fraction;
-            var step = Math.Abs(above.Potential - below.Potential);
+            var below = Probe(HoleFraction * (1.0 - 1e-6));
+            var above = Probe(HoleFraction * (1.0 + 1e-6));
+            var slope = Math.Abs(Probe(HoleFraction * (1.0 + 1e-3)).Potential - above.Potential) / 1e-3;
+            var moved = Math.Abs(above.Potential - below.Potential);
 
             output.WriteLine(string.Create(
                 CultureInfo.InvariantCulture,
-                $"{label}: axial potential at 0.8 z0 {below.Potential:R} / {above.Potential:R} V across 2e-6 of the hole: "
-                + $"moved {step:E3} V, the slope accounts for {expected:E3} V; warnings [{above.Warnings}]"));
+                $"0.595 mm hole, off the rows: moved {moved:E3} V across 2e-6 of the hole, the slope accounts for {slope * 2e-6:E3} V"));
 
-            // No warning the solid trap does not carry, either side.
+            Assert.InRange(moved / (slope * 2e-6), 0.5, 2.0);
             Assert.Equal(solid.Warnings, below.Warnings);
             Assert.Equal(solid.Warnings, above.Warnings);
-
-            return step / expected;
         }
 
-        // The measured hole: continuous. Measured 1.0000 of what the slope accounts for.
-        Assert.InRange(Step(HoleFraction, "0.595 mm hole, off the rows"), 0.5, 2.0);
+        // A hole of exactly four spacings.
+        var onRow = 0.5e-3 / endcapRadius;
+        var on = Probe(onRow);
 
-        // A hole of exactly four spacings: a step five orders past the slope (measured 0.215 V
-        // against 1.8e-5 V).
+        // Within a rounding of the row, either way, it is the same field and says nothing new.
+        foreach (var rounding in new[] { -1e-13, 1e-13 })
+        {
+            var near = Probe(onRow * (1.0 + rounding));
+
+            Assert.Equal(on.Potential, near.Potential, 8);
+            Assert.Equal(solid.Warnings, near.Warnings);
+        }
+
+        Assert.Equal(solid.Warnings, on.Warnings);
+
+        // From the metal's side - a narrower bore, the row inside the endcap - it is the limit:
+        // a millionth of the hole moves it by what the slope on that side accounts for.
+        var narrower = Probe(onRow * (1.0 - 1e-6));
+        var narrowerStill = Probe(onRow * (1.0 - 1e-3));
+        var slopeInside = Math.Abs(narrowerStill.Potential - narrower.Potential) / (1e-3 - 1e-6);
+        var movedInside = Math.Abs(on.Potential - narrower.Potential);
+
+        // From the open side the step is still there, and is announced.
+        var wider = Probe(onRow * (1.0 + 1e-6));
+        var step = Math.Abs(wider.Potential - on.Potential);
+
+        output.WriteLine(string.Create(
+            CultureInfo.InvariantCulture,
+            $"0.5 mm hole, on a row: {on.Potential:R} V; a millionth narrower {narrower.Potential:R} V "
+            + $"(moved {movedInside:E3} V, the slope accounts for {slopeInside * 1e-6:E3} V); "
+            + $"a millionth wider {wider.Potential:R} V (moved {step:E3} V); warnings there [{wider.Warnings}]"));
+
+        Assert.True(slopeInside > 0.0);
+        Assert.InRange(movedInside, 0.0, 2.0 * slopeInside * 1e-6);
+        Assert.Equal(solid.Warnings, narrower.Warnings);
+
         Assert.True(
-            Step(0.5e-3 / endcapRadius, "0.5 mm hole, on a row") > 1000.0,
-            "a bore face crossing a node row no longer steps the field: revisit the template's advice");
+            step > 1000.0 * slopeInside * 1e-6,
+            "a bore face leaving a node row on its open side no longer steps the field: revisit mesh.face-beside-node-plane");
+        Assert.Contains(FaceBesideNodePlane.Code, wider.Warnings, StringComparison.Ordinal);
     }
 
     /// <summary>The on-axis multipole weights, from a polynomial fit to the axial potential.</summary>
@@ -606,8 +641,8 @@ public sealed class PaulTrapEndcapHoleStudy(ITestOutputHelper output)
             // No warning a hole or its stop adds. The ideal template already carries one - the
             // ring's outer face lying in the grounded domain edge, recorded and harmless in
             // docs/numerics.md - and its node count moves only with the domain's length, which
-            // the stretch changes; a bore adds nothing (not even one whose face is on a node row,
-            // which is the gap ABoreFaceOnANodeRowIsAStepNothingWarnsOf measures), and neither do
+            // the stretch changes; a bore adds nothing (one whose face is a hair clear of a node row
+            // adds mesh.face-beside-node-plane, which is not a shared-face warning), and neither do
             // a grounded stop flush with the grounded edge and one outside the mesh.
             Assert.Contains("'ring' meets the grounded top edge", At("ideal", cells).SharedFaceWarnings, StringComparison.Ordinal);
             Assert.Equal(At("ideal", cells).SharedFaceWarnings, At("both holes", cells).SharedFaceWarnings);

@@ -379,6 +379,20 @@ public sealed record CompiledElectrode3D
     /// <returns><see langword="true"/> when inside or on the surface.</returns>
     public bool Contains(double x, double y, double z) => SignedDistance(x, y, z) <= 0.0;
 
+    /// <summary>
+    /// Whether a point lies within this electrode's conductor, or within
+    /// <paramref name="slack"/> of its surface.
+    /// </summary>
+    /// <param name="x">x, in metres.</param>
+    /// <param name="y">y, in metres.</param>
+    /// <param name="z">z, in metres.</param>
+    /// <param name="slack">
+    /// How far outside the surface still counts as on it, in metres. What a mesh passes so
+    /// that a node a rounding off a face is the same node as one exactly on it.
+    /// </param>
+    /// <returns><see langword="true"/> when inside, on the surface, or that near it.</returns>
+    public bool Contains(double x, double y, double z, double slack) => SignedDistance(x, y, z) <= slack;
+
     /// <summary>The axis-aligned box that contains this box, tilted or not.</summary>
     /// <remarks>
     /// <b>The one query a rotation really changes.</b> Signed distance and first entry both
@@ -537,7 +551,35 @@ public sealed record CompiledElectrode3D
     /// bisection can only find a crossing it already knows is bracketed.
     /// </remarks>
     public double? FirstEntry(
-        double fromX, double fromY, double fromZ, double toX, double toY, double toZ)
+        double fromX, double fromY, double fromZ, double toX, double toY, double toZ) =>
+        FirstEntry(fromX, fromY, fromZ, toX, toY, toZ, 0.0);
+
+    /// <summary>
+    /// Where a segment first enters this electrode's conductor, counting a segment that runs
+    /// within <paramref name="slack"/> of a face as running in it.
+    /// </summary>
+    /// <param name="fromX">Segment start x, in metres.</param>
+    /// <param name="fromY">Segment start y, in metres.</param>
+    /// <param name="fromZ">Segment start z, in metres.</param>
+    /// <param name="toX">Segment end x, in metres.</param>
+    /// <param name="toY">Segment end y, in metres.</param>
+    /// <param name="toZ">Segment end z, in metres.</param>
+    /// <param name="slack">
+    /// How far off a face a segment parallel to it may lie and still be met by the conductor,
+    /// in metres. Zero is the exact test.
+    /// </param>
+    /// <returns>The fraction at which the conductor is first met, or null when missed.</returns>
+    /// <remarks>
+    /// The volume half of <see cref="CompiledElectrode.FirstEntry(double, double, double, double, double)"/>,
+    /// for the same reason: a stencil arm lying in the plane of a face - a box's face, a
+    /// cylinder's or a prism's cap, a prism's side, a revolved outline's flat face or end cap
+    /// - is in the conductor's surface or beside it by a comparison of two coordinates, which
+    /// exact arithmetic decides on the last bit. The slack widens those comparisons and
+    /// nothing else, so a geometry with no face that near a segment is answered to the bit as
+    /// the exact test answers it.
+    /// </remarks>
+    public double? FirstEntry(
+        double fromX, double fromY, double fromZ, double toX, double toY, double toZ, double slack)
     {
         double low;
         double high;
@@ -553,9 +595,9 @@ public sealed record CompiledElectrode3D
                 var (fromLocalX, fromLocalY, fromLocalZ) = ToLocal(fromX, fromY, fromZ);
                 var (toLocalX, toLocalY, toLocalZ) = ToLocal(toX, toY, toZ);
 
-                if (!Slab(fromLocalX, toLocalX, MinX, MaxX, out var xLow, out var xHigh)
-                    || !Slab(fromLocalY, toLocalY, MinY, MaxY, out var yLow, out var yHigh)
-                    || !Slab(fromLocalZ, toLocalZ, MinZ, MaxZ, out var zLow, out var zHigh))
+                if (!Slab(fromLocalX, toLocalX, MinX, MaxX, slack, out var xLow, out var xHigh)
+                    || !Slab(fromLocalY, toLocalY, MinY, MaxY, slack, out var yLow, out var yHigh)
+                    || !Slab(fromLocalZ, toLocalZ, MinZ, MaxZ, slack, out var zLow, out var zHigh))
                 {
                     return null;
                 }
@@ -571,7 +613,7 @@ public sealed record CompiledElectrode3D
                     fromX - CentreX, toX - fromX,
                     fromY - CentreY, toY - fromY,
                     fromZ - CentreZ, toZ - fromZ,
-                    Radius, out low, out high))
+                    Radius, 0.0, out low, out high))
                 {
                     return null;
                 }
@@ -580,10 +622,10 @@ public sealed record CompiledElectrode3D
             }
 
             case Electrode3DShape.Prism:
-                return PrismEntry(fromX, fromY, fromZ, toX, toY, toZ);
+                return PrismEntry(fromX, fromY, fromZ, toX, toY, toZ, slack);
 
             case Electrode3DShape.Revolve:
-                return RevolveEntry(fromX, fromY, fromZ, toX, toY, toZ);
+                return RevolveEntry(fromX, fromY, fromZ, toX, toY, toZ, slack);
 
             case Electrode3DShape.Cylinder:
             {
@@ -594,12 +636,12 @@ public sealed record CompiledElectrode3D
                     fromA - CentreOf(0), toA - fromA,
                     fromB - CentreOf(1), toB - fromB,
                     0.0, 0.0,
-                    Radius, out var radialLow, out var radialHigh))
+                    Radius, slack, out var radialLow, out var radialHigh))
                 {
                     return null;
                 }
 
-                if (!Slab(fromAlong, toAlong, Lower, Upper, out var axialLow, out var axialHigh))
+                if (!Slab(fromAlong, toAlong, Lower, Upper, slack, out var axialLow, out var axialHigh))
                 {
                     return null;
                 }
@@ -622,18 +664,20 @@ public sealed record CompiledElectrode3D
     }
 
     /// <summary>The segment parameters over which one coordinate lies within a slab.</summary>
-    private static bool Slab(double from, double to, double lower, double upper, out double low, out double high)
+    private static bool Slab(
+        double from, double to, double lower, double upper, double slack, out double low, out double high)
     {
         var delta = to - from;
 
         if (delta == 0.0)
         {
             // Parallel to the slab: either wholly inside it for the whole segment
-            // or wholly outside for all of it.
+            // or wholly outside for all of it - and within the slack of one of its
+            // faces counts as in that face. See FirstEntry.
             low = 0.0;
             high = 1.0;
 
-            return from >= lower && from <= upper;
+            return from >= lower - slack && from <= upper + slack;
         }
 
         var a = (lower - from) / delta;
@@ -648,7 +692,7 @@ public sealed record CompiledElectrode3D
     /// <summary>The segment parameters over which a point lies within a radius.</summary>
     private static bool Quadratic(
         double px, double dx, double py, double dy, double pz, double dz,
-        double radius, out double low, out double high)
+        double radius, double slack, out double low, out double high)
     {
         low = 0.0;
         high = 0.0;
@@ -658,8 +702,9 @@ public sealed record CompiledElectrode3D
         if (a == 0.0)
         {
             // No motion in the plane the radius is measured in. Inside for the
-            // whole segment, or outside for all of it.
-            if ((px * px) + (py * py) + (pz * pz) <= radius * radius)
+            // whole segment, or outside for all of it - a segment along a cylinder's
+            // side, within the slack of it, counting as in it.
+            if ((px * px) + (py * py) + (pz * pz) <= (radius + slack) * (radius + slack))
             {
                 low = 0.0;
                 high = 1.0;
@@ -786,12 +831,12 @@ public sealed record CompiledElectrode3D
     /// axial slab is the entry.
     /// </remarks>
     private double? PrismEntry(
-        double fromX, double fromY, double fromZ, double toX, double toY, double toZ)
+        double fromX, double fromY, double fromZ, double toX, double toY, double toZ, double slack)
     {
         var (fromAlong, fromA, fromB) = Resolve(fromX, fromY, fromZ);
         var (toAlong, toA, toB) = Resolve(toX, toY, toZ);
 
-        if (!Slab(fromAlong, toAlong, Lower, Upper, out var axialLow, out var axialHigh))
+        if (!Slab(fromAlong, toAlong, Lower, Upper, slack, out var axialLow, out var axialHigh))
         {
             return null;
         }
@@ -802,14 +847,14 @@ public sealed record CompiledElectrode3D
         if (capacity <= CrossingsOnStack)
         {
             return PrismEntry(
-                stackalloc double[CrossingsOnStack], fromA, fromB, toA - fromA, toB - fromB, axialLow, axialHigh);
+                stackalloc double[CrossingsOnStack], fromA, fromB, toA - fromA, toB - fromB, axialLow, axialHigh, slack);
         }
 
         var borrowed = ArrayPool<double>.Shared.Rent(capacity);
 
         try
         {
-            return PrismEntry(borrowed, fromA, fromB, toA - fromA, toB - fromB, axialLow, axialHigh);
+            return PrismEntry(borrowed, fromA, fromB, toA - fromA, toB - fromB, axialLow, axialHigh, slack);
         }
         finally
         {
@@ -819,11 +864,20 @@ public sealed record CompiledElectrode3D
 
     /// <summary>The prism entry test over its outline, gathering crossings in the space given.</summary>
     private double? PrismEntry(
-        Span<double> crossings, double fromA, double fromB, double da, double db, double axialLow, double axialHigh)
+        Span<double> crossings,
+        double fromA,
+        double fromB,
+        double da,
+        double db,
+        double axialLow,
+        double axialHigh,
+        double slack)
     {
         var found = 0;
         crossings[found++] = 0.0;
         crossings[found++] = 1.0;
+
+        var length = slack > 0.0 ? Math.Sqrt((da * da) + (db * db)) : 0.0;
 
         var count = Vertices.Count;
         for (int i = 0, j = count - 1; i < count; j = i++)
@@ -842,7 +896,15 @@ public sealed record CompiledElectrode3D
             var qy = ay - fromB;
             var t = ((qx * ey) - (qy * ex)) / denominator;
             var u = ((qx * db) - (qy * da)) / denominator;
-            if (t > 0.0 && t < 1.0 && u >= 0.0 && u <= 1.0)
+
+            // The edge's own span, widened until the segment's line passes within the slack
+            // of the corner at that end: a segment in the plane of one side meets the next
+            // side at the corner the two share, where u is zero or one to a rounding. A
+            // crossing too many costs nothing, since each interval between crossings is
+            // decided at its midpoint.
+            var span = slack > 0.0 ? slack * length / Math.Abs(denominator) : 0.0;
+
+            if (t > 0.0 && t < 1.0 && u >= -span && u <= 1.0 + span)
             {
                 crossings[found++] = t;
             }
@@ -860,7 +922,9 @@ public sealed record CompiledElectrode3D
             }
 
             var middle = 0.5 * (start + end);
-            if (!PolygonContains(fromA + (da * middle), fromB + (db * middle)))
+            // On a side, within the slack, is in it: a segment lying in a side's plane has
+            // every midpoint on the outline, where the signed distance is zero to a rounding.
+            if (PolygonDistance(fromA + (da * middle), fromB + (db * middle)) > slack)
             {
                 continue;
             }
@@ -1016,21 +1080,21 @@ public sealed record CompiledElectrode3D
     /// </para>
     /// </remarks>
     private double? RevolveEntry(
-        double fromX, double fromY, double fromZ, double toX, double toY, double toZ)
+        double fromX, double fromY, double fromZ, double toX, double toY, double toZ, double slack)
     {
         // The two ends, at most two roots an edge, and the two caps. See CrossingsOnStack.
         var capacity = (2 * Vertices.Count) + 4;
 
         if (capacity <= CrossingsOnStack)
         {
-            return RevolveEntry(stackalloc double[CrossingsOnStack], fromX, fromY, fromZ, toX, toY, toZ);
+            return RevolveEntry(stackalloc double[CrossingsOnStack], fromX, fromY, fromZ, toX, toY, toZ, slack);
         }
 
         var borrowed = ArrayPool<double>.Shared.Rent(capacity);
 
         try
         {
-            return RevolveEntry(borrowed, fromX, fromY, fromZ, toX, toY, toZ);
+            return RevolveEntry(borrowed, fromX, fromY, fromZ, toX, toY, toZ, slack);
         }
         finally
         {
@@ -1040,7 +1104,14 @@ public sealed record CompiledElectrode3D
 
     /// <summary>The revolve entry test, gathering crossings in the space given.</summary>
     private double? RevolveEntry(
-        Span<double> crossings, double fromX, double fromY, double fromZ, double toX, double toY, double toZ)
+        Span<double> crossings,
+        double fromX,
+        double fromY,
+        double fromZ,
+        double toX,
+        double toY,
+        double toZ,
+        double slack)
     {
         var (fromAlong, fromA, fromB) = Resolve(fromX, fromY, fromZ);
         var (toAlong, toA, toB) = Resolve(toX, toY, toZ);
@@ -1108,12 +1179,12 @@ public sealed record CompiledElectrode3D
                 out var first,
                 out var second);
 
-            if (roots > 0 && OnEdge(first, g0, g1, fromAlong, dAlong, h0, dh))
+            if (roots > 0 && OnEdge(first, g0, g1, fromAlong, dAlong, h0, dh, slack))
             {
                 crossings[found++] = first;
             }
 
-            if (roots > 1 && OnEdge(second, g0, g1, fromAlong, dAlong, h0, dh))
+            if (roots > 1 && OnEdge(second, g0, g1, fromAlong, dAlong, h0, dh, slack))
             {
                 crossings[found++] = second;
             }
@@ -1159,10 +1230,13 @@ public sealed record CompiledElectrode3D
 
             var middle = 0.5 * (start + end);
 
+            // Within the slack of the surface is on it: a segment lying in a flat face or an
+            // end cap has every midpoint there, at a signed distance of zero to a rounding.
             if (Contains(
                 fromX + ((toX - fromX) * middle),
                 fromY + ((toY - fromY) * middle),
-                fromZ + ((toZ - fromZ) * middle)))
+                fromZ + ((toZ - fromZ) * middle),
+                slack))
             {
                 return Math.Max(start, 0.0);
             }
@@ -1175,7 +1249,8 @@ public sealed record CompiledElectrode3D
     /// Whether a root of an edge's quadratic is a crossing: inside the segment, on the swept
     /// side of the axis rather than the cone's mirror image, and within the edge's own span.
     /// </summary>
-    private static bool OnEdge(double root, double g0, double g1, double fromAlong, double dAlong, double h0, double dh)
+    private static bool OnEdge(
+        double root, double g0, double g1, double fromAlong, double dAlong, double h0, double dh, double slack)
     {
         if (root <= 0.0 || root >= 1.0 || g0 + (g1 * root) < 0.0)
         {
@@ -1184,7 +1259,12 @@ public sealed record CompiledElectrode3D
 
         var fraction = (fromAlong + (dAlong * root) - h0) / dh;
 
-        return fraction >= 0.0 && fraction <= 1.0;
+        // Widened by the slack: a segment in the plane of a flat face meets the surface the
+        // next edge sweeps exactly where the two join, at a fraction of zero or one to a
+        // rounding. A crossing too many costs nothing; one too few loses the entry.
+        var span = slack / Math.Abs(dh);
+
+        return fraction >= -span && fraction <= 1.0 + span;
     }
 
     /// <summary>The real roots of a quadratic, which may be linear when its leading term is not there.</summary>

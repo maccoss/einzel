@@ -436,6 +436,20 @@ become a feature release without being renamed twice.
   first step - and a mean and a spread were being reported over 7.74e-245 of them.
 - **Ponderomotive caches are invalidated from their defining RF state**, not spatial probes,
   and quiver amplitudes are positive for either charge sign.
+- **A conductor face lying on a plane of mesh nodes is solved one way, not one of two by the
+  last bit of its arithmetic.** The stencil arms lying in that plane ended at the conductor's
+  side face or ran past it to a node a cell away according to a rounding (GitHub issue 59;
+  16 of 44 shipped solved elements have such a face). The mesh now takes the face as on the
+  plane within a billionth of a cell, in cross-sections and volumes, and the arms end at the
+  face's edge. Three shipped models' numbers move: `rectilinear-trap` and
+  `rectilinear-trap-extraction` (transmission 0.5100 to 0.5085; the field is mirror-symmetric
+  again) and `pnnl-ion-funnel` (in the fourth decimal; its published threshold curve is
+  unchanged). **The field still steps as a face leaves a plane of nodes on
+  the side away from the conductor**; a face within a thousandth of a cell of a plane on that
+  side now carries the warning `mesh.face-beside-node-plane`, which `tims-front-end` and
+  `tims-tandem` do as shipped. The same tolerance settles a face two conductors share, or a
+  conductor meets the grounded boundary on, by a fixed rule rather than a rounding;
+  `mesh.node-on-shared-face` still warns there, and now says so.
 
 ## Breaking Changes
 

@@ -232,6 +232,19 @@ public static class GeometryBuilder3D
         MaskCulling culling) =>
         Assemble(geometry, grid, potentialOf, coarse: false, culling);
 
+    /// <summary>Builds the finest-level mask with a stated face slack.</summary>
+    /// <remarks>
+    /// The reference (CMP-1) for <see cref="FaceSlack"/>: zero is the exact comparison every
+    /// mask was built with before it, kept reachable so the slack can be checked against it.
+    /// </remarks>
+    internal static DirichletMask3D BuildMask(
+        Geometry3D geometry,
+        Grid3D grid,
+        Func<CompiledElectrode3D, double>? potentialOf,
+        MaskCulling culling,
+        double slack) =>
+        Assemble(geometry, grid, potentialOf, coarse: false, culling, slack);
+
     /// <summary>
     /// A builder for the coarse levels of a multigrid hierarchy, memoised by grid.
     /// </summary>
@@ -325,7 +338,8 @@ public static class GeometryBuilder3D
         Grid3D grid,
         Func<CompiledElectrode3D, double>? potentialOf,
         bool coarse,
-        MaskCulling culling)
+        MaskCulling culling,
+        double? faceSlack = null)
     {
         ArgumentNullException.ThrowIfNull(geometry);
         ArgumentNullException.ThrowIfNull(grid);
@@ -347,14 +361,18 @@ public static class GeometryBuilder3D
 
         List<CompiledElectrode3D>? missed = null;
 
+        // One slack for the raster and the cut links of this mask, so the two cannot
+        // disagree about a face lying on a plane of nodes. See FaceSlack.
+        var slack = faceSlack ?? FaceSlack(grid);
+
         for (var index = 0; index < geometry.Electrodes.Count; index++)
         {
             var electrode = geometry.Electrodes[index];
             var potential = potentialOf?.Invoke(electrode) ?? electrode.Potential;
 
             var found = reach is null
-                ? Rasterise(mask, grid, electrode, potential)
-                : Rasterise(mask, grid, electrode, potential, reach[index]);
+                ? Rasterise(mask, grid, electrode, potential, slack)
+                : Rasterise(mask, grid, electrode, potential, slack, reach[index]);
 
             if (!found && coarse)
             {
@@ -396,11 +414,11 @@ public static class GeometryBuilder3D
         {
             if (reach is null)
             {
-                AddCuts(geometry, grid, mask, potentialOf);
+                AddCuts(geometry, grid, mask, potentialOf, slack);
             }
             else
             {
-                AddCuts(geometry, grid, mask, potentialOf, reach);
+                AddCuts(geometry, grid, mask, potentialOf, slack, reach);
             }
         }
 
@@ -411,6 +429,31 @@ public static class GeometryBuilder3D
 
         return mask;
     }
+
+    /// <summary>
+    /// How near a face a node, or a stencil arm lying parallel to it, must be to count as on
+    /// it, in metres: <see cref="SharedFaceNodes.ToleranceFraction"/> of the grid's finest
+    /// spacing.
+    /// </summary>
+    /// <param name="grid">The grid a mask is being built on.</param>
+    /// <returns>The slack handed to every containment and entry test of that mask.</returns>
+    /// <remarks>
+    /// The volume half of <see cref="GeometryBuilder.FaceSlack"/>, which says why there is one
+    /// number for the raster and the cut links, which of the two limits it takes, and what it
+    /// does not remove.
+    /// </remarks>
+    internal static double FaceSlack(Grid3D grid) => SharedFaceNodes.ToleranceFraction * grid.MinimumSpacing;
+
+    /// <summary>Every warning one solve's mesh earns, asked of a finest-level mask.</summary>
+    /// <param name="geometry">The geometry.</param>
+    /// <param name="grid">The finest grid.</param>
+    /// <param name="mask">Any finest-level mask of this geometry on this grid.</param>
+    /// <returns>The warnings to put on the solve's report.</returns>
+    /// <remarks>The volume half of <see cref="GeometryBuilder.MeshWarnings"/>.</remarks>
+    internal static IReadOnlyList<Core.Results.ValidityWarning> MeshWarnings(
+        Geometry3D geometry, Grid3D grid, DirichletMask3D mask) =>
+        FaceBesideNodePlane.Warnings(
+            NodesOnSharedFaces(geometry, grid, mask), FaceBesideNodePlane.Find(geometry, grid, mask));
 
     /// <summary>Builds, solves, and wraps a geometry as a field.</summary>
     /// <param name="geometry">The geometry.</param>
@@ -431,7 +474,7 @@ public static class GeometryBuilder3D
 
         return (
             new SolvedField3D(potential, geometry.Electrodes),
-            report with { Warnings = SharedFaceNodes.Warnings(NodesOnSharedFaces(geometry, grid, mask)) });
+            report with { Warnings = MeshWarnings(geometry, grid, mask) });
     }
 
     /// <summary>
@@ -826,7 +869,9 @@ public static class GeometryBuilder3D
 
         var (x, y, z) = (grid.X(i), grid.Y(j), grid.Z(k));
 
-        return geometry.Electrodes.Any(electrode => electrode.Contains(x, y, z));
+        var slack = FaceSlack(grid);
+
+        return geometry.Electrodes.Any(electrode => electrode.Contains(x, y, z, slack));
     }
 
     /// <summary>The six stencil arms, in the order both <c>AddCuts</c> overloads visit them.</summary>
@@ -1074,7 +1119,7 @@ public static class GeometryBuilder3D
             [
                 new ChannelSolve(
                     0, mask.FixedCount, mask.Cuts?.CutCount ?? 0, potential,
-                    report with { Warnings = SharedFaceNodes.Warnings(NodesOnSharedFaces(geometry, grid, mask)) })
+                    report with { Warnings = MeshWarnings(geometry, grid, mask) })
                 {
                     Holding = [.. geometry.Electrodes.Select(e => e.Potential)],
                 },
@@ -1213,7 +1258,7 @@ public static class GeometryBuilder3D
         // exists to stop.
         if (index == 0)
         {
-            report = report with { Warnings = SharedFaceNodes.Warnings(NodesOnSharedFaces(geometry, grid, mask)) };
+            report = report with { Warnings = MeshWarnings(geometry, grid, mask) };
         }
 
         // The counts, not the mask: holding the mask kept every solved channel's cut links
@@ -1261,7 +1306,7 @@ public static class GeometryBuilder3D
     /// <remarks>
     /// <para>
     /// <b>The bounding box is trusted as conservative</b> - every point where
-    /// <see cref="CompiledElectrode3D.Contains"/> holds lies inside it - which the volume
+    /// <see cref="CompiledElectrode3D.Contains(double, double, double)"/> holds lies inside it - which the volume
     /// overlap check already relies on to settle most pairs without a search. It is the
     /// electrode's own statement about where it is, so nothing here switches on a shape
     /// and a sixth primitive is culled the day it has a bounding box.
@@ -1328,7 +1373,7 @@ public static class GeometryBuilder3D
     /// where two overlap at one potential the last one written wins.
     /// </remarks>
     private static bool Rasterise(
-        DirichletMask3D mask, Grid3D grid, CompiledElectrode3D electrode, double potential, NodeBox box)
+        DirichletMask3D mask, Grid3D grid, CompiledElectrode3D electrode, double potential, double slack, NodeBox box)
     {
         var any = false;
 
@@ -1342,7 +1387,7 @@ public static class GeometryBuilder3D
 
                 for (var i = box.LowI; i <= box.HighI; i++)
                 {
-                    if (electrode.Contains(grid.X(i), y, z))
+                    if (electrode.Contains(grid.X(i), y, z, slack))
                     {
                         mask.Fix(i, j, k, potential);
                         any = true;
@@ -1361,7 +1406,7 @@ public static class GeometryBuilder3D
     /// culled loop is checked against and a reference nothing runs is one nobody can trust.
     /// </remarks>
     private static bool Rasterise(
-        DirichletMask3D mask, Grid3D grid, CompiledElectrode3D electrode, double potential)
+        DirichletMask3D mask, Grid3D grid, CompiledElectrode3D electrode, double potential, double slack)
     {
         var any = false;
 
@@ -1375,7 +1420,7 @@ public static class GeometryBuilder3D
 
                 for (var i = 0; i < grid.CountX; i++)
                 {
-                    if (electrode.Contains(grid.X(i), y, z))
+                    if (electrode.Contains(grid.X(i), y, z, slack))
                     {
                         mask.Fix(i, j, k, potential);
                         any = true;
@@ -1439,7 +1484,8 @@ public static class GeometryBuilder3D
         Geometry3D geometry,
         Grid3D grid,
         DirichletMask3D mask,
-        Func<CompiledElectrode3D, double>? potentialOf)
+        Func<CompiledElectrode3D, double>? potentialOf,
+        double slack)
     {
         var cuts = new CutLinks3D(grid);
 
@@ -1455,12 +1501,12 @@ public static class GeometryBuilder3D
                         continue;
                     }
 
-                    CutTowards(geometry, grid, cuts, potentialOf, i, j, k, 1, 0, 0, Arm3D.East);
-                    CutTowards(geometry, grid, cuts, potentialOf, i, j, k, -1, 0, 0, Arm3D.West);
-                    CutTowards(geometry, grid, cuts, potentialOf, i, j, k, 0, 1, 0, Arm3D.North);
-                    CutTowards(geometry, grid, cuts, potentialOf, i, j, k, 0, -1, 0, Arm3D.South);
-                    CutTowards(geometry, grid, cuts, potentialOf, i, j, k, 0, 0, 1, Arm3D.Up);
-                    CutTowards(geometry, grid, cuts, potentialOf, i, j, k, 0, 0, -1, Arm3D.Down);
+                    CutTowards(geometry, grid, cuts, potentialOf, slack, i, j, k, 1, 0, 0, Arm3D.East);
+                    CutTowards(geometry, grid, cuts, potentialOf, slack, i, j, k, -1, 0, 0, Arm3D.West);
+                    CutTowards(geometry, grid, cuts, potentialOf, slack, i, j, k, 0, 1, 0, Arm3D.North);
+                    CutTowards(geometry, grid, cuts, potentialOf, slack, i, j, k, 0, -1, 0, Arm3D.South);
+                    CutTowards(geometry, grid, cuts, potentialOf, slack, i, j, k, 0, 0, 1, Arm3D.Up);
+                    CutTowards(geometry, grid, cuts, potentialOf, slack, i, j, k, 0, 0, -1, Arm3D.Down);
                 }
             }
         }
@@ -1478,6 +1524,7 @@ public static class GeometryBuilder3D
         Grid3D grid,
         CutLinks3D cuts,
         Func<CompiledElectrode3D, double>? potentialOf,
+        double slack,
         int i,
         int j,
         int k,
@@ -1514,7 +1561,7 @@ public static class GeometryBuilder3D
         {
             var electrode = electrodes[at];
 
-            if (electrode.FirstEntry(fromX, fromY, fromZ, toX, toY, toZ) is not { } entry || entry >= nearest)
+            if (electrode.FirstEntry(fromX, fromY, fromZ, toX, toY, toZ, slack) is not { } entry || entry >= nearest)
             {
                 continue;
             }
@@ -1573,6 +1620,7 @@ public static class GeometryBuilder3D
         Grid3D grid,
         DirichletMask3D mask,
         Func<CompiledElectrode3D, double>? potentialOf,
+        double slack,
         NodeBox[] reach)
     {
         var cuts = new CutLinks3D(grid);
@@ -1601,12 +1649,12 @@ public static class GeometryBuilder3D
                         continue;
                     }
 
-                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, i, j, k, 1, 0, 0, Arm3D.East);
-                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, i, j, k, -1, 0, 0, Arm3D.West);
-                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, i, j, k, 0, 1, 0, Arm3D.North);
-                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, i, j, k, 0, -1, 0, Arm3D.South);
-                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, i, j, k, 0, 0, 1, Arm3D.Up);
-                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, i, j, k, 0, 0, -1, Arm3D.Down);
+                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, slack, i, j, k, 1, 0, 0, Arm3D.East);
+                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, slack, i, j, k, -1, 0, 0, Arm3D.West);
+                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, slack, i, j, k, 0, 1, 0, Arm3D.North);
+                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, slack, i, j, k, 0, -1, 0, Arm3D.South);
+                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, slack, i, j, k, 0, 0, 1, Arm3D.Up);
+                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, slack, i, j, k, 0, 0, -1, Arm3D.Down);
                 }
             }
         }
@@ -1683,6 +1731,7 @@ public static class GeometryBuilder3D
         Grid3D grid,
         CutLinks3D cuts,
         Func<CompiledElectrode3D, double>? potentialOf,
+        double slack,
         int i,
         int j,
         int k,
@@ -1728,7 +1777,7 @@ public static class GeometryBuilder3D
 
             var electrode = geometry.Electrodes[index];
 
-            if (electrode.FirstEntry(fromX, fromY, fromZ, toX, toY, toZ) is not { } entry || entry >= nearest)
+            if (electrode.FirstEntry(fromX, fromY, fromZ, toX, toY, toZ, slack) is not { } entry || entry >= nearest)
             {
                 continue;
             }

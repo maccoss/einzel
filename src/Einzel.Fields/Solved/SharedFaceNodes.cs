@@ -24,15 +24,20 @@ namespace Einzel.Fields.Solved;
 /// <param name="ExampleIsArm">Whether the example is an arm rather than a node.</param>
 /// <remarks>
 /// <para>
-/// <b>A coin toss, not a discretization error.</b> Two conductors at different potentials
-/// may share a face - that is how every segmented chain in the library is written, and the
-/// overlap checks allow it on purpose. A mesh samples the geometry in exactly two places:
-/// whether each node is inside metal, and where each stencil arm from a free node first
-/// meets metal. When either lands exactly on the shared face, which conductor it is
-/// credited to is decided by the last bit of the face's arithmetic against the mesh's. A
-/// node goes to one, the other, or neither - left free between two arms of vanishing length,
-/// taking a mixture of both potentials. An arm is cut against whichever conductor's entry
-/// rounded nearer, and carries that one's potential. Nothing about the geometry decides it.
+/// <b>A rule, not the geometry - and a step beside it.</b> Two conductors at different
+/// potentials may share a face - that is how every segmented chain in the library is written,
+/// and the overlap checks allow it on purpose. A mesh samples the geometry in exactly two
+/// places: whether each node is inside metal, and where each stencil arm from a free node
+/// first meets metal. When either lands exactly on the shared face, which conductor it is
+/// credited to was decided by the last bit of the face's arithmetic against the mesh's - a
+/// node went to one, the other, or neither, and an arm was cut against whichever entry
+/// rounded nearer. Since the face slack (<see cref="GeometryBuilder.FaceSlack"/>, GitHub
+/// issue 59) a node within <see cref="ToleranceFraction"/> of a cell of the face is in both
+/// and goes to the conductor written last, and an arm in the face's plane enters both at one
+/// point and is cut against the one written first. That is the same answer however the face
+/// rounds, but it is settled by declaration order rather than by anything about the geometry,
+/// and a face moved off the node by more than the slack is solved the other way: a step of
+/// up to a cell.
 /// </para>
 /// <para>
 /// <b>The arms are not a refinement of the idea; they are where the case that found it
@@ -173,9 +178,11 @@ public sealed record SharedFaceNodes(
 
         sentences.Add(
             char.ToUpperInvariant(decided[0]) + decided[1..]
-            + " decided by the last bit of the face's arithmetic: a coin toss rather than "
-            + "discretization error, and one no refinement ladder can see, because a power-of-two mesh "
-            + "puts the same face on a node at every rung.");
+            + " settled within a billionth of a cell by a rule - a node to the conductor declared last, "
+            + "or on a grounded face to the conductor, and an arm to the conductor declared first - rather "
+            + "than by the geometry, and a face moved off the node by more than that is solved the other "
+            + "way: a step of up to a cell rather than discretization error, and one no refinement ladder "
+            + "can see, because a power-of-two mesh puts the same face on a node at every rung.");
 
         var fixes = new List<string>(2);
 

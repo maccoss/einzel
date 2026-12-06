@@ -93,18 +93,19 @@ public sealed class SharedFaceNodeTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The claim the warning makes, checked directly: one ulp of the face decides which
-    /// conductor the node belongs to, while a quarter cell off the nodes it decides nothing.
+    /// One ulp of the face no longer decides which conductor the node belongs to: within the
+    /// face slack it is inside both boxes whichever way the face rounds, and goes to the one
+    /// written last. A quarter cell off the nodes nothing is decided at all.
     /// </summary>
     /// <remarks>
-    /// On the face the node is inside both boxes and goes to whichever was written last; one
-    /// ulp above it is inside only the lower box, one ulp below only the upper. So the
-    /// discrete interface sits between nodes 10 and 11 or between nodes 9 and 10 according to
-    /// the last bit of a coordinate - a whole cell, which no refinement of this mesh changes,
-    /// since every power-of-two refinement keeps the face on a node.
+    /// Before the face slack (GitHub issue 59) one ulp above the face put the node inside only
+    /// the lower box and one ulp below only the upper, so the discrete interface sat between
+    /// nodes 10 and 11 or between 9 and 10 according to the last bit of a coordinate. It is
+    /// now settled by declaration order, which is a rule rather than the geometry - so the
+    /// warning still stands, and the test asserts it for all three.
     /// </remarks>
     [Fact]
-    public void OneUlpOfTheFaceDecidesWhichConductorTheNodeBelongsTo()
+    public void OneUlpOfTheFaceNoLongerDecidesWhichConductorTheNodeBelongsTo()
     {
         var grid = Volume();
         var face = grid.Z(10);
@@ -122,11 +123,13 @@ public sealed class SharedFaceNodeTests(ITestOutputHelper output)
 
         output.WriteLine($"node (8, 8, 10) holds {below} V, {on} V, {above} V with the face one ulp below, on, one ulp above it");
 
+        // The upper box, written last, holds the node whichever way the face rounds.
         Assert.Equal(-100.0, below);
-        Assert.Equal(100.0, above);
+        Assert.Equal(-100.0, on);
+        Assert.Equal(-100.0, above);
 
-        // And the detector calls all three the same thing, which is the point: they are one
-        // geometry to within a rounding, and the mesh cannot tell which it was given.
+        // And the detector calls all three the same thing: they are one geometry to within a
+        // rounding, and the node on the face is held by a rule rather than by the geometry.
         foreach (var z in new[] { Math.BitDecrement(face), face, Math.BitIncrement(face) })
         {
             Assert.Equal(81, GeometryBuilder3D.NodesOnSharedFaces(Stacked(z), grid)?.Count);
@@ -145,27 +148,27 @@ public sealed class SharedFaceNodeTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The third outcome, and the reason the tolerance exists: a face written two ways that
-    /// misses the node by an ulp on each side leaves it in neither conductor.
+    /// The third outcome is gone: a face written two ways that misses the node by an ulp on
+    /// each side used to leave it in neither conductor, and now it is in both, to the one
+    /// written last.
     /// </summary>
     /// <remarks>
     /// <para>
     /// Two faces meant to coincide are two expressions over the parameter surface and agree
-    /// to a few ulps rather than exactly. Here they straddle the node, so it is inside
-    /// neither box, is left free, and gets a stencil arm of vanishing length to each side -
-    /// floored at <see cref="CutLinks3D.MinimumFraction"/>, one holding +100 V and one -100 V.
-    /// It solves to the mean of the two, a potential neither conductor holds.
+    /// to a few ulps rather than exactly. Here they straddle the node. With the exact
+    /// comparison it was inside neither box, left free between two arms of vanishing length
+    /// at +100 V and -100 V, and solved to their mean - a potential neither conductor holds.
+    /// With the face slack the node is within a rounding of both surfaces, so both claim it
+    /// and the one written last holds it.
     /// </para>
     /// <para>
-    /// An exact test would not see it: the node is an ulp from each surface, not on either.
-    /// Setting <see cref="SharedFaceNodes.ToleranceFraction"/> to zero fails this test and the
-    /// three that nudge a face by a rounding, and nothing else here - an exact comparison
-    /// finds a face lying exactly on a node and misses every face a rounding off one, which
-    /// is most of them.
+    /// The detector still finds it, an ulp from each surface: setting
+    /// <see cref="SharedFaceNodes.ToleranceFraction"/> to zero fails this test and the three
+    /// that nudge a face by a rounding.
     /// </para>
     /// </remarks>
     [Fact]
-    public void AFaceWrittenTwoWaysThatMissesTheNodeLeavesItFreeBetweenBoth()
+    public void AFaceWrittenTwoWaysThatMissesTheNodeNoLongerLeavesItFreeBetweenBoth()
     {
         var grid = Volume();
         var face = grid.Z(10);
@@ -183,17 +186,13 @@ public sealed class SharedFaceNodeTests(ITestOutputHelper output)
         // A channel carries its mask's counts and not the mask, so the mask is built again
         // here - the same declaration on the same grid, so the same mask.
         var mask = GeometryBuilder3D.BuildMask(geometry, GeometryBuilder3D.BuildGrid(geometry));
-        var cuts = mask.Cuts!;
 
-        Assert.False(mask.IsFixed(8, 8, 10));
-        Assert.Equal(CutLinks3D.MinimumFraction, cuts.Fraction(8, 8, 10, Arm3D.Up, out var up));
-        Assert.Equal(CutLinks3D.MinimumFraction, cuts.Fraction(8, 8, 10, Arm3D.Down, out var down));
-        Assert.Equal(-100.0, up);
-        Assert.Equal(100.0, down);
+        Assert.True(mask.IsFixed(8, 8, 10));
+        Assert.Equal(-100.0, mask.Value(8, 8, 10));
 
-        var mixed = channel.Potential[8, 8, 10];
-        output.WriteLine($"the free node solves to {mixed:G6} V between conductors at +100 V and -100 V");
-        Assert.InRange(mixed, -1.0, 1.0);
+        var held = channel.Potential[8, 8, 10];
+        output.WriteLine($"the node on the face holds {held:G6} V, the potential of the conductor written last");
+        Assert.Equal(-100.0, held);
 
         Assert.Equal(81, GeometryBuilder3D.NodesOnSharedFaces(geometry, grid)?.Count);
         Assert.Equal(SharedFaceNodes.Code, Assert.Single(channel.Report.Warnings).Code);
@@ -240,12 +239,14 @@ public sealed class SharedFaceNodeTests(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// Nine nodes of row 10 reach up into the stripes and nine of row 11 reach down, all in
-    /// the face's plane - eighteen arms, and not one node. With the face one ulp to either
-    /// side, each arm enters one stripe and grazes the other, and the cut it records carries
-    /// +100 V or -100 V accordingly: a whole stripe's worth of potential on the last bit.
+    /// the face's plane - eighteen arms, and not one node. With the exact comparison and the
+    /// face one ulp to either side, each arm entered one stripe and grazed the other, and the
+    /// cut it recorded carried +100 V or -100 V accordingly: a whole stripe's worth of
+    /// potential on the last bit. With the face slack each arm enters both at the same point
+    /// whichever way the face rounds, and the stripe declared first holds the cut.
     /// </remarks>
     [Fact]
-    public void StripesThinnerThanACellTossTheCoinOnTheirArms()
+    public void StripesThinnerThanACellNoLongerTossTheCoinOnTheirArms()
     {
         var grid = Volume();
         var face = grid.Z(10);
@@ -264,8 +265,10 @@ public sealed class SharedFaceNodeTests(ITestOutputHelper output)
 
         output.WriteLine($"the arm from node (8, 10, 10) is cut against {below} V with the face one ulp below it and {above} V one ulp above");
 
-        Assert.Equal(-100.0, below);
+        // The near stripe, declared first, holds the cut whichever way the face rounds.
+        Assert.Equal(100.0, below);
         Assert.Equal(100.0, above);
+        Assert.Equal(100.0, ArmAt(face));
 
         foreach (var z in new[] { Math.BitDecrement(face), face, Math.BitIncrement(face) })
         {
@@ -417,18 +420,19 @@ public sealed class SharedFaceNodeTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The plane's coin: a rectangle is rasterized by index rather than by signed distance,
-    /// and the node on the face still goes one way or the other with the rounding.
+    /// The plane's coin, gone: a rectangle is rasterized by index rather than by signed
+    /// distance, and the node on the face used to go one way or the other with the rounding.
+    /// Within the face slack it is in both, and goes to the one written last.
     /// </summary>
     /// <remarks>
-    /// Nudged by a trillionth of a cell rather than one ulp, because here the coin is tossed
-    /// in a quotient - the face's offset from the origin over the spacing, floored or
-    /// ceilinged - and one ulp of the face can vanish in the subtraction before it. A
-    /// trillionth of a cell is still a thousandth of the detector's tolerance, so the
-    /// geometry is the same one to anything but the rasterizer.
+    /// Nudged by a trillionth of a cell rather than one ulp, because the coin was tossed in a
+    /// quotient - the face's offset from the origin over the spacing, floored or ceilinged -
+    /// and one ulp of the face can vanish in the subtraction before it. A trillionth of a cell
+    /// is still a thousandth of the detector's tolerance, so the geometry is the same one to
+    /// anything but the rasterizer.
     /// </remarks>
     [Fact]
-    public void ThePlaneRasterizerTossesTheSameCoin()
+    public void ThePlaneRasterizerNoLongerTossesTheSameCoin()
     {
         var grid = PlaneGrid();
         var face = grid.X(10);
@@ -446,8 +450,8 @@ public sealed class SharedFaceNodeTests(ITestOutputHelper output)
             Assert.Equal(9, GeometryBuilder.NodesOnSharedFaces(Plane(x), grid)?.Count);
         }
 
-        Assert.Equal(-100.0, below);
-        Assert.Equal(100.0, above);
+        Assert.Equal(below, NodeAt(face));
+        Assert.Equal(below, above);
     }
 
     [Fact]
