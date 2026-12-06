@@ -89,6 +89,46 @@ public sealed class FigureOfMeritGasTests
         Assert.Equal(figure.Value, again!.Value, 1e-12);
     }
 
+    /// <summary>In a gas, the members of an energy-sweep ensemble are different ions.</summary>
+    /// <remarks>
+    /// <para>
+    /// A model with no cloud is flown as a sweep of launch energies, one ion per offset.
+    /// Every member used to be handed the same collision stream, so in a gas they
+    /// collided at the same instants with the same draws and the ensemble saw none of
+    /// the collisional spread: on the corpus's gas-flow-carry example a resolving power
+    /// of 1293.6, where one ion's 9% transit spread implies about 2.4.
+    /// </para>
+    /// <para>
+    /// The sharpest form is a sweep with <b>no</b> energy spread, where the launch gives
+    /// every member the same start and only the gas can tell them apart. Two things kept
+    /// that case at a single ion: the shared stream, and the ensemble collapsing a
+    /// zero-spread sweep to one member as degenerate. Both are wrong once the members
+    /// draw their own streams, and either restored fails this test - the shared stream
+    /// with a spread of exactly zero, the collapse with no peak at all.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void ASweepInAGasFliesDistinctIons()
+    {
+        var model = Compile(Tube(withGas: true, pressureMbar: 0.001));
+
+        var spread = FiguresOfMerit.Evaluator("arrivalSpread", energySpread: 0.0, ions: 21)(model);
+        var flight = FiguresOfMerit.Evaluator("flightTime")(model);
+
+        Assert.NotNull(spread);
+        Assert.NotNull(flight);
+
+        // Relative to the flight and far above rounding: a standard deviation of 21
+        // identical doubles is not exactly zero, it is a few ulps of the mean. One part
+        // in a million is ten orders above that and orders below what a collision does
+        // to a 1 eV ion.
+        Assert.True(
+            spread.Value / flight.Value > 1e-6,
+            $"21 ions launched alike through a gas arrived with a spread of "
+            + $"{spread.Value / flight.Value:E3} of the flight; independent collision streams "
+            + "cannot all give one arrival time");
+    }
+
     private static double? Evaluate(string json) =>
         FiguresOfMerit.Evaluator("flightTime")(Compile(json));
 

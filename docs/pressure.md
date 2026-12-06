@@ -172,18 +172,25 @@ member i of a run seeded s+1, so two runs "at different seeds" shared all but on
 `MemberRandom` is now the only place a per-member stream is derived. The seed, the member
 index and the leg of a sequenced flight are three arguments, folded into a 64-bit key
 through the SplitMix64 finalizer after each and never added; the key seeds xoshiro256**.
-`CollisionSampler` takes the member as a required argument, so the old spelling has
-nowhere to go. On the mixed streams the same statistics read 0.286 to 0.294 against 0.2887,
+`CollisionSampler` and `MemberRandom` take the member as a required argument, and
+`MemberStreamSiteTests` refuses any stream in `src/` constructed from a sum - the guard has
+to read the source, because reverting every call site to the old spelling fails no physics
+test. On the mixed streams the same statistics read 0.286 to 0.294 against 0.2887,
 and the worst of 24 member-to-member correlations is 0.021 against a four-standard-error
 bound of 0.028 (`MemberRandomTests`, which applies each statistic to the old seeding as
 its control).
 
 **Every stream changed, a single ion's included**: there is one generator, and member zero
 is on it like any other. So every seeded number in a gas moved to another realization of
-the same physics. The ensemble figures in this page were re-measured and each moved by less
-than its own sampling error. Single-ion figures are realizations and moved by as much as
+the same physics. The ensemble figures in this page that carry a sampling error were
+re-measured and each moved by less than it. Single-ion figures are realizations and moved by as much as
 one ion's spread, which for `gas-flow-carry` is 9% of its transit (4904.5 to 6039.1 us
 against 5000; sixty seeds average 4970 +/- 52).
+
+**A model with no cloud** flies its ensemble figures as a sweep of launch energies, and in
+a gas each member of the sweep now draws its own stream; they all drew member zero's, so a
+resolving power there was the energy spread's alone. A sweep in a gas is no longer collapsed
+to one ion when the spread is zero or the source is at rest.
 
 **Not affected**: the diffusive mode, which draws nothing; cloud sampling (`IonCloud.Draw`)
 and the density-to-trajectory conversion, which each draw a whole ensemble from one stream
@@ -349,7 +356,8 @@ about and none of which were obvious beforehand:
   being asked about different instruments, one with walls and one without.**
 
 With those understood, the honest reading of a 1e-2 mbar comparison at 82.8 townsend
-— trajectory 252.1 ± 6.8 µs against diffusion 174.1 µs, 1.45× apart — is not that
+— trajectory 252.1 ± 6.8 µs against diffusion 174.1 µs, 1.45× apart, a realization on the
+per-ion streams made independent later and not re-measured — is not that
 the solvers disagree. It is that the low-field mobility is outside its fitted range,
 which `mobility.outside-fit` says on the same report.
 

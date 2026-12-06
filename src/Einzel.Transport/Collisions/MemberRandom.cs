@@ -41,13 +41,16 @@ public sealed class MemberRandom
 
     /// <summary>Creates the stream of one member of one leg of a seeded ensemble.</summary>
     /// <param name="seed">The declared seed.</param>
-    /// <param name="member">The member's index in its ensemble; zero for a single ion.</param>
+    /// <param name="member">
+    /// The member's index in its ensemble; zero for a single ion. Required rather than
+    /// defaulted, so that <c>new MemberRandom(seed + i)</c> does not compile.
+    /// </param>
     /// <param name="leg">
     /// Which leg of a multi-leg flight the stream is for; zero where there is one.
     /// A leg restarted on its member's earlier stream would repeat that stream's
     /// collisions.
     /// </param>
-    public MemberRandom(int seed, int member = 0, int leg = 0)
+    public MemberRandom(int seed, int member, int leg = 0)
     {
         var key = Key(seed, member, leg);
 

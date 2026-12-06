@@ -282,8 +282,8 @@ public sealed class MemberRandomTests(ITestOutputHelper output)
             Assert.Equal(a.NextUInt64(), b.NextUInt64());
         }
 
-        // A single ion is member zero of leg zero.
-        Assert.Equal(new MemberRandom(9).NextUInt64(), new MemberRandom(9, 0, 0).NextUInt64());
+        // A single ion is member zero, and an omitted leg is leg zero.
+        Assert.Equal(new MemberRandom(9, 0).NextUInt64(), new MemberRandom(9, 0, 0).NextUInt64());
     }
 
     [Fact]

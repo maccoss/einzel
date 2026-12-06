@@ -2831,33 +2831,18 @@ a review's say-so.
 published numbers.
 
 - ~~**Per-ion collision streams are not independent**~~ **Fixed, and the cheap figures
-  re-measured.** Each ion's sampler was `new Random(Gas.Seed + index)` at four sites
-  (`FiguresOfMerit.cs` twice, the packet path included; `ModeComparison.cs`;
-  `SequencedRun.cs`, which also added `phaseIndex * 1_000_003`), and the unit tests seeded
-  the same way. Reproduced before fixing: over 2,000 consecutive members the k-th draw of
-  member i+1 minus that of member i, wrapped modulo one, has a spread of 1e-14 at draws 0,
-  1, 2, 5, 17 and 100, against 1/sqrt(12) = 0.2887 for independent uniforms; correlation
-  between members up to eight apart reaches 0.74 against a sampling error of 0.007.
-  `MemberRandom` (SplitMix64-mixed key of seed, member and leg, seeding xoshiro256**) is now
-  the only derivation, and `CollisionSampler` takes the member as a **required** argument,
-  so there is no seed to add an index to. Mixed: 0.286 to 0.294, and the worst of 24
-  correlations 0.021 against a four-sigma bound of 0.028 (`MemberRandomTests`, the old
-  seeding as its control; mutation-checked both ways). **Every stream changed, member zero's
-  included.** Re-measured, each inside its own sampling error: collision rate 0.9995 →
-  0.9966; equipartition 0.9524 → 1.0176; Mason-Schamp 1.0127 ± 0.0373 → 1.0323 ± 0.0380;
-  cross-mode 0.43 → 0.49 standard errors; the 166 Td overstatement 1.393 → 1.401; packet
-  equipartition 0.930 → 0.938; corpus `thermalisation` 1.0145 → 0.9675 of (3/2)kT.
-  **Two things the re-measurement exposed.** `gas-flow-carry` is one ion at a 10% tolerance
-  whose own first-passage spread is 9.0% by closed form (8.0 ± 0.7% over sixty seeds), so it
-  passed on its old stream by a one-in-four chance of failing and now reads 6039.1 us; its
-  tolerance is three of those standard deviations and its seed is unchanged. And a CLI test
-  of `gas.pressure-extrapolated` expected fewer than two collisions where it needed one.
-  **Not re-measured** (hours each): the linear-ion-trap and Stellar scan widths and scan-out
-  efficiencies, the slot exit-optics table, the trap capacity and Kohn-theorem runs, the
-  low-pressure retuning, and the einzel-lens gallery's gas series. All are seeded gas
-  ensembles whose published values are realizations on the old streams. **Open, found on
-  the way: `einzel preview` flies a gas model in vacuum and says nothing** (5000.0000 us
-  for `gas-flow-carry` at every seed).
+  re-measured.** Every per-member stream is now `MemberRandom` (SplitMix64-mixed key of seed,
+  member and leg, seeding xoshiro256**), whose constructor and `CollisionSampler`'s take the
+  member as a required argument; `MemberStreamSiteTests` refuses a stream in `src/` seeded
+  with a sum. Measured: the wrapped difference of consecutive members' draws spreads 1e-14
+  on `Random(seed + index)` against 0.286-0.294 mixed (independent uniforms 0.2887), and
+  member correlations 0.74 against 0.021. A no-cloud energy sweep in a gas also gave every
+  member one stream, now one each. The solver-behaviour version is 4. Re-measured values,
+  and the two tests that had passed by luck, are in the changelog entry. **Not
+  re-measured** (hours each): the linear-ion-trap and Stellar scan figures, the slot
+  exit-optics table, the capacity and Kohn-theorem runs, the low-pressure retuning, the
+  einzel-lens gallery's gas series, the PNNL funnel cutoff, and `einzel compare` at 82.8 Td.
+  **Open, found on the way: `einzel preview` flies a gas model in vacuum and says nothing.**
 - **`PacketIntegrator` has none of the single-ion path's time guards** (confirmed): no
   RF-period step cap, no landing on sequencer switches, and a resolution cap computed once from
   launch speed, so a packet launched at rest has none. No test flies a packet in a driven or
