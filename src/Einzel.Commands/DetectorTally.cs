@@ -1,0 +1,342 @@
+using Einzel.Core.Geometry;
+using Einzel.Core.Model;
+using Einzel.Core.Results;
+using Einzel.Transport.Integration;
+
+namespace Einzel.Commands;
+
+/// <summary>
+/// Decides, for every ion that crossed the detector plane, whether it arrived - and keeps
+/// count of the ones an unbounded plane counted although they had left the instrument.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The integrator stops an ion at the detector <em>plane</em>, which has no edge. Whether
+/// that crossing is an arrival is a question about the detector, and it is asked here so
+/// that every consumer that counts arrivals asks it the same way: a run, a figure of merit,
+/// a sequenced leg and a mode comparison used to each compare the outcome with
+/// <see cref="TrajectoryOutcome.StopConditionMet"/> on their own.
+/// </para>
+/// <para>
+/// <b>With a radius declared</b> (<c>/detector/radius</c>), a crossing outside it is not an
+/// arrival. It is itemized under <see cref="MissedChannel"/>, as ACC-5 asks of every loss.
+/// </para>
+/// <para>
+/// <b>With none declared nothing about the count changes</b>, so every earlier number is
+/// what it was. What changes is that the silent case speaks: a counted arrival that landed
+/// outside the <em>shadow</em> of the instrument is tallied, and <see cref="Warning"/>
+/// says how many and how far.
+/// </para>
+/// <para>
+/// <b>The shadow, and why it is the criterion.</b> It is the bounding box of every solved
+/// domain (a mirrored half included, a cylindrical half-plane revolved, a cross-section
+/// unbounded along its invariant axis), grown to hold the source and the detector point,
+/// and projected onto the detector plane along its normal. A crossing is outside when the
+/// line through it along the normal misses that box. The alternative considered was "farther
+/// from the detector point than some multiple of the instrument's size", which needs a
+/// multiple, and any multiple is wrong for some instrument: a detector well off the axis of
+/// a long analyzer, or a wide one behind a narrow lens. The shadow needs no constant and
+/// says something exact - nothing the document solves lies upstream of that landing
+/// point, so the ion reached it by leaving the solved geometry through its side or by
+/// spreading wider than the geometry after its exit. Either way the count holds only for a
+/// detector larger than the instrument in front of it. It is a
+/// box and not the geometry, so it errs toward silence: an ion that leaves through a gap
+/// and lands back inside the box's shadow is not noticed. A model with no solved domain
+/// declares no walls at all and is never warned about.
+/// </para>
+/// </remarks>
+internal sealed class DetectorTally
+{
+    /// <summary>The loss channel a crossing outside a declared radius is itemized under.</summary>
+    public const string MissedChannel = "missed the detector";
+
+    /// <summary>The outcome name such a crossing carries in a per-ion ledger.</summary>
+    public const string MissedOutcome = "MissedDetector";
+
+    /// <summary>The code of the warning an unbounded plane earns.</summary>
+    public const string BeyondCode = "detector.arrivals-beyond-instrument";
+
+    /// <summary>The code of the note that a single flown ion missed a declared detector.</summary>
+    public const string MissedCode = "detector.missed";
+
+    private readonly CompiledModel _model;
+    private readonly (Vec3 Min, Vec3 Max)? _box;
+
+    /// <summary>Starts a tally for one model.</summary>
+    /// <param name="model">The validated model.</param>
+    public DetectorTally(CompiledModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        _model = model;
+
+        // Only an unbounded plane needs the shadow: a declared radius is the extent.
+        _box = model.DetectorRadiusSi is null ? InstrumentBox(model) : null;
+    }
+
+    /// <summary>Crossings of the plane that counted as arrivals.</summary>
+    public int Arrived { get; private set; }
+
+    /// <summary>Crossings outside a declared radius, which did not.</summary>
+    public int Missed { get; private set; }
+
+    /// <summary>Counted arrivals that landed outside the instrument's shadow.</summary>
+    public int Beyond { get; private set; }
+
+    /// <summary>
+    /// The largest distance from the detector point among <see cref="Beyond"/> and
+    /// <see cref="Missed"/> crossings, measured in the plane, in meters.
+    /// </summary>
+    public double FarthestM { get; private set; }
+
+    /// <summary>
+    /// Whether a flight that ended with this outcome at this position is an arrival.
+    /// </summary>
+    /// <param name="outcome">How the integration ended.</param>
+    /// <param name="position">Where it ended.</param>
+    /// <returns>
+    /// True for a crossing of the plane on the detector. False for every other outcome, and
+    /// for a crossing outside a declared radius - see <see cref="IsMiss"/> to tell the two
+    /// apart.
+    /// </returns>
+    public bool Counts(TrajectoryOutcome outcome, Vec3 position)
+    {
+        if (outcome != TrajectoryOutcome.StopConditionMet)
+        {
+            return false;
+        }
+
+        if (!_model.IsOnDetector(position))
+        {
+            Missed++;
+            FarthestM = Math.Max(FarthestM, _model.DetectorOffset(position));
+            return false;
+        }
+
+        Arrived++;
+
+        if (_box is { } box && OutsideShadow(position, _model.DetectorNormal, box.Min, box.Max))
+        {
+            Beyond++;
+            FarthestM = Math.Max(FarthestM, _model.DetectorOffset(position));
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Whether a flight crossed the plane outside a declared radius, without counting it.
+    /// </summary>
+    /// <param name="outcome">How the integration ended.</param>
+    /// <param name="position">Where it ended.</param>
+    /// <returns>True when the ion reached the plane and missed the detector.</returns>
+    public bool IsMiss(TrajectoryOutcome outcome, Vec3 position) =>
+        outcome == TrajectoryOutcome.StopConditionMet && !_model.IsOnDetector(position);
+
+    /// <summary>
+    /// The warning an unbounded detector plane earns when it counted ions that had left the
+    /// instrument, or null when it counted none.
+    /// </summary>
+    /// <returns>A warning that cannot be suppressed, naming how many and how far.</returns>
+    /// <remarks>
+    /// Qualified, not a validity violation: the count is exactly what the document asked
+    /// for - a plane with no edge - and holds on the stated condition that the real detector
+    /// is at least that large. The reader is told which condition, and what to declare.
+    /// </remarks>
+    public ValidityWarning? Warning() =>
+        Beyond == 0
+            ? null
+            : new ValidityWarning(
+                BeyondCode,
+                $"{Beyond} of {Arrived} counted arrival(s) crossed the detector plane outside the "
+                + "shadow of every solved domain, up to "
+                + $"{(FarthestM * 1e3).ToString("G4", System.Globalization.CultureInfo.InvariantCulture)} mm "
+                + "from the detector point. Nothing the model solves lies upstream of where they "
+                + "landed: they left the solved geometry through its side, or spread wider than it "
+                + "after its exit. They count as arrived, and every figure taken from the arrivals "
+                + "includes them, because the detector declares no extent and a plane has no edge. "
+                + "Declare /detector/radius to itemize them as a loss instead",
+                WarningSeverity.Qualified);
+
+    /// <summary>
+    /// What the detector has to say about one flown ion: whether it missed a declared
+    /// radius, and the warning that goes on its flight time either way.
+    /// </summary>
+    /// <param name="model">The validated model.</param>
+    /// <param name="outcome">How the one integration ended.</param>
+    /// <param name="position">Where it ended.</param>
+    /// <returns>
+    /// Whether the ion crossed the plane outside the declared radius, and the warnings that
+    /// earns: <see cref="MissedCode"/> for a miss, <see cref="BeyondCode"/> for an arrival
+    /// an unbounded plane counted outside the instrument's shadow, otherwise none.
+    /// </returns>
+    /// <remarks>
+    /// One function for <c>einzel run</c> and <c>einzel preview</c>, so the two cannot come
+    /// to describe the same ion differently - which is how run and test came to disagree
+    /// twice, each time by one of them gaining something the other did not.
+    /// </remarks>
+    public static (bool Missed, IReadOnlyList<ValidityWarning> Warnings) OfOneIon(
+        CompiledModel model, TrajectoryOutcome outcome, Vec3 position)
+    {
+        var tally = new DetectorTally(model);
+
+        if (tally.Counts(outcome, position))
+        {
+            return (false, tally.Warning() is { } beyond ? [beyond] : []);
+        }
+
+        if (tally.Missed == 0)
+        {
+            return (false, []);
+        }
+
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+
+        return (true,
+        [
+            new ValidityWarning(
+                MissedCode,
+                "the ion crossed the detector plane "
+                + $"{(tally.FarthestM * 1e3).ToString("G4", invariant)} mm "
+                + "from the detector point, outside the declared radius of "
+                + $"{(model.DetectorRadiusSi!.Value * 1e3).ToString("G4", invariant)} mm. "
+                + "It did not arrive: the flight time reported is the time to the plane, and "
+                + "the outcome is " + MissedOutcome,
+                WarningSeverity.Qualified),
+        ]);
+    }
+
+    /// <summary>Sends <see cref="Warning"/> to a sink, when there is one of each.</summary>
+    /// <param name="report">Where warnings go, or null.</param>
+    public void Report(Action<ValidityWarning>? report)
+    {
+        if (report is not null && Warning() is { } warning)
+        {
+            report(warning);
+        }
+    }
+
+    /// <summary>
+    /// The box every solved domain lies in, grown to hold the source and the detector
+    /// point, or null where the model solves nothing.
+    /// </summary>
+    internal static (Vec3 Min, Vec3 Max)? InstrumentBox(CompiledModel model)
+    {
+        double minX = double.PositiveInfinity, minY = double.PositiveInfinity, minZ = double.PositiveInfinity;
+        double maxX = double.NegativeInfinity, maxY = double.NegativeInfinity, maxZ = double.NegativeInfinity;
+        var any = false;
+
+        void Cover(double x0, double x1, double y0, double y1, double z0, double z1)
+        {
+            minX = Math.Min(minX, Math.Min(x0, x1));
+            maxX = Math.Max(maxX, Math.Max(x0, x1));
+            minY = Math.Min(minY, Math.Min(y0, y1));
+            maxY = Math.Max(maxY, Math.Max(y0, y1));
+            minZ = Math.Min(minZ, Math.Min(z0, z1));
+            maxZ = Math.Max(maxZ, Math.Max(z0, z1));
+        }
+
+        foreach (var element in model.Fields)
+        {
+            if (element.Solve is { } plane)
+            {
+                any = true;
+
+                // A cylindrical half-plane is a solid of revolution and reaches its outer
+                // radius in every transverse direction. A cross-section repeats along z
+                // without end, so it bounds nothing there.
+                var cylindrical = plane.Symmetry == SolveSymmetry.Cylindrical;
+                var radius = Math.Max(Math.Abs(plane.MinY), Math.Abs(plane.MaxY));
+                var (y0, y1) = cylindrical ? (-radius, radius) : (plane.MinY, plane.MaxY);
+                var (z0, z1) = cylindrical
+                    ? (-radius, radius)
+                    : (double.NegativeInfinity, double.PositiveInfinity);
+
+                Cover(plane.MinX, plane.MaxX, y0, y1, z0, z1);
+
+                if (plane.ReflectAboutX is { } mirror)
+                {
+                    Cover((2.0 * mirror) - plane.MaxX, (2.0 * mirror) - plane.MinX, y0, y1, z0, z1);
+                }
+            }
+
+            if (element.Solve3D is { } volume)
+            {
+                any = true;
+                Cover(volume.MinX, volume.MaxX, volume.MinY, volume.MaxY, volume.MinZ, volume.MaxZ);
+
+                if (volume.ReflectAboutX is { } mirror)
+                {
+                    Cover(
+                        (2.0 * mirror) - volume.MaxX, (2.0 * mirror) - volume.MinX,
+                        volume.MinY, volume.MaxY, volume.MinZ, volume.MaxZ);
+                }
+            }
+        }
+
+        if (!any)
+        {
+            return null;
+        }
+
+        // A bounded analytic element is declared instrument too, and so are the two points
+        // every model has. Growing the box can only make the check quieter.
+        foreach (var element in model.Fields)
+        {
+            if (element.Region is { } region)
+            {
+                Cover(region.MinX, region.MaxX, region.MinY, region.MaxY, region.MinZ, region.MaxZ);
+            }
+        }
+
+        var source = model.SourcePosition;
+        var detector = model.DetectorPoint;
+        Cover(source.X, detector.X, source.Y, detector.Y, source.Z, detector.Z);
+
+        return (new Vec3(minX, minY, minZ), new Vec3(maxX, maxY, maxZ));
+    }
+
+    /// <summary>
+    /// Whether the line through a point along a direction misses an axis-aligned box.
+    /// </summary>
+    /// <remarks>
+    /// The slab test, over the whole line and not a ray: the box may lie on either side of
+    /// the plane. The box is grown by a billionth of its own size first, so a crossing on a
+    /// face of the domain - an ion that grazed a wall it was allowed to graze - is inside
+    /// whichever way the last bit fell.
+    /// </remarks>
+    internal static bool OutsideShadow(Vec3 point, Vec3 direction, Vec3 min, Vec3 max)
+    {
+        var near = double.NegativeInfinity;
+        var far = double.PositiveInfinity;
+
+        return Misses(point.X, direction.X, min.X, max.X, ref near, ref far)
+            || Misses(point.Y, direction.Y, min.Y, max.Y, ref near, ref far)
+            || Misses(point.Z, direction.Z, min.Z, max.Z, ref near, ref far);
+    }
+
+    private static bool Misses(
+        double point, double direction, double min, double max, ref double near, ref double far)
+    {
+        if (double.IsNegativeInfinity(min) && double.IsPositiveInfinity(max))
+        {
+            return false;
+        }
+
+        var slack = 1e-9 * Math.Max(max - min, Math.Max(Math.Abs(min), Math.Abs(max)));
+        min -= slack;
+        max += slack;
+
+        if (Math.Abs(direction) < 1e-12)
+        {
+            return point < min || point > max;
+        }
+
+        var first = (min - point) / direction;
+        var second = (max - point) / direction;
+
+        near = Math.Max(near, Math.Min(first, second));
+        far = Math.Min(far, Math.Max(first, second));
+
+        return near > far;
+    }
+}

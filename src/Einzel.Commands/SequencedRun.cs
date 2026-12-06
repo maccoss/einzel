@@ -817,6 +817,8 @@ public static class SequencedRun
                 + "leg can resolve - was not flown", WarningSeverity.Qualified));
         }
 
+        var tally = new DetectorTally(model);
+
         foreach (var flight in members)
         {
             if (!flight.Outcome.Completed())
@@ -843,8 +845,15 @@ public static class SequencedRun
                     flying.Add(flight.FinalState);
                     break;
 
-                case TrajectoryOutcome.StopConditionMet:
+                case TrajectoryOutcome.StopConditionMet
+                    when tally.Counts(flight.Outcome, flight.FinalState.Position):
                     arrived++;
+                    break;
+
+                // Reached the plane outside the detector's declared radius: past the
+                // detector, so it leaves the packet, and it is a named loss.
+                case TrajectoryOutcome.StopConditionMet:
+                    lost[DetectorTally.MissedChannel] = lost.GetValueOrDefault(DetectorTally.MissedChannel) + 1;
                     break;
 
                 default:
@@ -855,6 +864,13 @@ public static class SequencedRun
                     lost[channel] = lost.GetValueOrDefault(channel) + 1;
                     break;
             }
+        }
+
+        // The same word an unsequenced run has on an unbounded plane that counted ions which
+        // had left the instrument, said once per leg that earned it.
+        if (tally.Warning() is { } beyond)
+        {
+            warnings.Add(beyond);
         }
 
         return ([.. flying], arrived, lost);
@@ -1082,6 +1098,16 @@ public static class SequencedRun
         // asked for.
         var edges = DiffusionRun.EdgesFor(model, grid);
         var selfField = DiffusionRun.SelfFieldFor(model, grid, absorbers, edges, species);
+
+        // How a declared detector radius met the density, said once for the run: it is
+        // about the grid and the detector, which no phase changes.
+        foreach (var warning in DiffusionRun.DetectorWindowWarnings(model, edges))
+        {
+            if (!warnings.Any(w => w.Code == warning.Code))
+            {
+                warnings.Add(warning);
+            }
+        }
 
         var result = DriftDiffusion.Run(
             density,

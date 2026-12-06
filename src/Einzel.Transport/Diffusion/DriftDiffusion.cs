@@ -514,7 +514,36 @@ public static class DriftDiffusion
         Escape MinX = Escape.Absorbing,
         Escape MaxX = Escape.Collecting,
         Escape MinY = Escape.Reflecting,
-        Escape MaxY = Escape.Absorbing);
+        Escape MaxY = Escape.Absorbing)
+    {
+        /// <summary>
+        /// Optional: the part of a collecting edge that collects. Null, the default, means
+        /// the whole edge does, which is what every run before this property existed did.
+        /// </summary>
+        public CollectingWindow? Window { get; init; }
+    }
+
+    /// <summary>
+    /// The part of a collecting edge that is detector, measured along the edge.
+    /// </summary>
+    /// <param name="Center">The middle of the window, along the edge's own coordinate, in meters.</param>
+    /// <param name="HalfWidth">How far either side of it the edge collects, in meters.</param>
+    /// <param name="OutsideName">The loss a cell beyond it is itemized under.</param>
+    /// <remarks>
+    /// <para>
+    /// <b>It changes the ledger and nothing else.</b> A cell on the collecting edge whose
+    /// center lies outside the window still loses its ions across that edge at the same
+    /// rate - the tracked grid ends there either way - but they are counted under
+    /// <paramref name="OutsideName"/> and not as collected. No coefficient moves, so the
+    /// density at every node and every step is the same to the bit with and without one.
+    /// </para>
+    /// <para>
+    /// The window's edge is resolved to the cell: a cell is inside or outside by where its
+    /// node is, so the edge sits on a cell boundary within half a cell of where it was
+    /// declared.
+    /// </para>
+    /// </remarks>
+    public readonly record struct CollectingWindow(double Center, double HalfWidth, string OutsideName);
 
     /// <summary>
     /// The largest step both stability limits allow.

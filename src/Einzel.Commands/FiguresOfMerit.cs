@@ -618,7 +618,14 @@ public static class FiguresOfMerit
         // A draw whose ion never reaches the detector has no flight time. That is
         // a result about the geometry, not a failure of the study, and the sweep
         // records it as such.
-        return result.Outcome == TrajectoryOutcome.StopConditionMet ? result : null;
+        //
+        // Nor has one that crossed the plane outside the detector's declared radius: the
+        // time to the plane is not an arrival time.
+        var tally = new DetectorTally(model);
+        var arrived = tally.Counts(result.Outcome, result.FinalState.Position);
+        tally.Report(report);
+
+        return arrived ? result : null;
     }
 
     /// <summary>
@@ -664,6 +671,7 @@ public static class FiguresOfMerit
         var samples = new List<(double, double)>(ions);
         var members = Math.Max(3, ions);
         var (_, species, field, settings, detector, collisions) = Setup(model, report: report);
+        var tally = new DetectorTally(model);
 
         for (var k = 0; k < members; k++)
         {
@@ -674,11 +682,13 @@ public static class FiguresOfMerit
                 LaunchAt(model, offset), species, field, settings, detector,
                 collisions: collisions?.Invoke());
 
-            if (result.Outcome == TrajectoryOutcome.StopConditionMet)
+            if (tally.Counts(result.Outcome, result.FinalState.Position))
             {
                 samples.Add((offset, result.FlightTimeSeconds));
             }
         }
+
+        tally.Report(report);
 
         return samples;
     }
@@ -847,6 +857,7 @@ public static class FiguresOfMerit
         // `FlyCloud` has always shared one field across every ion in a cloud, so this
         // is that established arrangement applied to the sweep beside it.
         var (_, species, field, settings, detector, collisions) = Setup(model, report: report);
+        var tally = new DetectorTally(model);
 
         for (var k = 0; k < members; k++)
         {
@@ -857,11 +868,13 @@ public static class FiguresOfMerit
                 LaunchAt(model, offset), species, field, settings, detector,
                 collisions: collisions?.Invoke());
 
-            if (result.Outcome == TrajectoryOutcome.StopConditionMet)
+            if (tally.Counts(result.Outcome, result.FinalState.Position))
             {
                 arrivals.Add(result.FlightTimeSeconds);
             }
         }
+
+        tally.Report(report);
 
         return arrivals.Count >= 2 ? ArrivalTimePeak.FromArrivals(arrivals, members) : null;
     }
@@ -903,8 +916,10 @@ public static class FiguresOfMerit
 
         if (model.ModelsSpaceCharge)
         {
-            return FlyTogether(model, cloud, species, field, settings, detector);
+            return FlyTogether(model, cloud, species, field, settings, detector, report);
         }
+
+        var tally = new DetectorTally(model);
 
         var arrivals = new List<double>(cloud.Length);
         var arrived = new List<PhaseState>(cloud.Length);
@@ -931,7 +946,11 @@ public static class FiguresOfMerit
 
             var result = TrajectoryIntegrator.Integrate(
                 start, species, field, settings, detector, collisions: sampler);
-            events.Add(new IonEvent(index, result.Outcome.ToString(), result.StruckSurface, result.FlightTimeSeconds) { Position = result.FinalState.Position });
+            var missed = tally.IsMiss(result.Outcome, result.FinalState.Position);
+
+            events.Add(new IonEvent(
+                index, missed ? DetectorTally.MissedOutcome : result.Outcome.ToString(),
+                result.StruckSurface, result.FlightTimeSeconds) { Position = result.FinalState.Position });
 
             if (sampler is not null)
             {
@@ -943,7 +962,7 @@ public static class FiguresOfMerit
                 }
             }
 
-            if (result.Outcome == TrajectoryOutcome.StopConditionMet)
+            if (tally.Counts(result.Outcome, result.FinalState.Position))
             {
                 // COL-1: an ion that scattered and still reached the detector is
                 // tracked to it with its arrival time recorded, not discarded as a
@@ -959,6 +978,9 @@ public static class FiguresOfMerit
             // that hit metal, and ACC-5 asks for both.
             var channel = result.Outcome switch
             {
+                // Reached the plane and missed a detector that declares its radius: past
+                // the detector, so it is neither an arrival nor still in flight.
+                TrajectoryOutcome.StopConditionMet => DetectorTally.MissedChannel,
                 TrajectoryOutcome.StruckElectrode => result.StruckSurface ?? "an electrode",
                 TrajectoryOutcome.MaximumFlightTimeReached => "still in flight at the time limit",
                 TrajectoryOutcome.MaximumStepsExceeded => "step limit reached",
@@ -975,6 +997,8 @@ public static class FiguresOfMerit
             }
         }
 
+        tally.Report(report);
+
         return new CloudFlight(
             // Null rather than a throw when fewer than two arrived. A peak needs two
             // points to have a width; the flight around it is still a result, and its
@@ -990,6 +1014,7 @@ public static class FiguresOfMerit
         {
             Remaining = [.. remaining],
             Events = events,
+            DetectorWarnings = tally.Warning() is { } beyond ? [beyond] : [],
         };
     }
 
@@ -1028,9 +1053,11 @@ public static class FiguresOfMerit
         IonSpecies species,
         IElectrostaticField field,
         IntegrationSettings settings,
-        TrajectoryStopFunction detector)
+        TrajectoryStopFunction detector,
+        Action<Core.Results.ValidityWarning>? report)
     {
         var population = model.Cloud.Population ?? model.Cloud.Ions;
+        var tally = new DetectorTally(model);
 
         var interaction = PacketInteraction(model, cloud, species, population);
 
@@ -1072,9 +1099,13 @@ public static class FiguresOfMerit
 
         foreach (var member in result.Members)
         {
-            events.Add(new IonEvent(events.Count, member.Outcome.ToString(), member.StruckSurface, member.FlightTimeSeconds) { Position = member.FinalState.Position });
+            var missed = tally.IsMiss(member.Outcome, member.FinalState.Position);
 
-            if (member.Outcome == TrajectoryOutcome.StopConditionMet)
+            events.Add(new IonEvent(
+                events.Count, missed ? DetectorTally.MissedOutcome : member.Outcome.ToString(),
+                member.StruckSurface, member.FlightTimeSeconds) { Position = member.FinalState.Position });
+
+            if (tally.Counts(member.Outcome, member.FinalState.Position))
             {
                 arrivals.Add(member.FlightTimeSeconds);
                 arrived.Add(member.FinalState);
@@ -1085,6 +1116,7 @@ public static class FiguresOfMerit
             // reads the same whether or not the ions pushed on each other.
             var channel = member.Outcome switch
             {
+                TrajectoryOutcome.StopConditionMet => DetectorTally.MissedChannel,
                 TrajectoryOutcome.StruckElectrode => member.StruckSurface ?? "an electrode",
                 TrajectoryOutcome.MaximumFlightTimeReached => "still in flight at the time limit",
                 TrajectoryOutcome.MaximumStepsExceeded => "step limit reached",
@@ -1100,6 +1132,8 @@ public static class FiguresOfMerit
         // defect. This path had the unguarded call, so a space-charge scan in which every
         // ion left through the rods ended in INTERNAL_ERROR - the failure Amendment 15
         // fixed on the other loop, reintroduced here.
+        tally.Report(report);
+
         return new CloudFlight(
             arrivals.Count >= 2 ? ArrivalTimePeak.FromArrivals(arrivals, model.Cloud.Ions) : null,
             [.. arrived],
@@ -1111,6 +1145,7 @@ public static class FiguresOfMerit
             ScatteredIons: scattered)
         {
             Events = events,
+            DetectorWarnings = tally.Warning() is { } beyond ? [beyond] : [],
         };
     }
 
@@ -1995,6 +2030,7 @@ public static class FiguresOfMerit
 
         var arrived = 0;
         var members = Distinct(model, spread, ions, report);
+        var tally = new DetectorTally(model);
 
         for (var k = 0; k < members; k++)
         {
@@ -2005,11 +2041,13 @@ public static class FiguresOfMerit
             var result = TrajectoryIntegrator.Integrate(
                 launch, species, field, settings, detector, collisions: collisions?.Invoke());
 
-            if (result.Outcome == TrajectoryOutcome.StopConditionMet)
+            if (tally.Counts(result.Outcome, result.FinalState.Position))
             {
                 arrived++;
             }
         }
+
+        tally.Report(report);
 
         return (arrived, members);
     }

@@ -61,7 +61,7 @@ public sealed record ConductorSurface(
 /// </para>
 /// <para>
 /// <b>Both are drawing conventions rather than dimensions</b> (GRD-12). A source is a point
-/// and a detector is an unbounded plane; the sphere and the quad drawn for them have sizes
+/// and a detector is a plane (its declared <c>radius</c>, where it has one, is not drawn); the sphere and the quad drawn for them have sizes
 /// chosen to be visible, and <see cref="SpanMm"/> is that choice made explicit rather than
 /// left in the shell where a reader could mistake it for the detector's extent.
 /// </para>
@@ -314,7 +314,7 @@ public static class ViewportCommand
         foreach (var launch in cloud)
         {
             if (Fly(launch, species, field, settings, detector,
-                    model.SampleIntervalSi, samplesPerPath) is { } path)
+                    model.SampleIntervalSi, samplesPerPath, model) is { } path)
             {
                 paths.Add(path);
             }
@@ -1751,7 +1751,8 @@ public static class ViewportCommand
         IntegrationSettings settings,
         TrajectoryStopFunction detector,
         double scoutInterval,
-        int samples)
+        int samples,
+        CompiledModel model)
     {
         // Scouted at the model's own cadence to learn how long the flight is. Drawing at
         // that cadence is what gave an einzel lens a three-segment curve through a
@@ -1786,7 +1787,7 @@ public static class ViewportCommand
                 0.5 * species.MassSi * sample.Velocity.LengthSquared / ElementaryCharge);
         }
 
-        return new TrajectoryPath(points, energies, Fate(result));
+        return new TrajectoryPath(points, energies, Fate(result, model));
     }
 
     private static IReadOnlyList<TrajectorySample> Resample(
@@ -1810,8 +1811,10 @@ public static class ViewportCommand
     /// §16 asks for bundles coloured by fate, and "struck rodYPlus" is a thing to move
     /// while "lost" is not - which is ACC-5's argument applied to a picture.
     /// </remarks>
-    private static string Fate(TrajectoryResult result) => result.Outcome switch
+    private static string Fate(TrajectoryResult result, CompiledModel model) => result.Outcome switch
     {
+        TrajectoryOutcome.StopConditionMet when !model.IsOnDetector(result.FinalState.Position) =>
+            DetectorTally.MissedChannel,
         TrajectoryOutcome.StopConditionMet => "arrived",
         TrajectoryOutcome.StruckElectrode => result.StruckSurface ?? "an electrode",
         _ => result.Outcome.ToString(),

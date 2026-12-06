@@ -198,6 +198,7 @@ public static class ModelValidator
             Fields = fields,
             DetectorPoint = detector.Value.Point,
             DetectorNormal = detector.Value.Normal,
+            DetectorRadiusSi = detector.Value.Radius,
             TransportMode = transport.Mode,
 
             // A phase that names no mode keeps the model's, which is the same rule its
@@ -4529,7 +4530,7 @@ public static class ModelValidator
     }
 
 
-    private static (Vec3 Point, Vec3 Normal)? ValidateDetector(DetectorDocument? detector, IReadOnlyDictionary<string, Quantity> p, List<EinzelError> errors)
+    private static (Vec3 Point, Vec3 Normal, double? Radius)? ValidateDetector(DetectorDocument? detector, IReadOnlyDictionary<string, Quantity> p, List<EinzelError> errors)
     {
         if (detector is null)
         {
@@ -4541,7 +4542,42 @@ public static class ModelValidator
         var point = TryVector(detector.PlanePoint, "/detector/planePoint", Dimension.LengthDimension, p, errors);
         var normal = TryDirection(detector.Normal, "/detector/normal", errors, p);
 
-        return point is null || normal is null ? null : (point.Value, normal.Value);
+        // Optional, and absent is not zero: no radius means the whole plane collects, which
+        // is what every document before 0.16 said by saying nothing.
+        double? radius = null;
+        var radiusValid = true;
+
+        if (detector.Radius is not null)
+        {
+            var value = TryQuantity(detector.Radius, "/detector/radius", Dimension.LengthDimension, p, errors);
+
+            if (value is null)
+            {
+                radiusValid = false;
+            }
+            else if (!(value.Value.SiValue > 0.0) || double.IsInfinity(value.Value.SiValue))
+            {
+                // Written so that NaN is refused too: every comparison with it is false.
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = "/detector/radius",
+                    Constraint = "a detector's radius must be a positive, finite length; a detector "
+                        + "of no size collects nothing",
+                    Observed = new ObservedValue(value.Value.SiValue, "m"),
+                    Suggestion = "give the radius of the collecting disc about planePoint, or omit "
+                        + "\"radius\" for a plane that collects everywhere",
+                });
+
+                radiusValid = false;
+            }
+            else
+            {
+                radius = value.Value.SiValue;
+            }
+        }
+
+        return point is null || normal is null || !radiusValid ? null : (point.Value, normal.Value, radius);
     }
 
     private sealed record TransportValues(

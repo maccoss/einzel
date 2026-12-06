@@ -309,7 +309,8 @@ public static class ModeComparison
             var result = TrajectoryIntegrator.Integrate(
                 cloud[i], species, field, settings, detector, collisions: sampler);
 
-            if (result.Outcome == TrajectoryOutcome.StopConditionMet)
+            if (result.Outcome == TrajectoryOutcome.StopConditionMet
+                && model.IsOnDetector(result.FinalState.Position))
             {
                 arrivals.Add(result.FlightTimeSeconds * 1e6);
             }

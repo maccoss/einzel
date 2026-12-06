@@ -22,7 +22,7 @@ public sealed record LossChannel(string Surface, int Ions);
 /// the losses by surface and the arrival-time peak are all computed from.
 /// </summary>
 /// <param name="Ion">The ion's index in the cloud, from zero.</param>
-/// <param name="Outcome">The integrator's outcome name: <c>StopConditionMet</c> for an arrival, <c>StruckElectrode</c>, <c>MaximumFlightTimeReached</c>, and so on.</param>
+/// <param name="Outcome">The integrator's outcome name: <c>StopConditionMet</c> for an arrival, <c>MissedDetector</c> for a crossing of the plane outside the detector's declared radius, <c>StruckElectrode</c>, <c>MaximumFlightTimeReached</c>, and so on.</param>
 /// <param name="Surface">The electrode struck, by the name the model author wrote; null unless the outcome is a strike.</param>
 /// <param name="TimeSeconds">When the flight ended, in seconds from launch.</param>
 /// <remarks>
@@ -101,4 +101,15 @@ public sealed record CloudFlight(
 
     /// <summary>Every launched ion's outcome and end time, in launch order.</summary>
     public IReadOnlyList<IonEvent> Events { get; init; } = [];
+
+    /// <summary>
+    /// What the detector has to say about the arrivals: empty, or the one warning that an
+    /// unbounded detector plane counted ions that had left the instrument.
+    /// </summary>
+    /// <remarks>
+    /// Carried on the flight as well as sent to the caller's sink, because a caller with no
+    /// sink - <c>einzel run</c> assembles its own warning list - would otherwise drop it at
+    /// this seam, which is where evidence about a computation has been dropped before.
+    /// </remarks>
+    public IReadOnlyList<Core.Results.ValidityWarning> DetectorWarnings { get; init; } = [];
 }
