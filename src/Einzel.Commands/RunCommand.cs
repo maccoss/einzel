@@ -625,7 +625,7 @@ public sealed record RunOutcome
 public static class RunCommand
 {
     /// <summary>Flies the declared cloud and reports what it did.</summary>
-    private static EnsembleOutcome? Ensemble(
+    private static (EnsembleOutcome Outcome, bool Finished) Ensemble(
         CompiledModel model, IReadOnlyList<ValidityWarning> fieldWarnings)
     {
         var flight = FiguresOfMerit.FlyCloud(model);
@@ -693,6 +693,10 @@ public static class RunCommand
         var warnings = (IReadOnlyList<ValidityWarning>)
             [
                 .. fieldWarnings,
+
+                // The flight's own account of itself: an integrator that gave up on members
+                // of the cloud says so on every number read off what was left.
+                .. flight.Warnings,
                 .. SpaceChargeWarnings(
                     charge, limit, model,
                     (double)charge.Population / Math.Max(1, model.Cloud.Ions)),
@@ -715,11 +719,13 @@ public static class RunCommand
             new Evidence.Ensemble(launched, launched >= 100),
             []);
 
-        return new EnsembleOutcome
+        return (new EnsembleOutcome
         {
             Launched = launched,
             Arrived = arrived,
-            Confined = MeasuredJson.From(confined, "1"),
+            // The same warnings as the transmission beside it: a member the integrator gave up on
+            // is not held, so an unfinished cloud lowers this fraction for a numerical reason.
+            Confined = MeasuredJson.From(Carry(confined, warnings), "1"),
             Collisions = flight.Collisions,
             ScatteredIons = flight.ScatteredIons,
 
@@ -757,7 +763,7 @@ public static class RunCommand
             // null rather than passed through, because the alternative is a
             // not-a-number in a document format that cannot represent one.
             PacketTwissAlpha = packet is { Wider.GeometricM: > 0.0 } p ? p.Wider.TwissAlpha : null,
-        };
+        }, flight.Finished);
     }
 
     /// <summary>
@@ -2486,7 +2492,14 @@ public static class RunCommand
         // measured uncertainty for a sampled one.
         if (model.Cloud.IsCloud)
         {
-            run = run with { Ensemble = Ensemble(model, fieldWarnings) };
+            var (ensemble, finished) = Ensemble(model, fieldWarnings);
+
+            // The nominal ion finishing is not the cloud finishing. Completion asks whether
+            // the engine computed what the document describes, and a cloud the integrator gave
+            // up on part way is one it did not - whichever path flew it. The two differ for a
+            // space-charge packet in particular: its shared step cannot land on a declared
+            // field jump and the single-ion flight this was read off can.
+            run = run with { Ensemble = ensemble, Completed = run.Completed && finished };
         }
 
         var resultPath = Path.Combine(project.Results, $"{stem}.result.json");

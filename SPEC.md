@@ -2853,11 +2853,60 @@ published numbers.
   while a least-squares fit's uncertainty grows with the order (the cubic term divides by the
   spread cubed). Propagate the fit's covariance per coefficient. In a gas the scan uses common
   random numbers, so what the residual sees is the energy dependence, not collision noise.
-- **`PacketIntegrator` has none of the single-ion path's time guards** (confirmed): no
-  RF-period step cap, no landing on sequencer switches, and a resolution cap computed once from
-  launch speed, so a packet launched at rest has none. No test flies a packet in a driven or
-  staged field. It also accepts a step at the minimum size with the error norm above one and
-  says nothing (reported), where the single-ion path reports `StepSizeUnderflow`.
+- ~~**`PacketIntegrator` has none of the single-ion path's time guards**~~ - **done,
+  2026-12-05**, three of the four here and the fourth already by the sequence-boundary work
+  (PR #76, `PacketSwitchLandingTests`). Re-established on the checkout before changing anything:
+  landing on switches was present; the other three were open and each is reproduced by a test
+  that fails without its guard (`PacketTimeGuardTests`). **The RF-period cap**: the same twenty
+  steps a cycle, read from the single-ion path's own constant. A uniform 1 MHz drive flown with
+  a first step of ninety periods - every Dormand-Prince stage on a whole cycle - ended at
+  34,735 m/s in 3 steps where the closed form is at rest (quiver speed 3.07 m/s); capped, 4e-10
+  m/s. In an ideal quadrupole at a loose tolerance, 4.8 steps a cycle and 2.8e-2 of the
+  excursion from the single-ion flights after 200 cycles; capped, 20.0 and 9.6e-6. **The
+  resolution cap** is now also taken every step, per member, as the time to travel one
+  resolution length from the speed and acceleration it has now: a packet released at rest in one
+  solved element stepped across a three-plate lens in another, 400 mm on with exactly zero field
+  between, and arrived 3.7e-3 early; with the cap, 7e-9 and 9e-9 from its single-ion flights.
+  **Underflow**: a step at the smallest size with its error above tolerance ends the packet as
+  `StepSizeUnderflow`; at an undeclared thousand-fold field jump the packet used to fly on to
+  its time limit and report an ordinary outcome. A step cut to a switch or the ceiling closer
+  than the smallest step is still taken, as the single-ion path ends or restarts there; one of
+  exactly the smallest size is not (both pinned by a test, either way round). **And the outcome
+  reaches the run**: `einzel run`, `einzel test` and every study figure read a cloud through
+  `FiguresOfMerit.FlyCloud`, which counted an underflowed member as a loss and said nothing,
+  while the run's completion came from the single-ion nominal flight. A cloud the integrator
+  gave up on now carries `ensemble.integration-incomplete` (a validity violation) on its
+  numbers and into a study's ledger, and clears the run's `completed`; the same holds for the
+  independent-ion path, which had the same silence. **What moves**: every driven packet run
+  (`direct` or `pic` space charge with a drive) and every packet run through a gridded field
+  takes a different step sequence, within tolerance - the per-step cap is below the launch cap
+  as soon as a member accelerates at all; a packet in a static analytic field takes the same
+  steps, but now ends as `StepSizeUnderflow` where it used to accept a step at the smallest
+  size, which at a declared discontinuity happens only with a raised smallest step or a
+  tolerance near 1e-14 (the single-ion path underflows there too). **A review of the change
+  added four more.** The travel cap predicts from the speed and acceleration at a step's start, so
+  a member at rest in a field ramping up from zero has neither and the cap is infinite; the step
+  is now also measured after it is taken and refused when it carried a member more than two
+  resolution lengths (a 0 to 1000 V/m ramp over 10 us, first step the whole flight: 1 step across
+  32 lengths before, 34 after, landing on the closed form `q E0 T^2 / 6m`). A field whose caps ask
+  for less than the smallest step - a 1 MHz drive with a smallest step of 1e-7 s - is now
+  `StepSizeUnderflow` before the step, as on the single-ion path, where it was stepped below the
+  floor. `ensemble.integration-incomplete` is carried on the confined fraction as on the
+  transmission beside it, and `FiguresOfMerit.Measure` puts every warning the measurement earned on
+  its envelope whether or not a callback was passed, which is how `einzel results` asks. And the
+  solver-behavior version (`SolverBehaviourVersion`) goes to 4, so a packet manifest written before these guards reads as
+  drifted under `einzel verify`. **Not re-measured**: the linear-ion-trap
+  space-charge figures (the cooled-slice shifts, the 400-macroparticle scan, the thirteen-run
+  volume capacity study), which are hours to days and are chaotic ensembles compared against
+  their own realization spread. **Not done**: the
+  turning-point cap is not carried over, so a static gas-free packet in a mirror does not take
+  the single-ion path's steps (it is off in the single-ion path for driven and collisional
+  flights and section 11's own finding is that it does not help); the per-step resolution cap
+  is one length and ignores `ResolutionCellsPerStep`, because the packet still looks for an
+  electrode only where a step ends; no case was found where the packet underflows and the
+  single-ion nominal flight does not, so clearing `completed` on the cloud alone is untested;
+  and the single-ion path's own gap, an ion at rest at zero potential, is the separate item
+  below.
 - **No run-time maximum-principle check** (confirmed; **done 2026-12-05**). `einzel solve`
   printed the peak potential and nothing compared it with what was applied, so the "486 V of
   100, reported as converged" class was caught by tests and the coarsening guard and never by a
@@ -2907,7 +2956,12 @@ published numbers.
   drift of order 0.5 (`docs/gallery-einzel-lens.md`): a non-suppressible violation that cannot
   mean what it says, which is the kind readers learn to skim.
 - **An ion at rest at zero potential has no resolution step cap** (reported; the consequence,
-  stepping through an electrode one cell thick, is suspected and untested).
+  stepping through an electrode one cell thick, is suspected and untested). Measured by a
+  review probe of the packet fix: an ion held at rest at earth by a staged solved field, then
+  pushed, through a solved lens 400 mm on - the single-ion flight arrived at 10,845 m/s where
+  the potentials allow 5,564, 4.6e-2 early against a reference held to 5 ns steps, while the
+  packet with its per-step cap was 3e-8 from it. So packet and single-ion parity does not hold
+  for a staged at-rest launch through a gridded field until this is fixed.
 - **Mean-field space charge has no dielectric-relaxation step limit** (suspected). At the TIMS
   capacity study's 10^8 row the relaxation time is of order 14 ns against a 56 ns step; halve
   the step or refresh every step before leaning on that row or its unexplained 19 percent.

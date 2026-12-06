@@ -330,6 +330,42 @@ public static class FiguresOfMerit
 
         _ = Describe(name);
 
+        // GRD-2 on the envelope itself, not only on the caller's sink. A measured figure is a
+        // GRD-1 envelope with room for its warnings, so what its own flight earned - a cloud the
+        // integrator gave up on part way, above all - is carried on it rather than handed to a
+        // callback that a caller such as `einzel results` does not pass. Forwarded as well, so a
+        // caller that does pass one still hears it.
+        var earned = new List<Core.Results.ValidityWarning>();
+
+        void Earn(Core.Results.ValidityWarning warning)
+        {
+            earned.Add(warning);
+            report?.Invoke(warning);
+        }
+
+        var measured = MeasureReporting(name, model, energySpread, ions, Earn);
+
+        if (measured is null)
+        {
+            return null;
+        }
+
+        foreach (var warning in earned.DistinctBy(one => (one.Code, one.Message, one.Severity)))
+        {
+            measured = measured.WithWarning(warning);
+        }
+
+        return measured;
+    }
+
+    /// <summary>The figures <see cref="Measure"/> covers, reporting what each earns.</summary>
+    private static Core.Results.Measured? MeasureReporting(
+        string name,
+        CompiledModel model,
+        double energySpread,
+        int ions,
+        Action<Core.Results.ValidityWarning> report)
+    {
         return name switch
         {
             // The arrival-time peak's own statistics, resampled over the arrivals that
@@ -922,7 +958,7 @@ public static class FiguresOfMerit
 
         if (model.ModelsSpaceCharge)
         {
-            return FlyTogether(model, cloud, species, field, settings, detector);
+            return FlyTogether(model, cloud, species, field, settings, detector, report);
         }
 
         var arrivals = new List<double>(cloud.Length);
@@ -934,6 +970,7 @@ public static class FiguresOfMerit
         var scattered = 0;
         var remaining = new List<PhaseState>();
         var events = new List<IonEvent>(cloud.Length);
+        var gaveUp = new List<(TrajectoryOutcome Outcome, double Seconds)>();
 
         for (var index = 0; index < cloud.Length; index++)
         {
@@ -953,6 +990,11 @@ public static class FiguresOfMerit
             var result = TrajectoryIntegrator.Integrate(
                 start, species, field, settings, detector, collisions: sampler);
             events.Add(new IonEvent(index, result.Outcome.ToString(), result.StruckSurface, result.FlightTimeSeconds) { Position = result.FinalState.Position });
+
+            if (!result.Outcome.Completed())
+            {
+                gaveUp.Add((result.Outcome, result.FlightTimeSeconds));
+            }
 
             if (sampler is not null)
             {
@@ -1011,7 +1053,63 @@ public static class FiguresOfMerit
         {
             Remaining = [.. remaining],
             Events = events,
+            Warnings = Unfinished(gaveUp, cloud.Length, together: false, report),
+            Finished = gaveUp.Count == 0,
         };
+    }
+
+    /// <summary>
+    /// The warning a cloud earns when the integrator gave up on any of its members, sent to
+    /// <paramref name="report"/> and returned for the flight to carry.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// An underflowed member is counted in the loss table as "step size underflow", beside the
+    /// electrodes ions struck, and a transmission, a peak width and an emittance are then
+    /// computed from whoever is left. Nothing on those numbers said the integration had
+    /// stopped part way - and a study ranking one of them receives a plain number and a ledger
+    /// with nothing in it. The run's own completion is read off the nominal single-ion flight,
+    /// which can finish where the cloud does not: a packet advanced on a shared step cannot
+    /// land on a declared field jump and the single-ion path can.
+    /// </para>
+    /// <para>
+    /// A validity violation, so not suppressible (GRD-3): the same grading
+    /// <c>TRAJECTORY_INCOMPLETE</c> gives the nominal flight, and for the same reason.
+    /// </para>
+    /// </remarks>
+    private static IReadOnlyList<Core.Results.ValidityWarning> Unfinished(
+        List<(TrajectoryOutcome Outcome, double Seconds)> gaveUp,
+        int launched,
+        bool together,
+        Action<Core.Results.ValidityWarning>? report)
+    {
+        if (gaveUp.Count == 0)
+        {
+            return [];
+        }
+
+        var earliest = gaveUp.Min(one => one.Seconds);
+        var kinds = string.Join(
+            " and ", gaveUp.Select(one => one.Outcome.ToString()).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+
+        var warning = new Core.Results.ValidityWarning(
+            "ensemble.integration-incomplete",
+            $"the integrator gave up on {gaveUp.Count} of {launched} ions ({kinds}), the first at "
+            + $"{earliest * 1e6:G6} us, so their trajectories stop part way for a numerical reason "
+            + "and not because of anything the instrument did. They are counted among the losses "
+            + "under that name, and the transmission, the peak and the emittance are of the ions "
+            + "that were left"
+            + (together
+                ? ". The packet advances on one shared step, so every ion still in flight at that "
+                  + "instant stopped with it"
+                : string.Empty)
+            + ". Look for a field jump the step cannot resolve, a tolerance tighter than double "
+            + "precision can meet, or a step budget too small for the flight",
+            Core.Results.WarningSeverity.ValidityViolation);
+
+        report?.Invoke(warning);
+
+        return [warning];
     }
 
     /// <summary>
@@ -1049,7 +1147,8 @@ public static class FiguresOfMerit
         IonSpecies species,
         IElectrostaticField field,
         IntegrationSettings settings,
-        TrajectoryStopFunction detector)
+        TrajectoryStopFunction detector,
+        Action<Core.Results.ValidityWarning>? report)
     {
         var population = model.Cloud.Population ?? model.Cloud.Ions;
 
@@ -1077,6 +1176,7 @@ public static class FiguresOfMerit
         var events = new List<IonEvent>(cloud.Length);
         var collisions = 0;
         var scattered = 0;
+        var gaveUp = new List<(TrajectoryOutcome Outcome, double Seconds)>();
 
         if (samplers is not null)
         {
@@ -1094,6 +1194,11 @@ public static class FiguresOfMerit
         foreach (var member in result.Members)
         {
             events.Add(new IonEvent(events.Count, member.Outcome.ToString(), member.StruckSurface, member.FlightTimeSeconds) { Position = member.FinalState.Position });
+
+            if (!member.Outcome.Completed())
+            {
+                gaveUp.Add((member.Outcome, member.FlightTimeSeconds));
+            }
 
             if (member.Outcome == TrajectoryOutcome.StopConditionMet)
             {
@@ -1132,6 +1237,8 @@ public static class FiguresOfMerit
             ScatteredIons: scattered)
         {
             Events = events,
+            Warnings = Unfinished(gaveUp, cloud.Length, together: true, report),
+            Finished = gaveUp.Count == 0,
         };
     }
 

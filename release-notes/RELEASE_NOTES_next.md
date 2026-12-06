@@ -492,6 +492,24 @@ become a feature release without being renamed twice.
   first step - and a mean and a spread were being reported over 7.74e-245 of them.
 - **Ponderomotive caches are invalidated from their defining RF state**, not spatial probes,
   and quiver amplitudes are positive for either charge sign.
+- **A space-charge packet is held to the time guards a single ion is.** With
+  `"spaceCharge": "direct"` or `"pic"` the packet's shared step is now capped at a twentieth of
+  the drive's shortest period, is capped at one mesh cell of travel at the packet's present
+  speed (it was the speed at launch, so a packet released at rest had no cap and could step
+  across a short element after a field-free gap), and a step that cannot meet its tolerance at
+  the smallest size ends the packet's members as `StepSizeUnderflow` where it used to be taken
+  silently. A cloud the integrator gave up on part way - packet or independent ions - now
+  carries the validity violation `ensemble.integration-incomplete` on its numbers and marks the
+  run incomplete, where the members were only counted as losses. A driven packet run, and any
+  packet run through a solved field, takes different steps than before and its numbers move
+  within tolerance; a packet in a static analytic field takes the same steps, but now ends in
+  underflow where it used to accept a step at the smallest size (only with a raised smallest
+  step or a tolerance near 1e-14 at a declared discontinuity). A packet's step is also measured
+  after it is taken, so a packet at rest in a field ramping up from zero cannot cross many mesh
+  cells in one step, and a field that asks for less than the smallest step is a
+  `StepSizeUnderflow`, as for a single ion. The warning is carried on the confined fraction and
+  on every figure `einzel results` reports. The published linear-ion-trap space-charge figures
+  were not re-run.
 
 ## Breaking Changes
 
@@ -599,7 +617,10 @@ become a feature release without being renamed twice.
   reported current after these corrections. 3 covered the corrections above and the landing
   of a step on a composite field's member discontinuities, reworked on main at version 2 (the
   render-surface work); 4 covers every seeded result in a gas, which moved when each ion's
-  collision stream was made independent. The package version is unchanged.
+  collision stream was made independent, and every space-charge packet result, which moved
+  when the packet integrator gained the single-ion path's time guards, so `einzel verify`
+  reports packet manifests written before this release as drifted. The package version is
+  unchanged.
 
 ## Known limits
 
