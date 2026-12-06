@@ -355,7 +355,14 @@ public static class FiguresOfMerit
             measured = measured.WithWarning(warning);
         }
 
-        return measured;
+        // EVERY ENVELOPE THIS RETURNS SAYS WHETHER IT HOLDS THE MESH, here rather than at each
+        // consumer. The note was added to `einzel run`'s ensemble and not to the shell's
+        // results view, which builds its figures through this method - so the same
+        // resolving power carried the note on one surface and not on the other, beside a
+        // flight time whose interval does include the mesh.
+        return MeshUncertainty.CloudNote(model) is { } unmeshed
+            ? measured.WithWarning(unmeshed)
+            : measured;
     }
 
     /// <summary>The figures <see cref="Measure"/> covers, reporting what each earns.</summary>

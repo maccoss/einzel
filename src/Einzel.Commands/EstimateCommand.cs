@@ -180,6 +180,18 @@ public sealed record EstimateOutcome
     public double SelfFieldSeconds { get; init; }
 
     /// <summary>
+    /// What estimating the mesh's share of the flight time's interval costs, of
+    /// <see cref="Seconds"/>: every solved element solved again at twice the cell size, and
+    /// one more flight. Zero where a run makes no such estimate.
+    /// </summary>
+    /// <remarks>
+    /// Split out because it is paid once by <c>einzel run</c> and not at all by a study,
+    /// whose figures of merit fly the declared mesh alone - so a study subtracts it rather
+    /// than multiplying it by its evaluation count, and reports zero here.
+    /// </remarks>
+    public double MeshCompanionSeconds { get; init; }
+
+    /// <summary>
     /// Whether what the trajectories cost was measured. Where it was not - every pilot failed - the
     /// seconds leave the flights out, and <see cref="AboveThreshold"/> is set so the gate refuses
     /// rather than pass a figure that is missing a term.
@@ -195,6 +207,17 @@ public sealed record EstimateOutcome
     /// density at the ends of a study's range without building the field again to find out.
     /// </remarks>
     internal bool CycleAveraged { get; init; }
+
+    /// <summary>
+    /// The run's peak memory without the mesh companion's build, in mebibytes; null where the
+    /// estimate made no such distinction and <see cref="MemoryMiB"/> is it.
+    /// </summary>
+    /// <remarks>
+    /// Internal, and so never serialized: a study's evaluations never build the companion, and
+    /// <see cref="EstimateCommand.ForStudy"/> starts its range from this rather than from a peak
+    /// the companion may have set, which a range that only takes maxima could never take out.
+    /// </remarks>
+    internal double? DeclaredMemoryMiB { get; init; }
 
     /// <summary>
     /// How far the repeated pilots spread, as a fraction of the cheapest.
@@ -1287,6 +1310,17 @@ public static class EstimateCommand
 
         // The density is stepped over the solved fields, which stay live for the whole run.
         var memory = Timeline(plans, diffusiveMemory);
+        var declaredMemory = memory;
+
+        // THE COMPANION IS SOLVED WHILE THE DECLARED FIELD IS STILL LIVE - the run still has
+        // the ensemble and REG-2 to fly through it - so its build peak goes on top of
+        // everything the declared elements retain, not beside them.
+        var companion = MeshUncertainty.Attempted(model);
+
+        if (companion)
+        {
+            memory = Math.Max(memory, CompanionPeakMiB(model, plans));
+        }
 
         var firmness = Math.Max(planeRate.Item3, volumeRate.Item3);
 
@@ -1329,6 +1363,41 @@ public static class EstimateCommand
             basis = basis + " " + fits;
         }
 
+        // THE COMPANION SOLVE A RUN MAKES TO PUT THE MESH IN ITS INTERVAL: every solved
+        // element again at twice the cell size, and the nominal ion flown once through it.
+        // Billed under the same conditions the run tests before it solves anything, at the
+        // same rates as the declared solves, from the companion's own node counts - which
+        // the grid's rounding makes a quarter in a plane and an eighth in a volume, less a
+        // little, since a grid keeps one node more than half on each axis.
+        var companionSeconds = 0.0;
+
+        if (companion)
+        {
+            foreach (var (_, isVolume, companionNodes) in MeshUncertainty.CompanionNodes(model))
+            {
+                companionSeconds += (isVolume ? volumeRate.Item1 : planeRate.Item1) * companionNodes / 1e6;
+            }
+
+            var companionSolves = companionSeconds;
+
+            // FLOWN AT THE LADDER'S FINEST RUNG, not at the declared tolerance the pilot used:
+            // two decades tighter. The step controller's exponent is a fifth, so the step
+            // count - and with it the flight's cost - grows as the tolerance ratio to the
+            // one-fifth power. A scaling of the measured pilot, not a second pilot.
+            var companionFlight = trajectory.Seconds * CompanionFlightFactor;
+
+            companionSeconds += companionFlight;
+            seconds += companionSeconds;
+
+            basis = basis + string.Create(
+                Inv,
+                $" A run also solves every meshed element again at {MeshUncertainty.CellRatio:G2}x the "
+                + $"cell size ({companionSolves:G3} s) and flies the nominal ion through that once at "
+                + $"the convergence ladder's finest tolerance ({companionFlight:G3} s, the pilot scaled "
+                + $"by {CompanionFlightFactor:G3} for the tighter tolerance), to estimate the mesh's "
+                + $"share of the flight time's interval; a study's figures of merit do not.");
+        }
+
         var selfFieldSeconds = 0.0;
 
         if (model.ModelsSpaceCharge)
@@ -1346,6 +1415,7 @@ public static class EstimateCommand
             Elements = elements,
             Seconds = seconds,
             MemoryMiB = memory,
+            DeclaredMemoryMiB = declaredMemory,
 
             // A trajectory cost that could not be measured is not a cost of nothing: the gate
             // refuses rather than pass a number that leaves out the flights.
@@ -1354,6 +1424,7 @@ public static class EstimateCommand
             Basis = basis,
             TrajectorySeconds = trajectory.Seconds,
             SelfFieldSeconds = selfFieldSeconds,
+            MeshCompanionSeconds = companionSeconds,
             TrajectoryMeasured = trajectory.Measured,
             PilotSpread = Math.Max(planeRate.Item3, volumeRate.Item3),
             CycleAveraged = cycleAveraged,
@@ -1404,9 +1475,30 @@ public static class EstimateCommand
     /// next one holds - not the largest element's alone. A density is stepped through all of them,
     /// so it goes on top of everything they retain.
     /// </remarks>
-    private static double Timeline(IReadOnlyList<SolveMemory?> plans, double? diffusiveMiB)
+    private static double Timeline(IReadOnlyList<SolveMemory?> plans, double? diffusiveMiB) =>
+        Timeline(plans, diffusiveMiB, 0.0);
+
+    /// <summary>
+    /// What a run peaks at while it solves the mesh companion: everything the declared
+    /// elements retain, with the companion's own elements built on top of it, in mebibytes.
+    /// </summary>
+    internal static double CompanionPeakMiB(CompiledModel model, IReadOnlyList<SolveMemory?> declared) =>
+        Timeline(
+            Plans(MeshUncertainty.Coarsened(model)),
+            null,
+            declared.Sum(plan => plan?.RetainedBytes ?? 0.0));
+
+    /// <summary>
+    /// How much more the companion flight costs than the pilot: the step controller's
+    /// exponent is a fifth, and the ladder's finest rung is
+    /// <c>10^(DefaultRefinements - 1)</c> tighter than the declared tolerance.
+    /// </summary>
+    internal static readonly double CompanionFlightFactor =
+        Math.Pow(Math.Pow(10.0, Transport.Integration.FlightTimeStudy.DefaultRefinements - 1), 0.2);
+
+    private static double Timeline(IReadOnlyList<SolveMemory?> plans, double? diffusiveMiB, double alreadyRetainedBytes)
     {
-        var retained = 0.0;
+        var retained = alreadyRetainedBytes;
         var peak = 0.0;
 
         foreach (var plan in plans)
@@ -1756,11 +1848,17 @@ public static class EstimateCommand
         // and its flights. It was billed the whole run's density stepping on top.
         var solves = model.Elements.Sum(element => element.Seconds);
 
+        // What one run of the model costs WITHOUT the companion solve it makes for the mesh's
+        // share of its interval: an evaluation is a figure of merit through the declared
+        // mesh, and multiplying the companion by the evaluation count would bill solves no
+        // study makes.
+        var runSeconds = model.Seconds - model.MeshCompanionSeconds;
+
         var perEvaluation = sequencedFlights && !runsTheSequence
             ? compile + solves + (packet ? flight + model.SelfFieldSeconds : billed * flight)
             : sequencedFlights || !wholeRun
-            ? compile + model.Seconds - (flown * model.TrajectorySeconds) + (billed * flight)
-            : compile + model.Seconds;
+            ? compile + runSeconds - (flown * model.TrajectorySeconds) + (billed * flight)
+            : compile + runSeconds;
 
         var seconds = evaluations * perEvaluation;
 
@@ -1816,8 +1914,14 @@ public static class EstimateCommand
         // the declaration, so every end is costed whatever the study's length, and it is the
         // largest rather than the mean because it has to fit at every point, where the time is
         // paid on average.
+        //
+        // And from the declared mesh alone: an evaluation never builds the mesh companion a run
+        // makes, so a peak the companion set is no evaluation's, and taking maxima over the range
+        // could never remove it - multiplied by the evaluations in flight besides.
+        var nominalMemory = model.DeclaredMemoryMiB ?? model.MemoryMiB;
+
         var (memoryPerEvaluation, dearest) = RangeMemory(
-            document, directory, model.MemoryMiB, model.CycleAveraged, Extremes(study));
+            document, directory, nominalMemory, model.CycleAveraged, Extremes(study));
 
         var (inFlight, concurrency) = InFlight(study, kind);
         var memory = memoryPerEvaluation * inFlight;
@@ -1830,7 +1934,7 @@ public static class EstimateCommand
                 Inv,
                 $" One evaluation's peak is taken at the dearest end of the study's range, where "
                 + $"{dearest} is varied: {Size(memoryPerEvaluation * Mebibyte)} there against "
-                + $"{Size(model.MemoryMiB * Mebibyte)} at the declared values.");
+                + $"{Size(nominalMemory * Mebibyte)} at the declared values.");
         }
 
         var fits = CapacityNote(
@@ -1849,6 +1953,11 @@ public static class EstimateCommand
         {
             Seconds = seconds,
             MemoryMiB = memory,
+            DeclaredMemoryMiB = memory,
+
+            // No evaluation solves the companion, and the total above leaves it out; a
+            // breakdown that still named its cost would not add up to the operation costed.
+            MeshCompanionSeconds = 0.0,
             AboveThreshold = seconds > threshold || !trajectoryMeasured,
             TrajectoryMeasured = trajectoryMeasured,
             Basis = basis,

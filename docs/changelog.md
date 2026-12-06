@@ -5310,3 +5310,185 @@ Two findings from Stage 1 that bear on the spec:
   clearance of 1e-6 of a cell. The survey of every shipped element is unchanged by all three,
   masks and warnings alike. `EngineBuild.SolverBehaviourVersion` goes from 3 to 4, so `einzel
   verify` reports results made with the old masks as stale.
+
+- **The interval on a solved model carried one of two error sources and read as both.** The
+  tolerance ladder refines the integrator through one solved field, so its residual is the
+  integrator's distance from its own limit in that field and says nothing about the field.
+  Reproduced before anything was changed: the shipped einzel lens printed **+/- 1.49e-8 us**
+  on 8.394351, and the tutorial's focus model at 600 V printed +/- 1.05e-8 us on a flight time
+  that goes 5.341109 to 5.342176 when the mesh is doubled - **1.07e-3 us, 100,000 times the
+  interval**, with nothing on the run saying the mesh was not in it.
+
+  `MeshUncertainty` puts it in. Where any element is solved, the model is solved again at
+  twice the cell size (`CompiledModel with` a doubled `CellSize` on every solved element),
+  the nominal ion is flown through that once at the ladder's finest settings
+  (`FlightTimeStudy.Refined`, so the rung is not restated), and the movement is added to the
+  half-width - summed, not in quadrature, since both are deterministic distances from a limit.
+  `Evidence.Convergence` carries `MeshResidualSi`, `Dominant` and `MeshMeasure` (the words
+  "a two-level estimate ... not a bound", so the label is in the result document and on the
+  report page and not only in the terminal), the JSON carries them, and the terminal prints `interval = integrator 1.49E-08 + mesh 3.02E-05 us; the mesh dominates`
+  with a line saying it is a two-level estimate and not a bound.
+
+  | | integrator | mesh, two-level | what a real refinement moves it |
+  | --- | --- | --- | --- |
+  | `einzel-lens`, 24 cells per bore radius | 1.49e-8 us | 3.02e-5 us | 2.45e-5 us (to 48) |
+  | focus model, 600 V, 24 | 1.05e-8 us | 7.12e-3 us | 1.07e-3 us (to 48) |
+  | `parallel-plate-gap-3d` | 1.5e-11 us | 3.5e-2 us | 6.9e-7 us from its closed form |
+  | `segmented-quadrupole` | 6.8e-9 us | 3.8e-2 us on 54.01 | not refined |
+  | `c-trap` | 3.3e-6 us | 1.19 us on 53.46 | not refined |
+
+  **Twice the cell really is a different mesh on every axis**, checked on the grids rather
+  than assumed: each axis rounds its interval count up to a power of two, so a doubled cell
+  halves the count exactly, until an axis reaches the two-interval minimum and stays. That
+  case is asked of `GeometryBuilder.BuildGrid` for both levels and declined. **An analytic
+  model is bit-identical**: no estimate is made and `Combine` hands back the same object.
+  `einzel estimate` bills the companion at the declared solve's rate and the companion's own
+  node count plus one flight (`meshCompanionSeconds`), and a study subtracts it, because a
+  figure of merit flies the declared mesh alone and multiplying a solve no study makes by the
+  evaluation count is the over-billing the cost gate has already been caught at once.
+
+  **Where the difference would not measure the mesh it is not printed**, and the flight time
+  carries the Qualified `mesh.not-in-interval` naming the cell size instead: a flight in gas
+  (one collisional history; a second mesh draws another), a flight that did not end at the
+  detector on either mesh, an axis that cannot coarsen, a companion solve that failed, and
+  every `preview`. Six of the corpus's eighteen solved examples take that route - the traps and the
+  deliberate losses - and pay for no second solve.
+
+  **It is an estimate, and measuring it against real refinements is what says how much of
+  one.** At a nominal second order the two-level difference is Roache's grid convergence
+  index with its two-grid safety factor of three. The lens's ladder is not second order and
+  not monotone - 5.347538, 5.348228, 5.341109, 5.342176, 5.341064 us at 6, 12, 24, 48 and 96
+  cells per bore radius on the focus model - so of eight rungs checked against the next
+  refinement (the shipped lens and the focus model, at 6, 12, 24 and 48 cells) the estimate
+  covers five, is 4 percent short once, 1.7x short once and **ten times short at 12 cells**
+  on the focus model. That scatter is where the mesh sits rather than how fine it is
+  (issue #59's node-plane step), which two levels cannot see and the label says. In the other
+  direction it overstates 5e4-fold on the parallel plates, because the companion's 1 mm plates
+  are thinner than its cell: the estimate reports the coarser level's failure to resolve them.
+
+  **Two things got wrong on the way.** The first draft's remarks said the estimate covers the
+  lens "at 12, 24 and 96" - 96 was never measured, since covering it needs a 192 rung; the
+  sentence was written from the shape the numbers were expected to have. And the first survey
+  script took the first key of `einzel examples --json`, which is `kind`, and reported a
+  missing model named `kind`. **A cloud's figures say it too**: a transmission or a resolving
+  power printed under a flight time whose interval now carries the mesh would be read the same
+  way, and every ion of the cloud flies the declared mesh alone, so those carry
+  `mesh.not-in-interval` as well - a note, with no estimate behind it. **And the envelope
+  stopped claiming certainty for it**: the ladder's interval is quoted at a confidence level
+  of 1, and the widened one inherited that beside evidence saying "not a bound", which the
+  report page would have printed as "(100 %)". An interval carrying the mesh estimate is
+  quoted at 0.68, the level this surface uses for a standard error - a convention for an
+  estimate of an error's size, which five of eight does not contradict and cannot establish.
+  **Not done**: a mesh
+  estimate for the cloud's figures; every figure of merit in a study or `einzel test`, and the
+  sequenced and diffusive paths, still fly one mesh and say nothing; the solver-behaviour
+  version is not advanced, since no value moved, so `verify` does not flag stored results
+  whose intervals are the narrow ones. SPEC.md Amendment 58; `docs/cli.md`, "What the interval
+  on a flight time is made of".
+
+- **The mesh in the interval, reviewed: the volume check passed because the interval was
+  useless, and four places were billed or silent.** A review of the two-level mesh estimate
+  above found nothing wrong with the lens and five things wrong around it.
+
+  **The volume test held a closed form inside an interval three hundred thousand times too
+  wide.** The parallel-plate example's 1 mm plates hold no node of a 2 mm companion, so the
+  companion solved a different instrument and its 0.035 us difference measured the plates'
+  loss rather than the mesh's error, which a real refinement to 0.5 mm puts at 1.1e-7 us. The
+  closed form, 6.9e-7 us away, fell inside because nearly everything did. Such a companion is
+  now declined (`MeshUncertainty.UnresolvedFeature`). It uses the volume solver's own
+  coarsening rule: when an electrode's smallest half-extent is smaller than the companion's
+  largest node spacing, the flight time carries `mesh.not-in-interval` naming that electrode.
+  The test now uses 4 mm plates checked against a real refinement: estimate 4.90e-5 us, actual
+  movement 1.17e-5 us, a ratio of 4.18, which is about what second order predicts. **The flight
+  had to stay 2 mm from the plates.** At 1 mm the companion's stencil reaches the plate and
+  the estimate overstates 4,600-fold. A two-level estimate is only as good as the companion's
+  view of the geometry near the beam. Of the shipped templates and examples, twelve that were
+  estimated before are now declined: the funnels' rings, the Kingdon wire, the Paul trap's
+  entrance stop, the linear traps' detector plates and end lenses, and the Astral foil. This
+  was surveyed on their grids, not by running them.
+
+  **Two of the four "covered elsewhere" claims were not true.** The shell's results view
+  measures figures through `FiguresOfMerit.Measure`, which carried no note, so its
+  transmission sat bare beside a flight time whose interval did include the mesh. The note
+  is now attached there, which also covers every other caller of `Measure`. Studies, scans,
+  optimizations and boundary searches said nothing at all. Every evaluation now carries
+  `mesh.not-in-interval`, and the ledger counts it "on N of N evaluations". The test's first
+  draft asserted 2 of 2 on a two-point scan and got 3 of 3, because a scan also evaluates the
+  nominal.
+
+  **The estimate billed the companion flight at the declared tolerance and left it out of
+  memory.** The companion flies at the ladder's finest rung, 100 times tighter, and the step
+  controller's exponent is -1/5, so it costs 100^(1/5) = 2.51 pilots, not one. It is also
+  built while the declared field is still alive, so its peak sits on top of that field's
+  retained bytes. Both are now billed. The memory term never sets the peak on any shipped
+  single-element model (lens: 2.18 MiB on top against 8.59 MiB declared), so the test checks
+  the arithmetic, and a mutation that drops the term survives it. That is stated rather than
+  hidden. The study subtraction and the volume rate, both from the previous commit, were
+  untested and now have tests.
+
+  **The second solve is announced before it starts**, as Amendment 44 asks of anything that
+  takes minutes on a volume. The release note had attributed the tutorial focus model's
+  1.07e-3 us to the shipped lens, whose doubling moves it 2.45e-5 us. That is corrected.
+
+  Mutation-checked fifteen ways, one each:
+  - dropping the mesh term
+  - the feature screen
+  - the violation, outcome and catch guards
+  - the `Measure` note
+  - the study note
+  - the study subtraction
+  - the volume rate
+  - the flight factor
+  - the z-axis clause
+  - the terminal breakdown
+  - the report wording
+  - the announcement
+
+  Each fails its own test, with one exception: the memory term survives, as said above. SPEC.md
+  Amendment 58; `docs/cli.md`.
+
+  **A second review found the companion trusted further than it had been checked.** Two
+  things about the companion flight itself went unread. Its solve's warnings were read only
+  for a validity violation, so a mesh finding on the companion's own grid - a shared or
+  grounded face on its node planes, which is Qualified - qualified the difference taken
+  against it and reached nobody. Declining on it was considered and rejected: the shipped lens
+  carries a grounded-face finding measured to move nothing, and declining would take the
+  estimate from the model it was built for. Every non-advisory `mesh.` finding of the companion's
+  build now travels with the estimate onto the flight time, its message labelled as the
+  companion's. And the companion's arrival was taken as a sound flight, but the integrator
+  reports reaching the detector whatever its energy drift; the ladder checks ACC-4 for every
+  rung and the companion is now held to the same budget (`FlightTimeStudy.EnergyDriftBudget`,
+  made public so there is one number), declining with `mesh.not-in-interval` past it. Checked
+  on a field whose potential ignores the work it does - 1 V/m over half a millimeter, a drift
+  of 2e-4 on an m/z 500 ion at 1000 m/s - against the same field conservative as the control.
+
+  Three more were places the previous round reached and stopped one short. A trap's
+  `confined` was the one cloud figure serialized without the run's warnings, so a solved
+  trap's confinement said nothing about the mesh; it carries them as the transmission does. A
+  study started its memory range from the run's peak, which may be the companion's - a peak no
+  evaluation reaches and that taking maxima over the range cannot remove. It now starts from
+  the declared timeline. The companion sets the peak only with many elements, since it is
+  built on top of everything the declared ones retain: 48 copies of the lens solve is the
+  smallest such model, computed from the lens's own memory statement, and the test is built
+  from that arithmetic. And a study's estimate still reported the run's `meshCompanionSeconds`
+  beside a total that left it out; it reports zero. Each of the five was mutation-checked and
+  fails its own test.
+
+  **Two tests failed on the Linux runner and neither was the engine.** The lens refinement
+  test's guard asked that doubling the mesh move the flight time more than a thousand times the
+  integrator's residual. It moved 2.45e-5 us on both platforms, the mesh's share was 3.019e-5
+  us on Linux against 3.017e-5 on Windows, so the estimate is made on both and the claim held;
+  what differed is the residual under it, 3.592e-8 us against 1.485e-8 - the disagreement of
+  the tolerance ladder's rungs, a noise floor set by the last bits of the step sequence, which
+  follow the platform's libm. 682 times is under a thousand. The guard is now a hundred, which
+  still leaves the move two orders outside an interval of the integrator alone, and dropping the
+  mesh share from the half-width still fails both cases. `ExportMemoryTests` read 3.11 MiB at the
+  large element's file and **-5.00 MiB** at the small one's - a negative live set where a solve
+  was alive, so something present at its baseline was released during the export, and the
+  large reading fell under the 4 MiB the test demanded of it alone. Reproduced here, at 6.6
+  and -1.5 MiB, but only after this PR's whole new test class ran earlier in the process; no
+  subset of it does it, and across seven orderings each reading moved by up to 3 MiB while
+  their difference was 8.11 MiB every time. The test now asserts the difference, more than 4
+  MiB let go between the two files; holding every element's solve to the end of the export
+  makes it -0.15 MiB and fails. No export code changed in this PR; what is released is not
+  established.

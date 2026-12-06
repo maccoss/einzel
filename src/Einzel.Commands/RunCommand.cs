@@ -723,8 +723,10 @@ public static class RunCommand
         {
             Launched = launched,
             Arrived = arrived,
-            // The same warnings as the transmission beside it: a member the integrator gave up on
-            // is not held, so an unfinished cloud lowers this fraction for a numerical reason.
+            // The same warnings as the transmission beside it (GRD-2): a trap's confinement is
+            // the cloud figure most likely to be read alone, so it must say what its interval
+            // leaves out as the others do, and a member the integrator gave up on is not held,
+            // so an unfinished cloud lowers this fraction for a numerical reason.
             Confined = MeasuredJson.From(Carry(confined, warnings), "1"),
             Collisions = flight.Collisions,
             ScatteredIons = flight.ScatteredIons,
@@ -2332,6 +2334,39 @@ public static class RunCommand
 
         var finest = study.Runs[^1];
 
+        // THE MESH, which the ladder above cannot see: it refines the integrator through
+        // one solved field, so its residual says nothing about the field's own
+        // discretization. Estimated from a companion solve at twice the cell size, flown
+        // once at the finest rung's settings; null for a model with nothing solved, which
+        // is then untouched to the bit. Where no estimate can be made the flight time
+        // carries a note saying the interval leaves the mesh out, never silence.
+        //
+        // Announced BEFORE it starts (Amendment 44): on a volume template the companion is
+        // seconds to minutes of solving, and a run that goes quiet after "stepping" for that
+        // long reads as one that has hung.
+        if (finest.Outcome == TrajectoryOutcome.StopConditionMet && MeshUncertainty.Attempted(model))
+        {
+            announce?.Invoke(
+                "  solving the field again at twice the cell size, to estimate the mesh's share of the interval");
+        }
+
+        var mesh = MeshUncertainty.Estimate(
+            model,
+            launch,
+            species,
+            FlightTimeStudy.Refined(settings, FlightTimeStudy.DefaultRefinements - 1),
+            detector,
+            finest);
+
+        if (mesh is not null)
+        {
+            announce?.Invoke(mesh.ResidualSi is { } moved
+                ? string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"  the field was solved again at twice the cell size; the flight time moved {moved * 1e6:G3} us")
+                : "  the mesh's share of the interval was not estimated; see the warning");
+        }
+
         // REG-2: the governing dimensionless numbers, computed rather than assumed,
         // and a non-suppressible warning where the selected mode is outside its
         // validity. Measured at the launch speed and the flight this model actually
@@ -2399,7 +2434,7 @@ public static class RunCommand
         // the same set (GRD-2) and two expressions for "the warnings on this run" is how
         // they come to differ. This is the seventh place in this engine where evidence
         // about a computation was dropped at a seam, and the sixth was the same writer.
-        var flightTime = Carry(study.FlightTime, fieldWarnings);
+        var flightTime = Carry(MeshUncertainty.Combine(study.FlightTime, mesh), fieldWarnings);
 
         Directory.CreateDirectory(project.Results);
         var manifestPath = Path.Combine(project.Results, $"{stem}.manifest.json");
@@ -2492,7 +2527,14 @@ public static class RunCommand
         // measured uncertainty for a sampled one.
         if (model.Cloud.IsCloud)
         {
-            var (ensemble, finished) = Ensemble(model, fieldWarnings);
+            // The cloud flies the declared mesh alone, so its figures say that their
+            // intervals leave the mesh out - beside a flight time whose interval now
+            // carries it, silence would read as the same coverage.
+            var (ensemble, finished) = Ensemble(
+                model,
+                MeshUncertainty.CloudNote(model) is { } unmeshed
+                    ? [.. fieldWarnings, unmeshed]
+                    : fieldWarnings);
 
             // The nominal ion finishing is not the cloud finishing. Completion asks whether
             // the engine computed what the document describes, and a cloud the integrator gave

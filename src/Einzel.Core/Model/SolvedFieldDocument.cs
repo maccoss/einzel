@@ -336,6 +336,28 @@ public sealed record CompiledElectrode
     public bool IsDriven => Taps.Any(t => t.Amplitude != 0.0);
 
     /// <summary>
+    /// The smallest half-extent of this electrode, in metres, or positive infinity for an
+    /// edge profile.
+    /// </summary>
+    /// <remarks>
+    /// The cross-section's counterpart of the volume electrode's own
+    /// <c>CharacteristicSize</c>, with the same meaning: a conductor is resolved by a mesh
+    /// whose cells are no larger than this. A polygon is measured by its bounding box, which
+    /// is exact for a plate and a rod and too generous for a thin limb of a large outline.
+    /// An edge profile lies along a domain edge, on grid lines at every resolution, so no
+    /// mesh resolves it any better or worse than another.
+    /// </remarks>
+    public double CharacteristicSize => Shape switch
+    {
+        ElectrodeShape.Disc => Radius,
+        ElectrodeShape.Rectangle => 0.5 * Math.Min(Math.Abs(MaxX - MinX), Math.Abs(MaxY - MinY)),
+        ElectrodeShape.Polygon => 0.5 * Math.Min(
+            Vertices.Max(v => v.X) - Vertices.Min(v => v.X),
+            Vertices.Max(v => v.Y) - Vertices.Min(v => v.Y)),
+        _ => double.PositiveInfinity,
+    };
+
+    /// <summary>
     /// Signed distance to this electrode's surface: negative inside the
     /// conductor, positive outside, zero on it.
     /// </summary>

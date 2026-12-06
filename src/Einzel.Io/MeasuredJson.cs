@@ -107,6 +107,22 @@ public sealed record EvidenceJson
     /// <summary>Convergence only: residual between the two finest refinements, in SI.</summary>
     public double? Residual { get; init; }
 
+    /// <summary>
+    /// The discretization component of a convergence interval, in SI units: how far the
+    /// quantity moved between the declared mesh and a solve at twice the cell size. Absent
+    /// where the interval has no mesh component. A two-level estimate, not a bound.
+    /// </summary>
+    public double? MeshResidual { get; init; }
+
+    /// <summary>
+    /// How <see cref="MeshResidual"/> was measured, in words - it says the component is an
+    /// estimate and not a bound. Absent where the interval has no mesh component.
+    /// </summary>
+    public string? MeshMeasure { get; init; }
+
+    /// <summary>Which component of the interval is the larger, "mesh" or "integrator"; absent with no mesh component.</summary>
+    public string? Dominant { get; init; }
+
     /// <summary>Analytic only: the derivation or published result relied on.</summary>
     public string? Reference { get; init; }
 
@@ -136,6 +152,9 @@ public sealed record EvidenceJson
             ObservedOrder = Finite(c.ObservedOrder),
             NominalOrder = c.NominalOrder,
             Residual = Finite(c.ResidualSi),
+            MeshResidual = c.MeshResidualSi is { } mesh ? Finite(mesh) : null,
+            MeshMeasure = c.MeshMeasure,
+            Dominant = c.Dominant,
         },
         Evidence.Search s => new EvidenceJson
         {

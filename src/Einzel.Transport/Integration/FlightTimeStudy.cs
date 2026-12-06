@@ -53,7 +53,12 @@ public static class FlightTimeStudy
     public const double NominalOrder = 1.0;
 
     /// <summary>ACC-4: energy drift in a static field is budgeted at 1 ppm.</summary>
-    private const double EnergyDriftBudget = 1e-6;
+    /// <remarks>
+    /// Public because a flight flown outside the ladder - the mesh estimate's companion -
+    /// has to be held to the same budget, and a second copy of the number is how two
+    /// budgets come to differ.
+    /// </remarks>
+    public const double EnergyDriftBudget = 1e-6;
 
     /// <summary>Runs the study.</summary>
     /// <param name="initialState">Starting position and velocity, in SI.</param>
@@ -119,8 +124,6 @@ public static class FlightTimeStudy
 
         for (var level = 0; level < refinements; level++)
         {
-            var scale = Math.Pow(refinementRatio, -level);
-
             // The VELOCITY floor is held; the relative tolerance and the position floor
             // refine. The asymmetry is measured rather than assumed: tightening the
             // velocity floor alone reproduces the failure below, and tightening the
@@ -142,11 +145,7 @@ public static class FlightTimeStudy
             //
             // The reflectron's flight time is bit-identical either way; its interval
             // narrows seventeenfold, from a saturated floor to a measured residual.
-            var refined = settings with
-            {
-                RelativeTolerance = settings.RelativeTolerance * scale,
-                AbsolutePositionTolerance = settings.AbsolutePositionTolerance * scale,
-            };
+            var refined = Refined(settings, level, refinementRatio);
 
             // A fresh sampler per refinement, from the same seed, so each level
             // draws the same sequence of uniforms and the comparison is of the
@@ -259,6 +258,33 @@ public static class FlightTimeStudy
 
         return new FlightTimeStudyResult(measured, runs);
     }
+
+    /// <summary>The settings a rung of the ladder flies at.</summary>
+    /// <param name="settings">The coarsest settings.</param>
+    /// <param name="level">The rung, zero for the coarsest.</param>
+    /// <param name="refinementRatio">Factor by which tolerances tighten each level.</param>
+    /// <returns>The settings with the relative tolerance and the position floor tightened.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
+    /// <remarks>
+    /// Public so that a second flight meant to be compared with the finest rung - the same
+    /// ion through a coarser solve, which is how the mesh's share of an interval is
+    /// estimated - is flown at that rung's settings rather than at a restatement of them.
+    /// The velocity floor is held; see the remarks in <see cref="Run"/>.
+    /// </remarks>
+    public static IntegrationSettings Refined(
+        IntegrationSettings settings, int level, double refinementRatio = 10.0)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        var scale = Math.Pow(refinementRatio, -level);
+
+        return settings with
+        {
+            RelativeTolerance = settings.RelativeTolerance * scale,
+            AbsolutePositionTolerance = settings.AbsolutePositionTolerance * scale,
+        };
+    }
+
     /// <summary>
     /// What the floor a refinement ladder has reached is likely to be, given the field it
     /// was flown through.

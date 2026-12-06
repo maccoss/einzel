@@ -291,8 +291,12 @@ boundary it is not harmless, which is why it is reported every time.
 $ einzel run models/einzel-lens.json --vtu
   solving the field, which for a large geometry is the longest single step of a run
   the field is solved in 0.3 s; stepping now
-flight time   8.394351 +/- 1.49E-08 us
+  solving the field again at twice the cell size, to estimate the mesh's share of the interval
+  the field was solved again at twice the cell size; the flight time moved 3.02E-05 us
+flight time   8.394351 +/- 3.02E-05 us
               convergence in integrator tolerance, observed order 0.897 of 1
+              interval = integrator 1.49E-08 + mesh 3.02E-05 us; the mesh dominates
+              mesh: a two-level estimate, the same ion through a solve at twice the cell size - not a bound
 energy drift  1.87E-009 relative (ACC-4 budget 1e-6)
 steps         3257, 0.0000 m advanced analytically
 final x       161.000000 mm
@@ -307,12 +311,15 @@ Each run solves its field, then integrates the trajectory with an adaptive
 Dormand-Prince 5(4) integrator until the ion crosses the detector plane. It lands
 on that plane exactly, not at the end of whichever step passed it.
 
-- **`flight time 8.394351 +/- 1.49E-08 us`**. Results come with an interval and
-  say where the interval came from. Here it is
-  `convergence in integrator tolerance`: the flight was repeated at three
-  integrator tolerances, and the interval is how much the answer moved. **It does
-  not include the error from the mesh.** You check that separately by refining the
-  mesh, which you will do in step 9.
+- **`flight time 8.394351 +/- 3.02E-05 us`**. Results come with an interval and
+  say where the interval came from. It has two parts, printed on the `interval =`
+  line. The **integrator** part: the flight was repeated at three integrator
+  tolerances, and this is how much the answer moved. The **mesh** part: the field
+  was solved a second time at twice the cell size, the same ion was flown through
+  it, and this is how much the flight time moved. Here the mesh is two thousand
+  times the larger. **The mesh part is an estimate, not a bound**: it compares
+  only two meshes, and where a mesh sits against the geometry can matter as much
+  as how fine it is. You will check it against a real refinement in step 9.
 - **`energy drift 1.87E-009`**: total energy is conserved to two parts in a
   billion, against a budget of one part in a million. This is your
   trajectory-quality check.
@@ -410,8 +417,12 @@ y = +1 mm), and the flight ends when the ion crosses to the other side.
 $ einzel run models/lens-focus.json
   solving the field, which for a large geometry is the longest single step of a run
   the field is solved in 0.3 s; stepping now
-flight time   6.771252 +/- 2.94E-08 us
+  solving the field again at twice the cell size, to estimate the mesh's share of the interval
+  the field was solved again at twice the cell size; the flight time moved 0.0178 us
+flight time   6.771252 +/- 0.0178 us
               convergence in integrator tolerance, observed order 0.833 of 1
+              interval = integrator 2.94E-08 + mesh 0.0178 us; the mesh dominates
+              mesh: a two-level estimate, the same ion through a solve at twice the cell size - not a bound
 energy drift  1.87E-009 relative (ACC-4 budget 1e-6)
 steps         3208, 0.0000 m advanced analytically
 final x       129.115873 mm
@@ -446,8 +457,10 @@ a large diff the first time.
 ```
 $ einzel run models/lens-focus.json
 ...
-flight time   5.341109 +/- 1.05E-08 us
+flight time   5.341109 +/- 0.00712 us
               convergence in integrator tolerance, observed order 1.05 of 1
+              interval = integrator 1.05E-08 + mesh 0.00712 us; the mesh dominates
+              mesh: a two-level estimate, the same ion through a solve at twice the cell size - not a bound
 energy drift  2.72E-009 relative (ACC-4 budget 1e-6)
 steps         3312, 0.0000 m advanced analytically
 final x       96.844457 mm
@@ -459,8 +472,9 @@ focal length, now about 49 mm from the midplane.
 
 ### Is the mesh fine enough?
 
-The interval on the flight time covers the integrator, not the mesh. To check the
-mesh, double the resolution and compare:
+The mesh part of the interval, 0.00712 us here, came from comparing this mesh with
+one twice as coarse. It is an estimate. To check it, double the resolution and
+compare:
 
 ```
 $ einzel outline models/lens-focus.json --set cellsPerRadius=48
@@ -470,8 +484,12 @@ wrote models/lens-focus.json
 $ einzel run models/lens-focus.json
   solving the field, which for a large geometry is the longest single step of a run
   the field is solved in 0.5 s; stepping now
-flight time   5.342176 +/- 2.24E-09 us
+  solving the field again at twice the cell size, to estimate the mesh's share of the interval
+  the field was solved again at twice the cell size; the flight time moved 0.00107 us
+flight time   5.342176 +/- 0.00107 us
               convergence in integrator tolerance, observed order 1.84 of 1
+              interval = integrator 2.24E-09 + mesh 0.00107 us; the mesh dominates
+              mesh: a two-level estimate, the same ion through a solve at twice the cell size - not a bound
 energy drift  5.18E-009 relative (ACC-4 budget 1e-6)
 steps         4815, 0.0000 m advanced analytically
 final x       96.866176 mm
@@ -479,10 +497,13 @@ final x       96.866176 mm
 ```
 
 Doubling the mesh moved the focus by 0.02 mm and the flight time by about 1 ns,
-two parts in ten thousand. That is far larger than the printed integrator
-interval, so treat the mesh as your real error bar and quote results at a
-resolution you have checked. For this tutorial 24 cells per radius is enough. Put
-both parameters back:
+two parts in ten thousand. That is inside the +/- 0.00712 us the coarser run
+reported, and it is 100,000 times the integrator part alone, which is why the
+mesh is in the interval. The estimate is not always this safe: the same check one
+level down, from 12 cells per radius to 24, moves the flight time ten times
+further than the 12-cell run's interval says. Quote results at a resolution you
+have checked. For this tutorial 24 cells per radius is enough. Put both
+parameters back:
 
 ```
 $ einzel outline models/lens-focus.json --set cellsPerRadius=24
@@ -590,8 +611,9 @@ Create `tests/lens-focus.json`:
 }
 ```
 
-The `tolerance` is relative. It is set from the mesh check, not from the printed
-integrator interval, which would be far too tight to survive a change of mesh.
+The `tolerance` is relative. It is set from the mesh check, not from the
+integrator's share of the printed interval, which would be far too tight to
+survive a change of mesh.
 
 ```
 $ einzel test

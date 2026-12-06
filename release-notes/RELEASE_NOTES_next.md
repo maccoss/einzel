@@ -527,6 +527,26 @@ become a feature release without being renamed twice.
   `StepSizeUnderflow`, as for a single ion. The warning is carried on the confined fraction and
   on every figure `einzel results` reports. The published linear-ion-trap space-charge figures
   were not re-run.
+- **The interval on a flight time through a solved field includes the mesh.** It was the
+  integrator's convergence alone: +/- 1.5e-8 us on the shipped einzel lens, whose flight time
+  moves 2.4e-5 us when the mesh is doubled, about 1,600 times that on Windows and 680 on
+  Linux, where the integrator's floor is 3.6e-8 us (and 1.07e-3 us on the
+  tutorial's focus model at 600 V). `einzel run` now solves each meshed element a
+  second time at twice the cell size, flies the same ion through it, and adds the movement to
+  the interval, printed as its own component (`meshResidual`, `dominant` and `meshMeasure` in
+  `--json`). This
+  is a two-level estimate, not a bound, and the output says so; such an interval is quoted at
+  a confidence level of 0.68 rather than 1. Where it cannot be made - a
+  flight in gas, a flight that does not reach the detector, an electrode thinner than two of
+  the coarser mesh's cells, every `preview` - the result carries `mesh.not-in-interval`.
+  **Intervals on solved models are wider than in earlier
+  results; the values are unchanged.** Analytic models are unchanged. `einzel estimate` bills
+  the second solve and its flight (`meshCompanionSeconds`); a study bills neither and reports
+  zero there. A companion flight over the ACC-4 energy-drift budget is not used, and any mesh
+  finding on the companion's own grid is carried on the flight time, labelled as the
+  companion's. A cloud's figures (a trap's `confined` included), every figure the
+  results view measures, and every study, scan, optimization and boundary search through a
+  solved field fly the declared mesh alone and carry `mesh.not-in-interval` to say so.
 
 ## Breaking Changes
 
