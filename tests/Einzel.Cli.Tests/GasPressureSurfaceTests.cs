@@ -362,6 +362,23 @@ public sealed class GasPressureSurfaceTests : IDisposable
         // run this mode does not describe.
         WriteField("short.vti", _ => 0.001);
 
+        var model = BeyondTheField();
+
+        var (exitCode, stdout, stderr) = Run("run", model, "--json");
+
+        Assert.True(exitCode == 0, stdout + stderr);
+
+        var codes = JsonDocument.Parse(stdout).RootElement
+            .GetProperty("flightTime").GetProperty("warnings").EnumerateArray()
+            .Select(w => w.GetProperty("code").GetString())
+            .ToList();
+
+        Assert.Contains("gas.pressure-extrapolated", codes);
+    }
+
+    /// <summary>A trajectory flight that leaves a short imported pressure field.</summary>
+    private string BeyondTheField()
+    {
         var model = Path.Combine(_root, "models", "beyond-the-field.json");
 
         File.WriteAllText(model, $$"""
@@ -397,16 +414,41 @@ public sealed class GasPressureSurfaceTests : IDisposable
         }
         """);
 
-        var (exitCode, stdout, stderr) = Run("run", model, "--json");
+        return model;
+    }
 
-        Assert.True(exitCode == 0, stdout + stderr);
+    /// <summary>
+    /// The pictures, the preview and the regime profile of that flight carry the same warning.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// They fly the same member through the same stream as the run, so the stream says the
+    /// same thing about its own quality on each of them. Before, those paths flew the gas
+    /// and dropped what the sampler said: a picture claiming to be the run's flight with
+    /// the run's caveat missing.
+    /// </para>
+    /// <para>
+    /// The viewport's message counts the paths it holds for: one ion, one path.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void APictureOfAFlightOutsideTheImportedFieldSaysSoToo()
+    {
+        Project();
+        WriteField("short.vti", _ => 0.001);
 
-        var codes = JsonDocument.Parse(stdout).RootElement
-            .GetProperty("flightTime").GetProperty("warnings").EnumerateArray()
-            .Select(w => w.GetProperty("code").GetString())
-            .ToList();
+        var model = BeyondTheField();
 
-        Assert.Contains("gas.pressure-extrapolated", codes);
+        var viewport = Einzel.Commands.ViewportCommand.Execute(model).Warnings;
+        var preview = Einzel.Commands.PreviewCommand.Execute(model).FlightTime.Warnings;
+        var regime = Einzel.Commands.RegimeCommand.Execute(model).Warnings;
+
+        var drawn = Assert.Single(viewport, w => w.Code == "gas.pressure-extrapolated");
+        Assert.StartsWith("on 1 of 1 drawn paths: ", drawn.Message, StringComparison.Ordinal);
+        Assert.Equal(Einzel.Core.Results.WarningSeverity.Qualified, drawn.Severity);
+
+        Assert.Contains(preview, w => w.Code == "gas.pressure-extrapolated");
+        Assert.Contains(regime, w => w.Code == "gas.pressure-extrapolated");
     }
 
     /// <summary>A study over a model with an imported field runs, rather than refusing.</summary>

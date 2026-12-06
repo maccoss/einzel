@@ -441,11 +441,18 @@ become a feature release without being renamed twice.
   the same model collided. Each drawn ion now flies the declared gas on the collision stream
   the run gives the ion of that index, so it ends where the run's ion ends. Pictures of vacuum
   models are unchanged, pixel for pixel. A path with more collisions than a path has points is
-  thinned evenly, keeping its ends, and says so (`render.path-thinned`).
+  thinned evenly, keeping its ends, and says so (`render.path-thinned`). An ion still in
+  flight when its time runs out is drawn to where it ended, not to its last regular sample.
+  And the picture carries what the run says about the flight: the regime warnings
+  (`regime.trajectory-above-validity` and the rest) and the collision stream's own
+  (`collisions.rate-underestimated`, `gas.flow-extrapolated`, `gas.pressure-extrapolated`).
+- **`einzel regime` says when its profile was thinned** (`regime.path-thinned`) and carries
+  the collision stream's warnings.
 - **`einzel preview` and the secular-frequency figure fly the declared gas.** Both flew a model
   in gas as though it were in vacuum. A preview of a model that thermalizes no longer reports a
   straight flight to the detector, and `secularFrequencyX|Y|Z` of a trap in a buffer gas is
-  measured on the damped motion. Numbers for models with no gas are unchanged.
+  measured on the damped motion. Numbers for models with no gas are unchanged. A preview in gas
+  carries the regime and collision warnings a run of the same flight carries.
 
 ## Breaking Changes
 
@@ -551,7 +558,8 @@ Carried forward from v26.1.0 until they change:
   shell now - the Windows-only one has been removed - and it runs where the engine runs.
 - **A still frames the whole flight.** A model in gas whose ions leave the instrument is drawn
   with the instrument small, and there is no option to frame the instrument alone.
-- **The viewport draws a space-charge model's ions one at a time**, without their mutual force.
+- **The viewport draws a space-charge model's ions one at a time**, without their mutual force,
+  and says so (`render.no-space-charge`).
 - **A still cannot check the window's own GPU path**, and it does not draw the name of a
   validity violation as text: the codes are in the file's text chunks and on stderr.
 - **No installer and no updater.** The assets are portable: unpack and run.

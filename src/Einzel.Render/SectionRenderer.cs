@@ -1236,7 +1236,7 @@ public static class SectionRenderer
     /// at once.
     /// </para>
     /// </remarks>
-    private static IReadOnlyList<TrajectorySample>? FlyForDrawing(
+    internal static IReadOnlyList<TrajectorySample>? FlyForDrawing(
         CompiledModel model,
         RenderSpec spec,
         IElectrostaticField field,

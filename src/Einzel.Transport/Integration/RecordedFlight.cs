@@ -43,6 +43,18 @@ public sealed record RecordedFlight(
     IReadOnlyList<TrajectorySample>? Fine,
     int Collisions)
 {
+    /// <summary>
+    /// What the collision stream said about its own quality during the flight - a rate
+    /// bound exceeded, an imported flow or pressure field sampled past its extent - as
+    /// <see cref="FlightTimeStudy.CollisionWarnings"/> words it for <c>einzel run</c>.
+    /// Empty in vacuum.
+    /// </summary>
+    /// <remarks>
+    /// Carried rather than dropped, because a picture that claims to be the run's flight
+    /// and drops the evidence about that flight's quality is GRD-2 broken at a new seam.
+    /// </remarks>
+    public IReadOnlyList<Core.Results.ValidityWarning> CollisionWarnings { get; init; } = [];
+
     /// <summary>Flies the ion and records its path for display.</summary>
     /// <param name="launch">Where and how fast the ion starts.</param>
     /// <param name="species">The ion.</param>
@@ -96,20 +108,33 @@ public sealed record RecordedFlight(
         {
             scout = new TrajectoryRecorder(scoutInterval, scout.Capacity + collisions);
 
+            sampler = stream();
+
             result = TrajectoryIntegrator.Integrate(
-                launch, species, field, settings, detector, scout, stream());
+                launch, species, field, settings, detector, scout, sampler);
         }
+
+        IReadOnlyList<Core.Results.ValidityWarning> warnings = sampler is null
+            ? []
+            : FlightTimeStudy.CollisionWarnings(
+                sampler.BoundExceeded, sampler.SampledOutsideDensity, sampler.SampledOutsideFlow);
 
         if (scout.Samples.Count < 2)
         {
-            return new RecordedFlight(result, scout.Samples, null, collisions);
+            return new RecordedFlight(result, EndedWhereFlown(scout.Samples, result, collisions), null, collisions)
+            {
+                CollisionWarnings = warnings,
+            };
         }
 
         var flight = scout.Samples[^1].TimeSeconds - scout.Samples[0].TimeSeconds;
 
         if (!(flight > 0.0))
         {
-            return new RecordedFlight(result, scout.Samples, null, collisions);
+            return new RecordedFlight(result, EndedWhereFlown(scout.Samples, result, collisions), null, collisions)
+            {
+                CollisionWarnings = warnings,
+            };
         }
 
         // The same stream from its start, so this is the scouted flight again and not a
@@ -132,7 +157,54 @@ public sealed record RecordedFlight(
                 launch, species, field, settings, detector, fine, stream());
         }
 
-        return new RecordedFlight(result, scout.Samples, fine.Samples, collisions);
+        return new RecordedFlight(
+            result,
+            EndedWhereFlown(scout.Samples, result, collisions),
+            EndedWhereFlown(fine.Samples, result, collisions),
+            collisions)
+        {
+            CollisionWarnings = warnings,
+        };
+    }
+
+    /// <summary>The path, ending where the flight ended.</summary>
+    /// <param name="samples">The recorded path.</param>
+    /// <param name="result">How the flight ended.</param>
+    /// <param name="collisions">How many collisions it had.</param>
+    /// <returns>The path, with the flight's final state appended where it was not recorded.</returns>
+    /// <remarks>
+    /// <para>
+    /// The integrator forces a sample where an ion stops - on a detector, an electrode, the
+    /// end of an analytic drift - and not where its time runs out after an ordinary step.
+    /// So an ion that is still in flight at the ceiling, in a field the integrator steps
+    /// through, is recorded to its last regular sample: up to one interval short of where
+    /// it ended. In gas that is most ions of a funnel, a trap or a guide, and the drawn end
+    /// then differs from the end <c>einzel run</c> reports for the same member - 0.54 mm in
+    /// the 10 V/m case <c>DeclaredFlightTests</c> pins.
+    /// </para>
+    /// <para>
+    /// Only a collisional flight is completed here, because a vacuum picture is meant to be
+    /// unchanged by this class to the last bit. In vacuum the gap rarely opens - with no
+    /// collisions cutting them, the steps near the ceiling are long against the interval
+    /// and the last one lands on a sample (four ions in the same 10 V/m field, timed out,
+    /// end on their flown positions to the bit) - and where it does, a vacuum picture keeps
+    /// the short end it always had.
+    /// </para>
+    /// </remarks>
+    private static IReadOnlyList<TrajectorySample> EndedWhereFlown(
+        IReadOnlyList<TrajectorySample> samples, TrajectoryResult result, int collisions)
+    {
+        if (collisions == 0 || samples.Count == 0 || !(samples[^1].TimeSeconds < result.FlightTimeSeconds))
+        {
+            return samples;
+        }
+
+        var ended = new List<TrajectorySample>(samples.Count + 1);
+        ended.AddRange(samples);
+        ended.Add(new TrajectorySample(
+            result.FlightTimeSeconds, result.FinalState.Position, result.FinalState.Velocity));
+
+        return ended;
     }
 
     /// <summary>Keeps evenly spaced samples of a path, its first and its last among them.</summary>

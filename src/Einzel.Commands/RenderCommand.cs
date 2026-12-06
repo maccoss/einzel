@@ -243,8 +243,7 @@ public static class RenderCommand
                     var sequenced = SequencedRun.Execute(
                         validation.Model!,
                         built,
-                        Io.GasFlowImport.Resolve(
-                            validation.Model!.Gas, Path.GetDirectoryName(absolute) ?? "."),
+                        DeclaredFlight.GasFor(validation.Model!),
                         watcher,
                         snapshotSeconds: spec.AtSeconds > 0.0 ? [spec.AtSeconds] : null);
 
@@ -334,13 +333,12 @@ public static class RenderCommand
 
         }
 
-        var renderGas = Io.GasFlowImport.Resolve(
-            validation.Model!.Gas, Path.GetDirectoryName(absolute) ?? ".");
+        var renderGas = DeclaredFlight.GasFor(validation.Model!);
 
         var figure = SectionRenderer.Render(
             validation.Model!, spec, provenance, densities, plan: null,
             gas: renderGas,
-            transportWarnings: TransportWarnings(validation.Model!, renderGas));
+            transportWarnings: DeclaredFlight.RegimeWarnings(validation.Model!, renderGas));
 
         if (!dryRun)
         {
@@ -384,50 +382,6 @@ public static class RenderCommand
     }
 
     /// <summary>Draws a flight as a sequence of vector frames (RND-7).</summary>
-    /// <summary>REG-2's verdict on the flight a figure is about to draw.</summary>
-    /// <remarks>
-    /// <para>
-    /// A figure of a model that declares a gas is a figure of a description that may not
-    /// apply, and until the renderer flew the gas at all there was nothing here to say so.
-    /// GRD-2 puts the rendered figure among the layers a validity warning must reach, and
-    /// RND-11 gives the reason: the page is the artifact most likely to be looked at with
-    /// none of the uncertainty apparatus attached.
-    /// </para>
-    /// <para>
-    /// Computed here rather than in the renderer because it needs the instrument's
-    /// smallest aperture and its drive frequency - model-format knowledge Einzel.Render
-    /// deliberately does not have. Both accessors are the ones <c>einzel run</c> uses, so
-    /// the figure and the run cannot disagree about the same flight.
-    /// </para>
-    /// </remarks>
-    private static IReadOnlyList<Core.Results.ValidityWarning> TransportWarnings(
-        CompiledModel model, Transport.Collisions.BackgroundGas gas)
-    {
-        // These are the trajectory mode's regime warnings, so they apply to a model that
-        // flies trajectories. A diffusive model has a density and no trajectory to be outside
-        // the validity of; stamping its figure "trajectory integration is not the description
-        // of this physics" qualified the drawing of a funnel at 1.3 mbar for a mode it was not
-        // using. The seventh appearance of asking the pressure a question that belongs to
-        // the mode, and the first in the renderer - so it is asked of the mode, not of the
-        // mode's name: a third mode that produces no trajectories inherits the answer.
-        if (!gas.IsPresent || !Transport.TransportModes.Resolve(model.TransportMode).ProducesTrajectories)
-        {
-            return [];
-        }
-
-        var species = Transport.IonSpecies.FromModel(model);
-
-        var numbers = Transport.Collisions.RegimeDiagnostics.Measure(
-            gas,
-            species,
-            Math.Max(model.SourceDirection.Length * model.LaunchSpeedSi(), 1.0),
-            model.MaximumFlightTimeSi,
-            RunCommand.SmallestAperture(model),
-            RunCommand.DriveFrequency(model));
-
-        return Transport.Collisions.RegimeDiagnostics.ForTrajectoryMode(gas, numbers);
-    }
-
     /// <param name="modelPath">The model to animate.</param>
     /// <param name="project">Where figures go.</param>
     /// <param name="spec">What to draw, carrying the declared time mapping.</param>
@@ -555,8 +509,7 @@ public static class RenderCommand
                 ? SequencedRun.Execute(
                         validation.Model!,
                         built,
-                        Io.GasFlowImport.Resolve(
-                            validation.Model!.Gas, Path.GetDirectoryName(absolute) ?? "."),
+                        DeclaredFlight.GasFor(validation.Model!),
                         watcher,
                         snapshotSeconds: instants)
                     .Snapshots
@@ -592,10 +545,9 @@ public static class RenderCommand
                     : string.Empty));
         }
 
-        var animationGas = Io.GasFlowImport.Resolve(
-            validation.Model!.Gas, Path.GetDirectoryName(absolute) ?? ".");
+        var animationGas = DeclaredFlight.GasFor(validation.Model!);
 
-        foreach (var warning in TransportWarnings(validation.Model!, animationGas))
+        foreach (var warning in DeclaredFlight.RegimeWarnings(validation.Model!, animationGas))
         {
             provenance.Add($"{warning.Severity}: {warning.Code}: {warning.Message}");
         }

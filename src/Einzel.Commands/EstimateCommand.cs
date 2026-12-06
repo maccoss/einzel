@@ -1263,7 +1263,6 @@ public static class EstimateCommand
         {
             var diffusive = Diffusive(
                 model,
-                Path.GetDirectoryName(absolute) ?? Directory.GetCurrentDirectory(),
                 spans.DiffusiveSeconds,
                 snapshots);
 
@@ -2762,11 +2761,10 @@ public static class EstimateCommand
     /// </para>
     /// </remarks>
     /// <param name="model">The model.</param>
-    /// <param name="modelDirectory">Where its referenced files are.</param>
     /// <param name="spanSeconds">How long the density is stepped for (<see cref="Spans"/>).</param>
     /// <param name="snapshots">How many instants the density is recorded at.</param>
     private static (double Seconds, double MemoryMiB, string Basis, bool Averaged) Diffusive(
-        CompiledModel model, string modelDirectory, double spanSeconds, int snapshots = 0)
+        CompiledModel model, double spanSeconds, int snapshots = 0)
     {
         var grid = DiffusionRun.GridFor(model);
 
@@ -2774,7 +2772,7 @@ public static class EstimateCommand
         // the stability limit, which is the whole number this function reports. An
         // estimate taken in a gas the model does not declare is an estimate of a
         // different run - and GRD-8 exists to be relied on before the work is done.
-        var gas = Io.GasFlowImport.Resolve(model.Gas, modelDirectory);
+        var gas = DeclaredFlight.GasFor(model);
         var species = Transport.IonSpecies.FromModel(model);
 
         var declaredMobility = model.Mobility is { Derived: false } given

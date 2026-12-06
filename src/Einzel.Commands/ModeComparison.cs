@@ -128,8 +128,7 @@ public static class ModeComparison
         // something if the two modes are asked about the same gas, and a compare that
         // dropped an imported field would be comparing them in a gas neither model
         // declares.
-        var gas = Io.GasFlowImport.Resolve(
-            model.Gas, Path.GetDirectoryName(absolute) ?? Directory.GetCurrentDirectory());
+        var gas = DeclaredFlight.GasFor(model);
 
         if (!gas.IsPresent)
         {

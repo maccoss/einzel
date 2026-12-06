@@ -41,11 +41,21 @@ public sealed class DeclaredFlightTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>The thermalisation example, with fewer ions and optionally no gas.</summary>
-    private string Model(bool gas, bool cloud = true)
+    private string Model(
+        bool gas, bool cloud = true, double uniformVm = 0.0, double pressureMbar = 0.0, bool spaceCharge = false)
     {
         Directory.CreateDirectory(_root);
 
         var document = JsonNode.Parse(ExampleModels.Read("thermalisation"))!.AsObject();
+
+        if (uniformVm != 0.0)
+        {
+            // A field, so the flight between collisions is a curve the integrator steps
+            // through rather than a straight line the analytic drift jumps across: every
+            // collision and the end of the flight are then no longer forced samples.
+            document["fields"] = JsonNode.Parse(
+                $$"""[{ "type": "uniform", "field": { "value": [{{uniformVm}}, {{0.5 * uniformVm}}, 0], "unit": "V/m" } }]""");
+        }
 
         if (cloud)
         {
@@ -63,8 +73,19 @@ public sealed class DeclaredFlightTests(ITestOutputHelper output) : IDisposable
         {
             Assert.True(document["transport"]!.AsObject().Remove("gas"));
         }
+        else if (pressureMbar > 0.0)
+        {
+            document["transport"]!["gas"]!["pressure"]!["value"] = pressureMbar;
+        }
 
-        var path = Path.Combine(_root, $"{(gas ? "gas" : "vacuum")}-{(cloud ? "cloud" : "ion")}.json");
+        if (spaceCharge)
+        {
+            document["transport"]!["spaceCharge"] = "direct";
+        }
+
+        var path = Path.Combine(
+            _root,
+            $"{(gas ? "gas" : "vacuum")}-{(cloud ? "cloud" : "ion")}-{uniformVm}-{pressureMbar}-{spaceCharge}.json");
 
         File.WriteAllText(path, document.ToJsonString());
 
@@ -137,14 +158,24 @@ public sealed class DeclaredFlightTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>Each drawn ion ends exactly where <c>einzel run</c>'s ion of that index ends.</summary>
     /// <remarks>
+    /// <para>
     /// The same gas and the same stream per member, so the same flight: not close, equal.
     /// A picture that seeded its members differently from the run would pass the test above
     /// and fail this one.
+    /// </para>
+    /// <para>
+    /// Run twice: field-free, where the analytic drift forces a sample at every collision
+    /// and at the end, and in a weak uniform field, where neither is forced and an ion that
+    /// runs out of time ends between two regular samples. A funnel, a trap or a guide in
+    /// gas is the second kind.
+    /// </para>
     /// </remarks>
-    [Fact]
-    public void EachDrawnIonEndsWhereTheRunsIonOfThatIndexEnds()
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(10.0)]
+    public void EachDrawnIonEndsWhereTheRunsIonOfThatIndexEnds(double uniformVm)
     {
-        var path = Model(gas: true);
+        var path = Model(gas: true, uniformVm: uniformVm);
 
         var drawn = ViewportCommand.Execute(path).Trajectories;
         var flown = FiguresOfMerit.FlyCloud(Compile(path)).Events;
@@ -161,6 +192,44 @@ public sealed class DeclaredFlightTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(end.Y * 1e3, last[1]);
             Assert.Equal(end.Z * 1e3, last[2]);
         }
+    }
+
+    /// <summary>
+    /// The section and the animation draw the run's ion: its end is the end <c>einzel run</c>
+    /// reports, and not the vacuum one.
+    /// </summary>
+    /// <remarks>
+    /// Both renderers fly their single ion as member zero of the declared packet, which is
+    /// the ion <c>einzel run</c> flies for a model with no cloud. The page holds the path
+    /// only as decimated page coordinates, so the flights are asked for directly. Without
+    /// the gas each would fly the vacuum line the control flies; nothing else in the
+    /// suite would notice, because a figure of a vacuum ray is a perfectly good figure.
+    /// </remarks>
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(10.0)]
+    public void ASectionAndAnAnimationDrawTheRunsIon(double uniformVm)
+    {
+        var model = Compile(Model(gas: true, cloud: false, uniformVm: uniformVm));
+        var vacuum = Compile(Model(gas: false, cloud: false, uniformVm: uniformVm));
+
+        var end = Assert.Single(FiguresOfMerit.FlyCloud(model).Events).Position;
+
+        var field = Einzel.Fields.FieldAssembly.Build(model);
+        var gas = DeclaredFlight.GasFor(model);
+
+        var section = Einzel.Render.SectionRenderer.FlyForDrawing(model, new Einzel.Render.RenderSpec(), field, gas)!;
+        var animation = Einzel.Render.AnimationRenderer.Fly(model, field, 24, gas);
+
+        Assert.Equal(end, section[^1].Position);
+        Assert.Equal(end, animation[^1].Position);
+
+        var straight = Einzel.Render.SectionRenderer.FlyForDrawing(
+            vacuum, new Einzel.Render.RenderSpec(), Einzel.Fields.FieldAssembly.Build(vacuum), DeclaredFlight.GasFor(vacuum))!;
+
+        output.WriteLine($"gas ends at x = {end.X * 1e3:F3} mm, vacuum at {straight[^1].Position.X * 1e3:F3} mm");
+
+        Assert.NotEqual(end.X, straight[^1].Position.X);
     }
 
     /// <summary>A drawn path in gas keeps its end however many collisions it records.</summary>
@@ -186,6 +255,54 @@ public sealed class DeclaredFlightTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(flown[index].Position.X * 1e3, drawn[index].PointsMm[^1][0]);
             Assert.InRange(drawn[index].PointsMm.Count, 2, 4 * samples);
         }
+
+        // Some 290 collisions a path against 64 points it may carry, so every path was
+        // thinned, and the picture says so (GRD-12).
+        var thinned = Assert.Single(
+            ViewportCommand.Execute(path, samplesPerPath: samples).Warnings,
+            w => w.Code == "render.path-thinned");
+
+        Assert.StartsWith($"{Ions} of {Ions} drawn paths", thinned.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A picture and a preview carry REG-2's verdict on the flight they show.</summary>
+    /// <remarks>
+    /// At 0.1 mbar trajectory integration is above its validity, which is a threshold
+    /// (1e-2 mbar) and not a number this engine computed, and <c>einzel run</c> says so on
+    /// every flight time. The bundle and the preview are the same flight. At the corpus's
+    /// own 0.01 mbar, not above the threshold, neither may say it - the control.
+    /// </remarks>
+    [Fact]
+    public void APictureAndAPreviewCarryTheRegimeVerdictTheRunCarries()
+    {
+        const string code = "regime.trajectory-above-validity";
+
+        var above = Model(gas: true, cloud: false, pressureMbar: 0.1);
+        var at = Model(gas: true, cloud: false);
+
+        Assert.Contains(ViewportCommand.Execute(above).Warnings, w => w.Code == code);
+        Assert.Contains(PreviewCommand.Execute(above).FlightTime.Warnings, w => w.Code == code);
+
+        Assert.DoesNotContain(ViewportCommand.Execute(at).Warnings, w => w.Code == code);
+        Assert.DoesNotContain(PreviewCommand.Execute(at).FlightTime.Warnings, w => w.Code == code);
+    }
+
+    /// <summary>A picture of a pushed packet says its members were flown alone.</summary>
+    /// <remarks>
+    /// <c>einzel run</c> flies a space-charge model's members together; the viewport flies
+    /// each one alone, so here - and only here - a drawn ion does not end where the run's
+    /// ion of that index ends, and the picture must say so. The same model without space
+    /// charge is the control.
+    /// </remarks>
+    [Fact]
+    public void APictureOfAPushedPacketSaysItsMembersWereFlownAlone()
+    {
+        const string code = "render.no-space-charge";
+
+        Assert.Contains(
+            ViewportCommand.Execute(Model(gas: false, spaceCharge: true)).Warnings, w => w.Code == code);
+        Assert.DoesNotContain(
+            ViewportCommand.Execute(Model(gas: false)).Warnings, w => w.Code == code);
     }
 
     /// <summary>A preview of a model in gas flies the gas.</summary>

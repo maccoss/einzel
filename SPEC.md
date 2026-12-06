@@ -2902,11 +2902,31 @@ published numbers.
   mr-tof-oscillations, accelerating-gap) built from `main` and from this branch have identical
   PNG pixel data and identical SVGs, apart from the engine-version line. **Not re-measured, because nothing
   published rests on them**: no documented secular frequency or preview is of a model in gas.
-  **Not done**: the viewport still flies a space-charge model's members one at a time, without
-  the mutual force, and says nothing; the section, animation and regime paths still draw one
-  ion; a still frames the whole flight, so a gas picture in which ions leave the instrument
-  zooms out to them (`docs/gallery-einzel-lens.md`) - a frame-the-instrument option does not
-  exist.
+  **A review of that change, 2026-12-06, found the picture and the run still disagreeing, and
+  the evidence about the flight dropped.** (1) An ion that runs out of time in a field the
+  integrator steps through was drawn to its last regular sample, up to an interval short: in a
+  10 V/m field in the same gas the drawn end was 605.31 mm against the run's 605.85.
+  `RecordedFlight` now ends a collisional record on the flight's final state (vacuum records
+  untouched); `DeclaredFlightTests.EachDrawnIonEndsWhereTheRunsIonOfThatIndexEnds(10)` and
+  `RecordedFlightTests.ARecordInAFieldHoldsTheWholeFlightAndItsEnd`. (2) The viewport, the
+  still, the preview and the regime profile flew the gas and carried none of what the run says
+  about that flight: REG-2's verdict now comes from one `DeclaredFlight.RegimeWarnings` (moved
+  from `RenderCommand`, which alone had it), and the stream's own flags
+  (`collisions.rate-underestimated`, `gas.flow-extrapolated`, `gas.pressure-extrapolated`) ride
+  on `RecordedFlight.CollisionWarnings` (`GasPressureSurfaceTests`, `DeclaredFlightTests`).
+  (3) The gas was resolved inline at thirteen sites with two null-directory policies; every one
+  now calls `DeclaredFlight.GasFor`, which refuses an imported field it cannot place, and the
+  source scan fails on a `GasFlowImport.Resolve` anywhere else, on `collisions: null`, and on a
+  target-typed `CollisionSampler s = new(...)`. (4) The section and animation flights are held
+  to the run's ion by a test (they had none: both returning a null stream passed everything).
+  (5) A viewport of a space-charge model says its members were flown alone
+  (`render.no-space-charge`), and a thinned regime profile says so (`regime.path-thinned`).
+  **Not done**: "sequenced routing" in the shared construction - `DeclaredFlight` flies one
+  member of a plain trajectory flight, and the viewport still sends a model with any diffusive
+  phase down its density path, so a sequenced trajectory leg is not drawn; the section,
+  animation and regime paths still draw one ion; a still frames the whole flight
+  (`docs/gallery-einzel-lens.md`) and has no frame-the-instrument option. The scout re-fly in
+  `RecordedFlight` (past 200,000 scouted points) is defensive and untested.
 - **The detector plane has no aperture** (reported, 2026-11-14). An ion scattered out through a
   gap between electrodes leaves the solve domain, flies straight on, and is counted as arrived when
   it crosses the plane - at radii of tens of millimetres in the lens gallery's gas runs (rms radii

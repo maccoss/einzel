@@ -248,7 +248,7 @@ public static class AnimationRenderer
             : $"t = {at:F3} µs  ·  {instant}";
     }
 
-    private static IReadOnlyList<TrajectorySample> Fly(
+    internal static IReadOnlyList<TrajectorySample> Fly(
         CompiledModel model,
         IElectrostaticField field,
         int frames,

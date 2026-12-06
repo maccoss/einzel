@@ -17,11 +17,13 @@ namespace Einzel.Cli.Tests;
 /// day it is written.
 /// </para>
 /// <para>
-/// Three rules, over every source file outside <c>Einzel.Transport</c>. Nothing constructs
+/// Four rules, over every source file outside <c>Einzel.Transport</c>. Nothing constructs
 /// a collision sampler: it is asked of <c>DeclaredCollisions</c> or <c>DeclaredFlight</c>.
-/// Every call to an integrator passes a collision argument, unless its file is listed
-/// below as having no model and so no gas. And the files that fly an ion are exactly the
-/// listed ones, so a new consumer has to be added here by somebody who has read this.
+/// Every call to an integrator passes a collision argument that is not spelled as none,
+/// unless its file is listed below as having no model and so no gas. The gas itself is
+/// resolved from the model's directory by <c>DeclaredFlight.GasFor</c> alone. And the
+/// files that fly an ion are exactly the listed ones, so a new consumer has to be added
+/// here by somebody who has read this.
 /// </para>
 /// <para>
 /// It is a text scan and says what it is: it sees that an argument is passed, not that
@@ -58,11 +60,24 @@ public sealed partial class DeclaredFlightConsumerTests(ITestOutputHelper output
     [GeneratedRegex(@"\b(TrajectoryIntegrator\.Integrate|PacketIntegrator\.Fly|FlightTimeStudy\.Run|RecordedFlight\.Fly|DeclaredFlight\.Fly|DeclaredFlight\.Record)\s*\(")]
     private static partial Regex FlightCall();
 
-    [GeneratedRegex(@"\bnew\s+([A-Za-z_.]+\.)?CollisionSampler\s*\(")]
+    /// <summary>A sampler constructed by name, or target-typed into a declared variable.</summary>
+    [GeneratedRegex(@"\bnew\s+([A-Za-z_.]+\.)?CollisionSampler\s*\(|\bCollisionSampler\??\s+\w+\s*=\s*new\s*\(")]
     private static partial Regex SamplerConstruction();
 
     [GeneratedRegex("collisions|sampler", RegexOptions.IgnoreCase)]
     private static partial Regex CollisionArgument();
+
+    /// <summary>A collision argument that names the parameter and hands it nothing.</summary>
+    [GeneratedRegex(@"\b(collisions|sampler)\s*:\s*(null|default)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex NullCollisionArgument();
+
+    /// <summary>Whether a call's arguments hand it a collision stream that is not spelled as none.</summary>
+    private static bool HandsCollisions(string arguments) =>
+        CollisionArgument().IsMatch(arguments) && !NullCollisionArgument().IsMatch(arguments);
+
+    /// <summary>Resolving a model's gas from its directory, which one function does.</summary>
+    [GeneratedRegex(@"\bGasFlowImport\.Resolve\s*\(")]
+    private static partial Regex GasResolution();
 
     private static string RepositoryRoot()
     {
@@ -171,7 +186,7 @@ public sealed partial class DeclaredFlightConsumerTests(ITestOutputHelper output
 
                 var arguments = Arguments(code, call.Index + call.Length - 1);
 
-                if (!CollisionArgument().IsMatch(arguments))
+                if (!HandsCollisions(arguments))
                 {
                     var line = code[..call.Index].Count(c => c == '\n') + 1;
 
@@ -198,17 +213,61 @@ public sealed partial class DeclaredFlightConsumerTests(ITestOutputHelper output
         Assert.Empty(found);
     }
 
-    /// <summary>The scan's own rules catch the three ways the defect has been written.</summary>
+    /// <summary>The scan's own rules catch the ways the defect has been and could be written.</summary>
     [Theory]
     [InlineData("TrajectoryIntegrator.Integrate(launch, species, field, settings, detector, recorder);", false)]
     [InlineData("TrajectoryIntegrator.Integrate(\n    launch, species, field, settings, detector);", false)]
     [InlineData("TrajectoryIntegrator.Integrate(launch, species, field, settings, detector, scout, Sampler());", true)]
     [InlineData("TrajectoryIntegrator.Integrate(a, s, f, t, (in PhaseState p) => Dot(p), collisions: c);", true)]
+    [InlineData("TrajectoryIntegrator.Integrate(a, s, f, t, d, recorder, collisions: null);", false)]
+    [InlineData("TrajectoryIntegrator.Integrate(a, s, f, t, d, recorder, collisions: default);", false)]
+    [InlineData("TrajectoryIntegrator.Integrate(a, s, f, t, d, recorder, null);", false)]
     public void TheScanTellsABareFlightFromOneWithCollisions(string code, bool passes)
     {
         var call = FlightCall().Match(code);
 
         Assert.True(call.Success);
-        Assert.Equal(passes, CollisionArgument().IsMatch(Arguments(code, call.Index + call.Length - 1)));
+        Assert.Equal(passes, HandsCollisions(Arguments(code, call.Index + call.Length - 1)));
+    }
+
+    /// <summary>A sampler made by either spelling of a constructor is seen.</summary>
+    [Theory]
+    [InlineData("var s = new CollisionSampler(gas, m, q, seed);")]
+    [InlineData("var s = new Transport.Collisions.CollisionSampler(gas, m, q, seed);")]
+    [InlineData("CollisionSampler s = new(gas, m, q, seed);")]
+    [InlineData("CollisionSampler? s = new (gas, m, q, seed);")]
+    public void TheScanSeesASamplerMadeEitherWay(string code) =>
+        Assert.Matches(SamplerConstruction(), code);
+
+    /// <summary>The gas is resolved from the model's directory in one place.</summary>
+    /// <remarks>
+    /// <para>
+    /// A shared collision stream is not enough on its own: the gas it is drawn from was
+    /// resolved inline at a dozen call sites, and they did not agree about a model with no
+    /// directory - <c>DeclaredFlight.GasFor</c> refuses an imported field it cannot place,
+    /// while the regime inspector and the viewport's density paths resolved it against the
+    /// working directory instead. So the regime inspector flew <c>DeclaredFlight.Record</c>
+    /// through a gas <c>DeclaredFlight</c> had not built.
+    /// </para>
+    /// <para>
+    /// <c>GasFlowImport.Resolve</c> is now called from <c>DeclaredFlight.GasFor</c> alone,
+    /// outside the reader itself.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void TheGasIsResolvedInOnePlace()
+    {
+        var found = Sources()
+            .Where(source => !source.File.StartsWith("src/Einzel.Io/", StringComparison.Ordinal))
+            .SelectMany(source => GasResolution().Matches(source.Code)
+                .Select(match => (source.File, Line: source.Code[..match.Index].Count(c => c == '\n') + 1)))
+            .ToList();
+
+        foreach (var (file, line) in found)
+        {
+            output.WriteLine($"{file}:{line}");
+        }
+
+        Assert.Equal(["src/Einzel.Commands/DeclaredFlight.cs"], found.Select(f => f.File));
     }
 }

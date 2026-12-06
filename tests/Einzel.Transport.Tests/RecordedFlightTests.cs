@@ -109,6 +109,62 @@ public sealed class RecordedFlightTests(ITestOutputHelper output)
         Assert.Equal(fine.Samples, flown.Fine);
     }
 
+    /// <summary>A weak field, so the flight between collisions is stepped rather than drifted.</summary>
+    private static readonly IElectrostaticField Weak = UniformField.Create(new Vec3(10.0, 5.0, 0.0));
+
+    /// <summary>
+    /// In a field, a record still holds the whole flight when a collision costs more than one
+    /// point, and ends where the flight ended when its time ran out between two samples.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Field-free, the analytic drift forces a point at every collision and at the end, so
+    /// one point a collision is exactly enough and the end is always recorded. In a field
+    /// the integrator steps between collisions and offers a point each interval, so a
+    /// recorder with room for the ceiling plus one a collision can still fill when the
+    /// ceiling is short of the samples asked for - which is what the capacity doubling is
+    /// for - and an ion whose time runs out after an ordinary step has its end unrecorded.
+    /// </para>
+    /// <para>
+    /// The expectations are about the flight itself. The record is what a recorder with no
+    /// practical limit records of the same flight on the same stream - not close, equal - so
+    /// a record that filled and stopped differs from it; and its last point is the state
+    /// the integrator stopped in, at the ceiling.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void ARecordInAFieldHoldsTheWholeFlightAndItsEnd()
+    {
+        const int samples = 1024;
+        const int ceiling = 8;
+
+        var flown = RecordedFlight.Fly(
+            in Launch, Ion, Weak, Settings, Never, 1e-6, samples, ceiling, Stream);
+
+        var fine = flown.Fine!;
+        var interval = (flown.Scout[^1].TimeSeconds - flown.Scout[0].TimeSeconds) / samples;
+
+        var unlimited = new TrajectoryRecorder(interval, 10_000_000);
+
+        TrajectoryIntegrator.Integrate(Launch, Ion, Weak, Settings, Never, unlimited, Stream());
+
+        output.WriteLine(
+            $"{flown.Collisions} collisions, {fine.Count} points against {unlimited.Samples.Count} unlimited");
+
+        // More points than the first recorder had room for, or the doubling was not needed.
+        Assert.True(unlimited.Samples.Count > ceiling + flown.Collisions);
+        Assert.False(unlimited.Truncated);
+
+        Assert.Equal(unlimited.Samples, fine.Take(unlimited.Samples.Count));
+
+        // And the end, which the unlimited recorder does not have unless the last step
+        // happened to land an interval on: one point more, and it is where the ion stopped.
+        Assert.InRange(fine.Count - unlimited.Samples.Count, 0, 1);
+        Assert.Equal(TrajectoryOutcome.MaximumFlightTimeReached, flown.Result.Outcome);
+        Assert.Equal(flown.Result.FinalState.Position, fine[^1].Position);
+        Assert.Equal(flown.Result.FlightTimeSeconds, fine[^1].TimeSeconds);
+    }
+
     /// <summary>Thinning keeps the first and the last sample, and the count asked for.</summary>
     [Fact]
     public void ThinningKeepsBothEnds()

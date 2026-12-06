@@ -177,15 +177,18 @@ Reading it against the source:
   number in the pressure tables is from `einzel run` and is for the scattered beam. **The defect
   is fixed**: a still now flies each drawn ray through the declared gas, on the collision stream
   `einzel run` gives the ray of that index, so a drawn ray ends where the run's ion ends
-  (`DeclaredFlightTests`). The same command on the same models now gives this:
+  (`DeclaredFlightTests`). The same command on the same models gave this, rendered by the
+  build that first fixed it (commit `356c71c`) and not re-rendered since; a later fix moves
+  only the last point of a path whose time ran out between two samples:
 
   ![The same models as flown: rays through the gas, whole flight in frame](figures/gallery-einzel-lens-pressure-flown.png)
 
   The lens is the small colored bar the rays fan out from; note each panel's ruler. A still
   frames the whole flight, and the flight is no longer confined to the lens: ions scattered out
   of it wander through the gas until the 1 ms limit. At 2e-3 Torr with hard spheres the twelve
-  rays "still in flight" end 160 to 390 mm from the lens, eleven of them behind the source
-  (`einzel run --json`, the per-ion ledger). The vacuum panel is unchanged, pixel for pixel.
+  rays "still in flight" end 163 to 385 mm from the source, eleven of them behind it
+  (`einzel run --json`, the per-ion ledger, re-run 2026-12-06). There is no vacuum panel in this
+  figure; vacuum stills are unchanged by the fix, checked on five other examples.
   The stacked figures are kept because there is no way yet to ask a still to frame the
   instrument alone, and a picture of the scattering inside the bore needs that.
 

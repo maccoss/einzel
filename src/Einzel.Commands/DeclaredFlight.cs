@@ -137,4 +137,56 @@ internal static class DeclaredFlight
         RecordedFlight.Fly(
             in launch, species, field, settings, detector, model.SampleIntervalSi, samples, ceiling,
             stream: () => Collisions(model, gas, species, member));
+
+    /// <summary>REG-2's verdict on the flight a picture or a preview is about to show.</summary>
+    /// <param name="model">The compiled model.</param>
+    /// <param name="gas">The gas, from <see cref="GasFor"/>.</param>
+    /// <returns>The trajectory mode's regime warnings; empty in vacuum or for a density.</returns>
+    /// <remarks>
+    /// <para>
+    /// A figure of a model that declares a gas is a figure of a description that may not
+    /// apply, and until the renderer flew the gas at all there was nothing here to say so.
+    /// GRD-2 puts the rendered figure among the layers a validity warning must reach, and
+    /// RND-11 gives the reason: the page is the artifact most likely to be looked at with
+    /// none of the uncertainty apparatus attached.
+    /// </para>
+    /// <para>
+    /// Moved here from <c>RenderCommand</c>, where only the section and the animation could
+    /// reach it, so the viewport, the still and the preview - which fly the same gas - carry
+    /// the same verdict.
+    /// </para>
+    /// <para>
+    /// Computed here rather than in the renderer because it needs the instrument's
+    /// smallest aperture and its drive frequency - model-format knowledge Einzel.Render
+    /// deliberately does not have. Both accessors are the ones <c>einzel run</c> uses, so
+    /// the figure and the run cannot disagree about the same flight.
+    /// </para>
+    /// </remarks>
+    internal static IReadOnlyList<Core.Results.ValidityWarning> RegimeWarnings(
+        CompiledModel model, Transport.Collisions.BackgroundGas gas)
+    {
+        // These are the trajectory mode's regime warnings, so they apply to a model that
+        // flies trajectories. A diffusive model has a density and no trajectory to be outside
+        // the validity of; stamping its figure "trajectory integration is not the description
+        // of this physics" qualified the drawing of a funnel at 1.3 mbar for a mode it was not
+        // using. The seventh appearance of asking the pressure a question that belongs to
+        // the mode, and the first in the renderer - so it is asked of the mode, not of the
+        // mode's name: a third mode that produces no trajectories inherits the answer.
+        if (!gas.IsPresent || !Transport.TransportModes.Resolve(model.TransportMode).ProducesTrajectories)
+        {
+            return [];
+        }
+
+        var species = Transport.IonSpecies.FromModel(model);
+
+        var numbers = Transport.Collisions.RegimeDiagnostics.Measure(
+            gas,
+            species,
+            Math.Max(model.SourceDirection.Length * model.LaunchSpeedSi(), 1.0),
+            model.MaximumFlightTimeSi,
+            RunCommand.SmallestAperture(model),
+            RunCommand.DriveFrequency(model));
+
+        return Transport.Collisions.RegimeDiagnostics.ForTrajectoryMode(gas, numbers);
+    }
 }

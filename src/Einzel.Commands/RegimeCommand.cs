@@ -130,7 +130,7 @@ public static class RegimeCommand
         // Resolved, not built fresh: an imported velocity or pressure field needs the
         // model's own directory, and a gas rebuilt without it reports a jet as standing
         // still - the silent drop the resolution exists to prevent.
-        var gas = Io.GasFlowImport.Resolve(model.Gas, model.SourceDirectory ?? ".");
+        var gas = DeclaredFlight.GasFor(model);
 
         if (!gas.IsPresent)
         {
@@ -169,7 +169,7 @@ public static class RegimeCommand
             return new RegimeProfile(absolute, model.TransportMode, 0.0, [], [], warnings);
         }
 
-        var path = Flown(model, field, gas, samples);
+        var path = Flown(model, field, gas, samples, warnings);
 
         if (path.Count == 0)
         {
@@ -337,7 +337,7 @@ public static class RegimeCommand
     /// </para>
     /// </remarks>
     private static IReadOnlyList<TrajectorySample> Flown(
-        CompiledModel model, IElectrostaticField field, BackgroundGas gas, int samples)
+        CompiledModel model, IElectrostaticField field, BackgroundGas gas, int samples, List<ValidityWarning> warnings)
     {
         var species = IonSpecies.FromModel(model);
 
@@ -368,13 +368,33 @@ public static class RegimeCommand
         var flown = DeclaredFlight.Record(
             model, gas, species, field, settings, detector, in launch, 0, samples, ceiling);
 
+        // What the collision stream said about its own quality, as a run would say it: the
+        // profile is reported along this flight, so the flight's caveats are the profile's.
+        warnings.AddRange(flown.CollisionWarnings);
+
         if (flown.Scout.Count < 2)
         {
             return [];
         }
 
         // Thinned evenly to the points a profile carries, first and last kept, so the
-        // profile covers the whole flight however many collisions it has.
-        return RecordedFlight.Thin(flown.Fine ?? flown.Scout, ceiling);
+        // profile covers the whole flight however many collisions it has - and said so,
+        // because a regime number is measured at the kept points only, and the dropped
+        // ones may hold where it was worst (GRD-12, as the viewport says it).
+        var recorded = flown.Fine ?? flown.Scout;
+
+        if (recorded.Count > ceiling)
+        {
+            warnings.Add(new ValidityWarning(
+                "regime.path-thinned",
+                $"the flight recorded {recorded.Count} points and the profile carries {ceiling}, "
+                + "so it was thinned evenly by index, first and last kept. The regime numbers "
+                + "are measured at the kept points only; a point between them, at a collision "
+                + "the profile did not keep, may be where a number was worst. Ask for more "
+                + "samples to keep more of them",
+                WarningSeverity.Provenance));
+        }
+
+        return RecordedFlight.Thin(recorded, ceiling);
     }
 }

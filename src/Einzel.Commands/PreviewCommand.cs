@@ -120,8 +120,15 @@ public static class PreviewCommand
         // kind of lie.
         var tolerance = Math.Max(model.RelativeTolerance, PreviewTolerance);
 
-        var result = TrajectoryIntegrator.Integrate(
-            launch,
+        // Through the declared gas, on the stream a run gives its ion. A preview is
+        // looser than a run; it is not a different instrument, and before this it was
+        // one: the gas took no part, so a model that thermalizes previewed as a
+        // straight flight to the detector.
+        var gas = DeclaredFlight.GasFor(model);
+
+        var result = DeclaredFlight.Fly(
+            model,
+            gas,
             species,
             field,
             new IntegrationSettings
@@ -130,12 +137,21 @@ public static class PreviewCommand
                 MaximumFlightTime = model.MaximumFlightTimeSi,
             },
             detector,
+            in launch,
+            member: 0,
+            recorder: null,
+            out var sampler);
 
-            // Through the declared gas, on the stream a run gives its ion. A preview is
-            // looser than a run; it is not a different instrument, and before this it was
-            // one: the gas took no part, so a model that thermalizes previewed as a
-            // straight flight to the detector.
-            collisions: DeclaredFlight.Collisions(model, DeclaredFlight.GasFor(model), species));
+        // And what a run says about that flight travels with the number: REG-2's verdict
+        // on the trajectory mode in this gas, and the stream's own quality flags (GRD-2).
+        IReadOnlyList<ValidityWarning> flightWarnings =
+        [
+            .. DeclaredFlight.RegimeWarnings(model, gas),
+            .. sampler is null
+                ? []
+                : FlightTimeStudy.CollisionWarnings(
+                    sampler.BoundExceeded, sampler.SampledOutsideDensity, sampler.SampledOutsideFlow),
+        ];
 
         var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         var seconds = Quantity.Si(result.FlightTimeSeconds, Quantity.From(1.0, "s").Dimension);
@@ -155,6 +171,7 @@ public static class PreviewCommand
                     + "looking at, not for quoting; run 'einzel run' for a result with an interval",
                     WarningSeverity.Provenance),
                 .. fieldWarnings,
+                .. flightWarnings,
             ]);
 
         return new PreviewOutcome

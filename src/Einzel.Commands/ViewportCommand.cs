@@ -319,14 +319,44 @@ public static class ViewportCommand
         // the vacuum one beside transmissions that had halved.
         var gas = DeclaredFlight.GasFor(model);
         var thinned = 0;
+        var flightWarnings = new Dictionary<string, (ValidityWarning Warning, int Paths)>(StringComparer.Ordinal);
 
         for (var member = 0; member < cloud.Length; member++)
         {
             if (Fly(model, gas, member, cloud[member], species, field, settings, detector,
-                    samplesPerPath, ref thinned) is { } path)
+                    samplesPerPath, ref thinned, flightWarnings) is { } path)
             {
                 paths.Add(path);
             }
+        }
+
+        // AND THE EVIDENCE ABOUT THE FLIGHT TRAVELS WITH IT (GRD-2). A bundle that is the
+        // run's flight carries what the run says about that flight: REG-2's verdict on the
+        // trajectory mode in this gas, and what each member's collision stream said about
+        // its own quality. Before, the bundle was flown in vacuum and neither applied; once
+        // it flew the gas, a picture claiming to be the run's flight dropped both.
+        warnings.AddRange(DeclaredFlight.RegimeWarnings(model, gas));
+
+        foreach (var (warning, count) in flightWarnings.Values.OrderBy(w => w.Warning.Code, StringComparer.Ordinal))
+        {
+            warnings.Add(warning with
+            {
+                Message = $"on {count} of {cloud.Length} drawn paths: {warning.Message}",
+            });
+        }
+
+        if (model.ModelsSpaceCharge && cloud.Length > 1)
+        {
+            // The run flies a pushed packet together, through the packet integrator; the
+            // picture flies each member alone. So here, and only here, a drawn ion does not
+            // end where the run's ion of that index ends.
+            warnings.Add(new ValidityWarning(
+                "render.no-space-charge",
+                "this model declares space charge, and the drawn paths are flown one member "
+                + "at a time without the packet's mutual force. 'einzel run' flies the members "
+                + "together, so a drawn path is the flight each ion would have alone, not the "
+                + "one the run reports for it",
+                WarningSeverity.Qualified));
         }
 
         if (thinned > 0)
@@ -502,7 +532,7 @@ public static class ViewportCommand
             var walk = SequencedRun.Execute(
                 model,
                 field,
-                Io.GasFlowImport.Resolve(model.Gas, model.SourceDirectory ?? "."),
+                DeclaredFlight.GasFor(model),
                 relay,
                 phaseLimit: phaseLimit);
 
@@ -798,7 +828,7 @@ public static class ViewportCommand
                 var walk = SequencedRun.Execute(
                     model,
                     field,
-                    Io.GasFlowImport.Resolve(model.Gas, model.SourceDirectory ?? "."),
+                    DeclaredFlight.GasFor(model),
                     snapshotSeconds: wanted,
                     phaseLimit: limit);
 
@@ -1776,7 +1806,8 @@ public static class ViewportCommand
         IntegrationSettings settings,
         TrajectoryStopFunction detector,
         int samples,
-        ref int thinned)
+        ref int thinned,
+        Dictionary<string, (ValidityWarning Warning, int Paths)> flightWarnings)
     {
         // Scouted at the model's own cadence to learn how long the flight is, then flown
         // again at a cadence chosen from that. Drawing at the model's cadence is what gave
@@ -1793,6 +1824,13 @@ public static class ViewportCommand
 
         var flown = DeclaredFlight.Record(
             model, gas, species, field, settings, detector, in launch, member, samples, ceiling);
+
+        foreach (var warning in flown.CollisionWarnings)
+        {
+            flightWarnings[warning.Code] = flightWarnings.TryGetValue(warning.Code, out var seen)
+                ? (seen.Warning, seen.Paths + 1)
+                : (warning, 1);
+        }
 
         if (flown.Scout.Count < 2)
         {

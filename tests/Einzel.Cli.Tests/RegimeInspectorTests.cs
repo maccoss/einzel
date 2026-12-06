@@ -216,6 +216,10 @@ public sealed class RegimeInspectorTests(ITestOutputHelper output) : IDisposable
 
         Assert.Equal(1000.0, profile.Samples[^1].PositionMm[0], 6);
         Assert.InRange(profile.Samples.Count, 9, 4 * samples);
+
+        // Thousands of collisions against 128 points the profile carries, so it was thinned,
+        // and a profile measured at kept points only says so (GRD-12).
+        Assert.Contains(profile.Warnings, w => w.Code == "regime.path-thinned");
     }
 
     /// <summary>Vacuum is said, not reported as a table of infinities.</summary>
