@@ -74,6 +74,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
                 ? null
                 : "and the command printed no line of the form 'N cycles at factor F, residual R of initial'"),
         new(new(@"^convergence in\b"), "the observed order is a fit to integrator noise"),
+        new(new(@"^interval = integrator\b"), "the integrator's share of a flight time's interval is integrator noise, different on each math library; the mesh's share and which dominates are held", IntervalComponents),
         new(new(@"^energy drift\b"), "parts in a billion, different on each math library"),
         new(new(@"^energyDrift\b"), "the same quantity, in a test's report"),
         new(new(@"^steps\b"), "the step count follows the step controller's last bits"),
@@ -263,6 +264,27 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
 
         return held >= 2 ? null : "and fewer than two of its sentences are ones that can be held to the model";
     }
+
+    /// <summary>
+    /// The components line of a flight time through a solved field: its integrator share is the
+    /// tolerance ladder's residual, which is integrator noise and read 1.49E-08 us on Windows
+    /// against 3.59E-08 on Linux for the same lens; the mesh share and the dominance sentence
+    /// are the same on both, and are held exactly.
+    /// </summary>
+    private static string? IntervalComponents(string quoted, Command command, IReadOnlyList<string> lines)
+    {
+        static string Masked(string line) =>
+            IntegratorShare().Replace(Normalize(line), "integrator #");
+
+        var wanted = Masked(quoted);
+
+        return lines.Any(line => Masked(line) == wanted)
+            ? null
+            : $"and the command printed no line reading '{wanted}' with any integrator share";
+    }
+
+    [GeneratedRegex(@"integrator \S+")]
+    private static partial Regex IntegratorShare();
 
     private static readonly Lazy<string> TreeVersion = new(() => Regex.Match(
         File.ReadAllText(Path.Combine(RepositoryRoot(), "Directory.Build.props")),
