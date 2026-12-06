@@ -241,7 +241,7 @@ golden file.
 | `travelling-wave-guide` | an ion is carried the length of the guide | arrives |
 | `travelling-wave-capture` | the distance over the **wave's** speed, 27 mm / 3000 m/s | 8.697 µs against 9.0 |
 | `travelling-wave-ballistic` | the same distance over the **injection** speed, 1500 m/s | **exactly 18.000000 µs** |
-| `gas-flow-carry` | L / u with no field, 1 m / 200 m/s | 4904.5 µs against 5000 |
+| `gas-flow-carry` | L / u with no field, 1 m / 200 m/s | 6039.1 µs against 5000: one ion, 2.3 of its own 9.0% standard deviations; sixty seeds average 4970 ± 52 |
 | `paul-trap-held` / `-ejected` | the tabulated 3-D trap boundary q_z = 0.90804 | confined at q_z = 0.30, lost at 1.20 |
 | `hexapole-guide`, `multipole` orders | the rods fit and the ion is guided | arrives |
 | `slit-transmission` | erf of a slit with the field exactly zero | 0.95σ at 20,000 ions |
@@ -742,9 +742,9 @@ the cross-section's 0.8223, which is the 0.2 % offset, and is the same at the ce
 section's middle and a quarter of the way to its end.
 
 **Gas and space charge in one run.** The packet integrator collides: 200 hot macroparticles
-in a pascal of nitrogen settle at 0.930 of (3/2)kT after 290 collisions each (the single-ion
-path gives 0.952), and a pushed ball that expands 0.16 → 28.7 mm in vacuum expands to
-8.1 mm in 10 Pa of nitrogen. **The centre of mass of a pushed packet in an ideal RF
+in a pascal of nitrogen settle at 0.938 of (3/2)kT after 291 collisions each (the single-ion
+path gives 1.018), and a pushed ball that expands 0.16 → 28.7 mm in vacuum expands to
+7.1 mm in 10 Pa of nitrogen. **The centre of mass of a pushed packet in an ideal RF
 quadrupole moves by 1.8e-14 m** while its members scatter by 18 mm - the generalised Kohn
 theorem, which is why a cooled slice of the linear trap's cloud scanned at up to 9,600 ions
 per millimetre shifts its resonance-ejection peak by 0.011 u and does not broaden.

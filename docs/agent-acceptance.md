@@ -239,7 +239,7 @@ checking that an installation works at all".
 Every corpus description was then audited the same way: any number in the prose within two
 per cent of the expectation but not equal to it. Six hit, five of them correct - four are
 the expectation rounded for reading, and two deliberately quote the *measured* value beside
-an arithmetic expectation (`gas-flow-carry` at 4904.5 against 5000, `travelling-wave-capture`
+an arithmetic expectation (`gas-flow-carry`, then at 4904.5 against 5000 and at 6039.1 since its stream was re-derived, `travelling-wave-capture`
 at 8.875 against 9.0), which is the comparison those examples exist to make. `free-flight`
 was the only error, and it is fixed.
 

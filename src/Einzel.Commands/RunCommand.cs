@@ -2321,7 +2321,7 @@ public static class RunCommand
             launch, species, field, settings, detector,
             collisions: gas.IsPresent
                 ? () => new Transport.Collisions.CollisionSampler(
-                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed)
+                    gas, species.MassSi, species.ChargeSi, model.Gas.Seed, member: 0)
                 : null);
 
         var finest = study.Runs[^1];
@@ -2415,7 +2415,7 @@ public static class RunCommand
                 detector, recorder,
                 collisions: gas.IsPresent
                     ? new Transport.Collisions.CollisionSampler(
-                        gas, species.MassSi, species.ChargeSi, model.Gas.Seed)
+                        gas, species.MassSi, species.ChargeSi, model.Gas.Seed, member: 0)
                     : null);
 
             if (recorder.Samples.Count >= 2)

@@ -341,6 +341,25 @@ become a feature release without being renamed twice.
 
 ## Bug Fixes
 
+- **Ions in a gas no longer share correlated random streams.** Each ion's collisions were drawn
+  from a generator seeded with the gas seed plus the ion's index, and that generator is linear
+  in its seed, so neighboring ions' draws differed by a constant: an ensemble in a gas was not a
+  set of independent ions. Each ion's stream is now derived by mixing the seed, the ion's index
+  and the sequence phase. **Every seeded result in a gas changes to another realization of the
+  same physics, a single-ion run's included.** The ensemble checks that were re-measured
+  (collision rate, equipartition, Mason-Schamp mobility, cross-mode agreement) each moved by less
+  than their sampling error. The linear-ion-trap scan figures and the einzel-lens gallery's gas
+  series were not re-measured. `CollisionSampler`'s and `MemberRandom`'s constructors now take
+  the member index as a required argument. **A model with a gas and no cloud now flies its
+  ensemble figures over distinct ions**: the energy-sweep members all drew one stream, so a
+  resolving power there saw none of the collisional spread (1293.6 on `gas-flow-carry`, where
+  one ion's transit spread implies about 2.4), and a sweep with no energy spread was collapsed
+  to a single ion. The focusing coefficients and the plateau excursion are the exception: they
+  are differences across energy, so every offset of their scan shares one collision stream and
+  measures the optics' energy dependence rather than collision noise. A transmission or
+  `confined` sweep in a gas solves its field once rather than once per ion.
+- **The `gas-flow-carry` example's tolerance is 27%, not 10%.** It is one ion, and one ion's
+  transit there has a 9% standard deviation; it reads 6039 us against 5000 on its new stream.
 - **Two unnamed electrodes in a driven or sequenced solve were solved at the same potential.**
   Every unnamed electrode was called `electrode`, and a driven or sequenced geometry is solved
   through channels keyed by name, so the later of two set both: a deflector of two unnamed
@@ -540,11 +559,11 @@ become a feature release without being renamed twice.
   for another reason still counts toward the next phase's start.
 - **`einzel estimate` does not solve a dear model at its declared resolution to cost a pilot**,
   and its pilot through a sequenced phase flies the leg the run flies.
-- **The solver-behaviour version is advanced to 3**, so older numerical results are not
-  reported current after these corrections. It also covers the landing of a step on a
-  composite field's member discontinuities, reworked on main at version 2 (the render-surface
-  work); main did not advance it, so 3 is the first number under which both are in. The
-  package version is unchanged.
+- **The solver-behaviour version is advanced to 4**, so older numerical results are not
+  reported current after these corrections. 3 covered the corrections above and the landing
+  of a step on a composite field's member discontinuities, reworked on main at version 2 (the
+  render-surface work); 4 covers every seeded result in a gas, which moved when each ion's
+  collision stream was made independent. The package version is unchanged.
 
 ## Known limits
 
