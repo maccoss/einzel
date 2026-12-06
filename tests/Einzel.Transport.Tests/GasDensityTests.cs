@@ -300,7 +300,7 @@ public sealed class GasDensityTests(ITestOutputHelper output)
         var gas = Nitrogen(100.0, Ramp(thin.NumberDensitySi, dense.NumberDensitySi));
 
         var species = Peptide;
-        var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, seed: 11);
+        var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, seed: 11, member: 0);
         var at = new Vec3(x, 0.0, 0.0);
         var velocity = new Vec3(300.0, 0.0, 0.0);
 
@@ -373,7 +373,7 @@ public sealed class GasDensityTests(ITestOutputHelper output)
     private static (int Collisions, Vec3 End) Fly(BackgroundGas gas, int seed)
     {
         var species = Peptide;
-        var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, seed);
+        var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, seed, member: 0);
         var recorder = new TrajectoryRecorder(1.0e-6);
 
         TrajectoryIntegrator.Integrate(

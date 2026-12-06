@@ -1565,7 +1565,7 @@ is not a width, and reading it as one overstates the packet by 1.9x.
 ## What is missing
 
 The two-dimensional primitives are `rectangle`, `disc`, `polygon` and `edgeProfile`; three
-dimensions add `box`, `sphere`, `cylinder` and `prism`. Symmetry covers translational
+dimensions add `box`, `sphere`, `cylinder`, `prism` and `revolve`. Symmetry covers translational
 invariance, an axis of rotation, mirror planes and discrete periodicity, so an einzel lens,
 a funnel and a stacked-ring guide are each one file.
 
@@ -1734,9 +1734,9 @@ usually the previous phase's and the disagreement it introduces lives at the end
 walking toward. The refusal names the stage.
 
 The geometry is fixed across states, so the expensive half is unchanged: one
-intersection test, or one witness search, per pair. **None of the twenty-two shipped
-templates is affected**, which is what makes this a guard written before the case
-rather than a fix after it.
+intersection test, or one witness search, per pair. **None of the twenty-two templates
+shipped when this was written is affected**, which is what makes this a guard written
+before the case rather than a fix after it.
 
 ## `paul-trap` — the 3-D quadrupole trap, and where its cut-off really is
 

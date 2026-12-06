@@ -336,9 +336,53 @@ become a feature release without being renamed twice.
   programs; the tabulated excursions do not, and do not agree with the ideal field either, which
   is recorded in `docs/literature-targets.md`. This is against published numbers, not a SIMION
   run.
+- **The first-lens tutorial starts at install and is run by a test.**
+  `docs/tutorial-first-lens.md` now begins with `einzel --version` and `einzel doctor`, and a
+  test runs every command on the page and compares the output with what the page quotes, so
+  the page cannot drift from the build. Its two `einzel estimate` excerpts had: they now read
+  0.08 s and 8.6 MiB for the lens solve and 1 s for the nine-point scan, which takes 1.1 s.
+  The page says what `einzel doctor` prints and exits without Python, and the test passes on
+  Linux and on a build from a source archive, which has no commit to print.
+- **The reference pages are counted against the code.** The figure-of-merit table in
+  `docs/cli.md` lists all 23 figures (it had 14); `docs/model-format.md` documents a cloud's
+  `divergence`, which it and `docs/coming-from-simion.md` had said did not exist, and names the
+  `prism`, `revolve` and `polygon` shapes; `docs/cli.md` no longer says `render still` is not
+  built or names a `self-update` verb. A test now holds the template, example, schema-version,
+  verb, exit-code, assembly, shell-view and release-archive counts to the code and the release
+  workflow.
 
 ## Bug Fixes
 
+- **Ions in a gas no longer share correlated random streams.** Each ion's collisions were drawn
+  from a generator seeded with the gas seed plus the ion's index, and that generator is linear
+  in its seed, so neighboring ions' draws differed by a constant: an ensemble in a gas was not a
+  set of independent ions. Each ion's stream is now derived by mixing the seed, the ion's index
+  and the sequence phase. **Every seeded result in a gas changes to another realization of the
+  same physics, a single-ion run's included.** The ensemble checks that were re-measured
+  (collision rate, equipartition, Mason-Schamp mobility, cross-mode agreement) each moved by less
+  than their sampling error. The linear-ion-trap scan figures and the einzel-lens gallery's gas
+  series were not re-measured. `CollisionSampler`'s and `MemberRandom`'s constructors now take
+  the member index as a required argument. **A model with a gas and no cloud now flies its
+  ensemble figures over distinct ions**: the energy-sweep members all drew one stream, so a
+  resolving power there saw none of the collisional spread (1293.6 on `gas-flow-carry`, where
+  one ion's transit spread implies about 2.4), and a sweep with no energy spread was collapsed
+  to a single ion. The focusing coefficients and the plateau excursion are the exception: they
+  are differences across energy, so every offset of their scan shares one collision stream and
+  measures the optics' energy dependence rather than collision noise. A transmission or
+  `confined` sweep in a gas solves its field once rather than once per ion.
+- **The `gas-flow-carry` example's tolerance is 27%, not 10%.** It is one ion, and one ion's
+  transit there has a 9% standard deviation; it reads 6039 us against 5000 on its new stream.
+- **A mistyped flag is refused with the flag that was meant.** `einzel run m.json --vtuu` says
+  `unknown flag --vtuu for run -- did you mean --vtu?` and lists what `run` reads; an unknown
+  command does the same (`did you mean 'run'?`). `einzel render --zzz`, with no kind named, is
+  now refused by name too, a bare `--` is a validation failure where it was an internal
+  error, and a flag written with one dash (`run -vtu m.json`) is refused at that word where the
+  model after it used to be blamed. `einzel render` alone and `einzel render --help` show all
+  four kinds, and the top-level help lists `render still`. `einzel help run` is `run`'s help,
+  and `einzel --version --zzz` is refused where it printed the version and dropped the word.
+  `-h` after a command is its help (`einzel init -h` made a project called `-h`), `einzel
+  --version --json` and `einzel --help --json` write JSON, and `--json` written in front of the
+  command is refused as JSON saying where it goes.
 - **Two unnamed electrodes in a driven or sequenced solve were solved at the same potential.**
   Every unnamed electrode was called `electrode`, and a driven or sequenced geometry is solved
   through channels keyed by name, so the later of two set both: a deflector of two unnamed
@@ -451,6 +495,19 @@ become a feature release without being renamed twice.
 
 ## Breaking Changes
 
+- **`einzel <verb> --help` prints that verb's help and does not run the verb.** It lists every
+  flag the verb reads and whether each takes a value, on stdout, exit 0 (as JSON under
+  `--json`). Before, most verbs ignored `--help`: `einzel test --help` ran the tests, `einzel
+  init --help` created a project in the current folder, and a line with `--help` on it was not
+  checked at all, so `einzel run m.json --vtuu --help` ran the model. A script that relied on
+  `--help` being ignored now gets the help instead.
+- **A flag given twice is an error**, except `outline --set`, which is meant to repeat. The last
+  occurrence used to win without a word: `--project a --project b` ran in `b`.
+- **A switch given a value other than `true` is an error.** `--json=false` used to write JSON
+  and `--dry-run=false` used to be a dry run. `--json=true` still means `--json`. The same holds
+  on a request for help: `einzel run --help --json=false` is refused, and so is help asked for
+  twice, including `einzel help run --help`.
+
 - **A diffusive detector must coincide with a supported grid face, and one that does not is
   refused.** Its position was previously ignored - the collecting face was chosen from its
   normal alone - so a document could name a plane the solver did not use. **This is a
@@ -538,11 +595,11 @@ become a feature release without being renamed twice.
   for another reason still counts toward the next phase's start.
 - **`einzel estimate` does not solve a dear model at its declared resolution to cost a pilot**,
   and its pilot through a sequenced phase flies the leg the run flies.
-- **The solver-behaviour version is advanced to 3**, so older numerical results are not
-  reported current after these corrections. It also covers the landing of a step on a
-  composite field's member discontinuities, reworked on main at version 2 (the render-surface
-  work); main did not advance it, so 3 is the first number under which both are in. The
-  package version is unchanged.
+- **The solver-behaviour version is advanced to 4**, so older numerical results are not
+  reported current after these corrections. 3 covered the corrections above and the landing
+  of a step on a composite field's member discontinuities, reworked on main at version 2 (the
+  render-surface work); 4 covers every seeded result in a gas, which moved when each ion's
+  collision stream was made independent. The package version is unchanged.
 
 ## Known limits
 

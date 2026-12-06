@@ -131,10 +131,10 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `--progress [<seconds>]` | `run` and both render verbs: how often to say where the transport has got to, on stderr. Thirty seconds by default and when given bare, `0` for silence |
 | `--project <dir>` | Project root; otherwise inferred by walking up from the model |
 
-Not yet built: `self-update`, which needs `Einzel.Update`. Of the render verbs
-`section` and `animation` exist; `still` is a raster projection, nothing here
-rasterises, and it is named and refused with a reason rather than falling through as
-an unknown verb - "not built yet" and "you spelled it wrong" are different problems.
+Not built: a `self-update` verb. `Einzel.Update` exists and the installed window uses it
+for its one check at launch ([Installing Einzel](install.md)); nothing on the command line
+drives it, because the command line never touches the network. All four render verbs -
+`section`, `still`, `surface` and `animation` - exist.
 
 **`render animation` takes a spec and never a bare model, and there is no `--rate`
 flag.** RND-7 makes the time mapping non-optional, so the interface is arranged such
@@ -482,8 +482,8 @@ almost every warning there is. A mark on everything marks nothing, which is GRD-
 argument met from the other direction. The hatch is now for `ValidityViolation` alone.
 
 The masthead's headline count moved for the same reason: "runs carrying an unsuppressible
-warning" is nearly every run there is - eleven of this project's thirty-nine corpus examples
-carry one while behaving exactly as designed - so what is counted is runs computed *outside
+warning" is nearly every run there is - eleven of the thirty-nine corpus examples there were
+when this was counted carry one while behaving exactly as designed - so what is counted is runs computed *outside
 validity*.
 
 ## Studies
@@ -572,6 +572,18 @@ Python objectives will register into the same place when extensions land.
 | `secularFrequencyX` | kHz | Strongest line below the drive in the ion's motion along x — the slow oscillation in the effective RF well |
 | `secularFrequencyY` | kHz | The same along y |
 | `secularFrequencyZ` | kHz | The same along z |
+| `oscillationFrequencyX` | kHz | Strongest periodic line in the ion's motion along x over the whole record. Needs no drive: for an electrostatic orbital trap it is the axial oscillation the instrument measures mass by |
+| `oscillationFrequencyY` | kHz | The same along y |
+| `oscillationFrequencyZ` | kHz | The same along z |
+| `radialSpread` | mm | Standard deviation of a diffusive run's density across the direction of travel, about the packet's own centroid. What confinement in a gas is measured by |
+| `meanKineticEnergy` | eV | Mean kinetic energy of the ions still in flight at the end. Against a gas, what equipartition fixes at (3/2)kT |
+| `focusingC1` | 1 | Magnitude of the first-order time-energy coefficient of a mirror system. Zero is a first-order energy focus |
+| `focusingC2` | 1 | The same for the second-order coefficient |
+| `focusingC3` | 1 | The same for the third-order coefficient |
+| `energyPlateau` | 1 | Peak-to-peak excursion of the flight time across the declared energy spread, as a fraction of the nominal flight time, read from the raw energy scan with no fit |
+
+`einzel schema --study` lists the same names from the registry itself, and a test holds this
+table to it (`DocumentationCountTests`).
 
 **`mobilityResolvingPower` is read against the ramp, not off a peak alone.** The peak
 is the ion-weighted mean arrival and the width is `2 sqrt(2 ln 2) sigma_t`, because the
@@ -936,12 +948,55 @@ default width with exit 0. **A sub-verb a verb does not have** (`ext bogus`, `ag
 bogus` with the word first) is refused at `/args/0` naming the ones it has. Under `--json` the refusal is also on stdout as JSON - `{"ran": false, "errors": [...]}`, each
 error with its code, the flag or argument as its `path` (`/args/--out`), and a suggestion - so an
 agent never gets an empty stdout and a bare exit 1. `--json` and `--help` are accepted by every verb,
-and a command line asking for `--help`, or naming no verb this knows, is left to the verb exactly as
-before. A flag a verb did not read used to be accepted and ignored, which is how a mistyped
+and a command line naming no verb this knows is left to the "unknown command" answer, which now
+names the nearest verb where one is close (`unknown command 'rnu' (did you mean 'run'?)`). A flag a verb did not read used to be accepted and ignored, which is how a mistyped
 `--no-scales` drew the scale anyway. `VerbFlagsTests` reads each verb's handler, through every helper
 it calls, and fails when the registry and the handler disagree. The parser asks the same registry,
 of the verb the command line names, which flags are switches - so the argument after a verb's
 switch is never read as its value, and nothing requires a name to mean the same in every verb.
+
+**The refusal names the flag that was meant, and five more mistakes are refused.** An unknown flag's
+suggestion begins with the nearest flag that verb reads - `unknown flag --vtuu for run -- did you
+mean --vtu?` - where one is the same spelling in another case, at most two single-character slips
+away (one, for a short flag), or a beginning of the other (`--output` for `--out`); where none is
+close it guesses nothing and lists what the verb reads. **A flag given twice** is refused at the
+flag, naming both values where they differ: the last used to win, so `--project a --project b` ran in
+b. Only a flag that means "and also" may repeat, which the registry states (`Repeatable`: `outline
+--set`) and `UnknownFlagTests` holds to the flags the source reads through every occurrence. **A
+switch given a value** other than `true` is refused: `--json=false` wrote JSON and `--dry-run=false`
+was a dry run. **A verb with kinds, given none** (`render --zzz`) is held to every flag any of its
+kinds reads. **A bare `--`** (or `--=x`, or a name of only spaces, on a verb or after `einzel
+--version` and `einzel --help`) is refused as a flag with no name; it was an internal error, exit 6, and
+einzel does not read it as the end of the flags. **A flag written with one dash** (`run -vtu m.json`)
+is refused at the word, naming the flag, where the word is or is near a flag the verb reads: only two
+dashes make a flag, so it was read as an argument and the refusal blamed the model after it. A word
+with a dash that is near no flag - a number, a file called `-notes.json` - is an argument as before.
+
+**`einzel <verb> --help` is the verb's help, generated from the registry, and runs nothing.** It
+prints the verb's lines from `einzel --help` and every flag the verb reads - whether each takes a
+value, may be left bare, or may repeat - on stdout, exit 0; under `--json` the same as a document
+(`{"verbs": [{"verb", "usage", "flags": [{"flag", "value": none|required|optional, "repeatable"}]}]}`).
+`einzel render --help`, `ext --help` and `agents --help` answer for every sub-verb (and for `ext` and `agents` run bare, whose flags they list too), and `render`
+alone prints the same on stderr where it printed the section's usage only. It used to be "left to the
+verb", and most verbs never looked: `einzel test --help` ran the tests, `einzel init --help` made a
+project in the current folder, and because a line asking for help was not checked either,
+`einzel run m.json --vtuu --help` ran the model. Since the list is the registry's own, a flag cannot be accepted
+without being listed; `UnknownFlagTests` also holds every flag written on a verb's line of the
+top-level help, and `WrittenCommandLinesTests` every command line in the source and these pages, to
+the same registry, so one cannot be documented without being accepted. What the help does not carry
+is a sentence per flag - the registry says which flags a verb reads, not what they mean; this page
+does. `einzel help run` and `einzel --help run` are the same help as `einzel run --help`, and `-h`
+after a verb is `--help` as it is in front of one (`einzel init -h` made a project called `-h`).
+**A help request is checked for what it is made of and nothing else**: `--help` or `--json` given a
+value or twice is refused (`run --help --json=false` wrote JSON; `help run --help` asks twice, the
+leading `help` counting), and so is a sub-verb the verb does not have (`ext bogus --help`, `ext -h
+bogus`, `help ext bogus`);
+every other word after the command is not read, so `einzel run m.json --vtuu --help` is run's help
+rather than a refusal of `--vtuu`. Bare `einzel --help` and `einzel --version` take nothing after them
+but `--json` - `einzel --version --zzz` printed the version and dropped the word, and is now refused at
+it - and under `--json` write a document: `{"version": ...}`, and every command's help in the form
+above. `--json` written in front of the verb (`einzel --json run m.json`) is refused at `/args/0`,
+as JSON, saying it goes after the command.
 
 **A flag's value is read by one of four readers, and refused one way.** A number (`TryNumberFlag`)
 is finite and in the invariant culture. A whole number (`TryWholeFlag`) is **digits alone** - no
@@ -1090,7 +1145,8 @@ command line and a sample.
 | `render surface` | `--cycle-mean`, `--dry-run`, `--no-scale` | `--at-us`, `--box-mm`, `--csv`, `--height`, `--height-mm-per-ev`, `--height-mm-per-v`, `--height-px`, `--mesh-lines`, `--offset-mm`, `--out`, `--plane`, `--project`, `--relief`, `--samples`, `--view`, `--width-px` | 2 |
 | `render animation` | `--dry-run` | `--caption`, `--format`, `--fps`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 
-`--json` and `--help` are accepted everywhere besides. `probe` also knows the bare `--at`, `--line` and
+`--json` and `--help` are accepted everywhere besides, and no flag but `outline`'s `--set` may be
+given twice. `probe` also knows the bare `--at`, `--line` and
 `--to`, and `render surface` the bare `--offset`, `--box`, `--at` and `--height-mm`, only to refuse them
 with the spelling that carries a unit.
 
