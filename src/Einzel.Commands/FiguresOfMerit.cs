@@ -327,6 +327,42 @@ public static class FiguresOfMerit
 
         _ = Describe(name);
 
+        // GRD-2 on the envelope itself, not only on the caller's sink. A measured figure is a
+        // GRD-1 envelope with room for its warnings, so what its own flight earned - a cloud the
+        // integrator gave up on part way, above all - is carried on it rather than handed to a
+        // callback that a caller such as `einzel results` does not pass. Forwarded as well, so a
+        // caller that does pass one still hears it.
+        var earned = new List<Core.Results.ValidityWarning>();
+
+        void Earn(Core.Results.ValidityWarning warning)
+        {
+            earned.Add(warning);
+            report?.Invoke(warning);
+        }
+
+        var measured = MeasureReporting(name, model, energySpread, ions, Earn);
+
+        if (measured is null)
+        {
+            return null;
+        }
+
+        foreach (var warning in earned.DistinctBy(one => (one.Code, one.Message, one.Severity)))
+        {
+            measured = measured.WithWarning(warning);
+        }
+
+        return measured;
+    }
+
+    /// <summary>The figures <see cref="Measure"/> covers, reporting what each earns.</summary>
+    private static Core.Results.Measured? MeasureReporting(
+        string name,
+        CompiledModel model,
+        double energySpread,
+        int ions,
+        Action<Core.Results.ValidityWarning> report)
+    {
         return name switch
         {
             // The arrival-time peak's own statistics, resampled over the arrivals that

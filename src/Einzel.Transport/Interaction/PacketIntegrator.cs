@@ -248,8 +248,13 @@ public static class PacketIntegrator
 
         while (AnyActive(active) && time < settings.MaximumFlightTime && steps < settings.MaximumSteps)
         {
-            step = Math.Min(step, Math.Min(resolutionCap, settings.MaximumFlightTime - time));
-            step = Math.Min(step, Math.Min(periodCap, ToCrossOneResolutionLength(state, derivative, active, field)));
+            // What the field allows a step to span, whatever the error estimate says: its
+            // resolution at the launch speed, a twentieth of its drive, and one resolution length
+            // at the speed and acceleration the packet has now.
+            var fieldLimit = Math.Min(
+                Math.Min(resolutionCap, periodCap), ToCrossOneResolutionLength(state, derivative, active, field));
+
+            step = Math.Min(step, Math.Min(fieldLimit, settings.MaximumFlightTime - time));
             step = Math.Min(step, ToNearestDiscontinuity(state, active, field));
 
             // A sequencer switches state at known times, as on a single trajectory: the shared
@@ -289,6 +294,21 @@ public static class PacketIntegrator
             var endsOnSwitch = double.IsFinite(switchAt) && step == switchAt - time;
             var endsOnCeiling = step == settings.MaximumFlightTime - time;
 
+            // A FIELD THAT ASKS FOR LESS THAN THE SMALLEST STEP. The error controller's own shrink
+            // is floored at the smallest step, but the caps above are not: a drive faster than
+            // twenty smallest steps a period, or a resolution length crossed in less than one,
+            // asks for a step the settings say cannot be taken. The single-ion path reports
+            // StepSizeUnderflow there before it steps; this stepped on below the floor with an
+            // ordinary outcome. Decided from the field's limit and not from the error norm, which
+            // can be well inside tolerance on a step the field says is too long to trust - that
+            // is the whole reason the caps exist. A sliver cut to a switch or to the ceiling is
+            // exempt, as it is below.
+            if (fieldLimit < settings.MinimumStep && !(endsOnSwitch || endsOnCeiling))
+            {
+                underflowed = true;
+                break;
+            }
+
             var error = Advance(
                 state, active, derivative, step, field, chargeToMass, interaction, time,
                 endsOnSwitch ? switchAt : double.NaN,
@@ -317,6 +337,25 @@ public static class PacketIntegrator
             {
                 underflowed = true;
                 break;
+            }
+
+            // HOW FAR THE STEP ACTUALLY WENT. The travel cap is a prediction from the speed and
+            // the acceleration at the step's start, and it is blind to an acceleration that
+            // starts at zero: a member at rest in a field ramping up from nothing has neither,
+            // the cap is infinite, and the error estimate - exact for a field linear in time -
+            // accepts a step across dozens of resolution lengths, with no stage between the
+            // electrodes it passed. So the step is measured after it is taken, and one that
+            // carried a member more than twice the length the cap allows is refused and shrunk to
+            // what it should have been. Twice, not once: a cap-limited step whose acceleration
+            // grew a little over the step goes slightly past one length, and refusing that would
+            // only spend steps; what this catches is the step the prediction had no basis for.
+            if (step > settings.MinimumStep
+                && FarthestTravel(state, trial, active, field) is var traveled
+                && traveled > MaximumTravelLengths * field.ResolutionLength)
+            {
+                rejected++;
+                step = Math.Max(settings.MinimumStep, step * 0.9 * field.ResolutionLength / traveled);
+                continue;
             }
 
             // ON THE SWITCH, EXACTLY, and on the ceiling: the step was the difference, but the sum
@@ -956,6 +995,39 @@ public static class PacketIntegrator
         }
 
         return soonest;
+    }
+
+    /// <summary>
+    /// How many resolution lengths an accepted step may carry a member before it is refused as
+    /// one the travel cap had no basis for.
+    /// </summary>
+    private const double MaximumTravelLengths = 2.0;
+
+    /// <summary>
+    /// The farthest any active member moved over a trial step, or zero for a field with no
+    /// finite resolution length, where there is nothing to measure it against.
+    /// </summary>
+    private static double FarthestTravel(
+        PhaseState[] state, PhaseState[] trial, bool[] active, IElectrostaticField field)
+    {
+        var length = field.ResolutionLength;
+
+        if (!(length > 0.0) || double.IsPositiveInfinity(length))
+        {
+            return 0.0;
+        }
+
+        var farthest = 0.0;
+
+        for (var k = 0; k < state.Length; k++)
+        {
+            if (active[k])
+            {
+                farthest = Math.Max(farthest, (trial[k].Position - state[k].Position).Length);
+            }
+        }
+
+        return farthest;
     }
 
     /// <summary>A first step, when the caller did not name one.</summary>

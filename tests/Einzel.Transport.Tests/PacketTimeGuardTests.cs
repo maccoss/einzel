@@ -481,6 +481,102 @@ public sealed class PacketTimeGuardTests(ITestOutputHelper output)
         Assert.True(packet.Steps <= 2.0 * lengths, $"{packet.Steps} steps across {lengths:F2} resolution lengths");
     }
 
+    /// <summary>
+    /// A packet at rest in a gridded field ramping up from nothing does not cross dozens of
+    /// resolution lengths in one step, and lands where the closed form puts it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// At the first step a member at rest in a field that is zero at t = 0 has neither speed nor
+    /// acceleration, so the travel cap, which predicts from both, is infinite. The field is linear
+    /// in time, so the acceleration is too and the position is a cubic, which Dormand-Prince
+    /// integrates exactly: the error estimate is zero and a first step as long as the flight
+    /// would be accepted, carrying the packet x = (q E0 / m T) T^3 / 6 - about thirty-two lengths
+    /// of a tenth of a millimeter - with no stage in between.
+    /// </para>
+    /// <para>
+    /// The guard measures the step after it is taken and refuses one that went more than twice
+    /// the length, so the packet needs at least half as many steps as lengths it covers.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void APacketInAFieldRampingFromZeroDoesNotCrossTheGridInOneStep()
+    {
+        var species = Ion;
+        const double Final = 1e3;
+        const double Length = 1e-4;
+        const double Ceiling = 1e-5;
+        var field = new RampWithResolution(Final, Ceiling, Length);
+
+        var settings = new IntegrationSettings { InitialStep = Ceiling, MaximumFlightTime = Ceiling };
+        var launch = new[]
+        {
+            new PhaseState(Vec3.Zero, Vec3.Zero),
+            new PhaseState(new Vec3(0.0, 1e-3, 0.0), Vec3.Zero),
+        };
+
+        var packet = PacketIntegrator.Fly(launch, species, field, interaction: null, settings, Never);
+
+        var traveled = species.ChargeSi / species.MassSi * Final / Ceiling * Ceiling * Ceiling * Ceiling / 6.0;
+        var lengths = traveled / Length;
+
+        output.WriteLine($"{traveled * 1e3:F4} mm traveled, {lengths:F2} resolution lengths, {packet.Steps} steps, {packet.RejectedSteps} refused");
+
+        foreach (var member in packet.Members)
+        {
+            Assert.Equal(TrajectoryOutcome.MaximumFlightTimeReached, member.Outcome);
+            Assert.True(
+                Math.Abs(member.FinalState.Position.X - traveled) <= 1e-9 * traveled,
+                $"ended at {member.FinalState.Position.X:R} m against {traveled:R} m");
+        }
+
+        Assert.True(
+            packet.Steps >= Math.Floor(lengths / 2.0),
+            $"{packet.Steps} steps across {lengths:F2} resolution lengths");
+    }
+
+    /// <summary>
+    /// A drive faster than twenty smallest steps a period is a step-size underflow for the
+    /// packet, as it is for a single ion, however loose the tolerance.
+    /// </summary>
+    /// <remarks>
+    /// A 1 MHz drive caps the step at a twentieth of a microsecond, 5e-8 s, and the smallest step
+    /// is set to 1e-7 s. The cap asks for half the smallest step; the tolerance is loose enough
+    /// that the error estimate would accept it. The single-ion path refuses before it steps, and
+    /// so must the packet - at its first step, since the cap holds from the start.
+    /// </remarks>
+    [Fact]
+    public void ADriveFasterThanTheSmallestStepIsAnUnderflow()
+    {
+        var species = Ion;
+        var field = OscillatingUniformField.Create(new Vec3(100.0, 0.0, 0.0), Quantity.From(1.0, "MHz"));
+
+        var settings = new IntegrationSettings
+        {
+            MinimumStep = 1e-7,
+            RelativeTolerance = 1e-2,
+            AbsolutePositionTolerance = 1e-3,
+            AbsoluteVelocityTolerance = 1e2,
+            MaximumFlightTime = 1e-4,
+        };
+
+        var launch = new[] { new PhaseState(Vec3.Zero, Vec3.Zero), new PhaseState(new Vec3(0.0, 1e-3, 0.0), Vec3.Zero) };
+
+        var single = TrajectoryIntegrator.Integrate(launch[0], species, field, settings);
+        var packet = PacketIntegrator.Fly(launch, species, field, interaction: null, settings, Never);
+
+        output.WriteLine($"single ion {single.Outcome}; packet {packet.Members[0].Outcome} after {packet.Steps} steps");
+
+        Assert.Equal(TrajectoryOutcome.StepSizeUnderflow, single.Outcome);
+
+        foreach (var member in packet.Members)
+        {
+            Assert.Equal(TrajectoryOutcome.StepSizeUnderflow, member.Outcome);
+        }
+
+        Assert.Equal(0, packet.Steps);
+    }
+
     private static double Transverse(Vec3 v) => Math.Sqrt((v.X * v.X) + (v.Y * v.Y));
 
     /// <summary>
@@ -564,6 +660,27 @@ public sealed class PacketTimeGuardTests(ITestOutputHelper output)
         public Vec3 ElectricFieldAt(in Vec3 position) => new(volts, 0.0, 0.0);
 
         public double PotentialAt(in Vec3 position) => -volts * position.X;
+    }
+
+    // A uniform field along x rising linearly in time from zero, on a grid of the given resolution.
+    private sealed class RampWithResolution(double finalVolts, double rampSeconds, double length) : ITimeVaryingField
+    {
+        public double ResolutionLength => length;
+
+        public double ShortestPeriodSeconds => double.PositiveInfinity;
+
+        public Vec3 ElectricFieldAt(in Vec3 position) => ElectricFieldAt(position, 0.0);
+
+        public double PotentialAt(in Vec3 position) => PotentialAt(position, 0.0);
+
+        public Vec3 ElectricFieldAt(in Vec3 position, double timeSeconds) =>
+            new(finalVolts * timeSeconds / rampSeconds, 0.0, 0.0);
+
+        public double PotentialAt(in Vec3 position, double timeSeconds) =>
+            -finalVolts * timeSeconds / rampSeconds * position.X;
+
+        public Vec3 ElectricFieldBefore(in Vec3 position, double switchSeconds) =>
+            ElectricFieldAt(position, switchSeconds);
     }
 
     // A uniform field that jumps at a plane and does not declare it.

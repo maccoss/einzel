@@ -448,8 +448,14 @@ become a feature release without being renamed twice.
   packet run through a solved field, takes different steps than before and its numbers move
   within tolerance; a packet in a static analytic field takes the same steps, but now ends in
   underflow where it used to accept a step at the smallest size (only with a raised smallest
-  step or a tolerance near 1e-14 at a declared discontinuity). The published linear-ion-trap
-  space-charge figures were not re-run.
+  step or a tolerance near 1e-14 at a declared discontinuity). A packet's step is also measured
+  after it is taken, so a packet at rest in a field ramping up from zero cannot cross many mesh
+  cells in one step, and a field that asks for less than the smallest step is a
+  `StepSizeUnderflow`, as for a single ion. The warning is carried on the confined fraction and
+  on every figure `einzel results` reports. The published linear-ion-trap space-charge figures
+  were not re-run.
+- **The solver-behavior version (`SolverBehaviourVersion`) is advanced to 4**, because space-charge packet results moved,
+  so `einzel verify` reports packet manifests written before this release as drifted.
 
 ## Breaking Changes
 

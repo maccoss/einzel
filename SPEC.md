@@ -2867,7 +2867,19 @@ published numbers.
   as soon as a member accelerates at all; a packet in a static analytic field takes the same
   steps, but now ends as `StepSizeUnderflow` where it used to accept a step at the smallest
   size, which at a declared discontinuity happens only with a raised smallest step or a
-  tolerance near 1e-14 (the single-ion path underflows there too). **Not re-measured**: the linear-ion-trap
+  tolerance near 1e-14 (the single-ion path underflows there too). **A review of the change
+  added four more.** The travel cap predicts from the speed and acceleration at a step's start, so
+  a member at rest in a field ramping up from zero has neither and the cap is infinite; the step
+  is now also measured after it is taken and refused when it carried a member more than two
+  resolution lengths (a 0 to 1000 V/m ramp over 10 us, first step the whole flight: 1 step across
+  32 lengths before, 34 after, landing on the closed form `q E0 T^2 / 6m`). A field whose caps ask
+  for less than the smallest step - a 1 MHz drive with a smallest step of 1e-7 s - is now
+  `StepSizeUnderflow` before the step, as on the single-ion path, where it was stepped below the
+  floor. `ensemble.integration-incomplete` is carried on the confined fraction as on the
+  transmission beside it, and `FiguresOfMerit.Measure` puts every warning the measurement earned on
+  its envelope whether or not a callback was passed, which is how `einzel results` asks. And the
+  solver-behavior version (`SolverBehaviourVersion`) goes to 4, so a packet manifest written before these guards reads as
+  drifted under `einzel verify`. **Not re-measured**: the linear-ion-trap
   space-charge figures (the cooled-slice shifts, the 400-macroparticle scan, the thirteen-run
   volume capacity study), which are hours to days and are chaotic ensembles compared against
   their own realization spread. **Not done**: the

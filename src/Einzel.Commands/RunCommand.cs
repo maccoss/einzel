@@ -723,7 +723,9 @@ public static class RunCommand
         {
             Launched = launched,
             Arrived = arrived,
-            Confined = MeasuredJson.From(confined, "1"),
+            // The same warnings as the transmission beside it: a member the integrator gave up on
+            // is not held, so an unfinished cloud lowers this fraction for a numerical reason.
+            Confined = MeasuredJson.From(Carry(confined, warnings), "1"),
             Collisions = flight.Collisions,
             ScatteredIons = flight.ScatteredIons,
 

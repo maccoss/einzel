@@ -54,7 +54,22 @@ public sealed class PacketUnderflowSurfaceTests : IDisposable
         }
     }
 
-    private string Mirror(string tolerance)
+    // Behind the source, so every ion that comes back out of the mirror arrives.
+    private const string Behind = """
+        "planePoint": { "value": [-10, 0, 0], "unit": "mm" },
+            "normal": { "value": [1, 0, 0] }
+        """;
+
+    // Steeply tilted just in front of the cap's plane: an ion off axis on the positive z side
+    // crosses it before it reaches the plane and arrives, one on the negative side does not and
+    // reaches the plane, where at 1e-14 the packet gives up. So some ions arrive and the rest are
+    // stopped by the integrator - the case in which there is still a number to carry a warning on.
+    private const string Tilted = """
+        "planePoint": { "value": [49.9, 0, 0], "unit": "mm" },
+            "normal": { "value": [-1, 0, -100] }
+        """;
+
+    private string Mirror(string tolerance, string detector = Behind)
     {
         Assert.Equal(0, Run("init", _root).ExitCode);
 
@@ -86,8 +101,7 @@ public sealed class PacketUnderflowSurfaceTests : IDisposable
             }
           ],
           "detector": {
-            "planePoint": { "value": [-10, 0, 0], "unit": "mm" },
-            "normal": { "value": [1, 0, 0] }
+            {{detector}}
           },
           "transport": {
             "mode": "trajectory",
@@ -123,6 +137,47 @@ public sealed class PacketUnderflowSurfaceTests : IDisposable
         // The engine did not compute what the document describes, so the run is not complete.
         Assert.False(JsonDocument.Parse(stdout).RootElement.GetProperty("completed").GetBoolean());
         Assert.NotEqual(0, exitCode);
+    }
+
+    /// <summary>
+    /// The confined fraction carries the warning as the transmission beside it does: a member
+    /// the integrator gave up on is not held, so the fraction is lowered for a numerical reason.
+    /// </summary>
+    [Fact]
+    public void TheConfinedFractionCarriesTheWarningToo()
+    {
+        var (_, stdout, _) = Run("run", Mirror("1e-14"), "--json");
+
+        var confined = JsonDocument.Parse(stdout).RootElement
+            .GetProperty("ensemble")
+            .GetProperty("confined")
+            .GetProperty("warnings")
+            .EnumerateArray();
+
+        Assert.Contains(confined, w => w.GetProperty("code").GetString() == "ensemble.integration-incomplete");
+    }
+
+    /// <summary>
+    /// A figure measured with no reporting callback - which is how <c>einzel results</c> asks for
+    /// every figure - still carries the warning on its envelope.
+    /// </summary>
+    [Fact]
+    public void AMeasuredFigureCarriesTheWarningWithNoCallback()
+    {
+        var path = Mirror("1e-14", Tilted);
+        var (model, errors) = Einzel.Core.Model.ModelValidator.Validate(
+            Einzel.Io.ModelJson.Parse(File.ReadAllText(path)), null, Path.GetDirectoryName(path));
+
+        Assert.Empty(errors);
+
+        var measured = Einzel.Commands.FiguresOfMerit.Measure("transmission", model!);
+
+        // Some of the cloud arrived, so there is a transmission to measure - and it is of the
+        // ions the integrator did not give up on.
+        Assert.NotNull(measured);
+        var (transmission, _, _, _) = measured;
+        Assert.True(transmission.SiValue is > 0.0 and < 1.0, $"transmission {transmission.SiValue}");
+        Assert.Contains(measured.Warnings, w => w.Code == "ensemble.integration-incomplete");
     }
 
     [Fact]
