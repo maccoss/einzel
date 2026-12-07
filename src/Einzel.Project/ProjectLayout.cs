@@ -173,8 +173,12 @@ public static class EngineBuild
     /// what the field gives across one resolution length as at rest - so such flights take
     /// different steps, and some that underflowed now complete.
     /// </para>
+    /// <para>
+    /// 10: the turning-point cap is scaled by the larger of the launch's speed and the ion's own,
+    /// so a flight that decelerates while faster than it was launched takes different steps.
+    /// </para>
     /// </remarks>
-    public const int SolverBehaviourVersion = 9;
+    public const int SolverBehaviourVersion = 10;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =
