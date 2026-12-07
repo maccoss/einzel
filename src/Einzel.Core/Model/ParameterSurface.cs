@@ -301,6 +301,28 @@ public sealed class ParameterSurface
                 continue;
             }
 
+            // One check for every way a value arrives: a literal is checked above, but a derived
+            // expression (a division by a parameter that is zero) and an override handed in by a
+            // sweep were not, and the bounds test below compares with >= and <=, which a NaN
+            // passes when no bound is declared. A derived parameter of 0/0 validated.
+            if (!double.IsFinite(value.SiValue))
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = path,
+                    Constraint = document.Expression is not null
+                        ? $"the expression '{document.Expression}' is not finite"
+                        : "the value supplied for this parameter is not finite",
+                    Observed = new ObservedValue(value.SiValue, value.Dimension.ToString()),
+                    Suggestion = document.Expression is not null
+                        ? "check for a division by zero, a square root or logarithm of a negative "
+                            + "number, or an overflow"
+                        : "supply a finite value",
+                });
+                continue;
+            }
+
             var minimum = document.Minimum is { } low ? Quantity.From(low, document.Unit) : (Quantity?)null;
             var maximum = document.Maximum is { } high ? Quantity.From(high, document.Unit) : (Quantity?)null;
 

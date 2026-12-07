@@ -2980,10 +2980,21 @@ published numbers.
   at the finest level by the representability guard (25 cycles, silent).
   `AVolumeSolveThatDivergesSaysSo` and `TheSameMirroredCubesDeclaredAsGeometryStayInside` pin
   both halves.
-- **An expression or derived parameter can be NaN or infinite and validate** (reported).
-  Literals are checked for finiteness; the expression branch and `ParameterSurface`'s derived
-  branch are not, and the validator's `<= 0` guards pass NaN. The 3-D cell-size fix closed one
-  instance of this; the general fix is one check in `TryQuantity` and one for derived values.
+- ~~**An expression or derived parameter can be NaN or infinite and validate**~~ - **done,
+  2026-12-07.** Reproduced first on the free-flight example: an acceleration potential written
+  `volts * gap / gap` with `gap` zero, and a derived parameter `gap / gap`, both validated OK,
+  and `einzel run` on the first had not finished after five minutes. The check went below
+  `TryQuantity`, into `QuantityValue.ToQuantity`, which every scalar expression in a model goes
+  through (vector components and directions were already checked), and into
+  `ParameterSurface.Resolve`, after a value arrives by expression or by override - so a sweep's
+  or a phase's override is held too. A finite literal that overflows on conversion to SI
+  (1e306 kV) is refused as well, scalar and vector. Each is `VALUE_OUT_OF_BOUNDS` at the
+  field's or parameter's own path, naming the expression. Evidence: `NonFiniteValueTests`
+  (Core: 0/0, x/0 and sqrt(-1) as a field expression and as a derived parameter, a NaN
+  override, overflow in a scalar and a vector, and a finite control) and `NonFiniteModelTests`
+  (`einzel validate` exits 1 at `/source/accelerationPotential`, and the same model with the
+  gap at 1 mm still validates). All 65 shipped templates and examples still validate.
+  Mutation-checked (changelog).
 - **The 2-D solve has no mesh limit and counts nodes in `int`** (reported; already recorded as
   open when the 3-D refusal landed).
 - **A static-field run in gas reports an ACC-4 energy-drift violation** (reproduced on a real
