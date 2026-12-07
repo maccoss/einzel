@@ -3050,7 +3050,7 @@ published numbers.
   Evidence: `GasEnergyDriftTests` (Transport: both collision models, a collision sooner than the
   smallest step, the at-rest launch, the vacuum control) and `GasEnergyDriftRunTests` (`einzel
   run` on the gap in gas). Mutation-checked (changelog), including the rule that the reference
-  scale never shrinks. The solver-behaviour version goes to 8 (6 and 7 went to #93 and #96), since every stored gas drift moved.
+  scale never shrinks. The solver-behaviour version goes to 8 (6 went to #93; 7 was never released), since every stored gas drift moved.
   Field-free gas runs never showed the defect - the flight between collisions is exact and takes
   no integration step to measure at.
 - ~~**An ion at rest at zero potential has no resolution step cap**~~ - **done, 2026-12-07.**
@@ -3069,8 +3069,13 @@ published numbers.
   a review script and not a test; the case it measured is the one the uniform test reproduces.
   From review: an out-and-back step within one step, the smallest-step exemption, and a
   turning-point cap of zero that underflowed an at-rest ion the first time it slowed are fixed
-  and tested. **Still open:** a launch at a total energy nearly but not exactly zero has, in
-  effect, no resolution cap.
+  and tested, and so is a launch at a potential that is a rounding residue (taken as at rest
+  below a hundredth of the speed the field gives across one resolution length; it had held a
+  5 us flight to 4.8 million steps), including where the field is zero at launch so the speed
+  test has no acceleration to compare with - there a launch that would cross under a hundredth of
+  a resolution length in the whole flight is taken as at rest. Such a launch also has no energy
+  scale, so its drift reads as not computed. **Still open:** the same residue in an analytic field, which
+  declares no resolution. Solver-behaviour version 9.
 - **Mean-field space charge has no dielectric-relaxation step limit** (suspected). At the TIMS
   capacity study's 10^8 row the relaxation time is of order 14 ns against a 56 ns step; halve
   the step or refresh every step before leaning on that row or its unexplained 19 percent.
