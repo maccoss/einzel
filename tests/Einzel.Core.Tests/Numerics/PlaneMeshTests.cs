@@ -91,5 +91,22 @@ public sealed class PlaneMeshTests
 
         Assert.Contains("more than 10^18", error.Constraint, StringComparison.Ordinal);
         Assert.DoesNotContain("9,223,372,036,854,775,807", error.Constraint, StringComparison.Ordinal);
+
+        // An observed value is read as the exact count, and a saturated product is only a lower
+        // bound, so it is left out rather than reported as long.MaxValue nodes.
+        Assert.Null(error.Observed);
+        Assert.Null(PlaneMesh.GridRefusal("/g", long.MaxValue / 4, long.MaxValue / 4).Observed);
+    }
+
+    [Fact]
+    public void AnUnsaturatedCountIsObservedExactly()
+    {
+        // The control: a mesh past the limit but countable reports its node count.
+        var error = PlaneMesh.Refusal("/x", 0.048, 0.012, 1e-6, "mm");
+        var (x, y) = PlaneMesh.Counts(0.048, 0.012, 1e-6);
+
+        Assert.NotNull(error.Observed);
+        Assert.Equal((double)PlaneMesh.Product(x, y), error.Observed!.Value);
+        Assert.NotNull(PlaneMesh.GridRefusal("/g", 20_000, 20_000).Observed);
     }
 }

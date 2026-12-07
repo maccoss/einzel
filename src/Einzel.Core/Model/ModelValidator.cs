@@ -3312,25 +3312,31 @@ public static class ModelValidator
             return null;
         }
 
-        if (maxX.Value.SiValue <= minX.Value.SiValue || maxY.Value.SiValue <= minY.Value.SiValue)
+        // Finite bounds can still be an infinite extent apart - two very large numbers of
+        // opposite sign overflow when subtracted - and an infinite span is no mesh; the plane's
+        // rounding below would otherwise be asked to count the intervals across one.
+        if (maxX.Value.SiValue <= minX.Value.SiValue
+            || maxY.Value.SiValue <= minY.Value.SiValue
+            || !double.IsFinite(maxX.Value.SiValue - minX.Value.SiValue)
+            || !double.IsFinite(maxY.Value.SiValue - minY.Value.SiValue))
         {
             errors.Add(new EinzelError
             {
                 Code = ErrorCodes.ValueOutOfBounds,
                 Path = path,
-                Constraint = "the solve domain must have positive extent in both directions",
+                Constraint = "the solve domain must have positive, finite extent in both directions",
                 Suggestion = "check that maxX exceeds minX and maxY exceeds minY",
             });
             return null;
         }
 
-        if (cell.Value.SiValue <= 0.0)
+        if (cell.Value.SiValue <= 0.0 || !double.IsFinite(cell.Value.SiValue))
         {
             errors.Add(new EinzelError
             {
                 Code = ErrorCodes.ValueOutOfBounds,
                 Path = $"{path}/cellSize",
-                Constraint = "the cell size must be positive",
+                Constraint = "the cell size must be a positive, finite length",
                 Observed = new ObservedValue(cell.Value.SiValue, "m"),
                 Suggestion = "about a thirtieth of the smallest feature is a reasonable start",
             });

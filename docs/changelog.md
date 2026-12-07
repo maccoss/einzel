@@ -5859,6 +5859,31 @@ Two findings from Stage 1 that bear on the spec:
   skipped peak still passes. The widening needs Linux's worker allocations to show, so no local
   test fails with the #86 rule restored; CI is the check.
 
+- **A value that is not a finite number is refused wherever it arrives.** A literal always was.
+  A scalar expression and a derived parameter were not, and the validator's guards are written
+  `x <= 0`, which a NaN passes because every comparison with NaN is false. Reproduced on the
+  free-flight example: an acceleration potential written `volts * gap / gap` with `gap` declared
+  zero validated as OK, and `einzel run` on it had not finished after five minutes; a derived
+  parameter `gap / gap` validated too.
+
+  The check sits where every value is evaluated rather than at each field: in
+  `QuantityValue.ToQuantity` for a scalar expression (vector components and directions were
+  already checked), and in `ParameterSurface.Resolve` after a value arrives by expression or by
+  override, so an override from a sweep or a sequence phase is held as well - with no bound
+  declared, the bounds test passed a NaN through. A finite literal that overflows on its way to SI
+  (1e306 kV is 1e309 V) is refused too, scalar and vector. Each is `VALUE_OUT_OF_BOUNDS` at the
+  field's or parameter's own path, with the expression named and what to look for (a division by
+  zero, a square root or logarithm of a negative number, an overflow).
+
+  `NonFiniteValueTests` covers 0/0, x/0 and sqrt(-1) as a field expression and as a derived
+  parameter, a NaN override, overflow in a scalar and a vector, and finite controls;
+  `NonFiniteModelTests` drives `einzel validate`, which exits 1 at `/source/accelerationPotential`,
+  with the same model at a 1 mm gap still validating. All 65 shipped templates and examples still
+  validate. Mutation-checked: removing the scalar-expression check fails the field-expression and
+  CLI tests; removing the parameter-surface check fails the derived-parameter and override tests;
+  removing either overflow check fails its own test. Not done: why a NaN potential made `run` hang
+  rather than fail was not established - it is now unreachable from a document.
+
 - **A plane mesh too large to solve is refused, where it wrapped an integer.** The 2-D solve
   rounded `(int)Math.Ceiling(extent / cellSize)` up to a power of two and counted nodes as an
   `int` product. Reproduced on the shipped einzel lens: at 100,000 cells across the bore radius
@@ -5884,3 +5909,10 @@ Two findings from Stage 1 that bear on the spec:
   two lens refusals; removing the builder's fails its test; removing the density-grid check fails
   both grid refusals; a minimum of two intervals fails three rounding cases.
 
+  **From review:** bounds each finite but an infinite span apart (-1e308 to 1e308 m) reached the
+  mesh count; the plane's extent check now refuses a non-finite span or cell size as
+  `VALUE_OUT_OF_BOUNDS`, as the volume's does. And a refusal whose count saturated still put
+  long.MaxValue in its observed value, which a reader takes as exact; it is left out there and the
+  constraint says "more than 10^18". Each mutation-checked: the span check removed fails
+  `BoundsAnInfiniteSpanApartAreRefusedAsAnExtent`, the observed value kept fails
+  `ASaturatedCountIsNotPrintedAsACount`.

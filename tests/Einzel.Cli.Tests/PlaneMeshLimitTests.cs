@@ -59,6 +59,28 @@ public sealed class PlaneMeshLimitTests : IDisposable
         }
     }
 
+    [Fact]
+    public void BoundsAnInfiniteSpanApartAreRefusedAsAnExtent()
+    {
+        // Each bound is finite and their difference is not: 1e308 m less -1e308 m overflows. The
+        // plane's rounding was asked to count the intervals across that span, which is not a
+        // mesh; the extent check now refuses it before the mesh is counted.
+        var model = JsonNode.Parse(Library.DeviceTemplates.Read("einzel-lens"))!.AsObject();
+        var solve = model["fields"]![0]!["solve"]!.AsObject();
+        solve["minX"] = new JsonObject { ["value"] = -1e308, ["unit"] = "m" };
+        solve["maxX"] = new JsonObject { ["value"] = 1e308, ["unit"] = "m" };
+
+        var file = Path.Combine(_root, "wide.json");
+        File.WriteAllText(file, model.ToJsonString());
+
+        var (exit, stdout, stderr) = Run("validate", file, "--json");
+
+        Assert.True(exit == 1, $"validate exited {exit}: {stdout}{stderr}");
+        Assert.Contains(ErrorCodes.ValueOutOfBounds, stdout, StringComparison.Ordinal);
+        Assert.Contains("\"path\": \"/fields/0/solve\"", stdout, StringComparison.Ordinal);
+        Assert.DoesNotContain(ErrorCodes.GridTooLarge, stdout, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(256, 128, 0)]
     [InlineData(20_000, 20_000, 1)]

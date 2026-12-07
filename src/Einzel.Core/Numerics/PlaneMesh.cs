@@ -170,7 +170,7 @@ public static class PlaneMesh
                 $"a solve may hold at most {VolumeMesh.MaximumNodes:N0} nodes, and this plane mesh is "
                 + $"{countX} x {countY} = {Count(observed)}: each axis rounds its interval count up to a "
                 + $"power of two, at least four, from the requested cell size"),
-            Observed = new ObservedValue(observed, "nodes"),
+            Observed = Exact(observed),
             Suggestion = string.Create(
                 invariant,
                 $"a cell size of {size.ToString("R", invariant)} {symbol} {claim}, giving "
@@ -184,6 +184,11 @@ public static class PlaneMesh
         nodes == long.MaxValue
             ? "more than 10^18"
             : nodes.ToString("N0", CultureInfo.InvariantCulture);
+
+    // A saturated product is a lower bound, not a value, and an observed value is read as the
+    // exact count; so a saturated one is left out and the constraint says "more than 10^18".
+    private static ObservedValue? Exact(long nodes) =>
+        nodes == long.MaxValue ? null : new ObservedValue(nodes, "nodes");
 
     /// <summary>The refusal of a declared density grid too large to step.</summary>
     /// <param name="path">JSON Pointer to the grid.</param>
@@ -205,7 +210,7 @@ public static class PlaneMesh
                 $"a density grid may hold at most {VolumeMesh.MaximumNodes:N0} nodes, and "
                 + $"{intervalsX} x {intervalsY} intervals round up to {countX} x {countY} = "
                 + $"{Count(Product(countX, countY))}: each count rounds up to a power of two, at least four"),
-            Observed = new ObservedValue(Product(countX, countY), "nodes"),
+            Observed = Exact(Product(countX, countY)),
             Suggestion = "declare fewer intervals: 4096 x 4096 rounds to 16.8 M nodes, and each "
                 + "halving of both quarters it",
         };
