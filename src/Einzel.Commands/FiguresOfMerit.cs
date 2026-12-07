@@ -930,15 +930,32 @@ public static class FiguresOfMerit
                 Core.Results.WarningSeverity.Qualified));
         }
 
-        // Each coefficient's own standard error from the fit's covariance. The residual
-        // over the spread, which this used to carry for every order, is about c1's error
-        // and understates c3's by roughly the spread squared over the sample count.
+        // Each coefficient's own standard error from the fit's covariance, times Student's t
+        // at the fit's residual degrees of freedom so the stated 68% is the coverage: at the
+        // five-sample minimum there is one, and plus or minus one standard error covers half
+        // the time. The residual over the spread, which this used to carry for every order,
+        // is about c1's error and understates c3's by roughly the spread squared.
+        const double Confidence = 0.68;
+        var halfWidth = fit.HalfWidth(index, Confidence);
+
+        if (double.IsNaN(halfWidth))
+        {
+            report?.Invoke(new Core.Results.ValidityWarning(
+                "focusing.indeterminate",
+                $"the energy scan's {samples.Count} samples cannot determine c{index + 1} with an "
+                + "uncertainty - the powers of the offset are not independent over the scan, or no "
+                + "degrees of freedom are left - so no value is reported rather than one without "
+                + "an envelope; scan more distinct energies",
+                Core.Results.WarningSeverity.ValidityViolation));
+            return null;
+        }
+
         return new Core.Results.Measured(
             quantity,
             Core.Results.UncertaintyInterval.Symmetric(
                 quantity,
-                Core.Units.Quantity.Number(fit.StandardErrors[index]),
-                confidenceLevel: 0.68),
+                Core.Units.Quantity.Number(halfWidth),
+                confidenceLevel: Confidence),
             new Core.Results.Evidence.Ensemble(samples.Count, Converged: fit.ResidualOfFit < 1e-6),
             warnings);
     }

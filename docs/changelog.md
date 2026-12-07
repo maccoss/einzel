@@ -5802,25 +5802,39 @@ Two findings from Stage 1 that bear on the spec:
   `AFlightThatMissesTheDetectorsRadiusIsNotDifferenced` covers both and a radius that catches the
   crossing as the control; removing either check fails it.
 
-- **Each focusing coefficient carries its own uncertainty.** The focusing figures
-  (`focusingC1`, `focusingC2`, `focusingC3`) all carried the fit's RMS residual over the energy
-  spread as their 68% half-width. That is roughly c1's error; c3 divides by the cube of the
-  offset, so the shared figure understated it by about the spread squared. `FocusingAnalysis.Fit`
-  now returns a standard error per coefficient from the fit's covariance, s^2 (X^T X)^-1, and
-  each figure carries its own: on the free-flight example c1 +/- 8.4e-7, c2 +/- 1.4e-5,
-  c3 +/- 1.3e-3.
+- **Each focusing coefficient carries its own uncertainty, as a confidence interval that
+  covers what it says.** The focusing figures (`focusingC1`, `focusingC2`, `focusingC3`) all
+  carried the fit's RMS residual over the energy spread as their 68% half-width. That is roughly
+  c1's error; c3 divides by the cube of the offset, so the shared figure understated it by about
+  the spread squared. `FocusingAnalysis.Fit` now returns a standard error per coefficient and the
+  residual degrees of freedom, and each figure's half-width is its error times Student's t: on
+  the free-flight example c1 +/- 7.0e-7, c2 +/- 4.1e-5, c3 +/- 1.1e-3.
 
-  **The test found an off-by-one in the first version.** Refitting a known cubic under 2,000
-  draws of Gaussian noise, the reported errors came out at 0.89 of the observed scatter. The
-  nominal sample sets T0, so its own target is zero by construction and it is no observation of
-  the noise; counting it gave n - p degrees of freedom where there are n - p - 1. Corrected, each
-  reported error matches its coefficient's scatter to 5%.
+  **Three things the first version got wrong, two found by a review.** (1) It treated T0 as
+  exact. T0 is a flown time like the others, and dividing every target by it correlates them:
+  with noise on the nominal too, c2's reported error was under half its scatter. The covariance
+  now carries that correlation, s^2 A D A^T with D twice the noise on each target and once
+  between any two, and s^2 is the residual sum of squares over its own expectation under that
+  model; refit under 2,000 draws of noise on every sample, each error matches its coefficient's
+  scatter to 5%. (2) It reported one standard error as a 68% interval, which at the five-sample
+  minimum - one residual degree of freedom - covers 50%. Measured over 40,000 refits: with the t
+  factor, c1 0.677 and c3 0.676; c2 0.714, wide, because the nominal's noise shifts every target
+  by one constant and the even term absorbs part of it, so for c2 the t factor is not exact at
+  one degree of freedom - it errs on the side a confidence statement may err on, and the test
+  holds it there. (3) A scan whose powers of the offset are dependent (offsets of +/- 1/32 only,
+  where d^3 = d/1024) gave c3 an infinite error and c1 a finite one on a value it never
+  determined. The pivot test is now relative and every coefficient is refused; the figure is
+  withheld with `focusing.indeterminate`. The evenly spaced scan the figures fly cannot reach
+  that branch, so it is defensive and tested at the analysis level only.
 
   **Not covered, and said so in the test**: truncation bias. On free flight, T goes as
-  (1 + d)^(-1/2) and a cubic cannot fit it, so the quartic aliases into c2 and moves it about
-  fourteen of its new errors from 3/8. A standard error is what a fit would scatter by under
-  noise; a deterministic misfit is not scatter.
+  (1 + d)^(-1/2) and a cubic cannot fit it, so the quartic aliases into c2 and moves it several
+  of its errors from 3/8. A standard error is what a fit would scatter by under noise; a
+  deterministic misfit is not scatter.
 
-  Mutation-checked: the shared residual restored fails `FocusingEnvelopeTests`; the old degrees
-  of freedom fail the noise test; one error for every order fails both. No published interval
-  rests on these figures, and the solver-behaviour version is unchanged.
+  Mutation-checked: the shared residual restored fails `FocusingEnvelopeTests`; T0 treated as
+  exact fails the noise and coverage tests; dropping the t factor fails the coverage test; an
+  absolute pivot threshold fails the nearly dependent scan (the exactly dependent one has a pivot
+  of exactly zero and could not tell). Not caught: the figure using the bare standard error in
+  place of `HalfWidth`, since the envelope test asserts only that the orders' widths differ. No
+  published interval rests on these figures, and the solver-behaviour version is unchanged.

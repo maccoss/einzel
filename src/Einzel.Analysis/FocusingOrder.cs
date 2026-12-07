@@ -21,21 +21,52 @@ namespace Einzel.Analysis;
 /// order should not be believed.
 /// </param>
 /// <param name="StandardErrors">
-/// One standard error per coefficient, in the same order: the square root of the
-/// diagonal of s^2 (X^T X)^-1, where X is the design matrix of powers of the
-/// offset and s^2 the residual variance with n - p degrees of freedom. A
-/// higher-order coefficient divides by a higher power of the offset, so its
-/// error is larger for the same residual; a single half-width for every
-/// coefficient would understate c2 and c3 against c1. The degrees of freedom are
-/// n - p - 1, because the nominal sample fixes T0 and fits itself exactly. Not a
-/// number where none are left.
+/// One standard error per coefficient, in the same order. Every flight time is taken
+/// to carry independent noise of one size, the nominal's included, so a target
+/// T_r/T0 - 1 carries eta_r - eta_0: variance twice the noise's and every pair
+/// sharing the nominal's. The covariance is s^2 A D A^T, with A the least-squares
+/// map from targets to coefficients and D that correlation (zero on the nominal's
+/// own row, whose target is zero by construction); s^2 is the residual sum of
+/// squares over its own expectation per unit noise, tr((I - XA) D), so it is
+/// unbiased under that model. Treating T0 as exact - the first version of this -
+/// read c2's error at under half its scatter when the nominal was as noisy as the
+/// rest. Positive infinity for every coefficient where the scan cannot separate
+/// them (two columns of powers proportional, as with offsets of only +/- one value
+/// and zero); not a number where no degrees of freedom are left.
+/// </param>
+/// <param name="DegreesOfFreedom">
+/// Samples less one (the nominal fixes T0) less the coefficients fitted: what a
+/// confidence half-width built from <paramref name="StandardErrors"/> takes its
+/// Student t factor at. At the five-sample minimum of a cubic it is one.
 /// </param>
 public sealed record FocusingOrder(
     IReadOnlyList<double> Coefficients,
     int BindingOrder,
     double NominalFlightTime,
     double ResidualOfFit,
-    IReadOnlyList<double> StandardErrors);
+    IReadOnlyList<double> StandardErrors,
+    int DegreesOfFreedom)
+{
+    /// <summary>
+    /// The half-width of a two-sided interval at <paramref name="confidence"/> for one
+    /// coefficient: its standard error times Student's t at
+    /// <see cref="DegreesOfFreedom"/>.
+    /// </summary>
+    /// <param name="index">Zero for c1.</param>
+    /// <param name="confidence">In (0, 1); 0.68 is this surface's convention.</param>
+    /// <returns>
+    /// The half-width, or not a number where there is none to give: no degrees of
+    /// freedom, or a coefficient the scan cannot determine.
+    /// </returns>
+    public double HalfWidth(int index, double confidence)
+    {
+        var error = StandardErrors[index];
+
+        return DegreesOfFreedom < 1 || !double.IsFinite(error)
+            ? double.NaN
+            : error * StudentT.TwoSidedCritical(confidence, DegreesOfFreedom);
+    }
+}
 
 /// <summary>
 /// Recovers the focusing order of an analyzer from an energy scan.
@@ -138,19 +169,18 @@ public static class FocusingAnalysis
             residual += difference * difference;
         }
 
-        // One fewer than rows minus coefficients: the nominal sample sets T0, so its own
-        // target is zero by construction and it carries no information about the scatter.
-        // Counting it understated the variance by (n - p - 1)/(n - p), which a refit under
-        // known noise measured at 0.89 of the true scatter before this was subtracted.
-        var degreesOfFreedom = rows - columns - 1;
-        var variance = degreesOfFreedom > 0 ? residual / degreesOfFreedom : double.NaN;
-        var inverse = InverseOfNormal(design, rows, columns);
-        var errors = new double[columns];
+        var nominalRow = -1;
 
-        for (var c = 0; c < columns; c++)
+        for (var r = 0; r < rows && nominalRow < 0; r++)
         {
-            errors[c] = Math.Sqrt(variance * Math.Max(inverse[c, c], 0.0));
+            if (samples[r] == nominal)
+            {
+                nominalRow = r;
+            }
         }
+
+        var degreesOfFreedom = rows - 1 - columns;
+        var errors = StandardErrorsOf(design, target, coefficients, rows, columns, nominalRow);
 
         residual = Math.Sqrt(residual / rows);
 
@@ -165,20 +195,128 @@ public static class FocusingAnalysis
             }
         }
 
-        return new FocusingOrder(coefficients, binding, t0, residual, errors);
+        return new FocusingOrder(coefficients, binding, t0, residual, errors, degreesOfFreedom);
     }
 
     /// <summary>
-    /// (X^T X)^-1 by Gauss-Jordan elimination with partial pivoting.
+    /// The standard errors described on <see cref="FocusingOrder.StandardErrors"/>.
+    /// </summary>
+    private static double[] StandardErrorsOf(
+        double[,] design, double[] target, double[] coefficients, int rows, int columns, int nominalRow)
+    {
+        var errors = new double[columns];
+        var inverse = InverseOfNormal(design, rows, columns);
+
+        if (inverse is null)
+        {
+            Array.Fill(errors, double.PositiveInfinity);
+            return errors;
+        }
+
+        // D: the targets' noise correlation per unit noise variance.
+        double Correlation(int i, int j) =>
+            i == nominalRow || j == nominalRow ? 0.0 : (i == j ? 2.0 : 1.0);
+
+        // A = (X^T X)^-1 X^T, columns by rows.
+        var map = new double[columns, rows];
+
+        for (var k = 0; k < columns; k++)
+        {
+            for (var r = 0; r < rows; r++)
+            {
+                var sum = 0.0;
+
+                for (var j = 0; j < columns; j++)
+                {
+                    sum += inverse[k, j] * design[r, j];
+                }
+
+                map[k, r] = sum;
+            }
+        }
+
+        // tr((I - X A) D) and the residual sum of squares.
+        var expected = 0.0;
+        var squares = 0.0;
+
+        for (var i = 0; i < rows; i++)
+        {
+            var predicted = 0.0;
+
+            for (var k = 0; k < columns; k++)
+            {
+                predicted += design[i, k] * coefficients[k];
+            }
+
+            squares += (target[i] - predicted) * (target[i] - predicted);
+            expected += Correlation(i, i);
+
+            for (var j = 0; j < rows; j++)
+            {
+                var hat = 0.0;
+
+                for (var k = 0; k < columns; k++)
+                {
+                    hat += design[i, k] * map[k, j];
+                }
+
+                expected -= hat * Correlation(j, i);
+            }
+        }
+
+        var variance = expected > 1e-12 ? squares / expected : double.NaN;
+
+        for (var k = 0; k < columns; k++)
+        {
+            var sum = 0.0;
+
+            for (var i = 0; i < rows; i++)
+            {
+                for (var j = 0; j < rows; j++)
+                {
+                    sum += map[k, i] * Correlation(i, j) * map[k, j];
+                }
+            }
+
+            errors[k] = Math.Sqrt(variance * Math.Max(sum, 0.0));
+        }
+
+        return errors;
+    }
+
+    /// <summary>
+    /// (X^T X)^-1, or null where the columns are linearly dependent.
     /// </summary>
     /// <remarks>
-    /// A singular column (a pivot below 1e-300, as <see cref="SolveLeastSquares"/>
-    /// treats it) gives that coefficient an infinite variance: its value was set to
-    /// zero because the samples cannot determine it, and an error of zero would
-    /// claim the opposite.
+    /// The columns are scaled to unit norm first, so the test for dependence is
+    /// relative: a pivot below 1e-10 of a unit diagonal is a correlation within 1e-10
+    /// of one. An absolute threshold - the first version's 1e-300 - let a dependent
+    /// pair through as a tiny pivot made of rounding, and the coefficients on that
+    /// pair came back with finite errors on numbers the scan never determined. Which
+    /// coefficients a dependence touches is not worked out: all of them are refused,
+    /// the side that cannot understate.
     /// </remarks>
-    private static double[,] InverseOfNormal(double[,] design, int rows, int columns)
+    private static double[,]? InverseOfNormal(double[,] design, int rows, int columns)
     {
+        var scale = new double[columns];
+
+        for (var j = 0; j < columns; j++)
+        {
+            var sum = 0.0;
+
+            for (var r = 0; r < rows; r++)
+            {
+                sum += design[r, j] * design[r, j];
+            }
+
+            if (!(sum > 0.0))
+            {
+                return null;
+            }
+
+            scale[j] = Math.Sqrt(sum);
+        }
+
         var work = new double[columns, 2 * columns];
 
         for (var i = 0; i < columns; i++)
@@ -192,13 +330,11 @@ public static class FocusingAnalysis
                     sum += design[r, i] * design[r, j];
                 }
 
-                work[i, j] = sum;
+                work[i, j] = sum / (scale[i] * scale[j]);
             }
 
             work[i, columns + i] = 1.0;
         }
-
-        var singular = new bool[columns];
 
         for (var pivot = 0; pivot < columns; pivot++)
         {
@@ -222,10 +358,9 @@ public static class FocusingAnalysis
 
             var diagonal = work[pivot, pivot];
 
-            if (Math.Abs(diagonal) < 1e-300)
+            if (Math.Abs(diagonal) < 1e-10)
             {
-                singular[pivot] = true;
-                continue;
+                return null;
             }
 
             for (var c = 0; c < 2 * columns; c++)
@@ -255,12 +390,7 @@ public static class FocusingAnalysis
         {
             for (var j = 0; j < columns; j++)
             {
-                inverse[i, j] = work[i, columns + j];
-            }
-
-            if (singular[i])
-            {
-                inverse[i, i] = double.PositiveInfinity;
+                inverse[i, j] = work[i, columns + j] / (scale[i] * scale[j]);
             }
         }
 
