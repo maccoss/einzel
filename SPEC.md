@@ -2884,12 +2884,24 @@ published numbers.
   exit-optics table, the capacity and Kohn-theorem runs, the low-pressure retuning, the
   einzel-lens gallery's gas series, the PNNL funnel cutoff, and `einzel compare` at 82.8 Td.
   **Open, found on the way: `einzel preview` flies a gas model in vacuum and says nothing.**
-- **The focusing coefficients' envelope understates the higher orders** (a review of the gas
-  stream fix, pre-existing and not about the gas). `FocusingMeasured` carries
-  `ResidualOfFit / spread` as the 68% half-width of every coefficient, c1, c2 and c3 alike,
-  while a least-squares fit's uncertainty grows with the order (the cubic term divides by the
-  spread cubed). Propagate the fit's covariance per coefficient. In a gas the scan uses common
-  random numbers, so what the residual sees is the energy dependence, not collision noise.
+- ~~**The focusing coefficients' envelope understates the higher orders**~~ - **done,
+  2026-12-06.** `FocusingMeasured` carried `ResidualOfFit / spread` as the 68% half-width of
+  c1, c2 and c3 alike. `FocusingAnalysis.Fit` now returns `StandardErrors` from the fit's
+  covariance, with every flight time - the nominal's included - carrying noise of one size, so
+  the targets T/T0 - 1 are correlated through T0; each figure's 68% half-width is its error
+  times Student's t at n - 1 - p degrees of freedom (one at the five-sample minimum, where one
+  bare error covers 50%). A scan whose powers of the offset are dependent reports no error for
+  any coefficient, by a relative pivot test, and the figure is withheld with
+  `focusing.indeterminate`. On the free-flight example: c1 +/- 7.0e-7, c2 +/- 4.1e-5, c3 +/-
+  1.1e-3. Evidence (`AnalysisTests`): under 2,000 refits with noise on every sample each error
+  matches its coefficient's scatter to 5%; at five samples over 40,000 refits the half-widths
+  cover c1 0.677, c3 0.676 and c2 0.714 (wide - the nominal's noise is partly absorbed by the
+  even term, so the t factor is not exact for c2 at one degree of freedom), against 0.50 for
+  bare errors; exactly and nearly dependent scans are refused; the t factor matches its closed
+  forms at 1, 2 and a million degrees of freedom. Mutation-checked four ways (changelog).
+  **What it does not cover**: truncation bias. On free flight c2 sits several of its
+  errors from 3/8 because the quartic aliases into it; a standard error is scatter, and a
+  deterministic misfit is not. The solver-behaviour version is not advanced (no value moved).
 - ~~**`PacketIntegrator` has none of the single-ion path's time guards**~~ - **done,
   2026-12-05**, three of the four here and the fourth already by the sequence-boundary work
   (PR #76, `PacketSwitchLandingTests`). Re-established on the checkout before changing anything:

@@ -261,13 +261,16 @@ internal static class LiveSet
                 trackedPrevious + pending + occupies,
                 previous - foreignPrevious + allocated);
 
-            // Read only where a reading could pass the least already read. Where it could not, it
-            // could not raise the least, which is a maximum of such readings; and `most` covers
-            // this instant in the bound. So skipping changes neither end that matters - the least
-            // is the same, and the bound is still a bound - and it is proved, not assumed:
-            // `couldRaise` bounds what a reading here would add to the least, and `most` bounds
-            // the live set.
-            if (!collectEveryArray && couldRaise <= least)
+            // Skip only where neither end can move: a reading here could not raise the least
+            // (`couldRaise`), and the live set here cannot pass it (`most`), so what a skip adds to
+            // the bound is no more than the least already is. Both are needed. With `most` alone a
+            // reading that would have raised the least was skipped (the defect above). With
+            // `couldRaise` alone the least stayed right and the bound widened by `most` at every
+            // skipped instant: on Linux a ramped run's coefficient sweep allocates about 0.8 MB on
+            // worker threads, `previous - foreignPrevious` fell well below the live set, readings
+            // were skipped where `most` was 100 to 150 KB above the least, and the ramped bore's
+            // upper slope crossed its edge on every Linux run after that rule landed.
+            if (!collectEveryArray && Math.Max(couldRaise, most) <= least)
             {
                 bound = Math.Max(bound, most);
                 pending += occupies;

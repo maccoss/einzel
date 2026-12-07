@@ -5801,3 +5801,61 @@ Two findings from Stage 1 that bear on the spec:
   than an arrival, for the declared flight and for the companion, with no test of either.
   `AFlightThatMissesTheDetectorsRadiusIsNotDifferenced` covers both and a radius that catches the
   crossing as the control; removing either check fails it.
+
+- **Each focusing coefficient carries its own uncertainty, as a confidence interval that
+  covers what it says.** The focusing figures (`focusingC1`, `focusingC2`, `focusingC3`) all
+  carried the fit's RMS residual over the energy spread as their 68% half-width. That is roughly
+  c1's error; c3 divides by the cube of the offset, so the shared figure understated it by about
+  the spread squared. `FocusingAnalysis.Fit` now returns a standard error per coefficient and the
+  residual degrees of freedom, and each figure's half-width is its error times Student's t: on
+  the free-flight example c1 +/- 7.0e-7, c2 +/- 4.1e-5, c3 +/- 1.1e-3.
+
+  **Three things the first version got wrong, two found by a review.** (1) It treated T0 as
+  exact. T0 is a flown time like the others, and dividing every target by it correlates them:
+  with noise on the nominal too, c2's reported error was under half its scatter. The covariance
+  now carries that correlation, s^2 A D A^T with D twice the noise on each target and once
+  between any two, and s^2 is the residual sum of squares over its own expectation under that
+  model; refit under 2,000 draws of noise on every sample, each error matches its coefficient's
+  scatter to 5%. (2) It reported one standard error as a 68% interval, which at the five-sample
+  minimum - one residual degree of freedom - covers 50%. Measured over 40,000 refits: with the t
+  factor, c1 0.677 and c3 0.676; c2 0.714, wide, because the nominal's noise shifts every target
+  by one constant and the even term absorbs part of it, so for c2 the t factor is not exact at
+  one degree of freedom - it errs on the side a confidence statement may err on, and the test
+  holds it there. (3) A scan whose powers of the offset are dependent (offsets of +/- 1/32 only,
+  where d^3 = d/1024) gave c3 an infinite error and c1 a finite one on a value it never
+  determined. The pivot test is now relative and every coefficient is refused; the figure is
+  withheld with `focusing.indeterminate`. The evenly spaced scan the figures fly cannot reach
+  that branch, so it is defensive and tested at the analysis level only.
+
+  **Not covered, and said so in the test**: truncation bias. On free flight, T goes as
+  (1 + d)^(-1/2) and a cubic cannot fit it, so the quartic aliases into c2 and moves it several
+  of its errors from 3/8. A standard error is what a fit would scatter by under noise; a
+  deterministic misfit is not scatter.
+
+  Mutation-checked: the shared residual restored fails `FocusingEnvelopeTests`; T0 treated as
+  exact fails the noise and coverage tests; dropping the t factor fails the coverage test; an
+  absolute pivot threshold fails the nearly dependent scan (the exactly dependent one has a pivot
+  of exactly zero and could not tell). Not caught: the figure using the bare standard error in
+  place of `HalfWidth`, since the envelope test asserts only that the orders' widths differ. No
+  published interval rests on these figures, and the solver-behaviour version is unchanged.
+
+  **And the warning beside them had the same mistake.** `focusing.fit-residual` fired when the
+  RMS residual exceeded a tenth of the spread times the coefficient - the shared scale again,
+  about c1's error only, so a c3 many times smaller than its own error passed unflagged. It now
+  fires when the coefficient's own standard error exceeds a tenth of its magnitude, and its message
+  names both. The free-flight example is quiet on all three orders, asserted. Not shown by a test:
+  a design where only the new gate fires (a cancelled c1 at a focus is flagged by both).
+
+- **#86's fix to the memory measurement widened it, and the ramped bore failed every Linux run
+  after.** The live-set measurement skips a forced collection where skipping provably changes
+  nothing. #86 changed the condition from "the live set here cannot pass the least" (`most`) to
+  "a reading here could not raise the least" (`couldRaise`), which fixed a least that came out low -
+  and allowed skips where `most` was above the least, each adding `most` to the upper bound. On
+  Linux a ramped run's coefficient sweep allocates about 0.8 MB on worker threads, which pulls
+  `couldRaise` well below the live set, so readings were skipped where `most` stood 100 to 150 KB
+  over the least, and `DiffusiveMemoryTests` (bore-ramped) read "inconclusive" on main at the #86
+  merge and on both heads of #87. A skip now needs both: neither end can move. Locally the ramped
+  bore reads 251.66 to 252.11 bytes a node against 252 stated, and #86's deterministic test of the
+  skipped peak still passes. The widening needs Linux's worker allocations to show, so no local
+  test fails with the #86 rule restored; CI is the check.
+
