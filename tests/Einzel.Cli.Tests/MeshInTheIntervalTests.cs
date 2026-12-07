@@ -611,6 +611,74 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
         Assert.NotNull(held!.ResidualSi);
     }
 
+    /// <summary>
+    /// A flight that crosses the detector plane outside the detector's declared radius is a
+    /// loss, not an arrival, so it is not differenced - whether it is the declared flight that
+    /// misses or the companion's - and an arrival on the detector is.
+    /// </summary>
+    /// <remarks>
+    /// Both meet the detector plane and end as StopConditionMet, so the outcome alone counts
+    /// them arrived: what makes them losses is the radius, which arrived beside the mesh
+    /// estimate in one merge and had no test of its own there. The detector here is the plane
+    /// x = -1 mm with its normal along x, and the ion crosses it 3 mm off its center, so a
+    /// radius of 1 mm misses it and one of 10 mm catches it - the control.
+    /// </remarks>
+    [Fact]
+    public void AFlightThatMissesTheDetectorsRadiusIsNotDifferenced()
+    {
+        var lens = ModelValidator.Validate(ModelJson.Parse(DeviceTemplates.Read("einzel-lens"))).Model!;
+
+        CompiledModel Detector(double radiusM) => lens with
+        {
+            DetectorPoint = new Core.Geometry.Vec3(-1.0e-3, 0.0, 0.0),
+            DetectorNormal = new Core.Geometry.Vec3(1.0, 0.0, 0.0),
+            DetectorRadiusSi = radiusM,
+        };
+
+        // 1 us at 1000 m/s along -x reaches the plane; 3000 m/s across puts the crossing 3 mm off center.
+        var launch = new PhaseState(default, new Core.Geometry.Vec3(-1000.0, 3000.0, 0.0));
+        var settings = new IntegrationSettings { MaximumFlightTime = 1e-5, MaximumSteps = 10_000 };
+        TrajectoryStopFunction plane = (in PhaseState state) => state.Position.X + 1.0e-3;
+        IReadOnlyList<ValidityWarning> none = [];
+
+        (Fields.IElectrostaticField, IReadOnlyList<ValidityWarning>) FreeSpace(CompiledModel _) =>
+            (Fields.FieldFreeSpace.Instance, none);
+
+        var onCenter = Arrived() with { FinalState = new PhaseState(new Core.Geometry.Vec3(-1.0e-3, 0.0, 0.0), default) };
+        var offCenter = Arrived() with { FinalState = new PhaseState(new Core.Geometry.Vec3(-1.0e-3, 3.0e-3, 0.0), default) };
+
+        // The declared flight misses: declined before any companion is solved.
+        var solved = 0;
+        var declared = MeshUncertainty.EstimateWith(
+            Detector(1.0e-3), launch, IonSpecies.FromModel(lens), settings, plane, offCenter,
+            model => { solved++; return FreeSpace(model); });
+
+        output.WriteLine($"declared misses: {declared?.Note?.Message}");
+
+        Assert.Null(declared!.ResidualSi);
+        Assert.Equal(MeshUncertainty.NotInIntervalCode, declared.Note!.Code);
+        Assert.Contains("outside the detector's declared radius", declared.Note.Message, StringComparison.Ordinal);
+        Assert.Equal(0, solved);
+
+        // The declared flight arrives on the detector and the companion's misses it.
+        var companion = MeshUncertainty.EstimateWith(
+            Detector(1.0e-3), launch, IonSpecies.FromModel(lens), settings, plane, onCenter, FreeSpace);
+
+        output.WriteLine($"companion misses: {companion?.Note?.Message}");
+
+        Assert.Null(companion!.ResidualSi);
+        Assert.Equal(MeshUncertainty.NotInIntervalCode, companion.Note!.Code);
+        Assert.Contains("through a solve at twice the cell size the same ion crossed the detector plane",
+            companion.Note.Message, StringComparison.Ordinal);
+
+        // The control: a radius that holds the crossing, and the same companion is differenced.
+        var caught = MeshUncertainty.EstimateWith(
+            Detector(10.0e-3), launch, IonSpecies.FromModel(lens), settings, plane, onCenter, FreeSpace);
+
+        Assert.NotNull(caught!.ResidualSi);
+        Assert.Null(caught.Note);
+    }
+
     /// <summary>A uniform field whose potential is zero everywhere: the field does work the potential does not account for.</summary>
     private sealed class Nonconservative(double fieldVoltsPerMeter) : Fields.IElectrostaticField
     {

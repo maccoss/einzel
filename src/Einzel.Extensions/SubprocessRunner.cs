@@ -247,7 +247,11 @@ public sealed class SubprocessRunner
 
         if (!process.WaitForExit(manifest.Resources.TimeoutMs))
         {
+            var issued = clock.Elapsed.TotalMilliseconds;
+
             Kill(process);
+
+            LastStop = new StopTimes(issued, Lifetime(process), clock.Elapsed.TotalMilliseconds);
 
             throw new EinzelException(new EinzelError
             {
@@ -391,6 +395,35 @@ public sealed class SubprocessRunner
                 into.Append(buffer, 0, read);
             }
         });
+
+    /// <summary>Where the time went when this thread's last call was stopped at its timeout.</summary>
+    /// <param name="KillIssuedMs">From starting the child to deciding to stop it.</param>
+    /// <param name="ChildLifetimeMs">
+    /// How long the child existed, from the operating system's own start and exit times: what
+    /// the timeout bounds. Null where the system would not give both.
+    /// </param>
+    /// <param name="ReturnedMs">From starting the child to the stop being complete, the kill and the wait for it included.</param>
+    internal sealed record StopTimes(double KillIssuedMs, double? ChildLifetimeMs, double ReturnedMs);
+
+    /// <summary>
+    /// The phases of the last call on this thread that was stopped at its timeout, for the test
+    /// that the timeout bounds the child: the call's own wall clock also holds whatever the host
+    /// does after the child is gone, which on a loaded Windows runner was seconds.
+    /// </summary>
+    [ThreadStatic]
+    internal static StopTimes? LastStop;
+
+    private static double? Lifetime(Process process)
+    {
+        try
+        {
+            return process.HasExited ? (process.ExitTime - process.StartTime).TotalMilliseconds : null;
+        }
+        catch (Exception unavailable) when (unavailable is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        {
+            return null;
+        }
+    }
 
     private static void Kill(Process process)
     {

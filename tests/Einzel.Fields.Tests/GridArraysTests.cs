@@ -303,6 +303,59 @@ public sealed class GridArraysTests(ITestOutputHelper output)
         }
     }
 
+    private static double[]? heldByTheBaseline;
+
+    /// <summary>
+    /// When something the baseline held is let go during the build, the process's reading falls
+    /// below the build's own arrays, and a reading the skip rule passes over on the strength of
+    /// it is one that would have raised the least.
+    /// </summary>
+    /// <remarks>
+    /// The deterministic form of a Linux CI failure: other threads of the test host let go of
+    /// memory the baseline counted, the process read 1,497,216 bytes against 1,585,096 of the
+    /// build's grid arrays, the reading at the build's largest arrays was skipped, and the least
+    /// came out 39,328 bytes under what reading at every array found. Here the build lets go of
+    /// 16 MB the baseline held, and then allocates the largest of its fields.
+    /// </remarks>
+    [Fact]
+    public void ALetGoBaselineDoesNotLetTheSkipMissThePeak()
+    {
+        object Build()
+        {
+            var first = new ScalarField3D(new Grid3D(0, 0, 0, 1, 1, 1, 33, 33, 33));
+
+            heldByTheBaseline = null;
+
+            var second = new ScalarField3D(new Grid3D(0, 0, 0, 1, 1, 1, 9, 9, 9));
+            var largest = new ScalarField3D(new Grid3D(0, 0, 0, 1, 1, 1, 65, 65, 65));
+
+            return new object[] { first, second, largest };
+        }
+
+        LivePeak every, some;
+
+        try
+        {
+            heldByTheBaseline = new double[2_000_000];
+            every = LiveSet.Peak(Build, collectEveryArray: true);
+
+            heldByTheBaseline = new double[2_000_000];
+            some = LiveSet.Peak(Build);
+        }
+        finally
+        {
+            heldByTheBaseline = null;
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+            GC.WaitForPendingFinalizers();
+        }
+
+        output.WriteLine($"every array: {SolveMemoryTests.Describe(every, 1)}");
+        output.WriteLine($"where it could matter: {SolveMemoryTests.Describe(some, 1)}");
+
+        Assert.Equal(every.Tracked, some.Tracked);
+        Assert.True(some.Least >= every.Tracked, "the least is under the build's own arrays at its peak");
+    }
+
     /// <summary>
     /// An array a build allocates without <see cref="GridArrays"/> is in the bound, whether it is
     /// kept or dropped at once.
@@ -407,8 +460,13 @@ public sealed class GridArraysTests(ITestOutputHelper output)
         Assert.True(peak.Held > truth + (32 * 1024), $"the process read {peak.Held:N0}, not disturbed");
 
         // And the interval holds the truth, a few kilobytes wide - the arrays' headers, the
-        // field and grid objects, and what the build allocated outside GridArrays.
-        Assert.InRange(peak.Least, truth - 4096, truth);
+        // field and grid objects, and what the build allocated outside GridArrays. The least is
+        // a lower bound on what the build held, which is its arrays and also the field, grid and
+        // list objects around them: so its ceiling is the arrays plus everything the build's
+        // thread allocated outside GridArrays, not the arrays alone. The arrays alone failed by
+        // 184 bytes whenever the other thread allocated a little less than the reading's
+        // margin, which is the build's own small objects showing through, not an error.
+        Assert.InRange(peak.Least, truth - 4096, truth + peak.Silent);
         Assert.InRange(peak.Bound, truth, truth + 8192);
     }
 

@@ -5760,3 +5760,44 @@ Two findings from Stage 1 that bear on the spec:
   evaluation. The format still carries one detector; nothing here makes a second harder. No
   template or example was given a radius, so no published number moved, and the gallery page's
   other rows were not re-run.
+
+- **Two tests that failed `main` after the nine-PR merge, and the one gap the merge left.** Main
+  went red twice after the series of #77 to #85 merged, both times on a test of the machine
+  rather than of the change, and one had a real defect behind it.
+
+  **The memory measurement could skip the reading at a build's peak.** `LiveSet` passes over a
+  reading wherever an upper bound shows it cannot raise the least, and that is meant to be
+  proved, not assumed. The bound it compared was the smaller of two ceilings on the live set,
+  and the first starts from the process's last reading - which falls *below* the build's own
+  grid arrays when another thread lets go of something the baseline held: 1,497,216 bytes
+  against 1,585,096 on the Linux runner. So the ceiling sat under the arrays a reading would have
+  found, the reading at the build's largest arrays was skipped, and the least came out 39,328
+  bytes low - in the direction that lets an unbilled array pass. The skip now compares what a
+  reading could actually add to the least, the larger of the arrays alive (which rise only
+  through `GridArrays`) and the process's reading less other threads' bytes (which rises only by
+  what this thread allocated); the bound is unchanged. `ALetGoBaselineDoesNotLetTheSkipMissThePeak`
+  makes it deterministic - the build lets go of 16 MB the baseline held and then allocates its
+  largest field - and fails with the old rule. And `AnotherThreadsMemoryDoesNotMoveTheInterval`
+  failed on six of seven runs of its class on this workstation, with the old skip rule and the new, by 184 bytes over its ceiling: the
+  ceiling was the build's arrays alone, but the least is a lower bound on everything the build
+  held, which also includes the field, grid and list objects around those arrays. The ceiling is now the
+  arrays plus everything the build's thread allocated outside `GridArrays` (4,256 bytes), the
+  most it can have held - a correction of the claim, not a widening of it.
+
+  **The runaway-extension test timed the host, not the runaway.** It failed on Windows with every
+  kill at 14 to 26 s against a declared 1.2 s and the interpreter starting in 213 ms. Not
+  reproduced by load here: with 150 busy processes the interpreter took 626 ms to start and the
+  kill still landed at 1.3 s. The call's wall clock also holds whatever the host does after the
+  child is gone - Windows' kill of a whole process tree walks every process on the machine - so
+  the runner now records, for its last stop on each thread, when it decided to stop the child and
+  how long the child lived by the operating system's own start and exit times. The ten-times rule
+  is applied to the child's lifetime, which is what a resource bound bounds, and to the decision;
+  every phase of every sample is printed on every run, so the next slow runner says where the
+  time went. A timer firing twelve times late fails it at 14.4 s. What it no longer catches is a
+  host slow *after* the child is already dead, which leaves the extension exactly as bounded.
+
+  **And the detector radius had no test inside the mesh estimate.** Merging #82 into #78's mesh
+  estimate made a flight that crosses the detector plane outside its declared radius a loss rather
+  than an arrival, for the declared flight and for the companion, with no test of either.
+  `AFlightThatMissesTheDetectorsRadiusIsNotDifferenced` covers both and a radius that catches the
+  crossing as the control; removing either check fails it.
