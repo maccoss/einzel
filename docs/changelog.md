@@ -6216,6 +6216,19 @@ Two findings from Stage 1 that bear on the spec:
   `IO_REFUSED` at the destination; two tests cover the three cases and fail with the writes
   unwrapped.
 
+- **The turning-point cap follows the ion's speed, not only its launch's.** The cap limits a
+  decelerating step to a fraction of a characteristic speed over the deceleration, and that speed
+  was the launch's. A launch at a potential that is a rounding residue (1e-14 V) in an analytic
+  field - which declares no resolution, so the at-rest rules of #91 do not reach it - has a launch
+  speed of a fraction of a millimetre a second, and the cap held a 5 us push-then-brake flight to
+  4.79 million steps. The cap is now scaled by the larger of the launch speed and the ion's speed
+  at the step: 47 steps, landing where an exactly-zero launch does to 1e-6
+  (`AResidueLaunchInAnAnalyticFieldIsNotStalledByTheTurningPointCap`). For an ion slower than its
+  launch nothing changes; one that decelerates while faster than it was launched gets a looser
+  cap and takes different steps, so the solver-behaviour version goes to 10. All 419 transport
+  tests and the example corpus pass. Mutation-checked: scaling by the launch speed alone fails the
+  new test.
+
 - **The plane solver builds each coarse mask once.** `PoissonSolver2D` asked the geometry for a
   coarse level's mask at every level of every V-cycle, where the volume path memoises.
   `GeometryBuilder.Coarsener` now builds one per grid size and keeps it for the solve; the
@@ -6231,4 +6244,6 @@ Two findings from Stage 1 that bear on the spec:
   the same - a reversion has to put back what was alive, not only the work. And since the memory test
   cannot tell a mask built once from one rebuilt each cycle and kept, `ACoarseMaskIsBuiltOncePerGridSize`
   asks the coarsener directly (from review): the same size through another grid instance returns
-  the same mask, another size its own; rebuilding on every call fails it.
+  the same mask, another size its own; rebuilding on every call fails it. The first-lens tutorial quotes
+  `einzel estimate`, and its memory figures moved with the statement: 8.6 to 9.0 MiB a solve and
+  77.3 to 81.0 MiB for the nine-point scan, which `TutorialFirstLensTests` caught on CI.
