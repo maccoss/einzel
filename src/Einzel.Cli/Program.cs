@@ -3697,6 +3697,10 @@ public static class Program
         // same bounds and errors - and exits the same way - as the run that writes.
         string? wouldWrite = null;
 
+        // What the written parameters held before, so an edit that leaves the model invalid can
+        // say how to put it back.
+        var putBack = new List<string>();
+
         if (assignments.Count > 0)
         {
             var edited = File.ReadAllText(Path.GetFullPath(model));
@@ -3747,6 +3751,16 @@ public static class Program
             }
             else
             {
+                var previous = OutlineCommand.Execute(model);
+
+                foreach (var name in applied.Select(a => a.Name).Distinct(StringComparer.Ordinal))
+                {
+                    if (previous.Parameters.FirstOrDefault(p => p.Name == name) is { Value: { } old })
+                    {
+                        putBack.Add(string.Create(CultureInfo.InvariantCulture, $"--set {name}={old:R}"));
+                    }
+                }
+
                 File.WriteAllText(Path.GetFullPath(model), edited);
 
                 // A mutating command whose output is indistinguishable from a read-only
@@ -3763,6 +3777,21 @@ public static class Program
         }
 
         var outline = OutlineCommand.Execute(model, wouldWrite);
+
+        // Exit 1 after a write reads as "the edit failed" and it did not: the value is in the
+        // file, because a model is allowed to be invalid while it is being edited (taint, never
+        // block). Said once, on stderr in both modes, with the command that undoes it.
+        if (assignments.Count > 0 && !outline.Valid)
+        {
+            Console.Error.WriteLine(
+                options.Has("dry-run")
+                    ? "the edit would leave the model failing validation, so this exits 1 as the write would"
+                    : "the edit was written, and the model now fails validation: exit 1 reports the model, "
+                        + "not a failed edit"
+                        + (putBack.Count > 0
+                            ? $". To put it back: einzel outline {(model.Any(char.IsWhiteSpace) ? $"\"{model}\"" : model)} {string.Join(' ', putBack)}"
+                            : string.Empty));
+        }
 
         if (options.Has("json"))
         {

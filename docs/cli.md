@@ -90,7 +90,7 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `einzel new <model.json> --from-template <name>` | Start from a shipped device |
 | `einzel new <model.json> --from-example <name>` | Start from a reference model, **and get its test** |
 | `einzel validate <model.json>` | Units, bounds, dimensions, regime validity. Instant |
-| `einzel outline <model.json> [--set <name>=<value>]` | The declared parameters with their units, bounds, descriptions and what each resolves to in SI; `--set` changes one, in its own declared unit |
+| `einzel outline <model.json> [--set <name>=<value>]` | The declared parameters with their units, bounds, descriptions and what each resolves to in SI; `--set` changes one, in its own declared unit. A value outside its bounds is written and exits 1, and stderr says it was written and gives the command that puts it back |
 | `einzel project [dir]` | What the project holds (models, studies, figures, tests, extensions) and the state of each model (see below) |
 | `einzel estimate <model.json\|study.json>` | What a run or a whole study will cost, before starting it (GRD-8) |
 | `einzel solve <model.json>` | Solve the fields only, and report how they went |

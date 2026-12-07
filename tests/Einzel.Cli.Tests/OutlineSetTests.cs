@@ -91,6 +91,38 @@ public sealed class OutlineSetTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("VALUE_OUT_OF_BOUNDS", dryOut, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// An edit that leaves the model invalid is written and exits 1, and says both: that exit 1
+    /// is about the model rather than a failed edit, and the command that puts it back - which,
+    /// run, leaves the model valid and as it was.
+    /// </summary>
+    [Fact]
+    public void AnInvalidWriteSaysItWasWrittenAndHowToPutItBack()
+    {
+        var path = Quadrupole();
+        var before = Parameter(path, "inscribedRadius");
+
+        var (exit, stdout, stderr) = Run("outline", path, "--set", "inscribedRadius=500", "--json");
+        output.WriteLine(stderr.Trim());
+
+        Assert.Equal(1, exit);
+        Assert.Equal(500.0, Parameter(path, "inscribedRadius"));
+        Assert.DoesNotContain("put it back", stdout, StringComparison.Ordinal);
+        Assert.Contains("exit 1 reports the model, not a failed edit", stderr, StringComparison.Ordinal);
+
+        var line = stderr.Split('\n').Select(l => l.TrimEnd()).Single(l => l.Contains("put it back", StringComparison.Ordinal));
+        var undo = line[(line.IndexOf(" --set ", StringComparison.Ordinal) + 1)..]
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.Equal(0, Run(["outline", path, .. undo]).ExitCode);
+        Assert.Equal(before, Parameter(path, "inscribedRadius"));
+
+        var (validExit, _, validErr) = Run("outline", path, "--set", "inscribedRadius=7");
+
+        Assert.Equal(0, validExit);
+        Assert.DoesNotContain("fails validation", validErr, StringComparison.Ordinal);
+    }
+
     /// <summary>Writing says that it wrote, so an edit cannot pass for a read.</summary>
     [Fact]
     public void WritingSaysSo()
