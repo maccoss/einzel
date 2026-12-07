@@ -47,6 +47,15 @@ public interface ISelfField
     /// </remarks>
     string Method { get; }
 
+    /// <summary>What the method found about its own accuracy over the flight.</summary>
+    /// <returns>The warnings; none by default.</returns>
+    /// <remarks>
+    /// Read by every caller once the packet has flown, so a self-field that knows it was short of
+    /// charge or of convergence says so on the run rather than in a property nobody reads.
+    /// </remarks>
+    IReadOnlyList<Core.Results.ValidityWarning> Warnings() => [];
+
+
     /// <summary>Adds each macroparticle's share of the packet's self-force.</summary>
     /// <param name="positions">Where every macroparticle is, in metres.</param>
     /// <param name="active">

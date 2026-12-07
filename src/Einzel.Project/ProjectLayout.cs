@@ -159,13 +159,18 @@ public static class EngineBuild
     /// extraction) takes different steps and moves within its tolerance.
     /// </para>
     /// <para>
-    /// 6: an at-rest launch's travel check also bounds an out-and-back step, takes no smallest-step
+    /// 6: the particle-in-cell box no longer ends at a member's edge with nothing beyond it: a
+    /// member outside the box is given the packet's far field rather than zero, so
+    /// particle-in-cell results moved.
+    /// </para>
+    /// <para>
+    /// 7: an at-rest launch's travel check also bounds an out-and-back step, takes no smallest-step
     /// exemption, skips a turning-point cap of zero, and treats a launch speed under a hundredth of
     /// what the field gives across one resolution length as at rest - so such flights take
     /// different steps, and some that underflowed now complete.
     /// </para>
     /// </remarks>
-    public const int SolverBehaviourVersion = 6;
+    public const int SolverBehaviourVersion = 7;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =
