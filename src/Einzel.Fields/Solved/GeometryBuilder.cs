@@ -1,4 +1,6 @@
 using System.Numerics;
+using Einzel.Core.Errors;
+using Einzel.Core.Numerics;
 using Einzel.Fields.Analytic;
 using Einzel.Core.Model;
 
@@ -45,6 +47,7 @@ public static class GeometryBuilder
     public static Grid2D BuildGrid(CompiledSolvedField solve)
     {
         ArgumentNullException.ThrowIfNull(solve);
+        RefuseIfTooLarge(solve);
 
         return Grid2D.OverBox(
             solve.MinX,
@@ -55,8 +58,22 @@ public static class GeometryBuilder
             Intervals(solve.MaxY - solve.MinY, solve.CellSize));
     }
 
+    // The plane's rounding rule, shared with the validator. A mesh past the limit is refused
+    // here too, as the same error, for a caller that compiled a solve without validating it:
+    // the cast this replaced wrapped to int.MinValue for a small enough cell.
     private static int Intervals(double extent, double cellSize) =>
-        (int)BitOperations.RoundUpToPowerOf2((uint)Math.Max(4, (int)Math.Ceiling(extent / cellSize)));
+        (int)Math.Min(PlaneMesh.Intervals(extent, cellSize), 1L << 30);
+
+    private static void RefuseIfTooLarge(CompiledSolvedField solve)
+    {
+        var (countX, countY) = PlaneMesh.Counts(solve.MaxX - solve.MinX, solve.MaxY - solve.MinY, solve.CellSize);
+
+        if (PlaneMesh.Product(countX, countY) > VolumeMesh.MaximumNodes)
+        {
+            throw new EinzelException(PlaneMesh.Refusal(
+                "/", solve.MaxX - solve.MinX, solve.MaxY - solve.MinY, solve.CellSize, "mm"));
+        }
+    }
 
     /// <summary>Rasterises the declared electrodes onto a mask.</summary>
     /// <param name="solve">The declared geometry.</param>
