@@ -115,40 +115,7 @@ public static class ProjectCommands
 
         if (!dryRun)
         {
-            var directory = Path.GetDirectoryName(absolute);
-
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            File.WriteAllText(absolute, text);
-
-            // Beside the model, because that is what its own path is resolved
-            // against. An example needing a data file is one whose model does not
-            // run without it, so writing one and not the other produces a project
-            // that validates and refuses at run - the shape of half-done that is
-            // worse than not writing anything.
-            if (kind == "example")
-            {
-                ExampleModels.WriteAssets(name, Path.GetDirectoryName(absolute)!);
-            }
-
-            if (testPath is not null)
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(testPath)!);
-
-                // The shipped test names the model as ../models/<example>.json. The
-                // file may have been given another name, so the reference is
-                // rewritten to whatever it actually landed as - otherwise the test
-                // points at a model that is not there.
-                File.WriteAllText(
-                    testPath,
-                    ExampleModels.ReadTest(name).Replace(
-                        $"../models/{name}.json",
-                        "../models/" + Path.GetFileName(absolute),
-                        StringComparison.Ordinal));
-            }
+            ArtifactFiles.Writing("/destination", absolute, () => WriteNew(absolute, text, kind, name, testPath));
         }
 
         return new NewOutcome
@@ -158,6 +125,44 @@ public static class ProjectCommands
             Written = !dryRun,
             TestPath = testPath,
         };
+    }
+
+    private static void WriteNew(string absolute, string text, string kind, string name, string? testPath)
+    {
+        var directory = Path.GetDirectoryName(absolute);
+
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        File.WriteAllText(absolute, text);
+
+        // Beside the model, because that is what its own path is resolved
+        // against. An example needing a data file is one whose model does not
+        // run without it, so writing one and not the other produces a project
+        // that validates and refuses at run - the shape of half-done that is
+        // worse than not writing anything.
+        if (kind == "example")
+        {
+            ExampleModels.WriteAssets(name, Path.GetDirectoryName(absolute)!);
+        }
+
+        if (testPath is not null)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(testPath)!);
+
+            // The shipped test names the model as ../models/<example>.json. The
+            // file may have been given another name, so the reference is
+            // rewritten to whatever it actually landed as - otherwise the test
+            // points at a model that is not there.
+            File.WriteAllText(
+                testPath,
+                ExampleModels.ReadTest(name).Replace(
+                    $"../models/{name}.json",
+                    "../models/" + Path.GetFileName(absolute),
+                    StringComparison.Ordinal));
+        }
     }
 
     /// <summary>Regenerates the platform layer of a project's AGENTS.md.</summary>

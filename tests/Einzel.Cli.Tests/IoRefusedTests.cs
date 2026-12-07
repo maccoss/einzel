@@ -51,6 +51,46 @@ public sealed class IoRefusedTests : IDisposable
         Assert.Contains("\"IO_REFUSED\"", stdout, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// What the file system refuses on the write itself - a destination that is a folder, or a
+    /// path below a file - is the same refusal, where it was an internal error, exit 6.
+    /// </summary>
+    [Fact]
+    public void NewOntoAFolderOrBelowAFileIsAnIoRefusal()
+    {
+        Assert.Equal(0, Run("init", _root).Exit);
+
+        var folder = Path.Combine(_root, "models", "folder.json");
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(_root, "models", "file");
+        File.WriteAllText(file, "in the way");
+
+        foreach (var destination in new[] { folder, Path.Combine(file, "a.json") })
+        {
+            var (exit, stdout, _) = Run("new", destination, "--from-example", "free-flight", "--json");
+
+            Assert.Equal(1, exit);
+            Assert.Contains("\"IO_REFUSED\"", stdout, StringComparison.Ordinal);
+            Assert.DoesNotContain("INTERNAL_ERROR", stdout, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>An extension whose folder name is taken by a file is refused the same way.</summary>
+    [Fact]
+    public void RegisteringWhereAFileIsInTheWayIsAnIoRefusal()
+    {
+        Assert.Equal(0, Run("init", _root).Exit);
+        var extensions = Path.Combine(_root, "extensions");
+        Directory.CreateDirectory(extensions);
+        File.WriteAllText(Path.Combine(extensions, "probe"), "in the way");
+
+        var (exit, stdout, _) = Run("ext", "register", "probe", "--project", _root, "--json");
+
+        Assert.Equal(1, exit);
+        Assert.Contains("\"IO_REFUSED\"", stdout, StringComparison.Ordinal);
+        Assert.DoesNotContain("INTERNAL_ERROR", stdout, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ADestinationThatCannotBeWrittenIsAnIoRefusal()
     {

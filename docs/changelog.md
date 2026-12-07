@@ -6209,4 +6209,9 @@ Two findings from Stage 1 that bear on the spec:
   way is a file - most often one the command was asked not to replace. One new code covers all of
   them, at the three places they are raised (`ArtifactFiles` holds every write refusal). The exit
   code stays 1, so nothing a script branches on changes. `IoRefusedTests` drives one case of each;
-  putting `SCHEMA_INVALID` back fails all three.
+  putting `SCHEMA_INVALID` back fails all three. **From review:** only the existence checks were recoded; the
+  writes themselves still threw, so `new` onto a folder or a path below a file, and `ext register`
+  where a file takes the extension's folder name, were `INTERNAL_ERROR`, exit 6. Both commands now
+  write through `ArtifactFiles.Writing`, which turns what the file system refuses into
+  `IO_REFUSED` at the destination; two tests cover the three cases and fail with the writes
+  unwrapped.

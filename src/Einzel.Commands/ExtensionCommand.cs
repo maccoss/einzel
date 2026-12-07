@@ -237,6 +237,13 @@ public static class ExtensionCommand
             return created;
         }
 
+        ArtifactFiles.Writing("/", Path.GetRelativePath(project.Root, folder), () => WriteScaffold(folder, manifestPath, entryPath, name, kind));
+
+        return created;
+    }
+
+    private static void WriteScaffold(string folder, string manifestPath, string entryPath, string name, ExtensionKind kind)
+    {
         Directory.CreateDirectory(folder);
 
         var manifest = new ExtensionManifest
@@ -294,7 +301,5 @@ public static class ExtensionCommand
 
             return {"value": -resolving_power}
         """.Replace("\\\"\\\"\\\"", "\"\"\"", StringComparison.Ordinal));
-
-        return created;
     }
 }
