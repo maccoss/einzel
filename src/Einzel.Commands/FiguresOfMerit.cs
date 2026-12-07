@@ -207,7 +207,7 @@ public static class FiguresOfMerit
         new("focusingC2", "1", "The same for the second-order coefficient c2. A single-stage mirror at its first-order focus has c2 of order one half; a two-stage mirror cancels it too and its resolving power falls only as the cube of the energy spread. Minimise this AFTER c1, or combine the two in a Python objective - a weighted sum of the two is a design choice rather than a figure this build should pick for you.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
         new("focusingC3", "1", "The same for the third-order coefficient c3. With c1 and c2 both cancelled this is what binds, and a mirror pair holding all three near zero is what the literature calls a third-order temporal focus - the regime the Astral's mirrors are published as operating in. The fit is cubic, so this is its highest coefficient and the one most exposed to the fit residual; read it with focusing.fit-residual in view.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
         new("energyPlateau", "1", "Peak-to-peak excursion of the flight time across the declared energy spread, as a fraction of the nominal flight time - the quantity a multi-reflection mirror's plateau condition bounds, and what resolving power over that window is one over twice. Read from the raw energy scan with no fit, so a plateau with a dip in the middle is measured as wide as it is. Prefer this to resolvingPower as an optimiser objective for a mirror: the half-maximum width of a parabolic peak is flat near its own optimum and a search collapses onto a point without settling. The uncertainty carried is the largest step between adjacent samples, a bound on what the grid could have missed.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
-        new("axisCrossing", "mm", "Where the nominal ion first crosses the x axis, as a position along x: the first point at which its offset across the axis, measured along the direction it was launched off axis, reaches zero. For a lens fed a parallel ray this is the focal point, and the focal length is it less the lens's principal plane. x is the axis of rotation of an axisymmetric solve and the beam axis of the lens templates. The crossing is landed on exactly, as a detector plane would be; the declared detector is not consulted. None where the ion starts on the axis, strikes something, or never crosses it within the flight-time limit.", false, AccuracyClass.Trajectory, FlightBasis.OneFlight),
+        new("axisCrossing", "mm", "Where the nominal ion first crosses the x axis, as a position along x: the first point at which its offset across the axis, measured along the direction it was launched off axis, reaches zero. For a lens fed a parallel ray this is the focal point, and the focal length is it less the lens's principal plane. x is the axis of rotation of an axisymmetric solve and the beam axis of the lens templates. The crossing is landed on exactly, as a detector plane would be; the declared detector is not consulted. None where the ion starts on the axis, strikes something, never crosses it within the flight-time limit, or reaches the crossing plane off the axis (a skew ray, which passes the axis rather than crossing it). Refused for a run that steps a density in any phase, which has no ray.", false, AccuracyClass.Trajectory, FlightBasis.OneFlight),
         new("oscillationFrequencyX", "kHz", "Strongest periodic line in the ion's motion along x, over the whole record. Unlike secularFrequencyX this does not need a drive: it is the frequency of whatever the ion is actually doing, which for an electrostatic orbital trap is the axial oscillation the instrument measures mass by. In a driven field it will find the drive itself, which is why the secular figures exist separately and exclude it.", false, AccuracyClass.Boundary, FlightBasis.OneFlight),
         new("oscillationFrequencyY", "kHz", "The same along y.", false, AccuracyClass.Boundary, FlightBasis.OneFlight),
         new("oscillationFrequencyZ", "kHz", "The same along z.", false, AccuracyClass.Boundary, FlightBasis.OneFlight),
@@ -1958,6 +1958,22 @@ public static class FiguresOfMerit
     /// </remarks>
     private static double? AxisCrossing(CompiledModel model, Action<Core.Results.ValidityWarning>? report)
     {
+        // A density has no ray (TRN-2): a run that steps one in any phase does not fly the
+        // ion this would, so a crossing read off a single-ion flight would describe a run
+        // that never happens.
+        if (model.Modes.Any(m => string.Equals(m, "diffusion", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/transport/mode",
+                Constraint = "'axisCrossing' is where a ray crosses the axis, and this model's run "
+                    + "steps a density in at least one phase, which has no ray to cross it",
+                Suggestion = "use radialSpread or transitTime for a diffusive run, or ask this of "
+                    + "a model whose run is trajectories throughout",
+            });
+        }
+
         var (launch, species, field, settings, _, collisions) = Setup(model, report: report);
 
         var offY = launch.Position.Y;
@@ -1976,10 +1992,30 @@ public static class FiguresOfMerit
             (in PhaseState state) => (state.Position.Y * uY) + (state.Position.Z * uZ),
             recorder: null, collisions, 0, report);
 
-        return result.Outcome == TrajectoryOutcome.StopConditionMet
-            ? result.FinalState.Position.X
+        if (result.Outcome != TrajectoryOutcome.StopConditionMet)
+        {
+            return null;
+        }
+
+        // The plane is reached by any ray; the axis only by one that is also on it there. A
+        // skew ray meets the plane with its offset across it - the component of its transverse
+        // position normal to the launch offset - still standing, and has not crossed the axis.
+        // A ray in the plane of its own launch, which is every ray an axisymmetric lens sends
+        // with no azimuthal velocity, meets it with that component at rounding.
+        var end = result.FinalState.Position;
+        var across = Math.Abs((end.Z * uY) - (end.Y * uZ));
+
+        return across <= AxisCrossingTolerance * off
+            ? end.X
             : null;
     }
+
+    /// <summary>
+    /// How far off the axis, as a fraction of the launch offset, a landing on the crossing
+    /// plane may be and still count as crossing the axis. Well above rounding on a ray in its
+    /// own launch plane, and far below any skew a design would mean.
+    /// </summary>
+    private const double AxisCrossingTolerance = 1e-6;
 
     /// <summary>
     /// The fraction of launched ions that arrive, in its own right.

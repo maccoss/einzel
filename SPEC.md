@@ -3342,7 +3342,7 @@ the top-level help omitting `render still`, and `einzel new` onto an existing fi
   along the direction it started off axis, landed on exactly as a detector plane is. Against a
   closed form, a ray falling onto the axis in a uniform field, it agrees to 1e-9; on the shipped
   einzel lens a scan gives 129.11588 and 96.844462 mm at 500 and 600 V, where the tutorial's
-  axis-detector runs give 129.115873 and 96.844457. `AxisCrossingTests`, mutation-checked. The
+  axis-detector runs give 129.115873 and 96.844457. A skew ray meeting the plane off the axis gets none, and a diffusive run is refused. `AxisCrossingTests`, mutation-checked. The
   tutorial's scan still uses its second model, and now says the figure exists.
 - **`outline --set`** rewrites the whole document, so `verify` reports results stale after a
   value is set and set back; writes an out-of-bounds value while exiting 1; and its `--dry-run`

@@ -61,6 +61,40 @@ public sealed class AxisCrossingTests
         Assert.Null(FiguresOfMerit.Evaluator("axisCrossing")(Compile(Model(1.0, -2000.0))));
     }
 
+    /// <summary>A skew ray meets the crossing plane off the axis, and has not crossed it.</summary>
+    [Fact]
+    public void ASkewRayPassesTheAxisRatherThanCrossingIt()
+    {
+        Assert.Null(FiguresOfMerit.Evaluator("axisCrossing")(Compile(Model(1.0, 2000.0, direction: "[1, 0, 1]"))));
+    }
+
+    /// <summary>A run that steps a density has no ray, so the figure is refused.</summary>
+    [Fact]
+    public void ADiffusiveRunIsRefused()
+    {
+        var model = Compile(Model(1.0, 2000.0, transport: Diffusive));
+
+        var refused = Assert.Throws<Core.Errors.EinzelException>(() => FiguresOfMerit.Evaluator("axisCrossing")(model));
+
+        Assert.Equal("/transport/mode", refused.Error.Path);
+    }
+
+    private const string Diffusive = """
+        ,
+        "mode": "diffusion",
+        "densityGrid": {
+          "minX": { "value": 0, "unit": "mm" }, "maxX": { "value": 20, "unit": "mm" },
+          "minY": { "value": -4, "unit": "mm" }, "maxY": { "value": 4, "unit": "mm" },
+          "intervalsX": 16, "intervalsY": 8
+        },
+        "gas": {
+          "model": "hardSphere",
+          "pressure": { "value": 1, "unit": "mbar" },
+          "mass": { "value": 28.0134, "unit": "Da" },
+          "crossSection": { "value": 250, "unit": "Å^2" }
+        }
+""";
+
     [Fact]
     public void TheFigureIsCatalogued()
     {
@@ -72,15 +106,15 @@ public sealed class AxisCrossingTests
     // An ion of m/z 500 at x = 2 mm, launched along x through 100 V, in a uniform field whose
     // y component pulls it toward the axis when positive (a positive ion above the axis feels
     // a negative E_y).
-    private static string Model(double heightMm, double pullVoltsPerMetre) => $$"""
+    private static string Model(double heightMm, double pullVoltsPerMetre, string direction = "[1, 0, 0]", string transport = "") => $$"""
     {
-      "schemaVersion": "0.3",
+      "schemaVersion": "0.4",
       "name": "fall",
       "description": "A ray falling onto the axis in a uniform field.",
       "ion": { "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 1 },
       "source": {
         "position": { "value": [2, {{heightMm}}, 0], "unit": "mm" },
-        "direction": { "value": [1, 0, 0] },
+        "direction": { "value": {{direction}} },
         "accelerationPotential": { "value": 100, "unit": "V" }
       },
       "fields": [
@@ -91,7 +125,7 @@ public sealed class AxisCrossingTests
         "normal": { "value": [-1, 0, 0] }
       },
       "transport": {
-        "maximumFlightTime": { "value": 100, "unit": "us" }
+        "maximumFlightTime": { "value": 100, "unit": "us" }{{transport}}
       }
     }
     """;

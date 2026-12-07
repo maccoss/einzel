@@ -6147,4 +6147,7 @@ Two findings from Stage 1 that bear on the spec:
   ladder's). Mutations: reporting x whatever the outcome fails the ray pushed away from the axis,
   and measuring the offset along +y alone fails the launch below it. Removing the on-axis guard
   fails nothing, since a stop function that is not a number never fires and the flight runs to its
-  limit; the guard saves that flight.
+  limit; the guard saves that flight. **From review:** reaching the plane is not reaching the axis - a skew ray
+  meets it with its offset across the plane still standing, and now gets none unless that offset is
+  under a millionth of the launch offset; and a run that steps a density in any phase is refused,
+  since it has no ray. Each fails its own test with the fix removed.
