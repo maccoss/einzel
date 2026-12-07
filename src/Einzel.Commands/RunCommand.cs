@@ -1573,7 +1573,7 @@ public static class RunCommand
         // was not there. Found while building the report Amendment 43 asks for, which does
         // read these files, on a project holding four manifests and no results.
         var resultPath = Path.Combine(project.Results, $"{stem}.result.json");
-        WriteRunPair(manifestPath, manifest, resultPath, run);
+        WriteRunPair(project, manifestPath, manifest, resultPath, run);
 
         return run with
         {
@@ -1781,7 +1781,7 @@ public static class RunCommand
         // unverifiable, which is half of PRJ-3.
         var resultPath = Path.Combine(project.Results, $"{stem}.result.json");
 
-        WriteRunPair(manifestPath, manifest, resultPath, run);
+        WriteRunPair(project, manifestPath, manifest, resultPath, run);
 
         return run with
         {
@@ -2031,7 +2031,7 @@ public static class RunCommand
         run = run with { Artifacts = artifacts };
 
         var resultPath = Path.Combine(project.Results, $"{stem}.result.json");
-        WriteRunPair(manifestPath, manifest, resultPath, run);
+        WriteRunPair(project, manifestPath, manifest, resultPath, run);
 
         return run with
         {
@@ -2543,7 +2543,7 @@ public static class RunCommand
         }
 
         var resultPath = Path.Combine(project.Results, $"{stem}.result.json");
-        WriteRunPair(manifestPath, manifest, resultPath, run);
+        WriteRunPair(project, manifestPath, manifest, resultPath, run);
 
         return (run with { Artifacts = [.. artifacts, Path.GetRelativePath(project.Root, resultPath)] }, validation);
     }
@@ -2557,11 +2557,39 @@ public static class RunCommand
     /// that does not parse, says nothing true. <see cref="ArtifactFiles.WriteAll(IReadOnlyList{ValueTuple{string, string, byte[]}}, string[])"/>
     /// stages both and puts them in place together, so what stands after a failure is the previous
     /// pair, and an interrupted run is found by the checkpoint it leaves.
+    /// <para>
+    /// <b>And the manifest goes in last, as the run's commit marker.</b> Putting the set in place
+    /// is still two renames, so a process killed between them leaves one file new and one old.
+    /// The result is placed first and the manifest second, and the manifest records the hash of
+    /// the result and of every file the run wrote beside it (<see cref="RunManifest.ArtifactHashes"/>):
+    /// a kill between the renames leaves the previous manifest beside a result it does not vouch
+    /// for, which <c>einzel verify</c> reports rather than reading as current.
+    /// </para>
     /// </remarks>
-    private static void WriteRunPair(string manifestPath, RunManifest manifest, string resultPath, RunOutcome run) =>
+    private static void WriteRunPair(ProjectLayout project, string manifestPath, RunManifest manifest, string resultPath, RunOutcome run)
+    {
+        var result = ArtifactFiles.Utf8(CommandJson.Write(run));
+        var hashes = new SortedDictionary<string, string>(StringComparer.Ordinal)
+        {
+            [RunManifest.Portable(Path.GetRelativePath(project.Root, resultPath))] = ContentHash.OfArtifact(result),
+        };
+
+        var manifestFull = Path.GetFullPath(manifestPath);
+
+        foreach (var relative in run.Artifacts)
+        {
+            var full = Path.GetFullPath(relative, project.Root);
+
+            if (!string.Equals(full, manifestFull, StringComparison.OrdinalIgnoreCase) && File.Exists(full))
+            {
+                hashes[RunManifest.Portable(Path.GetRelativePath(project.Root, full))] = ContentHash.OfArtifactFile(full);
+            }
+        }
+
         ArtifactFiles.WriteAll(
         [
-            (null, manifestPath, ArtifactFiles.Utf8(manifest.ToJson())),
-            (null, resultPath, ArtifactFiles.Utf8(CommandJson.Write(run))),
+            (null, resultPath, result),
+            (null, manifestPath, ArtifactFiles.Utf8((manifest with { ArtifactHashes = hashes }).ToJson())),
         ]);
+    }
 }

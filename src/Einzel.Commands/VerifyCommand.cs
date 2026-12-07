@@ -99,6 +99,16 @@ public sealed record VerifyOutcome
 /// </remarks>
 public static class VerifyCommand
 {
+    private static bool IsScratch(ProjectLayout layout, string path)
+    {
+        var scratch = Path.GetFullPath(layout.Scratch) + Path.DirectorySeparatorChar;
+
+        return Path.GetFullPath(path).StartsWith(scratch, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    }
+
+    private static readonly string[] StudyOutcomeSuffixes =
+        [".sweep.json", ".scan.json", ".boundary.json", ".optimise.json"];
+
     private static readonly string[] StudyManifestSuffixes =
         [".sweep.manifest.json", ".scan.manifest.json", ".boundary.manifest.json", ".optimise.manifest.json"];
 
@@ -127,6 +137,44 @@ public static class VerifyCommand
         {
             results.Add(Verify(layout, path));
         }
+
+        // A manifest is written last, so a run or study killed before it leaves an answer with
+        // nothing vouching for it. Enumerating manifests alone would never see one, and the
+        // project would verify as having nothing stored.
+        foreach (var answer in Directory.GetFiles(layout.Results, "*.json"))
+        {
+            var name = Path.GetFileName(answer);
+            var stem = name.EndsWith(".result.json", StringComparison.Ordinal)
+                ? name[..^".result.json".Length]
+                : StudyOutcomeSuffixes.Any(s => name.EndsWith(s, StringComparison.Ordinal))
+                    ? name[..^".json".Length]
+                    : null;
+
+            if (stem is null)
+            {
+                continue;
+            }
+
+            var manifest = Path.Combine(layout.Results, stem + ".manifest.json");
+
+            if (!File.Exists(manifest))
+            {
+                results.Add(new VerifiedResult
+                {
+                    Manifest = Path.GetRelativePath(layout.Root, manifest),
+                    ModelMatches = false,
+                    EngineMatches = false,
+                    SolverMatches = false,
+                    SameMachine = false,
+                    Drift = [$"'{Path.GetRelativePath(layout.Root, answer)}' has no manifest: the run or study that "
+                        + "wrote it was interrupted before its manifest, or the manifest was deleted, so nothing "
+                        + "says what produced it"],
+                    Notes = [],
+                });
+            }
+        }
+
+        results.Sort((a, b) => StringComparer.Ordinal.Compare(a.Manifest, b.Manifest));
 
         return new VerifyOutcome { Root = layout.Root, Results = results };
     }
@@ -280,6 +328,45 @@ public static class VerifyCommand
             || StudyManifestSuffixes.Any(suffix => relative.EndsWith(suffix, StringComparison.Ordinal)))
         {
             drift.Add("this legacy manifest does not record the study/imported inputs; rerun to establish their provenance");
+        }
+
+        // The manifest is written last and vouches for what the run wrote. A file that is gone,
+        // or no longer what the manifest recorded, means the run was interrupted between placing
+        // its files and its manifest, or a file was changed or left by another run since.
+        if (manifest.ArtifactHashes is { } written)
+        {
+            foreach (var (artifact, expected) in written.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            {
+                var path = Path.GetFullPath(RunManifest.Local(artifact), layout.Root);
+
+                try
+                {
+                    if (!File.Exists(path))
+                    {
+                        // `.einzel/` is regenerable and ignored by version control, so a clone or
+                        // a cleared scratch folder has none of it, and losing it loses nothing:
+                        // the manifest is what determines the run. Missing there is a note; a
+                        // file there that is not the one the run wrote is still drift.
+                        if (IsScratch(layout, path))
+                        {
+                            notes.Add($"'{artifact}' is no longer in the scratch folder; re-run to regenerate it");
+                        }
+                        else
+                        {
+                            drift.Add($"a file this run wrote is missing: '{artifact}'");
+                        }
+                    }
+                    else if (ContentHash.OfArtifactFile(path) != expected)
+                    {
+                        drift.Add($"'{artifact}' is not the file this manifest vouches for: the run that "
+                            + "wrote it was interrupted before its manifest, or the file was changed since");
+                    }
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    drift.Add($"a file this run wrote cannot be verified: '{artifact}': {error.Message}");
+                }
+            }
         }
 
         if (!solverMatches)

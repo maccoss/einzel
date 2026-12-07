@@ -672,6 +672,112 @@ public sealed class VerifyTests : IDisposable
         Assert.Equal(1, Run("verify", _root).ExitCode);
     }
 
+    /// <summary>
+    /// A result its manifest does not vouch for - what a process killed between placing the result
+    /// and placing the manifest leaves, or a result changed since - is caught, where it read as
+    /// current.
+    /// </summary>
+    [Fact]
+    public void AResultTheManifestDoesNotVouchForIsCaught()
+    {
+        RunOnce();
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+
+        var result = Directory.EnumerateFiles(Path.Combine(_root, "results"), "*.result.json").Single();
+        File.AppendAllText(result, " ");
+
+        var (exitCode, _, stderr) = Run("verify", _root);
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("vouches for", stderr, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A first run killed after its result and before its manifest leaves a result with nothing
+    /// vouching for it, and verify reports it rather than "no stored results" (from review).
+    /// </summary>
+    [Fact]
+    public void AResultWithNoManifestIsCaught()
+    {
+        RunOnce();
+        File.Delete(Directory.EnumerateFiles(Path.Combine(_root, "results"), "*.manifest.json").Single());
+
+        var (exitCode, stdout, _) = Run("verify", _root, "--json");
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("has no manifest", stdout, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A file the run wrote beside its result is vouched for too: one changed since is caught.
+    /// But the scratch folder is regenerable and ignored by version control, so one that is simply
+    /// gone - a fresh clone, a cleared <c>.einzel/</c> - is a note and the result still stands
+    /// (from review).
+    /// </summary>
+    [Fact]
+    public void AChangedSidecarIsCaughtAndAMissingScratchFileIsNot()
+    {
+        Assert.Equal(0, Run("init", _root).ExitCode);
+        Assert.Equal(0, Run("run", Path.Combine(_root, "models", "reflectron.json"), "--vtu").ExitCode);
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+
+        var sidecar = Directory.EnumerateFiles(Path.Combine(_root, ".einzel"), "*.vtu", SearchOption.AllDirectories).Single();
+        File.AppendAllText(sidecar, "<!-- changed -->");
+
+        var (changedExit, _, changedErr) = Run("verify", _root);
+
+        Assert.Equal(1, changedExit);
+        Assert.Contains("vouches for", changedErr, StringComparison.Ordinal);
+
+        Directory.Delete(Path.Combine(_root, ".einzel"), recursive: true);
+
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+    }
+
+    /// <summary>
+    /// <c>results/</c> is committed, and git checks text out with other line endings on another
+    /// platform, so a result that crossed one still stands (from review).
+    /// </summary>
+    [Fact]
+    public void AResultWithOtherLineEndingsStillStands()
+    {
+        RunOnce();
+        var result = Directory.EnumerateFiles(Path.Combine(_root, "results"), "*.result.json").Single();
+        var text = File.ReadAllText(result).Replace("\r\n", "\n", StringComparison.Ordinal);
+
+        Assert.Contains("\n", text, StringComparison.Ordinal);
+        File.WriteAllText(result, text.Replace("\n", "\r\n", StringComparison.Ordinal));
+
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+    }
+
+    /// <summary>A study's manifest is written after its outcome and vouches for it the same way.</summary>
+    [Fact]
+    public void AStudyOutcomeTheManifestDoesNotVouchForIsCaught()
+    {
+        Assert.Equal(0, Run("init", _root).ExitCode);
+        Directory.CreateDirectory(Path.Combine(_root, "studies"));
+        var study = Path.Combine(_root, "studies", "scan.json");
+        File.WriteAllText(study, """
+            {
+              "name": "depth-scan",
+              "model": "../models/reflectron.json",
+              "figureOfMerit": "flightTime",
+              "scan": { "parameter": "turningDepth", "from": 40, "to": 60, "unit": "mm", "points": 3 }
+            }
+            """);
+
+        Assert.Equal(0, Run("scan", study).ExitCode);
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+
+        File.AppendAllText(Path.Combine(_root, "results", "scan.scan.json"), " ");
+
+        var (exitCode, _, stderr) = Run("verify", _root);
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("vouches for", stderr, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ADeletedModelIsCaught()
     {
