@@ -6113,6 +6113,25 @@ Two findings from Stage 1 that bear on the spec:
   energy scale, so its drift was a ratio to a rounding; it reads as not computed now, as a launch
   from exactly zero does. Both tested, each failing with its fix reverted.
 
+- **The shell's journal replays.** Amendment 25 says every shell action is journalled as the
+  `einzel` invocation that would reproduce it, and the two that change the model did not: an
+  edit was recorded as `einzel validate <model>`, which reproduces nothing, and undo as
+  `einzel undo`, which is not a verb. So a person handing their session to an agent handed over a
+  list that, run, left the model where it began - and `UnknownFlagTests` carried `undo` as its one
+  standing exception. Now both are recorded as what they did to the document. The command layer
+  answers which free parameters take an entry's before to its after
+  (`OutlineCommand.SetsBetween`), deciding it by writing the before with those values through the
+  model writer and comparing with the after, so the test is that the command would produce the
+  document rather than that the parameter blocks look alike; and the shell journals
+  `einzel outline <model> --set name=value ...`, each value written with `R` so it reads back to
+  the same double. A change beyond parameter values - undoing an agent's rewrite, say - has no
+  spelling, and is recorded as a `#` line that says so rather than naming a command that would do
+  something else. `TheJournalReplaysAsTheCommandsItLists` makes two edits, undoes one and sets
+  0.30000000000000004 kV, then runs every listed line through the CLI on a copy of the original
+  and asks for the session's parameters to the bit. Mutations, each failing its own test: values
+  written `G6` (the replay), the document comparison dropped (the beyond-parameters case) and no
+  spelling ever found (the replay and the two older journal assertions).
+
 - **Every device template runs end to end, in a test.** Nothing checked that before: each
   template's own tests compute what they are about from its fields, and validation is not a run,
   which is how `pnnl-ion-funnel` was refused by every run while the literature register quoted

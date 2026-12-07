@@ -3108,8 +3108,8 @@ published numbers.
   guards, and holds the help, the top-level help's verb lines and the shell's 18 journalled
   command lines to the registry; the MCP server starts no command line. Story and mutation
   checks in `docs/changelog.md`. **Left:** the per-verb help says which flags a verb reads, not
-  what each means; a line asking for help is not read past the command and its sub-verb; the
-  shell's `einzel undo` (below) is unchanged.
+  what each means; a line asking for help is not read past the command and its sub-verb. (The
+  shell's `einzel undo`, below, is fixed.)
 - ~~**The viewport and stills sample a driven field at t = 0 with no warning**~~ - **done,
   2026-11-14**: both now carry `render.field-at-instant` naming the instant their contours are
   drawn at (`ProbeTests.AStillAndTheViewportOfADrivenFieldSayWhichInstantTheContoursAre`).
@@ -3246,9 +3246,19 @@ published numbers.
   crossing that a box landing hides by re-reading the members at the inner side of the bracket.
   A redesign that bisects on each member's altitude above its own surface, rather than on signs
   gated by another member, would remove the special cases; out of that branch's scope.
-- **The shell's journal breaks Amendment 25 as implemented** (confirmed): an edit is recorded
-  as `einzel validate <model>` and undo as `einzel undo`, which is not a verb. The spelling
-  that reproduces an edit, `einzel outline <model> --set name=value`, exists.
+- ~~**The shell's journal breaks Amendment 25 as implemented**~~ - **done, 2026-12-07.** An
+  edit was recorded as `einzel validate <model>`, which reproduces nothing, and undo as
+  `einzel undo`, which is not a verb - so the list a person could hand to an agent, run, left the
+  model where it began. Both are now journalled as what they did to the document:
+  `OutlineCommand.SetsBetween` finds the free parameters that take an entry's before to its after
+  (and returns nothing when anything else differs, decided by writing both through the model
+  writer), and the shell records `einzel outline <model> --set name=value ...`, each value
+  written to read back to the same double. A change beyond parameter values - an undo of an
+  agent's rewrite - has no spelling and is recorded as a `#` line saying so. Evidence:
+  `TheJournalReplaysAsTheCommandsItLists` (two edits, an undo and a value needing seventeen digits,
+  replayed through the CLI onto a copy, ending where the session did) and
+  `AnUndoOfAChangeBeyondTheParametersSaysNoCommandReproducesIt`; `UnknownFlagTests` no longer
+  carries `undo` as its one standing non-verb. Mutation-checked three ways (changelog).
 - ~~**Manifests and results are written non-atomically**~~ - **done, 2026-12-07**, and the
   larger defect was the pair: the manifest went into place before the work on the artifacts and
   the result last, so a failure between them left a new manifest beside the previous run's
