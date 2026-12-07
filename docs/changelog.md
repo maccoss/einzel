@@ -5859,3 +5859,28 @@ Two findings from Stage 1 that bear on the spec:
   skipped peak still passes. The widening needs Linux's worker allocations to show, so no local
   test fails with the #86 rule restored; CI is the check.
 
+- **A plane mesh too large to solve is refused, where it wrapped an integer.** The 2-D solve
+  rounded `(int)Math.Ceiling(extent / cellSize)` up to a power of two and counted nodes as an
+  `int` product. Reproduced on the shipped einzel lens: at 100,000 cells across the bore radius
+  `validate` said OK to a 4,194,305 x 262,145 mesh - 1.1e12 nodes - and `estimate` priced it at
+  574.8 MiB because the product had wrapped; at a billion, the cast itself wrapped to
+  `int.MinValue` and `estimate` exited 6 as "a defect in einzel". A density grid's declared
+  interval counts were rounded up by doubling an `int`, which for a count past 2^30 overflows to a
+  negative number and never stops.
+
+  `PlaneMesh` in `Einzel.Core.Numerics` now holds the plane's rule - the same rounding, at least
+  four intervals an axis, in `long` and saturating rather than wrapping - beside `VolumeMesh`, and
+  the plane shares the volume's limit, since what a solve may hold does not depend on how many axes
+  it has. The validator refuses a plane solve past it as `GRID_TOO_LARGE` at the field's
+  `cellSize`, with the finest cell size that fits checked after printing (on the lens, 0.0102 mm,
+  16,385 x 2,049 nodes), and a density grid at `/transport/densityGrid`; `GeometryBuilder.BuildGrid`
+  refuses the same for a caller that compiled a solve without validating it. A count that
+  saturates is said to be "more than 10^18" rather than printed as 9,223,372,036,854,775,807.
+
+  `PlaneMeshTests` holds the rule to the old one on ordinary meshes (so no shipped field moves),
+  and its saturation, the round-up of declared counts and the suggestion; `PlaneMeshLimitTests`
+  drives `validate` and `estimate`, the density grid, and the builder. All 65 shipped templates
+  and examples still validate. Mutation-checked: removing the validator's plane check fails the
+  two lens refusals; removing the builder's fails its test; removing the density-grid check fails
+  both grid refusals; a minimum of two intervals fails three rounding cases.
+
