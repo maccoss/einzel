@@ -5951,6 +5951,12 @@ Two findings from Stage 1 that bear on the spec:
   a factor of the launch's characteristic speed over the deceleration, was **zero** for a launch
   from rest at zero potential, so the first time such an ion slowed down the flight underflowed -
   reproduced at 2.03 mm, just past where a push turns into a brake; with no characteristic speed
-  that cap is skipped. Each has a test that fails with its fix reverted. **Left open:** a launch at
-  a total energy that is nearly but not exactly zero gets the launch cap at its tiny speed, which
-  is effectively none; the per-step cap applies only at exactly zero.
+  that cap is skipped. Each has a test that fails with its fix reverted. **And a launch at a total
+  energy nearly but not exactly zero** - a potential that is a rounding residue, 1e-14 V - had a
+  characteristic speed of a fraction of a millimetre a second, so neither resting guard applied
+  and the turning-point cap held a 5 us flight to 4.8 million steps. A launch speed under a
+  hundredth of what the field gives across one resolution length is now taken as at rest (a
+  hundredth is a choice; a thermal ion in a trap is near a tenth): 4.8 million steps become a few
+  hundred. Only where the field declares a resolution; an analytic field with a rounding-residue
+  potential is still open. The solver-behaviour version goes to 6, since these flights take
+  different steps after #91's 5.

@@ -158,8 +158,14 @@ public static class EngineBuild
     /// acceleration, so every such flight through a gridded field (a trap held at earth, a staged
     /// extraction) takes different steps and moves within its tolerance.
     /// </para>
+    /// <para>
+    /// 6: an at-rest launch's travel check also bounds an out-and-back step, takes no smallest-step
+    /// exemption, skips a turning-point cap of zero, and treats a launch speed under a hundredth of
+    /// what the field gives across one resolution length as at rest - so such flights take
+    /// different steps, and some that underflowed now complete.
+    /// </para>
     /// </remarks>
-    public const int SolverBehaviourVersion = 5;
+    public const int SolverBehaviourVersion = 6;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

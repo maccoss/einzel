@@ -3045,8 +3045,10 @@ published numbers.
   a review script and not a test; the case it measured is the one the uniform test reproduces.
   From review: an out-and-back step within one step, the smallest-step exemption, and a
   turning-point cap of zero that underflowed an at-rest ion the first time it slowed are fixed
-  and tested. **Still open:** a launch at a total energy nearly but not exactly zero has, in
-  effect, no resolution cap.
+  and tested, and so is a launch at a potential that is a rounding residue (taken as at rest
+  below a hundredth of the speed the field gives across one resolution length; it had held a
+  5 us flight to 4.8 million steps). **Still open:** the same residue in an analytic field, which
+  declares no resolution. Solver-behaviour version 6.
 - **Mean-field space charge has no dielectric-relaxation step limit** (suspected). At the TIMS
   capacity study's 10^8 row the relaxation time is of order 14 ns against a 56 ns step; halve
   the step or refresh every step before leaning on that row or its unexplained 19 percent.
