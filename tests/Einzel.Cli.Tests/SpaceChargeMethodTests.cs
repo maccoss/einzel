@@ -136,6 +136,28 @@ public sealed class SpaceChargeMethodTests : IDisposable
         Assert.DoesNotContain("summation over every pair", stderr, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void APacketThinnerThanTheGridSaysSoOnTheRun()
+    {
+        // The grid is a cube sized from the packet's longest extent; a packet a thousand times
+        // longer than it is wide has no resolution across. That was computed nowhere a run could
+        // see. The round packet above is the control and carries nothing.
+        var project = Project();
+        var thin = Path.Combine(project, "models", "thin.json");
+        var round = Path.Combine(project, "models", "round.json");
+
+        File.WriteAllText(thin, Model("pic", ions: 40, nodes: 16, transverseMm: 0.005, longitudinalMm: 5.0));
+        File.WriteAllText(round, Model("pic", ions: 40, nodes: 16));
+
+        var (thinExit, _, thinErr) = Run("run", thin);
+        var (roundExit, _, roundErr) = Run("run", round);
+
+        Assert.True(thinExit == 0, thinErr);
+        Assert.True(roundExit == 0, roundErr);
+        Assert.Contains("spacecharge.grid-thin", thinErr, StringComparison.Ordinal);
+        Assert.DoesNotContain("spacecharge.grid-thin", roundErr, StringComparison.Ordinal);
+    }
+
     /// <summary>Flies the packet and returns the RMS radius it arrives with, in mm.</summary>
     private double Widen(string method)
     {
@@ -160,8 +182,11 @@ public sealed class SpaceChargeMethodTests : IDisposable
     }
 
     private static string Model(
-        string method, int ions, int? nodes = null, double? padding = null)
+        string method, int ions, int? nodes = null, double? padding = null,
+        double transverseMm = 0.5, double longitudinalMm = 0.5)
     {
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+
         var grid = method != "pic"
             ? string.Empty
             : $$"""
@@ -185,8 +210,8 @@ public sealed class SpaceChargeMethodTests : IDisposable
               "ions": {{ions}},
               "population": 4000000,
               "seed": 7,
-              "transverseSpread": { "value": 0.5, "unit": "mm" },
-              "longitudinalSpread": { "value": 0.5, "unit": "mm" }
+              "transverseSpread": { "value": {{transverseMm.ToString("R", invariant)}}, "unit": "mm" },
+              "longitudinalSpread": { "value": {{longitudinalMm.ToString("R", invariant)}}, "unit": "mm" }
             }
           },
           "fields": [ { "type": "fieldFree" } ],

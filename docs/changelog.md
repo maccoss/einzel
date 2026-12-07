@@ -5955,6 +5955,49 @@ Two findings from Stage 1 that bear on the spec:
   a total energy that is nearly but not exactly zero gets the launch cap at its tiny speed, which
   is effectively none; the per-step cap applies only at exactly zero.
 
+- **A member outside the particle-in-cell box feels the packet, and the self-field says what it
+  found about itself.** A review recorded that `ParticleInCell` sized its box as a cube of a padding times the
+  packet's three-dimensional RMS radius whatever its shape, set `ChargeOutside` and never read
+  it, and dropped the Poisson solve's `Converged`. Reproduced before fixing: a line packet's RMS
+  radius is its half-length over root three, so at a padding of 1.5 the box (1.15 x 1.5 x 0.577 =
+  0.996 half-lengths) stopped short of its ends and their charge was left out of the solve; and a
+  refresh was decided by the RMS radius alone, which one member of 2,000 carried past the box
+  moved by under one per cent against a five per cent tolerance - so that member was gathered a
+  field of exactly zero, which is what `CloudInCell` returns outside its grid.
+
+  Three findings reach the run through a new `ISelfField.Warnings()`, read by both places a packet
+  is flown and handed to a study's ledger: `spacecharge.charge-outside-grid`,
+  `spacecharge.solve-unconverged` and `spacecharge.grid-thin`. The last is what the existing
+  `spacecharge.grid-resolution` cannot see, since that compares the cell with the mean spacing of
+  a ball: it fires when the packet is at least twice as thin as a ball of its RMS radius along
+  some direction and the held cell is wider than its spread there.
+
+  **The first fix was wrong, and review said why.** It grew the box to hold the farthest member,
+  so one straggler fifty RMS radii out would have put the whole core inside a cell or two - a
+  worse self-field than the zero it replaced, with no warning. The box stays sized from the RMS
+  radius; a member past it is given the rest of the packet as a point charge at its centre (the
+  far field of a compact charge), and the charge outside is reported, Qualified up to one per
+  cent - a choice - and a violation past it. Review also found the thinness measured the least
+  of the three *axis* variances, which calls a line along (1,1,1) round, and only at solves, so
+  a packet squeezed in one direction between solves (0.34, 0.34, 1 mm to 0.001, 0.34, 1 mm moves
+  the RMS radius under five per cent) went unreported. It now takes the smallest eigenvalue of
+  the full covariance, on every gather, against the cell of the grid held.
+
+  **Two thresholds were measured, not chosen.** Compared with the thinnest direction alone, a
+  round packet at 16 nodes and padding 4 already reads one cell per standard deviation - the node
+  count, the resolution warning's business - so the shape condition was added. And the round
+  control still warned at 11.5, though logging every solve showed the ball expanding
+  isotropically: the reading came from its last three members. Thinness is judged only while half
+  the packet is in flight.
+
+  PIC results move, so the solver-behaviour version goes to 6 (#91 took 5).
+  `ParticleInCellEvidenceTests` (eight) and `SpaceChargeMethodTests.APacketThinnerThanTheGridSaysSoOnTheRun`.
+  Mutation-checked: no far field outside the box fails two tests, the axis variances in place of
+  the eigenvalue fails the tilted packet, thinness only at solves fails the focusing packet, the
+  box grown to the farthest member fails the straggler test, the convergence count dropped, the
+  half-in-flight gate removed and the run not carrying the warnings each fail their own. Not
+  tested: the sequenced phase carrying the warnings.
+
 - **Four small things from the review list, and two measured and left.** **A run's manifest and
   result are written as one set.** They went into place apart - the manifest before the work on
   the artifacts, the result last - so a failure between them, or a process killed mid-write,
