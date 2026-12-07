@@ -3654,6 +3654,18 @@ public static class Program
         return (int)ExitCode.Success;
     }
 
+    /// <summary>A word as a command printed for pasting carries it.</summary>
+    /// <remarks>
+    /// Left bare when it holds only characters no shell treats specially; otherwise single-quoted,
+    /// which PowerShell and POSIX shells both read literally - so a path with a space, a
+    /// <c>$</c> or a backslash pastes as itself rather than as something the shell expanded
+    /// (from review). An embedded single quote is written the POSIX way, <c>'\''</c>.
+    /// </remarks>
+    internal static string ShellWord(string word) =>
+        word.Length > 0 && word.All(c => char.IsAsciiLetterOrDigit(c) || "_-.,/:=+@%".Contains(c, StringComparison.Ordinal))
+            ? word
+            : "'" + word.Replace("'", @"'\''", StringComparison.Ordinal) + "'";
+
     /// <summary>The model's declared parameter surface, and whether it validates.</summary>
     /// <remarks>
     /// <para>
@@ -3670,18 +3682,6 @@ public static class Program
     /// they typed.
     /// </para>
     /// </remarks>
-    /// <summary>A word as a command printed for pasting carries it.</summary>
-    /// <remarks>
-    /// Left bare when it holds only characters no shell treats specially; otherwise single-quoted,
-    /// which PowerShell and POSIX shells both read literally - so a path with a space, a
-    /// <c>$</c> or a backslash pastes as itself rather than as something the shell expanded
-    /// (from review). An embedded single quote is written the POSIX way, <c>'\''</c>.
-    /// </remarks>
-    internal static string ShellWord(string word) =>
-        word.Length > 0 && word.All(c => char.IsAsciiLetterOrDigit(c) || "_-.,/:=+@%".Contains(c, StringComparison.Ordinal))
-            ? word
-            : "'" + word.Replace("'", @"'\''", StringComparison.Ordinal) + "'";
-
     private static int Outline(CommandLine options)
     {
         if (options.Positional.Count == 0)
