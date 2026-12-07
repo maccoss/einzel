@@ -674,10 +674,9 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
         Assert.True(flagged >= 3, $"only {flagged} flags were found on them");
         Assert.True(refused.Count == 0, "the shell journals command lines the CLI refuses:\n" + string.Join("\n", refused));
 
-        // The control, and a standing defect: `einzel undo` is journalled and is no verb
-        // (SPEC.md, "The shell's journal breaks Amendment 25 as implemented"). Held to exactly
-        // that one, so a second cannot join it and this line goes when it is fixed.
-        Assert.Equal(["undo"], notVerbs);
+        // Every journalled line names a verb the CLI has. `einzel undo` was journalled and was
+        // no verb; undo is now recorded as the --set that reverses it.
+        Assert.Empty(notVerbs);
         Assert.Equal("/args/--progres", Program.CommandLineProblem(["run", "x", "--progres", "5"])?.Path);
     }
 
