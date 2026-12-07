@@ -6061,7 +6061,7 @@ Two findings from Stage 1 that bear on the spec:
   `TheScaleDoesNotShrinkWhenACollisionLeavesTheTotalEnergyNearZero`, a direct test of the two
   methods with a total energy a millionth of the flight's after a collision: a part-per-billion
   error reads 1e-9 against the kept scale and 1e-3 against a shrunk one. And the stored drift of
-  every gas run moved, so the solver-behaviour version goes to 8 (6 and 7 went to #93 and #96) and `einzel verify` marks those
+  every gas run moved, so the solver-behaviour version goes to 8 (6 went to #93; 7 was never released) and `einzel verify` marks those
   results as drifted (both from review).
 
 - **Four small things from the review list, and two measured and left.** **A run's manifest and
@@ -6097,6 +6097,21 @@ Two findings from Stage 1 that bear on the spec:
   `einzel solve` (Release, process start included) from 1,050 to 790 ms on the ion funnel and
   from 680 to 590 ms on the lens, with identical answers, but it holds every coarse mask for the
   solve and so moves the plane memory statement the memory tests pin.
+
+  that cap is skipped. Each has a test that fails with its fix reverted. **And a launch at a total
+  energy nearly but not exactly zero** - a potential that is a rounding residue, 1e-14 V - had a
+  characteristic speed of a fraction of a millimetre a second, so neither resting guard applied
+  and the turning-point cap held a 5 us flight to 4.8 million steps. A launch speed under a
+  hundredth of what the field gives across one resolution length is now taken as at rest (a
+  hundredth is a choice; a thermal ion in a trap is near a tenth): 4.8 million steps become a few
+  hundred. Only where the field declares a resolution; an analytic field with a rounding-residue
+  potential is still open. The solver-behaviour version goes to 9 (6 and 8 went to #93 and #90; 7 was never released), since these flights take
+  different steps after #91's 5. **From review of that**: where the field is zero at the launch
+  point there is no acceleration to compare a speed with, so a residue launch in a field ramping up
+  from zero still crossed about 32 lengths in one step; a launch that would cross under a hundredth
+  of a length in the whole flight is taken as at rest too. And such a launch kept the residue as its
+  energy scale, so its drift was a ratio to a rounding; it reads as not computed now, as a launch
+  from exactly zero does. Both tested, each failing with its fix reverted.
 
 - **Mean-field space charge needs no dielectric-relaxation step limit, measured.** An explicit
   scheme coupled to Poisson is often said to need a step below `tau = eps0 / (q mu n)`, and the

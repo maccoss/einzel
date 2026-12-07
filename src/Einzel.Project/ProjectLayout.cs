@@ -164,11 +164,17 @@ public static class EngineBuild
     /// particle-in-cell results moved.
     /// </para>
     /// <para>
-    /// 8 (7 is #96's): in a gas the energy drift is measured between collisions, so the drift a gas run stores
+    /// 8: in a gas the energy drift is measured between collisions, so the drift a gas run stores
     /// moved, and with it the violation it used to carry.
     /// </para>
+    /// <para>
+    /// 9: an at-rest launch's travel check also bounds an out-and-back step, takes no smallest-step
+    /// exemption, skips a turning-point cap of zero, and treats a launch speed under a hundredth of
+    /// what the field gives across one resolution length as at rest - so such flights take
+    /// different steps, and some that underflowed now complete.
+    /// </para>
     /// </remarks>
-    public const int SolverBehaviourVersion = 8;
+    public const int SolverBehaviourVersion = 9;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

@@ -200,6 +200,34 @@ public static class TrajectoryIntegrator
         var derivative = DormandPrince54.Derivative(in state, field, chargeToMass, time.Total);
         fieldEvaluations++;
 
+        // A LAUNCH SPEED TOO SMALL TO MATTER IS NO SPEED. Released where the potential is a
+        // rounding residue rather than exactly zero - 1e-14 V inside a solved lens held at earth -
+        // the total energy gives a characteristic speed of a fraction of a millimetre a second.
+        // Neither resting-path guard then applied, and the turning-point cap, that speed over the
+        // deceleration, held the flight to 4.8 million steps over 5 us. So a launch whose speed is
+        // under a hundredth of what the field gives it across one resolution length is taken as
+        // at rest: the speed it was launched with cannot shape its first cell. A hundredth is a
+        // choice; a thermal ion in a trap sits at around a tenth and is unaffected. Only where
+        // the field declares a resolution, which is where the resting path has a length to use.
+        //
+        // Or one that would carry the ion under a hundredth of a resolution length over the whole
+        // flight - which needs no field at the launch, so it also catches a field that is zero
+        // there (a staged extraction switched on later) or is itself a residue of the same
+        // nominally-zero superposition, where the test against the launch field never fires.
+        //
+        // And a launch taken as at rest has no energy scale either: the drift divided by a
+        // 1e-14 V residue read in the thousands where an exact-zero launch reads not measured.
+        if (characteristicSpeed > 0.0
+            && double.IsFinite(field.ResolutionLength) && field.ResolutionLength > 0.0
+            && ((derivative.Acceleration.Length is var launchAcceleration && launchAcceleration > 0.0
+                    && characteristicSpeed < 0.01 * Math.Sqrt(2.0 * launchAcceleration * field.ResolutionLength))
+                || characteristicSpeed * settings.MaximumFlightTime < 0.01 * field.ResolutionLength))
+        {
+            characteristicSpeed = 0.0;
+            energyScale = 0.0;
+            maximumEnergyDrift = double.NaN;
+        }
+
         // A step may not outrun the field's own resolution. Computed once: the
         // resolution is a property of the field, not of where the ion is.
         var resolutionStep = settings.ResolutionCellsPerStep > 0.0 && characteristicSpeed > 0.0
