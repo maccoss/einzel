@@ -9,25 +9,30 @@ using Xunit.Abstractions;
 namespace Einzel.Transport.Tests;
 
 /// <summary>
-/// A mean-field density step far longer than the dielectric relaxation time stays bounded.
+/// A mean-field density step never outruns the dielectric relaxation time it starts from.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The relaxation time <c>tau = eps0 / (q mu n)</c> is how fast a dense packet's own charge
-/// reorganises it. An explicit scheme coupled to Poisson is often said to need a step below
-/// <c>tau</c>, and the mean-field path has no such limit: at a hundred billion ions in a 0.4 mm
-/// blob the step is 26 times <c>tau</c>. What bounds it instead is the drift limit, which is
-/// taken from the total field - the packet's own included - and recomputed whenever that field
-/// is refreshed, so no step moves charge further than a cell.
+/// reorganises it, and an explicit scheme coupled to Poisson is often said to need a step below
+/// it. The mean-field path has no such limit written down, and does not need one: the drift limit
+/// is taken from the total field, the packet's own included, and recomputed at every refresh, and
+/// a packet's own field is of order <c>q n R / eps0</c>, so the drift limit <c>h / (mu E)</c> is
+/// of order <c>tau h / R</c> - below tau by the ratio of a cell to the packet.
 /// </para>
 /// <para>
-/// Measured against a reference that refreshes the self-field every step at a tenth of
-/// <c>tau</c> (11,026 steps at 1e11 ions, 110,254 at 1e12): the RMS size agrees to 0.02 % and the
-/// population still on the grid when the 20 us window ends is 4.6 and 4.7 % low. About half of
-/// that is the refresh tolerance (refreshing every step at the default step takes it to 2.4 %)
-/// and half the step. Nothing goes negative, and the error does not grow from 1e11 to 1e12 as a
-/// relaxation instability would. This test pins the cheap half: the default against
-/// refresh-every-step at the same step.
+/// Measured step by step, each against the relaxation time at the peak density it started from:
+/// a 0.4 mm blob of 1e11 ions in an absorbing box takes steps of 0.017 to 0.25 tau, and the same
+/// blob held in an RF quadrupole's pseudopotential at 1e8 to 1e10 ions takes 0.005 to 0.27 tau. A
+/// first version of this test compared the last step with the launch's tau and called the run
+/// "26 times tau" - the packet expands and loses charge, so tau grows as the run goes.
+/// </para>
+/// <para>
+/// What the default still costs is the refresh tolerance and the step against a reference
+/// refreshing every step at a tenth of tau: the RMS size agrees to 0.02 percent and the
+/// population on the grid at 20 us is 4.6 percent low for the free blob, 0.3 percent and nothing
+/// for the held one. This test pins the cheap half - the default against refresh-every-step at the
+/// same step - and the property above.
 /// </para>
 /// </remarks>
 public sealed class MeanFieldRelaxationTests(ITestOutputHelper output)
@@ -36,7 +41,7 @@ public sealed class MeanFieldRelaxationTests(ITestOutputHelper output)
         Escape.Absorbing, Escape.Absorbing, Escape.Absorbing, Escape.Absorbing);
 
     [Fact]
-    public void AStepFarLongerThanTheRelaxationTimeStaysBounded()
+    public void NoStepOutrunsTheRelaxationTimeItStartsFrom()
     {
         var grid = Grid2D.OverBox(-0.004, -0.004, 0.004, 0.004, 64, 64);
         var gas = new BackgroundGas
@@ -53,14 +58,17 @@ public sealed class MeanFieldRelaxationTests(ITestOutputHelper output)
         var field = UniformField.Create(new Vec3(0.0, 0.0, 0.0));
         const double ions = 1e11;
 
-        DiffusionResult Fly(DensitySelfField? self) =>
-            DriftDiffusion.Run(Blob(grid, ions), field, gas, mobility, species, 2e-5, Bore, selfField: self);
+        DiffusionResult Fly(DensitySelfField? self, IDensityProgress? progress = null) =>
+            DriftDiffusion.Run(Blob(grid, ions), field, gas, mobility, species, 2e-5, Bore, selfField: self, progress: progress);
 
-        var tau = DensitySelfField.VacuumPermittivitySi
-            / (species.ChargeSi * mobility.ZeroFieldSi * Peak(Blob(grid, ions)));
+        // The relaxation time each step started from: the peak density before that step, not
+        // the launch's - the packet expands and loses charge, so tau grows as the run goes.
+        double Tau(double peak) =>
+            DensitySelfField.VacuumPermittivitySi / (species.ChargeSi * mobility.ZeroFieldSi * peak);
 
+        var pairs = new StepPairs(Peak(Blob(grid, ions)));
         var alone = Fly(null);
-        var lagged = Fly(new DensitySelfField(grid, false, AbsorbingCells.None, Bore, species.ChargeSi));
+        var lagged = Fly(new DensitySelfField(grid, false, AbsorbingCells.None, Bore, species.ChargeSi), pairs);
         var fresh = Fly(new DensitySelfField(grid, false, AbsorbingCells.None, Bore, species.ChargeSi, refreshTolerance: 1e-9));
 
         var (laggedRms, laggedMin) = Moments(lagged.Density);
@@ -68,11 +76,16 @@ public sealed class MeanFieldRelaxationTests(ITestOutputHelper output)
         var laggedLeft = lagged.Remaining + lagged.Collected;
         var freshLeft = fresh.Remaining + fresh.Collected;
 
-        output.WriteLine($"tau {tau:E2} s; steps: diffusion alone {alone.Steps}, mean field {lagged.Steps} ({lagged.SelfFieldSolves} solves), every step {fresh.Steps}");
+        var ratios = pairs.Steps.Select(p => p.Step / Tau(p.PeakBefore)).Order().ToList();
+        var past = ratios.Count(r => r > 1.0);
+
+        output.WriteLine($"step over the tau it started from: least {ratios[0]:G3}, median {ratios[ratios.Count / 2]:G3}, most {ratios[^1]:G3}; {past} of {ratios.Count} steps past tau");
+        output.WriteLine($"steps: diffusion alone {alone.Steps}, mean field {lagged.Steps} ({lagged.SelfFieldSolves} solves), every step {fresh.Steps}");
         output.WriteLine($"rms {laggedRms * 1e3:F4} against {freshRms * 1e3:F4} mm; on the grid {laggedLeft:E4} against {freshLeft:E4}; least density {laggedMin:E2}");
 
-        // In the regime the test is about: the step is far past tau.
-        Assert.True(lagged.StepSeconds > 10.0 * tau, $"step {lagged.StepSeconds:E2} s against tau {tau:E2} s");
+        // Every step is shorter than the relaxation time at the density it started from.
+        Assert.Equal(lagged.Steps, ratios.Count);
+        Assert.True(ratios[^1] < 1.0, $"a step of {ratios[^1]:G3} of the tau it started from");
 
         // The packet's own drift is what sets the step: many more steps than diffusion alone takes.
         Assert.True(lagged.Steps > 3 * alone.Steps, $"{lagged.Steps} steps against {alone.Steps} without the self-field");
@@ -80,6 +93,22 @@ public sealed class MeanFieldRelaxationTests(ITestOutputHelper output)
         Assert.True(laggedMin >= 0.0, $"a density of {laggedMin:E2}");
         Assert.True(Math.Abs((laggedRms / freshRms) - 1.0) < 1e-3, $"rms {laggedRms} against {freshRms}");
         Assert.True(Math.Abs((laggedLeft / freshLeft) - 1.0) < 0.04, $"{laggedLeft:E4} against {freshLeft:E4}");
+    }
+
+    // Every step, with the peak density it started from.
+    private sealed class StepPairs(double launchPeak) : IDensityProgress
+    {
+        private double _peak = launchPeak;
+
+        public List<(double Step, double PeakBefore)> Steps { get; } = [];
+
+        public bool Wants(int steps, double timeSeconds) => true;
+
+        public void Reached(DensityProgressReport report)
+        {
+            Steps.Add((report.StepSeconds, _peak));
+            _peak = Peak(report.Species[0].Density);
+        }
     }
 
     private static DensityField Blob(Grid2D grid, double ions)

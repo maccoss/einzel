@@ -6100,16 +6100,17 @@ Two findings from Stage 1 that bear on the spec:
 
 - **Mean-field space charge needs no dielectric-relaxation step limit, measured.** An explicit
   scheme coupled to Poisson is often said to need a step below `tau = eps0 / (q mu n)`, and the
-  mean-field path has none: a 0.4 mm blob of 1e12 ions takes steps 257 times tau. Suspected after
-  the TIMS capacity study and recorded as such; now measured against a reference that refreshes
-  the self-field every step at a tenth of tau (110,254 steps and 14 minutes at 1e12, against 287
-  steps and 0.6 s). The RMS size agrees to 0.02 percent or better from 1e11 up, and the population
-  still on the grid at 20 us is 2.6, 4.6 and 4.7 percent low at 1e10, 1e11 and 1e12 ions - about
-  half from the 5 percent refresh tolerance, half from the step, and flat with density rather than
-  growing as an instability would. What bounds it is the drift step limit, which is computed from
-  the total field including the packet's own and recomputed at each refresh; a step ten times past
-  it turns the density to NaN, and `MeanFieldRelaxationTests` fails with that mutation. The
-  implicit scheme at gains up to 64 stays positive and within 1 percent of the reference. For the
-  TIMS capacity row the item named (14 ns against 56 ns) this puts the stepping error at a few
-  percent, so its 19 percent is something else - inferred from this geometry, not re-run. No code
-  changed; no number moves.
+  mean-field path has no such limit written down. It does not need one, because it already has
+  one: the drift limit is taken from the total field including the packet's own, recomputed at
+  each refresh, and a packet's own field makes that limit of order `tau h / R`. Measured step by
+  step against the tau at the density each step started from - a free 0.4 mm blob of 1e11 ions
+  at 0.017 to 0.25 tau, the same blob held in an RF pseudopotential at 1e8 to 1e10 ions at 0.005
+  to 0.27 tau. **The first version of this entry had it the other way round**, saying the steps
+  ran 26 to 257 times tau: it compared the last step with the launch density, and the packet
+  expands and loses charge, so tau grows as the run goes. A review caught it. Against a reference
+  refreshing every step at a tenth of tau the default keeps the RMS size to 0.02 percent; the
+  free blob's population on the grid is 4.6 percent low, half refresh tolerance and half step,
+  and the held one's equal. `MeanFieldRelaxationTests` asserts every step is under its own tau
+  and fails when the step is let ten times past the drift limit, which turns the density to NaN.
+  The TIMS capacity row that raised this is a confined two-mobility 2.5 ms hold, unlike either
+  case here, and stays unverified. No code changed; no number moves.

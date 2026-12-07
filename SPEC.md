@@ -3072,20 +3072,21 @@ published numbers.
   and tested. **Still open:** a launch at a total energy nearly but not exactly zero has, in
   effect, no resolution cap.
 - ~~**Mean-field space charge has no dielectric-relaxation step limit**~~ - **measured, none is
-  needed, 2026-12-07.** The drift step limit is taken from the total field, the packet's own
-  included, and is recomputed at every self-field refresh, so no step moves charge further than a
-  cell. A 0.4 mm blob in an absorbing 8 mm box at 300 Pa, 20 us, against a reference refreshing the
-  self-field every step at a tenth of the relaxation time: at 1e10 / 1e11 / 1e12 ions (step 3 / 26
-  / 257 times tau) the RMS size agrees to 0.7 / 0.02 / 0.00 percent and the population still on the
-  grid is 2.6 / 4.6 / 4.7 percent low. Half of that is the refresh tolerance (refreshing every step
-  at the default step leaves 2.4 percent) and half the step; it does not grow with density, as a
-  relaxation instability would, and nothing goes negative. The implicit scheme at gains of 4 to 64
-  stays positive and within 1 percent of the reference. A step ten times past the drift limit
-  turns the density to NaN within a few steps, which is what the guard is for. Evidence:
-  `MeanFieldRelaxationTests` (fails with that mutation). **For the TIMS capacity study's 10^8 row**
-  (14 ns against a 56 ns step, a ratio between the 1e10 and 1e11 cases here) this bounds the
-  stepping error at a few percent, so its unexplained 19 percent is not a relaxation artifact - an
-  inference from a different geometry, not a re-run of that row.
+  needed for what was measured, 2026-12-07.** The drift step limit is taken from the total field,
+  the packet's own included, and recomputed at every self-field refresh; a packet's own field is
+  of order `q n R / eps0`, so that limit is of order `tau h / R`. Measured step by step against
+  the relaxation time at the density each step started from: a 0.4 mm blob of 1e11 ions in an
+  absorbing box steps at 0.017 to 0.25 tau, and the same blob held in an RF quadrupole's
+  pseudopotential at 1e8 to 1e10 ions at 0.005 to 0.27 tau - no step outruns it. Against a
+  reference refreshing every step at a tenth of tau, the default's RMS size agrees to 0.02
+  percent; the population on the grid at 20 us is 4.6 percent low for the free blob (half refresh
+  tolerance, half step) and equal for the held one. A step let ten times past the drift limit
+  turns the density to NaN. Evidence: `MeanFieldRelaxationTests` (every step under its own tau;
+  fails with that mutation). An earlier draft of this entry said steps ran 26 to 257 times tau,
+  comparing the last step with the launch density; the packet expands and loses charge, so tau
+  grows as the run goes. **The TIMS capacity row stays unverified**: its 2.5 ms confined hold of
+  two mobilities is a different field, boundary and duration from either case here, so neither
+  bounds its error - a convergence check on that row is what would.
 - ~~**PIC sizes its grid from the 3-D RMS radius whatever the packet's shape, and drops
   `ChargeOutside` and the solve's `Converged`**~~ - **done, 2026-12-07.** Reproduced first: a
   line packet at padding 1.5 reached past a box sized from its RMS radius, and one member of
