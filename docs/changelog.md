@@ -6259,6 +6259,25 @@ Two findings from Stage 1 that bear on the spec:
   hash already did. `AChangedSidecarIsCaughtAndAMissingScratchFileIsNot` and
   `AResultWithOtherLineEndingsStillStands` each fail with their fix removed.
 
+- **The plane solver builds each coarse mask once.** `PoissonSolver2D` asked the geometry for a
+  coarse level's mask at every level of every V-cycle, where the volume path memoises.
+  `GeometryBuilder.Coarsener` now builds one per grid size and keeps it for the solve; the
+  sensitivity fields use it too. Release `einzel solve`, process start included, best of three:
+  ion funnel 1,041 to 787 ms, einzel lens 667 to 593, mirror pair 457 to 452, with output
+  identical on all three. **Keeping the masks costs memory, and the statement says so**: from the
+  second cycle on every level below the first coarse one holds its mask and cut links at the
+  plane's peak, a twelfth of the fine level's, so `SolveMemory.PlanePeak` goes from 135.25 to
+  141.33 bytes a node; measured 141.51 on four rods. Both directions mutation-checked: the old
+  statement against kept masks reads 141.51 and fails, and the new statement against a build that
+  stores no mask reads 135.35 and fails. **A first mutation passed and was wrong**: it rebuilt
+  each mask but still stored it, so the latest of every level stayed alive and the memory looked
+  the same - a reversion has to put back what was alive, not only the work. And since the memory test
+  cannot tell a mask built once from one rebuilt each cycle and kept, `ACoarseMaskIsBuiltOncePerGridSize`
+  asks the coarsener directly (from review): the same size through another grid instance returns
+  the same mask, another size its own; rebuilding on every call fails it. The first-lens tutorial quotes
+  `einzel estimate`, and its memory figures moved with the statement: 8.6 to 9.0 MiB a solve and
+  77.3 to 81.0 MiB for the nine-point scan, which `TutorialFirstLensTests` caught on CI.
+
 - **`outline --set` says what its exit 1 means.** A value outside its bounds is written - a model
   may be invalid while it is being edited (taint, never block) - and the command exits 1, which
   is right for a script asking whether the model is valid and reads, to a person, as the edit

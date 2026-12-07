@@ -191,8 +191,8 @@ Before anything expensive, ask what it will cost:
 
 ```
 $ einzel estimate models/einzel-lens.json
-field 0  Solved2D       1025x65          0.08 s      8.6 MiB
-total         0 s, peak 8.6 MiB
+field 0  Solved2D       1025x65          0.08 s      9.0 MiB
+total         0 s, peak 9.0 MiB
 
 basis: Plane solves: 1.25 s per million nodes, measured on this machine by solving this geometry at 2x the cell size - 16,929 nodes in 21 ms, ... The mesh is 0.162 x 0.188 mm against a requested 0.208 mm, because each axis rounds its interval count up to a power of two - finer than asked for on every axis, never coarser, ... Cost is therefore a step function of the cell size: asking for 0.375 mm would give 0.0169 M nodes against 0.0666 M, which is 3.9x less. ...
 ```
@@ -546,11 +546,11 @@ Estimate it first, then run it:
 
 ```
 $ einzel estimate studies/focus-vs-voltage.json
-field 0  Solved2D       1025x65          0.09 s      8.6 MiB
+field 0  Solved2D       1025x65          0.09 s      9.0 MiB
 per eval      0.17 s  (one solve, 3 trajectories)
 scan          9 evaluations
-in flight     9 at once, 8.6 MiB each
-total         1 s, peak 77.3 MiB
+in flight     9 at once, 9.0 MiB each
+total         1 s, peak 81.0 MiB
 ...
 $ einzel scan studies/focus-vs-voltage.json
 centrePotential / V      flightTime / us

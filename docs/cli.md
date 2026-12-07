@@ -1812,7 +1812,7 @@ some restriction buffers, and nothing measured it.
 | --- | --- | --- |
 | volume, Galerkin hierarchy | 149.5 on a deep grid; 151.3 Astral at 1.12 M nodes, 150.4 at 8.68 M | 150.8 and 148.2 |
 | volume, rediscretized hierarchy | 48.8 on a deep grid; the largest instant of a cycle over the real levels, every memoised coarse mask and the bottom solve's scratch included - 46.5 with no coarse level | with each geometry's real cut arms, a sphere 45.0 against 45.0 deep, 42.50 against 42.50 with no coarse level, 44.87 against 44.71 one level deep, 43.87 against 43.87 on a thin grid two levels deep; 45.3 to 47.1 on the C-trap and segmented quadrupole against 48.8 to 48.9 billed (51.2 stated, and 47.8 to 48.7 measured, while first-tier code kept the V-cycle residual) |
-| plane | 135.25 | 135.3 on the quadrupole at 1.05 M to 16.8 M nodes; 135.4 to 135.7 on four rods at 66 k and 263 k, first-tier and fully optimized alike (143.25 stated, and 143.3 to 143.9 measured, while first-tier code kept the V-cycle residual) |
+| plane | 141.33: the 135.25 below, and every deeper coarse level's mask and cut links, kept for the solve | 141.51 on four rods at 66 k and 263 k, first-tier and fully optimized alike; before the coarse masks were kept, 135.3 on the quadrupole at 1.05 M to 16.8 M nodes and 135.4 to 135.7 on four rods at 66 k and 263 k, first-tier and fully optimized alike (143.25 stated, and 143.3 to 143.9 measured, while first-tier code kept the V-cycle residual) |
 | each basis channel before the last | + 8 | 156.1 linear ion trap, two channels, against 158.4 |
 | diffusive run, per density node and per species | 248: the densities 24, the coefficients 48, the face operator 176 | 247.89 to 248.11, drift tube, as a slope between 129 by 129 and 257 by 257 (263 stated until the run was read from inside) |
 | the same, implicit scheme | 248 | 247.84 to 248.16 |
@@ -1834,7 +1834,13 @@ size it is 241.8 on the Astral at 4 mm and 240.9 at 2 mm, against 241.3 and 240.
 build, by the descent the solver itself takes, rather than over eighths all the way down. Those
 figures are from before the cut links were stored over their cut arms; each is 90.5 lower now.
 
-**The plane figure was 153.3, then 143.25, and is 135.25.** The plane's peak is the instant the
+**The plane figure was 153.3, then 143.25, then 135.25, and is 141.33.** The last step is not
+a correction: the coarse masks are now built once per grid size and kept for the solve, as the
+volume path's are, which took a plane solve of the ion funnel from 1,041 to 787 ms (Release,
+process start included, answers identical), so from the second V-cycle on every level below the
+first coarse one holds its mask and cut links at the peak - a sixteenth, a sixty-fourth and so
+on of the fine level's, a twelfth in all, 6.08 bytes a node. The rest of this paragraph is the
+135.25 underneath. The plane's peak is the instant the
 first coarse level replaces its cut links with a zeroed copy and holds both: the fine level's
 mask, cut links and three fields, and a quarter of that level's mask, two copies of its cut
 links and two fields. The first statement added every deeper level and that level's residual,
