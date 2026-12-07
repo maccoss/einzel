@@ -3023,6 +3023,20 @@ published numbers.
   20,000^2 and int.MaxValue intervals, the builder backstop, and the shipped lens and tube as
   controls). All 65 shipped templates and examples still validate; every ordinary mesh rounds
   as before, so no field moves. Mutation-checked (changelog).
+- ~~**Why a NaN potential made `einzel run` hang**~~ - **found and fixed, 2026-12-07.** The
+  step controller refused a step on `error > 1.0`, which is false for NaN, so a step through a
+  field that is not a number was *accepted*: the clock became NaN, no stop condition can be met
+  at a time that is not a number, and the flight ran to `MaximumSteps` - 20,000,000 accepted
+  steps, reproduced, once for every rung of the tolerance ladder. Both integrators now refuse a
+  step whose error is not within tolerance (`!(error <= 1.0)`), shrinking it by the most the
+  controller allows, so a field that stops being a number ends the flight there as
+  `StepSizeUnderflow` at a finite time and place; the single-ion path also treats a first step
+  that is not a number as below the smallest, and refuses a launch that is not finite. The
+  packet integrator was worse: it reported `MaximumFlightTimeReached` - a completed flight - at
+  NaN. For finite values every comparison answers as before, so no number moves. Evidence:
+  `NonFiniteFlightTests` (a field NaN everywhere, NaN past a plane for a single ion and for a
+  packet, a NaN launch); each of the four changes reverted fails its own test, the first-step
+  one by hanging until the test host is killed.
 - **A static-field run in gas reports an ACC-4 energy-drift violation** (reproduced on a real
   model, 2026-11-14), because collisions change the energy and only a driven field returns the
   not-measured value. The einzel-lens gallery's gas series printed `ENERGY_DRIFT_EXCEEDS_BUDGET`
