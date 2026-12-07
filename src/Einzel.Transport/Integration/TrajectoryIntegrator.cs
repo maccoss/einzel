@@ -1402,30 +1402,6 @@ public static class TrajectoryIntegrator
     }
 
     /// <summary>
-    /// Tracks the energy-conservation diagnostic, where there is one to track.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// ACC-4 uses energy drift as a cheap check that the integrator is behaving,
-    /// and it has caught real bugs. It rests entirely on the field being static:
-    /// a conservative field does no net work, so any change in total energy is
-    /// the integrator's error and nothing else.
-    /// </para>
-    /// <para>
-    /// A driven field does work on the ion, deliberately and continuously - that
-    /// is what it is for. There is no conserved quantity to compare against, so
-    /// the drift is reported as not-a-number rather than as a large number.
-    /// Reporting the change against the t = 0 potential would produce a figure
-    /// that looks like a diagnostic, moves when the physics moves, and means
-    /// nothing.
-    /// </para>
-    /// <para>
-    /// What replaces it for RF is refinement: <c>FlightTimeStudy</c> integrates at
-    /// three tolerances and reports the observed order, which tests the same thing
-    /// without needing an invariant.
-    /// </para>
-    /// </remarks>
-    /// <summary>
     /// Takes the energy reference again after a collision, which changes the energy on purpose.
     /// </summary>
     /// <remarks>
@@ -1469,6 +1445,30 @@ public static class TrajectoryIntegrator
         }
     }
 
+    /// <summary>
+    /// Tracks the energy-conservation diagnostic, where there is one to track.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// ACC-4 uses energy drift as a cheap check that the integrator is behaving,
+    /// and it has caught real bugs. It rests entirely on the field being static:
+    /// a conservative field does no net work, so any change in total energy is
+    /// the integrator's error and nothing else.
+    /// </para>
+    /// <para>
+    /// A driven field does work on the ion, deliberately and continuously - that
+    /// is what it is for. There is no conserved quantity to compare against, so
+    /// the drift is reported as not-a-number rather than as a large number.
+    /// Reporting the change against the t = 0 potential would produce a figure
+    /// that looks like a diagnostic, moves when the physics moves, and means
+    /// nothing.
+    /// </para>
+    /// <para>
+    /// What replaces it for RF is refinement: <c>FlightTimeStudy</c> integrates at
+    /// three tolerances and reports the observed order, which tests the same thing
+    /// without needing an invariant.
+    /// </para>
+    /// </remarks>
     private static void TrackEnergyDrift(
         in PhaseState state,
         IonSpecies species,
