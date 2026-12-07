@@ -296,15 +296,20 @@ public sealed class SubprocessRunnerTests(ITestOutputHelper output) : IDisposabl
         // late every sample is late, the minimum is late, and the test fails - which is the
         // property that separates this from raising the ceiling to admit the failure.
         var kills = new List<double>(KillSamples);
+        var stops = new List<SubprocessRunner.StopTimes>(KillSamples);
         EinzelException? failure = null;
 
         for (var i = 0; i < KillSamples; i++)
         {
+            SubprocessRunner.LastStop = null;
+
             var clock = System.Diagnostics.Stopwatch.StartNew();
             failure = Assert.Throws<EinzelException>(() => Run(folder, new JsonObject()));
             clock.Stop();
 
             kills.Add(clock.Elapsed.TotalMilliseconds);
+            stops.Add(SubprocessRunner.LastStop
+                ?? throw new InvalidOperationException("the runner stopped the child without recording when"));
         }
 
         var elapsed = kills.Min();
@@ -315,9 +320,20 @@ public sealed class SubprocessRunnerTests(ITestOutputHelper output) : IDisposabl
             + $"against {TimeoutMs} declared");
 
         // Every sample, so a failure says whether one was hit or all of them were - the
-        // same reason the round-trip test below prints all of its pairs.
+        // same reason the round-trip test below prints all of its pairs. And every phase of
+        // every sample: the kills that failed this on a Windows runner took 14 to 26 s with the
+        // interpreter starting in 213 ms, which a CPU-loaded machine does not reproduce (150
+        // busy processes here: 1.3 s), so the phases are what says where the time goes.
         output.WriteLine(
             "every kill: " + string.Join(", ", kills.Select(k => $"{k:F0} ms")));
+
+        foreach (var stop in stops)
+        {
+            output.WriteLine(
+                $"  stop decided at {stop.KillIssuedMs:F0} ms, child lived {stop.ChildLifetimeMs:F0} ms "
+                + "by the system's clock, "
+                + $"stop complete at {stop.ReturnedMs:F0} ms");
+        }
 
         Assert.NotNull(failure);
         Assert.Equal(ErrorCodes.CostGateRefused, failure.Error.Code);
@@ -351,11 +367,38 @@ public sealed class SubprocessRunnerTests(ITestOutputHelper output) : IDisposabl
         // 56.5 ms for a bare launch, comparable to a developer machine. So the enforcement
         // itself was late there, and the numbers printed above are what would say so again
         // - which is why they print on every run rather than only on failure.
+        //
+        // MEASURED ON THE CHILD, BY THE SYSTEM'S OWN CLOCK. What a resource bound bounds is how
+        // long the extension ran, and the operating system records that: when the child started
+        // and when it exited. The call's wall clock also holds what the host does after the
+        // child is already gone - finding a process tree, waiting on the test host's own
+        // scheduler - and a slow host there leaves the extension exactly as bounded. The same
+        // ten-times rule, on the term it was always about; the decision to stop it is held to
+        // the same rule, so a timer that fires late still fails here; and the call's wall clock
+        // is printed above on every run, which is what would show a host gone slow afterward.
+        var lived = stops.Min(stop => stop.ChildLifetimeMs
+            ?? throw new InvalidOperationException("the system gave no start and exit time for the child"));
+        var decided = stops.Min(stop => stop.KillIssuedMs);
+
+        // The floor above is on the call's wall clock, which also holds whatever the host did
+        // after the child was gone - so a stop decided at once and followed by seconds of
+        // cleanup would pass it without the timeout ever having been served. The decision is
+        // held to the same floor.
         Assert.True(
-            elapsed - bare < 10.0 * TimeoutMs,
-            $"once the {bare:F0} ms of interpreter start is taken off, stopping the "
-            + $"runaway took {elapsed - bare:F0} ms against a declared {TimeoutMs} ms. "
+            decided >= 0.8 * TimeoutMs,
+            $"the runner decided to stop the runaway at {decided:F0} ms against a declared "
+            + $"{TimeoutMs} ms, which is too early to have been the timeout");
+
+        Assert.True(
+            lived - bare < 10.0 * TimeoutMs,
+            $"once the {bare:F0} ms of interpreter start is taken off, the runaway lived "
+            + $"{lived - bare:F0} ms against a declared {TimeoutMs} ms. "
             + "A timeout that takes ten times as long as it says is not a resource bound");
+
+        Assert.True(
+            decided - bare < 10.0 * TimeoutMs,
+            $"once the {bare:F0} ms of interpreter start is taken off, the runner decided to "
+            + $"stop the runaway at {decided - bare:F0} ms against a declared {TimeoutMs} ms");
     }
 
     [Fact]

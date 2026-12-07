@@ -184,7 +184,7 @@ internal static class LiveSet
         var baseline = Survived();
 
         double least = 0, bound = 0, held = 0, tracked = 0;
-        double previous = 0, trackedPrevious = 0;
+        double previous = 0, trackedPrevious = 0, foreignPrevious = 0;
         long unreported = 0, silent = 0, foreign = 0, burst = 0, pending = 0;
         var collections = 0;
         var threadAtPrevious = GC.GetAllocatedBytesForCurrentThread();
@@ -248,12 +248,26 @@ internal static class LiveSet
             // GridArrays.
             var most = Math.Min(previous + allocated, trackedPrevious + pending + occupies + silent + since);
 
-            // Read only where the live set could pass the least already read. Where it could
-            // not, a reading here could not raise the least, which is a maximum of readings each
-            // no more than the live set; and `most` covers this instant in the bound. So skipping
-            // changes neither end that matters - the least is the same, and the bound is still
-            // a bound - and it is proved, not assumed: `most` is an upper bound on the live set.
-            if (!collectEveryArray && most <= least)
+            // What a reading here could add to the least, which is the larger of the grid arrays
+            // alive and the process's reading less other threads' bytes. The first can rise only
+            // through GridArrays, by `pending` and this array; the second only by what this thread
+            // allocated, since other threads' allocations are added to `foreign` as they are
+            // added to the reading. `most` is not this: its first term starts from the process's
+            // reading, which falls below the build's own arrays when other threads let go of
+            // something the baseline held - 1,497,216 against 1,585,096 bytes on a Linux runner -
+            // so `most` was under the arrays a reading would have found, the reading was skipped,
+            // and the least came out 39,328 bytes low.
+            var couldRaise = Math.Max(
+                trackedPrevious + pending + occupies,
+                previous - foreignPrevious + allocated);
+
+            // Read only where a reading could pass the least already read. Where it could not, it
+            // could not raise the least, which is a maximum of such readings; and `most` covers
+            // this instant in the bound. So skipping changes neither end that matters - the least
+            // is the same, and the bound is still a bound - and it is proved, not assumed:
+            // `couldRaise` bounds what a reading here would add to the least, and `most` bounds
+            // the live set.
+            if (!collectEveryArray && couldRaise <= least)
             {
                 bound = Math.Max(bound, most);
                 pending += occupies;
@@ -280,6 +294,7 @@ internal static class LiveSet
             bound = Math.Max(bound, Math.Min(reading, alive + silent));
 
             previous = reading;
+            foreignPrevious = foreign;
             trackedPrevious = alive;
             pending = 0;
 
