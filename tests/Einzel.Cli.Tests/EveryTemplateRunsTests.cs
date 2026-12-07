@@ -94,6 +94,27 @@ public sealed class EveryTemplateRunsTests(ITestOutputHelper output) : IDisposab
             $"{template} wrote no result");
     }
 
+    /// <summary>A template whose flight-time ceiling is an expression can be shortened too.</summary>
+    /// <remarks>
+    /// Whether a template is shortened turns on its estimate, which is measured on the machine
+    /// running the test, so a slower runner shortens templates a faster one runs whole. The
+    /// 3-D linear trap's ceiling is its hold time by expression; on the Linux runner its estimate
+    /// crossed the threshold and the test found nothing it could scale.
+    /// </remarks>
+    [Fact]
+    public void ATemplateWhoseCeilingIsAnExpressionCanBeShortened()
+    {
+        Assert.Equal(0, Run("init", _root).Exit);
+
+        var model = Path.Combine(_root, "models", "trap.json");
+        Assert.Equal(0, Run("new", model, "--from-template", "linear-ion-trap-3d").Exit);
+
+        Shorten(model, 1e-3);
+
+        Assert.Contains("(holdTime) * 0.001", File.ReadAllText(model), StringComparison.Ordinal);
+        Assert.Equal(0, Run("validate", model).Exit);
+    }
+
     // Whether any "mode" in the document - the model's own or a phase's - is diffusion.
     private static bool UsesDiffusion(string path)
     {
@@ -107,7 +128,9 @@ public sealed class EveryTemplateRunsTests(ITestOutputHelper output) : IDisposab
         return Walk(JsonNode.Parse(File.ReadAllText(path)));
     }
 
-    // Every literal duration and the flight-time ceiling, scaled.
+    // Every duration and the flight-time ceiling, scaled, whether written as a value or as an
+    // expression. Which templates are shortened depends on this machine's speed - the estimate
+    // is measured - so any template may be, and every spelling of a duration must be scalable.
     private static void Shorten(string path, double factor)
     {
         var document = JsonNode.Parse(File.ReadAllText(path))!;
@@ -123,6 +146,15 @@ public sealed class EveryTemplateRunsTests(ITestOutputHelper output) : IDisposab
                         if (key is "duration" or "maximumFlightTime" && value is JsonObject q && q["value"] is JsonValue v)
                         {
                             q["value"] = v.GetValue<double>() * factor;
+                            scaled++;
+                        }
+                        else if (key is "duration" or "maximumFlightTime" && value is JsonObject e && e["expression"] is JsonValue x)
+                        {
+                            // A duration written over the parameters (linear-ion-trap-3d's ceiling is
+                            // its hold time) is scaled as an expression: the factor is dimensionless.
+                            e["expression"] = string.Create(
+                                System.Globalization.CultureInfo.InvariantCulture,
+                                $"({x.GetValue<string>()}) * {factor:R}");
                             scaled++;
                         }
                         else

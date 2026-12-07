@@ -6162,3 +6162,12 @@ Two findings from Stage 1 that bear on the spec:
   and fails when the step is let ten times past the drift limit, which turns the density to NaN.
   The TIMS capacity row that raised this is a confined two-mobility 2.5 ms hold, unlike either
   case here, and stays unverified. No code changed; no number moves.
+
+- **The every-template test failed on the Linux runner, because which templates it shortens
+  depends on the machine.** The estimate is measured, and on a slower runner
+  `linear-ion-trap-3d`'s crossed the 30 s threshold, so the test shortened it - and its only
+  duration, the flight-time ceiling, is written as the expression `holdTime`, which the test could
+  not scale, so it stopped with "nothing to shorten". Durations written as expressions are now
+  scaled as `(expr) * factor`, and `ATemplateWhoseCeilingIsAnExpressionCanBeShortened` shortens that
+  template unconditionally, so the path is tested on every machine; removing the expression branch
+  fails it.
