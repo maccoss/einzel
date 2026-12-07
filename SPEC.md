@@ -3263,8 +3263,8 @@ published numbers.
   the plane memory statement the memory tests pin; it wants its own change with that statement
   re-derived; ~~**no test runs every template end to end at its defaults**~~ - **done,
   2026-12-07**: `EveryTemplateRunsTests` runs each of the 23 through `init`, `new
-  --from-template`, `estimate` and `run`, as shipped except the four diffusive ones (and any the
-  cost gate refuses), which run at a thousandth of every duration; putting back the
+  --from-template`, `estimate` and `run`, as shipped except the four diffusive ones (and any whose
+  estimate is over the cost gate's threshold), which run at a thousandth of every duration; putting back the
   `pnnl-ion-funnel` grid that ended past its detector fails it. About 3 minutes in Release. It
   also showed `estimate` passing `tims-tandem` as seconds while a run takes hours, which is the
   known diffusive drift-limit gap rather than a new one.

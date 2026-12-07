@@ -20,7 +20,7 @@ namespace Einzel.Cli.Tests;
 /// templates, diffusive runs over milliseconds). They run with every phase duration and the
 /// flight-time ceiling at a thousandth, which still exercises everything a run checks and builds
 /// before it steps; what it does not exercise is the long run itself. A template is shortened
-/// where its own estimate refuses it, and wherever it steps a density - the estimate cannot see
+/// where its own estimate is over the cost gate's threshold, and wherever it steps a density - the estimate cannot see
 /// a diffusive run's drift limit and passed <c>tims-tandem</c> as seconds while it ran for hours -
 /// so every other template is run exactly as shipped.
 /// </para>
@@ -65,14 +65,18 @@ public sealed class EveryTemplateRunsTests(ITestOutputHelper output) : IDisposab
         var model = Path.Combine(_root, "models", $"{template}.json");
         Assert.Equal(0, Run("new", model, "--from-template", template).Exit);
 
+        // Under --json the estimate exits 0 above the threshold and says so in the document,
+        // so the gate is read from aboveThreshold, not from the exit code.
         var (estimateExit, estimate, _) = Run("estimate", model, "--json");
-        Assert.True(estimateExit is 0 or 3, $"estimate exited {estimateExit}: {estimate}");
+        Assert.True(estimateExit == 0, $"estimate exited {estimateExit}: {estimate}");
 
-        var seconds = JsonDocument.Parse(estimate).RootElement.GetProperty("seconds").GetDouble();
+        var root = JsonDocument.Parse(estimate).RootElement;
+        var seconds = root.GetProperty("seconds").GetDouble();
+        var aboveThreshold = root.GetProperty("aboveThreshold").GetBoolean();
         // A diffusive run is shortened whatever its estimate says: the drift limit needs a field
         // the estimate has not solved, so for the TIMS templates it reads four orders low
         // (seconds against hours) and passes the gate.
-        var shortened = estimateExit == 3 || UsesDiffusion(model);
+        var shortened = aboveThreshold || UsesDiffusion(model);
 
         if (shortened)
         {

@@ -6106,7 +6106,7 @@ Two findings from Stage 1 that bear on the spec:
   stored result. Nineteen run exactly as shipped. The PNNL funnel and the three TIMS templates run
   for milliseconds of a diffusive density and would take minutes to hours, so they run with every
   phase duration and the flight-time ceiling at a thousandth - everything a run checks and builds,
-  and not the long run itself. They are picked by their mode as well as by the cost gate, and the
+  and not the long run itself. They are picked by their mode as well as by the estimate's `aboveThreshold`, and the
   first version learned why: picked by the gate alone, `tims-tandem` was estimated at seconds,
   passed, and was still running two hours later - the diffusive drift limit the estimate cannot
   see, already recorded. Putting back the PNNL grid that ended past its detector fails the test
