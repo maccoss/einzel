@@ -380,6 +380,15 @@ public sealed class SubprocessRunnerTests(ITestOutputHelper output) : IDisposabl
             ?? throw new InvalidOperationException("the system gave no start and exit time for the child"));
         var decided = stops.Min(stop => stop.KillIssuedMs);
 
+        // The floor above is on the call's wall clock, which also holds whatever the host did
+        // after the child was gone - so a stop decided at once and followed by seconds of
+        // cleanup would pass it without the timeout ever having been served. The decision is
+        // held to the same floor.
+        Assert.True(
+            decided >= 0.8 * TimeoutMs,
+            $"the runner decided to stop the runaway at {decided:F0} ms against a declared "
+            + $"{TimeoutMs} ms, which is too early to have been the timeout");
+
         Assert.True(
             lived - bare < 10.0 * TimeoutMs,
             $"once the {bare:F0} ms of interpreter start is taken off, the runaway lived "

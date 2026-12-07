@@ -249,9 +249,13 @@ public sealed class SubprocessRunner
         {
             var issued = clock.Elapsed.TotalMilliseconds;
 
+            // Read while the child still exists: on Linux the start time comes from /proc, which
+            // is gone once the killed child has been reaped.
+            var started = StartedAt(process);
+
             Kill(process);
 
-            LastStop = new StopTimes(issued, Lifetime(process), clock.Elapsed.TotalMilliseconds);
+            LastStop = new StopTimes(issued, Lifetime(process, started), clock.Elapsed.TotalMilliseconds);
 
             throw new EinzelException(new EinzelError
             {
@@ -413,17 +417,32 @@ public sealed class SubprocessRunner
     [ThreadStatic]
     internal static StopTimes? LastStop;
 
-    private static double? Lifetime(Process process)
+    private static DateTime? StartedAt(Process process)
     {
         try
         {
-            return process.HasExited ? (process.ExitTime - process.StartTime).TotalMilliseconds : null;
+            return process.StartTime;
         }
-        catch (Exception unavailable) when (unavailable is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        catch (Exception unavailable) when (Unavailable(unavailable))
         {
             return null;
         }
     }
+
+    private static double? Lifetime(Process process, DateTime? started)
+    {
+        try
+        {
+            return started is { } start && process.HasExited ? (process.ExitTime - start).TotalMilliseconds : null;
+        }
+        catch (Exception unavailable) when (Unavailable(unavailable))
+        {
+            return null;
+        }
+    }
+
+    private static bool Unavailable(Exception exception) =>
+        exception is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException;
 
     private static void Kill(Process process)
     {
