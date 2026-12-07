@@ -6202,3 +6202,17 @@ Two findings from Stage 1 that bear on the spec:
   reading the file again in the dry run fails it. The item's other two parts - `verify` calling
   results stale after a value is set and set back, because the document is rewritten in canonical
   form, and the write of an out-of-bounds value exiting 1 - are left as decisions.
+
+- **The plane solver builds each coarse mask once.** `PoissonSolver2D` asked the geometry for a
+  coarse level's mask at every level of every V-cycle, where the volume path memoises.
+  `GeometryBuilder.Coarsener` now builds one per grid size and keeps it for the solve; the
+  sensitivity fields use it too. Release `einzel solve`, process start included, best of three:
+  ion funnel 1,041 to 787 ms, einzel lens 667 to 593, mirror pair 457 to 452, with output
+  identical on all three. **Keeping the masks costs memory, and the statement says so**: from the
+  second cycle on every level below the first coarse one holds its mask and cut links at the
+  plane's peak, a twelfth of the fine level's, so `SolveMemory.PlanePeak` goes from 135.25 to
+  141.33 bytes a node; measured 141.51 on four rods. Both directions mutation-checked: the old
+  statement against kept masks reads 141.51 and fails, and the new statement against a build that
+  stores no mask reads 135.35 and fails. **A first mutation passed and was wrong**: it rebuilt
+  each mask but still stored it, so the latest of every level stayed alive and the memory looked
+  the same - a reversion has to put back what was alive, not only the work.

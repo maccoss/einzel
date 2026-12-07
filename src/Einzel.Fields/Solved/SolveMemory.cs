@@ -309,6 +309,13 @@ public static class SolveMemoryModel
     /// every later instant holds less: 135.25 bytes a node.
     /// </para>
     /// <para>
+    /// <b>Plus every deeper level's mask, kept: 141.33.</b> The coarse masks are built once and
+    /// kept for the solve (<c>GeometryBuilder.Coarsener</c>), so from the second V-cycle on the
+    /// masks below the first coarse level - a sixteenth, a sixty-fourth and so on, a twelfth of
+    /// the fine mask and cut links in all - are alive at that instant too. Measured 141.51 on the
+    /// quadrupole from 66 k to 263 k nodes, against 135.4 before the masks were kept.
+    /// </para>
+    /// <para>
     /// <b>This said 143.25, with the fine residual held, and that was true of first-tier code
     /// only.</b> The V-cycle kept the residual as a local of the frame that went on to recurse,
     /// and first-tier code - what a method runs as until it has been called often enough to be
@@ -331,7 +338,8 @@ public static class SolveMemoryModel
     /// </remarks>
     public const double PlanePeak =
         PlaneMask + PlaneCutLinks + Fields
-        + ((PlaneMask + (2 * PlaneCutLinks) + (2 * sizeof(double))) / 4.0);
+        + ((PlaneMask + (2 * PlaneCutLinks) + (2 * sizeof(double))) / 4.0)
+        + ((PlaneMask + PlaneCutLinks) / 12.0);
 
     /// <summary>What a finished field keeps per channel: its solved potential.</summary>
     /// <remarks>

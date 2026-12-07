@@ -3283,13 +3283,13 @@ published numbers.
   atomic pointer, with the readers taught it, which is a design decision. And the sidecar files
   a result lists (`.vtu`, `.vti`, `arrivals.csv`) are still written straight into place before the
   pair. Not done: a study's manifest and outcome (`StudyCommand`) are still written apart.
-  **2-D coarse masks are rebuilt every V-cycle** (confirmed, `PoissonSolver2D` asks the builder
-  at every level of every cycle) where the 3-D path memoises. **Measured 2026-12-07, not
-  changed:** a memo per grid size took Release `einzel solve` from 1,050 to 790 ms on the ion
-  funnel, 680 to 590 ms on the einzel lens and 470 to 440 ms on the mirror pair (process start
-  included, answers identical), but it keeps every coarse mask alive for the solve, which moves
-  the plane memory statement the memory tests pin; it wants its own change with that statement
-  re-derived; ~~**no test runs every template end to end at its defaults**~~ - **done,
+  ~~**2-D coarse masks are rebuilt every V-cycle**~~ - **done, 2026-12-07**: `GeometryBuilder.Coarsener`
+  builds each coarse level's mask once per grid size and keeps it for the solve, as the 3-D path
+  does. Release `einzel solve` (process start included, answers identical): ion funnel 1,041 to
+  787 ms, einzel lens 667 to 593, mirror pair 457 to 452. The plane memory statement is
+  re-derived to 141.33 bytes a node (every deeper level's mask, a twelfth of the fine level's);
+  measured 141.51; a build that rebuilds the masks reads 135.35 and fails it, and so does the old
+  statement against the kept masks; ~~**no test runs every template end to end at its defaults**~~ - **done,
   2026-12-07**: `EveryTemplateRunsTests` runs each of the 23 through `init`, `new
   --from-template`, `estimate` and `run`, as shipped except the four diffusive ones (and any whose
   estimate is over the cost gate's threshold), which run at a thousandth of every duration; putting back the

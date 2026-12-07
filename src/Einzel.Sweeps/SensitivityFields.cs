@@ -101,7 +101,7 @@ public static class SensitivityFields
             mask,
             element.Solve.Tolerance,
             maximumCycles: 400,
-            coarsen: coarse => GeometryBuilder.BuildMask(element.Solve, coarse));
+            coarsen: GeometryBuilder.Coarsener(element.Solve));
 
         return (potential, element.Solve);
     }
