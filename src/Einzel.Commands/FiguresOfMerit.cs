@@ -1596,6 +1596,11 @@ public static class FiguresOfMerit
 
         var (field, fieldWarnings) = Fields.FieldAssembly.BuildReported(model);
 
+        if (RefuseDefectiveField.Value)
+        {
+            Fields.FieldAssembly.ThrowIfDefective(fieldWarnings);
+        }
+
         if (model.Phases.Count > 0)
         {
             var sequenced = SequencedRun.Execute(model, field, DeclaredFlight.GasFor(model));
@@ -2420,6 +2425,18 @@ public static class FiguresOfMerit
         SpaceChargeMode = "none",
     };
 
+    /// <summary>
+    /// True while a caller that hands in a sink still wants a field the engine knows is wrong
+    /// refused, as the bare <see cref="FieldAssembly.Build"/> refuses it.
+    /// </summary>
+    /// <remarks>
+    /// A sink turns a field's validity violations into warnings on the figure, which is right
+    /// for a study's ledger. <c>einzel test</c> also hands in a sink, so its assertions carry
+    /// what their figure earned, and still refuses a defective field, as it did before it had
+    /// one. Flowing with the call, so the figure's own parallel work sees it.
+    /// </remarks>
+    internal static readonly AsyncLocal<bool> RefuseDefectiveField = new();
+
     /// <summary>Where and how fast an ion at a given fractional energy offset starts.</summary>
     /// <remarks>
     /// <b>Energy scales as the square of speed</b>, so a fractional energy offset is a
@@ -2451,6 +2468,11 @@ public static class FiguresOfMerit
         else
         {
             var (built, fieldWarnings) = FieldAssembly.BuildReported(model);
+
+            if (RefuseDefectiveField.Value)
+            {
+                FieldAssembly.ThrowIfDefective(fieldWarnings);
+            }
 
             Forward(fieldWarnings, report);
             field = built;

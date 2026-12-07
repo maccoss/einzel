@@ -304,7 +304,22 @@ public static class TestCommand
 
         var evaluate = FiguresOfMerit.Evaluator(
             figure.Name, expectation.EnergySpread, expectation.Ions, Report);
-        var observed = evaluate(model);
+
+        // The sink carries the figure's warnings onto the assertion; it must not also turn a
+        // field the engine knows is wrong into one more warning beside a passing assertion.
+        // `einzel test` refused such a field before it had a sink, and still does.
+        double? observed;
+        var refusing = FiguresOfMerit.RefuseDefectiveField.Value;
+        FiguresOfMerit.RefuseDefectiveField.Value = true;
+
+        try
+        {
+            observed = evaluate(model);
+        }
+        finally
+        {
+            FiguresOfMerit.RefuseDefectiveField.Value = refusing;
+        }
 
         if (observed is not { } value)
         {
