@@ -180,6 +180,75 @@ public sealed class AnalysisTests
     }
 
     [Fact]
+    public void EachCoefficientsStandardErrorIsItsOwnScatterUnderNoise()
+    {
+        // The reported standard errors must be the scatter each coefficient actually has
+        // when the flight times carry noise of a known size - measured here by refitting
+        // a known cubic two thousand times under fresh Gaussian noise. The nominal sample
+        // is kept noise-free so T0 is exact and the noise enters the targets alone, which
+        // is the case the s^2 (X^T X)^-1 formula describes.
+        const int Trials = 2000;
+        const double Sigma = 1e-5;
+        var random = new Random(20261206);
+        var draws = new double[3][];
+        var reported = new double[3];
+
+        for (var c = 0; c < 3; c++)
+        {
+            draws[c] = new double[Trials];
+        }
+
+        for (var t = 0; t < Trials; t++)
+        {
+            var samples = new List<(double, double)>();
+
+            for (var k = 0; k < 11; k++)
+            {
+                var d = -0.05 + (0.1 * k / 10.0);
+                var exact = 1.0 + (0.25 * d) - (0.5 * d * d) + (0.125 * d * d * d);
+                var noise = k == 5 ? 0.0 : Sigma * Gaussian(random);
+                samples.Add((d, 100e-6 * (exact + noise)));
+            }
+
+            var focus = FocusingAnalysis.Fit(samples);
+
+            for (var c = 0; c < 3; c++)
+            {
+                draws[c][t] = focus.Coefficients[c];
+                reported[c] += focus.StandardErrors[c] * focus.StandardErrors[c] / Trials;
+            }
+        }
+
+        for (var c = 0; c < 3; c++)
+        {
+            var mean = draws[c].Average();
+            var scatter = Math.Sqrt(draws[c].Sum(x => (x - mean) * (x - mean)) / (Trials - 1));
+
+            // The root of the mean reported variance, which is unbiased where the mean
+            // reported error is not (E[s] < sigma at 7 degrees of freedom). A sample
+            // standard deviation over 2000 draws is good to about 1.6%, so 5% is about
+            // three of those. Counting the nominal as a free observation reads 0.935.
+            Assert.InRange(Math.Sqrt(reported[c]) / scatter, 0.95, 1.05);
+        }
+
+        for (var c = 0; c < 3; c++)
+        {
+            reported[c] = Math.Sqrt(reported[c]);
+        }
+
+        // And the orders differ by far more than that, which is what one shared half-width
+        // hid: c3 divides by the cube of the offset.
+        Assert.True(reported[2] > 100 * reported[0], $"c3 {reported[2]:E3} against c1 {reported[0]:E3}");
+    }
+
+    private static double Gaussian(Random random)
+    {
+        var u = 1.0 - random.NextDouble();
+        var v = random.NextDouble();
+        return Math.Sqrt(-2.0 * Math.Log(u)) * Math.Cos(2.0 * Math.PI * v);
+    }
+
+    [Fact]
     public void FittingNeedsEnoughSamplesForTheRequestedOrder()
     {
         var samples = new List<(double, double)> { (-0.01, 1e-6), (0.0, 1e-6), (0.01, 1e-6) };

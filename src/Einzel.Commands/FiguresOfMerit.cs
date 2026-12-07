@@ -930,11 +930,14 @@ public static class FiguresOfMerit
                 Core.Results.WarningSeverity.Qualified));
         }
 
+        // Each coefficient's own standard error from the fit's covariance. The residual
+        // over the spread, which this used to carry for every order, is about c1's error
+        // and understates c3's by roughly the spread squared over the sample count.
         return new Core.Results.Measured(
             quantity,
             Core.Results.UncertaintyInterval.Symmetric(
                 quantity,
-                Core.Units.Quantity.Number(fit.ResidualOfFit / spread),
+                Core.Units.Quantity.Number(fit.StandardErrors[index]),
                 confidenceLevel: 0.68),
             new Core.Results.Evidence.Ensemble(samples.Count, Converged: fit.ResidualOfFit < 1e-6),
             warnings);

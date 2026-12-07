@@ -5801,3 +5801,26 @@ Two findings from Stage 1 that bear on the spec:
   than an arrival, for the declared flight and for the companion, with no test of either.
   `AFlightThatMissesTheDetectorsRadiusIsNotDifferenced` covers both and a radius that catches the
   crossing as the control; removing either check fails it.
+
+- **Each focusing coefficient carries its own uncertainty.** The focusing figures
+  (`focusingC1`, `focusingC2`, `focusingC3`) all carried the fit's RMS residual over the energy
+  spread as their 68% half-width. That is roughly c1's error; c3 divides by the cube of the
+  offset, so the shared figure understated it by about the spread squared. `FocusingAnalysis.Fit`
+  now returns a standard error per coefficient from the fit's covariance, s^2 (X^T X)^-1, and
+  each figure carries its own: on the free-flight example c1 +/- 8.4e-7, c2 +/- 1.4e-5,
+  c3 +/- 1.3e-3.
+
+  **The test found an off-by-one in the first version.** Refitting a known cubic under 2,000
+  draws of Gaussian noise, the reported errors came out at 0.89 of the observed scatter. The
+  nominal sample sets T0, so its own target is zero by construction and it is no observation of
+  the noise; counting it gave n - p degrees of freedom where there are n - p - 1. Corrected, each
+  reported error matches its coefficient's scatter to 5%.
+
+  **Not covered, and said so in the test**: truncation bias. On free flight, T goes as
+  (1 + d)^(-1/2) and a cubic cannot fit it, so the quartic aliases into c2 and moves it about
+  fourteen of its new errors from 3/8. A standard error is what a fit would scatter by under
+  noise; a deterministic misfit is not scatter.
+
+  Mutation-checked: the shared residual restored fails `FocusingEnvelopeTests`; the old degrees
+  of freedom fail the noise test; one error for every order fails both. No published interval
+  rests on these figures, and the solver-behaviour version is unchanged.

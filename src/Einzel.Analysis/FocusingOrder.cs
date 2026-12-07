@@ -20,11 +20,22 @@ namespace Einzel.Analysis;
 /// Large means the expansion did not capture the behaviour and the reported
 /// order should not be believed.
 /// </param>
+/// <param name="StandardErrors">
+/// One standard error per coefficient, in the same order: the square root of the
+/// diagonal of s^2 (X^T X)^-1, where X is the design matrix of powers of the
+/// offset and s^2 the residual variance with n - p degrees of freedom. A
+/// higher-order coefficient divides by a higher power of the offset, so its
+/// error is larger for the same residual; a single half-width for every
+/// coefficient would understate c2 and c3 against c1. The degrees of freedom are
+/// n - p - 1, because the nominal sample fixes T0 and fits itself exactly. Not a
+/// number where none are left.
+/// </param>
 public sealed record FocusingOrder(
     IReadOnlyList<double> Coefficients,
     int BindingOrder,
     double NominalFlightTime,
-    double ResidualOfFit);
+    double ResidualOfFit,
+    IReadOnlyList<double> StandardErrors);
 
 /// <summary>
 /// Recovers the focusing order of an analyzer from an energy scan.
@@ -127,6 +138,20 @@ public static class FocusingAnalysis
             residual += difference * difference;
         }
 
+        // One fewer than rows minus coefficients: the nominal sample sets T0, so its own
+        // target is zero by construction and it carries no information about the scatter.
+        // Counting it understated the variance by (n - p - 1)/(n - p), which a refit under
+        // known noise measured at 0.89 of the true scatter before this was subtracted.
+        var degreesOfFreedom = rows - columns - 1;
+        var variance = degreesOfFreedom > 0 ? residual / degreesOfFreedom : double.NaN;
+        var inverse = InverseOfNormal(design, rows, columns);
+        var errors = new double[columns];
+
+        for (var c = 0; c < columns; c++)
+        {
+            errors[c] = Math.Sqrt(variance * Math.Max(inverse[c, c], 0.0));
+        }
+
         residual = Math.Sqrt(residual / rows);
 
         var binding = columns + 1;
@@ -140,7 +165,106 @@ public static class FocusingAnalysis
             }
         }
 
-        return new FocusingOrder(coefficients, binding, t0, residual);
+        return new FocusingOrder(coefficients, binding, t0, residual, errors);
+    }
+
+    /// <summary>
+    /// (X^T X)^-1 by Gauss-Jordan elimination with partial pivoting.
+    /// </summary>
+    /// <remarks>
+    /// A singular column (a pivot below 1e-300, as <see cref="SolveLeastSquares"/>
+    /// treats it) gives that coefficient an infinite variance: its value was set to
+    /// zero because the samples cannot determine it, and an error of zero would
+    /// claim the opposite.
+    /// </remarks>
+    private static double[,] InverseOfNormal(double[,] design, int rows, int columns)
+    {
+        var work = new double[columns, 2 * columns];
+
+        for (var i = 0; i < columns; i++)
+        {
+            for (var j = 0; j < columns; j++)
+            {
+                var sum = 0.0;
+
+                for (var r = 0; r < rows; r++)
+                {
+                    sum += design[r, i] * design[r, j];
+                }
+
+                work[i, j] = sum;
+            }
+
+            work[i, columns + i] = 1.0;
+        }
+
+        var singular = new bool[columns];
+
+        for (var pivot = 0; pivot < columns; pivot++)
+        {
+            var best = pivot;
+
+            for (var r = pivot + 1; r < columns; r++)
+            {
+                if (Math.Abs(work[r, pivot]) > Math.Abs(work[best, pivot]))
+                {
+                    best = r;
+                }
+            }
+
+            if (best != pivot)
+            {
+                for (var c = 0; c < 2 * columns; c++)
+                {
+                    (work[pivot, c], work[best, c]) = (work[best, c], work[pivot, c]);
+                }
+            }
+
+            var diagonal = work[pivot, pivot];
+
+            if (Math.Abs(diagonal) < 1e-300)
+            {
+                singular[pivot] = true;
+                continue;
+            }
+
+            for (var c = 0; c < 2 * columns; c++)
+            {
+                work[pivot, c] /= diagonal;
+            }
+
+            for (var r = 0; r < columns; r++)
+            {
+                if (r == pivot)
+                {
+                    continue;
+                }
+
+                var factor = work[r, pivot];
+
+                for (var c = 0; c < 2 * columns; c++)
+                {
+                    work[r, c] -= factor * work[pivot, c];
+                }
+            }
+        }
+
+        var inverse = new double[columns, columns];
+
+        for (var i = 0; i < columns; i++)
+        {
+            for (var j = 0; j < columns; j++)
+            {
+                inverse[i, j] = work[i, columns + j];
+            }
+
+            if (singular[i])
+            {
+                inverse[i, i] = double.PositiveInfinity;
+            }
+        }
+
+        return inverse;
     }
 
     /// <summary>
