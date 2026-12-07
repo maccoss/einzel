@@ -3355,8 +3355,13 @@ the top-level help omitting `render still`, and `einzel new` onto an existing fi
 - **The shipped `einzel-lens` warns on its first solve** (`mesh.node-on-shared-face`, 148 nodes
   - one of the seventeen recorded under item 11), so the namesake template's first run is a
   caveat. The tutorial edits one bound to clear it; the template should not need that.
-- **No figure of merit says where a ray crosses the axis**, so a lens's focal length cannot be
-  scanned or optimised; the tutorial uses a second model whose detector plane is the axis.
+- ~~**No figure of merit says where a ray crosses the axis**~~ - **done, 2026-12-07**:
+  `axisCrossing` (mm) is where the nominal ion first crosses the x axis, its offset measured
+  along the direction it started off axis, landed on exactly as a detector plane is. Against a
+  closed form, a ray falling onto the axis in a uniform field, it agrees to 1e-9; on the shipped
+  einzel lens a scan gives 129.11588 and 96.844462 mm at 500 and 600 V, where the tutorial's
+  axis-detector runs give 129.115873 and 96.844457. A skew ray meeting the plane off the axis gets none, and a diffusive run is refused. `AxisCrossingTests`, mutation-checked. The
+  tutorial's scan still uses its second model, and now says the figure exists.
 - **`outline --set`** rewrites the whole document, so `verify` reports results stale after a
   value is set and set back; writes an out-of-bounds value while exiting 1; and its `--dry-run`
   skips the bounds check.

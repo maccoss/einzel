@@ -569,6 +569,7 @@ Python objectives will register into the same place when extensions land.
 | `confined` | 1 | Fraction still inside when the run ends: struck nothing, reached no detector. What a trap is measured by |
 | `transitTime` | µs | Mean time for a diffusive run's density to reach the collecting boundary. What a density has instead of a flight time |
 | `mobilityResolvingPower` | 1 | K/dK of a trapped ion mobility analyser's elution scan, read as V/dV: the ramped parameter at the arrival peak over how far it moves during the peak's Gaussian-equivalent FWHM. Needs a diffusive model whose sequence ramps exactly one parameter |
+| `axisCrossing` | mm | Where the nominal ion first crosses the x axis, as a position along x - for a lens fed a parallel ray, its focal point. Landed on exactly; none where the ion starts on the axis, never crosses it, or meets the plane off it (a skew ray). Refused for a run that steps a density |
 | `secularFrequencyX` | kHz | Strongest line below the drive in the ion's motion along x — the slow oscillation in the effective RF well |
 | `secularFrequencyY` | kHz | The same along y |
 | `secularFrequencyZ` | kHz | The same along z |
