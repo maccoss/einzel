@@ -6131,3 +6131,20 @@ Two findings from Stage 1 that bear on the spec:
   and asks for the session's parameters to the bit. Mutations, each failing its own test: values
   written `G6` (the replay), the document comparison dropped (the beyond-parameters case) and no
   spelling ever found (the replay and the two older journal assertions).
+
+- **`axisCrossing`: where a ray crosses the axis, as a figure of merit.** A lens's focal point
+  could be read only by making a second model whose detector plane is the axis, which is what the
+  first-lens tutorial does, so it could not be scanned or optimised from the lens itself. The
+  figure flies the nominal ion with the plane through the x axis - normal to the direction the ion
+  started off it - as its stopping surface, so the crossing is landed on exactly rather than
+  interpolated between samples, and reports x there. x is the axis of rotation of an axisymmetric
+  solve and the beam axis of the lens templates. None where the ion starts on the axis, strikes
+  something or never crosses within the time limit. Against a closed form - an ion at height y0
+  falling onto the axis in a uniform field crosses at `x0 + v sqrt(2 y0 m / qE)` - it agrees to
+  1e-9, and a launch below the axis into the mirrored field crosses at the same x to the bit. On
+  the shipped einzel lens a scan gives 129.11588 and 96.844462 mm at 500 and 600 V against the
+  tutorial's axis-detector runs at 129.115873 and 96.844457 (one flight against the convergence
+  ladder's). Mutations: reporting x whatever the outcome fails the ray pushed away from the axis,
+  and measuring the offset along +y alone fails the launch below it. Removing the on-axis guard
+  fails nothing, since a stop function that is not a number never fires and the flight runs to its
+  limit; the guard saves that flight.

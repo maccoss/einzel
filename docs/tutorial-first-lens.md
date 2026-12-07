@@ -536,8 +536,9 @@ file that names a model, a parameter and a figure of merit. Create
 ```
 
 `einzel schema --study` prints the full study format, including the list of
-figures of merit. None of them is "where the ray crosses the axis", so this scan
-records the time the ray takes to reach the axis instead. Because the detector is
+figures of merit. One of them, `axisCrossing`, is where the ray crosses the axis and
+needs no second model; this scan keeps the axis detector and records the time the ray
+takes to reach the axis instead. Because the detector is
 the axis, that time falls as the focus moves upstream. To read the crossing
 position itself at a particular voltage, use `einzel run` as in step 9.
 

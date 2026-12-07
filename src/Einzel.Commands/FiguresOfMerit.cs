@@ -207,6 +207,7 @@ public static class FiguresOfMerit
         new("focusingC2", "1", "The same for the second-order coefficient c2. A single-stage mirror at its first-order focus has c2 of order one half; a two-stage mirror cancels it too and its resolving power falls only as the cube of the energy spread. Minimise this AFTER c1, or combine the two in a Python objective - a weighted sum of the two is a design choice rather than a figure this build should pick for you.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
         new("focusingC3", "1", "The same for the third-order coefficient c3. With c1 and c2 both cancelled this is what binds, and a mirror pair holding all three near zero is what the literature calls a third-order temporal focus - the regime the Astral's mirrors are published as operating in. The fit is cubic, so this is its highest coefficient and the one most exposed to the fit residual; read it with focusing.fit-residual in view.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
         new("energyPlateau", "1", "Peak-to-peak excursion of the flight time across the declared energy spread, as a fraction of the nominal flight time - the quantity a multi-reflection mirror's plateau condition bounds, and what resolving power over that window is one over twice. Read from the raw energy scan with no fit, so a plateau with a dip in the middle is measured as wide as it is. Prefer this to resolvingPower as an optimiser objective for a mirror: the half-maximum width of a parabolic peak is flat near its own optimum and a search collapses onto a point without settling. The uncertainty carried is the largest step between adjacent samples, a bound on what the grid could have missed.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
+        new("axisCrossing", "mm", "Where the nominal ion first crosses the x axis, as a position along x: the first point at which its offset across the axis, measured along the direction it was launched off axis, reaches zero. For a lens fed a parallel ray this is the focal point, and the focal length is it less the lens's principal plane. x is the axis of rotation of an axisymmetric solve and the beam axis of the lens templates. The crossing is landed on exactly, as a detector plane would be; the declared detector is not consulted. None where the ion starts on the axis, strikes something, or never crosses it within the flight-time limit.", false, AccuracyClass.Trajectory, FlightBasis.OneFlight),
         new("oscillationFrequencyX", "kHz", "Strongest periodic line in the ion's motion along x, over the whole record. Unlike secularFrequencyX this does not need a drive: it is the frequency of whatever the ion is actually doing, which for an electrostatic orbital trap is the axial oscillation the instrument measures mass by. In a driven field it will find the drive itself, which is why the secular figures exist separately and exclude it.", false, AccuracyClass.Boundary, FlightBasis.OneFlight),
         new("oscillationFrequencyY", "kHz", "The same along y.", false, AccuracyClass.Boundary, FlightBasis.OneFlight),
         new("oscillationFrequencyZ", "kHz", "The same along z.", false, AccuracyClass.Boundary, FlightBasis.OneFlight),
@@ -578,6 +579,7 @@ public static class FiguresOfMerit
             "transitTime" => model => Transit(model, report),
             "radialSpread" => model => RadialSpread(model, report),
             "mobilityResolvingPower" => model => MobilityResolvingPower(model, report),
+            "axisCrossing" => model => AxisCrossing(model, report),
             "oscillationFrequencyX" => model => Oscillation(model, 0, report),
             "oscillationFrequencyY" => model => Oscillation(model, 1, report),
             "oscillationFrequencyZ" => model => Oscillation(model, 2, report),
@@ -1944,6 +1946,39 @@ public static class FiguresOfMerit
         }
 
         return density.Spread().Y;
+    }
+
+    /// <summary>Where the nominal ion first crosses the x axis, in metres along x.</summary>
+    /// <remarks>
+    /// The crossing is a stopping surface - the plane through the axis normal to the direction
+    /// the ion started off it - so the integrator lands on it exactly rather than leaving it to
+    /// be interpolated between samples. That is the tutorial's second model, a detector moved
+    /// onto the axis, made into a figure, so a focal point can be scanned and optimised without
+    /// a second document.
+    /// </remarks>
+    private static double? AxisCrossing(CompiledModel model, Action<Core.Results.ValidityWarning>? report)
+    {
+        var (launch, species, field, settings, _, collisions) = Setup(model, report: report);
+
+        var offY = launch.Position.Y;
+        var offZ = launch.Position.Z;
+        var off = Math.Sqrt((offY * offY) + (offZ * offZ));
+
+        if (!(off > 0.0))
+        {
+            return null;
+        }
+
+        var (uY, uZ) = (offY / off, offZ / off);
+
+        var result = FlyReported(
+            launch, species, field, settings,
+            (in PhaseState state) => (state.Position.Y * uY) + (state.Position.Z * uZ),
+            recorder: null, collisions, 0, report);
+
+        return result.Outcome == TrajectoryOutcome.StopConditionMet
+            ? result.FinalState.Position.X
+            : null;
     }
 
     /// <summary>
