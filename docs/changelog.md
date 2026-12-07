@@ -5998,6 +5998,35 @@ Two findings from Stage 1 that bear on the spec:
   half-in-flight gate removed and the run not carrying the warnings each fail their own. Not
   tested: the sequenced phase carrying the warnings.
 
+- **A step through a field that is not a number was accepted, which is why a NaN potential
+  made `einzel run` look like a hang.** #88 made such a potential unreachable from a document and
+  left the reason open. It was the step controller: a step is refused on `error > 1.0`, and every
+  comparison with NaN is false, so a step whose error norm was NaN was accepted. The clock became
+  NaN, no stop condition can be met at a time that is not a number, and the flight ran to its
+  step budget. Reproduced with a field that is NaN everywhere: **20,000,000 accepted steps, 0
+  refused**, ending `MaximumStepsExceeded` at x = NaN, t = NaN - once for each of the tolerance
+  ladder's three rungs. An analytic field, an imported one or an extension can still produce a
+  NaN, so the integrators are fixed rather than only the document.
+
+  Both now refuse a step whose error is not within tolerance, written `!(error <= 1.0)`, and
+  shrink it by the most the controller allows (a power of NaN is NaN). The single-ion path also
+  asks `!(step >= MinimumStep)`, because a field that is NaN at the launch gives a first step
+  that is NaN too, and refuses a launch position or velocity that is not finite with an
+  `ArgumentException`. A field that is NaN past a plane now ends the flight before the plane as
+  `StepSizeUnderflow`, at a finite time and place. **The space-charge packet was worse**: with
+  the same test it reported `MaximumFlightTimeReached` - a completed flight - at NaN.
+
+  For finite values every rewritten comparison answers exactly as before, so nothing that
+  finished moves. `NonFiniteFlightTests` has four cases; reverting each change fails its own -
+  the error test the plane case, the first-step test the all-NaN case (by hanging until the
+  test host is killed), the launch check the NaN launch, and the packet's test its packet case.
+
+  **From review:** the packet exempts a step cut to a switch or the ceiling closer than the
+  smallest step from the smallest-step refusal, and that exemption let a NaN error through: with a
+  ceiling half the smallest step away the packet still ended `MaximumFlightTimeReached` at NaN.
+  The exemption now covers a finite error only; `APacketWhoseOnlyStepIsASliverOfNotANumberIsNotCompleted`
+  fails with it removed. The single-ion path reaches such a sliver without stepping.
+
   that cap is skipped. Each has a test that fails with its fix reverted. **And a launch at a total
   energy nearly but not exactly zero** - a potential that is a rounding residue, 1e-14 V - had a
   characteristic speed of a fraction of a millimetre a second, so neither resting guard applied
