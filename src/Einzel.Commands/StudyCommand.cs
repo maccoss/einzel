@@ -392,7 +392,7 @@ public static class StudyCommand
     /// before its manifest, or edited since, is reported by <c>einzel verify</c>.
     /// </para>
     /// </remarks>
-    private static string WriteManifest(
+    private static string WriteManifest<T>(
         ProjectLayout project,
         string studyPath,
         string kind,
@@ -403,7 +403,8 @@ public static class StudyCommand
         long seed,
         ExtensionObjective.Provenance? extension,
         DateTimeOffset timestampUtc,
-        IReadOnlyDictionary<string, string> inputHashes)
+        IReadOnlyDictionary<string, string> inputHashes,
+        T outcome)
     {
         var manifest = new RunManifest
         {
@@ -432,18 +433,17 @@ public static class StudyCommand
 
         var stem = Path.GetFileNameWithoutExtension(studyPath);
         var path = Path.Combine(project.Results, $"{stem}.{kind}.manifest.json");
-        var outcome = Path.Combine(project.Results, $"{stem}.{kind}.json");
+        var outcomePath = Path.Combine(project.Results, $"{stem}.{kind}.json");
 
-        if (File.Exists(outcome))
+        // Hashed from the bytes this study wrote, not read back from the file, which another
+        // study of the same name may have replaced in between.
+        manifest = manifest with
         {
-            manifest = manifest with
+            ArtifactHashes = new SortedDictionary<string, string>(StringComparer.Ordinal)
             {
-                ArtifactHashes = new SortedDictionary<string, string>(StringComparer.Ordinal)
-                {
-                    [RunManifest.Portable(Path.GetRelativePath(project.Root, outcome))] = ContentHash.OfFile(outcome),
-                },
-            };
-        }
+                [RunManifest.Portable(Path.GetRelativePath(project.Root, outcomePath))] = ContentHash.OfBytes(OutcomeBytes(outcome)),
+            },
+        };
 
         ArtifactFiles.Write(null, path, ArtifactFiles.Utf8(manifest.ToJson()));
 
@@ -595,7 +595,7 @@ public static class StudyCommand
                     project, absolute, "sweep", modelPath, modelText,
                     document.SchemaVersion,
                     document.Transport?.Mode ?? "trajectory", study.Seed, extension,
-                    DateTimeOffset.UtcNow, inputHashes),
+                    DateTimeOffset.UtcNow, inputHashes, outcome),
             ],
         };
     }
@@ -696,7 +696,7 @@ public static class StudyCommand
                     project, absolute, "scan", modelPath, modelText,
                     document.SchemaVersion,
                     document.Transport?.Mode ?? "trajectory", study.Seed, extension,
-                    DateTimeOffset.UtcNow, inputHashes),
+                    DateTimeOffset.UtcNow, inputHashes, outcome),
             ],
         };
     }
@@ -790,7 +790,7 @@ public static class StudyCommand
                     project, absolute, "boundary", modelPath, modelText,
                     document.SchemaVersion,
                     document.Transport?.Mode ?? "trajectory", study.Seed, extension,
-                    DateTimeOffset.UtcNow, inputHashes),
+                    DateTimeOffset.UtcNow, inputHashes, outcome),
             ],
         };
     }
@@ -889,7 +889,7 @@ public static class StudyCommand
                     project, absolute, "optimise", modelPath, modelText,
                     document.SchemaVersion,
                     document.Transport?.Mode ?? "trajectory", study.Seed, extension,
-                    DateTimeOffset.UtcNow, inputHashes),
+                    DateTimeOffset.UtcNow, inputHashes, outcome),
             ],
         };
     }
@@ -948,13 +948,15 @@ public static class StudyCommand
         });
     }
 
+    private static byte[] OutcomeBytes<T>(T outcome) => ArtifactFiles.Utf8(CommandJson.Write(outcome));
+
     private static string Write<T>(ProjectLayout project, string studyPath, string kind, T outcome)
     {
         Directory.CreateDirectory(project.Results);
 
         var stem = Path.GetFileNameWithoutExtension(studyPath);
         var path = Path.Combine(project.Results, $"{stem}.{kind}.json");
-        ArtifactFiles.Write(null, path, ArtifactFiles.Utf8(CommandJson.Write(outcome)));
+        ArtifactFiles.Write(null, path, OutcomeBytes(outcome));
 
         return Path.GetRelativePath(project.Root, path);
     }

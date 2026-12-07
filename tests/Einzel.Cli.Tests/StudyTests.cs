@@ -602,6 +602,22 @@ public sealed class VerifyTests : IDisposable
         Assert.Contains("vouches for", stderr, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A first run killed after its result and before its manifest leaves a result with nothing
+    /// vouching for it, and verify reports it rather than "no stored results" (from review).
+    /// </summary>
+    [Fact]
+    public void AResultWithNoManifestIsCaught()
+    {
+        RunOnce();
+        File.Delete(Directory.EnumerateFiles(Path.Combine(_root, "results"), "*.manifest.json").Single());
+
+        var (exitCode, stdout, _) = Run("verify", _root, "--json");
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("has no manifest", stdout, StringComparison.Ordinal);
+    }
+
     /// <summary>A file the run wrote beside its result is vouched for too, so one that is gone is caught.</summary>
     [Fact]
     public void AMissingSidecarIsCaught()

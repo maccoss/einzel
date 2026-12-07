@@ -99,6 +99,9 @@ public sealed record VerifyOutcome
 /// </remarks>
 public static class VerifyCommand
 {
+    private static readonly string[] StudyOutcomeSuffixes =
+        [".sweep.json", ".scan.json", ".boundary.json", ".optimise.json"];
+
     private static readonly string[] StudyManifestSuffixes =
         [".sweep.manifest.json", ".scan.manifest.json", ".boundary.manifest.json", ".optimise.manifest.json"];
 
@@ -127,6 +130,44 @@ public static class VerifyCommand
         {
             results.Add(Verify(layout, path));
         }
+
+        // A manifest is written last, so a run or study killed before it leaves an answer with
+        // nothing vouching for it. Enumerating manifests alone would never see one, and the
+        // project would verify as having nothing stored.
+        foreach (var answer in Directory.GetFiles(layout.Results, "*.json"))
+        {
+            var name = Path.GetFileName(answer);
+            var stem = name.EndsWith(".result.json", StringComparison.Ordinal)
+                ? name[..^".result.json".Length]
+                : StudyOutcomeSuffixes.Any(s => name.EndsWith(s, StringComparison.Ordinal))
+                    ? name[..^".json".Length]
+                    : null;
+
+            if (stem is null)
+            {
+                continue;
+            }
+
+            var manifest = Path.Combine(layout.Results, stem + ".manifest.json");
+
+            if (!File.Exists(manifest))
+            {
+                results.Add(new VerifiedResult
+                {
+                    Manifest = Path.GetRelativePath(layout.Root, manifest),
+                    ModelMatches = false,
+                    EngineMatches = false,
+                    SolverMatches = false,
+                    SameMachine = false,
+                    Drift = [$"'{Path.GetRelativePath(layout.Root, answer)}' has no manifest: the run or study that "
+                        + "wrote it was interrupted before its manifest, or the manifest was deleted, so nothing "
+                        + "says what produced it"],
+                    Notes = [],
+                });
+            }
+        }
+
+        results.Sort((a, b) => StringComparer.Ordinal.Compare(a.Manifest, b.Manifest));
 
         return new VerifyOutcome { Root = layout.Root, Results = results };
     }

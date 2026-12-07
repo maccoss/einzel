@@ -1589,12 +1589,12 @@ A stored result does not read back.
 
 ### report.run-interrupted
 
-A run left a checkpoint and no result.
+A run did not finish: it left a checkpoint and no result, or an answer and no manifest.
 
 - **Severity:** Qualified
 - **Raised by:** `report`
-- **When:** A `.progress.json` without a result.
-- **What to do:** Give the run longer, a coarser mesh, or a machine nobody will reboot.
+- **When:** A `.progress.json` without a result, or a result or study outcome without the manifest that is written last.
+- **What to do:** Give the run longer, a coarser mesh, or a machine nobody will reboot; for an answer with no manifest, run it again.
 - **Source:** `Einzel.Commands/ReportCommand.cs:348`
 
 ### report.study-not-rendered

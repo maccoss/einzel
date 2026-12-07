@@ -346,10 +346,9 @@ public static class ReportCommand
             // commonest reason to be reading a report at all.
             warnings.Add(new ValidityWarning(
                 "report.run-interrupted",
-                $"{interrupted} run(s) here left a checkpoint and no result, so they did not "
-                + "finish - or have not finished yet. Each says how far it got and carries "
-                + "the phases that completed; the checkpoint is removed when a run writes "
-                + "its answer",
+                $"{interrupted} run(s) here did not finish, or have not finished yet: a checkpoint "
+                + "with no result, or an answer with no manifest, which is written last. Each says "
+                + "how far it got; the checkpoint is removed when a run writes its answer",
                 WarningSeverity.Qualified));
         }
 
@@ -415,6 +414,20 @@ public static class ReportCommand
     private static ReportedRun Describe(ProjectLayout layout, VerifiedResult verified)
     {
         var manifestPath = Path.Combine(layout.Root, verified.Manifest);
+
+        // An answer with no manifest at all: written last, the manifest is what a run killed
+        // before the end never wrote. That is an interrupted run, not one this page cannot read.
+        if (!File.Exists(manifestPath))
+        {
+            return new ReportedRun(
+                verified.Manifest, null, verified.Model, verified.RecordedModel,
+                "", "", 0, "", "", "", null, null, [], [], [], [],
+                false, verified.Drift, verified.Notes,
+                null,
+                null,
+                verified.Drift.Count > 0 ? verified.Drift[0] : "no manifest was written for this answer");
+        }
+
         RunManifest? manifest;
 
         try

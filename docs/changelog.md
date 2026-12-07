@@ -6215,4 +6215,13 @@ Two findings from Stage 1 that bear on the spec:
   they were written straight into place. Manifests written before carry no hashes and are checked
   as they were. `VerifyTests`: an edited result, a missing `.vtu`, an edited study outcome.
   Mutation-checked three ways: verify ignoring the hashes fails all three, the run not hashing its
-  sidecars fails the second, the study not hashing its outcome fails the third.
+  sidecars fails the second, the study not hashing its outcome fails the third. **From review**:
+  a *first* run killed between the renames left a result and no manifest, and verify enumerated
+  manifests only, so it reported nothing stored. A result or study outcome with no manifest is
+  now drift ("has no manifest"), and the report files it as interrupted - where it first said the
+  manifest "cannot be read" and called that a defect in the page. A study's manifest hashes the
+  outcome from the bytes it wrote rather than reading the file back, which another study of the
+  same name may have replaced. `AResultWithNoManifestIsCaught` fails with the new check removed.
+  **Not closed**: two concurrent runs of the same name can still interleave, so a run hashing its
+  sidecars from disk may vouch for the other's - a race older than this change, since such runs
+  already overwrite each other's files.
