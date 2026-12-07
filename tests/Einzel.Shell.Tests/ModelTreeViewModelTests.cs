@@ -38,7 +38,7 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         }
     }
 
-    private (ShellSession Session, ModelTreeViewModel Tree) Open()
+    private (ShellSession Session, ModelTreeViewModel Tree) Open(Func<string, string>? prepare = null)
     {
         Assert.Equal(0, Einzel.Cli.Program.Main(["init", _root]));
 
@@ -47,6 +47,11 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.Equal(
             0,
             Einzel.Cli.Program.Main(["new", path, "--from-example", "single-stage-reflectron"]));
+
+        if (prepare is not null)
+        {
+            File.WriteAllText(path, prepare(File.ReadAllText(path)));
+        }
 
         var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
 
@@ -296,8 +301,7 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
                 continue;
             }
 
-            var words = command["einzel ".Length..]
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            var words = Words(command["einzel ".Length..])
                 .Select(w => w == session.Journal.ModelPath ? replay : w)
                 .ToArray();
 
@@ -342,5 +346,107 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
 
         Assert.StartsWith("#", last, StringComparison.Ordinal);
         Assert.Contains("no einzel command", last, StringComparison.Ordinal);
+    }
+
+    /// <summary>A parameter whose name has a space in it is journalled as one quoted word.</summary>
+    /// <remarks>
+    /// Nothing restricts a parameter's name to an identifier, and <c>--set spare voltage=2</c>
+    /// reads as <c>--set spare</c> and a stray argument. The assignment is quoted as a path is.
+    /// </remarks>
+    [Fact]
+    public void ANameWithASpaceReplays()
+    {
+        var (session, tree) = Open(SpareParameter("spare voltage"));
+        var replay = Path.Combine(_root, "models", "replay.json");
+        File.Copy(session.Journal.ModelPath, replay);
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "spare voltage"), "2"));
+
+        var command = tree.Commands[^1];
+        output.WriteLine(command);
+        Assert.EndsWith("--set \"spare voltage=2\"", command, StringComparison.Ordinal);
+
+        var words = Words(command["einzel ".Length..])
+            .Select(w => w == session.Journal.ModelPath ? replay : w)
+            .ToArray();
+
+        Assert.Equal(0, Einzel.Cli.Program.Main(words));
+        Assert.Equal(2.0, Einzel.Io.ModelJson.Parse(File.ReadAllText(replay)).Parameters!["spare voltage"].Value);
+    }
+
+    /// <summary>A name holding '=' has no --set spelling, and the journal says so.</summary>
+    [Fact]
+    public void ANameWithAnEqualsSignSaysNoCommandReproducesIt()
+    {
+        var (_, tree) = Open(SpareParameter("a=b"));
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "a=b"), "2"));
+
+        output.WriteLine(tree.Commands[^1]);
+        Assert.StartsWith("#", tree.Commands[^1], StringComparison.Ordinal);
+    }
+
+    /// <summary>Undoing an agent's change that nulled a definition is recorded, not thrown.</summary>
+    [Fact]
+    public void AnUndoOfANulledDefinitionIsRecorded()
+    {
+        var (session, tree) = Open();
+        var agent = new JournalAuthor("agent", AuthorKind.Agent);
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(session.Journal.ModelPath))!;
+        document["parameters"]!["turningDepth"] = null;
+
+        session.Journal.Apply(agent, "null a definition", document.ToJsonString());
+
+        Assert.True(tree.Undo());
+
+        output.WriteLine(tree.Commands[^1]);
+        Assert.StartsWith("#", tree.Commands[^1], StringComparison.Ordinal);
+    }
+
+    // A free, unused parameter added to the reflectron, under the name given.
+    private static Func<string, string> SpareParameter(string name) => text =>
+    {
+        var document = System.Text.Json.Nodes.JsonNode.Parse(text)!;
+        document["parameters"]![name] = new System.Text.Json.Nodes.JsonObject { ["value"] = 1.0, ["unit"] = "V" };
+        return document.ToJsonString();
+    };
+
+    // A command line split as a shell would: on spaces, a double-quoted run kept as one word.
+    private static List<string> Words(string line)
+    {
+        var words = new List<string>();
+        var current = new System.Text.StringBuilder();
+        var quoted = false;
+        var any = false;
+
+        foreach (var c in line)
+        {
+            if (c == '"')
+            {
+                quoted = !quoted;
+                any = true;
+            }
+            else if (c == ' ' && !quoted)
+            {
+                if (any || current.Length > 0)
+                {
+                    words.Add(current.ToString());
+                }
+
+                current.Clear();
+                any = false;
+            }
+            else
+            {
+                current.Append(c);
+            }
+        }
+
+        if (any || current.Length > 0)
+        {
+            words.Add(current.ToString());
+        }
+
+        return words;
     }
 }

@@ -283,7 +283,16 @@ public sealed class ShellSession
     {
         var path = Quoted(Journal.ModelPath);
 
-        switch (OutlineCommand.SetsBetween(entry.Before, entry.After))
+        var found = OutlineCommand.SetsBetween(entry.Before, entry.After);
+
+        // The CLI reads --set at its first '=', so a name holding one cannot be addressed;
+        // nor can one holding a quote, which a command line has no way to carry here.
+        if (found?.Any(s => s.Name.Contains('=', StringComparison.Ordinal) || s.Name.Contains('"', StringComparison.Ordinal)) == true)
+        {
+            found = null;
+        }
+
+        switch (found)
         {
             case null:
                 return string.Create(
@@ -296,7 +305,7 @@ public sealed class ShellSession
             case var sets:
                 var assignments = string.Join(
                     " --set ",
-                    sets.Select(s => string.Create(CultureInfo.InvariantCulture, $"{s.Name}={s.Value:R}")));
+                    sets.Select(s => Quoted(string.Create(CultureInfo.InvariantCulture, $"{s.Name}={s.Value:R}"))));
 
                 return $"einzel outline {path} --set {assignments}";
         }

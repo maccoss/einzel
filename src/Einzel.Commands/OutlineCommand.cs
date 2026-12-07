@@ -291,7 +291,11 @@ public static class OutlineCommand
 
         foreach (var (name, old) in declared)
         {
-            if (!target.TryGetValue(name, out var next)
+            // A definition the document gives as null is left to the comparison below, which
+            // then finds the two differ: --set cannot write one, so no spelling exists.
+            if (old is null
+                || !target.TryGetValue(name, out var next)
+                || next is null
                 || old.Expression is not null
                 || next.Expression is not null
                 || next.Value is not { } value
@@ -307,9 +311,12 @@ public static class OutlineCommand
         {
             Parameters = was.Parameters?.ToDictionary(
                 pair => pair.Key,
-                pair => sets.FindIndex(s => s.Name == pair.Key) is var i and >= 0
+                pair => pair.Value is not null && sets.FindIndex(s => s.Name == pair.Key) is var i and >= 0
                     ? pair.Value with { Value = sets[i].Value }
-                    : pair.Value,
+
+                    // Null where the document said null, which the type does not admit and
+                    // the parser does: kept as it is, so the comparison still sees it.
+                    : pair.Value!,
                 StringComparer.Ordinal),
         };
 
