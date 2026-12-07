@@ -6182,3 +6182,12 @@ Two findings from Stage 1 that bear on the spec:
   meets it with its offset across the plane still standing, and now gets none unless that offset is
   under a millionth of the launch offset; and a run that steps a density in any phase is refused,
   since it has no ray. Each fails its own test with the fix removed.
+
+- **The every-template test failed on the Linux runner, because which templates it shortens
+  depends on the machine.** The estimate is measured, and on a slower runner
+  `linear-ion-trap-3d`'s crossed the 30 s threshold, so the test shortened it - and its only
+  duration, the flight-time ceiling, is written as the expression `holdTime`, which the test could
+  not scale, so it stopped with "nothing to shorten". Durations written as expressions are now
+  scaled as `(expr) * factor`, and `ATemplateWhoseCeilingIsAnExpressionCanBeShortened` shortens that
+  template unconditionally, so the path is tested on every machine; removing the expression branch
+  fails it.
