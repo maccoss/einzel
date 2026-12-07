@@ -3670,6 +3670,18 @@ public static class Program
     /// they typed.
     /// </para>
     /// </remarks>
+    /// <summary>A word as a command printed for pasting carries it.</summary>
+    /// <remarks>
+    /// Left bare when it holds only characters no shell treats specially; otherwise single-quoted,
+    /// which PowerShell and POSIX shells both read literally - so a path with a space, a
+    /// <c>$</c> or a backslash pastes as itself rather than as something the shell expanded
+    /// (from review). An embedded single quote is written the POSIX way, <c>'\''</c>.
+    /// </remarks>
+    internal static string ShellWord(string word) =>
+        word.Length > 0 && word.All(c => char.IsAsciiLetterOrDigit(c) || "_-.,/:=+@%".Contains(c, StringComparison.Ordinal))
+            ? word
+            : "'" + word.Replace("'", @"'\''", StringComparison.Ordinal) + "'";
+
     private static int Outline(CommandLine options)
     {
         if (options.Positional.Count == 0)
@@ -3757,7 +3769,7 @@ public static class Program
                 {
                     if (previous.Parameters.FirstOrDefault(p => p.Name == name) is { Value: { } old })
                     {
-                        putBack.Add(string.Create(CultureInfo.InvariantCulture, $"--set {name}={old:R}"));
+                        putBack.Add("--set " + ShellWord(string.Create(CultureInfo.InvariantCulture, $"{name}={old:R}")));
                     }
                 }
 
@@ -3789,7 +3801,7 @@ public static class Program
                     : "the edit was written, and the model now fails validation: exit 1 reports the model, "
                         + "not a failed edit"
                         + (putBack.Count > 0
-                            ? $". To put it back: einzel outline {(model.Any(char.IsWhiteSpace) ? $"\"{model}\"" : model)} {string.Join(' ', putBack)}"
+                            ? $". To put it back: einzel outline {ShellWord(model)} {string.Join(' ', putBack)}"
                             : string.Empty));
         }
 

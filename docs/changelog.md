@@ -6225,4 +6225,7 @@ Two findings from Stage 1 that bear on the spec:
   values written with `R`, the path quoted if it has a space). A dry run says the write would
   exit the same way. `AnInvalidWriteSaysItWasWrittenAndHowToPutItBack` runs the command it prints
   and finds the model valid and as it was, and checks that a valid edit says nothing of the
-  kind; removing the message fails it.
+  kind; removing the message fails it. **From review**, the printed words are written to paste as themselves:
+  single-quoted where they hold anything a shell treats specially - a space, a `$`, a backslash -
+  which PowerShell and POSIX shells both read literally, so a path or a parameter name with a
+  space no longer splits and `q$MODEL.json` no longer expands (`APrintedWordPastesAsItself`).

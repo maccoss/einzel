@@ -92,6 +92,24 @@ public sealed class OutlineSetTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
+    /// The printed command's words paste as themselves: bare where nothing in them is special to a
+    /// shell, single-quoted otherwise - a space, a <c>$</c> or a backslash would otherwise be split
+    /// or expanded (from review).
+    /// </summary>
+    [Theory]
+    [InlineData("models/q.json", "models/q.json")]
+    [InlineData("inscribedRadius=5", "inscribedRadius=5")]
+    [InlineData("my models/q.json", "'my models/q.json'")]
+    [InlineData("models/q$MODEL.json", "'models/q$MODEL.json'")]
+    [InlineData(@"C:\work\q.json", @"'C:\work\q.json'")]
+    [InlineData("spare voltage=4", "'spare voltage=4'")]
+    [InlineData("it's.json", @"'it'\''s.json'")]
+    public void APrintedWordPastesAsItself(string word, string printed)
+    {
+        Assert.Equal(printed, Program.ShellWord(word));
+    }
+
+    /// <summary>
     /// An edit that leaves the model invalid is written and exits 1, and says both: that exit 1
     /// is about the model rather than a failed edit, and the command that puts it back - which,
     /// run, leaves the model valid and as it was.
