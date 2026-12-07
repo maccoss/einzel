@@ -34,6 +34,10 @@ public sealed class FocusingEnvelopeTests(ITestOutputHelper output)
             var measured = FiguresOfMerit.Measure($"focusingC{c + 1}", model!);
 
             Assert.NotNull(measured);
+
+            // Every order here is many errors from zero, so none may be flagged as
+            // indistinguishable from it - the gate is the coefficient's own error.
+            Assert.DoesNotContain(measured!.Warnings, w => w.Code == "focusing.fit-residual");
             widths[c] = measured!.Uncertainty.WidthSi / 2.0;
             output.WriteLine($"c{c + 1} = {(measured.Uncertainty.LowerSi + measured.Uncertainty.UpperSi) / 2.0:E6} +/- {widths[c]:E3}");
         }

@@ -916,17 +916,21 @@ public static class FiguresOfMerit
         var quantity = Core.Units.Quantity.Number(value);
         var warnings = new List<Core.Results.ValidityWarning>();
 
-        // A residual comparable to the coefficient means the cubic did not capture the
-        // behaviour, so the order reported is not the order binding. Said rather than
-        // hidden: this is the one way a focusing fit misleads.
-        if (fit.ResidualOfFit > 0.1 * spread * Math.Max(value, 1e-12))
+        // An error comparable to the coefficient means the fit cannot tell this order from
+        // zero, so the order reported is not the order binding. Said rather than hidden: this
+        // is the one way a focusing fit misleads. Gated on the coefficient's own standard
+        // error: the residual over the spread, which this used to compare for every order, is
+        // about c1's error only, so a c3 many times smaller than its own error passed.
+        var error = fit.StandardErrors[index];
+
+        if (!(error <= 0.1 * Math.Max(value, 1e-12)))
         {
             warnings.Add(new Core.Results.ValidityWarning(
                 "focusing.fit-residual",
-                $"the energy scan fits T/T0 = 1 + c1 d + ... to an RMS residual of "
-                + $"{fit.ResidualOfFit:E3}, which is not small against the coefficient being "
-                + "reported - the expansion may not have captured the behaviour, and the "
-                + "binding order should not be believed",
+                $"the energy scan fits T/T0 = 1 + c1 d + ... and gives c{index + 1} = {value:E3} "
+                + $"with a standard error of {error:E3} (RMS residual {fit.ResidualOfFit:E3}), "
+                + "which is not small against the coefficient - the expansion may not have "
+                + "captured the behaviour, and the binding order should not be believed",
                 Core.Results.WarningSeverity.Qualified));
         }
 

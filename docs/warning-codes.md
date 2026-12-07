@@ -385,7 +385,7 @@ The energy-scan fit for a focusing coefficient is poor.
 
 - **Severity:** Qualified
 - **Raised by:** focusing-coefficient figures
-- **When:** The RMS residual exceeds 0.1 of the coefficient's spread.
+- **When:** The coefficient's own standard error exceeds a tenth of its magnitude (so a cancelled coefficient, such as c1 at a first-order focus, is flagged too).
 - **What to do:** Do not trust the binding order; narrow the energy range.
 - **Source:** `Einzel.Commands/FiguresOfMerit.cs:783`
 
