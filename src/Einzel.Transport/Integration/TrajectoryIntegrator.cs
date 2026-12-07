@@ -419,6 +419,9 @@ public static class TrajectoryIntegrator
                         state = new PhaseState(state.Position, here);
                         derivative = DormandPrince54.Derivative(in state, field, chargeToMass, time.Total);
                         fieldEvaluations++;
+                        RebaseEnergy(
+                            in state, species, field, ref initialEnergy, ref energyScale,
+                            ref maximumEnergyDrift, ref fieldEvaluations);
                     }
 
                     continue;
@@ -678,6 +681,9 @@ public static class TrajectoryIntegrator
                     derivative = DormandPrince54.Derivative(in state, field, chargeToMass, time.Total);
                     fieldEvaluations++;
                     recorder?.Offer(time.Total, in state, force: true);
+                    RebaseEnergy(
+                        in state, species, field, ref initialEnergy, ref energyScale,
+                        ref maximumEnergyDrift, ref fieldEvaluations);
                 }
             }
 
@@ -1508,6 +1514,50 @@ public static class TrajectoryIntegrator
     }
 
     /// <summary>
+    /// Takes the energy reference again after a collision, which changes the energy on purpose.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>ACC-4 measures the integrator, and between collisions the energy is conserved</b>, so
+    /// that is where it is measured. Against the launch energy, every static-field flight in gas
+    /// read a relative drift of order one - 10.8 for hard spheres and 2.5 for Langevin over 50 us
+    /// at 1 Pa, against 2.8e-14 for the same ion in vacuum - and carried
+    /// <c>ENERGY_DRIFT_EXCEEDS_BUDGET</c>, a non-suppressible violation that could not mean what it
+    /// says. The maximum over all segments is kept, so one bad segment still shows.
+    /// </para>
+    /// <para>
+    /// <b>The scale never shrinks.</b> It is the largest total energy the flight has had at a
+    /// reference: a thermalised ion in a field can have a total energy passing near zero, and a
+    /// drift relative to that would report the arithmetic of a small denominator, not the
+    /// integrator. An ion released at rest at zero potential, which has no scale until something
+    /// gives it one, is measured from its first collision on rather than not at all.
+    /// </para>
+    /// </remarks>
+    internal static void RebaseEnergy(
+        in PhaseState state,
+        IonSpecies species,
+        IElectrostaticField field,
+        ref double initialEnergy,
+        ref double energyScale,
+        ref double maximumDrift,
+        ref long fieldEvaluations)
+    {
+        // A driven field does work deliberately, so there is no conserved energy to track at all.
+        if (field is ITimeVaryingField)
+        {
+            return;
+        }
+
+        initialEnergy = TotalEnergy(in state, species, field, ref fieldEvaluations);
+        energyScale = Math.Max(energyScale, Math.Abs(initialEnergy));
+
+        if (double.IsNaN(maximumDrift) && energyScale > 0.0)
+        {
+            maximumDrift = 0.0;
+        }
+    }
+
+    /// <summary>
     /// Tracks the energy-conservation diagnostic, where there is one to track.
     /// </summary>
     /// <remarks>
@@ -1531,7 +1581,7 @@ public static class TrajectoryIntegrator
     /// without needing an invariant.
     /// </para>
     /// </remarks>
-    private static void TrackEnergyDrift(
+    internal static void TrackEnergyDrift(
         in PhaseState state,
         IonSpecies species,
         IElectrostaticField field,

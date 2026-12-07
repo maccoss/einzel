@@ -3037,12 +3037,22 @@ published numbers.
   `NonFiniteFlightTests` (a field NaN everywhere, NaN past a plane for a single ion and for a
   packet, a NaN launch); each of the four changes reverted fails its own test, the first-step
   one by hanging until the test host is killed.
-- **A static-field run in gas reports an ACC-4 energy-drift violation** (reproduced on a real
-  model, 2026-11-14), because collisions change the energy and only a driven field returns the
-  not-measured value. The einzel-lens gallery's gas series printed `ENERGY_DRIFT_EXCEEDS_BUDGET`
-  as a ValidityViolation on every hard-sphere run and on Langevin at 1e-3 and 2e-3 Torr, relative
-  drift of order 0.5 (`docs/gallery-einzel-lens.md`): a non-suppressible violation that cannot
-  mean what it says, which is the kind readers learn to skim.
+- ~~**A static-field run in gas reports an ACC-4 energy-drift violation**~~ - **done,
+  2026-12-07.** Reproduced first: an ion launched at 2000 m/s through 1000 V/m in 1 Pa of
+  nitrogen read a relative drift of 10.8 (hard sphere) and 2.5 (Langevin) against 2.8e-14 in
+  vacuum, and the accelerating-gap example at 100 V in a millibar of nitrogen printed
+  `ENERGY_DRIFT_EXCEEDS_BUDGET` through `einzel run` at 10.9. `TrajectoryIntegrator` now takes
+  the energy reference again after each collision, at both places it applies one (on a step, and
+  sooner than the smallest step), so ACC-4 measures the integrator between collisions, where the
+  field is static and energy is conserved: 1.5e-15, 5.6e-15 and 8.8e-16 on the same three
+  flights. An ion released at rest at zero potential, not measured before, is measured from its
+  first collision. A driven field still reports not measured; a vacuum flight is untouched.
+  Evidence: `GasEnergyDriftTests` (Transport: both collision models, a collision sooner than the
+  smallest step, the at-rest launch, the vacuum control) and `GasEnergyDriftRunTests` (`einzel
+  run` on the gap in gas). Mutation-checked (changelog), including the rule that the reference
+  scale never shrinks. The solver-behaviour version goes to 8 (6 went to #93; 7 was never released), since every stored gas drift moved.
+  Field-free gas runs never showed the defect - the flight between collisions is exact and takes
+  no integration step to measure at.
 - ~~**An ion at rest at zero potential has no resolution step cap**~~ - **done, 2026-12-07.**
   The single-ion cap was four resolution lengths at the launch speed, derived from the total
   energy - zero for an ion at rest at zero potential, so the cap was infinite all flight.
@@ -3065,7 +3075,7 @@ published numbers.
   test has no acceleration to compare with - there a launch that would cross under a hundredth of
   a resolution length in the whole flight is taken as at rest. Such a launch also has no energy
   scale, so its drift reads as not computed. **Still open:** the same residue in an analytic field, which
-  declares no resolution. Solver-behaviour version 7.
+  declares no resolution. Solver-behaviour version 9.
 - **Mean-field space charge has no dielectric-relaxation step limit** (suspected). At the TIMS
   capacity study's 10^8 row the relaxation time is of order 14 ns against a 56 ns step; halve
   the step or refresh every step before leaning on that row or its unexplained 19 percent.
