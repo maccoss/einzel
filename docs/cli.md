@@ -1409,9 +1409,9 @@ parsing output:
 | 0 | Success — though warnings may still be attached |
 | 1 | Validation failure: schema, units, bounds, solvability - including a mesh too large to solve (`GRID_TOO_LARGE`) |
 | 2 | Regime violation: the transport mode is outside its validity |
-| 3 | Cost-gate refusal |
+| 3 | Cost-gate refusal (`COST_GATE_REFUSED`), including an extension past its time limit |
 | 4 | Convergence failure |
-| 5 | Engine-pin mismatch |
+| 5 | Engine-pin mismatch (`ENGINE_PIN_MISMATCH`): an extension declares an engine range this build is outside |
 | 6 | Internal error |
 
 **Output ordering is deterministic**, and number formatting is culture-invariant,

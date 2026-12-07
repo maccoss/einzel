@@ -1382,7 +1382,6 @@ public static class RunCommand
         var stem = Path.GetFileNameWithoutExtension(validation.ModelPath);
         var manifestPath = Path.Combine(project.Results, $"{stem}.manifest.json");
 
-        File.WriteAllText(manifestPath, manifest.ToJson());
 
         var last = outcome.Phases[^1];
 
@@ -1574,7 +1573,7 @@ public static class RunCommand
         // was not there. Found while building the report Amendment 43 asks for, which does
         // read these files, on a project holding four manifests and no results.
         var resultPath = Path.Combine(project.Results, $"{stem}.result.json");
-        File.WriteAllText(resultPath, CommandJson.Write(run));
+        WriteRunPair(manifestPath, manifest, resultPath, run);
 
         return run with
         {
@@ -1636,7 +1635,6 @@ public static class RunCommand
 
         var manifestPath = Path.Combine(project.Results, $"{stem}.manifest.json");
 
-        File.WriteAllText(manifestPath, manifest.ToJson());
 
         var species = new List<MixtureSpeciesJson>(result.Species.Count);
 
@@ -1783,7 +1781,7 @@ public static class RunCommand
         // unverifiable, which is half of PRJ-3.
         var resultPath = Path.Combine(project.Results, $"{stem}.result.json");
 
-        File.WriteAllText(resultPath, CommandJson.Write(run));
+        WriteRunPair(manifestPath, manifest, resultPath, run);
 
         return run with
         {
@@ -1908,7 +1906,6 @@ public static class RunCommand
         var stem = Path.GetFileNameWithoutExtension(validation.ModelPath);
         var manifestPath = Path.Combine(project.Results, $"{stem}.manifest.json");
 
-        File.WriteAllText(manifestPath, manifest.ToJson());
 
         // The resolved gas, not a fresh one built from the document. Rebuilding here
         // would report a model with an imported velocity field as standing still,
@@ -2034,7 +2031,7 @@ public static class RunCommand
         run = run with { Artifacts = artifacts };
 
         var resultPath = Path.Combine(project.Results, $"{stem}.result.json");
-        File.WriteAllText(resultPath, CommandJson.Write(run));
+        WriteRunPair(manifestPath, manifest, resultPath, run);
 
         return run with
         {
@@ -2443,7 +2440,6 @@ public static class RunCommand
 
         Directory.CreateDirectory(project.Results);
         var manifestPath = Path.Combine(project.Results, $"{stem}.manifest.json");
-        File.WriteAllText(manifestPath, manifest.ToJson());
         artifacts.Add(Path.GetRelativePath(project.Root, manifestPath));
 
         if (exportVtu)
@@ -2547,8 +2543,25 @@ public static class RunCommand
         }
 
         var resultPath = Path.Combine(project.Results, $"{stem}.result.json");
-        File.WriteAllText(resultPath, CommandJson.Write(run));
+        WriteRunPair(manifestPath, manifest, resultPath, run);
 
         return (run with { Artifacts = [.. artifacts, Path.GetRelativePath(project.Root, resultPath)] }, validation);
     }
+
+    /// <summary>Writes a run's manifest and result as one set: both or neither.</summary>
+    /// <remarks>
+    /// They were written apart - the manifest before any work on the artifacts, the result last,
+    /// each straight into place - so a failure between them, or a process killed mid-write, left a
+    /// new manifest beside the previous run's result, or a manifest cut short. PRJ-3 says a manifest
+    /// determines its run, and one that describes a different run from the result beside it, or
+    /// that does not parse, says nothing true. <see cref="ArtifactFiles.WriteAll(IReadOnlyList{ValueTuple{string, string, byte[]}}, string[])"/>
+    /// stages both and puts them in place together, so what stands after a failure is the previous
+    /// pair, and an interrupted run is found by the checkpoint it leaves.
+    /// </remarks>
+    private static void WriteRunPair(string manifestPath, RunManifest manifest, string resultPath, RunOutcome run) =>
+        ArtifactFiles.WriteAll(
+        [
+            (null, manifestPath, ArtifactFiles.Utf8(manifest.ToJson())),
+            (null, resultPath, ArtifactFiles.Utf8(CommandJson.Write(run))),
+        ]);
 }
