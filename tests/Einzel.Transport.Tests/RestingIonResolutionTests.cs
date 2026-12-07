@@ -202,6 +202,38 @@ public sealed class RestingIonResolutionTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void AResidueLaunchInAnAnalyticFieldIsNotStalledByTheTurningPointCap()
+    {
+        // An analytic field declares no resolution, so a launch at a rounding-residue potential
+        // is not judged at rest; its launch speed is a fraction of a millimetre a second, and the
+        // turning-point cap scaled by that alone held a 5 us flight to 4,789,999 steps.
+        var result = TrajectoryIntegrator.Integrate(
+            new PhaseState(Vec3.Zero, Vec3.Zero),
+            Ion,
+            new PushThenBrake(1e3, 2e-3, offsetVolts: 1e-14),
+            new IntegrationSettings { MaximumFlightTime = 5e-6 },
+            Never);
+
+        output.WriteLine($"{result.Outcome} at x = {result.FinalState.Position.X:R} m, {result.AcceptedSteps} steps");
+
+        Assert.Equal(TrajectoryOutcome.MaximumFlightTimeReached, result.Outcome);
+        Assert.True(result.AcceptedSteps < 20_000, $"{result.AcceptedSteps} steps");
+
+        // The same flight from exactly zero potential, which takes the at-rest path; the residue
+        // is ten femtovolts, so the two must land in the same place.
+        var exact = TrajectoryIntegrator.Integrate(
+            new PhaseState(Vec3.Zero, Vec3.Zero),
+            Ion,
+            new PushThenBrake(1e3, 2e-3),
+            new IntegrationSettings { MaximumFlightTime = 5e-6 },
+            Never);
+
+        Assert.True(
+            Math.Abs(result.FinalState.Position.X - exact.FinalState.Position.X) < 1e-6 * exact.FinalState.Position.X,
+            $"{result.FinalState.Position.X:R} against {exact.FinalState.Position.X:R} m");
+    }
+
+    [Fact]
     public void AResidueLaunchInAFieldThatIsZeroAtLaunchIsTreatedAsAtRest()
     {
         // From review: the test against the launch field cannot fire where the field there is
