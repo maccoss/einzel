@@ -1408,7 +1408,7 @@ parsing output:
 | Code | Meaning |
 | --- | --- |
 | 0 | Success — though warnings may still be attached |
-| 1 | Validation failure: schema, units, bounds, solvability - including a mesh too large to solve (`GRID_TOO_LARGE`) |
+| 1 | Validation failure: schema, units, bounds, solvability - including a mesh too large to solve (`GRID_TOO_LARGE`) and a file the command will not or cannot write (`IO_REFUSED`) |
 | 2 | Regime violation: the transport mode is outside its validity |
 | 3 | Cost-gate refusal (`COST_GATE_REFUSED`), including an extension past its time limit |
 | 4 | Convergence failure |
