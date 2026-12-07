@@ -301,17 +301,21 @@ public sealed record VectorValue(IReadOnlyList<double> Value, string Unit)
 
         var vector = new Vec3(Value[0] * scale, Value[1] * scale, Value[2] * scale);
 
-        // A finite component can still overflow on the way to SI.
-        if (!double.IsFinite(vector.X) || !double.IsFinite(vector.Y) || !double.IsFinite(vector.Z))
+        // A finite component can still overflow on the way to SI. Named by its own index and
+        // magnitude, as written, so the error points at the number to change.
+        for (var i = 0; i < 3; i++)
         {
-            throw new EinzelException(new EinzelError
+            if (!double.IsFinite(Value[i] * scale))
             {
-                Code = ErrorCodes.ValueOutOfBounds,
-                Path = $"{path}/value",
-                Constraint = "every vector component must be finite in SI",
-                Observed = new ObservedValue(scale, Unit),
-                Suggestion = "supply magnitudes that do not overflow when converted to SI",
-            });
+                throw new EinzelException(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = $"{path}/value/{i}",
+                    Constraint = "every vector component must be finite in SI",
+                    Observed = new ObservedValue(Value[i], Unit),
+                    Suggestion = "supply a magnitude that does not overflow when converted to SI",
+                });
+            }
         }
 
         return vector;

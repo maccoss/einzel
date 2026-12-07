@@ -62,10 +62,14 @@ public sealed class NonFiniteValueTests
     [Fact]
     public void AVectorThatOverflowsInSiIsRefused()
     {
+        // The overflowing component is the second, so the error must name that index and the
+        // magnitude written there - not the unit's conversion factor.
         var failure = Assert.Throws<EinzelException>(
-            () => new VectorValue([1e306, 0.0, 0.0], "km").ToVec3("/p", Dimension.LengthDimension));
+            () => new VectorValue([1.0, 1e306, 0.0], "km").ToVec3("/p", Dimension.LengthDimension));
 
-        Assert.Equal("/p/value", failure.Error.Path);
+        Assert.Equal("/p/value/1", failure.Error.Path);
+        Assert.Equal(1e306, failure.Error.Observed!.Value);
+        Assert.Equal("km", failure.Error.Observed.Unit);
     }
 
     [Theory]
