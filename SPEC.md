@@ -3246,8 +3246,13 @@ published numbers.
   that reproduces an edit, `einzel outline <model> --set name=value`, exists.
 - **Manifests and results are written non-atomically** (reported) where the progress
   checkpoint is written and moved; **2-D coarse masks are rebuilt every V-cycle** (confirmed,
-  `GeometryBuilder.cs:964`, `:1042`) where the 3-D path memoises; **no test runs every template
-  end to end at its defaults** (reported), which is the gap `pnnl-ion-funnel` fell through.
+  `GeometryBuilder.cs:964`, `:1042`) where the 3-D path memoises; ~~**no test runs every template
+  end to end at its defaults**~~ - **done, 2026-12-07**: `EveryTemplateRunsTests` runs each of the
+  23 through `init`, `new --from-template`, `estimate` and `run`, as shipped except the four
+  diffusive ones (and any the cost gate refuses), which run at a thousandth of every duration;
+  putting back the `pnnl-ion-funnel` grid that ended past its detector fails it. About 3 minutes
+  in Release. It also showed `estimate` passing `tims-tandem` as seconds while a run takes hours,
+  which is the known diffusive drift-limit gap below rather than a new one.
 
 **R0, continued: what a newcomer and an index found.** Writing the first-lens tutorial meant
 following it, and compiling `docs/warning-codes.md` meant reading every construction site. Both
