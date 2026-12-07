@@ -2452,7 +2452,7 @@ in a table.
 | `ACC-2` | Same, high-resolution validation mode ≤ 0.25 ppm To reproduce published R = 80k results | Not built | No separate high-resolution validation mode exists. Analytic cases already clear 0.25 ppm; nothing selects a tighter tier. |
 | `ACC-3` | Field interpolation contribution ≤ 0.5 × | **Met** | Tricubic enforced; a forbidden interpolant is refused on a trajectory path. Bilinear measured at 9.4e-6 against bicubic 6.4e-8. |
 | `ACC-4` | Energy drift, static field ≤ 1 ppm Cheap conserved-quantity diagnostic | **Met** | 1e-9 to 1e-15 in static fields. Reports NaN in a driven field, where energy drift is not a diagnostic. |
-| `ACC-5` | Class S transmission interval ≤ 1% abs, 95% Drives minimum ensemble size per point | **Met** | Losses itemised by the surface name the author wrote; checked against erf for a slit at 0.95 sigma on 20,000 ions. **The name was not an identity until it was made one**: every unnamed electrode was called `electrode` and nothing stopped two in one solve sharing a name, so two plates were tallied as one surface - and in a driven or sequenced solve, whose channels are keyed by name, solved at one potential (a deflector of two unnamed plates bent its ion 1.6e-8 mm where named it bends 0.595). An unnamed electrode is now `electrode-N` after its place in the list and a repeated name within a solve is refused; across field elements a shared name is the same metal and stays allowed (`ElectrodeNameTests`, `ElectrodeNameValidationTests`). A transmission of **zero** is now expressible - see Amendment 15, where it was not. **And where the population is continuous, "arrived" needed a floor** rather than being non-empty: Scharfetter-Gummel's flux across a collecting face behind a barrier *is* the Boltzmann factor of that barrier, so a held packet emits a stream of values hundreds of orders below one ion from its first step, and the TIMS front end reported a mean arrival and a spread in microseconds over 7.74e-245 of them. Arrivals must now reach a millionth of the launched population, or the arrival figures are absent with `sequence.nothing-eluted` saying which and why - a fraction rather than a count, because "less than one ion arrived" is a real answer for a low transmission while 1e-245 of one is not an answer at all. See Amendment 45. Diffusive collection is restricted explicitly to an aligned grid face; an internal detector is refused rather than silently moved (`AnUnrepresentableDiffusiveDetectorIsRefused`; Amendment 47). |
+| `ACC-5` | Class S transmission interval ≤ 1% abs, 95% Drives minimum ensemble size per point | **Met** | Losses itemised by the surface name the author wrote; checked against erf for a slit at 0.95 sigma on 20,000 ions. **The name was not an identity until it was made one**: every unnamed electrode was called `electrode` and nothing stopped two in one solve sharing a name, so two plates were tallied as one surface - and in a driven or sequenced solve, whose channels are keyed by name, solved at one potential (a deflector of two unnamed plates bent its ion 1.6e-8 mm where named it bends 0.595). An unnamed electrode is now `electrode-N` after its place in the list and a repeated name within a solve is refused; across field elements a shared name is the same metal and stays allowed (`ElectrodeNameTests`, `ElectrodeNameValidationTests`). A transmission of **zero** is now expressible - see Amendment 15, where it was not. **And where the population is continuous, "arrived" needed a floor** rather than being non-empty: Scharfetter-Gummel's flux across a collecting face behind a barrier *is* the Boltzmann factor of that barrier, so a held packet emits a stream of values hundreds of orders below one ion from its first step, and the TIMS front end reported a mean arrival and a spread in microseconds over 7.74e-245 of them. Arrivals must now reach a millionth of the launched population, or the arrival figures are absent with `sequence.nothing-eluted` saying which and why - a fraction rather than a count, because "less than one ion arrived" is a real answer for a low transmission while 1e-245 of one is not an answer at all. See Amendment 45. Diffusive collection is restricted explicitly to an aligned grid face; an internal detector is refused rather than silently moved (`AnUnrepresentableDiffusiveDetectorIsRefused`; Amendment 47). **Since 2026-12-05 the detector itself may be a named loss**: `detector.radius` makes it a disc, a crossing outside it is itemized as `missed the detector`, and an unbounded plane that counted an ion outside the shadow of every solved domain says so (`detector.arrivals-beyond-instrument`); `DetectorExtentTests` checks the fraction through a disc against the Rayleigh form in zero field; a density meets the radius as a window on its collecting face (`CollectingWindowTests`) |
 | `ACC-6` | Class B boundary resolution ≤ 1/500 of scan Enough to resolve a mass filter peak shape | **Met** | `einzel boundary` bisects onto the crossing and reports it as an envelope whose interval **is** the bracket. Measured: a step at a known value bracketed to 1 part in 512 in 11 evaluations, against 501 for a grid; the quadrupole low-mass cut-off at **q = 0.90508 +/- 0.00039** against a tabulated 0.90804. The search now also **walks outward from its converged bracket** looking for the predicate flipping back, which is the one thing bisection structurally cannot see - every step of its own path is consistent with a single crossing by construction. `boundary.multiple-crossings` is a validity violation; the confirmation is reported whether or not anything was found. |
 | `ACC-7` | Rendered geometric tolerance ≤ 0.1% of extent Default decimation bound for vector output; recorded per | **Met** | Ramer-Douglas-Peucker measured tight against its bound: 4,000 points to 577 at a worst deviation of 0.010000 mm against 0.01. |
 
@@ -2566,7 +2566,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost fourteen schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost fifteen schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -3097,10 +3097,60 @@ published numbers.
   10^7 collisions (mbar-scale gas over milliseconds; the corpus's flights have hundreds to about
   12,000). The fix is a recorder that thins by index as it fills, keeping its first and last
   points, so the whole flight is covered at a bounded size; not built.
-- **The detector plane has no aperture** (reported, 2026-11-14). An ion scattered out through a
+- ~~**The detector plane has no aperture**~~ (reported, 2026-11-14; **fixed 2026-12-05**, branch
+  `fix/detector-has-an-extent`). An ion scattered out through a
   gap between electrodes leaves the solve domain, flies straight on, and is counted as arrived when
   it crosses the plane - at radii of tens of millimetres in the lens gallery's gas runs (rms radii
   of 57 to 134 mm before the gallery cut them by hand). Transmission includes those escapees.
+  **Confirmed still present before the fix** (every counting site compared the outcome with
+  `StopConditionMet` and nothing else). **Done:** `detector.radius` (schema 0.16, an expression
+  like any placement) makes the detector a disc; a crossing outside it is the named loss
+  `missed the detector` on every path that counts arrivals - the cloud loop, the pushed packet,
+  the single-ion figures, a sequenced trajectory leg, the mode comparison - and `MissedDetector`
+  in the per-ion ledger and on a single-ion run. With none declared every count is unchanged
+  (the same crossings to the bit, asserted) and a run that counted an arrival outside the
+  **shadow of every solved domain** carries the non-suppressible
+  `detector.arrivals-beyond-instrument` with how many and how far. The shadow was chosen over
+  "a multiple of the instrument's size" because it needs no constant; it is a bounding box, so
+  it errs toward silence, and a model with no solved domain is never warned about.
+  `DetectorExtentTests`, 17 tests against Rayleigh and error-function fractions in exactly zero
+  field and exact counts from the ledger, and `CollectingWindowTests`, 3 on the density
+  solver; nine mutations each fail their own tests. **A diffusive run honors the radius as a
+  window on its collecting face** - the ledger changes and no coefficient, so the density is
+  bit-identical - exact on a cylindrical grid and a strip on a cross-section, which the run
+  says (`detector.radius-as-strip`). On the kept
+  gallery model at 1e-3 Torr the run now says "2 of 22 counted arrival(s) ... up to 411.1 mm",
+  and with a 3 mm radius 20 arrived and 2 missed, which is the gallery table's 20. The sequenced
+  trajectory leg, the trajectory side of `einzel compare`, a radius written as an expression and
+  the cylindrical window's off-axis refusal each have a test of their own, and each fails when its
+  one line is reverted. **A review found the trajectory side of `einzel compare` still silent**
+  (radius honored, escapees still counted unwarned with none declared); it now counts through the
+  same tally and carries the warning. In the same pass: a sequenced leg's warning names its phase,
+  a tilted cross-section's shadow is unbounded in x, and the cylindrical shadow, the mirrored
+  half, preview, both no-cloud sweep loops, a sequenced diffusive leg and the viewport's fate
+  label each gained a test that fails when its line is reverted (changelog). A single ion that
+  misses keeps the split a struck ion has - no `flightTime` figure, while `einzel run` reports
+  the time to the plane with `MissedDetector` - recorded in `docs/model-format.md` as deliberate.
+  **A second review** found the radius ignored a phase that changed it (now refused at the
+  phase), `einzel test` carried no evaluation warning onto its assertions (it carries all of them
+  now), a radius covering a cross-section's whole face silent about being a strip, and the
+  viewport labelling escapees `arrived` unwarned; each fixed with a test that fails when the
+  defect is put back. A third reviewer's two: a radius off the mirror of a mirrored-half
+  cross-section density is refused (it collected the image's strip too), and the shadow is open
+  along every axis an unbounded analytic field can push an ion (a deflector's ions were false
+  escapees). **Open:** a phase moving the detector's plane point or normal is not refused
+  (the same compiled-once defect, pre-existing; no shipped model does it); an `ext:` objective's
+  built-in figures are evaluated with no warning sink, so their warnings never reach the study's
+  ledger (pre-existing). **Not
+  done:** the viewport and stills do not draw the disc; the einzel-lens
+  template declares no radius and the other rows of `docs/gallery-einzel-lens.md` were **not
+  re-measured** (they remain the hand cut at 3 mm); no shipped template or example was given a
+  radius, so no published number moved. **Surveyed** through `einzel run` on the final
+  build: all 36 of the 42 examples that fly trajectories and 16 templates, every one exit 0 and
+  none warned (the changelog entry has the selection). **Not surveyed** on that build:
+  `astral-3d`, `compact-astral-3d`, `linear-ion-trap-3d`, `pnnl-ion-funnel` and the three TIMS
+  templates.
+  The format still carries one detector.
 - **Landing on a member's surface is still a sign test patched case by case** (reported,
   2026-11-24, by the forty-second review of the `render surface` branch; not fixed). A member
   finite only inside a box reads +infinity outside it, and the integrator recovers an inner

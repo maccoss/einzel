@@ -255,6 +255,20 @@ public sealed class FaceCoefficients
                         i, j, i + di, j + dj, di != 0 ? di : dj, spacing,
                         EdgeOf(edges, face), FaceNames[face], absorbers, weight, di != 0);
 
+                    // A collecting edge with a window collects only inside it. Outside, the
+                    // same flux leaves under the window's own name: the ledger changes and
+                    // no coefficient does, so the density is what it was to the bit.
+                    if (collects && edges.Window is { } window)
+                    {
+                        var along = di != 0 ? grid.Y(j) : grid.X(i);
+
+                        if (Math.Abs(along - window.Center) > window.HalfWidth)
+                        {
+                            collects = false;
+                            name = window.OutsideName;
+                        }
+                    }
+
                     built._scale[(cell * Faces) + face] = scale;
                     built._weight[(cell * Faces) + face] = weight;
                     built._here[(cell * Faces) + face] = bHere;

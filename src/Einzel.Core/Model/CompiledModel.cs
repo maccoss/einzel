@@ -70,6 +70,46 @@ public sealed record CompiledModel
     /// <summary>The detector plane normal, pointing back into the flight volume.</summary>
     public required Vec3 DetectorNormal { get; init; }
 
+    /// <summary>
+    /// The detector's radius about <see cref="DetectorPoint"/>, in meters, or null where
+    /// the document declares none and the whole plane collects.
+    /// </summary>
+    public double? DetectorRadiusSi { get; init; }
+
+    /// <summary>
+    /// How far a point is from <see cref="DetectorPoint"/>, measured in the detector
+    /// plane, in meters.
+    /// </summary>
+    /// <param name="position">A position, normally where an ion crossed the plane.</param>
+    /// <returns>The length of the offset with its component along the normal removed.</returns>
+    public double DetectorOffset(Vec3 position)
+    {
+        var offset = position - DetectorPoint;
+        var normal = DetectorNormal;
+        var squared = normal.LengthSquared;
+
+        if (squared > 0.0)
+        {
+            offset -= normal * (Vec3.Dot(offset, normal) / squared);
+        }
+
+        return offset.Length;
+    }
+
+    /// <summary>
+    /// Whether an ion that crossed the detector plane at a position landed on the
+    /// detector. Always true where no radius is declared.
+    /// </summary>
+    /// <param name="position">Where the ion crossed the plane.</param>
+    /// <returns>False only when a radius is declared and the crossing lies outside it.</returns>
+    /// <remarks>
+    /// The one place the question is answered, so that every consumer that counts
+    /// arrivals - a run, a figure of merit, a sequenced leg, a comparison - counts the
+    /// same ions.
+    /// </remarks>
+    public bool IsOnDetector(Vec3 position) =>
+        DetectorRadiusSi is not { } radius || DetectorOffset(position) <= radius;
+
     /// <summary>Transport mode.</summary>
     public required string TransportMode { get; init; }
 

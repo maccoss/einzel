@@ -230,6 +230,27 @@ public static class FieldAssembly
     {
         var (field, warnings) = BuildReported(model);
 
+        ThrowIfDefective(warnings);
+
+        return field;
+    }
+
+    /// <summary>
+    /// Refuses, as <see cref="Build"/> does, when the warnings an assembly earned say the
+    /// field is wrong rather than qualified.
+    /// </summary>
+    /// <param name="warnings">The warnings <see cref="BuildReported"/> returned.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="warnings"/> is null.</exception>
+    /// <exception cref="Core.Errors.EinzelException">A warning is a validity violation.</exception>
+    /// <remarks>
+    /// For a caller that has somewhere to carry the other warnings and still must not
+    /// compute on a field the engine knows is wrong: <c>einzel test</c>, whose assertions
+    /// carry what their figure earned but which refuses a solve that left the applied range.
+    /// </remarks>
+    public static void ThrowIfDefective(IReadOnlyList<Core.Results.ValidityWarning> warnings)
+    {
+        ArgumentNullException.ThrowIfNull(warnings);
+
         // Narrowed from "any warning at all" to "any warning saying the field is WRONG",
         // and the distinction is about WHO KNOWS THE THING, not about how bad it is.
         //
@@ -271,8 +292,6 @@ public static class FieldAssembly
                         + "the warning onto a result instead of failing",
             });
         }
-
-        return field;
     }
 
     /// <summary>Builds the field, and the warnings its solves earned.</summary>

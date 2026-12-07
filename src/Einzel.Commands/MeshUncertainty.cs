@@ -391,6 +391,15 @@ public static class MeshUncertainty
                 + "arrival time to difference between two meshes");
         }
 
+        if (DetectorTally.OfOneIon(model, finest.Outcome, finest.FinalState.Position).Missed)
+        {
+            return Without(
+                model,
+                "the flight crossed the detector plane outside the detector's declared radius, so "
+                + "it is a loss rather than an arrival and there is no arrival time to difference "
+                + "between two meshes");
+        }
+
         if (UnchangedAxis(model) is { } stuck)
         {
             return Without(
@@ -470,6 +479,15 @@ public static class MeshUncertainty
                 + "rather than at the detector, so the two meshes disagree about whether it arrives "
                 + "at all and no difference in arrival time exists. That disagreement is itself "
                 + "evidence the declared mesh is too coarse for this flight");
+        }
+
+        if (DetectorTally.OfOneIon(model, companion.Outcome, companion.FinalState.Position).Missed)
+        {
+            return Without(
+                model,
+                "through a solve at twice the cell size the same ion crossed the detector plane "
+                + "outside the detector's declared radius, so the two meshes disagree about whether "
+                + "it arrives at all and no difference in arrival time exists");
         }
 
         // Reaching the detector says the companion flight ended where it should, not that it

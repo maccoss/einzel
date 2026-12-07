@@ -222,7 +222,14 @@ noise on these runs.
   the detector plane, at a radius of tens of millimetres (rms radii of 57 to 134 mm appeared at
   1e-3 and 2e-3 Torr before the cut). The tables above count only rays arriving within the 3 mm
   bore. The engine's own `arrived` number includes those escapees (2 of 22 and 2 of 16 in the
-  hard-sphere 1e-3 and 2e-3 Torr runs).
+  hard-sphere 1e-3 and 2e-3 Torr runs). **Since fixed in the engine, and this page was not
+  regenerated:** a detector may declare a `radius` (schema 0.16), which itemizes those ions as
+  the loss `missed the detector`, and a run without one that counts such an ion says so with
+  `detector.arrivals-beyond-instrument`. Checked on the kept 1e-3 Torr model
+  (`docs/figures/gallery-einzel-lens-1e-3-torr.json`): as it stands it reports 22 of 100 arrived and
+  the warning "2 of 22 ... up to 411.1 mm from the detector point"; with `"radius": 3 mm` added it
+  reports 20 arrived and 2 `missed the detector`, which is the 20 in the table. The other rows
+  are still the hand cut and were not re-run through the field.
 - **Ions "still in flight at the time limit".** 10 to 12 of 100 rays at 1e-3 and 2e-3 Torr (hard
   spheres) are neither lost nor arrived after 1 ms. They have left the lens and are wandering
   in the gas outside it, which the model fills with no walls: see the "rays as flown" figure

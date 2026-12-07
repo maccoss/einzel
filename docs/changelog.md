@@ -5625,3 +5625,138 @@ Two findings from Stage 1 that bear on the spec:
   forwarding, the secular figure back on the bare integrator, `FlyCloud` not forwarding (each
   fails `ADrawingAndAFigureOfAFlightOutsideTheImportedFieldSaySo`), the single retry
   (`AScoutIsFlownAgainUntilItIsWhole`) and the count gate (`AZeroCollisionGasRecordEndsWhereTheFlightEnded`).
+
+- **The detector had no edge, so an ion that left the instrument sideways was counted as transmitted.**
+  A detector was a point and a normal, the integrator stops an ion where it crosses that plane, and
+  every loop that counts arrivals compared the outcome with `StopConditionMet` and asked nothing
+  else. An ion scattered out through a gap between two tubes leaves the solve domain, flies on in a
+  straight line and crosses the plane wherever that line takes it. On the kept einzel-lens gallery
+  model at 1e-3 Torr the run said 22 of 100 arrived, and two of the 22 crossed at **297 and 411 mm**
+  from the axis of a lens with a 3 mm bore. The gallery had cut them by hand.
+
+  **Two changes, and the second is the one that matters for a model nobody edits.** `detector.radius`
+  (schema **0.16**, an expression like any placement) makes the detector a disc about its plane
+  point. A crossing outside it still ends the flight - the ion is past the detector - and is the
+  named loss `missed the detector` (ACC-5), `MissedDetector` in the per-ion ledger and on a
+  single-ion run, on every path that counts: the cloud loop, the pushed packet, the single-ion
+  figures, a sequenced trajectory leg and the mode comparison. One question in one place
+  (`CompiledModel.IsOnDetector`, counted by `DetectorTally`), where it had been five comparisons.
+  **With no radius every count is what it was** - the same crossings to the bit, asserted - and a
+  run that counted an arrival outside the *shadow* of every solved domain now carries
+  `detector.arrivals-beyond-instrument`, Qualified and not suppressible, with how many and how far.
+  The same lens model now says "2 of 22 counted arrival(s) ... up to 411.1 mm", and with a 3 mm
+  radius reports 20 arrived and 2 missed, which is the gallery table's own 20.
+
+  **The shadow, chosen over a multiple of the instrument's size.** It is the bounding box of every
+  solved domain - a mirrored half included, a cylindrical half-plane revolved, a cross-section
+  unbounded along z - grown to hold the source and the detector point, and projected onto the plane
+  along its normal. A multiple needs a number, and any number is wrong for some instrument: a
+  detector well off the axis of a long analyzer, or a wide one behind a narrow lens. The shadow
+  needs none. It is a box, so it errs toward silence - an ion that leaves through a gap and lands
+  back inside the box's shadow is not noticed - and a model with no solved domain declares no walls
+  and is never warned about.
+
+  | check, in exactly zero field | expected | measured |
+  | --- | --- | --- |
+  | parallel Gaussian beam, sigma 1 mm, through a 1.5 mm disc, 4,000 ions | `1 - exp(-R^2/2 sigma^2)` = 0.6753 | within 4 standard errors |
+  | thermal point source, 300 K, 1 kV, 1 m, through a 4 mm disc | Rayleigh at `sqrt(kT/m) L / v` = 3.595 mm | within 4 standard errors |
+  | the same beam with and without a radius | the same crossings | equal to the bit, every ion |
+  | arrivals outside a 10 mm strip's shadow, 515 mm downstream | `erfc(h / sigma root 2)` | within 4 standard errors, and the warning's count equals the ledger's |
+
+  **Survey of what ships**, counted once on the final build through `einzel run --json`: every example whose model or sequence flies trajectories - 36 of the 42 - and the 16 templates other than `astral-3d`, `compact-astral-3d`, `linear-ion-trap-3d`, `pnnl-ion-funnel` and the three TIMS templates. Every one exit 0, none warned. The three 3-D templates were run once on an earlier build of this branch, also without the warning; the other four and the six wholly diffusive examples (a density has no crossings, and none declares a radius) were not, for their run time. An earlier draft of this paragraph and of SPEC gave two different counts for the same survey; this is the one recount.
+
+  **What was got wrong on the way.** The warning first said the ions "left the solved geometry
+  through its side". Writing the closed-form test showed that is not what the criterion detects:
+  in that test almost every flagged ion left through the domain's open end and simply spread wider
+  than the domain before reaching a detector half a meter on. Both are the same finding about the
+  count - it holds only for a detector larger than the instrument in front of it - so the message
+  now says either, and it is Qualified and not a validity violation. And **the diffusive mode first
+  refused a radius** smaller than its collecting face, on the argument that refusing beats one
+  mode honoring the extent and the other dropping it. True, and a third option existed: the
+  solver already names every face a cell loses ions across, so a window on the collecting face
+  changes a name and no coefficient. A cell whose node lies outside the radius gives its ions
+  to `missed the detector`; the density is the same to the bit (asserted, every node), a
+  uniform density splits in the ratio of the cells inside (9 of 33, by counting), and a point
+  release lands in the window with the first-passage probability. Exact on a cylindrical grid,
+  where the face coordinate is the radius; a strip on a cross-section, which the run says with
+  `detector.radius-as-strip`. And the tests passed on their first run, which says nothing; what
+  says something is that five mutations (the radius ignored, the shadow never consulted, the
+  warning dropped between the flight and the run's result, the window never attached to the
+  grid's edges, the window ignored by the solver) fail seven, two, one, one and three of them.
+  Four more paths were wired with no test of their own until a second pass gave each one: a
+  sequenced trajectory leg, the trajectory side of `einzel compare`, a radius written as an
+  expression over a parameter, and the refusal of a radius about an off-axis point on a
+  cylindrical density. Reverting the one line each depends on fails that test and no other.
+  **And measuring the mutations nearly measured the wrong build**: a mutated file restored by
+  moving its backup back carries the backup's older timestamp, so an incremental build of
+  another project skipped it and the next mutation ran against a stale assembly - thirteen
+  failures where the shadow mutation alone fails two. Touch what you restore.
+
+  **A review then found the comparison silent, which is the item's own defect in its last
+  path.** `einzel compare`'s trajectory side had been given the radius and nothing else: it asked
+  `IsOnDetector` directly, so with no radius it still counted escapees into its transmission and
+  mean transit and never said so - in the gas-run comparison, where scattered escapees are likeliest,
+  while `DetectorTally`'s own remarks claimed a mode comparison as one of its consumers. It counts
+  through the tally now and carries the warning. Three more from the same review: a sequenced run
+  with several trajectory legs emitted one unnamed copy of the warning per leg, which could
+  neither be told apart nor added up - each now opens `trajectory phase N:`, as
+  `collisions.sequence-leg` does; a **tilted** cross-section's shadow was bounded in x by its
+  declared range although its extrusion moves in x as z changes, which is a box too small and so
+  a false warning, the one direction the box was argued never to err in - it is unbounded in x
+  now; and the **cylindrical** branch of the shadow, the einzel lens's own case, had no test at
+  all - read as a cross-section, the half-plane bounds y to [0, R] and leaves z open, and the
+  gallery model's warning went from 2 of 22 to 13 of 22 with every test passing. It is pinned
+  against the closed form for a square shadow, `1 - (1 - erfc(h / sigma root 2))^2`, with a near
+  control landing on both sides of the axis and earning nothing. Six paths that were wired and
+  untested each got a test - the mirrored half of the shadow box, a preview of a miss, both
+  loops of the no-cloud energy sweep, a sequenced diffusive leg (open collected = windowed
+  collected + missed, within one ion), and the viewport's fate label - and reverting the one line
+  each depends on fails that test and no other, ten mutations in all. Declined: making
+  `einzel run` withhold the time to the plane for a single ion that missed, as the figure of merit
+  does. A struck ion has always split the same way, the figure null and the run reporting when
+  and where the flight ended, so the two agree on the outcome and the split is now said in
+  `docs/model-format.md` rather than changed.
+
+  **A second review found four places the radius or its warning did not reach.** A sequence
+  phase could set the parameter a radius expression is written over - `radius = aperture`, 2 mm at
+  baseline and 0.5 mm in a phase - and validate, while every leg and window counted against the
+  baseline 2 mm throughout. A phase that changes the radius, by a set or at either end of a ramp,
+  is now refused at the phase (`/sequence/N`), as a stage that moves an electrode is; one setting it
+  to the value it already has, or setting anything else, validates. `einzel test` evaluated its
+  figures with no warning sink, so an assertion could pass on arrivals counted beyond the instrument
+  and say nothing - and it never carried any evaluation warning at all. Each assertion now has
+  `warnings` (once per code), printed under it and in `--json`; a warning never changes a verdict.
+  One consequence stated rather than hidden: with a sink the field is built through `BuildReported`,
+  so an unconverged solve is now a ValidityViolation on the assertion, where it used to throw out of
+  the whole `einzel test` command, as `einzel run` already carried it. A radius reaching past both
+  ends of a cross-section's collecting face covered it and said nothing, though a trajectory run of
+  the same model still rejects a crossing at y = 0, z = 5 mm on a 4 mm radius; the strip note is
+  now said whatever its width. And the viewport labelled a path `arrived` beyond the instrument's
+  shadow without the warning a run carries: one tally over the bundle now reports it, and the still
+  inherits it. Each fix has a test, and putting each defect back fails it - the radius check
+  removed (two of the phase test's four cases), the ramp's end not asked (one), the assertion's
+  warnings dropped, the covering strip silent, the viewport's report removed.
+
+  **And two from a third reviewer.** A diffusive run on a cross-section whose density grid is a
+  mirrored half - its lower y edge at or above zero, so reflecting - centered the strip on the
+  detector point wherever that was, and every cell on the collecting face stands for its mirror
+  image too: a radius about a point off the mirror collected a second strip about the image and
+  reported about twice what a trajectory run's one disc does. It is refused now, at
+  `/detector/radius`, as an off-axis disc on a cylindrical grid already was; the same radius on the
+  mirror runs. And the shadow ignored an unbounded analytic field, so a deflector filling all space
+  that carried the beam past the solved domains made its ions read as escapees - a false
+  non-suppressible warning, the one direction the box was argued never to err in. The box is now
+  open along every axis such a field can push an ion: a uniform field along its own components, a
+  half-space along its normal, a magnetic field across itself, an ideal quadrupole across its axis,
+  a quadro-logarithmic field along all three. A 1 V/m transverse field over the shadow test's
+  packet is silent; the same field along the detector normal keeps the warning. Both mutation-checked
+  (the refusal skipped; each axis's opening dropped).
+
+  **Not done.** The viewport and stills do not draw the disc. A phase that moves the detector's
+  plane point or normal is not refused yet - the same compiled-once defect as the radius, older than
+  this branch, and no shipped model does it. An `ext:` objective's built-in figures are still
+  evaluated with no sink, so a warning one of them earns is dropped before the study's ledger -
+  older than this branch, and the extension evaluator is built once per study where a sink is per
+  evaluation. The format still carries one detector; nothing here makes a second harder. No
+  template or example was given a radius, so no published number moved, and the gallery page's
+  other rows were not re-run.

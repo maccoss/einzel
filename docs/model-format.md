@@ -1,4 +1,4 @@
-# Model format, schema 0.15
+# Model format, schema 0.16
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -173,6 +173,59 @@ The detector normal points back into the flight volume: the flight ends when the
 ion crosses from the positive side to the negative side, and the integrator lands
 on the crossing exactly rather than at the end of whichever step passed it,
 because the crossing time is the measurement.
+
+**A detector may have an edge (schema 0.16).** `radius` makes it a disc in the plane,
+centered on `planePoint`; like every placement it may be an expression over the
+parameters. **A sequence phase may not change it**: the radius is compiled once and
+every counting path reads that one value, so a stage or a ramp that sets a parameter
+the radius is written over is refused at that phase, as a stage that moves an
+electrode is.
+
+```json
+"detector": {
+  "planePoint": { "value": [120, 0, 0], "unit": "mm" },
+  "normal":     { "value": [-1, 0, 0] },
+  "radius":     { "expression": "bore / 2", "unit": "mm" }
+}
+```
+
+An ion that crosses the plane farther than that from `planePoint` still stops there
+- it is past the detector - but it is not an arrival. It is itemized as the loss
+`missed the detector`, its entry in the per-ion ledger reads `MissedDetector`, and it
+takes no part in a peak, a transmission or an emittance. The distance is measured in
+the plane, so in a cross-section it includes the offset along the invariant z axis.
+A single ion that misses has no flight time as a figure of merit; `einzel run`
+reports its outcome as `MissedDetector` with the time to the plane and the warning
+`detector.missed` - the split a struck ion has always had, where the figure has no
+value and the run reports when and where the flight ended.
+
+**Without a radius the whole plane collects**, which is what every earlier document
+says, and no count changes. But a plane has no edge, so an ion that leaves the
+electrodes through a gap and flies on is counted as transmitted. A run in which a
+counted arrival landed outside the shadow of every solved domain - the bounding box
+of all of them, left unbounded along every axis an unbounded analytic field can push
+an ion, projected onto the plane along its normal - says so with
+`detector.arrivals-beyond-instrument`, which cannot be suppressed and names how many
+and how far. A model with no solved domain declares no walls and is not warned
+about.
+
+**The diffusive mode honors it as a window on the collecting face.** A density is
+collected across a face of its grid, cell by cell; a cell whose node lies farther
+than the radius from the detector point, measured along the face, gives its ions to
+`missed the detector` and not to the collected count. No coefficient changes, so the
+density is the same to the bit with and without a radius, and the window's edge sits
+on a cell boundary within half a cell of where it was declared. On a cylindrical
+grid the face coordinate is the radius and the window is the disc, and a detector
+point off the axis is refused. On a cross-section the density is uniform along z,
+so the window is a strip of that half-width, and the run says so with
+`detector.radius-as-strip` - also when the strip is wider than the face and loses
+nothing, since a trajectory run of the same model still measures the disc. On a
+cross-section grid that is a mirrored half (its lower y edge at or above zero, so
+reflecting) every collected cell stands for its image too, and a radius centered
+off that edge is refused rather than collected twice.
+
+A model still carries one detector. An instrument with two - a trap that ejects both
+ways - names the second as an absorbing electrode and adds the two counts.
 
 ### The source cloud
 
@@ -1264,7 +1317,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.15 all load, and a test reads a document at every version the
+Schema 0.1 through 0.16 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1274,7 +1327,8 @@ model-level sequence, 0.7 parametric directions, 0.8 a tilt on a cross-section's
 extrusion axis, 0.9 the polygon electrode, 0.10 parameter provenance, 0.11 an
 `axis` on the analytic RF quadrupole, 0.12 a `fringe` on a bounded element's
 region, 0.13 several ion species in one run, 0.14 the revolved
-outline and 0.15 the uniform magnetic field. All purely additive, so every earlier
+outline, 0.15 the uniform magnetic field and 0.16 a `radius` on the detector. All
+purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,
 ignoring the field it does not know, and reporting a different flight with nothing

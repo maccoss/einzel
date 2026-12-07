@@ -350,6 +350,14 @@ become a feature release without being renamed twice.
   built or names a `self-update` verb. A test now holds the template, example, schema-version,
   verb, exit-code, assembly, shell-view and release-archive counts to the code and the release
   workflow.
+- **A detector may have an edge.** `detector.radius` (model schema 0.16, an expression like any
+  other placement) makes the detector a disc about its plane point. An ion that crosses the
+  plane outside it is not an arrival: it is itemized as the loss `missed the detector`, in a
+  run, in every figure of merit, in a pushed packet, in a sequenced leg and on the trajectory
+  side of `einzel compare`. A diffusive run
+  honors it as a window on its collecting face: density crossing outside is the same named
+  loss, and the density itself is unchanged to the bit. On a cross-section that window is a
+  strip, and the run says so (`detector.radius-as-strip`).
 
 ## Bug Fixes
 
@@ -566,6 +574,21 @@ become a feature release without being renamed twice.
   carries the regime and collision warnings a run of the same flight carries. So do `render section`,
   every frame of `render animation`, and the secular-frequency, oscillation, focusing and
   ensemble figures.
+- **An ion that left the electrodes through a gap was counted as transmitted, silently.** The
+  detector is a plane with no edge, so such an ion flew on and "arrived" tens of millimeters
+  from anything. With no radius declared the count is unchanged, to the bit, and the run now
+  says so: `detector.arrivals-beyond-instrument` names how many counted arrivals landed outside
+  the shadow of every solved domain and how far out, and cannot be suppressed. `einzel compare`
+  says it too, and a sequenced run names the trajectory phase each count belongs to. Declare
+  `detector.radius` to make them a loss. The viewport and `render still` say it over the bundle
+  they drew, and `einzel test` says it on the assertion whose figure earned it - each assertion
+  now carries the warnings its figure earned, in the terminal and in `--json`.
+- **A sequence phase may not change the detector's radius.** The radius is fixed for the run;
+  a stage or ramp that sets the parameter it is written over is refused at that phase. On a
+  diffusive cross-section that is a mirrored half, a radius centered off the mirror is refused
+  too, since it would also collect the mirror image's strip. And an unbounded analytic field,
+  such as a deflector filling all space, no longer makes the ions it carried read as having
+  left the instrument.
 
 ## Breaking Changes
 

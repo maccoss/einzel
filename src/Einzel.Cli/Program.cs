@@ -2469,6 +2469,7 @@ public static class Program
                         invariant,
                         $"       {assertion.FigureOfMerit}: nothing arrived, so there is no value to compare"));
 
+                    Warn(assertion.Warnings);
                     continue;
                 }
 
@@ -2479,6 +2480,9 @@ public static class Program
                     + $"{assertion.Tolerance:E2} allowed");
 
                 (assertion.Passed ? Console.Out : Console.Error).WriteLine(line);
+
+                // GRD-2: what qualified the number is printed under it, a pass included.
+                Warn(assertion.Warnings);
             }
         }
 

@@ -61,7 +61,7 @@ public sealed record ConductorSurface(
 /// </para>
 /// <para>
 /// <b>Both are drawing conventions rather than dimensions</b> (GRD-12). A source is a point
-/// and a detector is an unbounded plane; the sphere and the quad drawn for them have sizes
+/// and a detector is a plane (its declared <c>radius</c>, where it has one, is not drawn); the sphere and the quad drawn for them have sizes
 /// chosen to be visible, and <see cref="SpanMm"/> is that choice made explicit rather than
 /// left in the shell where a reader could mistake it for the detector's extent.
 /// </para>
@@ -321,14 +321,20 @@ public static class ViewportCommand
         var thinned = 0;
         var flightWarnings = new Dictionary<string, (ValidityWarning Warning, int Paths)>(StringComparer.Ordinal);
 
+        // One tally over the whole bundle, so a picture labelling a crossing "arrived" says,
+        // as run does, when an unbounded plane counted it beyond the instrument's shadow.
+        var tally = new DetectorTally(model);
+
         for (var member = 0; member < cloud.Length; member++)
         {
             if (Fly(model, gas, member, cloud[member], species, field, settings, detector,
-                    samplesPerPath, ref thinned, flightWarnings) is { } path)
+                    samplesPerPath, ref thinned, flightWarnings, tally) is { } path)
             {
                 paths.Add(path);
             }
         }
+
+        tally.Report(warnings.Add);
 
         // AND THE EVIDENCE ABOUT THE FLIGHT TRAVELS WITH IT (GRD-2). A bundle that is the
         // run's flight carries what the run says about that flight: REG-2's verdict on the
@@ -1807,7 +1813,8 @@ public static class ViewportCommand
         TrajectoryStopFunction detector,
         int samples,
         ref int thinned,
-        Dictionary<string, (ValidityWarning Warning, int Paths)> flightWarnings)
+        Dictionary<string, (ValidityWarning Warning, int Paths)> flightWarnings,
+        DetectorTally tally)
     {
         // Scouted at the model's own cadence to learn how long the flight is, then flown
         // again at a cadence chosen from that. Drawing at the model's cadence is what gave
@@ -1824,6 +1831,9 @@ public static class ViewportCommand
 
         var flown = DeclaredFlight.Record(
             model, gas, species, field, settings, detector, in launch, member, samples, ceiling);
+
+        // Asked of every flight, drawn or not, so the tally counts what the bundle flew.
+        var arrived = tally.Counts(flown.Result.Outcome, flown.Result.FinalState.Position);
 
         foreach (var warning in flown.CollisionWarnings)
         {
@@ -1860,7 +1870,7 @@ public static class ViewportCommand
                 0.5 * species.MassSi * sample.Velocity.LengthSquared / ElementaryCharge);
         }
 
-        return new TrajectoryPath(points, energies, Fate(flown.Result));
+        return new TrajectoryPath(points, energies, Fate(flown.Result, arrived));
     }
 
     /// <summary>Points a drawn path may carry, per sample asked for.</summary>
@@ -1871,9 +1881,10 @@ public static class ViewportCommand
     /// §16 asks for bundles coloured by fate, and "struck rodYPlus" is a thing to move
     /// while "lost" is not - which is ACC-5's argument applied to a picture.
     /// </remarks>
-    private static string Fate(TrajectoryResult result) => result.Outcome switch
+    private static string Fate(TrajectoryResult result, bool arrived) => result.Outcome switch
     {
-        TrajectoryOutcome.StopConditionMet => "arrived",
+        TrajectoryOutcome.StopConditionMet when arrived => "arrived",
+        TrajectoryOutcome.StopConditionMet => DetectorTally.MissedChannel,
         TrajectoryOutcome.StruckElectrode => result.StruckSurface ?? "an electrode",
         _ => result.Outcome.ToString(),
     };

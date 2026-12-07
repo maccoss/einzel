@@ -156,6 +156,12 @@ public static class PreviewCommand
         var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         var seconds = Quantity.Si(result.FlightTimeSeconds, Quantity.From(1.0, "s").Dimension);
 
+        // The same word 'einzel run' has on this ion and its detector, from the same
+        // function: a preview that called a miss an arrival would disagree with the run
+        // it is a preview of.
+        var (missed, detectorWarnings) =
+            DetectorTally.OfOneIon(model, result.Outcome, result.FinalState.Position);
+
         // No convergence study, so there is no honest interval to quote - and
         // rather than invent one, the envelope says the width is unknown by
         // carrying the taint that explains why.
@@ -178,6 +184,7 @@ public static class PreviewCommand
                     ? new[] { excluded }
                     : [],
                 .. fieldWarnings,
+                .. detectorWarnings,
                 .. flightWarnings,
             ]);
 
@@ -185,7 +192,7 @@ public static class PreviewCommand
         {
             ModelPath = absolute,
             FlightTime = MeasuredJson.From(flightTime, "us"),
-            Outcome = result.Outcome.ToString(),
+            Outcome = missed ? DetectorTally.MissedOutcome : result.Outcome.ToString(),
             Completed = result.Outcome.Completed(),
             RelativeTolerance = tolerance,
             RequestedTolerance = model.RelativeTolerance,

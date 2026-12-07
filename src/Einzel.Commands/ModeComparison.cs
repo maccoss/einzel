@@ -150,7 +150,7 @@ public static class ModeComparison
         var inBand = pressureMbar >= RegimeDiagnostics.OverlapMbar
             && pressureMbar <= RegimeDiagnostics.DiffusiveMbar;
 
-        var (byTrajectory, standardError, arrived) = ByTrajectory(model, field, gas, ions);
+        var (byTrajectory, standardError, arrived, beyond) = ByTrajectory(model, field, gas, ions);
 
         // Diffusion, on the same model, through the same wiring `run` uses.
         var diffusive = DiffusionRun.Execute(model, field, fieldWarnings);
@@ -163,6 +163,13 @@ public static class ModeComparison
         double? difference = byTrajectory is { } t && byDiffusion is { } d ? Math.Abs(t - d) : null;
 
         var warnings = new List<Core.Results.ValidityWarning>(diffusive.Warnings);
+
+        // The trajectory side counts arrivals at the same detector a run does, so it says
+        // the same thing when an unbounded plane counted ions that had left the instrument.
+        if (beyond is not null)
+        {
+            warnings.Add(beyond);
+        }
 
         // The comparison is only meaningful if both sides describe the same
         // scattering. Mason-Schamp with a collision cross section is the rigid-sphere
@@ -276,7 +283,7 @@ public static class ModeComparison
     }
 
     /// <summary>Mean transit time by flying ions and colliding them.</summary>
-    private static (double? Mean, double? StandardError, int Arrived) ByTrajectory(
+    private static (double? Mean, double? StandardError, int Arrived, Core.Results.ValidityWarning? Beyond) ByTrajectory(
         CompiledModel model, IElectrostaticField field, BackgroundGas gas, int ions)
     {
         var species = IonSpecies.FromModel(model);
@@ -300,13 +307,14 @@ public static class ModeComparison
             model.SourceDirection);
 
         var arrivals = new List<double>(ions);
+        var tally = new DetectorTally(model);
 
         for (var i = 0; i < cloud.Length; i++)
         {
             var result = DeclaredFlight.Fly(
                 model, gas, species, field, settings, detector, in cloud[i], i, null, out _);
 
-            if (result.Outcome == TrajectoryOutcome.StopConditionMet)
+            if (tally.Counts(result.Outcome, result.FinalState.Position))
             {
                 arrivals.Add(result.FlightTimeSeconds * 1e6);
             }
@@ -314,12 +322,12 @@ public static class ModeComparison
 
         if (arrivals.Count < 2)
         {
-            return (null, null, arrivals.Count);
+            return (null, null, arrivals.Count, tally.Warning());
         }
 
         var mean = arrivals.Average();
         var variance = arrivals.Sum(a => (a - mean) * (a - mean)) / (arrivals.Count - 1.0);
 
-        return (mean, Math.Sqrt(variance / arrivals.Count), arrivals.Count);
+        return (mean, Math.Sqrt(variance / arrivals.Count), arrivals.Count, tally.Warning());
     }
 }

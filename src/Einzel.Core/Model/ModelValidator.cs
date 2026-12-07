@@ -143,6 +143,12 @@ public static class ModelValidator
         errors.AddRange(fieldErrors);
 
         var detector = ValidateDetector(document.Detector, p, errors);
+
+        if (detector?.Radius is { } detectorRadius)
+        {
+            DetectorRadiusHeld(document.Detector!, detectorRadius, timeline, errors);
+        }
+
         // Every mode this run uses, not only the model's own. A phase may name a
         // different one, and the diffusive requirements - a gas, a mobility, a density
         // grid - are needed if ANY phase is diffusive. Gating them on the model's mode
@@ -198,6 +204,7 @@ public static class ModelValidator
             Fields = fields,
             DetectorPoint = detector.Value.Point,
             DetectorNormal = detector.Value.Normal,
+            DetectorRadiusSi = detector.Value.Radius,
             TransportMode = transport.Mode,
 
             // A phase that names no mode keeps the model's, which is the same rule its
@@ -4529,7 +4536,7 @@ public static class ModelValidator
     }
 
 
-    private static (Vec3 Point, Vec3 Normal)? ValidateDetector(DetectorDocument? detector, IReadOnlyDictionary<string, Quantity> p, List<EinzelError> errors)
+    private static (Vec3 Point, Vec3 Normal, double? Radius)? ValidateDetector(DetectorDocument? detector, IReadOnlyDictionary<string, Quantity> p, List<EinzelError> errors)
     {
         if (detector is null)
         {
@@ -4541,7 +4548,97 @@ public static class ModelValidator
         var point = TryVector(detector.PlanePoint, "/detector/planePoint", Dimension.LengthDimension, p, errors);
         var normal = TryDirection(detector.Normal, "/detector/normal", errors, p);
 
-        return point is null || normal is null ? null : (point.Value, normal.Value);
+        // Optional, and absent is not zero: no radius means the whole plane collects, which
+        // is what every document before 0.16 said by saying nothing.
+        double? radius = null;
+        var radiusValid = true;
+
+        if (detector.Radius is not null)
+        {
+            var value = TryQuantity(detector.Radius, "/detector/radius", Dimension.LengthDimension, p, errors);
+
+            if (value is null)
+            {
+                radiusValid = false;
+            }
+            else if (!(value.Value.SiValue > 0.0) || double.IsInfinity(value.Value.SiValue))
+            {
+                // Written so that NaN is refused too: every comparison with it is false.
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = "/detector/radius",
+                    Constraint = "a detector's radius must be a positive, finite length; a detector "
+                        + "of no size collects nothing",
+                    Observed = new ObservedValue(value.Value.SiValue, "m"),
+                    Suggestion = "give the radius of the collecting disc about planePoint, or omit "
+                        + "\"radius\" for a plane that collects everywhere",
+                });
+
+                radiusValid = false;
+            }
+            else
+            {
+                radius = value.Value.SiValue;
+            }
+        }
+
+        return point is null || normal is null || !radiusValid ? null : (point.Value, normal.Value, radius);
+    }
+
+    /// <summary>
+    /// Refuses a phase that sets a parameter the detector's radius is written over.
+    /// </summary>
+    /// <remarks>
+    /// The radius is compiled once, off the base surface, and every counting path - each
+    /// trajectory leg and each diffusive collecting window - reads that one value. A phase
+    /// that resized it would validate and then count against the baseline disc throughout,
+    /// so it is refused at the phase, as a stage that moves an electrode is: a stage may
+    /// change what the instrument holds, not where it is or how big its parts are. Both
+    /// ends of a ramp are asked, since a ramp may only reach a different radius at its end.
+    /// </remarks>
+    private static void DetectorRadiusHeld(
+        DetectorDocument detector,
+        double baseline,
+        IReadOnlyList<PhaseSurface> timeline,
+        List<EinzelError> errors)
+    {
+        foreach (var phase in timeline)
+        {
+            foreach (var surface in new[] { phase.Surface, phase.EndSurface })
+            {
+                if (surface is null)
+                {
+                    continue;
+                }
+
+                // Swallowed: the base compile already reported anything wrong with the radius
+                // itself, and a phase surface that does not resolve has been reported by the
+                // timeline.
+                var ignored = new List<EinzelError>();
+                var staged = TryQuantity(detector.Radius, "/detector/radius", Dimension.LengthDimension, surface, ignored);
+
+                if (staged is null || staged.Value.SiValue.Equals(baseline))
+                {
+                    continue;
+                }
+
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = phase.Path,
+                    Constraint = $"stage '{phase.Name}' sets a parameter that changes the detector's radius, "
+                        + $"from {baseline.ToString("G6", System.Globalization.CultureInfo.InvariantCulture)} m to "
+                        + $"{staged.Value.SiValue.ToString("G6", System.Globalization.CultureInfo.InvariantCulture)} m, and the radius is held for the "
+                        + "whole run: a stage may change what the instrument holds, not the size of its parts",
+                    Observed = new ObservedValue(staged.Value.SiValue, "m"),
+                    Suggestion = "keep the parameters /detector/radius is written over out of every stage, or "
+                        + "write the radius as a literal",
+                });
+
+                break;
+            }
+        }
     }
 
     private sealed record TransportValues(

@@ -140,6 +140,7 @@ public static class DiffusionRun
         var edges = EdgesFor(model, grid);
 
         var warnings = new List<ValidityWarning>(fieldWarnings);
+        warnings.AddRange(DetectorWindowWarnings(model, edges));
 
         var effective = Effective(ref field, species, mobility, gas, atSeconds: 0.0);
 
@@ -263,6 +264,7 @@ public static class DiffusionRun
         var edges = EdgesFor(model, grid);
 
         var warnings = new List<ValidityWarning>(fieldWarnings);
+        warnings.AddRange(DetectorWindowWarnings(model, edges));
 
         var members = new List<MixtureMember>(model.Species.Count);
         var mobilities = new List<CompiledMobility>(model.Species.Count);
@@ -1032,16 +1034,157 @@ public static class DiffusionRun
 
         // The detector normal points back toward the source, so the edge it faces is
         // the one in the opposite direction.
-        if (Math.Abs(normal.X) >= Math.Abs(normal.Y))
-        {
-            return normal.X < 0.0
+        var edges = Math.Abs(normal.X) >= Math.Abs(normal.Y)
+            ? (normal.X < 0.0
                 ? new DriftDiffusion.DomainEdges(Escape.Absorbing, Escape.Collecting, axis, Escape.Absorbing)
-                : new DriftDiffusion.DomainEdges(Escape.Collecting, Escape.Absorbing, axis, Escape.Absorbing);
+                : new DriftDiffusion.DomainEdges(Escape.Collecting, Escape.Absorbing, axis, Escape.Absorbing))
+            : (normal.Y < 0.0
+                ? new DriftDiffusion.DomainEdges(Escape.Absorbing, Escape.Absorbing, axis, Escape.Collecting)
+                : new DriftDiffusion.DomainEdges(Escape.Absorbing, Escape.Absorbing, Escape.Collecting, Escape.Absorbing));
+
+        return DetectorWindow(model, grid, cylindrical, alongX, axis == Escape.Reflecting) is { } window
+            ? edges with { Window = window }
+            : edges;
+    }
+
+    /// <summary>The code of the note that a density met a declared detector radius as a strip.</summary>
+    internal const string RadiusAsStripCode = "detector.radius-as-strip";
+
+    /// <summary>
+    /// The part of the collecting face a declared detector radius leaves as detector, or
+    /// null where none is declared or it covers the whole face.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A density is collected across a face of its grid, cell by cell, so the radius is
+    /// honored there as a window on that face: a cell whose node lies farther than the
+    /// radius from the detector point, measured along the face, gives its ions to the loss
+    /// <c>missed the detector</c> and not to the collected count. That is the same sentence
+    /// the trajectory mode says of an ion - it crossed the plane, outside the detector - so
+    /// the extent is not declared and then dropped by one of the two modes.
+    /// </para>
+    /// <para>
+    /// <b>Exact on a cylindrical grid</b>, whose face coordinate is the radius, provided the
+    /// detector point is on the axis; off it the disc is not a figure of revolution and the
+    /// model is refused. <b>A strip on a cross-section</b>, whose density is uniform along
+    /// z and so has no third coordinate to measure a disc in:
+    /// <see cref="DetectorWindowWarnings"/> says so on the run.
+    /// </para>
+    /// </remarks>
+    private static DriftDiffusion.CollectingWindow? DetectorWindow(
+        CompiledModel model, Grid2D grid, bool cylindrical, bool alongX, bool mirrored)
+    {
+        if (model.DetectorRadiusSi is not { } radius)
+        {
+            return null;
         }
 
-        return normal.Y < 0.0
-            ? new DriftDiffusion.DomainEdges(Escape.Absorbing, Escape.Absorbing, axis, Escape.Collecting)
-            : new DriftDiffusion.DomainEdges(Escape.Absorbing, Escape.Absorbing, Escape.Collecting, Escape.Absorbing);
+        var point = model.DetectorPoint;
+        var spacing = alongX ? grid.SpacingY : grid.SpacingX;
+
+        if (cylindrical && Math.Sqrt((point.Y * point.Y) + (point.Z * point.Z)) > 1e-9 * spacing)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/detector/radius",
+                Constraint = "on a cylindrical density grid a detector with a radius must be centered "
+                    + "on the axis: a disc about an off-axis point is not a figure of revolution",
+                Observed = new ObservedValue(Math.Sqrt((point.Y * point.Y) + (point.Z * point.Z)), "m"),
+                Suggestion = "put /detector/planePoint on the axis, or omit /detector/radius",
+            });
+        }
+
+        // A MIRRORED HALF COLLECTS FOR ITS IMAGE TOO. A cross-section whose grid starts at or
+        // above y = 0 has a reflecting edge there, and every cell on the collecting face stands
+        // for its mirror image as well - so a strip about a point off that edge would collect a
+        // second strip about the point's image, roughly doubling the count, while a trajectory
+        // run measures one disc. The window is the declared disc only when it is centered on
+        // the mirror, and anything else is refused, as an off-axis disc on a cylindrical grid is.
+        if (!cylindrical && mirrored && alongX && Math.Abs(point.Y - grid.OriginY) > 1e-9 * spacing)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/detector/radius",
+                Constraint = "on a density grid that is a mirrored half - its lower y edge reflecting - a "
+                    + "detector with a radius must be centered on that edge: every collected cell stands "
+                    + "for its mirror image too, so a strip about any other point would also collect a "
+                    + "second strip about the image",
+                Observed = new ObservedValue(point.Y - grid.OriginY, "m"),
+                Suggestion = "put /detector/planePoint's y on the density grid's minY, extend the grid "
+                    + "below y = 0 so its lower edge absorbs, or omit /detector/radius",
+            });
+        }
+
+        var center = cylindrical ? 0.0 : (alongX ? point.Y : point.X);
+        var (low, high) = alongX
+            ? (grid.OriginY, grid.Y(grid.CountY - 1))
+            : (grid.OriginX, grid.X(grid.CountX - 1));
+
+        // A node exactly on the edge of the disc is on the detector whichever way the last
+        // bit of its coordinate fell.
+        var halfWidth = radius + (1e-9 * spacing);
+
+        return Math.Max(Math.Abs(low - center), Math.Abs(high - center)) <= halfWidth
+            ? null
+            : new DriftDiffusion.CollectingWindow(center, halfWidth, DetectorTally.MissedChannel);
+    }
+
+    /// <summary>
+    /// What a diffusive run has to say about how it applied a declared detector radius:
+    /// nothing, or the one note that a cross-section's density met it as a strip - whether
+    /// the strip is narrower than the collecting face or covers all of it.
+    /// </summary>
+    /// <param name="model">The validated model.</param>
+    /// <param name="edges">The edges <see cref="EdgesFor"/> returned for it.</param>
+    /// <returns>Empty, or the note.</returns>
+    internal static IReadOnlyList<ValidityWarning> DetectorWindowWarnings(
+        CompiledModel model, DriftDiffusion.DomainEdges edges)
+    {
+        if (model.DetectorRadiusSi is not { } radius
+            || model.Fields.Any(f => f.Solve?.Symmetry == SolveSymmetry.Cylindrical))
+        {
+            return [];
+        }
+
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+
+        // A STRIP WIDE ENOUGH TO COVER THE FACE IS STILL A STRIP. The density then loses
+        // nothing to the radius, while a trajectory run of the same model rejects a crossing
+        // whose z puts it outside the disc - so the two modes still count different detectors,
+        // and the note is owed here as much as where the strip is narrower than the face.
+        if (edges.Window is not { } window)
+        {
+            return
+            [
+                new ValidityWarning(
+                    RadiusAsStripCode,
+                    "the detector's radius of "
+                    + $"{(radius * 1e3).ToString("G4", invariant)} mm reaches past both ends of the "
+                    + "density grid's collecting face, so as a strip it covers the whole face and the "
+                    + "density loses nothing to it. A cross-section's density is uniform along z and has "
+                    + "no third coordinate to measure a disc in; a trajectory run of the same model "
+                    + "measures the disc, and rejects a crossing whose z puts it outside, so the two "
+                    + "modes do not count the same detector here",
+                    WarningSeverity.Qualified),
+            ];
+        }
+
+        return
+        [
+            new ValidityWarning(
+                RadiusAsStripCode,
+                "the detector's radius of "
+                + $"{(radius * 1e3).ToString("G4", invariant)} mm was applied to the "
+                + "density as a strip of that half-width about "
+                + $"{(window.Center * 1e3).ToString("G4", invariant)} mm on the collecting face, not as a "
+                + "disc: a cross-section's density is uniform along z and has no third coordinate to "
+                + "measure a disc in. Density crossing the face outside the strip is the loss '"
+                + DetectorTally.MissedChannel + "'. A trajectory run of the same model measures the "
+                + "disc, so the two modes do not count the same detector here",
+                WarningSeverity.Qualified),
+        ];
     }
 
     /// <summary>

@@ -694,6 +694,9 @@ public static class RunCommand
             [
                 .. fieldWarnings,
 
+                // Said on the figures the arrivals feed, since those are what the ions that
+                // left the instrument were counted into.
+                .. flight.DetectorWarnings,
                 // The flight's own account of itself: an integrator that gave up on members
                 // of the cloud says so on every number read off what was left.
                 .. flight.Warnings,
@@ -2429,7 +2432,14 @@ public static class RunCommand
         // the same set (GRD-2) and two expressions for "the warnings on this run" is how
         // they come to differ. This is the seventh place in this engine where evidence
         // about a computation was dropped at a seam, and the sixth was the same writer.
-        var flightTime = Carry(MeshUncertainty.Combine(study.FlightTime, mesh), fieldWarnings);
+        //
+        // The detector's own word on the one ion flown goes on the flight time and not into
+        // the list the ensemble inherits: a cloud counts its own arrivals and says its own.
+        var (nominalMissed, detectorWarnings) =
+            DetectorTally.OfOneIon(model, finest.Outcome, finest.FinalState.Position);
+
+        var flightTime = Carry(
+            MeshUncertainty.Combine(study.FlightTime, mesh), [.. fieldWarnings, .. detectorWarnings]);
 
         Directory.CreateDirectory(project.Results);
         var manifestPath = Path.Combine(project.Results, $"{stem}.manifest.json");
@@ -2486,7 +2496,7 @@ public static class RunCommand
         {
             Manifest = manifest,
             FlightTime = MeasuredJson.From(flightTime, "us"),
-            Outcome = finest.Outcome.ToString(),
+            Outcome = nominalMissed ? DetectorTally.MissedOutcome : finest.Outcome.ToString(),
             Completed = finest.Outcome.Completed(),
             FinalPositionMm =
             [

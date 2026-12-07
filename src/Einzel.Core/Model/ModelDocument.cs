@@ -193,7 +193,7 @@ public static class ModelSchema
     /// <remarks>
     /// 0.3 adds the source cloud, 0.5 the mutual Coulomb force, 0.6 the model-level
     /// sequence, 0.8 a tilt on a cross-section's extrusion axis, 0.9 the polygon
-    /// electrode, 0.15 the uniform magnetic field. All additive, so every
+    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius. All additive, so every
     /// earlier document still reads - but a document whose ions push on each other
     /// genuinely is not a 0.4 document, and saying so is cheaper than an older build
     /// reading it, ignoring the field it does not know, and reporting a different flight
@@ -201,7 +201,7 @@ public static class ModelSchema
     /// case in a sharper form: an older build would solve the untilted cross-section and
     /// report a converging analyser as a parallel one.
     /// </remarks>
-    public const string CurrentVersion = "0.15";
+    public const string CurrentVersion = "0.16";
 
     /// <summary>Versions this build can read.</summary>
     /// <remarks>
@@ -211,7 +211,7 @@ public static class ModelSchema
     /// </remarks>
     public static IReadOnlyList<string> SupportedVersions { get; } =
         ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12",
-         "0.13", "0.14", "0.15"];
+         "0.13", "0.14", "0.15", "0.16"];
 }
 
 /// <summary>The ion being tracked.</summary>
@@ -670,6 +670,27 @@ public sealed record DetectorDocument
     /// when the ion crosses from the positive side to the negative side.
     /// </summary>
     public DirectionValue? Normal { get; init; }
+
+    /// <summary>
+    /// Optional: the radius of the detector, a disc in the plane centered on
+    /// <see cref="PlanePoint"/>. Absent means the whole plane collects, which is what
+    /// every earlier document had.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// An ion that crosses the plane farther than this from the plane point still stops
+    /// there - it is past the detector - but it is not an arrival: it is itemized as the
+    /// loss <c>missed the detector</c> (ACC-5) and takes no part in a peak, a transmission
+    /// or an emittance. The distance is measured in the plane, so along the invariant
+    /// axis of a cross-section as well as across it.
+    /// </para>
+    /// <para>
+    /// With none declared, a counted arrival that landed outside the shadow of every
+    /// solved domain is reported by a warning that cannot be suppressed, because an
+    /// unbounded plane counts an ion that left the instrument sideways as transmitted.
+    /// </para>
+    /// </remarks>
+    public QuantityValue? Radius { get; init; }
 }
 
 /// <summary>Transport mode and its settings.</summary>

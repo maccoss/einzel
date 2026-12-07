@@ -745,6 +745,11 @@ author wrote, and losses that are not to a surface are named by mechanism instea
 that hit metal. Every launched ion appears exactly once, through or lost, because
 an itemisation that does not add up reads as complete when it is not.
 
+One mechanism is the detector's own: where the model declares `detector.radius`, an
+ion that crosses the plane outside it is listed as `missed the detector`. Where it
+declares none the plane collects everywhere, and a run that counted an ion which
+had left the solved geometry carries `detector.arrivals-beyond-instrument`.
+
 The list is empty for a model whose fields have no conductors, which is a
 statement rather than an omission: the analytic fields are expressions valid
 everywhere, with no surface anywhere for an ion to land on.

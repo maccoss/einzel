@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Einzel.Core.Errors;
 using Einzel.Core.Model;
+using Einzel.Core.Results;
 using Einzel.Core.Units;
 using Einzel.Project;
 
@@ -85,7 +86,19 @@ public sealed record Assertion(
     double? Observed,
     double? RelativeError,
     double Tolerance,
-    bool Passed);
+    bool Passed)
+{
+    /// <summary>
+    /// Every warning computing the figure earned, once per code, in the order first met.
+    /// </summary>
+    /// <remarks>
+    /// GRD-2: a number a test asserts on is a number like any other, and what qualified it
+    /// travels with it. An assertion that passed on arrivals an unbounded detector counted
+    /// outside the instrument passed on a condition, and the condition is named here. A
+    /// warning never changes whether the assertion passed - taint, never block.
+    /// </remarks>
+    public IReadOnlyList<ValidityWarning> Warnings { get; init; } = [];
+}
 
 /// <summary>One test file, and how it went.</summary>
 public sealed record TestResult
@@ -271,13 +284,50 @@ public static class TestCommand
             });
         }
 
-        var evaluate = FiguresOfMerit.Evaluator(figure.Name, expectation.EnergySpread, expectation.Ions);
-        var observed = evaluate(model);
+        // With a sink, so the warnings the evaluation earns reach the assertion rather than
+        // stopping at the seam: without one, an assertion could pass on arrivals an unbounded
+        // detector counted beyond the instrument and say nothing. Once per code, because an
+        // ensemble figure may meet the same code once per member.
+        var warnings = new List<ValidityWarning>();
+        var codes = new HashSet<string>(StringComparer.Ordinal);
+
+        void Report(ValidityWarning warning)
+        {
+            lock (warnings)
+            {
+                if (codes.Add(warning.Code))
+                {
+                    warnings.Add(warning);
+                }
+            }
+        }
+
+        var evaluate = FiguresOfMerit.Evaluator(
+            figure.Name, expectation.EnergySpread, expectation.Ions, Report);
+
+        // The sink carries the figure's warnings onto the assertion; it must not also turn a
+        // field the engine knows is wrong into one more warning beside a passing assertion.
+        // `einzel test` refused such a field before it had a sink, and still does.
+        double? observed;
+        var refusing = FiguresOfMerit.RefuseDefectiveField.Value;
+        FiguresOfMerit.RefuseDefectiveField.Value = true;
+
+        try
+        {
+            observed = evaluate(model);
+        }
+        finally
+        {
+            FiguresOfMerit.RefuseDefectiveField.Value = refusing;
+        }
 
         if (observed is not { } value)
         {
             return new Assertion(
-                figure.Name, unit, expectation.Value, null, null, expectation.Tolerance, Passed: false);
+                figure.Name, unit, expectation.Value, null, null, expectation.Tolerance, Passed: false)
+            {
+                Warnings = warnings,
+            };
         }
 
         var scale = 1.0 / Quantity.From(1.0, unit).SiValue;
@@ -297,7 +347,10 @@ public static class TestCommand
             inUnit,
             error,
             expectation.Tolerance,
-            error <= expectation.Tolerance);
+            error <= expectation.Tolerance)
+        {
+            Warnings = warnings,
+        };
     }
 
     private static TestResult Broken(string path, string name, string failure) => new()
