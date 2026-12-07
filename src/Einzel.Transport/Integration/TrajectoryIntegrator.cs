@@ -466,9 +466,18 @@ public static class TrajectoryIntegrator
             // little over it.
             if (restingLength > 0.0)
             {
-                var traveled = (candidate.Position - state.Position).Length;
+                // Displacement alone misses a step that went out and came back: a(t) = A u (1 - 2u)
+                // carried an ion 350 lengths out and nearly home in one step. The speed at either
+                // end times the step bounds what such a step covered; an excursion that starts
+                // and ends at rest within one step is still not seen, and nothing here claims it.
+                var traveled = Math.Max(
+                    (candidate.Position - state.Position).Length,
+                    Math.Max(state.Velocity.Length, candidate.Velocity.Length) * step);
 
-                if (traveled > 2.0 * restingLength && step > settings.MinimumStep)
+                // No exemption at the smallest step: refused there, the step drops below the
+                // smallest and the flight ends as an underflow rather than carrying the ion thirty
+                // lengths on a step the check exists to refuse.
+                if (traveled > 2.0 * restingLength)
                 {
                     rejected++;
                     step *= Math.Max(settings.MinimumStepShrink, restingLength / traveled);
@@ -1249,7 +1258,11 @@ public static class TrajectoryIntegrator
 
         // Only while decelerating. Accelerating away from a mirror is the
         // well-behaved half of the trajectory and does not need the cap.
-        if (Vec3.Dot(state.Velocity, derivative.Acceleration) >= 0.0)
+        //
+        // And only with a speed to scale it by. Released at rest at zero potential the
+        // characteristic speed is zero, so the cap was zero and the first deceleration ended the
+        // flight as an underflow; such a flight is capped per step by its resolution instead.
+        if (Vec3.Dot(state.Velocity, derivative.Acceleration) >= 0.0 || !(characteristicSpeed > 0.0))
         {
             return step;
         }

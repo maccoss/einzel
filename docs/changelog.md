@@ -5941,3 +5941,16 @@ Two findings from Stage 1 that bear on the spec:
   check the ramp fails; a cap of one length instead of four fails the uniform case. The solver-
   behaviour version goes to 5, since every at-rest flight through a gridded field - a trap held at
   earth, a staged extraction - takes different steps and moves within its tolerance.
+
+  **From review, three more, each reproduced first.** The after-step check measured displacement
+  only, so a(t) = A u (1 - 2u) carried an ion from rest some 350 lengths out and nearly back in
+  **one** step; it now also bounds the travel by the larger end speed times the step (an excursion
+  that starts and ends at rest inside one step is still not seen). The check exempted a step of
+  the smallest size, which with the smallest step as long as the flight let the ion cross thirty
+  lengths; it no longer does, and such a flight ends as an underflow. And the turning-point cap,
+  a factor of the launch's characteristic speed over the deceleration, was **zero** for a launch
+  from rest at zero potential, so the first time such an ion slowed down the flight underflowed -
+  reproduced at 2.03 mm, just past where a push turns into a brake; with no characteristic speed
+  that cap is skipped. Each has a test that fails with its fix reverted. **Left open:** a launch at
+  a total energy that is nearly but not exactly zero gets the launch cap at its tiny speed, which
+  is effectively none; the per-step cap applies only at exactly zero.
