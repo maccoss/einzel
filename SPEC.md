@@ -3249,9 +3249,24 @@ published numbers.
 - **The shell's journal breaks Amendment 25 as implemented** (confirmed): an edit is recorded
   as `einzel validate <model>` and undo as `einzel undo`, which is not a verb. The spelling
   that reproduces an edit, `einzel outline <model> --set name=value`, exists.
-- **Manifests and results are written non-atomically** (reported) where the progress
-  checkpoint is written and moved; **2-D coarse masks are rebuilt every V-cycle** (confirmed,
-  `GeometryBuilder.cs:964`, `:1042`) where the 3-D path memoises; **no test runs every template
+- ~~**Manifests and results are written non-atomically**~~ - **done, 2026-12-07**, and the
+  larger defect was the pair: the manifest went into place before the work on the artifacts and
+  the result last, so a failure between them left a new manifest beside the previous run's
+  result. All four run paths now write the two as one set through `ArtifactFiles.WriteAll`, so a
+  failure leaves the previous pair standing (`RunPairWriteTests`, three paths, fails on the old
+  code). **Narrowed, not closed** (from review): the set is placed by consecutive renames, so a
+  process killed between the two still leaves a new manifest beside an old result - the window is
+  two renames rather than the whole run; closing it needs immutable run generations behind one
+  atomic pointer, with the readers taught it, which is a design decision. And the sidecar files
+  a result lists (`.vtu`, `.vti`, `arrivals.csv`) are still written straight into place before the
+  pair. Not done: a study's manifest and outcome (`StudyCommand`) are still written apart.
+  **2-D coarse masks are rebuilt every V-cycle** (confirmed, `PoissonSolver2D` asks the builder
+  at every level of every cycle) where the 3-D path memoises. **Measured 2026-12-07, not
+  changed:** a memo per grid size took Release `einzel solve` from 1,050 to 790 ms on the ion
+  funnel, 680 to 590 ms on the einzel lens and 470 to 440 ms on the mirror pair (process start
+  included, answers identical), but it keeps every coarse mask alive for the solve, which moves
+  the plane memory statement the memory tests pin; it wants its own change with that statement
+  re-derived; **no test runs every template
   end to end at its defaults** (reported), which is the gap `pnnl-ion-funnel` fell through.
 
 **R0, continued: what a newcomer and an index found.** Writing the first-lens tutorial meant
@@ -3319,15 +3334,22 @@ the top-level help omitting `render still`, and `einzel new` onto an existing fi
   skips the bounds check.
 - **Help**: `einzel test --help` runs the tests; `einzel render --help` shows the section usage
   only; the top-level help omits `render still`.
-- `einzel new` onto an existing file reports `SCHEMA_INVALID`; ~~`estimate` said 8 s for a scan
+- `einzel new` onto an existing file reports `SCHEMA_INVALID` (still so: no error code
+  describes a file-system refusal, and the artifact writer uses `SCHEMA_INVALID` for a failed
+  write too, so the fix is a new code at every such site - a decision, not a patch); ~~`estimate` said 8 s for a scan
   that took 0.86 s~~ (re-run 2026-12-05: 1 s estimated against 1.1 s, the solve rate now being
   measured by a pilot); scan rows carry no interval; the report page prints an interval as
   "6.771252 to 6.771252 (100 %)" and counts a study as a run; no example scan study ships.
-- **Warning text that describes an older build**: `regime.overlap-band` and
-  `regime.trajectory-above-validity` say the diffusive mode is not built, and
-  `regime.knudsen-continuum` says the gas is treated as stationary.
-- **Exit code 5 (`EnginePinMismatch`) is never returned**, and `COST_GATE_REFUSED` is raised
-  only for an extension timeout while the cost gate itself exits 3 with no code.
+- ~~**Warning text that describes an older build**~~ - **done, 2026-12-07**: the two regime
+  warnings name the diffusive mode as built and point at `einzel compare`, and
+  `regime.knudsen-continuum` says whether the declared gas moves or is graded
+  (`RegimeWordingTests`, which fail on the old wording).
+- ~~**Exit code 5 (`EnginePinMismatch`) is never returned**~~ - **done, 2026-12-07**: the CLI's
+  error-to-exit mapping knew two codes, so `ENGINE_PIN_MISMATCH` exited 1; it exits 5, and
+  `COST_GATE_REFUSED` (an extension past its time limit) exits 3 and `INTERNAL_ERROR` 6, as the
+  table documents
+  (`EnginePinExitTests`; the timeout's exit is untested here, since it needs a Python
+  interpreter to run out of time).
 - **Warning codes have no registry.** Eleven error codes live in `ErrorCodes`; about 120
   warning codes are string literals at their construction sites, in two spellings
   (`ENSEMBLE_SMALL` beside `ensemble.small-sample`). `docs/warning-codes.md` is hand-compiled

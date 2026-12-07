@@ -219,8 +219,9 @@ public static class RegimeDiagnostics
                 + $"{numbers.CollisionsPerFlight:G3} collisions over this flight, and above "
                 + $"{DiffusiveMbar:G1} mbar trajectory integration is not the description of this "
                 + "physics - a diffusive region has no trajectories, it has a density field. "
-                + "Statistical diffusion is the mode for this pressure and it is not built, so "
-                + "this result is outside the validity of every mode this engine has",
+                + "Statistical diffusion (\"mode\": \"diffusion\") is the mode for this pressure, "
+                + "so this result is outside the validity of the mode that computed it; run the "
+                + "model diffusively, or compare the two with 'einzel compare'",
                 WarningSeverity.ValidityViolation));
         }
         else if (numbers.PressureMbar > OverlapMbar)
@@ -229,8 +230,7 @@ public static class RegimeDiagnostics
                 "regime.overlap-band",
                 $"{numbers.PressureMbar:G3} mbar is inside the band where both transport "
                 + "descriptions run and neither is obviously right. REG-3 makes running both and "
-                + "reporting the disagreement a supported operation; statistical diffusion is not "
-                + "built, so the comparison that would settle it cannot be made",
+                + "reporting the disagreement a supported operation, and 'einzel compare' does it",
                 WarningSeverity.Qualified));
         }
 
@@ -241,8 +241,13 @@ public static class RegimeDiagnostics
                 $"the mean free path is {numbers.MeanFreePathM * 1e3:G3} mm against a "
                 + $"{numbers.ApertureM * 1e3:G3} mm aperture, a Knudsen number of "
                 + $"{numbers.Knudsen:G3}. Below 1 the gas is a continuum on the scale of the "
-                + "geometry and the neutral velocity field matters; this run treats the gas as "
-                + "stationary and uniform",
+                + "geometry and the neutral velocity field matters; "
+                + (gas.IsFlowing || gas.IsGraded
+                    ? "this run's gas is "
+                        + (gas.IsFlowing ? "moving" : "still")
+                        + (gas.IsGraded ? " and graded in pressure" : " and uniform in pressure")
+                        + ", as declared, and only as good as that declaration"
+                    : "this run treats the gas as still and uniform, which is what the model declares"),
                 WarningSeverity.Qualified));
         }
 

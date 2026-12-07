@@ -6064,6 +6064,40 @@ Two findings from Stage 1 that bear on the spec:
   every gas run moved, so the solver-behaviour version goes to 8 (6 went to #93; 7 was never released) and `einzel verify` marks those
   results as drifted (both from review).
 
+- **Four small things from the review list, and two measured and left.** **A run's manifest and
+  result are written as one set.** They went into place apart - the manifest before the work on
+  the artifacts, the result last - so a failure between them, or a process killed mid-write,
+  left a manifest describing a run whose result was not the one beside it. All four run paths
+  now write the pair through `ArtifactFiles.WriteAll`, all or nothing; `RunPairWriteTests`
+  re-runs an edited model with the set failing as the second file is placed and finds the first
+  pair unchanged, on the trajectory, diffusive and sequenced paths, and all three fail on the old
+  code. An interrupted re-run now leaves the previous pair standing, which the report already
+  treats as what stands.
+
+  **`ENGINE_PIN_MISMATCH` exits 5.** The code and the exit code both existed; the mapping between
+  them knew `REGIME_INVALID` and `CONVERGENCE_FAILED` and sent everything else to 1, so an
+  extension written for another engine exited as a malformed document. `COST_GATE_REFUSED`, which
+  an extension past its time limit raises, now exits 3 as the table says. `EnginePinExitTests`
+  checks the first with an extension declaring engine 99.0.0, before any interpreter is looked
+  for; the second needs Python to run out of time and is untested here. From review, `INTERNAL_ERROR` - a
+  crashed extension, no interpreter found - also exited 1; it exits 6, and `EveryCodeWithItsOwnExitGetsIt`
+  holds the whole mapping. Also from review, and left: the pair is placed by two consecutive renames,
+  so a kill between them still mixes generations (two renames rather than the whole run), and the
+  sidecar files a result lists are still written straight into place.
+
+  **The regime warnings describe this build.** Two said statistical diffusion "is not built" and
+  the comparison "cannot be made"; it is, and `einzel compare` makes it. The Knudsen warning said
+  the gas was "stationary and uniform" even for a model declaring a jet or a pressure field; it
+  now says what the model declared. `RegimeWordingTests` fail on the old wording.
+
+  **Left, with numbers.** `einzel new` onto an existing file still refuses under
+  `SCHEMA_INVALID`: no code describes a file-system refusal, and the artifact writer uses the same
+  code for a failed write, so the fix is a new code at every such site. And the plane solver's
+  coarse masks, rebuilt from geometry at every level of every V-cycle: a memo per grid size took
+  `einzel solve` (Release, process start included) from 1,050 to 790 ms on the ion funnel and
+  from 680 to 590 ms on the lens, with identical answers, but it holds every coarse mask for the
+  solve and so moves the plane memory statement the memory tests pin.
+
   that cap is skipped. Each has a test that fails with its fix reverted. **And a launch at a total
   energy nearly but not exactly zero** - a potential that is a rounding residue, 1e-14 V - had a
   characteristic speed of a fraction of a millimetre a second, so neither resting guard applied
