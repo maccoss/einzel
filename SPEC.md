@@ -3076,9 +3076,22 @@ published numbers.
   a resolution length in the whole flight is taken as at rest. Such a launch also has no energy
   scale, so its drift reads as not computed. **Still open:** the same residue in an analytic field, which
   declares no resolution. Solver-behaviour version 9.
-- **Mean-field space charge has no dielectric-relaxation step limit** (suspected). At the TIMS
-  capacity study's 10^8 row the relaxation time is of order 14 ns against a 56 ns step; halve
-  the step or refresh every step before leaning on that row or its unexplained 19 percent.
+- ~~**Mean-field space charge has no dielectric-relaxation step limit**~~ - **measured, none is
+  needed for what was measured, 2026-12-07.** The drift step limit is taken from the total field,
+  the packet's own included, and recomputed at every self-field refresh; a packet's own field is
+  of order `q n R / eps0`, so that limit is of order `tau h / R`. Measured step by step against
+  the relaxation time at the density each step started from: a 0.4 mm blob of 1e11 ions in an
+  absorbing box steps at 0.017 to 0.25 tau, and the same blob held in an RF quadrupole's
+  pseudopotential at 1e8 to 1e10 ions at 0.005 to 0.27 tau - no step outruns it. Against a
+  reference refreshing every step at a tenth of tau, the default's RMS size agrees to 0.02
+  percent; the population on the grid at 20 us is 4.6 percent low for the free blob (half refresh
+  tolerance, half step) and equal for the held one. A step let ten times past the drift limit
+  turns the density to NaN. Evidence: `MeanFieldRelaxationTests` (every step under its own tau;
+  fails with that mutation). An earlier draft of this entry said steps ran 26 to 257 times tau,
+  comparing the last step with the launch density; the packet expands and loses charge, so tau
+  grows as the run goes. **The TIMS capacity row stays unverified**: its 2.5 ms confined hold of
+  two mobilities is a different field, boundary and duration from either case here, so neither
+  bounds its error - a convergence check on that row is what would.
 - ~~**PIC sizes its grid from the 3-D RMS radius whatever the packet's shape, and drops
   `ChargeOutside` and the solve's `Converged`**~~ - **done, 2026-12-07.** Reproduced first: a
   line packet at padding 1.5 reached past a box sized from its RMS radius, and one member of
