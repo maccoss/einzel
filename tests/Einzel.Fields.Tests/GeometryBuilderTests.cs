@@ -283,4 +283,29 @@ public sealed class GeometryBuilderTests
             Assert.Equal(-field.ElectricFieldAt(in left).X, field.ElectricFieldAt(in right).X, 1e-6);
         }
     }
+
+    /// <summary>
+    /// A plane solve's coarse masks are built once per grid size and kept, as the volume path's
+    /// are: asked again for a size - through another grid instance, as each V-cycle makes - the
+    /// same mask comes back, and another size gets its own.
+    /// </summary>
+    /// <remarks>
+    /// The memory test cannot see this: rebuilding a mask on every call and keeping the latest
+    /// holds the same arrays at the peak, and only the time differs.
+    /// </remarks>
+    [Fact]
+    public void ACoarseMaskIsBuiltOncePerGridSize()
+    {
+        var solve = SolveMemoryTests.Rods(0.0002);
+        var fine = GeometryBuilder.BuildGrid(solve);
+        var coarsen = GeometryBuilder.Coarsener(solve);
+
+        var first = coarsen(fine.Coarsen());
+        var again = coarsen(GeometryBuilder.BuildGrid(solve).Coarsen());
+        var deeper = coarsen(fine.Coarsen().Coarsen());
+
+        Assert.Same(first, again);
+        Assert.NotSame(first, deeper);
+        Assert.Same(deeper, coarsen(fine.Coarsen().Coarsen()));
+    }
 }

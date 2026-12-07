@@ -75,6 +75,40 @@ public static class GeometryBuilder
         }
     }
 
+    /// <summary>The coarse levels' masks, built once per grid and kept for the solve.</summary>
+    /// <param name="solve">The declared geometry.</param>
+    /// <param name="potentialOf">As for <see cref="BuildMask(CompiledSolvedField, Grid2D, Func{CompiledElectrode, double}?)"/>.</param>
+    /// <returns>A function from a coarse grid to its mask, the same mask every time it is asked.</returns>
+    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
+    /// <remarks>
+    /// The V-cycle asks for every coarse level's mask on every cycle, and a coarse mask depends
+    /// only on the geometry and the grid, so rebuilding it is the same work repeated: about a
+    /// quarter of a plane solve's time on the ion funnel. The volume solver has kept them since
+    /// its coarse masks were made node-aligned. The price is that every coarse mask stays alive
+    /// for the whole solve - a third of the fine mask at most, since each level is a quarter of
+    /// the one above - which the plane memory statement now bills.
+    /// </remarks>
+    public static Func<Grid2D, DirichletMask> Coarsener(
+        CompiledSolvedField solve, Func<CompiledElectrode, double>? potentialOf = null)
+    {
+        ArgumentNullException.ThrowIfNull(solve);
+
+        var cache = new Dictionary<(int X, int Y), DirichletMask>();
+
+        return grid =>
+        {
+            var key = (grid.CountX, grid.CountY);
+
+            if (!cache.TryGetValue(key, out var mask))
+            {
+                mask = BuildMask(solve, grid, potentialOf);
+                cache[key] = mask;
+            }
+
+            return mask;
+        };
+    }
+
     /// <summary>Rasterises the declared electrodes onto a mask.</summary>
     /// <param name="solve">The declared geometry.</param>
     /// <param name="grid">The grid to rasterise onto.</param>
@@ -1144,7 +1178,7 @@ public static class GeometryBuilder
             mask,
             solve.Tolerance,
             maximumCycles: 400,
-            coarsen: coarse => BuildMask(solve, coarse, potentialOf));
+            coarsen: Coarsener(solve, potentialOf));
 
         var warnings = askMesh ? MeshWarnings(solve, grid, mask) : null;
 
@@ -1275,7 +1309,7 @@ public static class GeometryBuilder
         var grid = BuildGrid(solve);
         var mask = BuildMask(solve, grid);
         var (potential, report) = PoissonSolver2D.Solve(
-            mask, solve.Tolerance, maximumCycles: 400, coarsen: coarse => BuildMask(solve, coarse));
+            mask, solve.Tolerance, maximumCycles: 400, coarsen: Coarsener(solve));
 
         // Added to what the solver said of its own result, never in place of it.
         report = report with
