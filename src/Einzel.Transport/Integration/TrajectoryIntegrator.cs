@@ -1421,7 +1421,7 @@ public static class TrajectoryIntegrator
     /// gives it one, is measured from its first collision on rather than not at all.
     /// </para>
     /// </remarks>
-    private static void RebaseEnergy(
+    internal static void RebaseEnergy(
         in PhaseState state,
         IonSpecies species,
         IElectrostaticField field,
@@ -1469,7 +1469,7 @@ public static class TrajectoryIntegrator
     /// without needing an invariant.
     /// </para>
     /// </remarks>
-    private static void TrackEnergyDrift(
+    internal static void TrackEnergyDrift(
         in PhaseState state,
         IonSpecies species,
         IElectrostaticField field,

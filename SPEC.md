@@ -3035,8 +3035,8 @@ published numbers.
   first collision. A driven field still reports not measured; a vacuum flight is untouched.
   Evidence: `GasEnergyDriftTests` (Transport: both collision models, a collision sooner than the
   smallest step, the at-rest launch, the vacuum control) and `GasEnergyDriftRunTests` (`einzel
-  run` on the gap in gas). Mutation-checked (changelog). Not tested: the rule that the reference
-  scale never shrinks, which guards a total energy passing near zero; no test fails without it.
+  run` on the gap in gas). Mutation-checked (changelog), including the rule that the reference
+  scale never shrinks. The solver-behaviour version goes to 5, since every stored gas drift moved.
   Field-free gas runs never showed the defect - the flight between collisions is exact and takes
   no integration step to measure at.
 - **An ion at rest at zero potential has no resolution step cap** (reported; the consequence,

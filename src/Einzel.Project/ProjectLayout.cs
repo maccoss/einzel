@@ -152,8 +152,10 @@ public static class EngineBuild
     /// conductor face as on a plane of nodes within a billionth of a cell, so the stencil arms
     /// in that plane end at the face's edge rather than by a rounding and every mask with such a
     /// face moved. A manifest written before any of these must read as drifted rather than current.
+    /// 5: in a gas the energy drift is measured between collisions, so the drift a gas run stores
+    /// moved, and with it the violation it used to carry.
     /// </remarks>
-    public const int SolverBehaviourVersion = 4;
+    public const int SolverBehaviourVersion = 5;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

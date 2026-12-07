@@ -5947,4 +5947,9 @@ Two findings from Stage 1 that bear on the spec:
   (624 collisions with a 1 ns smallest step at 100 Pa), the at-rest launch, and the vacuum control;
   `GasEnergyDriftRunTests` drives `einzel run`. Mutation-checked: no rebase anywhere fails all four
   gas tests and the CLI test; no rebase at the end of a step fails three; none for a collision
-  sooner than the smallest step fails that test. Not caught: letting the scale shrink.
+  sooner than the smallest step fails that test. Letting the scale shrink is caught by
+  `TheScaleDoesNotShrinkWhenACollisionLeavesTheTotalEnergyNearZero`, a direct test of the two
+  methods with a total energy a millionth of the flight's after a collision: a part-per-billion
+  error reads 1e-9 against the kept scale and 1e-3 against a shrunk one. And the stored drift of
+  every gas run moved, so the solver-behaviour version goes to 5 and `einzel verify` marks those
+  results as drifted (both from review).

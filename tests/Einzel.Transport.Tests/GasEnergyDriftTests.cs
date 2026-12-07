@@ -128,4 +128,39 @@ public sealed class GasEnergyDriftTests(ITestOutputHelper output)
         Assert.True(double.IsFinite(gas.MaximumRelativeEnergyDrift));
         Assert.True(gas.MaximumRelativeEnergyDrift < 1e-6, $"drift {gas.MaximumRelativeEnergyDrift:E3}");
     }
+
+    [Fact]
+    public void TheScaleDoesNotShrinkWhenACollisionLeavesTheTotalEnergyNearZero()
+    {
+        // A thermalised ion's total energy can pass near zero after a collision. Measured against
+        // that, a drift of a part per billion of the flight's energy would read as a part per
+        // thousand - the arithmetic of a small denominator, not the integrator. So the scale is
+        // the largest total energy the flight has had at a reference.
+        var species = IonSpecies.FromMassToCharge(500.0, 1);
+        var field = UniformField.Create(Vec3.Zero);
+
+        static double Speed(IonSpecies s, double joules) => Math.Sqrt(2.0 * joules / s.MassSi);
+
+        const double Big = 1.6e-16;                 // about a kilo-electronvolt
+        const double Small = 1e-6 * Big;            // what a collision left
+        const double Error = 1e-9 * Big;            // what the integrator then got wrong
+
+        long evaluations = 0;
+        var initial = Big;
+        var scale = Big;
+        var drift = 0.0;
+
+        TrajectoryIntegrator.RebaseEnergy(
+            new PhaseState(Vec3.Zero, new Vec3(Speed(species, Small), 0.0, 0.0)),
+            species, field, ref initial, ref scale, ref drift, ref evaluations);
+
+        TrajectoryIntegrator.TrackEnergyDrift(
+            new PhaseState(Vec3.Zero, new Vec3(Speed(species, Small + Error), 0.0, 0.0)),
+            species, field, initial, scale, ref drift, ref evaluations);
+
+        output.WriteLine($"scale {scale:E3} J, drift {drift:E3}");
+
+        Assert.Equal(Big, scale);
+        Assert.True(drift < 1e-8, $"drift {drift:E3}");
+    }
 }
