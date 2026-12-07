@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Einzel.Commands;
 using Einzel.Core.Errors;
 
@@ -251,16 +253,62 @@ public sealed class ShellSession
     {
         var entry = Journal.Apply(Person, description, content);
 
-        return Record($"einzel validate {Quoted(Journal.ModelPath)}", entry);
+        return Record(Reproducing(entry), entry);
     }
 
     /// <summary>Reverses the most recent edit that still stands.</summary>
     /// <returns>The action, with the journal entry it produced.</returns>
+    /// <remarks>
+    /// Recorded as what the reversal does to the document, which for a parameter edit is the
+    /// <c>--set</c> that puts the old value back. There is no <c>einzel undo</c>: the CLI has
+    /// no session to undo within, and this was once journalled as though it had.
+    /// </remarks>
     public ShellAction Undo()
     {
         var entry = Journal.Undo(Person);
 
-        return Record("einzel undo", entry);
+        return Record(Reproducing(entry), entry);
+    }
+
+    /// <summary>The command that takes the document from an entry's before to its after.</summary>
+    /// <remarks>
+    /// Amendment 25: every shell action is journalled as the <c>einzel</c> invocation that
+    /// would reproduce it, so the list is something an agent can run. A change that is
+    /// parameter values and nothing else is <c>einzel outline --set</c>, each value written so
+    /// it reads back to the same double. Anything else - an undo of an agent's rewrite, say -
+    /// has no spelling, and the line says so as a comment rather than naming a command that
+    /// would do something different.
+    /// </remarks>
+    private string Reproducing(JournalEntry entry)
+    {
+        var path = Quoted(Journal.ModelPath);
+
+        var found = OutlineCommand.SetsBetween(entry.Before, entry.After);
+
+        // The CLI reads --set at its first '=', so a name holding one cannot be addressed;
+        // nor can one holding a quote, which a command line has no way to carry here.
+        if (found?.Any(s => s.Name.Contains('=', StringComparison.Ordinal) || s.Name.Contains('"', StringComparison.Ordinal)) == true)
+        {
+            found = null;
+        }
+
+        switch (found)
+        {
+            case null:
+                return string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"# entry {entry.Sequence} changed {path} beyond its parameter values; no einzel command reproduces it");
+
+            case []:
+                return $"einzel validate {path}";
+
+            case var sets:
+                var assignments = string.Join(
+                    " --set ",
+                    sets.Select(s => Quoted(string.Create(CultureInfo.InvariantCulture, $"{s.Name}={s.Value:R}"))));
+
+                return $"einzel outline {path} --set {assignments}";
+        }
     }
 
     /// <summary>Runs the preview tier over the model as it stands.</summary>
