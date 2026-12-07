@@ -6063,3 +6063,19 @@ Two findings from Stage 1 that bear on the spec:
   error reads 1e-9 against the kept scale and 1e-3 against a shrunk one. And the stored drift of
   every gas run moved, so the solver-behaviour version goes to 8 (6 and 7 went to #93 and #96) and `einzel verify` marks those
   results as drifted (both from review).
+
+- **Mean-field space charge needs no dielectric-relaxation step limit, measured.** An explicit
+  scheme coupled to Poisson is often said to need a step below `tau = eps0 / (q mu n)`, and the
+  mean-field path has none: a 0.4 mm blob of 1e12 ions takes steps 257 times tau. Suspected after
+  the TIMS capacity study and recorded as such; now measured against a reference that refreshes
+  the self-field every step at a tenth of tau (110,254 steps and 14 minutes at 1e12, against 287
+  steps and 0.6 s). The RMS size agrees to 0.02 percent or better from 1e11 up, and the population
+  still on the grid at 20 us is 2.6, 4.6 and 4.7 percent low at 1e10, 1e11 and 1e12 ions - about
+  half from the 5 percent refresh tolerance, half from the step, and flat with density rather than
+  growing as an instability would. What bounds it is the drift step limit, which is computed from
+  the total field including the packet's own and recomputed at each refresh; a step ten times past
+  it turns the density to NaN, and `MeanFieldRelaxationTests` fails with that mutation. The
+  implicit scheme at gains up to 64 stays positive and within 1 percent of the reference. For the
+  TIMS capacity row the item named (14 ns against 56 ns) this puts the stepping error at a few
+  percent, so its 19 percent is something else - inferred from this geometry, not re-run. No code
+  changed; no number moves.
