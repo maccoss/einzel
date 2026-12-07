@@ -6277,3 +6277,17 @@ Two findings from Stage 1 that bear on the spec:
   the same mask, another size its own; rebuilding on every call fails it. The first-lens tutorial quotes
   `einzel estimate`, and its memory figures moved with the statement: 8.6 to 9.0 MiB a solve and
   77.3 to 81.0 MiB for the nine-point scan, which `TutorialFirstLensTests` caught on CI.
+
+- **`outline --set` says what its exit 1 means.** A value outside its bounds is written - a model
+  may be invalid while it is being edited (taint, never block) - and the command exits 1, which
+  is right for a script asking whether the model is valid and reads, to a person, as the edit
+  having failed. Decided to keep the exit and say it: stderr, in text and `--json` modes alike,
+  now says the edit was written and the exit reports the model, and gives the
+  `einzel outline <model> --set name=old ...` command that puts every changed value back (old
+  values written with `R`, the path quoted if it has a space). A dry run says the write would
+  exit the same way. `AnInvalidWriteSaysItWasWrittenAndHowToPutItBack` runs the command it prints
+  and finds the model valid and as it was, and checks that a valid edit says nothing of the
+  kind; removing the message fails it. **From review**, the printed words are written to paste as themselves:
+  single-quoted where they hold anything a shell treats specially - a space, a `$`, a backslash -
+  which PowerShell and POSIX shells both read literally, so a path or a parameter name with a
+  space no longer splits and `q$MODEL.json` no longer expands (`APrintedWordPastesAsItself`).
