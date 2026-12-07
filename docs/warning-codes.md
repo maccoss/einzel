@@ -397,7 +397,7 @@ A focusing coefficient cannot be given an uncertainty, so none is reported.
 - **Raised by:** focusing-coefficient figures
 - **When:** The scan's powers of the offset are linearly dependent, or the fit has no residual degrees of freedom left.
 - **What to do:** Scan more distinct energies (raise `ions` for a no-cloud sweep).
-- **Source:** `Einzel.Commands/FiguresOfMerit.cs`
+- **Source:** `src/Einzel.Commands/FiguresOfMerit.cs`
 
 ### mobility.peak-outside-ramp
 
