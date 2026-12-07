@@ -6215,4 +6215,7 @@ Two findings from Stage 1 that bear on the spec:
   statement against kept masks reads 141.51 and fails, and the new statement against a build that
   stores no mask reads 135.35 and fails. **A first mutation passed and was wrong**: it rebuilt
   each mask but still stored it, so the latest of every level stayed alive and the memory looked
-  the same - a reversion has to put back what was alive, not only the work.
+  the same - a reversion has to put back what was alive, not only the work. And since the memory test
+  cannot tell a mask built once from one rebuilt each cycle and kept, `ACoarseMaskIsBuiltOncePerGridSize`
+  asks the coarsener directly (from review): the same size through another grid instance returns
+  the same mask, another size its own; rebuilding on every call fails it.
