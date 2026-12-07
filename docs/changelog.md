@@ -6132,6 +6132,20 @@ Two findings from Stage 1 that bear on the spec:
   written `G6` (the replay), the document comparison dropped (the beyond-parameters case) and no
   spelling ever found (the replay and the two older journal assertions).
 
+- **Every device template runs end to end, in a test.** Nothing checked that before: each
+  template's own tests compute what they are about from its fields, and validation is not a run,
+  which is how `pnnl-ion-funnel` was refused by every run while the literature register quoted
+  its threshold. `EveryTemplateRunsTests` takes each of the 23 shipped templates through `init`,
+  `new --from-template`, `estimate` and `run`, and asks for exit 0, no `INTERNAL_ERROR` and a
+  stored result. Nineteen run exactly as shipped. The PNNL funnel and the three TIMS templates run
+  for milliseconds of a diffusive density and would take minutes to hours, so they run with every
+  phase duration and the flight-time ceiling at a thousandth - everything a run checks and builds,
+  and not the long run itself. They are picked by their mode as well as by the estimate's `aboveThreshold`, and the
+  first version learned why: picked by the gate alone, `tims-tandem` was estimated at seconds,
+  passed, and was still running two hours later - the diffusive drift limit the estimate cannot
+  see, already recorded. Putting back the PNNL grid that ended past its detector fails the test
+  with exit 1. About three minutes in Release.
+
 - **`outline --set --dry-run` gives the verdict the run would.** CLI-4's dry run writes nothing,
   and this one also judged nothing: it outlined the file on disk rather than the document it
   would have written, so `--set inscribedRadius=500` on a radius bounded at 50 mm came back clean
