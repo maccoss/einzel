@@ -331,7 +331,7 @@ public static class SolveCommand
         return new SolveOutcome
         {
             ModelPath = absolute,
-            ModelHash = Project.ContentHash.OfText(text),
+            ModelHash = ModelHash.Of(text),
             Elements = elements,
             ElapsedMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds,
             Warnings = warnings,

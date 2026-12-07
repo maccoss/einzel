@@ -402,7 +402,7 @@ public static class StudyCommand
     {
         var manifest = new RunManifest
         {
-            ModelHash = ContentHash.OfText(modelText),
+            ModelHash = ModelHash.Of(modelText),
             InputHashes = RunInputs.Checked(inputHashes, project.Root),
 
             // A study's result is about the model the study names. Recorded, so verify

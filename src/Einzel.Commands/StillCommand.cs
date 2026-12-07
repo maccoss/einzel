@@ -143,7 +143,7 @@ public static class StillCommand
         // known without rasterizing anything.
         ArtifactFiles.CheckAll([(outFlag, path)], absolute);
 
-        var hash = ContentHash.OfText(File.ReadAllText(absolute));
+        var hash = ModelHash.Of(File.ReadAllText(absolute));
 
         var outcome = ViewportCommand.Execute(absolute);
         var layers = ViewportPicture.Compose(

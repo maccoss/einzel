@@ -555,7 +555,7 @@ public static class ExportCommand
 
         var model = validation.Model!;
         var stem = Path.GetFileNameWithoutExtension(absolute);
-        var hash = ContentHash.OfText(text);
+        var hash = ModelHash.Of(text);
         var artifacts = new List<string>();
         var warnings = new List<ValidityWarning>();
         var solved = 0;

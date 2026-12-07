@@ -582,6 +582,56 @@ public sealed class VerifyTests : IDisposable
         Assert.Contains("edited", stderr, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Setting a parameter and setting it back rewrites the file in the model writer's layout
+    /// and leaves every number what it was, so the result is still about it.
+    /// </summary>
+    [Fact]
+    public void ASetAndSetBackLeavesTheResultCurrent()
+    {
+        var model = RunOnce();
+        var before = File.ReadAllText(model);
+
+        Assert.Equal(0, Run("outline", model, "--set", "turningDepth=60").ExitCode);
+        Assert.Equal(0, Run("outline", model, "--set", "turningDepth=50").ExitCode);
+
+        Assert.NotEqual(before, File.ReadAllText(model));
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+    }
+
+    /// <summary>Reformatting a model, or spelling a number another way, changes no result.</summary>
+    [Fact]
+    public void AReformattedModelLeavesTheResultCurrent()
+    {
+        var model = RunOnce();
+        var compact = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(model))!.ToJsonString();
+        File.WriteAllText(model, compact.Replace("\"value\":50,", "\"value\":5.0e1,", StringComparison.Ordinal));
+
+        Assert.Contains("5.0e1", File.ReadAllText(model), StringComparison.Ordinal);
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+    }
+
+    /// <summary>
+    /// A manifest written before the hash was of the document recorded the hash of the file's
+    /// text; it still stands while the file is unchanged, and is still caught once it is edited.
+    /// </summary>
+    [Fact]
+    public void AManifestHashingTheRawTextStandsUntilTheModelIsEdited()
+    {
+        var model = RunOnce();
+        var manifestPath = Directory.EnumerateFiles(Path.Combine(_root, "results"), "*.manifest.json").Single();
+        var manifest = Project.RunManifest.FromJson(File.ReadAllText(manifestPath))!;
+        File.WriteAllText(
+            manifestPath,
+            (manifest with { ModelHash = Project.ContentHash.OfText(File.ReadAllText(model)) }).ToJson());
+
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+
+        Edit(model, "\"value\": 50,", "\"value\": 51,");
+
+        Assert.Equal(1, Run("verify", _root).ExitCode);
+    }
+
     [Fact]
     public void ADeletedModelIsCaught()
     {

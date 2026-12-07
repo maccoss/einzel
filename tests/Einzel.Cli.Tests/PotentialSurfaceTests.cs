@@ -537,15 +537,15 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
             dryRun: true,
             modelText: handed);
 
-        Assert.Equal(Einzel.Project.ContentHash.OfText(handed), outcome.ModelHash);
-        Assert.NotEqual(Einzel.Project.ContentHash.OfText(onDisk), outcome.ModelHash);
+        Assert.Equal(Einzel.Commands.ModelHash.Of(handed), outcome.ModelHash);
+        Assert.NotEqual(Einzel.Commands.ModelHash.Of(onDisk), outcome.ModelHash);
         Assert.Equal(75.0, outcome.Plateaus.Single(p => p.Conductor == "slitUpper").PotentialV, 9);
 
         // And with no text handed over, the one read is the file's.
         var read = SurfaceCommand.Execute(
             path, new Einzel.Project.ProjectLayout(_root), new SurfaceRequest(Samples: 81), width: 200, height: 150, dryRun: true);
 
-        Assert.Equal(Einzel.Project.ContentHash.OfText(onDisk), read.ModelHash);
+        Assert.Equal(Einzel.Commands.ModelHash.Of(onDisk), read.ModelHash);
     }
 
     /// <summary>Seen from straight above, the vertical bar is a point: it is left out and reported absent.</summary>
