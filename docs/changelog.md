@@ -6216,6 +6216,19 @@ Two findings from Stage 1 that bear on the spec:
   `IO_REFUSED` at the destination; two tests cover the three cases and fail with the writes
   unwrapped.
 
+- **The turning-point cap follows the ion's speed, not only its launch's.** The cap limits a
+  decelerating step to a fraction of a characteristic speed over the deceleration, and that speed
+  was the launch's. A launch at a potential that is a rounding residue (1e-14 V) in an analytic
+  field - which declares no resolution, so the at-rest rules of #91 do not reach it - has a launch
+  speed of a fraction of a millimetre a second, and the cap held a 5 us push-then-brake flight to
+  4.79 million steps. The cap is now scaled by the larger of the launch speed and the ion's speed
+  at the step: 47 steps, landing where an exactly-zero launch does to 1e-6
+  (`AResidueLaunchInAnAnalyticFieldIsNotStalledByTheTurningPointCap`). For an ion slower than its
+  launch nothing changes; one that decelerates while faster than it was launched gets a looser
+  cap and takes different steps, so the solver-behaviour version goes to 10. All 419 transport
+  tests and the example corpus pass. Mutation-checked: scaling by the launch speed alone fails the
+  new test.
+
 - **A manifest's model hash is of the document, not of the file's text.** PRJ-3's hash decides
   whether a stored result is still about the model on disk, and it hashed the text, so rewriting
   a model without changing it made every result about it stale: `einzel outline --set` writes the

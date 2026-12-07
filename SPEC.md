@@ -3074,8 +3074,11 @@ published numbers.
   5 us flight to 4.8 million steps), including where the field is zero at launch so the speed
   test has no acceleration to compare with - there a launch that would cross under a hundredth of
   a resolution length in the whole flight is taken as at rest. Such a launch also has no energy
-  scale, so its drift reads as not computed. **Still open:** the same residue in an analytic field, which
-  declares no resolution. Solver-behaviour version 9.
+  scale, so its drift reads as not computed. ~~**Still open:** the same residue in an analytic field, which
+  declares no resolution.~~ **Fixed 2026-12-07**: the turning-point cap is scaled by the larger of
+  the launch's speed and the ion's own, so a residue launch in a push-then-brake analytic field
+  takes 47 steps where it took 4.79 million, and lands where an exactly-zero launch does to 1e-6
+  (`AResidueLaunchInAnAnalyticFieldIsNotStalledByTheTurningPointCap`). Solver-behaviour version 10.
 - ~~**Mean-field space charge has no dielectric-relaxation step limit**~~ - **measured, none is
   needed for what was measured, 2026-12-07.** The drift step limit is taken from the total field,
   the packet's own included, and recomputed at every self-field refresh; a packet's own field is
