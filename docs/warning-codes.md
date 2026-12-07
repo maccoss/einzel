@@ -263,7 +263,7 @@ Relative energy drift exceeds the ACC-4 budget (1e-6).
 
 - **Severity:** ValidityViolation
 - **Raised by:** `run`, `test`, studies
-- **When:** `energyDrift > EnergyDriftBudget`. The value is absent (not zero) for driven fields and for at-rest launches with no conserved scale.
+- **When:** `energyDrift > EnergyDriftBudget`. In a gas the drift is measured between collisions, against the energy after the last one, so a collision's own change is not counted. The value is absent (not zero) for driven fields and for at-rest launches with no conserved scale, until a first collision gives one.
 - **What to do:** Tighten tolerance or refine the mesh; a 4 mm Astral cell sits just above budget.
 - **Source:** `Einzel.Transport/Integration/FlightTimeStudy.cs:242`
 

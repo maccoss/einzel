@@ -5883,3 +5883,36 @@ Two findings from Stage 1 that bear on the spec:
   CLI tests; removing the parameter-surface check fails the derived-parameter and override tests;
   removing either overflow check fails its own test. Not done: why a NaN potential made `run` hang
   rather than fail was not established - it is now unreachable from a document.
+
+- **In a gas, energy drift is measured between collisions.** ACC-4's diagnostic compared the
+  ion's total energy with its energy at launch for the whole flight, so every collision - which
+  changes the energy on purpose - counted as integrator error. An ion launched at 2000 m/s through
+  1000 V/m in 1 Pa of nitrogen read a relative drift of 10.8 with hard-sphere collisions and 2.5
+  with Langevin, against 2.8e-14 for the same flight in vacuum; the accelerating-gap example at
+  100 V in a millibar printed `ENERGY_DRIFT_EXCEEDS_BUDGET`, a non-suppressible violation, through
+  `einzel run`, and the einzel-lens gallery's gas series carried it on most runs. A violation that
+  cannot mean what it says teaches readers to skim the class GRD-3 says must never be skimmed.
+
+  `TrajectoryIntegrator` now takes the reference again after each collision, at both places it
+  applies one - at the end of a step cut to the collision, and where a collision is due sooner
+  than the smallest step. The maximum over the segments is kept, so one bad segment still shows.
+  The same three flights read 1.5e-15, 5.6e-15 and 8.8e-16. The scale never shrinks: it is the
+  largest total energy the flight has had at a reference, so a thermalised ion whose total energy
+  passes near zero is not reported as the arithmetic of a small denominator. An ion released at
+  rest at zero potential, which had no scale and so read "not measured" for the whole flight, is
+  measured from its first collision. A driven field still reports not measured; a vacuum flight
+  takes no new path.
+
+  Two things found on the way. Field-free gas runs (`gas-flow-carry`, `thermalisation`) never
+  showed the defect: between collisions their flight is exact straight-line drift and no step
+  is taken to measure drift at - so the first end-to-end test, written on those examples, passed
+  without the fix and was replaced by one with a field. And the first measurement of the fix
+  through the CLI read the old 10.9, from a binary built before the source was restored after a
+  mutation run; rebuilt, 8.8e-16.
+
+  `GasEnergyDriftTests` covers both collision models, a collision sooner than the smallest step
+  (624 collisions with a 1 ns smallest step at 100 Pa), the at-rest launch, and the vacuum control;
+  `GasEnergyDriftRunTests` drives `einzel run`. Mutation-checked: no rebase anywhere fails all four
+  gas tests and the CLI test; no rebase at the end of a step fails three; none for a collision
+  sooner than the smallest step fails that test. Not caught: letting the scale shrink.
+

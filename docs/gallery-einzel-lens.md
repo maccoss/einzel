@@ -211,9 +211,11 @@ Collected from the runs on this page.
   Langevin at 1e-3 and 2e-3 Torr, relative drift of order 0.5) and `TRAJECTORY_INCOMPLETE`
   (hard sphere, 2e-3 Torr).
 
-The energy-drift violation cannot mean in a gas what its message says: a collision legitimately
-changes the ion's energy. It is reported because the nominal ion was scattered. Treat it as
-noise on these runs.
+The energy-drift violation could not mean in a gas what its message says: a collision legitimately
+changes the ion's energy, and the drift was measured against the launch energy. **Fixed since**
+(2026-12-07): the reference is taken again after every collision, so a gas run's drift measures the
+integrator between collisions, and a re-run of this series would not carry it. The list above is
+what these runs printed when they were made.
 
 ## Rough edges met while building this
 
