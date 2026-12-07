@@ -84,6 +84,16 @@ public static class TrajectoryIntegrator
     {
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(settings);
+        // A start that is not a number has nowhere to go: refused here, by name, rather than flown
+        // with a clock and a position that cannot meet any stop condition.
+        if (!double.IsFinite(initialState.Position.X) || !double.IsFinite(initialState.Position.Y)
+            || !double.IsFinite(initialState.Position.Z) || !double.IsFinite(initialState.Velocity.X)
+            || !double.IsFinite(initialState.Velocity.Y) || !double.IsFinite(initialState.Velocity.Z))
+        {
+            throw new ArgumentException(
+                "the launch position and velocity must be finite numbers", nameof(initialState));
+        }
+
 
         if (stopWhenNegative is null && double.IsPositiveInfinity(settings.MaximumFlightTime))
         {
@@ -393,7 +403,9 @@ public static class TrajectoryIntegrator
                 }
             }
 
-            if (step < settings.MinimumStep)
+            // Written so a step that is not a number counts as below the smallest: a field that is
+            // not a number at the launch gives a first step that is not one either.
+            if (!(step >= settings.MinimumStep))
             {
                 // A CEILING CLOSER THAN THE SMALLEST STEP IS REACHED. Whatever left the clock
                 // there - an analytic drift whose run over speed misses the ceiling by an ulp, a
@@ -454,10 +466,19 @@ public static class TrajectoryIntegrator
 
             var error = ErrorNorm(in state, in candidate, in errorPosition, in errorVelocity, settings);
 
-            if (error > 1.0)
+            // NOT "error > 1.0", which is false for NaN: a step through a field that is not a
+            // number has an error norm that is not a number, and that test ACCEPTED it. The clock
+            // became NaN, no stop condition can be met at a time that is not a number, and the
+            // flight ran to its step budget - twenty million steps, once a rung of the tolerance
+            // ladder, which is what made `einzel run` on a 0/0 potential look like a hang. Such a
+            // step is refused and shrunk by the most the controller allows, so a field that stops
+            // being a number part way ends the flight there as a step-size underflow.
+            if (!(error <= 1.0))
             {
                 rejected++;
-                step *= Math.Max(settings.MinimumStepShrink, settings.SafetyFactor * Math.Pow(error, -0.2));
+                step *= double.IsFinite(error)
+                    ? Math.Max(settings.MinimumStepShrink, settings.SafetyFactor * Math.Pow(error, -0.2))
+                    : settings.MinimumStepShrink;
                 continue;
             }
 

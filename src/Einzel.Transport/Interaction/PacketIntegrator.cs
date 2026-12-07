@@ -316,10 +316,16 @@ public static class PacketIntegrator
 
             var norm = ErrorNorm(error, trial, active, settings);
 
-            if (norm > 1.0 && step > settings.MinimumStep)
+            // Asked as "not within tolerance" rather than "norm > 1.0", which is false for NaN: a
+            // step through a field that is not a number was accepted and the packet's clock became
+            // NaN, as on the single-ion path (NonFiniteFlightTests). Shrunk by the most the
+            // controller allows, it reaches the smallest step and stops below.
+            if (!(norm <= 1.0) && step > settings.MinimumStep)
             {
                 rejected++;
-                step = Math.Max(settings.MinimumStep, step * Math.Max(0.2, 0.9 * Math.Pow(norm, -0.2)));
+                step = Math.Max(
+                    settings.MinimumStep,
+                    step * (double.IsFinite(norm) ? Math.Max(0.2, 0.9 * Math.Pow(norm, -0.2)) : 0.2));
                 continue;
             }
 
@@ -333,7 +339,11 @@ public static class PacketIntegrator
             // closer than the smallest step. The single-ion path reaches those without a step at
             // all; here the sliver is stepped, and the members move by less than the smallest
             // step's worth across it whatever its error estimate says.
-            if (norm > 1.0 && !((endsOnSwitch || endsOnCeiling) && step < settings.MinimumStep))
+            // The sliver is exempt for an error it cannot reduce, not for one that is not a number:
+            // a step through a field that is not a number moves the members by NaN however short
+            // it is, and exempting it ended the packet as a completed flight at NaN.
+            if (!(norm <= 1.0)
+                && !((endsOnSwitch || endsOnCeiling) && step < settings.MinimumStep && double.IsFinite(norm)))
             {
                 underflowed = true;
                 break;
