@@ -3363,8 +3363,15 @@ the top-level help omitting `render still`, and `einzel new` onto an existing fi
   axis-detector runs give 129.115873 and 96.844457. A skew ray meeting the plane off the axis gets none, and a diffusive run is refused. `AxisCrossingTests`, mutation-checked. The
   tutorial's scan still uses its second model, and now says the figure exists.
 - **`outline --set`** rewrites the whole document, so `verify` reports results stale after a
-  value is set and set back; writes an out-of-bounds value while exiting 1; and its `--dry-run`
-  skips the bounds check.
+  value is set and set back; and writes an out-of-bounds value while exiting 1 (taint, never
+  block, but the exit reads as a failure). Both are decisions rather than defects: the first is
+  whether a manifest hashes the file or a canonical form (PRJ-3), the second what exit code a
+  write that leaves an invalid model should have. ~~Its `--dry-run` skips the bounds check~~ -
+  **done, 2026-12-07**: a dry run outlined the file on disk rather than the document it would
+  write, so an out-of-bounds value came back clean with exit 0 while the run wrote it and exited
+  1. It now outlines the text it would write (`OutlineCommand.Execute(path, text)`), and
+  `ADryRunReportsWhatTheRunWould` holds the two to the same exit and the same `--json` - which
+  fails with the dry run reading the file again.
 - **Help**: `einzel test --help` runs the tests; `einzel render --help` shows the section usage
   only; the top-level help omits `render still`.
 - `einzel new` onto an existing file reports `SCHEMA_INVALID` (still so: no error code

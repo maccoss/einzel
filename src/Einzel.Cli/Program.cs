@@ -3693,6 +3693,10 @@ public static class Program
         // batched two edits lost one and believed both had landed.
         var assignments = options.Values("set");
 
+        // What a dry run outlines: the document it would have written, so it reports the
+        // same bounds and errors - and exits the same way - as the run that writes.
+        string? wouldWrite = null;
+
         if (assignments.Count > 0)
         {
             var edited = File.ReadAllText(Path.GetFullPath(model));
@@ -3739,6 +3743,7 @@ public static class Program
                 }
 
                 Console.Error.WriteLine($"would write {model} - nothing was written");
+                wouldWrite = edited;
             }
             else
             {
@@ -3757,7 +3762,7 @@ public static class Program
             }
         }
 
-        var outline = OutlineCommand.Execute(model);
+        var outline = OutlineCommand.Execute(model, wouldWrite);
 
         if (options.Has("json"))
         {

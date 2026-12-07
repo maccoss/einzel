@@ -6191,3 +6191,14 @@ Two findings from Stage 1 that bear on the spec:
   scaled as `(expr) * factor`, and `ATemplateWhoseCeilingIsAnExpressionCanBeShortened` shortens that
   template unconditionally, so the path is tested on every machine; removing the expression branch
   fails it.
+
+- **`outline --set --dry-run` gives the verdict the run would.** CLI-4's dry run writes nothing,
+  and this one also judged nothing: it outlined the file on disk rather than the document it
+  would have written, so `--set inscribedRadius=500` on a radius bounded at 50 mm came back clean
+  with exit 0, while the same command without the flag wrote it, named the bound and exited 1.
+  The flag somebody reaches for to be careful said the opposite of what the edit would do. It now
+  outlines the text it would write, through a new `OutlineCommand.Execute(path, text)`, and
+  `ADryRunReportsWhatTheRunWould` asks for the same exit code and the same `--json` from both;
+  reading the file again in the dry run fails it. The item's other two parts - `verify` calling
+  results stale after a value is set and set back, because the document is rewritten in canonical
+  form, and the write of an out-of-bounds value exiting 1 - are left as decisions.
