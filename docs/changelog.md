@@ -6183,6 +6183,15 @@ Two findings from Stage 1 that bear on the spec:
   under a millionth of the launch offset; and a run that steps a density in any phase is refused,
   since it has no ray. Each fails its own test with the fix removed.
 
+- **The every-template test failed on the Linux runner, because which templates it shortens
+  depends on the machine.** The estimate is measured, and on a slower runner
+  `linear-ion-trap-3d`'s crossed the 30 s threshold, so the test shortened it - and its only
+  duration, the flight-time ceiling, is written as the expression `holdTime`, which the test could
+  not scale, so it stopped with "nothing to shorten". Durations written as expressions are now
+  scaled as `(expr) * factor`, and `ATemplateWhoseCeilingIsAnExpressionCanBeShortened` shortens that
+  template unconditionally, so the path is tested on every machine; removing the expression branch
+  fails it.
+
 - **`outline --set --dry-run` gives the verdict the run would.** CLI-4's dry run writes nothing,
   and this one also judged nothing: it outlined the file on disk rather than the document it
   would have written, so `--set inscribedRadius=500` on a radius bounded at 50 mm came back clean
