@@ -5838,3 +5838,10 @@ Two findings from Stage 1 that bear on the spec:
   of exactly zero and could not tell). Not caught: the figure using the bare standard error in
   place of `HalfWidth`, since the envelope test asserts only that the orders' widths differ. No
   published interval rests on these figures, and the solver-behaviour version is unchanged.
+
+  **And the warning beside them had the same mistake.** `focusing.fit-residual` fired when the
+  RMS residual exceeded a tenth of the spread times the coefficient - the shared scale again,
+  about c1's error only, so a c3 many times smaller than its own error passed unflagged. It now
+  fires when the coefficient's own standard error exceeds a tenth of its magnitude, and its message
+  names both. The free-flight example is quiet on all three orders, asserted. Not shown by a test:
+  a design where only the new gate fires (a cancelled c1 at a focus is flagged by both).
