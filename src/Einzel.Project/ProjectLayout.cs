@@ -152,10 +152,19 @@ public static class EngineBuild
     /// conductor face as on a plane of nodes within a billionth of a cell, so the stencil arms
     /// in that plane end at the face's edge rather than by a rounding and every mask with such a
     /// face moved. A manifest written before any of these must read as drifted rather than current.
-    /// 5: the particle-in-cell box became large enough to hold every member and is re-solved when
-    /// one leaves it, so particle-in-cell results moved (5e-5 relative on an exploding ball).
+    /// <para>
+    /// 5: a single ion released at rest where the potential is zero had no resolution step cap - its
+    /// launch gave no speed to derive one from - and now takes one each step from its speed and
+    /// acceleration, so every such flight through a gridded field (a trap held at earth, a staged
+    /// extraction) takes different steps and moves within its tolerance.
+    /// </para>
+    /// <para>
+    /// 6: the particle-in-cell box no longer ends at a member's edge with nothing beyond it: a
+    /// member outside the box is given the packet's far field rather than zero, so
+    /// particle-in-cell results moved.
+    /// </para>
     /// </remarks>
-    public const int SolverBehaviourVersion = 5;
+    public const int SolverBehaviourVersion = 6;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

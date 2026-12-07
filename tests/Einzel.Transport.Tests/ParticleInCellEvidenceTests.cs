@@ -72,10 +72,12 @@ public sealed class ParticleInCellEvidenceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ALongPacketIsHeldWholeAndItsEndsArePushedOutward()
+    public void ALongPacketsEndsPastTheBoxArePushedOutwardAndReported()
     {
-        // A line's RMS radius is its half-length over root three, so at a padding of 1.5 a box
-        // of 1.15 x 1.5 x 0.577 = 0.996 half-lengths stops short of its ends.
+        // A line's RMS radius is its half-length over root three, so at a padding of 1.5 the box
+        // (1.15 x 1.5 x 0.577 = 0.996 half-lengths) stops short of its ends. They were gathered a
+        // field of exactly zero; they now feel the rest of the packet as a far field, and the
+        // charge left out of the solve is reported.
         var positions = Line(400, 5e-3, 2e-5, seed: 3);
         var grid = new ParticleInCell(1.0e5, positions.Length, Elementary, 500.0 * Dalton, nodes: 32, padding: 1.5);
 
@@ -83,35 +85,91 @@ public sealed class ParticleInCellEvidenceTests(ITestOutputHelper output)
 
         output.WriteLine($"charge outside {grid.ChargeOutside:P3}; end members a_z = {accelerations[0].Z:G4}, {accelerations[^1].Z:G4} m/s^2");
 
-        Assert.Equal(0.0, grid.ChargeOutside);
-
-        // A uniform line charge pushes its ends outward along itself.
         Assert.True(accelerations[^1].Z > 0.0, $"far end a_z = {accelerations[^1].Z:G4}");
         Assert.True(accelerations[0].Z < 0.0, $"near end a_z = {accelerations[0].Z:G4}");
-        Assert.DoesNotContain(grid.Warnings(), w => w.Code == "spacecharge.charge-outside-grid");
+        Assert.Single(grid.Warnings(), w => w.Code == "spacecharge.charge-outside-grid");
     }
 
     [Fact]
-    public void AMemberThatLeavesTheBoxBetweenSolvesForcesASolve()
+    public void AMemberThatLeavesTheBoxFeelsThePacketWithoutASolve()
     {
-        // One member of 2,000 leaving the box moves the RMS radius by under one per cent, well
-        // inside the 5 per cent that triggers a refresh - so it was gathered from a box it is not
-        // in, and a field of zero is what CloudInCell returns there.
+        // One member of 2,000 carried past the box moves the RMS radius under one per cent, so no
+        // solve; it was gathered a field of exactly zero.
         var positions = Ball(2000, 1e-3, seed: 11);
         var grid = new ParticleInCell(1.0e6, positions.Length, Elementary, 500.0 * Dalton, nodes: 16);
 
         Accelerate(grid, positions);
-        Assert.Equal(1, grid.Solves);
 
         var moved = (Vec3[])positions.Clone();
         moved[0] = new Vec3(4.0e-3, 0.0, 0.0);
 
         var accelerations = Accelerate(grid, moved);
 
-        output.WriteLine($"{grid.Solves} solves; the escaped member's a_x = {accelerations[0].X:G4} m/s^2");
+        // Against the far field of the other 1,999: q (N - 1) w / (4 pi eps0 r^2) times q/m.
+        var weight = 1.0e6 / 2000;
+        var expected = Elementary * 1999 * weight / (4.0 * Math.PI * 8.8541878188e-12 * 16e-6) * Elementary / (500.0 * Dalton);
 
-        Assert.Equal(2, grid.Solves);
-        Assert.True(accelerations[0].X > 0.0, $"a_x = {accelerations[0].X:G4}");
+        output.WriteLine($"{grid.Solves} solves; a_x = {accelerations[0].X:G4} against {expected:G4} m/s^2");
+
+        Assert.Equal(1, grid.Solves);
+        Assert.InRange(accelerations[0].X, 0.8 * expected, 1.2 * expected);
+    }
+
+    [Fact]
+    public void AStragglerDoesNotCoarsenTheGridForTheCore()
+    {
+        // From review: sizing the box to hold the farthest member let one straggler fifty RMS
+        // radii out put the whole core inside a cell or two.
+        var core = Ball(2000, 1e-3, seed: 13);
+        var alone = new ParticleInCell(1.0e6, core.Length, Elementary, 500.0 * Dalton, nodes: 16);
+        Accelerate(alone, core);
+
+        var straggled = (Vec3[])core.Clone();
+        straggled[0] = new Vec3(40e-3, 0.0, 0.0);
+        var with = new ParticleInCell(1.0e6, straggled.Length, Elementary, 500.0 * Dalton, nodes: 16);
+        Accelerate(with, straggled);
+
+        output.WriteLine($"box half-width {alone.BoxHalfWidth * 1e3:G4} mm alone, {with.BoxHalfWidth * 1e3:G4} mm with a straggler");
+
+        Assert.True(with.BoxHalfWidth < 2.0 * alone.BoxHalfWidth, $"{with.BoxHalfWidth:G4} against {alone.BoxHalfWidth:G4}");
+    }
+
+    [Fact]
+    public void AThinPacketTiltedToTheGridIsReported()
+    {
+        // From review: the least of the three axis variances called a line along (1,1,1) round.
+        var line = Line(400, 5e-3, 2e-6, seed: 5);
+        var axis = new Vec3(1.0, 1.0, 1.0) * (1.0 / Math.Sqrt(3.0));
+        var across = new Vec3(1.0, -1.0, 0.0) * (1.0 / Math.Sqrt(2.0));
+        var other = new Vec3(1.0, 1.0, -2.0) * (1.0 / Math.Sqrt(6.0));
+        var tilted = line.Select(p => (axis * p.Z) + (across * p.X) + (other * p.Y)).ToArray();
+
+        var grid = new ParticleInCell(1.0e5, tilted.Length, Elementary, 500.0 * Dalton, nodes: 32);
+        Accelerate(grid, tilted);
+
+        Assert.Single(grid.Warnings(), w => w.Code == "spacecharge.grid-thin");
+    }
+
+    [Fact]
+    public void APacketThatFocusesBetweenSolvesIsReported()
+    {
+        // From review: spreads of 0.34, 0.34 and 1 mm squeezed to 0.001, 0.34 and 1 mm move the
+        // RMS radius under five per cent, so no solve, and thinness was measured only at solves.
+        var random = new Random(17);
+        var round = Enumerable.Range(0, 1000).Select(_ => new Vec3(Gauss(random) * 0.34e-3, Gauss(random) * 0.34e-3, Gauss(random) * 1e-3)).ToArray();
+        var focused = round.Select(p => new Vec3(p.X * (0.001 / 0.34), p.Y, p.Z)).ToArray();
+
+        // A ten per cent refresh tolerance, so the squeeze is sure to prompt no solve.
+        var grid = new ParticleInCell(1.0e5, round.Length, Elementary, 500.0 * Dalton, nodes: 32, refreshTolerance: 0.1);
+        Accelerate(grid, round);
+        Assert.Empty(grid.Warnings());
+
+        Accelerate(grid, focused);
+
+        Assert.Equal(1, grid.Solves);
+        Assert.Single(grid.Warnings(), w => w.Code == "spacecharge.grid-thin");
+
+        static double Gauss(Random r) => Math.Sqrt(-2.0 * Math.Log(1.0 - r.NextDouble())) * Math.Cos(2.0 * Math.PI * r.NextDouble());
     }
 
     [Fact]
