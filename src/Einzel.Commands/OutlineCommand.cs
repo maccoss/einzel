@@ -97,12 +97,23 @@ public static class OutlineCommand
     /// no surface to describe - the reader cannot tell which parameters exist.
     /// </para>
     /// </remarks>
-    public static OutlineOutcome Execute(string modelPath)
+    public static OutlineOutcome Execute(string modelPath) => Execute(modelPath, text: null);
+
+    /// <summary>Reads a model's parameter surface from text in hand, as though it were the file.</summary>
+    /// <param name="modelPath">The model, for its path and for resolving what it references.</param>
+    /// <param name="text">The document to outline, or null to read the file.</param>
+    /// <returns>The surface, and whether that document validates.</returns>
+    /// <remarks>
+    /// What lets <c>outline --set --dry-run</c> report the document it would write rather than
+    /// the one on disk - a dry run that validated the old file said an out-of-bounds value was
+    /// fine and exited 0, where the same command without the flag wrote it and exited 1.
+    /// </remarks>
+    public static OutlineOutcome Execute(string modelPath, string? text)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
 
         var absolute = Path.GetFullPath(modelPath);
-        var document = ModelJson.Parse(File.ReadAllText(absolute));
+        var document = ModelJson.Parse(text ?? File.ReadAllText(absolute));
 
         var validation = ModelValidator.Validate(document, null, Path.GetDirectoryName(absolute));
 

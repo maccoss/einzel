@@ -65,6 +65,32 @@ public sealed class OutlineSetTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("would set inscribedRadius", stderr, StringComparison.Ordinal);
     }
 
+    /// <summary>A dry run gives the verdict the run would: the document it would write, judged.</summary>
+    /// <remarks>
+    /// A dry run outlined the file on disk rather than the document it would write, so an
+    /// out-of-bounds value came back clean and exit 0 while the same command without the flag
+    /// wrote it, named the bound and exited 1 - the flag somebody reaches for to be careful
+    /// said the opposite of what the edit would do.
+    /// </remarks>
+    [Fact]
+    public void ADryRunReportsWhatTheRunWould()
+    {
+        var path = Quadrupole();
+        var before = File.ReadAllText(path);
+
+        var (dryExit, dryOut, dryErr) = Run("outline", path, "--set", "inscribedRadius=500", "--dry-run", "--json");
+        output.WriteLine(dryErr.Trim());
+
+        Assert.Equal(before, File.ReadAllText(path));
+
+        var (exit, stdout, _) = Run("outline", path, "--set", "inscribedRadius=500", "--json");
+
+        Assert.Equal(1, exit);
+        Assert.Equal(exit, dryExit);
+        Assert.Equal(stdout, dryOut);
+        Assert.Contains("VALUE_OUT_OF_BOUNDS", dryOut, StringComparison.Ordinal);
+    }
+
     /// <summary>Writing says that it wrote, so an edit cannot pass for a read.</summary>
     [Fact]
     public void WritingSaysSo()
