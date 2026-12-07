@@ -612,6 +612,46 @@ public sealed class VerifyTests : IDisposable
     }
 
     /// <summary>
+    /// The entries under <c>parameters</c> are named, so their order means nothing, and moving one
+    /// leaves the result current (from review: the writer keeps a dictionary's order as read).
+    /// </summary>
+    [Fact]
+    public void ReorderedParametersLeaveTheResultCurrent()
+    {
+        var model = RunOnce();
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(model))!.AsObject();
+        var parameters = document["parameters"]!.AsObject();
+        var reversed = new System.Text.Json.Nodes.JsonObject();
+
+        foreach (var (name, value) in parameters.Reverse().ToList())
+        {
+            parameters.Remove(name);
+            reversed[name] = value;
+        }
+
+        document["parameters"] = reversed;
+        File.WriteAllText(model, document.ToJsonString());
+
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+    }
+
+    /// <summary>
+    /// A number too large for a double cannot be written back, so it is hashed as text and the
+    /// run reports the validation error rather than failing inside the hash (from review).
+    /// </summary>
+    [Fact]
+    public void AnOverflowingNumberIsAValidationErrorNotAnInternalOne()
+    {
+        var model = RunOnce();
+        Edit(model, "\"value\": 50,", "\"value\": 1e400,");
+
+        var (exitCode, stdout, _) = Run("run", model, "--json");
+
+        Assert.Equal(1, exitCode);
+        Assert.DoesNotContain("INTERNAL_ERROR", stdout, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// A manifest written before the hash was of the document recorded the hash of the file's
     /// text; it still stands while the file is unchanged, and is still caught once it is edited.
     /// </summary>

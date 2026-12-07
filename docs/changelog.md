@@ -6214,4 +6214,12 @@ Two findings from Stage 1 that bear on the spec:
   accepts the hash of the raw text, which equals what an old manifest recorded exactly while the
   file is unchanged. `VerifyTests`: set-and-set-back, a reformat with a number respelled, and a
   legacy manifest that stands and is still caught after a real edit. Mutation-checked: hashing the
-  raw text again fails the first two, dropping the raw match fails the third.
+  raw text again fails the first two, dropping the raw match fails the third. **From review**: the
+  writer keeps a dictionary in the order it was read, so reordering `parameters` changed the hash;
+  every object's keys are now sorted after writing (arrays keep their order - electrode order
+  matters). And a number like `1e400` parses to infinity, which the writer refuses with an
+  exception the first version did not catch, so `einzel run` failed inside the hash with
+  `INTERNAL_ERROR` instead of reporting the validation error; such a text is hashed as text now.
+  The hash depends on this build's writer, so a release that changes what it writes makes results
+  read stale - the safe direction - which the remarks say. `ReorderedParametersLeaveTheResultCurrent`
+  and `AnOverflowingNumberIsAValidationErrorNotAnInternalOne` each fail with their fix removed.
