@@ -1270,6 +1270,16 @@ public static class FiguresOfMerit
         var result = Transport.Interaction.PacketIntegrator.Fly(
             cloud, species, field, interaction, settings, detector, samplers);
 
+        // What the self-field found about its own accuracy - charge it could not hold, a solve
+        // that stopped short, a packet thinner than a cell - travels with the numbers it made,
+        // and to a study's ledger through the same callback the integrator's own findings use.
+        var selfField = interaction.Warnings();
+
+        foreach (var found in selfField)
+        {
+            report?.Invoke(found);
+        }
+
         var arrivals = new List<double>(cloud.Length);
         var arrived = new List<PhaseState>(cloud.Length);
         var losses = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -1345,7 +1355,7 @@ public static class FiguresOfMerit
         {
             Events = events,
             DetectorWarnings = tally.Warning() is { } beyond ? [beyond] : [],
-            Warnings = Unfinished(gaveUp, cloud.Length, together: true, report),
+            Warnings = [.. Unfinished(gaveUp, cloud.Length, together: true, report), .. selfField],
             Finished = gaveUp.Count == 0,
         };
     }

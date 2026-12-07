@@ -158,8 +158,13 @@ public static class EngineBuild
     /// acceleration, so every such flight through a gridded field (a trap held at earth, a staged
     /// extraction) takes different steps and moves within its tolerance.
     /// </para>
+    /// <para>
+    /// 6: the particle-in-cell box no longer ends at a member's edge with nothing beyond it: a
+    /// member outside the box is given the packet's far field rather than zero, so
+    /// particle-in-cell results moved.
+    /// </para>
     /// </remarks>
-    public const int SolverBehaviourVersion = 5;
+    public const int SolverBehaviourVersion = 6;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =
