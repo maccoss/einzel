@@ -38,7 +38,7 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         }
     }
 
-    private (ShellSession Session, ModelTreeViewModel Tree) Open()
+    private (ShellSession Session, ModelTreeViewModel Tree) Open(Func<string, string>? prepare = null)
     {
         Assert.Equal(0, Einzel.Cli.Program.Main(["init", _root]));
 
@@ -47,6 +47,11 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.Equal(
             0,
             Einzel.Cli.Program.Main(["new", path, "--from-example", "single-stage-reflectron"]));
+
+        if (prepare is not null)
+        {
+            File.WriteAllText(path, prepare(File.ReadAllText(path)));
+        }
 
         var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
 
@@ -88,7 +93,7 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.Contains("100000", Row(tree, "gradient").Detail, StringComparison.Ordinal);
 
         // Amendment 25: the edit is listed as the command a person could type.
-        Assert.Contains(tree.Commands, c => c.StartsWith("einzel validate ", StringComparison.Ordinal));
+        Assert.Contains(tree.Commands, c => c.StartsWith("einzel outline ", StringComparison.Ordinal) && c.EndsWith(" --set turningDepth=40", StringComparison.Ordinal));
     }
 
     /// <summary>A box left as it was records nothing.</summary>
@@ -220,7 +225,7 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.Equal(2, session.Journal.Entries.Count);
         Assert.True(session.Journal.Entries[^1].IsUndo);
         Assert.Equal("tester", session.Journal.Entries[^1].Author.Name);
-        Assert.Contains("einzel undo", tree.Commands);
+        Assert.EndsWith(" --set turningDepth=50", tree.Commands[^1], StringComparison.Ordinal);
     }
 
     /// <summary>A screen reader hears a box's unit and bounds, not only its number.</summary>
@@ -256,5 +261,192 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
 
         Assert.Equal(rows, tree.Parameters);
         Assert.Contains(tree.Commands, c => c.StartsWith("einzel render section ", StringComparison.Ordinal));
+    }
+
+    /// <summary>The journal replays: its commands, run on the original, give the session's model.</summary>
+    /// <remarks>
+    /// <para>
+    /// Amendment 25 says every shell action is journalled as the <c>einzel</c> invocation that
+    /// would reproduce it, and this is that claim run rather than read. An edit was recorded as
+    /// <c>einzel validate</c>, which reproduces nothing, and undo as <c>einzel undo</c>, which is
+    /// not a verb - so a person handing their session to an agent handed over a list that, run,
+    /// left the model where it began.
+    /// </para>
+    /// <para>
+    /// Two edits, one undone, and a value that needs every digit to come back (0.1 kV is not a
+    /// short binary fraction), so a spelling that rounded would replay to a different model.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void TheJournalReplaysAsTheCommandsItLists()
+    {
+        var (session, tree) = Open();
+        var replay = Path.Combine(_root, "models", "replay.json");
+        File.Copy(session.Journal.ModelPath, replay);
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "turningDepth"), "40"));
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "capPotential"), "3.7"));
+        Assert.True(tree.Undo());
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "acceleration"), "0.30000000000000004"));
+
+        var replayed = 0;
+
+        foreach (var command in tree.Commands)
+        {
+            output.WriteLine(command);
+
+            if (!command.StartsWith("einzel ", StringComparison.Ordinal)
+                || command.StartsWith("einzel validate ", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var words = Words(command["einzel ".Length..])
+                .Select(w => w == session.Journal.ModelPath ? replay : w)
+                .ToArray();
+
+            Assert.Equal(0, Einzel.Cli.Program.Main(words));
+            replayed++;
+        }
+
+        Assert.Equal(4, replayed);
+
+        var expected = Einzel.Io.ModelJson.Parse(File.ReadAllText(session.Journal.ModelPath)).Parameters!;
+        var actual = Einzel.Io.ModelJson.Parse(File.ReadAllText(replay)).Parameters!;
+
+        foreach (var (name, declared) in expected)
+        {
+            Assert.Equal(declared.Value, actual[name].Value);
+        }
+
+        Assert.Equal(40.0, actual["turningDepth"].Value);
+        Assert.Equal(4.0, actual["capPotential"].Value);
+        Assert.Equal(0.30000000000000004, actual["acceleration"].Value);
+    }
+
+    /// <summary>A change beyond the parameters is listed as one no command reproduces.</summary>
+    /// <remarks>
+    /// An agent on the same session may rewrite any part of the document, and undoing that
+    /// is a whole-document change with no <c>einzel</c> spelling. The journal says so rather
+    /// than listing a command that would do something else.
+    /// </remarks>
+    [Fact]
+    public void AnUndoOfAChangeBeyondTheParametersSaysNoCommandReproducesIt()
+    {
+        var (session, tree) = Open();
+        var agent = new JournalAuthor("agent", AuthorKind.Agent);
+        var text = File.ReadAllText(session.Journal.ModelPath);
+
+        session.Journal.Apply(agent, "rename", text.Replace("\"name\": \"", "\"name\": \"renamed ", StringComparison.Ordinal));
+
+        Assert.True(tree.Undo());
+
+        var last = tree.Commands[^1];
+        output.WriteLine(last);
+
+        Assert.StartsWith("#", last, StringComparison.Ordinal);
+        Assert.Contains("no einzel command", last, StringComparison.Ordinal);
+    }
+
+    /// <summary>A parameter whose name has a space in it is journalled as one quoted word.</summary>
+    /// <remarks>
+    /// Nothing restricts a parameter's name to an identifier, and <c>--set spare voltage=2</c>
+    /// reads as <c>--set spare</c> and a stray argument. The assignment is quoted as a path is.
+    /// </remarks>
+    [Fact]
+    public void ANameWithASpaceReplays()
+    {
+        var (session, tree) = Open(SpareParameter("spare voltage"));
+        var replay = Path.Combine(_root, "models", "replay.json");
+        File.Copy(session.Journal.ModelPath, replay);
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "spare voltage"), "2"));
+
+        var command = tree.Commands[^1];
+        output.WriteLine(command);
+        Assert.EndsWith("--set \"spare voltage=2\"", command, StringComparison.Ordinal);
+
+        var words = Words(command["einzel ".Length..])
+            .Select(w => w == session.Journal.ModelPath ? replay : w)
+            .ToArray();
+
+        Assert.Equal(0, Einzel.Cli.Program.Main(words));
+        Assert.Equal(2.0, Einzel.Io.ModelJson.Parse(File.ReadAllText(replay)).Parameters!["spare voltage"].Value);
+    }
+
+    /// <summary>A name holding '=' has no --set spelling, and the journal says so.</summary>
+    [Fact]
+    public void ANameWithAnEqualsSignSaysNoCommandReproducesIt()
+    {
+        var (_, tree) = Open(SpareParameter("a=b"));
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "a=b"), "2"));
+
+        output.WriteLine(tree.Commands[^1]);
+        Assert.StartsWith("#", tree.Commands[^1], StringComparison.Ordinal);
+    }
+
+    /// <summary>Undoing an agent's change that nulled a definition is recorded, not thrown.</summary>
+    [Fact]
+    public void AnUndoOfANulledDefinitionIsRecorded()
+    {
+        var (session, tree) = Open();
+        var agent = new JournalAuthor("agent", AuthorKind.Agent);
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(session.Journal.ModelPath))!;
+        document["parameters"]!["turningDepth"] = null;
+
+        session.Journal.Apply(agent, "null a definition", document.ToJsonString());
+
+        Assert.True(tree.Undo());
+
+        output.WriteLine(tree.Commands[^1]);
+        Assert.StartsWith("#", tree.Commands[^1], StringComparison.Ordinal);
+    }
+
+    // A free, unused parameter added to the reflectron, under the name given.
+    private static Func<string, string> SpareParameter(string name) => text =>
+    {
+        var document = System.Text.Json.Nodes.JsonNode.Parse(text)!;
+        document["parameters"]![name] = new System.Text.Json.Nodes.JsonObject { ["value"] = 1.0, ["unit"] = "V" };
+        return document.ToJsonString();
+    };
+
+    // A command line split as a shell would: on spaces, a double-quoted run kept as one word.
+    private static List<string> Words(string line)
+    {
+        var words = new List<string>();
+        var current = new System.Text.StringBuilder();
+        var quoted = false;
+        var any = false;
+
+        foreach (var c in line)
+        {
+            if (c == '"')
+            {
+                quoted = !quoted;
+                any = true;
+            }
+            else if (c == ' ' && !quoted)
+            {
+                if (any || current.Length > 0)
+                {
+                    words.Add(current.ToString());
+                }
+
+                current.Clear();
+                any = false;
+            }
+            else
+            {
+                current.Append(c);
+            }
+        }
+
+        if (any || current.Length > 0)
+        {
+            words.Add(current.ToString());
+        }
+
+        return words;
     }
 }

@@ -257,6 +257,85 @@ public static class OutlineCommand
         return ModelJson.Write(edited);
     }
 
+    /// <summary>The free parameters that take one document to another, if nothing else differs.</summary>
+    /// <param name="before">The document as it was.</param>
+    /// <param name="after">The document as it became.</param>
+    /// <returns>
+    /// Each free parameter whose value changed, in document order, with its new value in its own
+    /// declared unit - empty when the two are the same model - or null when they differ in
+    /// anything else, which no <c>--set</c> can reproduce.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// <b>What lets the shell journal an edit as the command that reproduces it</b> (Amendment
+    /// 25): a parameter edit, or an undo of one, is <c>einzel outline --set</c> with these, and
+    /// the shell must not learn the format to work that out (UI-1).
+    /// </para>
+    /// <para>
+    /// Decided by writing <paramref name="before"/> with these values applied and comparing it
+    /// with <paramref name="after"/> as written by the same writer - the test is that the
+    /// command would produce the document, not that the parameter blocks look alike. Two texts
+    /// that differ only in layout are the same model.
+    /// </para>
+    /// </remarks>
+    public static IReadOnlyList<(string Name, double Value)>? SetsBetween(string before, string after)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+
+        ModelDocument was;
+        ModelDocument now;
+
+        try
+        {
+            was = ModelJson.Parse(before);
+            now = ModelJson.Parse(after);
+        }
+        catch (Core.Errors.EinzelException)
+        {
+            return null;
+        }
+
+        var declared = was.Parameters ?? new Dictionary<string, ParameterDocument>(StringComparer.Ordinal);
+        var target = now.Parameters ?? new Dictionary<string, ParameterDocument>(StringComparer.Ordinal);
+        var sets = new List<(string Name, double Value)>();
+
+        foreach (var (name, old) in declared)
+        {
+            // A definition the document gives as null is left to the comparison below, which
+            // then finds the two differ: --set cannot write one, so no spelling exists.
+            if (old is null
+                || !target.TryGetValue(name, out var next)
+                || next is null
+                || old.Expression is not null
+                || next.Expression is not null
+                || next.Value is not { } value
+                || old.Value == value)
+            {
+                continue;
+            }
+
+            sets.Add((name, value));
+        }
+
+        var applied = was with
+        {
+            Parameters = was.Parameters?.ToDictionary(
+                pair => pair.Key,
+                pair => pair.Value is not null && sets.FindIndex(s => s.Name == pair.Key) is var i and >= 0
+                    ? pair.Value with { Value = sets[i].Value }
+
+                    // Null where the document said null, which the type does not admit and
+                    // the parser does: kept as it is, so the comparison still sees it.
+                    : pair.Value!,
+                StringComparer.Ordinal),
+        };
+
+        return string.Equals(ModelJson.Write(applied), ModelJson.Write(now), StringComparison.Ordinal)
+            ? sets
+            : null;
+    }
+
     /// <summary>The SI unit a declared unit reduces to.</summary>
     /// <param name="declaredUnit">The unit the document declares.</param>
     /// <returns>Its SI symbol, or empty when the unit is not one the registry knows.</returns>
