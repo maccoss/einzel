@@ -316,7 +316,7 @@ public static class VolumeMesh
     }
 
     /// <summary>The unit a suggestion is written in: the document's own if it is a length.</summary>
-    private static string LengthUnitOr(string? unit, string fallback)
+    internal static string LengthUnitOr(string? unit, string fallback)
     {
         if (string.IsNullOrWhiteSpace(unit))
         {
