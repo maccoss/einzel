@@ -196,6 +196,20 @@ public static class TrajectoryIntegrator
             ? settings.ResolutionCellsPerStep * field.ResolutionLength / characteristicSpeed
             : double.PositiveInfinity;
 
+        // UNLESS THE LAUNCH GIVES NO SPEED. Released at rest at zero potential the total energy is
+        // zero, so is the characteristic speed, and the cap above is infinite for the whole flight:
+        // 96 resolution lengths in one step from rest in a uniform field, and a review probe's ion
+        // held at earth then pushed through a solved lens arrived 4.6 per cent early. Then the cap
+        // is taken each step from the speed and acceleration the ion has now - what the space-
+        // charge packet does (PacketIntegrator) - and a step that carried the ion more than two of
+        // these lengths is refused after the fact, for a field ramping up from zero, where at the
+        // first step there is neither speed nor acceleration to predict from. A launch with a speed
+        // keeps the cap above and takes the steps it always took.
+        var restingLength = characteristicSpeed > 0.0 || !(settings.ResolutionCellsPerStep > 0.0)
+            || !double.IsFinite(field.ResolutionLength) || !(field.ResolutionLength > 0.0)
+            ? 0.0
+            : settings.ResolutionCellsPerStep * field.ResolutionLength;
+
         // A step may not outrun the drive either, and the failure is the same one
         // in a different variable. An embedded error estimate compares two
         // solutions of the problem it was given; if every stage of a step lands on
@@ -311,6 +325,12 @@ public static class TrajectoryIntegrator
                 in state, magnetic, species, stepSettings, inMagnetSettings, periodStep);
             step = ApplyStepCaps(
                 step, capSettings, in state, in derivative, characteristicSpeed, resolutionStep);
+
+            if (restingLength > 0.0)
+            {
+                step = Math.Min(step, TravelStep(state.Velocity.Length, derivative.Acceleration.Length, restingLength));
+            }
+
             step = Math.Min(Math.Min(step, settings.MaximumFlightTime - time.Total), localPeriodStep);
 
             if (magnetic is not null)
@@ -442,6 +462,30 @@ public static class TrajectoryIntegrator
                 rejected++;
                 step *= Math.Max(settings.MinimumStepShrink, settings.SafetyFactor * Math.Pow(error, -0.2));
                 continue;
+            }
+
+            // Measured rather than predicted: see restingLength. Two lengths rather than one, so a
+            // step the prediction capped at one is not refused because the acceleration grew a
+            // little over it.
+            if (restingLength > 0.0)
+            {
+                // Displacement alone misses a step that went out and came back: a(t) = A u (1 - 2u)
+                // carried an ion 350 lengths out and nearly home in one step. The speed at either
+                // end times the step bounds what such a step covered; an excursion that starts
+                // and ends at rest within one step is still not seen, and nothing here claims it.
+                var traveled = Math.Max(
+                    (candidate.Position - state.Position).Length,
+                    Math.Max(state.Velocity.Length, candidate.Velocity.Length) * step);
+
+                // No exemption at the smallest step: refused there, the step drops below the
+                // smallest and the flight ends as an underflow rather than carrying the ion thirty
+                // lengths on a step the check exists to refuse.
+                if (traveled > 2.0 * restingLength)
+                {
+                    rejected++;
+                    step *= Math.Max(settings.MinimumStepShrink, restingLength / traveled);
+                    continue;
+                }
             }
 
             // The step is accurate enough. Three surfaces can still cut it short,
@@ -1181,6 +1225,21 @@ public static class TrajectoryIntegrator
         return Math.Min(guess, settings.MaximumStep);
     }
 
+    /// <summary>
+    /// The time to travel <paramref name="length"/> from speed <paramref name="speed"/> under
+    /// acceleration <paramref name="acceleration"/>: L / v with no acceleration, sqrt(2L / a) from
+    /// rest, and infinite with neither.
+    /// </summary>
+    private static double TravelStep(double speed, double acceleration, double length)
+    {
+        if (!(speed > 0.0) && !(acceleration > 0.0))
+        {
+            return double.PositiveInfinity;
+        }
+
+        return 2.0 * length / (speed + Math.Sqrt((speed * speed) + (2.0 * acceleration * length)));
+    }
+
     private static double ApplyStepCaps(
         double step,
         IntegrationSettings settings,
@@ -1205,7 +1264,11 @@ public static class TrajectoryIntegrator
 
         // Only while decelerating. Accelerating away from a mirror is the
         // well-behaved half of the trajectory and does not need the cap.
-        if (Vec3.Dot(state.Velocity, derivative.Acceleration) >= 0.0)
+        //
+        // And only with a speed to scale it by. Released at rest at zero potential the
+        // characteristic speed is zero, so the cap was zero and the first deceleration ended the
+        // flight as an underflow; such a flight is capped per step by its resolution instead.
+        if (Vec3.Dot(state.Velocity, derivative.Acceleration) >= 0.0 || !(characteristicSpeed > 0.0))
         {
             return step;
         }
