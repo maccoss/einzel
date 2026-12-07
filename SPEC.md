@@ -3036,7 +3036,7 @@ published numbers.
   Evidence: `GasEnergyDriftTests` (Transport: both collision models, a collision sooner than the
   smallest step, the at-rest launch, the vacuum control) and `GasEnergyDriftRunTests` (`einzel
   run` on the gap in gas). Mutation-checked (changelog), including the rule that the reference
-  scale never shrinks. The solver-behaviour version goes to 6, since every stored gas drift moved.
+  scale never shrinks. The solver-behaviour version goes to 8 (6 and 7 went to #93 and #96), since every stored gas drift moved.
   Field-free gas runs never showed the defect - the flight between collisions is exact and takes
   no integration step to measure at.
 - ~~**An ion at rest at zero potential has no resolution step cap**~~ - **done, 2026-12-07.**
@@ -3060,9 +3060,21 @@ published numbers.
 - **Mean-field space charge has no dielectric-relaxation step limit** (suspected). At the TIMS
   capacity study's 10^8 row the relaxation time is of order 14 ns against a 56 ns step; halve
   the step or refresh every step before leaning on that row or its unexplained 19 percent.
-- **PIC sizes its grid from the 3-D RMS radius whatever the packet's shape, and drops
-  `ChargeOutside` and the solve's `Converged`** (reported) - evidence about a computation's own
-  quality discarded at a seam, again.
+- ~~**PIC sizes its grid from the 3-D RMS radius whatever the packet's shape, and drops
+  `ChargeOutside` and the solve's `Converged`**~~ - **done, 2026-12-07.** Reproduced first: a
+  line packet at padding 1.5 reached past a box sized from its RMS radius, and one member of
+  2,000 carried past the box moved the RMS radius under one per cent, so no refresh happened and
+  the member was gathered a field of exactly zero. The box stays sized from the RMS radius - a
+  first fix that grew it to hold the farthest member let one straggler coarsen the grid for the
+  whole core, as review found - and a member past it is given the rest of the packet as a point
+  charge at its centre. Reported on the run, in a sequenced phase and to a study's ledger:
+  `spacecharge.charge-outside-grid` (Qualified to 1 % of the charge, a violation past it),
+  `spacecharge.solve-unconverged`, and `spacecharge.grid-thin`, which compares the cell held with
+  the packet's smallest *principal* spread on every gather, so a tilted packet and one that
+  focuses between solves are both seen; judged only while half the packet is in flight. PIC
+  results move, so the solver-behaviour version goes to 6. Evidence:
+  `ParticleInCellEvidenceTests` (eight) and `SpaceChargeMethodTests.APacketThinnerThanTheGridSaysSoOnTheRun`;
+  mutation-checked (changelog). Not tested: the sequenced phase carrying the warnings.
 - **The interpolants never consult the cut links** (mechanism reported, magnitude suspected),
   so within about two cells of a conductor the field is first order whatever the solve
   achieved. No test measures field error against distance from a cut surface, and slots and

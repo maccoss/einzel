@@ -159,11 +159,16 @@ public static class EngineBuild
     /// extraction) takes different steps and moves within its tolerance.
     /// </para>
     /// <para>
-    /// 6: in a gas the energy drift is measured between collisions, so the drift a gas run stores
+    /// 6: the particle-in-cell box no longer ends at a member's edge with nothing beyond it: a
+    /// member outside the box is given the packet's far field rather than zero, so
+    /// particle-in-cell results moved.
+    /// </para>
+    /// <para>
+    /// 8 (7 is #96's): in a gas the energy drift is measured between collisions, so the drift a gas run stores
     /// moved, and with it the violation it used to carry.
     /// </para>
     /// </remarks>
-    public const int SolverBehaviourVersion = 6;
+    public const int SolverBehaviourVersion = 8;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =
