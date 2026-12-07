@@ -472,17 +472,10 @@ public static class DiffusionRun
         });
     }
 
-    private static int RoundUp(int intervals)
-    {
-        var count = 4;
-
-        while (count < intervals)
-        {
-            count *= 2;
-        }
-
-        return count;
-    }
+    // The plane's rounding rule, shared with the validator, which refuses a grid this would
+    // overflow. The doubling loop this replaced overflowed an int for a count past 2^30 and never
+    // ended.
+    private static int RoundUp(int intervals) => (int)Math.Min(PlaneMesh.RoundUp(intervals), 1L << 30);
 
     /// <summary>
     /// The source cloud as an initial density.

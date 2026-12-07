@@ -55,12 +55,12 @@ Prose elsewhere sometimes abbreviates a code (for example `mobility.outside` for
 
 ### GRID_TOO_LARGE
 
-A volume mesh (or the particle-in-cell grid) has more nodes than a solve may hold.
+A solve's mesh - volume or plane - or a particle-in-cell or density grid has more nodes than a solve may hold.
 
 - **Severity:** Error; exits 1
 - **Raised by:** `validate` and every verb that reads the model
-- **When:** Each axis rounds its interval count up to a power of two from the requested cell size and the product exceeds `VolumeMesh.MaximumNodes`. Also raised for `transport.spaceChargeGrid.nodes`.
-- **What to do:** Use the cell size the suggestion names (it is checked after a round trip through its own text), or shrink the domain. The 2-D solver has no such limit.
+- **When:** Each axis rounds its interval count up to a power of two from the requested cell size (at least four intervals on a plane axis) and the product exceeds `VolumeMesh.MaximumNodes`. Also raised for `transport.spaceChargeGrid.nodes` and for `transport.densityGrid`'s interval counts.
+- **What to do:** Use the cell size the suggestion names (it is checked after a round trip through its own text), or shrink the domain.
 - **Source:** `Einzel.Core/Numerics/VolumeMesh.cs:288; Einzel.Core/Model/ModelValidator.cs:4452`
 
 ### NOTHING_TO_EXPORT

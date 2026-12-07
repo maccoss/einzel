@@ -3007,6 +3007,22 @@ published numbers.
   (`einzel validate` exits 1 at `/source/accelerationPotential`, and the same model with the
   gap at 1 mm still validates). All 65 shipped templates and examples still validate.
   Mutation-checked (changelog).
+- ~~**The 2-D solve has no mesh limit and counts nodes in `int`**~~ - **done, 2026-12-07.**
+  Reproduced first on the shipped einzel lens: at 100,000 cells across the bore radius
+  `validate` said OK to a 4,194,305 x 262,145 mesh (1.1e12 nodes) and `estimate` priced it at
+  574.8 MiB because the `int` product wrapped; at a billion, `estimate` exited 6 as an engine
+  defect. A density grid's declared interval counts were rounded up by doubling an `int`, which
+  past 2^30 overflows and never ends. `PlaneMesh` (Core) now holds the plane's rounding rule -
+  up to a power of two, at least four intervals, in `long` and saturating - and the validator
+  refuses a plane solve past `VolumeMesh.MaximumNodes` as `GRID_TOO_LARGE` at its `cellSize`,
+  naming the finest cell size that fits after printing, and a density grid at
+  `/transport/densityGrid`; `GeometryBuilder.BuildGrid` refuses the same for a caller that never
+  validated. Evidence: `PlaneMeshTests` (the rule is the old one on ordinary meshes, saturates on
+  absurd ones, the suggestion is the finest fitting size read back from its text) and
+  `PlaneMeshLimitTests` (`validate` and `estimate` at 1e5 and 1e9 cells, density grids of
+  20,000^2 and int.MaxValue intervals, the builder backstop, and the shipped lens and tube as
+  controls). All 65 shipped templates and examples still validate; every ordinary mesh rounds
+  as before, so no field moves. Mutation-checked (changelog).
 - ~~**Why a NaN potential made `einzel run` hang**~~ - **found and fixed, 2026-12-07.** The
   step controller refused a step on `error > 1.0`, which is false for NaN, so a step through a
   field that is not a number was *accepted*: the clock became NaN, no stop condition can be met
@@ -3021,8 +3037,6 @@ published numbers.
   `NonFiniteFlightTests` (a field NaN everywhere, NaN past a plane for a single ion and for a
   packet, a NaN launch); each of the four changes reverted fails its own test, the first-step
   one by hanging until the test host is killed.
-- **The 2-D solve has no mesh limit and counts nodes in `int`** (reported; already recorded as
-  open when the 3-D refusal landed).
 - **A static-field run in gas reports an ACC-4 energy-drift violation** (reproduced on a real
   model, 2026-11-14), because collisions change the energy and only a driven field returns the
   not-measured value. The einzel-lens gallery's gas series printed `ENERGY_DRIFT_EXCEEDS_BUDGET`
