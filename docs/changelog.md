@@ -6216,6 +6216,19 @@ Two findings from Stage 1 that bear on the spec:
   `IO_REFUSED` at the destination; two tests cover the three cases and fail with the writes
   unwrapped.
 
+- **The turning-point cap follows the ion's speed, not only its launch's.** The cap limits a
+  decelerating step to a fraction of a characteristic speed over the deceleration, and that speed
+  was the launch's. A launch at a potential that is a rounding residue (1e-14 V) in an analytic
+  field - which declares no resolution, so the at-rest rules of #91 do not reach it - has a launch
+  speed of a fraction of a millimetre a second, and the cap held a 5 us push-then-brake flight to
+  4.79 million steps. The cap is now scaled by the larger of the launch speed and the ion's speed
+  at the step: 47 steps, landing where an exactly-zero launch does to 1e-6
+  (`AResidueLaunchInAnAnalyticFieldIsNotStalledByTheTurningPointCap`). For an ion slower than its
+  launch nothing changes; one that decelerates while faster than it was launched gets a looser
+  cap and takes different steps, so the solver-behaviour version goes to 10. All 419 transport
+  tests and the example corpus pass. Mutation-checked: scaling by the launch speed alone fails the
+  new test.
+
 - **The manifest is written last and vouches for what the run wrote.** A run's manifest and
   result go into place by two renames, so a process killed between them left one new and one old
   with nothing to say so - recorded as "narrowed, not closed". Rather than run generations behind

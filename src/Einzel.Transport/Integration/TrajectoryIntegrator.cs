@@ -1322,7 +1322,17 @@ public static class TrajectoryIntegrator
             return step;
         }
 
-        return Math.Min(step, settings.TurningPointStepFactor * characteristicSpeed / acceleration);
+        // Scaled by the larger of the launch's speed and the ion's own, now. The cap is for the
+        // approach to a turning point, where the speed is falling toward zero; an ion moving
+        // faster than it was launched is nowhere near one. A launch at a rounding-residue
+        // potential in an analytic field has a launch speed of a fraction of a millimetre a
+        // second and no resolution length to be judged at rest by, and scaled by that alone the
+        // cap held it to femtosecond steps while it decelerated at kilometres a second - 4.8
+        // million steps for a 5 us flight. Near a real turning point the ion's speed falls below
+        // the launch's, so there the cap is what it always was.
+        var speed = Math.Max(characteristicSpeed, state.Velocity.Length);
+
+        return Math.Min(step, settings.TurningPointStepFactor * speed / acceleration);
     }
 
     private static bool TryAnalyticDrift(
