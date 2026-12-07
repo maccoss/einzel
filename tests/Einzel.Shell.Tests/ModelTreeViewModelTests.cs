@@ -88,7 +88,7 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.Contains("100000", Row(tree, "gradient").Detail, StringComparison.Ordinal);
 
         // Amendment 25: the edit is listed as the command a person could type.
-        Assert.Contains(tree.Commands, c => c.StartsWith("einzel validate ", StringComparison.Ordinal));
+        Assert.Contains(tree.Commands, c => c.StartsWith("einzel outline ", StringComparison.Ordinal) && c.EndsWith(" --set turningDepth=40", StringComparison.Ordinal));
     }
 
     /// <summary>A box left as it was records nothing.</summary>
@@ -220,7 +220,7 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.Equal(2, session.Journal.Entries.Count);
         Assert.True(session.Journal.Entries[^1].IsUndo);
         Assert.Equal("tester", session.Journal.Entries[^1].Author.Name);
-        Assert.Contains("einzel undo", tree.Commands);
+        Assert.EndsWith(" --set turningDepth=50", tree.Commands[^1], StringComparison.Ordinal);
     }
 
     /// <summary>A screen reader hears a box's unit and bounds, not only its number.</summary>
@@ -256,5 +256,91 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
 
         Assert.Equal(rows, tree.Parameters);
         Assert.Contains(tree.Commands, c => c.StartsWith("einzel render section ", StringComparison.Ordinal));
+    }
+
+    /// <summary>The journal replays: its commands, run on the original, give the session's model.</summary>
+    /// <remarks>
+    /// <para>
+    /// Amendment 25 says every shell action is journalled as the <c>einzel</c> invocation that
+    /// would reproduce it, and this is that claim run rather than read. An edit was recorded as
+    /// <c>einzel validate</c>, which reproduces nothing, and undo as <c>einzel undo</c>, which is
+    /// not a verb - so a person handing their session to an agent handed over a list that, run,
+    /// left the model where it began.
+    /// </para>
+    /// <para>
+    /// Two edits, one undone, and a value that needs every digit to come back (0.1 kV is not a
+    /// short binary fraction), so a spelling that rounded would replay to a different model.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void TheJournalReplaysAsTheCommandsItLists()
+    {
+        var (session, tree) = Open();
+        var replay = Path.Combine(_root, "models", "replay.json");
+        File.Copy(session.Journal.ModelPath, replay);
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "turningDepth"), "40"));
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "capPotential"), "3.7"));
+        Assert.True(tree.Undo());
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "acceleration"), "0.30000000000000004"));
+
+        var replayed = 0;
+
+        foreach (var command in tree.Commands)
+        {
+            output.WriteLine(command);
+
+            if (!command.StartsWith("einzel ", StringComparison.Ordinal)
+                || command.StartsWith("einzel validate ", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var words = command["einzel ".Length..]
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(w => w == session.Journal.ModelPath ? replay : w)
+                .ToArray();
+
+            Assert.Equal(0, Einzel.Cli.Program.Main(words));
+            replayed++;
+        }
+
+        Assert.Equal(4, replayed);
+
+        var expected = Einzel.Io.ModelJson.Parse(File.ReadAllText(session.Journal.ModelPath)).Parameters!;
+        var actual = Einzel.Io.ModelJson.Parse(File.ReadAllText(replay)).Parameters!;
+
+        foreach (var (name, declared) in expected)
+        {
+            Assert.Equal(declared.Value, actual[name].Value);
+        }
+
+        Assert.Equal(40.0, actual["turningDepth"].Value);
+        Assert.Equal(4.0, actual["capPotential"].Value);
+        Assert.Equal(0.30000000000000004, actual["acceleration"].Value);
+    }
+
+    /// <summary>A change beyond the parameters is listed as one no command reproduces.</summary>
+    /// <remarks>
+    /// An agent on the same session may rewrite any part of the document, and undoing that
+    /// is a whole-document change with no <c>einzel</c> spelling. The journal says so rather
+    /// than listing a command that would do something else.
+    /// </remarks>
+    [Fact]
+    public void AnUndoOfAChangeBeyondTheParametersSaysNoCommandReproducesIt()
+    {
+        var (session, tree) = Open();
+        var agent = new JournalAuthor("agent", AuthorKind.Agent);
+        var text = File.ReadAllText(session.Journal.ModelPath);
+
+        session.Journal.Apply(agent, "rename", text.Replace("\"name\": \"", "\"name\": \"renamed ", StringComparison.Ordinal));
+
+        Assert.True(tree.Undo());
+
+        var last = tree.Commands[^1];
+        output.WriteLine(last);
+
+        Assert.StartsWith("#", last, StringComparison.Ordinal);
+        Assert.Contains("no einzel command", last, StringComparison.Ordinal);
     }
 }

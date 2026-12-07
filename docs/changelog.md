@@ -6097,3 +6097,23 @@ Two findings from Stage 1 that bear on the spec:
   `einzel solve` (Release, process start included) from 1,050 to 790 ms on the ion funnel and
   from 680 to 590 ms on the lens, with identical answers, but it holds every coarse mask for the
   solve and so moves the plane memory statement the memory tests pin.
+
+- **The shell's journal replays.** Amendment 25 says every shell action is journalled as the
+  `einzel` invocation that would reproduce it, and the two that change the model did not: an
+  edit was recorded as `einzel validate <model>`, which reproduces nothing, and undo as
+  `einzel undo`, which is not a verb. So a person handing their session to an agent handed over a
+  list that, run, left the model where it began - and `UnknownFlagTests` carried `undo` as its one
+  standing exception. Now both are recorded as what they did to the document. The command layer
+  answers which free parameters take an entry's before to its after
+  (`OutlineCommand.SetsBetween`), deciding it by writing the before with those values through the
+  model writer and comparing with the after, so the test is that the command would produce the
+  document rather than that the parameter blocks look alike; and the shell journals
+  `einzel outline <model> --set name=value ...`, each value written with `R` so it reads back to
+  the same double. A change beyond parameter values - undoing an agent's rewrite, say - has no
+  spelling, and is recorded as a `#` line that says so rather than naming a command that would do
+  something else. `TheJournalReplaysAsTheCommandsItLists` makes two edits, undoes one and sets
+  0.30000000000000004 kV, then runs every listed line through the CLI on a copy of the original
+  and asks for the session's parameters to the bit. Mutations, each failing its own test: values
+  written `G6` (the replay), the document comparison dropped (the beyond-parameters case) and no
+  spelling ever found (the replay and the two older journal assertions).
+
