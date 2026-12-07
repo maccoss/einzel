@@ -119,6 +119,99 @@ public sealed class RestingIonResolutionTests(ITestOutputHelper output)
         Assert.True(Math.Abs(result.AcceptedSteps - (lengths / 4.0)) <= 2, $"{result.AcceptedSteps} steps across {lengths:F2} lengths");
     }
 
+    [Fact]
+    public void AnOutAndBackStepIsRefused()
+    {
+        // From review: a(t) = A u (1 - 2u), u = t / T, carries an ion from rest some 350
+        // resolution lengths out and nearly back within one step, so its displacement alone says
+        // the step was short. Its speed at the end of the step does not.
+        const double Length = 1e-4;
+        const double Ceiling = 1e-5;
+
+        var result = TrajectoryIntegrator.Integrate(
+            new PhaseState(Vec3.Zero, Vec3.Zero),
+            Ion,
+            new OutAndBack(2e10 * Ion.MassSi / Ion.ChargeSi, Ceiling, Length),
+            new IntegrationSettings { InitialStep = Ceiling, MaximumFlightTime = Ceiling },
+            Never);
+
+        output.WriteLine($"{result.AcceptedSteps} steps, {result.RejectedSteps} refused");
+
+        Assert.True(result.AcceptedSteps > 20, $"{result.AcceptedSteps} steps");
+    }
+
+    [Fact]
+    public void AStepAtTheSmallestSizeIsNotExemptFromTheTravelCheck()
+    {
+        // From review: with the smallest step as long as the flight, the after-step check let a
+        // step of the smallest size carry the ion thirty lengths. It must underflow instead.
+        const double Final = 1e3;
+        const double Length = 1e-4;
+        const double Ceiling = 1e-5;
+
+        var result = TrajectoryIntegrator.Integrate(
+            new PhaseState(Vec3.Zero, Vec3.Zero),
+            Ion,
+            new RampWithResolution(Final, Ceiling, Length),
+            new IntegrationSettings { InitialStep = Ceiling, MinimumStep = Ceiling, MaximumFlightTime = Ceiling },
+            Never);
+
+        Assert.Equal(TrajectoryOutcome.StepSizeUnderflow, result.Outcome);
+    }
+
+    [Fact]
+    public void AnIonFromRestThatSlowsDownDoesNotUnderflow()
+    {
+        // From review: the turning-point cap is a factor of the launch's characteristic speed over
+        // the deceleration, and from rest at zero potential that speed is zero - so the first time
+        // the ion slowed down the cap was zero and the flight underflowed. A field that pushes the
+        // ion forward and then holds it back, with no grid.
+        var result = TrajectoryIntegrator.Integrate(
+            new PhaseState(Vec3.Zero, Vec3.Zero),
+            Ion,
+            new PushThenBrake(1e3, 2e-3),
+            new IntegrationSettings { MaximumFlightTime = 5e-6 },
+            Never);
+
+        output.WriteLine($"{result.Outcome} at x = {result.FinalState.Position.X:R} m, v = {result.FinalState.Velocity.X:R} m/s");
+
+        Assert.Equal(TrajectoryOutcome.MaximumFlightTimeReached, result.Outcome);
+    }
+
+    // a(t) = (q/m) E(t) along x with E = amplitude u (1 - 2u), u = t / span.
+    private sealed class OutAndBack(double amplitude, double span, double length) : ITimeVaryingField
+    {
+        public double ResolutionLength => length;
+
+        public double ShortestPeriodSeconds => double.PositiveInfinity;
+
+        public Vec3 ElectricFieldAt(in Vec3 position) => ElectricFieldAt(position, 0.0);
+
+        public double PotentialAt(in Vec3 position) => PotentialAt(position, 0.0);
+
+        public Vec3 ElectricFieldAt(in Vec3 position, double timeSeconds)
+        {
+            var u = timeSeconds / span;
+            return new Vec3(amplitude * u * (1.0 - (2.0 * u)), 0.0, 0.0);
+        }
+
+        public double PotentialAt(in Vec3 position, double timeSeconds) =>
+            -ElectricFieldAt(position, timeSeconds).X * position.X;
+
+        public Vec3 ElectricFieldBefore(in Vec3 position, double switchSeconds) =>
+            ElectricFieldAt(position, switchSeconds);
+    }
+
+    // +E for x below the brake point, -E beyond it, smoothly: E cos(pi x / 2d) up to 2d.
+    private sealed class PushThenBrake(double volts, double distance) : IElectrostaticField
+    {
+        public Vec3 ElectricFieldAt(in Vec3 position) =>
+            new(volts * Math.Cos(Math.PI * position.X / (2.0 * distance)), 0.0, 0.0);
+
+        public double PotentialAt(in Vec3 position) =>
+            -volts * (2.0 * distance / Math.PI) * Math.Sin(Math.PI * position.X / (2.0 * distance));
+    }
+
     // A uniform field along x that says it is stored on a grid of the given resolution.
     private sealed class UniformWithResolution(double volts, double length) : IElectrostaticField
     {
