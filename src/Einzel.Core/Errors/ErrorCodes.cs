@@ -57,6 +57,17 @@ public static class ErrorCodes
     /// </remarks>
     public const string GridTooLarge = "GRID_TOO_LARGE";
 
+    /// <summary>
+    /// A file on disk could not be written as asked: the destination already exists and the
+    /// command will not overwrite it, or it cannot be written at all. A refusal about the file
+    /// system rather than about the model. Exits as a validation failure.
+    /// </summary>
+    /// <remarks>
+    /// These were reported as SCHEMA_INVALID, which sends a reader to the document when what is
+    /// in the way is a file - most often one the command was asked not to replace.
+    /// </remarks>
+    public const string IoRefused = "IO_REFUSED";
+
     /// <summary>A defect in the platform. Always a bug report.</summary>
     public const string InternalError = "INTERNAL_ERROR";
 }
