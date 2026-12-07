@@ -3373,11 +3373,17 @@ the top-level help omitting `render still`, and `einzel new` onto an existing fi
   einzel lens a scan gives 129.11588 and 96.844462 mm at 500 and 600 V, where the tutorial's
   axis-detector runs give 129.115873 and 96.844457. A skew ray meeting the plane off the axis gets none, and a diffusive run is refused. `AxisCrossingTests`, mutation-checked. The
   tutorial's scan still uses its second model, and now says the figure exists.
-- **`outline --set`** rewrites the whole document, so `verify` reports results stale after a
-  value is set and set back; and writes an out-of-bounds value while exiting 1 (taint, never
-  block, but the exit reads as a failure). Both are decisions rather than defects: the first is
-  whether a manifest hashes the file or a canonical form (PRJ-3), the second what exit code a
-  write that leaves an invalid model should have. ~~Its `--dry-run` skips the bounds check~~ -
+- **`outline --set`** ~~rewrites the whole document, so `verify` reports results stale after a
+  value is set and set back~~ - **decided and done, 2026-12-07: a manifest hashes the document,
+  not the file's text.** `ModelHash.Of` parses the model and hashes what the model writer writes,
+  so a set-and-set-back, a reformat or `5.0e1` for `50` leaves a result current; a text that does
+  not parse is hashed as text. Manifests written before hash the raw text, and `ModelHash.Matches`
+  accepts that too, so they stand while the file is unchanged rather than all reading stale once.
+  `VerifyTests` covers set-and-set-back, a reformat and a legacy manifest; hashing the raw text
+  again fails the first two, dropping the legacy match fails the third. It also writes an
+  out-of-bounds value while exiting 1 (taint, never
+  block, but the exit reads as a failure); what exit code a
+  write that leaves an invalid model should have is a decision. ~~Its `--dry-run` skips the bounds check~~ -
   **done, 2026-12-07**: a dry run outlined the file on disk rather than the document it would
   write, so an out-of-bounds value came back clean with exit 0 while the run wrote it and exited
   1. It now outlines the text it would write (`OutlineCommand.Execute(path, text)`), and

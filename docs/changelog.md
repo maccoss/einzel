@@ -6291,3 +6291,24 @@ Two findings from Stage 1 that bear on the spec:
   single-quoted where they hold anything a shell treats specially - a space, a `$`, a backslash -
   which PowerShell and POSIX shells both read literally, so a path or a parameter name with a
   space no longer splits and `q$MODEL.json` no longer expands (`APrintedWordPastesAsItself`).
+
+- **A manifest's model hash is of the document, not of the file's text.** PRJ-3's hash decides
+  whether a stored result is still about the model on disk, and it hashed the text, so rewriting
+  a model without changing it made every result about it stale: `einzel outline --set` writes the
+  document back in the model writer's layout, and a value set and set back, a reformat, or `5.0e1`
+  for `50` all read as an edit. `ModelHash.Of` now parses the model and hashes what the writer
+  writes, at every place a model hash is recorded (run, study, solve, render, still, probe,
+  export, compare); a text that does not parse is hashed as text. **Old manifests do not all go
+  stale**: `ModelHash.Matches`, which `verify`, the results view and the rename search use, also
+  accepts the hash of the raw text, which equals what an old manifest recorded exactly while the
+  file is unchanged. `VerifyTests`: set-and-set-back, a reformat with a number respelled, and a
+  legacy manifest that stands and is still caught after a real edit. Mutation-checked: hashing the
+  raw text again fails the first two, dropping the raw match fails the third. **From review**: the
+  writer keeps a dictionary in the order it was read, so reordering `parameters` changed the hash;
+  every object's keys are now sorted after writing (arrays keep their order - electrode order
+  matters). And a number like `1e400` parses to infinity, which the writer refuses with an
+  exception the first version did not catch, so `einzel run` failed inside the hash with
+  `INTERNAL_ERROR` instead of reporting the validation error; such a text is hashed as text now.
+  The hash depends on this build's writer, so a release that changes what it writes makes results
+  read stale - the safe direction - which the remarks say. `ReorderedParametersLeaveTheResultCurrent`
+  and `AnOverflowingNumberIsAValidationErrorNotAnInternalOne` each fail with their fix removed.

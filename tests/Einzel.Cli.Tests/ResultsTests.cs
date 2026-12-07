@@ -143,7 +143,7 @@ public sealed class ResultsTests(ITestOutputHelper output) : IDisposable
 
         Assert.True(validation.Valid);
         Assert.NotNull(run);
-        Assert.Equal(Einzel.Project.ContentHash.OfText(original), run.Manifest.ModelHash);
+        Assert.Equal(Einzel.Commands.ModelHash.Of(original), run.Manifest.ModelHash);
         Assert.Equal(validation.SchemaVersion, run.Manifest.SchemaVersion);
     }
 

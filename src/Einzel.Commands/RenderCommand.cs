@@ -158,7 +158,7 @@ public static class RenderCommand
             throw new EinzelException(validation.Errors);
         }
 
-        var hash = ContentHash.OfText(text);
+        var hash = ModelHash.Of(text);
 
         // PRJ-3 in a figure: enough to regenerate it, and enough to notice when it
         // has stopped matching the model beside it.
@@ -468,7 +468,7 @@ public static class RenderCommand
             throw new EinzelException(validation.Errors);
         }
 
-        var hash = ContentHash.OfText(text);
+        var hash = ModelHash.Of(text);
         var animation = spec.Animation.Compile();
 
         var provenance = new List<string>

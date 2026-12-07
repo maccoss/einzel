@@ -280,7 +280,7 @@ public static class ResultsCommand
         // between this read and the run's, and the flight time below would be of one
         // revision and every other figure of another - refused rather than reported as one
         // model's results.
-        if (!string.Equals(run.Manifest.ModelHash, ContentHash.OfText(text), StringComparison.Ordinal))
+        if (!ModelHash.Matches(run.Manifest.ModelHash, text))
         {
             throw new EinzelException(new EinzelError
             {

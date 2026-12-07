@@ -684,7 +684,7 @@ public sealed class FieldProbe
         var model = validation.Model!;
         var (field, warnings, leaves) = FieldAssembly.BuildMapped(model);
 
-        return new FieldProbe(model, field, warnings, leaves, absolute, ContentHash.OfText(modelText));
+        return new FieldProbe(model, field, warnings, leaves, absolute, Einzel.Commands.ModelHash.Of(modelText));
     }
 
     /// <summary>The box the model's bounded elements occupy, in millimetres, when there is one.</summary>

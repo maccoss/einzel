@@ -2156,7 +2156,7 @@ public static class RunCommand
     /// <summary>Validates a model document already read.</summary>
     private static ValidateOutcome Validate(string full, string text)
     {
-        var hash = ContentHash.OfText(text);
+        var hash = ModelHash.Of(text);
 
         ModelDocument document;
 

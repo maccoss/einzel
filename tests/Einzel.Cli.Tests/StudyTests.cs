@@ -583,6 +583,96 @@ public sealed class VerifyTests : IDisposable
     }
 
     /// <summary>
+    /// Setting a parameter and setting it back rewrites the file in the model writer's layout
+    /// and leaves every number what it was, so the result is still about it.
+    /// </summary>
+    [Fact]
+    public void ASetAndSetBackLeavesTheResultCurrent()
+    {
+        var model = RunOnce();
+        var before = File.ReadAllText(model);
+
+        Assert.Equal(0, Run("outline", model, "--set", "turningDepth=60").ExitCode);
+        Assert.Equal(0, Run("outline", model, "--set", "turningDepth=50").ExitCode);
+
+        Assert.NotEqual(before, File.ReadAllText(model));
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+    }
+
+    /// <summary>Reformatting a model, or spelling a number another way, changes no result.</summary>
+    [Fact]
+    public void AReformattedModelLeavesTheResultCurrent()
+    {
+        var model = RunOnce();
+        var compact = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(model))!.ToJsonString();
+        File.WriteAllText(model, compact.Replace("\"value\":50,", "\"value\":5.0e1,", StringComparison.Ordinal));
+
+        Assert.Contains("5.0e1", File.ReadAllText(model), StringComparison.Ordinal);
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+    }
+
+    /// <summary>
+    /// The entries under <c>parameters</c> are named, so their order means nothing, and moving one
+    /// leaves the result current (from review: the writer keeps a dictionary's order as read).
+    /// </summary>
+    [Fact]
+    public void ReorderedParametersLeaveTheResultCurrent()
+    {
+        var model = RunOnce();
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(model))!.AsObject();
+        var parameters = document["parameters"]!.AsObject();
+        var reversed = new System.Text.Json.Nodes.JsonObject();
+
+        foreach (var (name, value) in parameters.Reverse().ToList())
+        {
+            parameters.Remove(name);
+            reversed[name] = value;
+        }
+
+        document["parameters"] = reversed;
+        File.WriteAllText(model, document.ToJsonString());
+
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+    }
+
+    /// <summary>
+    /// A number too large for a double cannot be written back, so it is hashed as text and the
+    /// run reports the validation error rather than failing inside the hash (from review).
+    /// </summary>
+    [Fact]
+    public void AnOverflowingNumberIsAValidationErrorNotAnInternalOne()
+    {
+        var model = RunOnce();
+        Edit(model, "\"value\": 50,", "\"value\": 1e400,");
+
+        var (exitCode, stdout, _) = Run("run", model, "--json");
+
+        Assert.Equal(1, exitCode);
+        Assert.DoesNotContain("INTERNAL_ERROR", stdout, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A manifest written before the hash was of the document recorded the hash of the file's
+    /// text; it still stands while the file is unchanged, and is still caught once it is edited.
+    /// </summary>
+    [Fact]
+    public void AManifestHashingTheRawTextStandsUntilTheModelIsEdited()
+    {
+        var model = RunOnce();
+        var manifestPath = Directory.EnumerateFiles(Path.Combine(_root, "results"), "*.manifest.json").Single();
+        var manifest = Project.RunManifest.FromJson(File.ReadAllText(manifestPath))!;
+        File.WriteAllText(
+            manifestPath,
+            (manifest with { ModelHash = Project.ContentHash.OfText(File.ReadAllText(model)) }).ToJson());
+
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+
+        Edit(model, "\"value\": 50,", "\"value\": 51,");
+
+        Assert.Equal(1, Run("verify", _root).ExitCode);
+    }
+
+    /// <summary>
     /// A result its manifest does not vouch for - what a process killed between placing the result
     /// and placing the manifest leaves, or a result changed since - is caught, where it read as
     /// current.

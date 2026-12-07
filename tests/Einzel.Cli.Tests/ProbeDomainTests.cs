@@ -593,11 +593,11 @@ public sealed class ProbeDomainTests : IDisposable
         var sample = probe.At(0, new Vec3(10.0, 0.0, 0.0), 0.0);
 
         Assert.Equal(20000.0, sample.FieldVPerM![0], 6);
-        Assert.Equal(ContentHash.OfText(edited), probe.ModelHash);
-        Assert.Equal(ContentHash.OfText(onDisk), FieldProbe.Open(model).ModelHash);
+        Assert.Equal(ModelHash.Of(edited), probe.ModelHash);
+        Assert.Equal(ModelHash.Of(onDisk), FieldProbe.Open(model).ModelHash);
 
         var vti = Export(model, "--box-mm", "0,0,0,10,0,0", "--step-mm", "5");
-        Assert.Contains($"model: {ContentHash.OfText(onDisk)}", vti, StringComparison.Ordinal);
+        Assert.Contains($"model: {ModelHash.Of(onDisk)}", vti, StringComparison.Ordinal);
     }
 
     [Fact]

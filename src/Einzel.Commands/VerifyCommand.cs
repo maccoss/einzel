@@ -255,8 +255,7 @@ public static class VerifyCommand
         var modelExists = modelPath is not null;
 
         var modelMatches = modelExists
-            && string.Equals(
-                ContentHash.OfText(File.ReadAllText(modelPath!)), manifest.ModelHash, StringComparison.Ordinal);
+            && ModelHash.Matches(manifest.ModelHash, File.ReadAllText(modelPath!));
 
         var engineMatches = string.Equals(
             manifest.EngineVersion, EngineBuild.Version, StringComparison.Ordinal);
@@ -423,7 +422,7 @@ public static class VerifyCommand
         var byName = Path.Combine(layout.Models, stem + ".json");
 
         if (File.Exists(byName)
-            && string.Equals(ContentHash.OfText(File.ReadAllText(byName)), hash, StringComparison.Ordinal))
+            && ModelHash.Matches(hash, File.ReadAllText(byName)))
         {
             return byName;
         }
@@ -435,7 +434,7 @@ public static class VerifyCommand
 
         foreach (var candidate in Directory.EnumerateFiles(layout.Models, "*.json").Order(StringComparer.Ordinal))
         {
-            if (string.Equals(ContentHash.OfText(File.ReadAllText(candidate)), hash, StringComparison.Ordinal))
+            if (ModelHash.Matches(hash, File.ReadAllText(candidate)))
             {
                 return candidate;
             }

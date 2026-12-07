@@ -253,7 +253,7 @@ public static class ModeComparison
         return new ComparisonOutcome
         {
             ModelPath = absolute,
-            ModelHash = Project.ContentHash.OfText(text),
+            ModelHash = ModelHash.Of(text),
             PressureMbar = pressureMbar,
             InOverlapBand = inBand,
             TrajectoryTransitUs = byTrajectory,
