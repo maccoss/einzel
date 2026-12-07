@@ -91,6 +91,64 @@ public sealed class OutlineSetTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("VALUE_OUT_OF_BOUNDS", dryOut, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The printed command's words paste as themselves: bare where nothing in them is special to a
+    /// shell, single-quoted otherwise - a space, a <c>$</c> or a backslash would otherwise be split
+    /// or expanded (from review).
+    /// </summary>
+    [Theory]
+    [InlineData("models/q.json", "models/q.json")]
+    [InlineData("inscribedRadius=5", "inscribedRadius=5")]
+    [InlineData("my models/q.json", "'my models/q.json'")]
+    [InlineData("models/q$MODEL.json", "'models/q$MODEL.json'")]
+    [InlineData(@"C:\work\q.json", @"'C:\work\q.json'")]
+    [InlineData("spare voltage=4", "'spare voltage=4'")]
+    [InlineData("it's.json", @"'it'\''s.json'")]
+    public void APrintedWordPastesAsItself(string word, string printed)
+    {
+        Assert.Equal(printed, Program.ShellWord(word));
+    }
+
+    /// <summary>
+    /// An edit that leaves the model invalid is written and exits 1, and says both: that exit 1
+    /// is about the model rather than a failed edit, and the command that puts it back - which,
+    /// run, leaves the model valid and as it was.
+    /// </summary>
+    [Fact]
+    public void AnInvalidWriteSaysItWasWrittenAndHowToPutItBack()
+    {
+        // In a folder whose name a shell would split and expand, so the replay below tests the
+        // path's quoting as well as the assignments'.
+        var quadrupole = Quadrupole();
+        var folder = Path.Combine(Path.GetDirectoryName(quadrupole)!, "my $MODEL dir");
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, "q.json");
+        File.Move(quadrupole, path);
+        var before = Parameter(path, "inscribedRadius");
+
+        var (exit, stdout, stderr) = Run("outline", path, "--set", "inscribedRadius=500", "--json");
+        output.WriteLine(stderr.Trim());
+
+        Assert.Equal(1, exit);
+        Assert.Equal(500.0, Parameter(path, "inscribedRadius"));
+        Assert.DoesNotContain("put it back", stdout, StringComparison.Ordinal);
+        Assert.Contains("exit 1 reports the model, not a failed edit", stderr, StringComparison.Ordinal);
+
+        // The whole printed command, read as a POSIX shell reads it, path included (from review).
+        var line = stderr.Split('\n').Select(l => l.TrimEnd()).Single(l => l.Contains("put it back", StringComparison.Ordinal));
+        var words = ShellWords(line[line.IndexOf("einzel outline ", StringComparison.Ordinal)..]);
+
+        Assert.Equal("einzel", words[0]);
+        Assert.Equal(path, words[2]);
+        Assert.Equal(0, Run([.. words.Skip(1)]).ExitCode);
+        Assert.Equal(before, Parameter(path, "inscribedRadius"));
+
+        var (validExit, _, validErr) = Run("outline", path, "--set", "inscribedRadius=7");
+
+        Assert.Equal(0, validExit);
+        Assert.DoesNotContain("fails validation", validErr, StringComparison.Ordinal);
+    }
+
     /// <summary>Writing says that it wrote, so an edit cannot pass for a read.</summary>
     [Fact]
     public void WritingSaysSo()
@@ -166,6 +224,58 @@ public sealed class OutlineSetTests(ITestOutputHelper output) : IDisposable
 
         Assert.NotEqual(0, exit);
         Assert.Equal(before, File.ReadAllText(path));
+    }
+
+    // Splits a command line as a POSIX shell does for the forms ShellWord writes: words separated
+    // by spaces, single quotes literal, and a backslash outside quotes escaping the next character.
+    private static List<string> ShellWords(string line)
+    {
+        var words = new List<string>();
+        var word = new System.Text.StringBuilder();
+        var inWord = false;
+
+        for (var i = 0; i < line.Length; i++)
+        {
+            var c = line[i];
+
+            if (c == '\'')
+            {
+                var close = line.IndexOf('\'', i + 1);
+                word.Append(line, i + 1, close - i - 1);
+                i = close;
+                inWord = true;
+            }
+            else if (c == '\\' && i + 1 < line.Length)
+            {
+                word.Append(line[++i]);
+                inWord = true;
+            }
+            else if (c == ' ')
+            {
+                if (inWord)
+                {
+                    words.Add(word.ToString());
+                    word.Clear();
+                    inWord = false;
+                }
+            }
+            else if (c == '$')
+            {
+                throw new InvalidOperationException($"an unquoted $ would be expanded by the shell: {line}");
+            }
+            else
+            {
+                word.Append(c);
+                inWord = true;
+            }
+        }
+
+        if (inWord)
+        {
+            words.Add(word.ToString());
+        }
+
+        return words;
     }
 
     private static (int ExitCode, string Stdout, string Stderr) Run(params string[] args)

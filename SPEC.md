@@ -3388,7 +3388,13 @@ the top-level help omitting `render still`, and `einzel new` onto an existing fi
   write, so an out-of-bounds value came back clean with exit 0 while the run wrote it and exited
   1. It now outlines the text it would write (`OutlineCommand.Execute(path, text)`), and
   `ADryRunReportsWhatTheRunWould` holds the two to the same exit and the same `--json` - which
-  fails with the dry run reading the file again.
+  fails with the dry run reading the file again. **Exit code decided, 2026-12-07: exit 1 stays,
+  and the command says what it means.** A write that leaves the model invalid still writes it
+  (taint, never block) and still exits 1, since a script asking "is my model valid now" must be
+  told no; stderr now says, in text and `--json` modes alike, that the edit was written and the
+  exit reports the model rather than a failed edit, and gives the `einzel outline ... --set`
+  command that puts the old values back. `AnInvalidWriteSaysItWasWrittenAndHowToPutItBack` runs
+  that command and finds the model valid and as it was; removing the message fails it.
 - **Help**: `einzel test --help` runs the tests; `einzel render --help` shows the section usage
   only; the top-level help omits `render still`.
 - ~~`einzel new` onto an existing file reports `SCHEMA_INVALID`~~ (**done 2026-12-07**: a new
