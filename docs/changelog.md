@@ -5959,4 +5959,9 @@ Two findings from Stage 1 that bear on the spec:
   hundredth is a choice; a thermal ion in a trap is near a tenth): 4.8 million steps become a few
   hundred. Only where the field declares a resolution; an analytic field with a rounding-residue
   potential is still open. The solver-behaviour version goes to 6, since these flights take
-  different steps after #91's 5.
+  different steps after #91's 5. **From review of that**: where the field is zero at the launch
+  point there is no acceleration to compare a speed with, so a residue launch in a field ramping up
+  from zero still crossed about 32 lengths in one step; a launch that would cross under a hundredth
+  of a length in the whole flight is taken as at rest too. And such a launch kept the residue as its
+  energy scale, so its drift was a ratio to a rounding; it reads as not computed now, as a launch
+  from exactly zero does. Both tested, each failing with its fix reverted.

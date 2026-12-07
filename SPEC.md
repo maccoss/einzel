@@ -3047,7 +3047,10 @@ published numbers.
   turning-point cap of zero that underflowed an at-rest ion the first time it slowed are fixed
   and tested, and so is a launch at a potential that is a rounding residue (taken as at rest
   below a hundredth of the speed the field gives across one resolution length; it had held a
-  5 us flight to 4.8 million steps). **Still open:** the same residue in an analytic field, which
+  5 us flight to 4.8 million steps), including where the field is zero at launch so the speed
+  test has no acceleration to compare with - there a launch that would cross under a hundredth of
+  a resolution length in the whole flight is taken as at rest. Such a launch also has no energy
+  scale, so its drift reads as not computed. **Still open:** the same residue in an analytic field, which
   declares no resolution. Solver-behaviour version 6.
 - **Mean-field space charge has no dielectric-relaxation step limit** (suspected). At the TIMS
   capacity study's 10^8 row the relaxation time is of order 14 ns against a 56 ns step; halve
