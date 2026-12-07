@@ -152,8 +152,14 @@ public static class EngineBuild
     /// conductor face as on a plane of nodes within a billionth of a cell, so the stencil arms
     /// in that plane end at the face's edge rather than by a rounding and every mask with such a
     /// face moved. A manifest written before any of these must read as drifted rather than current.
+    /// <para>
+    /// 5: a single ion released at rest where the potential is zero had no resolution step cap - its
+    /// launch gave no speed to derive one from - and now takes one each step from its speed and
+    /// acceleration, so every such flight through a gridded field (a trap held at earth, a staged
+    /// extraction) takes different steps and moves within its tolerance.
+    /// </para>
     /// </remarks>
-    public const int SolverBehaviourVersion = 4;
+    public const int SolverBehaviourVersion = 5;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

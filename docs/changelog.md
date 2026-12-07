@@ -5916,3 +5916,28 @@ Two findings from Stage 1 that bear on the spec:
   constraint says "more than 10^18". Each mutation-checked: the span check removed fails
   `BoundsAnInfiniteSpanApartAreRefusedAsAnExtent`, the observed value kept fails
   `ASaturatedCountIsNotPrintedAsACount`.
+
+- **An ion released at rest where the potential is zero takes a step per resolution length.**
+  The single-ion integrator capped a step at the time to cross four of the field's resolution
+  lengths at the launch speed, the speed the ion would have at zero potential from its total
+  energy. Released at rest at zero potential the total energy is zero, so the cap was infinite
+  for the whole flight: from rest in a uniform field that declares a 0.1 mm resolution, one step
+  crossed 96 resolution lengths, and with the field ramping up from zero, 32. A review probe had
+  measured what that costs on a solved geometry - an ion held at earth by a staged field, then
+  pushed through a lens 400 mm on, arrived 4.6 per cent early - while the space-charge packet,
+  given a per-step cap for this case in #79, was 3e-8 from its reference.
+
+  The packet's rule, carried over: where the launch gives no speed, each step is capped at the
+  time to travel the same four lengths from the speed and acceleration the ion has now, and a
+  step that carried it more than eight is refused after the fact, which a ramp from zero needs,
+  since at its first step there is neither speed nor acceleration to predict from. The uniform
+  case now takes 25 steps with none refused and lands on the closed-form position to 1e-9; the
+  ramp takes 10. A launch that has a speed keeps the cap it always had.
+
+  `RestingIonResolutionTests` covers both cases and the moving-launch control; all 391 transport
+  tests and the example corpus pass. Mutation-checked: without the per-step prediction the uniform
+  case is held only by refusals and fails its no-refusals assertion (which was added for that
+  reason - the first version of the test passed without the prediction); without the after-step
+  check the ramp fails; a cap of one length instead of four fails the uniform case. The solver-
+  behaviour version goes to 5, since every at-rest flight through a gridded field - a trap held at
+  earth, a staged extraction - takes different steps and moves within its tolerance.
