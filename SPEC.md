@@ -3277,12 +3277,18 @@ published numbers.
   the result last, so a failure between them left a new manifest beside the previous run's
   result. All four run paths now write the two as one set through `ArtifactFiles.WriteAll`, so a
   failure leaves the previous pair standing (`RunPairWriteTests`, three paths, fails on the old
-  code). **Narrowed, not closed** (from review): the set is placed by consecutive renames, so a
-  process killed between the two still leaves a new manifest beside an old result - the window is
-  two renames rather than the whole run; closing it needs immutable run generations behind one
-  atomic pointer, with the readers taught it, which is a design decision. And the sidecar files
-  a result lists (`.vtu`, `.vti`, `arrivals.csv`) are still written straight into place before the
-  pair. Not done: a study's manifest and outcome (`StudyCommand`) are still written apart.
+  code). ~~**Narrowed, not closed**~~ (from review): the set is placed by consecutive renames, so a
+  process killed between the two still leaves a new manifest beside an old result. **Decided and
+  done, 2026-12-07: the manifest is the run's commit marker.** The result is placed first and
+  the manifest last, and the manifest records the hash of the result and of every file the run
+  wrote beside it (`RunManifest.ArtifactHashes`); a study's manifest is written after its outcome
+  and records its hash, and both now go through the atomic writer. So the window is not closed -
+  a kill between the renames still leaves the previous manifest beside a new result - but it is
+  no longer silent: `einzel verify`, and the report through it, call a file a manifest does not
+  vouch for, or one that is missing, drift. A sidecar edited or left by another run is caught the
+  same way. Manifests written before carry no hashes and vouch for nothing. `VerifyTests`
+  (an edited result, a missing `.vtu`, an edited study outcome), each failing with its hashing
+  removed; `RunPairWriteTests` still passes, since an in-process failure still rolls back both.
   **2-D coarse masks are rebuilt every V-cycle** (confirmed, `PoissonSolver2D` asks the builder
   at every level of every cycle) where the 3-D path memoises. **Measured 2026-12-07, not
   changed:** a memo per grid size took Release `einzel solve` from 1,050 to 790 ms on the ion

@@ -582,6 +582,69 @@ public sealed class VerifyTests : IDisposable
         Assert.Contains("edited", stderr, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A result its manifest does not vouch for - what a process killed between placing the result
+    /// and placing the manifest leaves, or a result changed since - is caught, where it read as
+    /// current.
+    /// </summary>
+    [Fact]
+    public void AResultTheManifestDoesNotVouchForIsCaught()
+    {
+        RunOnce();
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+
+        var result = Directory.EnumerateFiles(Path.Combine(_root, "results"), "*.result.json").Single();
+        File.AppendAllText(result, " ");
+
+        var (exitCode, _, stderr) = Run("verify", _root);
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("vouches for", stderr, StringComparison.Ordinal);
+    }
+
+    /// <summary>A file the run wrote beside its result is vouched for too, so one that is gone is caught.</summary>
+    [Fact]
+    public void AMissingSidecarIsCaught()
+    {
+        Assert.Equal(0, Run("init", _root).ExitCode);
+        Assert.Equal(0, Run("run", Path.Combine(_root, "models", "reflectron.json"), "--vtu").ExitCode);
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+
+        File.Delete(Directory.EnumerateFiles(_root, "*.vtu", SearchOption.AllDirectories).First());
+
+        var (exitCode, _, stderr) = Run("verify", _root);
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("missing", stderr, StringComparison.Ordinal);
+    }
+
+    /// <summary>A study's manifest is written after its outcome and vouches for it the same way.</summary>
+    [Fact]
+    public void AStudyOutcomeTheManifestDoesNotVouchForIsCaught()
+    {
+        Assert.Equal(0, Run("init", _root).ExitCode);
+        Directory.CreateDirectory(Path.Combine(_root, "studies"));
+        var study = Path.Combine(_root, "studies", "scan.json");
+        File.WriteAllText(study, """
+            {
+              "name": "depth-scan",
+              "model": "../models/reflectron.json",
+              "figureOfMerit": "flightTime",
+              "scan": { "parameter": "turningDepth", "from": 40, "to": 60, "unit": "mm", "points": 3 }
+            }
+            """);
+
+        Assert.Equal(0, Run("scan", study).ExitCode);
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+
+        File.AppendAllText(Path.Combine(_root, "results", "scan.scan.json"), " ");
+
+        var (exitCode, _, stderr) = Run("verify", _root);
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("vouches for", stderr, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ADeletedModelIsCaught()
     {

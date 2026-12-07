@@ -6202,3 +6202,17 @@ Two findings from Stage 1 that bear on the spec:
   reading the file again in the dry run fails it. The item's other two parts - `verify` calling
   results stale after a value is set and set back, because the document is rewritten in canonical
   form, and the write of an out-of-bounds value exiting 1 - are left as decisions.
+
+- **The manifest is written last and vouches for what the run wrote.** A run's manifest and
+  result go into place by two renames, so a process killed between them left one new and one old
+  with nothing to say so - recorded as "narrowed, not closed". Rather than run generations behind
+  one atomic pointer, the manifest is now the run's commit marker: the result is placed first, the
+  manifest last, and the manifest records the hash of the result and of every sidecar the run
+  wrote (`RunManifest.ArtifactHashes`). A kill between the renames, a result or `.vtu` edited
+  since, or a sidecar overwritten by another run, is then reported by `einzel verify` (and the
+  report, which reads verify) as drift: "not the file this manifest vouches for", or missing. A
+  study does the same for its outcome, and both its files now go through the atomic writer, where
+  they were written straight into place. Manifests written before carry no hashes and are checked
+  as they were. `VerifyTests`: an edited result, a missing `.vtu`, an edited study outcome.
+  Mutation-checked three ways: verify ignoring the hashes fails all three, the run not hashing its
+  sidecars fails the second, the study not hashing its outcome fails the third.

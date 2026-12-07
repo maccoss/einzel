@@ -386,6 +386,11 @@ public static class StudyCommand
     /// manifest at all until this, which is the requirement missing rather than
     /// merely thin - a sweep is exactly the operation whose thousand draws are
     /// worth being able to regenerate, and nothing recorded what produced them.
+    /// <para>
+    /// Written after the outcome, as the study's commit marker, and vouching for it by hash
+    /// (<see cref="RunManifest.ArtifactHashes"/>): an outcome left by a study that was killed
+    /// before its manifest, or edited since, is reported by <c>einzel verify</c>.
+    /// </para>
     /// </remarks>
     private static string WriteManifest(
         ProjectLayout project,
@@ -427,8 +432,20 @@ public static class StudyCommand
 
         var stem = Path.GetFileNameWithoutExtension(studyPath);
         var path = Path.Combine(project.Results, $"{stem}.{kind}.manifest.json");
+        var outcome = Path.Combine(project.Results, $"{stem}.{kind}.json");
 
-        File.WriteAllText(path, manifest.ToJson());
+        if (File.Exists(outcome))
+        {
+            manifest = manifest with
+            {
+                ArtifactHashes = new SortedDictionary<string, string>(StringComparer.Ordinal)
+                {
+                    [RunManifest.Portable(Path.GetRelativePath(project.Root, outcome))] = ContentHash.OfFile(outcome),
+                },
+            };
+        }
+
+        ArtifactFiles.Write(null, path, ArtifactFiles.Utf8(manifest.ToJson()));
 
         return Path.GetRelativePath(project.Root, path);
     }
@@ -937,7 +954,7 @@ public static class StudyCommand
 
         var stem = Path.GetFileNameWithoutExtension(studyPath);
         var path = Path.Combine(project.Results, $"{stem}.{kind}.json");
-        File.WriteAllText(path, CommandJson.Write(outcome));
+        ArtifactFiles.Write(null, path, ArtifactFiles.Utf8(CommandJson.Write(outcome)));
 
         return Path.GetRelativePath(project.Root, path);
     }

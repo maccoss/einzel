@@ -64,6 +64,20 @@ public sealed record RunManifest
     /// <remarks>Null denotes a legacy manifest with no dependency inventory; an empty map means none were consumed.</remarks>
     public IReadOnlyDictionary<string, string>? InputHashes { get; init; }
 
+    /// <summary>SHA-256 hashes of what the run wrote - its result and every file beside it - keyed by project-relative path.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The manifest is the run's commit marker.</b> A run writes its files first and its
+    /// manifest last, and the manifest vouches for each file by hash. So a process killed after
+    /// the result was placed and before the manifest leaves an old manifest beside a new result,
+    /// and a sidecar left by another run, or edited by hand, no longer matches what its manifest
+    /// recorded; <c>einzel verify</c> reports either as the run having been interrupted or its
+    /// files changed, where before they read as current.
+    /// </para>
+    /// <para>Null on manifests written before this field existed, which vouch for nothing.</para>
+    /// </remarks>
+    public IReadOnlyDictionary<string, string>? ArtifactHashes { get; init; }
+
     /// <summary>A relative path as a manifest should carry it.</summary>
     /// <param name="path">The path, in whatever the platform uses.</param>
     /// <returns>The same path with forward slashes.</returns>
@@ -174,6 +188,16 @@ public sealed record RunManifest
 /// </remarks>
 public static class ContentHash
 {
+    /// <summary>Hashes bytes as they will be written.</summary>
+    /// <param name="bytes">The bytes.</param>
+    /// <returns>The hash <see cref="OfFile"/> gives a file holding exactly these bytes.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="bytes"/> is null.</exception>
+    public static string OfBytes(byte[] bytes)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        return "sha256:" + Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
+
     /// <summary>Hashes file bytes without loading the whole file into memory.</summary>
     /// <param name="path">The input file.</param>
     /// <returns>A SHA-256 content hash.</returns>

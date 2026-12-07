@@ -283,6 +283,34 @@ public static class VerifyCommand
             drift.Add("this legacy manifest does not record the study/imported inputs; rerun to establish their provenance");
         }
 
+        // The manifest is written last and vouches for what the run wrote. A file that is gone,
+        // or no longer what the manifest recorded, means the run was interrupted between placing
+        // its files and its manifest, or a file was changed or left by another run since.
+        if (manifest.ArtifactHashes is { } written)
+        {
+            foreach (var (artifact, expected) in written.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            {
+                var path = Path.GetFullPath(RunManifest.Local(artifact), layout.Root);
+
+                try
+                {
+                    if (!File.Exists(path))
+                    {
+                        drift.Add($"a file this run wrote is missing: '{artifact}'");
+                    }
+                    else if (ContentHash.OfFile(path) != expected)
+                    {
+                        drift.Add($"'{artifact}' is not the file this manifest vouches for: the run that "
+                            + "wrote it was interrupted before its manifest, or the file was changed since");
+                    }
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    drift.Add($"a file this run wrote cannot be verified: '{artifact}': {error.Message}");
+                }
+            }
+        }
+
         if (!solverMatches)
         {
             // The one that would otherwise be silent. An engine update that changed
