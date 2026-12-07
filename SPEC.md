@@ -3285,10 +3285,12 @@ published numbers.
   and records its hash, and both now go through the atomic writer. So the window is not closed -
   a kill between the renames still leaves the previous manifest beside a new result - but it is
   no longer silent: `einzel verify`, and the report through it, call a file a manifest does not
-  vouch for, or one that is missing, drift. A sidecar edited or left by another run is caught the
-  same way. Manifests written before carry no hashes and vouch for nothing. `VerifyTests`
-  (an edited result, a missing `.vtu`, an edited study outcome), each failing with its hashing
-  removed; `RunPairWriteTests` still passes, since an in-process failure still rolls back both.
+  vouch for, or one that is missing, drift - and an answer with no manifest at all. A sidecar
+  edited or left by another run is caught the same way; one simply gone from `.einzel/`, which is
+  regenerable and not committed, is a note. Hashes ignore line endings, since `results/` is
+  committed and checked out differently per platform. Manifests written before carry no hashes
+  and vouch for nothing. `VerifyTests`, each failing with its fix removed; `RunPairWriteTests`
+  still passes, since an in-process failure still rolls back both.
   **2-D coarse masks are rebuilt every V-cycle** (confirmed, `PoissonSolver2D` asks the builder
   at every level of every cycle) where the 3-D path memoises. **Measured 2026-12-07, not
   changed:** a memo per grid size took Release `einzel solve` from 1,050 to 790 ms on the ion

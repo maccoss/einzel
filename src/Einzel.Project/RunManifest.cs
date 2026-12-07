@@ -188,15 +188,40 @@ public sealed record RunManifest
 /// </remarks>
 public static class ContentHash
 {
-    /// <summary>Hashes bytes as they will be written.</summary>
+    /// <summary>Hashes a run's output as it will be written, ignoring line-ending style.</summary>
     /// <param name="bytes">The bytes.</param>
-    /// <returns>The hash <see cref="OfFile"/> gives a file holding exactly these bytes.</returns>
+    /// <returns>The hash <see cref="OfArtifactFile"/> gives a file holding these bytes, or these with other line endings.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="bytes"/> is null.</exception>
-    public static string OfBytes(byte[] bytes)
+    /// <remarks>
+    /// <c>results/</c> is small text and gets committed, and git checks text out with CRLF on
+    /// Windows by default, so a raw-byte hash would call every result that crossed a platform
+    /// changed - the same reason <see cref="OfText"/> normalizes a model's line endings. Every CRLF
+    /// is read as LF, whatever the file holds.
+    /// </remarks>
+    public static string OfArtifact(byte[] bytes)
     {
         ArgumentNullException.ThrowIfNull(bytes);
-        return "sha256:" + Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+        var normalized = new byte[bytes.Length];
+        var length = 0;
+
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            if (bytes[i] == 13 && i + 1 < bytes.Length && bytes[i + 1] == 10)
+            {
+                continue;
+            }
+
+            normalized[length++] = bytes[i];
+        }
+
+        return "sha256:" + Convert.ToHexStringLower(SHA256.HashData(normalized.AsSpan(0, length)));
     }
+
+    /// <summary>Hashes a run's output file, ignoring line-ending style.</summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The hash, as <see cref="OfArtifact"/> gives it.</returns>
+    public static string OfArtifactFile(string path) => OfArtifact(File.ReadAllBytes(path));
 
     /// <summary>Hashes file bytes without loading the whole file into memory.</summary>
     /// <param name="path">The input file.</param>

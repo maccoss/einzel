@@ -441,7 +441,7 @@ public static class StudyCommand
         {
             ArtifactHashes = new SortedDictionary<string, string>(StringComparer.Ordinal)
             {
-                [RunManifest.Portable(Path.GetRelativePath(project.Root, outcomePath))] = ContentHash.OfBytes(OutcomeBytes(outcome)),
+                [RunManifest.Portable(Path.GetRelativePath(project.Root, outcomePath))] = ContentHash.OfArtifact(OutcomeBytes(outcome)),
             },
         };
 

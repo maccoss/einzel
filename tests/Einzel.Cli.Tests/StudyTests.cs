@@ -618,20 +618,47 @@ public sealed class VerifyTests : IDisposable
         Assert.Contains("has no manifest", stdout, StringComparison.Ordinal);
     }
 
-    /// <summary>A file the run wrote beside its result is vouched for too, so one that is gone is caught.</summary>
+    /// <summary>
+    /// A file the run wrote beside its result is vouched for too: one changed since is caught.
+    /// But the scratch folder is regenerable and ignored by version control, so one that is simply
+    /// gone - a fresh clone, a cleared <c>.einzel/</c> - is a note and the result still stands
+    /// (from review).
+    /// </summary>
     [Fact]
-    public void AMissingSidecarIsCaught()
+    public void AChangedSidecarIsCaughtAndAMissingScratchFileIsNot()
     {
         Assert.Equal(0, Run("init", _root).ExitCode);
         Assert.Equal(0, Run("run", Path.Combine(_root, "models", "reflectron.json"), "--vtu").ExitCode);
         Assert.Equal(0, Run("verify", _root).ExitCode);
 
-        File.Delete(Directory.EnumerateFiles(_root, "*.vtu", SearchOption.AllDirectories).First());
+        var sidecar = Directory.EnumerateFiles(Path.Combine(_root, ".einzel"), "*.vtu", SearchOption.AllDirectories).Single();
+        File.AppendAllText(sidecar, "<!-- changed -->");
 
-        var (exitCode, _, stderr) = Run("verify", _root);
+        var (changedExit, _, changedErr) = Run("verify", _root);
 
-        Assert.Equal(1, exitCode);
-        Assert.Contains("missing", stderr, StringComparison.Ordinal);
+        Assert.Equal(1, changedExit);
+        Assert.Contains("vouches for", changedErr, StringComparison.Ordinal);
+
+        Directory.Delete(Path.Combine(_root, ".einzel"), recursive: true);
+
+        Assert.Equal(0, Run("verify", _root).ExitCode);
+    }
+
+    /// <summary>
+    /// <c>results/</c> is committed, and git checks text out with other line endings on another
+    /// platform, so a result that crossed one still stands (from review).
+    /// </summary>
+    [Fact]
+    public void AResultWithOtherLineEndingsStillStands()
+    {
+        RunOnce();
+        var result = Directory.EnumerateFiles(Path.Combine(_root, "results"), "*.result.json").Single();
+        var text = File.ReadAllText(result).Replace("\r\n", "\n", StringComparison.Ordinal);
+
+        Assert.Contains("\n", text, StringComparison.Ordinal);
+        File.WriteAllText(result, text.Replace("\n", "\r\n", StringComparison.Ordinal));
+
+        Assert.Equal(0, Run("verify", _root).ExitCode);
     }
 
     /// <summary>A study's manifest is written after its outcome and vouches for it the same way.</summary>

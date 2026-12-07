@@ -6213,7 +6213,7 @@ Two findings from Stage 1 that bear on the spec:
   report, which reads verify) as drift: "not the file this manifest vouches for", or missing. A
   study does the same for its outcome, and both its files now go through the atomic writer, where
   they were written straight into place. Manifests written before carry no hashes and are checked
-  as they were. `VerifyTests`: an edited result, a missing `.vtu`, an edited study outcome.
+  as they were. `VerifyTests`: an edited result, an edited `.vtu`, an edited study outcome.
   Mutation-checked three ways: verify ignoring the hashes fails all three, the run not hashing its
   sidecars fails the second, the study not hashing its outcome fails the third. **From review**:
   a *first* run killed between the renames left a result and no manifest, and verify enumerated
@@ -6224,4 +6224,11 @@ Two findings from Stage 1 that bear on the spec:
   same name may have replaced. `AResultWithNoManifestIsCaught` fails with the new check removed.
   **Not closed**: two concurrent runs of the same name can still interleave, so a run hashing its
   sidecars from disk may vouch for the other's - a race older than this change, since such runs
-  already overwrite each other's files.
+  already overwrite each other's files. **And two more from review, both of which would have made
+  ordinary projects read stale**: the `.vtu`/`.vti` sidecars live in `.einzel/`, which is
+  regenerable and kept out of git, so a fresh clone or a cleared scratch folder failed verify on
+  every `--vtu` run - a scratch file that is gone is now a note, and one present with other
+  content is still drift; and the hashes were of raw bytes, so a result checked out with CRLF on
+  Windows read as changed - they now ignore line endings (`ContentHash.OfArtifact`), as the model
+  hash already did. `AChangedSidecarIsCaughtAndAMissingScratchFileIsNot` and
+  `AResultWithOtherLineEndingsStillStands` each fail with their fix removed.

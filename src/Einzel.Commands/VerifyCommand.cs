@@ -99,6 +99,13 @@ public sealed record VerifyOutcome
 /// </remarks>
 public static class VerifyCommand
 {
+    private static bool IsScratch(ProjectLayout layout, string path)
+    {
+        var scratch = Path.GetFullPath(layout.Scratch) + Path.DirectorySeparatorChar;
+
+        return Path.GetFullPath(path).StartsWith(scratch, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    }
+
     private static readonly string[] StudyOutcomeSuffixes =
         [".sweep.json", ".scan.json", ".boundary.json", ".optimise.json"];
 
@@ -337,9 +344,20 @@ public static class VerifyCommand
                 {
                     if (!File.Exists(path))
                     {
-                        drift.Add($"a file this run wrote is missing: '{artifact}'");
+                        // `.einzel/` is regenerable and ignored by version control, so a clone or
+                        // a cleared scratch folder has none of it, and losing it loses nothing:
+                        // the manifest is what determines the run. Missing there is a note; a
+                        // file there that is not the one the run wrote is still drift.
+                        if (IsScratch(layout, path))
+                        {
+                            notes.Add($"'{artifact}' is no longer in the scratch folder; re-run to regenerate it");
+                        }
+                        else
+                        {
+                            drift.Add($"a file this run wrote is missing: '{artifact}'");
+                        }
                     }
-                    else if (ContentHash.OfFile(path) != expected)
+                    else if (ContentHash.OfArtifactFile(path) != expected)
                     {
                         drift.Add($"'{artifact}' is not the file this manifest vouches for: the run that "
                             + "wrote it was interrupted before its manifest, or the file was changed since");

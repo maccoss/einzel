@@ -2571,7 +2571,7 @@ public static class RunCommand
         var result = ArtifactFiles.Utf8(CommandJson.Write(run));
         var hashes = new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
-            [RunManifest.Portable(Path.GetRelativePath(project.Root, resultPath))] = ContentHash.OfBytes(result),
+            [RunManifest.Portable(Path.GetRelativePath(project.Root, resultPath))] = ContentHash.OfArtifact(result),
         };
 
         var manifestFull = Path.GetFullPath(manifestPath);
@@ -2582,7 +2582,7 @@ public static class RunCommand
 
             if (!string.Equals(full, manifestFull, StringComparison.OrdinalIgnoreCase) && File.Exists(full))
             {
-                hashes[RunManifest.Portable(Path.GetRelativePath(project.Root, full))] = ContentHash.OfFile(full);
+                hashes[RunManifest.Portable(Path.GetRelativePath(project.Root, full))] = ContentHash.OfArtifactFile(full);
             }
         }
 
