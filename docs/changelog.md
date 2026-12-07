@@ -5916,3 +5916,33 @@ Two findings from Stage 1 that bear on the spec:
   constraint says "more than 10^18". Each mutation-checked: the span check removed fails
   `BoundsAnInfiniteSpanApartAreRefusedAsAnExtent`, the observed value kept fails
   `ASaturatedCountIsNotPrintedAsACount`.
+
+- **Four small things from the review list, and two measured and left.** **A run's manifest and
+  result are written as one set.** They went into place apart - the manifest before the work on
+  the artifacts, the result last - so a failure between them, or a process killed mid-write,
+  left a manifest describing a run whose result was not the one beside it. All four run paths
+  now write the pair through `ArtifactFiles.WriteAll`, all or nothing; `RunPairWriteTests`
+  re-runs an edited model with the set failing as the second file is placed and finds the first
+  pair unchanged, on the trajectory, diffusive and sequenced paths, and all three fail on the old
+  code. An interrupted re-run now leaves the previous pair standing, which the report already
+  treats as what stands.
+
+  **`ENGINE_PIN_MISMATCH` exits 5.** The code and the exit code both existed; the mapping between
+  them knew `REGIME_INVALID` and `CONVERGENCE_FAILED` and sent everything else to 1, so an
+  extension written for another engine exited as a malformed document. `COST_GATE_REFUSED`, which
+  an extension past its time limit raises, now exits 3 as the table says. `EnginePinExitTests`
+  checks the first with an extension declaring engine 99.0.0, before any interpreter is looked
+  for; the second needs Python to run out of time and is untested here.
+
+  **The regime warnings describe this build.** Two said statistical diffusion "is not built" and
+  the comparison "cannot be made"; it is, and `einzel compare` makes it. The Knudsen warning said
+  the gas was "stationary and uniform" even for a model declaring a jet or a pressure field; it
+  now says what the model declared. `RegimeWordingTests` fail on the old wording.
+
+  **Left, with numbers.** `einzel new` onto an existing file still refuses under
+  `SCHEMA_INVALID`: no code describes a file-system refusal, and the artifact writer uses the same
+  code for a failed write, so the fix is a new code at every such site. And the plane solver's
+  coarse masks, rebuilt from geometry at every level of every V-cycle: a memo per grid size took
+  `einzel solve` (Release, process start included) from 1,050 to 790 ms on the ion funnel and
+  from 680 to 590 ms on the lens, with identical answers, but it holds every coarse mask for the
+  solve and so moves the plane memory statement the memory tests pin.
