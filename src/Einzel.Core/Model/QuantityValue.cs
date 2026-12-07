@@ -66,6 +66,23 @@ public sealed record QuantityValue(double Value, string Unit)
             });
         }
 
+        // Checked here, where every scalar expression in a model is evaluated, rather than at
+        // each field: a validator guard written `x <= 0` passes NaN, since every comparison
+        // with NaN is false, so a division by a parameter that is zero reached the run as a
+        // number. A potential of 0/0 volts validated and then hung `einzel run`.
+        if (!double.IsFinite(value.SiValue))
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = path,
+                Constraint = "a quantity must be finite",
+                Observed = new ObservedValue(value.SiValue, value.Dimension.ToString()),
+                Suggestion = $"the expression '{Expression}' is not finite; check for a division by "
+                    + "zero, a square root or logarithm of a negative number, or an overflow",
+            });
+        }
+
         return value;
     }
 
@@ -116,7 +133,22 @@ public sealed record QuantityValue(double Value, string Unit)
             });
         }
 
-        return Quantity.From(Value, Unit);
+        var quantity = Quantity.From(Value, Unit);
+
+        // A finite magnitude can still overflow on the way to SI (1e306 kV is 1e309 V).
+        if (!double.IsFinite(quantity.SiValue))
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = path,
+                Constraint = "a quantity must be finite in SI",
+                Observed = new ObservedValue(Value, Unit),
+                Suggestion = "supply a magnitude that does not overflow when converted to SI",
+            });
+        }
+
+        return quantity;
     }
 }
 
@@ -267,7 +299,26 @@ public sealed record VectorValue(IReadOnlyList<double> Value, string Unit)
             }
         }
 
-        return new Vec3(Value[0] * scale, Value[1] * scale, Value[2] * scale);
+        var vector = new Vec3(Value[0] * scale, Value[1] * scale, Value[2] * scale);
+
+        // A finite component can still overflow on the way to SI. Named by its own index and
+        // magnitude, as written, so the error points at the number to change.
+        for (var i = 0; i < 3; i++)
+        {
+            if (!double.IsFinite(Value[i] * scale))
+            {
+                throw new EinzelException(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = $"{path}/value/{i}",
+                    Constraint = "every vector component must be finite in SI",
+                    Observed = new ObservedValue(Value[i], Unit),
+                    Suggestion = "supply a magnitude that does not overflow when converted to SI",
+                });
+            }
+        }
+
+        return vector;
     }
 }
 
