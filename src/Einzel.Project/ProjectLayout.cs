@@ -152,8 +152,10 @@ public static class EngineBuild
     /// conductor face as on a plane of nodes within a billionth of a cell, so the stencil arms
     /// in that plane end at the face's edge rather than by a rounding and every mask with such a
     /// face moved. A manifest written before any of these must read as drifted rather than current.
+    /// 5: the particle-in-cell box became large enough to hold every member and is re-solved when
+    /// one leaves it, so particle-in-cell results moved (5e-5 relative on an exploding ball).
     /// </remarks>
-    public const int SolverBehaviourVersion = 4;
+    public const int SolverBehaviourVersion = 5;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

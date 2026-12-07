@@ -764,6 +764,11 @@ public static class SequencedRun
                 model, states, species, perTrajectory * states.Length);
             members = PacketIntegrator.Fly(states, species, seen, interaction, settings,
                 detector, samplers).Members;
+            foreach (var found in interaction.Warnings())
+            {
+                warnings.Add(found with { Message = FormattableString.Invariant($"phase {phaseIndex + 1}: {found.Message}") });
+            }
+
             var smoothing = interaction is CoulombInteraction direct
                 ? FormattableString.Invariant($"Plummer softening {direct.SofteningLengthSi:G6} m")
                 : "a grid-smoothed self-field";

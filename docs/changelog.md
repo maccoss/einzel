@@ -5916,3 +5916,38 @@ Two findings from Stage 1 that bear on the spec:
   constraint says "more than 10^18". Each mutation-checked: the span check removed fails
   `BoundsAnInfiniteSpanApartAreRefusedAsAnExtent`, the observed value kept fails
   `ASaturatedCountIsNotPrintedAsACount`.
+
+- **The particle-in-cell box holds the whole packet, and the self-field says what it found about
+  itself.** A review recorded that `ParticleInCell` sized its box as a cube of a padding times the
+  packet's three-dimensional RMS radius whatever its shape, set `ChargeOutside` and never read
+  it, and dropped the Poisson solve's `Converged`. Reproduced before fixing: a line packet's RMS
+  radius is its half-length over root three, so at a padding of 1.5 the box (1.15 x 1.5 x 0.577 =
+  0.996 half-lengths) stopped short of its ends and their charge was left out of the solve; and a
+  refresh was decided by the RMS radius alone, which one member of 2,000 carried past the box
+  moved by under one per cent against a five per cent tolerance - so that member was gathered a
+  field of exactly zero, which is what `CloudInCell` returns outside its grid.
+
+  Now the box is at least large enough to hold the farthest member two cells in from its face
+  (the quadratic stencil reaches a cell and a half, and the face is earthed), and a member past
+  that forces a solve. Three findings reach the run through a new `ISelfField.Warnings()`, read
+  by both places a packet is flown and handed to a study's ledger: `spacecharge.charge-outside-grid`,
+  `spacecharge.solve-unconverged` and `spacecharge.grid-thin`. The last is what the existing
+  `spacecharge.grid-resolution` cannot see, since that compares the cell with the mean spacing of
+  a ball: it fires when the packet is at least twice as thin as a ball of its RMS radius along
+  some axis and a cell is wider than its standard deviation there.
+
+  **Two thresholds were measured, not chosen.** Compared with the thinnest axis alone, a round
+  packet at 16 nodes and padding 4 already reads one cell per standard deviation - that is the
+  node count, the resolution warning's business - so the shape condition was added. And the
+  round control still warned at 11.5 cells per standard deviation, though logging every solve
+  showed the ball expanding isotropically (0.46/0.36/0.46 mm to 3.49/3.30/3.52 mm): the reading
+  came from the last three members, after the rest had reached the detector. Thinness is judged
+  only while half the packet is in flight.
+
+  PIC results move - the exploding ball's arrival radius by 5e-5 relative - so the
+  solver-behaviour version goes to 5. `ParticleInCellEvidenceTests` (four) and
+  `SpaceChargeMethodTests.APacketThinnerThanTheGridSaysSoOnTheRun`; each of six mutations fails
+  its own test: the box from the RMS radius alone (two), no refresh on leaving the box, the
+  convergence count dropped, the thinness warning dropped, the half-in-flight gate removed, and
+  the run not carrying the warnings. Not tested: the charge-outside warning firing, which the box
+  now prevents by construction, and the sequenced phase carrying the warnings.

@@ -1,4 +1,6 @@
+using System.Globalization;
 using Einzel.Core.Geometry;
+using Einzel.Core.Results;
 using Einzel.Fields.Solved;
 
 namespace Einzel.Transport.Interaction;
@@ -59,12 +61,17 @@ public sealed class ParticleInCell : ISelfField
     private readonly double _chargeSi;
     private readonly double _chargeToMassSi;
     private readonly int _nodes;
+    private readonly int _macroparticles;
 
     private Grid3D? _grid;
     private DirichletMask3D? _mask;
     private ScalarField3D? _potential;
     private double _boxHalfWidth;
     private double _solvedRadius;
+    private double _mostChargeOutside;
+    private int _unconvergedSolves;
+    private double _worstThinness;
+    private double _thinnestSpread;
 
     /// <summary>Creates a grid-based self-field.</summary>
     /// <param name="population">Ions in the physical packet.</param>
@@ -103,6 +110,7 @@ public sealed class ParticleInCell : ISelfField
         _chargeSi = chargeSi * Weight;
         _chargeToMassSi = chargeSi / massSi;
         _nodes = nodes;
+        _macroparticles = macroparticles;
 
         Padding = padding;
         RefreshTolerance = refreshTolerance;
@@ -222,6 +230,59 @@ public sealed class ParticleInCell : ISelfField
     /// </remarks>
     public double ChargeOutside { get; private set; }
 
+    /// <summary>The cycle limit of each Poisson solve.</summary>
+    /// <remarks>Settable for a test that needs a solve to stop short of its tolerance.</remarks>
+    internal int MaximumCycles { get; init; } = 60;
+
+    /// <summary>
+    /// What this self-field found about its own accuracy over the flight: charge it could not
+    /// hold, a solve that stopped short, and a packet thinner than a cell.
+    /// </summary>
+    /// <returns>The warnings, empty when there is nothing to say.</returns>
+    /// <remarks>
+    /// Each was computed and dropped before: <see cref="ChargeOutside"/> was set and read by
+    /// nothing, the solve's convergence was discarded, and the resolution warning a run carries
+    /// compares the cell with the mean spacing of a <em>ball</em>, which says nothing about a
+    /// packet long in one direction and thin in another.
+    /// </remarks>
+    public IReadOnlyList<ValidityWarning> Warnings()
+    {
+        var warnings = new List<ValidityWarning>();
+        var invariant = CultureInfo.InvariantCulture;
+
+        if (_mostChargeOutside > 0.0)
+        {
+            warnings.Add(new ValidityWarning(
+                "spacecharge.charge-outside-grid",
+                string.Create(
+                    invariant,
+                    $"up to {_mostChargeOutside:P3} of the packet's charge fell outside the particle-in-cell grid at a solve, so the self-field was computed short of that charge and is too weak"),
+                WarningSeverity.ValidityViolation));
+        }
+
+        if (_unconvergedSolves > 0)
+        {
+            warnings.Add(new ValidityWarning(
+                "spacecharge.solve-unconverged",
+                string.Create(
+                    invariant,
+                    $"{_unconvergedSolves} of {Solves} particle-in-cell Poisson solve(s) stopped at {MaximumCycles} cycles short of their tolerance, so the self-field is not the converged field of the deposited charge"),
+                WarningSeverity.ValidityViolation));
+        }
+
+        if (_worstThinness > 1.0)
+        {
+            warnings.Add(new ValidityWarning(
+                "spacecharge.grid-thin",
+                string.Create(
+                    invariant,
+                    $"the particle-in-cell cell was up to {_worstThinness:G3} times the packet's standard deviation along its thinnest axis ({_thinnestSpread * 1e3:G3} mm): the grid is a cube sized from the packet's longest extent, so across the thin direction the deposit has no resolution and the force there is smoothed away. The direct sum (\"spaceCharge\": \"direct\") has no grid to be too coarse"),
+                WarningSeverity.ValidityViolation));
+        }
+
+        return warnings;
+    }
+
     /// <inheritdoc/>
     public void Accumulate(
         ReadOnlySpan<Vec3> positions, ReadOnlySpan<bool> active, Span<Vec3> accelerations)
@@ -255,17 +316,22 @@ public sealed class ParticleInCell : ISelfField
 
         centroid *= 1.0 / live;
 
-        var spread = 0.0;
+        double sx = 0.0, sy = 0.0, sz = 0.0, extent = 0.0;
 
         for (var k = 0; k < positions.Length; k++)
         {
             if (active[k])
             {
-                spread += (positions[k] - centroid).LengthSquared;
+                var d = positions[k] - centroid;
+                sx += d.X * d.X;
+                sy += d.Y * d.Y;
+                sz += d.Z * d.Z;
+                extent = Math.Max(extent, Math.Max(Math.Abs(d.X), Math.Max(Math.Abs(d.Y), Math.Abs(d.Z))));
             }
         }
 
-        var radius = Math.Sqrt(spread / live);
+        var radius = Math.Sqrt((sx + sy + sz) / live);
+        var thinnest = Math.Sqrt(Math.Min(sx, Math.Min(sy, sz)) / live);
 
         if (!(radius > 0.0))
         {
@@ -275,9 +341,9 @@ public sealed class ParticleInCell : ISelfField
             return;
         }
 
-        if (NeedsSolve(radius))
+        if (NeedsSolve(radius, extent))
         {
-            Solve(positions, active, centroid, radius);
+            Solve(positions, active, centroid, radius, extent, thinnest, inFlight: live);
         }
 
         // Sampled in the packet's own frame, so translation costs nothing and is
@@ -298,14 +364,33 @@ public sealed class ParticleInCell : ISelfField
         Gathers++;
     }
 
-    private bool NeedsSolve(double radius) =>
+    // THE BOX MUST HOLD EVERY MEMBER, AND IS CHECKED EVERY GATHER. A refresh is decided by the
+    // RMS radius, which one member leaving barely moves - one of 2,000 carried well past the box
+    // moved it under one per cent against a five per cent tolerance - and CloudInCell gathers a
+    // field of exactly zero outside its grid. So a member outside the usable box forces a solve.
+    private bool NeedsSolve(double radius, double extent) =>
         _potential is null
-        || Math.Abs(radius - _solvedRadius) > RefreshTolerance * _solvedRadius;
+        || Math.Abs(radius - _solvedRadius) > RefreshTolerance * _solvedRadius
+        || extent > Usable(_boxHalfWidth);
+
+    // The quadratic stencil reaches a cell and a half from a node and the outermost nodes are
+    // earthed, so two cells in from the face is the most of the box a member may occupy.
+    private double Usable(double halfWidth) => halfWidth * (1.0 - (4.0 / _nodes));
 
     private void Solve(
-        ReadOnlySpan<Vec3> positions, ReadOnlySpan<bool> active, Vec3 centroid, double radius)
+        ReadOnlySpan<Vec3> positions,
+        ReadOnlySpan<bool> active,
+        Vec3 centroid,
+        double radius,
+        double extent,
+        double thinnest,
+        int inFlight)
     {
-        var wanted = Padding * radius;
+        // At least Padding RMS radii, and at least enough to hold the farthest member two cells
+        // in from the face. The RMS radius alone was the rule, whatever the packet's shape: a
+        // line's is its half-length over root three, so at a padding of 1.5 the box stopped short
+        // of its ends and their charge was left out of the solve.
+        var wanted = Math.Max(Padding * radius, extent / (1.0 - (4.0 / _nodes)));
 
         // Rebuilt only when the box is the wrong size for the packet: too small to
         // hold it, or so large that the packet occupies a few cells and the deposit
@@ -359,11 +444,31 @@ public sealed class ParticleInCell : ISelfField
         var deposit = CloudInCell.Charge(grid, live, charge, CloudShape.Quadratic);
 
         ChargeOutside = deposit.FractionOutside;
+        _mostChargeOutside = Math.Max(_mostChargeOutside, ChargeOutside);
+
+        // About the shape, not the node count: a cell is compared with the thinnest axis only
+        // where that axis is at least twice as thin as a ball of the same RMS radius would be
+        // (radius over root three). A round packet on a coarse grid is the resolution warning's
+        // business, which a run already carries; this is what that warning cannot see.
+        //
+        // And only while at least half the packet is still in flight. The last few members of a
+        // packet whose front has reached the detector are a handful of points - two make a line -
+        // and their field is not what the run's numbers rest on: an isotropically exploding ball
+        // read 11.5 cells per standard deviation on its last three members and nowhere else.
+        var thinness = 2 * inFlight >= _macroparticles && thinnest < 0.5 * radius / Math.Sqrt(3.0)
+            ? grid.MaximumSpacing / thinnest
+            : 0.0;
+
+        if (thinness > _worstThinness)
+        {
+            _worstThinness = thinness;
+            _thinnestSpread = thinnest;
+        }
 
         var (potential, report) = PoissonSolver3D.Solve(
             _mask!,
             tolerance: 1e-8,
-            maximumCycles: 60,
+            maximumCycles: MaximumCycles,
             initialGuess: _potential,
             source: deposit.Source);
 
@@ -372,6 +477,11 @@ public sealed class ParticleInCell : ISelfField
 
         Solves++;
         Cycles += report.Cycles;
+
+        if (!report.Converged)
+        {
+            _unconvergedSolves++;
+        }
     }
 
     /// <summary>Holds every face of the box at zero.</summary>

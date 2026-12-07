@@ -3039,9 +3039,21 @@ published numbers.
 - **Mean-field space charge has no dielectric-relaxation step limit** (suspected). At the TIMS
   capacity study's 10^8 row the relaxation time is of order 14 ns against a 56 ns step; halve
   the step or refresh every step before leaning on that row or its unexplained 19 percent.
-- **PIC sizes its grid from the 3-D RMS radius whatever the packet's shape, and drops
-  `ChargeOutside` and the solve's `Converged`** (reported) - evidence about a computation's own
-  quality discarded at a seam, again.
+- ~~**PIC sizes its grid from the 3-D RMS radius whatever the packet's shape, and drops
+  `ChargeOutside` and the solve's `Converged`**~~ - **done, 2026-12-07.** Reproduced first: a
+  line packet at padding 1.5 reached past a box sized from its RMS radius, and one member of
+  2,000 carried past the box moved the RMS radius under one per cent, so no refresh happened and
+  the member was gathered a field of exactly zero. The box now holds every member two cells in
+  from its face and is re-solved when one leaves; a solve that stops short of its tolerance, any
+  charge left outside, and a packet at least twice as thin as a ball of its RMS radius with a
+  cell wider than its thinnest standard deviation are reported (`spacecharge.solve-unconverged`,
+  `spacecharge.charge-outside-grid`, `spacecharge.grid-thin`, all violations) on the run, in a
+  sequenced phase, and to a study's ledger. Thinness is judged only while half the packet is in
+  flight, since the last few members of a packet reaching its detector are a line of two points.
+  PIC results move (5e-5 relative on an exploding ball), so the solver-behaviour version goes to
+  5. Evidence: `ParticleInCellEvidenceTests` and `SpaceChargeMethodTests.APacketThinnerThanTheGridSaysSoOnTheRun`;
+  mutation-checked (changelog). Not tested: the charge-outside warning firing (the box now
+  holds the packet by construction, so it is a backstop) and the sequenced phase's carrying.
 - **The interpolants never consult the cut links** (mechanism reported, magnitude suspected),
   so within about two cells of a conductor the field is first order whatever the solve
   achieved. No test measures field error against distance from a cut surface, and slots and
