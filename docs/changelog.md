@@ -5845,3 +5845,17 @@ Two findings from Stage 1 that bear on the spec:
   fires when the coefficient's own standard error exceeds a tenth of its magnitude, and its message
   names both. The free-flight example is quiet on all three orders, asserted. Not shown by a test:
   a design where only the new gate fires (a cancelled c1 at a focus is flagged by both).
+
+- **#86's fix to the memory measurement widened it, and the ramped bore failed every Linux run
+  after.** The live-set measurement skips a forced collection where skipping provably changes
+  nothing. #86 changed the condition from "the live set here cannot pass the least" (`most`) to
+  "a reading here could not raise the least" (`couldRaise`), which fixed a least that came out low -
+  and allowed skips where `most` was above the least, each adding `most` to the upper bound. On
+  Linux a ramped run's coefficient sweep allocates about 0.8 MB on worker threads, which pulls
+  `couldRaise` well below the live set, so readings were skipped where `most` stood 100 to 150 KB
+  over the least, and `DiffusiveMemoryTests` (bore-ramped) read "inconclusive" on main at the #86
+  merge and on both heads of #87. A skip now needs both: neither end can move. Locally the ramped
+  bore reads 251.66 to 252.11 bytes a node against 252 stated, and #86's deterministic test of the
+  skipped peak still passes. The widening needs Linux's worker allocations to show, so no local
+  test fails with the #86 rule restored; CI is the check.
+
