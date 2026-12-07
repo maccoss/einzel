@@ -3213,7 +3213,12 @@ published numbers.
   the result last, so a failure between them left a new manifest beside the previous run's
   result. All four run paths now write the two as one set through `ArtifactFiles.WriteAll`, so a
   failure leaves the previous pair standing (`RunPairWriteTests`, three paths, fails on the old
-  code). Not done: a study's manifest and outcome (`StudyCommand`) are still written apart.
+  code). **Narrowed, not closed** (from review): the set is placed by consecutive renames, so a
+  process killed between the two still leaves a new manifest beside an old result - the window is
+  two renames rather than the whole run; closing it needs immutable run generations behind one
+  atomic pointer, with the readers taught it, which is a design decision. And the sidecar files
+  a result lists (`.vtu`, `.vti`, `arrivals.csv`) are still written straight into place before the
+  pair. Not done: a study's manifest and outcome (`StudyCommand`) are still written apart.
   **2-D coarse masks are rebuilt every V-cycle** (confirmed, `PoissonSolver2D` asks the builder
   at every level of every cycle) where the 3-D path memoises. **Measured 2026-12-07, not
   changed:** a memo per grid size took Release `einzel solve` from 1,050 to 790 ms on the ion
@@ -3300,7 +3305,8 @@ the top-level help omitting `render still`, and `einzel new` onto an existing fi
   (`RegimeWordingTests`, which fail on the old wording).
 - ~~**Exit code 5 (`EnginePinMismatch`) is never returned**~~ - **done, 2026-12-07**: the CLI's
   error-to-exit mapping knew two codes, so `ENGINE_PIN_MISMATCH` exited 1; it exits 5, and
-  `COST_GATE_REFUSED` (an extension past its time limit) exits 3 as the table documents
+  `COST_GATE_REFUSED` (an extension past its time limit) exits 3 and `INTERNAL_ERROR` 6, as the
+  table documents
   (`EnginePinExitTests`; the timeout's exit is untested here, since it needs a Python
   interpreter to run out of time).
 - **Warning codes have no registry.** Eleven error codes live in `ErrorCodes`; about 120

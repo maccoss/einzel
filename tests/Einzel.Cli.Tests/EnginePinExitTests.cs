@@ -68,6 +68,21 @@ public sealed class EnginePinExitTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(ErrorCodes.RegimeInvalid, ExitCode.RegimeViolation)]
+    [InlineData(ErrorCodes.ConvergenceFailed, ExitCode.ConvergenceFailure)]
+    [InlineData(ErrorCodes.EnginePinMismatch, ExitCode.EnginePinMismatch)]
+    [InlineData(ErrorCodes.CostGateRefused, ExitCode.CostGateRefused)]
+    [InlineData(ErrorCodes.InternalError, ExitCode.InternalError)]
+    [InlineData(ErrorCodes.GridTooLarge, ExitCode.ValidationFailure)]
+    [InlineData(ErrorCodes.SchemaInvalid, ExitCode.ValidationFailure)]
+    public void EveryCodeWithItsOwnExitGetsIt(string code, ExitCode expected)
+    {
+        // From review: INTERNAL_ERROR - a crashed extension, no interpreter found - exited 1, as a
+        // malformed document; docs/cli.md gives it 6. A mesh too large stays on 1, as documented.
+        Assert.Equal(expected, Program.ExitFor(new EinzelError { Code = code, Path = "/", Constraint = "x", Suggestion = "y" }));
+    }
+
     private static (int Exit, string Stdout, string Stderr) Run(params string[] args)
     {
         var stdout = new StringWriter();

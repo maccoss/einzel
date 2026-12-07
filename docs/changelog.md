@@ -5970,7 +5970,11 @@ Two findings from Stage 1 that bear on the spec:
   extension written for another engine exited as a malformed document. `COST_GATE_REFUSED`, which
   an extension past its time limit raises, now exits 3 as the table says. `EnginePinExitTests`
   checks the first with an extension declaring engine 99.0.0, before any interpreter is looked
-  for; the second needs Python to run out of time and is untested here.
+  for; the second needs Python to run out of time and is untested here. From review, `INTERNAL_ERROR` - a
+  crashed extension, no interpreter found - also exited 1; it exits 6, and `EveryCodeWithItsOwnExitGetsIt`
+  holds the whole mapping. Also from review, and left: the pair is placed by two consecutive renames,
+  so a kill between them still mixes generations (two renames rather than the whole run), and the
+  sidecar files a result lists are still written straight into place.
 
   **The regime warnings describe this build.** Two said statistical diffusion "is not built" and
   the comparison "cannot be made"; it is, and `einzel compare` makes it. The Knudsen warning said

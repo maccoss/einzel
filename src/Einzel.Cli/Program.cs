@@ -982,7 +982,7 @@ public static class Program
     }
 
     /// <summary>The exit code for a refusal, by the class of its error (CLI-3).</summary>
-    private static ExitCode ExitFor(EinzelError error) => error.Code switch
+    internal static ExitCode ExitFor(EinzelError error) => error.Code switch
     {
         ErrorCodes.RegimeInvalid => ExitCode.RegimeViolation,
         ErrorCodes.ConvergenceFailed => ExitCode.ConvergenceFailure,
@@ -992,6 +992,7 @@ public static class Program
         // time limit exited 1, as though the document were malformed.
         ErrorCodes.EnginePinMismatch => ExitCode.EnginePinMismatch,
         ErrorCodes.CostGateRefused => ExitCode.CostGateRefused,
+        ErrorCodes.InternalError => ExitCode.InternalError,
         _ => ExitCode.ValidationFailure,
     };
 
