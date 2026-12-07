@@ -3380,9 +3380,11 @@ the top-level help omitting `render still`, and `einzel new` onto an existing fi
   that command and finds the model valid and as it was; removing the message fails it.
 - **Help**: `einzel test --help` runs the tests; `einzel render --help` shows the section usage
   only; the top-level help omits `render still`.
-- `einzel new` onto an existing file reports `SCHEMA_INVALID` (still so: no error code
-  describes a file-system refusal, and the artifact writer uses `SCHEMA_INVALID` for a failed
-  write too, so the fix is a new code at every such site - a decision, not a patch); ~~`estimate` said 8 s for a scan
+- ~~`einzel new` onto an existing file reports `SCHEMA_INVALID`~~ (**done 2026-12-07**: a new
+  code, `IO_REFUSED`, for every refusal about a file on disk rather than the model - `new` onto a
+  model that exists, `ext register` over an extension that is there, and every destination the
+  artifact writer cannot write; still exit 1. `IoRefusedTests`, each case failing with the old
+  code put back); ~~`estimate` said 8 s for a scan
   that took 0.86 s~~ (re-run 2026-12-05: 1 s estimated against 1.1 s, the solve rate now being
   measured by a pilot); scan rows carry no interval; the report page prints an interval as
   "6.771252 to 6.771252 (100 %)" and counts a study as a run; no example scan study ships.
@@ -3396,7 +3398,7 @@ the top-level help omitting `render still`, and `einzel new` onto an existing fi
   table documents
   (`EnginePinExitTests`; the timeout's exit is untested here, since it needs a Python
   interpreter to run out of time).
-- **Warning codes have no registry.** Eleven error codes live in `ErrorCodes`; about 120
+- **Warning codes have no registry.** Twelve error codes live in `ErrorCodes`; about 120
   warning codes are string literals at their construction sites, in two spellings
   (`ENSEMBLE_SMALL` beside `ensemble.small-sample`). `docs/warning-codes.md` is hand-compiled
   for that reason and will drift until a code table exists for a test to count.

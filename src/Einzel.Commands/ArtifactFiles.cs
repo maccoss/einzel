@@ -255,6 +255,35 @@ public static class ArtifactFiles
     // What following a path can fail with that is the path's fault rather than einzel's: a loop of
     // links, a folder that cannot be read, a name the platform cannot take. One test for every
     // place a path is followed, so they cannot come to disagree about what is a refusal.
+    /// <summary>
+    /// Runs a command's own writes and turns what the file system refuses into
+    /// <see cref="ErrorCodes.IoRefused"/> at <paramref name="errorPath"/>, so a destination that is a
+    /// folder, is read-only or lies below a file is a refusal about the file and not a defect in einzel.
+    /// </summary>
+    /// <param name="errorPath">Where the refusal is located, as the command's surface spells it.</param>
+    /// <param name="target">The file or folder being written, named in the refusal.</param>
+    /// <param name="write">The writes.</param>
+    /// <exception cref="EinzelException">The file system refused a write.</exception>
+    public static void Writing(string errorPath, string target, Action write)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+
+        try
+        {
+            write();
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or System.Security.SecurityException or NotSupportedException)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.IoRefused,
+                Path = errorPath,
+                Constraint = $"{target} could not be written: {failure.Message}",
+                Suggestion = "check that the path names a file in a folder you can write to, not a folder or a path below a file",
+            });
+        }
+    }
+
     private static bool CannotFollow(Exception failure) =>
         failure is IOException or UnauthorizedAccessException or System.Security.SecurityException or NotSupportedException or ArgumentException;
 
@@ -1232,7 +1261,7 @@ public static class ArtifactFiles
     private static EinzelException Refusal(string? flag, string path, string why, string? suggestion) =>
         new(new EinzelError
         {
-            Code = ErrorCodes.SchemaInvalid,
+            Code = ErrorCodes.IoRefused,
             Path = flag is null ? "/" : FlagPath.Of(flag),
             Constraint = $"cannot write {path}: {why}",
             Suggestion = suggestion ?? (flag is null
