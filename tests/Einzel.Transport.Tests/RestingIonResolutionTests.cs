@@ -178,6 +178,51 @@ public sealed class RestingIonResolutionTests(ITestOutputHelper output)
         Assert.Equal(TrajectoryOutcome.MaximumFlightTimeReached, result.Outcome);
     }
 
+    [Fact]
+    public void AnIonAtANearlyZeroPotentialIsTreatedAsAtRest()
+    {
+        // From review: released where the potential is a rounding residue rather than exactly
+        // zero, the launch energy gives a characteristic speed of a fraction of a millimetre a
+        // second, so neither resting-path guard applied and the turning-point cap was that tiny
+        // speed over the deceleration - a flight that stalls the first time the ion slows.
+        var result = TrajectoryIntegrator.Integrate(
+            new PhaseState(Vec3.Zero, Vec3.Zero),
+            Ion,
+            new PushThenBrake(1e3, 2e-3, offsetVolts: 1e-14, length: 1e-4),
+            new IntegrationSettings { MaximumFlightTime = 5e-6 },
+            Never);
+
+        output.WriteLine($"{result.Outcome} at x = {result.FinalState.Position.X:R} m, {result.AcceptedSteps} steps");
+
+        Assert.Equal(TrajectoryOutcome.MaximumFlightTimeReached, result.Outcome);
+        Assert.True(result.AcceptedSteps < 10_000, $"{result.AcceptedSteps} steps");
+
+        // From review: and its energy drift is not divided by the residue.
+        Assert.True(double.IsNaN(result.MaximumRelativeEnergyDrift), $"drift {result.MaximumRelativeEnergyDrift:G4}");
+    }
+
+    [Fact]
+    public void AResidueLaunchInAFieldThatIsZeroAtLaunchIsTreatedAsAtRest()
+    {
+        // From review: the test against the launch field cannot fire where the field there is
+        // zero - a ramp switched on from nothing, with the potential a rounding residue.
+        const double Length = 1e-4;
+        const double Ceiling = 1e-5;
+
+        var result = TrajectoryIntegrator.Integrate(
+            new PhaseState(Vec3.Zero, Vec3.Zero),
+            Ion,
+            new RampWithResolution(1e3, Ceiling, Length, offsetVolts: 1e-14),
+            new IntegrationSettings { InitialStep = Ceiling, MaximumFlightTime = Ceiling },
+            Never);
+
+        var traveled = Ion.ChargeSi / Ion.MassSi * 1e3 * Ceiling * Ceiling / 6.0;
+
+        output.WriteLine($"{result.AcceptedSteps} steps across {traveled / Length:F1} lengths");
+
+        Assert.True(result.AcceptedSteps >= Math.Floor(traveled / Length / 8.0), $"{result.AcceptedSteps} steps");
+    }
+
     // a(t) = (q/m) E(t) along x with E = amplitude u (1 - 2u), u = t / span.
     private sealed class OutAndBack(double amplitude, double span, double length) : ITimeVaryingField
     {
@@ -203,13 +248,17 @@ public sealed class RestingIonResolutionTests(ITestOutputHelper output)
     }
 
     // +E for x below the brake point, -E beyond it, smoothly: E cos(pi x / 2d) up to 2d.
-    private sealed class PushThenBrake(double volts, double distance) : IElectrostaticField
+    private sealed class PushThenBrake(
+        double volts, double distance, double offsetVolts = 0.0, double length = double.PositiveInfinity)
+        : IElectrostaticField
     {
+        public double ResolutionLength => length;
+
         public Vec3 ElectricFieldAt(in Vec3 position) =>
             new(volts * Math.Cos(Math.PI * position.X / (2.0 * distance)), 0.0, 0.0);
 
         public double PotentialAt(in Vec3 position) =>
-            -volts * (2.0 * distance / Math.PI) * Math.Sin(Math.PI * position.X / (2.0 * distance));
+            offsetVolts - (volts * (2.0 * distance / Math.PI) * Math.Sin(Math.PI * position.X / (2.0 * distance)));
     }
 
     // A uniform field along x that says it is stored on a grid of the given resolution.
@@ -223,7 +272,7 @@ public sealed class RestingIonResolutionTests(ITestOutputHelper output)
     }
 
     // A uniform field along x rising linearly in time from zero, on a grid of the given resolution.
-    private sealed class RampWithResolution(double finalVolts, double rampSeconds, double length) : ITimeVaryingField
+    private sealed class RampWithResolution(double finalVolts, double rampSeconds, double length, double offsetVolts = 0.0) : ITimeVaryingField
     {
         public double ResolutionLength => length;
 
@@ -237,7 +286,7 @@ public sealed class RestingIonResolutionTests(ITestOutputHelper output)
             new(finalVolts * timeSeconds / rampSeconds, 0.0, 0.0);
 
         public double PotentialAt(in Vec3 position, double timeSeconds) =>
-            -finalVolts * timeSeconds / rampSeconds * position.X;
+            offsetVolts - (finalVolts * timeSeconds / rampSeconds * position.X);
 
         public Vec3 ElectricFieldBefore(in Vec3 position, double switchSeconds) =>
             ElectricFieldAt(position, switchSeconds);
