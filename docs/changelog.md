@@ -6202,3 +6202,11 @@ Two findings from Stage 1 that bear on the spec:
   reading the file again in the dry run fails it. The item's other two parts - `verify` calling
   results stale after a value is set and set back, because the document is rewritten in canonical
   form, and the write of an out-of-bounds value exiting 1 - are left as decisions.
+
+- **A refusal about a file is `IO_REFUSED`.** `einzel new` onto a model that exists, `ext
+  register` over an extension already there, and a destination the artifact writer cannot write
+  were all reported as `SCHEMA_INVALID`, which sends a reader to the document when what is in the
+  way is a file - most often one the command was asked not to replace. One new code covers all of
+  them, at the three places they are raised (`ArtifactFiles` holds every write refusal). The exit
+  code stays 1, so nothing a script branches on changes. `IoRefusedTests` drives one case of each;
+  putting `SCHEMA_INVALID` back fails all three.

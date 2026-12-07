@@ -1232,7 +1232,7 @@ public static class ArtifactFiles
     private static EinzelException Refusal(string? flag, string path, string why, string? suggestion) =>
         new(new EinzelError
         {
-            Code = ErrorCodes.SchemaInvalid,
+            Code = ErrorCodes.IoRefused,
             Path = flag is null ? "/" : FlagPath.Of(flag),
             Constraint = $"cannot write {path}: {why}",
             Suggestion = suggestion ?? (flag is null

@@ -219,7 +219,7 @@ public static class ExtensionCommand
         {
             throw new EinzelException(new EinzelError
             {
-                Code = ErrorCodes.SchemaInvalid,
+                Code = ErrorCodes.IoRefused,
                 Path = "/",
                 Constraint = $"{Path.GetRelativePath(project.Root, manifestPath)} already exists",
                 Suggestion = "pick another name, or edit the extension that is there",

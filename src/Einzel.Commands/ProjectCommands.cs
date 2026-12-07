@@ -76,7 +76,7 @@ public static class ProjectCommands
         {
             throw new EinzelException(new EinzelError
             {
-                Code = ErrorCodes.SchemaInvalid,
+                Code = ErrorCodes.IoRefused,
                 Path = "/destination",
                 Constraint = $"{absolute} already exists",
                 Suggestion = "choose another path, or delete the existing model first. This command will not "
