@@ -92,6 +92,30 @@ public sealed class NonFiniteFlightTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void APacketWhoseOnlyStepIsASliverOfNotANumberIsNotCompleted()
+    {
+        // A ceiling half the smallest step away: the one step is a sliver cut to it, which the
+        // packet exempts from the smallest-step refusal - and the exemption let a NaN error through
+        // as a completed flight.
+        var settings = new IntegrationSettings { MinimumStep = 1e-10, MaximumFlightTime = 0.5e-10 };
+        var launch = new[]
+        {
+            new PhaseState(Vec3.Zero, new Vec3(1e4, 0.0, 0.0)),
+            new PhaseState(new Vec3(0.0, 1e-3, 0.0), new Vec3(1e4, 0.0, 0.0)),
+        };
+
+        var packet = PacketIntegrator.Fly(launch, Ion, new NotANumber(), interaction: null, settings, Never);
+
+        foreach (var member in packet.Members)
+        {
+            output.WriteLine($"{member.Outcome} at x = {member.FinalState.Position.X:R} m");
+
+            Assert.Equal(TrajectoryOutcome.StepSizeUnderflow, member.Outcome);
+            Assert.True(double.IsFinite(member.FinalState.Position.X));
+        }
+    }
+
+    [Fact]
     public void AStartThatIsNotANumberIsRefused()
     {
         Assert.Throws<ArgumentException>(() => TrajectoryIntegrator.Integrate(

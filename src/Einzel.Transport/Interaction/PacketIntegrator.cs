@@ -339,7 +339,11 @@ public static class PacketIntegrator
             // closer than the smallest step. The single-ion path reaches those without a step at
             // all; here the sliver is stepped, and the members move by less than the smallest
             // step's worth across it whatever its error estimate says.
-            if (!(norm <= 1.0) && !((endsOnSwitch || endsOnCeiling) && step < settings.MinimumStep))
+            // The sliver is exempt for an error it cannot reduce, not for one that is not a number:
+            // a step through a field that is not a number moves the members by NaN however short
+            // it is, and exempting it ended the packet as a completed flight at NaN.
+            if (!(norm <= 1.0)
+                && !((endsOnSwitch || endsOnCeiling) && step < settings.MinimumStep && double.IsFinite(norm)))
             {
                 underflowed = true;
                 break;

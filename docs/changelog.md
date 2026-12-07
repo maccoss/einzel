@@ -5939,3 +5939,9 @@ Two findings from Stage 1 that bear on the spec:
   finished moves. `NonFiniteFlightTests` has four cases; reverting each change fails its own -
   the error test the plane case, the first-step test the all-NaN case (by hanging until the
   test host is killed), the launch check the NaN launch, and the packet's test its packet case.
+
+  **From review:** the packet exempts a step cut to a switch or the ceiling closer than the
+  smallest step from the smallest-step refusal, and that exemption let a NaN error through: with a
+  ceiling half the smallest step away the packet still ended `MaximumFlightTimeReached` at NaN.
+  The exemption now covers a finite error only; `APacketWhoseOnlyStepIsASliverOfNotANumberIsNotCompleted`
+  fails with it removed. The single-ion path reaches such a sliver without stepping.
