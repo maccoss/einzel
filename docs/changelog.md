@@ -6203,6 +6203,19 @@ Two findings from Stage 1 that bear on the spec:
   results stale after a value is set and set back, because the document is rewritten in canonical
   form, and the write of an out-of-bounds value exiting 1 - are left as decisions.
 
+- **A refusal about a file is `IO_REFUSED`.** `einzel new` onto a model that exists, `ext
+  register` over an extension already there, and a destination the artifact writer cannot write
+  were all reported as `SCHEMA_INVALID`, which sends a reader to the document when what is in the
+  way is a file - most often one the command was asked not to replace. One new code covers all of
+  them, at the three places they are raised (`ArtifactFiles` holds every write refusal). The exit
+  code stays 1, so nothing a script branches on changes. `IoRefusedTests` drives one case of each;
+  putting `SCHEMA_INVALID` back fails all three. **From review:** only the existence checks were recoded; the
+  writes themselves still threw, so `new` onto a folder or a path below a file, and `ext register`
+  where a file takes the extension's folder name, were `INTERNAL_ERROR`, exit 6. Both commands now
+  write through `ArtifactFiles.Writing`, which turns what the file system refuses into
+  `IO_REFUSED` at the destination; two tests cover the three cases and fail with the writes
+  unwrapped.
+
 - **The manifest is written last and vouches for what the run wrote.** A run's manifest and
   result go into place by two renames, so a process killed between them left one new and one old
   with nothing to say so - recorded as "narrowed, not closed". Rather than run generations behind
