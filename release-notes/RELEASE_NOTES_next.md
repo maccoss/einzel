@@ -719,3 +719,8 @@ Carried forward from v26.1.0 until they change:
 - **No installer and no updater.** The assets are portable: unpack and run.
 - **The extension sandbox states what it does not enforce** — no network confinement, no
   filesystem confinement, no memory ceiling — on every listing and on every result.
+
+- **A continuous ion beam in diffusive runs.** `source.cloud.rate` (schema 0.17, in `1/s`) adds
+  ions at a steady rate while a density is stepped, so a trap or a mobility tunnel can be
+  modeled filling. `launched` counts the starting packet and the beam together and `injected`
+  reports the beam's share; no transit time is reported with a beam on.

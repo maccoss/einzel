@@ -379,6 +379,10 @@ public sealed record MixtureJson(
 /// Per phase, because a hold and the pulse after it carry the same ions at very different
 /// densities.
 /// </param>
+/// <param name="Injected">
+/// Ions a continuous beam added during a diffusive phase; absent where the model declares no
+/// beam.
+/// </param>
 public sealed record SequencePhaseJson(
     string Name,
     string Mode,
@@ -391,7 +395,8 @@ public sealed record SequencePhaseJson(
     int Assemblies,
     int WellRebuilds,
     int? SelfFieldSolves = null,
-    double? PeakSelfPotentialVolts = null);
+    double? PeakSelfPotentialVolts = null,
+    double? Injected = null);
 
 /// <summary>What a run across a changing transport mode did (SEQ-1).</summary>
 /// <param name="Phases">Each phase, in order.</param>
@@ -442,6 +447,12 @@ public sealed record DiffusionJson
 
     /// <summary>Ions still in the domain when the run ended.</summary>
     public required double Remaining { get; init; }
+
+    /// <summary>
+    /// Ions a continuous beam added during the run, already counted in <c>launched</c>, or
+    /// absent where the model declares no beam.
+    /// </summary>
+    public double? Injected { get; init; }
 
     /// <summary>Where the rest went, by boundary, largest first (ACC-5).</summary>
     public required IReadOnlyList<LossChannel> Losses { get; init; }
@@ -1322,7 +1333,8 @@ public static class RunCommand
             phase.Assemblies,
             phase.WellRebuilds,
             phase.SelfFieldSolves,
-            phase.PeakSelfPotentialVolts);
+            phase.PeakSelfPotentialVolts,
+            phase.Injected);
     }
 
     private static RunOutcome Sequenced(
@@ -1413,7 +1425,8 @@ public static class RunCommand
         // the launched population rather than an absolute count, because a model may launch
         // few ions on purpose and 1e-6 of anything is still enormously above a tail that
         // runs at 1e-245.
-        var launched = outcome.Phases.Count > 0 ? outcome.Phases[0].Population : 0.0;
+        var launched = (outcome.Phases.Count > 0 ? outcome.Phases[0].Population : 0.0)
+            + outcome.Phases.Sum(phase => phase.Injected ?? 0.0);
         var meaningful = Eluted(collected, launched);
 
         if (outcome.Arrivals.Count > 0 && !meaningful)
@@ -1975,8 +1988,13 @@ public static class RunCommand
                         .Select(p => new LossChannel(p.Key, (int)Math.Round(p.Value))),
                 ],
                 Transmission = left > 0.0 ? result.Collected / left : 0.0,
-                MeanTransitUs = mean,
-                TransitSpreadUs = spread,
+
+                // With a beam on, an arrival is timed from the start of the run and not from
+                // when that ion arrived at the source, so its mean is not a transit time and
+                // is left out rather than printed as one.
+                Injected = result.Injected > 0.0 ? result.Injected : null,
+                MeanTransitUs = result.Injected > 0.0 ? null : mean,
+                TransitSpreadUs = result.Injected > 0.0 ? null : spread,
                 MobilitySi = outcome.Mobility.ZeroFieldSi,
                 MobilityDerived = outcome.Mobility.Derived,
                 GasSpeedSi = gas.IsFlowing ? gas.FastestBulkSpeedSi : null,

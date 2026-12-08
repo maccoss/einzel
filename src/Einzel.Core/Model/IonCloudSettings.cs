@@ -74,6 +74,9 @@ public sealed record IonCloudSettings
     /// </summary>
     public double TransverseSpreadM { get; init; }
 
+    /// <summary>Ions arriving per second as a continuous beam in a diffusive run, or zero.</summary>
+    public double RateIonsPerSecond { get; init; }
+
     /// <summary>
     /// Gaussian width of the cloud along the direction of travel, in metres.
     /// </summary>
