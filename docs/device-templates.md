@@ -3688,7 +3688,10 @@ One packet a run at three mobilities five percent apart, transferred and scanned
 | 1.05 K | 3,568 us | 2,770 V/m | 78.2 us | 24.1 |
 
 Converged in the radial density grid (32 against 64 intervals: 1e-5 in the arrival time and
-1e-4 in the width); the axial grid was not refined. The transfer time and the plateau lengths
+1e-4 in the width). **Not converged along the axis**: the table is the shipped 512 intervals,
+and the reference ion's width is 109.8 / 79.9 / 63.5 us at 256 / 512 / 1024, extrapolating to
+about 48 us and a resolving power near 41. Arrival times are converged to a part in a
+thousand. The transfer time and the plateau lengths
 are guesses, and an 8 ms scan is a twentieth of the scan time published resolving powers were
 measured at. Details and the three defects found on the way are in `docs/changelog.md`.
 

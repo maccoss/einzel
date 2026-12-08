@@ -6490,10 +6490,16 @@ Two findings from Stage 1 that bear on the spec:
   188 us full width, so about 1.4 widths: partly resolved. Each elutes at 0.83 to 0.84 of its
   quasi-static field, the release lag the single-region analyzer shows at this ramp rate.
   **Converged in the radial grid**: 64 radial intervals in place of 32 move the mean arrival
-  from 4818.973 to 4818.959 us and the width from 79.950 to 79.944. Not checked: the axial
-  grid, where the analyzer template's widths moved 17 percent at an 8 ms ramp. The resolving
-  power is this model's at a guessed plateau and an 8 ms scan, a twentieth of the scan time
-  the published 100 to 250 were measured at, and is not to be set beside them.
+  from 4818.973 to 4818.959 us and the width from 79.950 to 79.944. **Not converged along the
+  axis, and the table above is the shipped 512 intervals**: the reference ion's width is
+  109.8 / 79.9 / 63.5 us at 256 / 512 / 1024 axial intervals (R = 18.1 / 24.9 / 31.3) while
+  its arrival time moves only 3321.9 / 3319.0 / 3317.9 us. The variances fall by 5,657 and
+  then 2,360, an observed order of 1.26, and extrapolate to a width near 48 us: **R about 41,
+  and peaks five percent apart about 2.3 widths apart where the shipped mesh shows 1.4**. An
+  extrapolation from three rungs at a fitted order, not a fourth rung; the 1024 run is 95
+  minutes. The resolving power is this model's at a guessed plateau and an 8 ms scan, a
+  twentieth of the scan time the published 100 to 250 were measured at, and is not to be set
+  beside them.
 
   **With the ions' own charge in the field, the analysis region is the bottleneck, not the
   storage region.** The same two cycles with `spaceCharge: meanField` at ten and a hundred
