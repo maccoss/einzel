@@ -21,10 +21,13 @@ VARIANT = sys.argv[2] if len(sys.argv) > 2 else "ltq"     # "ltq" (Schwartz 2002
 # the taper is fitted to its published efficiencies. The Stellar's are not published, so there the
 # same shape is borrowed and marked a guess, and the figures quoted are the LTQ cross-section's.
 if VARIANT == "stellar":
-    SLOT_DEPTH_PROVENANCE = {"provenance": "guess", "source": "borrowed from the LTQ: US 6,797,950 B2, Schwartz and Senko"}
-    SLOT_BORROWED = "NOT PUBLISHED FOR THE STELLAR: borrowed from the 2002 LTQ, and every figure quoted here was measured on the LTQ cross-section, not on this trap. "
+    # A guess carries no source: where it was borrowed from is in the description.
+    SLOT_DEPTH_PROVENANCE = {"provenance": "guess"}
+    BACK_PROVENANCE = {"provenance": "guess"}
+    SLOT_BORROWED = "NOT PUBLISHED FOR THE STELLAR: borrowed from the 2002 LTQ (depth from US 6,797,950, the taper fitted to its efficiencies), and every figure quoted here was measured on the LTQ cross-section, not on this trap. "
 else:
     SLOT_DEPTH_PROVENANCE = {"provenance": "published", "source": "US 6,797,950 B2, Schwartz and Senko, Thermo Finnigan"}
+    BACK_PROVENANCE = {"provenance": "fitted", "source": "scan-out through both slits against US 6,797,950 (greater than 80 per cent) and Schwartz 2002 (88 per cent predicted)"}
     SLOT_BORROWED = ""
 
 if VARIANT == "ltq":
@@ -227,7 +230,7 @@ doc = {
         },
         "reliefBackRatio": {
             "value": 40.0, "unit": "1", "minimum": 1.0, "maximum": 44.0,
-            "provenance": "guess" if VARIANT == "stellar" else "fitted", "source": "scan-out through both slits against US 6,797,950 (greater than 80 per cent) and Schwartz 2002 (88 per cent predicted)",
+            **BACK_PROVENANCE,
             "description": SLOT_BORROWED + "Half-height of the cut-away at the rod's back, as a multiple of the slot's half-height: above reliefRatio the cut-away tapers open toward the detector, equal to it the walls are parallel. The taper is the published shape - US 8,415,617 has the slots narrowest at the electrode surface and opening outward - and its angle is not, so this is fitted: on a cooled cloud at 128 cells per field radius, 8 (parallel) / 16 / 24 / 40 pass 62.9 / 75.6 / 79.0 / 80.6 per cent against the patent's greater than 80 and the 2002 paper's predicted 88, the rest landing on the cut-away's walls.",
         },
         "slotXMinus": {
