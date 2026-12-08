@@ -335,9 +335,7 @@ public sealed class TimsTandemTests(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// The cheap half of the elution test, on the solved potential alone. Two mistakes each
-    /// fail it: an exit funnel set from a formula that is not the tunnel's own profile (it
-    /// stood 190 V above the tunnel's end on the axis), and a funnel gradient with its sign
-    /// the wrong way round (20 V above). What is left is about 2 V, the plateau's own slope
+    /// fail it: an exit funnel set from a formula that is not the tunnel's own profile, and a funnel gradient with its sign the wrong way round (25 V above). What is left is about 2 V, the plateau's own slope
     /// continuing over the last millimetre between the last ring and the funnel.
     /// </remarks>
     [Fact]

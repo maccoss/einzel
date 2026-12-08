@@ -3667,3 +3667,27 @@ forces a coefficient re-sample whenever it moves, and although the cycle-average
 survives one, everything else about the operator is rebuilt. The geometry is solved **once**
 for the whole study and reused: re-solving 55 rings and two funnels per configuration ran for
 over an hour without reaching its first line of output.
+
+## `tims-tandem` run as a cycle: the exit, the duty cycle and a first spectrum
+
+The template's exit funnel now starts at the potential the tunnel's ring profile ends at and
+falls from there. Before that it stood about 250 V above the last ring and no ion could
+leave; the tests of this template stopped at where ions park, so nothing had noticed.
+
+With a continuous beam of 1e7 ions a second (`source.cloud.rate`), a fill and two cycles of
+accumulate-and-elute (8 ms) and transfer (0.5 ms): of 210,000 ions injected, 118,362 reach the
+detector in the second scan, 91,192 are held in the tunnel at the end and about 440 are lost.
+The beam is accepted during every phase, the scan included.
+
+One packet a run at three mobilities five percent apart, transferred and scanned over 8 ms:
+
+| mobility | elutes at | field then | sd | R = E / FWHM |
+| --- | --- | --- | --- | --- |
+| 0.95 K | 3,043 us | 3,098 V/m | 81.9 us | 25.7 |
+| 1.00 K | 3,319 us | 2,926 V/m | 79.9 us | 24.9 |
+| 1.05 K | 3,568 us | 2,770 V/m | 78.2 us | 24.1 |
+
+Converged in the radial density grid (32 against 64 intervals: 1e-5 in the arrival time and
+1e-4 in the width); the axial grid was not refined. The transfer time and the plateau lengths
+are guesses, and an 8 ms scan is a twentieth of the scan time published resolving powers were
+measured at. Details and the three defects found on the way are in `docs/changelog.md`.

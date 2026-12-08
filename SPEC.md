@@ -4409,7 +4409,10 @@ cannot load" call for three different things from a reader.
    **The uncharged column is the control**: with no charge the tunnel holds the same 81 per
    cent of whatever it is given at every population, so what saturates is the charge and not
    the geometry. Where the other 19 per cent goes is not established and is recorded as not
-   established.
+   established. **Since established**: it is the study's launch cloud, 2 mm wide in a 4 mm
+   bore - 14.4 per cent seeded inside the rings and 3.6 striking them as the packet collapses
+   onto the axis - found when the sequenced ledger was made to close (changelog, the dual-TIMS
+   elution entry).
 
    Two things it must not be read as. **Broadening starts far below the capacity** - 1.4x at
    10^5 - which does not contradict the published estimate, because the two are about
