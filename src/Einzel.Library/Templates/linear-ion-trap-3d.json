@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.9",
   "name": "linear-ion-trap-3d",
-  "description": "The 2002 linear ion trap (Schwartz, Senko, Syka, JASMS 2002) as a volume: the same hyperbolic half-rods and 0.25 mm slits as the linear-ion-trap cross-section, extruded along the axis as prisms and cut into the paper's three axial sections of 12, 37 and 12 mm, each at its own DC offset, with the slits only in the centre section and a plate lens with a 2 mm aperture at each end. THE RELEASED INSTRUMENT EJECTS BOTH WAYS - a slit in each x rod with a detector behind each - which is what this carries; the 2002 paper's device is the prototype and has one, at slotXMinus zero. The end sections' DC offset makes the axial well, which is the thing this template exists to hold and a cross-section cannot: the paper's 3 V lifts the ends above the centre and traps along z. The paper argues that applying the RF and the dipole excitation equally across all three sections keeps the excitation field free of an axial component in the centre section, which a single-section trap with DC end lenses cannot do, and that is what this template exists to measure. The cross-section is generated from the same outline as linear-ion-trap, so anything measured there about the slot and the stretch holds here. Not modelled: the gaps' exact widths and the lenses' thickness, which the paper does not give.",
+  "description": "The 2002 linear ion trap (Schwartz, Senko, Syka, JASMS 2002) as a volume: the same hyperbolic half-rods and 0.25 mm slits as the linear-ion-trap cross-section, extruded along the axis as prisms and cut into the paper's three axial sections of 12, 37 and 12 mm, each at its own DC offset, with the slits only in the centre section and a plate lens with a 2 mm aperture at each end. Behind each slit a conversion dynode cup at -15 kV in a grounded shield, from the paper's Figure 3, each on a solve of its own: an ejected ion ends on a dynode. THE RELEASED INSTRUMENT EJECTS BOTH WAYS - a slit in each x rod with a detector behind each - which is what this carries; the 2002 paper's device is the prototype and has one, at slotXMinus zero. The end sections' DC offset makes the axial well, which is the thing this template exists to hold and a cross-section cannot: the paper's 3 V lifts the ends above the centre and traps along z. The paper argues that applying the RF and the dipole excitation equally across all three sections keeps the excitation field free of an axial component in the centre section, which a single-section trap with DC end lenses cannot do, and that is what this template exists to measure. The cross-section is generated from the same outline as linear-ion-trap, so anything measured there about the slot and the stretch holds here. Not modelled: the gaps' exact widths and the lenses' thickness, which the paper does not give.",
   "parameters": {
     "inscribedRadius": {
       "value": 4.0,
@@ -215,6 +215,117 @@
       "expression": "xStretch + rodDepth",
       "unit": "mm"
     },
+    "dynodeDistance": {
+      "value": 34.5,
+      "unit": "mm",
+      "minimum": 28.0,
+      "maximum": 80.0,
+      "provenance": "drawn",
+      "source": "Schwartz 2002, Figure 3, scaled from the 37 mm center section",
+      "description": "From the back face of an x rod to the axis of the conversion dynode behind it. Measured off the paper's Figure 3 at 34.2 and 34.8 mm in its two panels."
+    },
+    "dynodeRadius": {
+      "value": 15.8,
+      "unit": "mm",
+      "minimum": 2.0,
+      "maximum": 15.9,
+      "provenance": "drawn",
+      "source": "Schwartz 2002, Figure 3",
+      "description": "Radius of the conversion dynode, which the figure shows face-on from above."
+    },
+    "shieldInner": {
+      "value": 22.3,
+      "unit": "mm",
+      "minimum": 16.0,
+      "maximum": 24.0,
+      "provenance": "drawn",
+      "source": "Schwartz 2002, Figure 3",
+      "description": "Inner radius of the ring round the dynode in the figure, taken here to be a grounded shield. The paper does not say what the ring is."
+    },
+    "shieldOuter": {
+      "value": 26.9,
+      "unit": "mm",
+      "minimum": 24.5,
+      "maximum": 27.5,
+      "provenance": "drawn",
+      "source": "Schwartz 2002, Figure 3",
+      "description": "Outer radius of the same ring."
+    },
+    "dynodeHeight": {
+      "value": 7.0,
+      "unit": "mm",
+      "minimum": 2.0,
+      "maximum": 30.0,
+      "provenance": "fitted",
+      "source": "where the 100 eV and 10 keV ions of Schwartz 2002 Figure 3 land",
+      "description": "Height of the dynode cup's rim above the plane the ions leave in. A top view cannot show it, so it is fitted with shieldRim and cupDepth: 100 eV ions land 30 to 32 mm behind the rod against about 26 in the figure, 10 keV ions 43 to 44 against about 44."
+    },
+    "cupDepth": {
+      "value": 3.0,
+      "unit": "mm",
+      "minimum": 0.0,
+      "maximum": 15.0,
+      "provenance": "guess",
+      "description": "How far the middle of the dynode cup is recessed above its rim. The paper calls the dynode a cup and gives no depth; the landing points do not pin it, a deeper cup moving the 100 eV ions further from the figure's."
+    },
+    "dynodeThickness": {
+      "value": 4.0,
+      "unit": "mm",
+      "minimum": 1.0,
+      "maximum": 20.0,
+      "provenance": "guess",
+      "description": "Metal behind the cup's deepest point, and the thickness of the shield's cap. Neither faces the ions."
+    },
+    "shieldRim": {
+      "value": 13.0,
+      "unit": "mm",
+      "minimum": 2.0,
+      "maximum": 40.0,
+      "provenance": "fitted",
+      "source": "where the 100 eV and 10 keV ions of Schwartz 2002 Figure 3 land",
+      "description": "Height of the shield's lower edge above the plane the ions leave in. Above dynodeHeight, so the dynode stands proud of its shield, which is what brings the 100 eV ions down near the figure's landing point."
+    },
+    "shieldGap": {
+      "value": 3.0,
+      "unit": "mm",
+      "minimum": 1.0,
+      "maximum": 20.0,
+      "provenance": "guess",
+      "description": "Clearance between the back of the dynode and the shield's cap."
+    },
+    "dynodePotential": {
+      "value": -15000.0,
+      "unit": "V",
+      "minimum": -20000.0,
+      "maximum": 20000.0,
+      "provenance": "published",
+      "source": "Schwartz 2002: a conversion dynode held at 15 kV for positive ions",
+      "description": "Potential of both conversion dynodes: negative for positive ions."
+    },
+    "detectorCellSize": {
+      "value": 1.0,
+      "unit": "mm",
+      "minimum": 0.25,
+      "maximum": 4.0,
+      "provenance": "chosen",
+      "description": "Mesh of the two detector solves, coarser than the trap's: nothing behind the rods is finer than a millimeter."
+    },
+    "detectorDepthY": {
+      "value": 16.3,
+      "unit": "mm",
+      "minimum": 8.0,
+      "maximum": 60.0,
+      "provenance": "chosen",
+      "description": "How far the detector solves reach on the side away from the dynodes. Not a round number on purpose: at 16.0 the back of each dynode lies exactly on a plane of mesh nodes."
+    },
+    "dynodeCentreX": {
+      "expression": "domainHalfWidth + max(dynodeDistance - housingClearance, shieldOuter + detectorCellSize)",
+      "unit": "mm"
+    },
+    "detectorFarX": {
+      "expression": "dynodeCentreX + shieldOuter + 9 * detectorCellSize",
+      "unit": "mm"
+    },
     "domainHalfWidth": {
       "expression": "rodBackX + housingClearance",
       "unit": "mm"
@@ -228,7 +339,7 @@
       "unit": "mm"
     },
     "detectorX": {
-      "expression": "rodBackX + 0.5 * housingClearance",
+      "expression": "detectorFarX + housingClearance",
       "unit": "mm"
     }
   },
@@ -2648,6 +2759,1384 @@
             },
             "potential": {
               "expression": "lensPotential",
+              "unit": "V"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "solved3d",
+      "solve3d": {
+        "minX": {
+          "expression": "domainHalfWidth",
+          "unit": "mm"
+        },
+        "maxX": {
+          "expression": "detectorFarX",
+          "unit": "mm"
+        },
+        "minY": {
+          "expression": "-detectorDepthY",
+          "unit": "mm"
+        },
+        "maxY": {
+          "expression": "dynodeHeight + cupDepth + dynodeThickness + shieldGap + dynodeThickness + shieldGap",
+          "unit": "mm"
+        },
+        "minZ": {
+          "expression": "-domainHalfLength",
+          "unit": "mm"
+        },
+        "maxZ": {
+          "expression": "domainHalfLength",
+          "unit": "mm"
+        },
+        "cellSize": {
+          "expression": "detectorCellSize",
+          "unit": "mm"
+        },
+        "electrodes": [
+          {
+            "name": "dynodeRight-0",
+            "shape": "cylinder",
+            "axis": "y",
+            "centreX": {
+              "expression": "dynodeCentreX",
+              "unit": "mm"
+            },
+            "centreY": {
+              "expression": "0 * dynodeHeight",
+              "unit": "mm"
+            },
+            "centreZ": {
+              "expression": "0 * dynodeHeight",
+              "unit": "mm"
+            },
+            "radius": {
+              "expression": "dynodeRadius / 6",
+              "unit": "mm"
+            },
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.993056",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeRight-1a",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.937500",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.333333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.166667 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.166667 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeRight-1b",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.937500",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.333333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.166667 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.166667 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeRight-2a",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.826389",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.500000 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.333333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeRight-2b",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.826389",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.500000 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.333333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeRight-3a",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.659722",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.666667 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.500000 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeRight-3b",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.659722",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.666667 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.500000 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeRight-4a",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.437500",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.833333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.666667 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeRight-4b",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.437500",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.833333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.666667 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeRight-5a",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.159722",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX + dynodeRadius * 1.000000 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 1.000000 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.833333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeRight-5b",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.159722",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX + dynodeRadius * 1.000000 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 1.000000 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.833333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "shieldRight-a",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "min(shieldRim, dynodeHeight + cupDepth + dynodeThickness)",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness + shieldGap",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX + shieldOuter * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "shieldOuter * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX - shieldInner * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "shieldInner * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "0 * dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "shieldRight-b",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "min(shieldRim, dynodeHeight + cupDepth + dynodeThickness)",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness + shieldGap",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX + shieldOuter * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-shieldOuter * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "(dynodeCentreX - shieldInner * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-shieldInner * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "0 * dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "shieldRight-cap",
+            "shape": "cylinder",
+            "axis": "y",
+            "centreX": {
+              "expression": "dynodeCentreX",
+              "unit": "mm"
+            },
+            "centreY": {
+              "expression": "0 * dynodeHeight",
+              "unit": "mm"
+            },
+            "centreZ": {
+              "expression": "0 * dynodeHeight",
+              "unit": "mm"
+            },
+            "radius": {
+              "expression": "shieldOuter",
+              "unit": "mm"
+            },
+            "lower": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness + shieldGap",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness + shieldGap + dynodeThickness",
+              "unit": "mm"
+            },
+            "potential": {
+              "expression": "0 * dynodePotential",
+              "unit": "V"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "solved3d",
+      "solve3d": {
+        "minX": {
+          "expression": "-detectorFarX",
+          "unit": "mm"
+        },
+        "maxX": {
+          "expression": "-domainHalfWidth",
+          "unit": "mm"
+        },
+        "minY": {
+          "expression": "-detectorDepthY",
+          "unit": "mm"
+        },
+        "maxY": {
+          "expression": "dynodeHeight + cupDepth + dynodeThickness + shieldGap + dynodeThickness + shieldGap",
+          "unit": "mm"
+        },
+        "minZ": {
+          "expression": "-domainHalfLength",
+          "unit": "mm"
+        },
+        "maxZ": {
+          "expression": "domainHalfLength",
+          "unit": "mm"
+        },
+        "cellSize": {
+          "expression": "detectorCellSize",
+          "unit": "mm"
+        },
+        "electrodes": [
+          {
+            "name": "dynodeLeft-0",
+            "shape": "cylinder",
+            "axis": "y",
+            "centreX": {
+              "expression": "-dynodeCentreX",
+              "unit": "mm"
+            },
+            "centreY": {
+              "expression": "0 * dynodeHeight",
+              "unit": "mm"
+            },
+            "centreZ": {
+              "expression": "0 * dynodeHeight",
+              "unit": "mm"
+            },
+            "radius": {
+              "expression": "dynodeRadius / 6",
+              "unit": "mm"
+            },
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.993056",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeLeft-1a",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.937500",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.333333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.166667 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.166667 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeLeft-1b",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.937500",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.333333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.166667 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.166667 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeLeft-2a",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.826389",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.500000 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.333333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeLeft-2b",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.826389",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.500000 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.333333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeLeft-3a",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.659722",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.666667 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.500000 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeLeft-3b",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.659722",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.666667 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.500000 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeLeft-4a",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.437500",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.833333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.666667 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeLeft-4b",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.437500",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.833333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.666667 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeLeft-5a",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.159722",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX + dynodeRadius * 1.000000 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 1.000000 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "dynodeRadius * 0.833333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "dynodeLeft-5b",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "dynodeHeight + cupDepth * 0.159722",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX + dynodeRadius * 1.000000 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 1.000000 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-dynodeRadius * 0.833333 * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "shieldLeft-a",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "min(shieldRim, dynodeHeight + cupDepth + dynodeThickness)",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness + shieldGap",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX + shieldOuter * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "shieldOuter * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX - shieldInner * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "shieldInner * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "0 * dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "shieldLeft-b",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "min(shieldRim, dynodeHeight + cupDepth + dynodeThickness)",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness + shieldGap",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX + shieldOuter * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-shieldOuter * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "count": {
+                  "value": 25,
+                  "unit": "1"
+                },
+                "index": "j",
+                "x": {
+                  "expression": "-(dynodeCentreX - shieldInner * cosPi(j / 24))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-shieldInner * sinPi(j / 24)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "0 * dynodePotential",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "shieldLeft-cap",
+            "shape": "cylinder",
+            "axis": "y",
+            "centreX": {
+              "expression": "-dynodeCentreX",
+              "unit": "mm"
+            },
+            "centreY": {
+              "expression": "0 * dynodeHeight",
+              "unit": "mm"
+            },
+            "centreZ": {
+              "expression": "0 * dynodeHeight",
+              "unit": "mm"
+            },
+            "radius": {
+              "expression": "shieldOuter",
+              "unit": "mm"
+            },
+            "lower": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness + shieldGap",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "dynodeHeight + cupDepth + dynodeThickness + shieldGap + dynodeThickness",
+              "unit": "mm"
+            },
+            "potential": {
+              "expression": "0 * dynodePotential",
               "unit": "V"
             }
           }

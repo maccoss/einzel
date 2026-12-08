@@ -83,6 +83,10 @@ public sealed class FaceOnNodePlaneSurveyTests(ITestOutputHelper output) : IDisp
         ["template compact-astral-3d, field 2"] = 1860,
         ["template linear-ion-trap, field 0"] = 60,
         ["template linear-ion-trap-3d, field 0"] = 4178,
+        // The two detector solves: each dynode ring and shield is two halves meeting on z = 0, a
+        // seam between conductors at one potential.
+        ["template linear-ion-trap-3d, field 1"] = 134,
+        ["template linear-ion-trap-3d, field 2"] = 135,
         ["template paul-trap, field 0"] = 12,
         ["template pnnl-ion-funnel, field 0"] = 200,
         ["template rectilinear-trap, field 0"] = 2,

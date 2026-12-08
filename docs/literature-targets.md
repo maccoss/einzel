@@ -377,6 +377,7 @@ The paper gives the trap in one paragraph, and it is enough to draw it:
 | RF frequency, ejection q, excitation | not given | 1 MHz, 0.88, 3 V + 20 mV per m/z |
 | Slot | not given | 0.25 mm by 30 mm (paper); **1.0 mm deep**, 3 to 5 widths preferred, above 80 % ejected (US 6,797,950, the same trap) |
 | Behind the slot | not given | not given; slots "open outwardly" (US 8,415,617). Fitted here: a taper to 10 mm gives 80.6 % at the published depth |
+| Detector | an electron multiplier, not described | the LCQ's: a conversion dynode at 15 kV and a channeltron. Figure 3 gives the dynode's footprint (15.8 mm radius, 34.5 mm behind the rod, a ring of 22.3 / 26.9 mm) and where 100 eV and 10 keV ions land (about 26 and 44 mm behind the rod); no heights. The model lands them at 30 to 32 and 43 to 44 mm |
 
 **What the geometry alone says, before any ion is flown.** With both pairs out *and*
 slots in all four rods the cross-section is four-fold symmetric again, and the field

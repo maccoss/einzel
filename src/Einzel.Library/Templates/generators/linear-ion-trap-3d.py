@@ -98,6 +98,70 @@ for section, lower, upper, x_dc, y_dc, x_slot, x_minus_slot in sections:
     ]
 
 
+# The detector behind each ejection slit, from Figure 3 of the 2002 paper: a conversion dynode
+# cup seen face-on from above, inside a ring taken here to be its grounded shield. The cup is a
+# disc and CUP_RINGS - 1 rings, each face lower than the last on a parabola, since no primitive
+# here is a dish; the shield is two half rings and a cap. Each side is a solve of its own, on
+# its own coarser mesh, starting at the trap solve's grounded outer face.
+CUP_RINGS = 6
+ARC = 25
+
+
+def arc_ring(name, sx, half, inner, outer, lower, upper, potential):
+    centre = "dynodeCentreX"
+    s = "" if half > 0 else "-"
+    return {
+        "name": name, "shape": "prism", "axis": "y", "lower": q(lower, "mm"), "upper": q(upper, "mm"),
+        "vertices": [
+            {"count": {"value": ARC, "unit": "1"}, "index": "j",
+             "x": q(f"{sx}({centre} + {outer} * cosPi(j / {ARC - 1}))", "mm"), "y": q(f"{s}{outer} * sinPi(j / {ARC - 1})", "mm")},
+            {"count": {"value": ARC, "unit": "1"}, "index": "j",
+             "x": q(f"{sx}({centre} - {inner} * cosPi(j / {ARC - 1}))", "mm"), "y": q(f"{s}{inner} * sinPi(j / {ARC - 1})", "mm")},
+        ],
+        "potential": q(potential, "V"),
+    }
+
+
+def detector_solve(side, sx):
+    centre = f"{sx}dynodeCentreX"
+    top = "dynodeHeight + cupDepth + dynodeThickness"
+    electrodes = []
+    for k in range(CUP_RINGS):
+        face = f"dynodeHeight + cupDepth * {1 - ((k + 0.5) / CUP_RINGS) ** 2:.6f}"
+        if k == 0:
+            electrodes.append({
+                "name": f"dynode{side}-0", "shape": "cylinder", "axis": "y",
+                "centreX": q(centre, "mm"), "centreY": q("0 * dynodeHeight", "mm"), "centreZ": q("0 * dynodeHeight", "mm"),
+                "radius": q(f"dynodeRadius / {CUP_RINGS}", "mm"), "lower": q(face, "mm"), "upper": q(top, "mm"),
+                "potential": q("dynodePotential", "V"),
+            })
+            continue
+        for label, half in (("a", +1), ("b", -1)):
+            electrodes.append(arc_ring(
+                f"dynode{side}-{k}{label}", sx, half,
+                f"dynodeRadius * {k / CUP_RINGS:.6f}", f"dynodeRadius * {(k + 1) / CUP_RINGS:.6f}", face, top, "dynodePotential"))
+    for label, half in (("a", +1), ("b", -1)):
+        electrodes.append(arc_ring(f"shield{side}-{label}", sx, half, "shieldInner", "shieldOuter", f"min(shieldRim, {top})", f"{top} + shieldGap", "0 * dynodePotential"))
+    electrodes.append({
+        "name": f"shield{side}-cap", "shape": "cylinder", "axis": "y",
+        "centreX": q(centre, "mm"), "centreY": q("0 * dynodeHeight", "mm"), "centreZ": q("0 * dynodeHeight", "mm"),
+        "radius": q("shieldOuter", "mm"), "lower": q(f"{top} + shieldGap", "mm"), "upper": q(f"{top} + shieldGap + dynodeThickness", "mm"),
+        "potential": q("0 * dynodePotential", "V"),
+    })
+    near, far = "domainHalfWidth", "detectorFarX"
+    return {
+        "type": "solved3d",
+        "solve3d": {
+            "minX": q(near if sx == "" else f"-{far}", "mm"), "maxX": q(far if sx == "" else f"-{near}", "mm"),
+            "minY": q("-detectorDepthY", "mm"), "maxY": q(f"{top} + shieldGap + dynodeThickness + shieldGap", "mm"),
+            "minZ": q("-domainHalfLength", "mm"), "maxZ": q("domainHalfLength", "mm"),
+            "cellSize": q("detectorCellSize", "mm"),
+            "electrodes": electrodes,
+        },
+    }
+
+
+
 def lens(name, z_lower, z_upper):
     """A plate with a square aperture, as four boxes round the hole."""
     a = "lensAperture / 2"
@@ -129,7 +193,7 @@ doc = {
         "The 2002 linear ion trap (Schwartz, Senko, Syka, JASMS 2002) as a volume: the same hyperbolic half-rods and "
         "0.25 mm slits as the linear-ion-trap cross-section, extruded along the axis as prisms and cut into the paper's "
         "three axial sections of 12, 37 and 12 mm, each at its own DC offset, with the slits only in the centre section "
-        "and a plate lens with a 2 mm aperture at each end. THE RELEASED INSTRUMENT EJECTS BOTH WAYS - a slit in each "
+        "and a plate lens with a 2 mm aperture at each end. Behind each slit a conversion dynode cup at -15 kV in a grounded shield, from the paper's Figure 3, each on a solve of its own: an ejected ion ends on a dynode. THE RELEASED INSTRUMENT EJECTS BOTH WAYS - a slit in each "
         "x rod with a detector behind each - which is what this carries; the 2002 paper's device is the prototype and "
         "has one, at slotXMinus zero. The end sections' DC offset makes the axial well, which is the thing this "
         "template exists to hold and a cross-section cannot: the paper's 3 V lifts the ends above the centre and traps "
@@ -172,10 +236,27 @@ doc = {
         "cellSize": {"value": 0.5, "unit": "mm", "minimum": 0.1, "maximum": 2.0, "description": "Grid cell. Half a millimetre is eight cells across the inscribed radius and half a million nodes; the faces are cut cells either way."},
 
         "rodBackX": {"expression": "xStretch + rodDepth", "unit": "mm"},
+        "dynodeDistance": {"value": 34.5, "unit": "mm", "minimum": 28.0, "maximum": 80.0, "provenance": "drawn", "source": "Schwartz 2002, Figure 3, scaled from the 37 mm center section", "description": "From the back face of an x rod to the axis of the conversion dynode behind it. Measured off the paper's Figure 3 at 34.2 and 34.8 mm in its two panels."},
+        "dynodeRadius": {"value": 15.8, "unit": "mm", "minimum": 2.0, "maximum": 15.9, "provenance": "drawn", "source": "Schwartz 2002, Figure 3", "description": "Radius of the conversion dynode, which the figure shows face-on from above."},
+        "shieldInner": {"value": 22.3, "unit": "mm", "minimum": 16.0, "maximum": 24.0, "provenance": "drawn", "source": "Schwartz 2002, Figure 3", "description": "Inner radius of the ring round the dynode in the figure, taken here to be a grounded shield. The paper does not say what the ring is."},
+        "shieldOuter": {"value": 26.9, "unit": "mm", "minimum": 24.5, "maximum": 27.5, "provenance": "drawn", "source": "Schwartz 2002, Figure 3", "description": "Outer radius of the same ring."},
+        "dynodeHeight": {"value": 7.0, "unit": "mm", "minimum": 2.0, "maximum": 30.0, "provenance": "fitted", "source": "where the 100 eV and 10 keV ions of Schwartz 2002 Figure 3 land", "description": "Height of the dynode cup's rim above the plane the ions leave in. A top view cannot show it, so it is fitted with shieldRim and cupDepth: 100 eV ions land 30 to 32 mm behind the rod against about 26 in the figure, 10 keV ions 43 to 44 against about 44."},
+        "cupDepth": {"value": 3.0, "unit": "mm", "minimum": 0.0, "maximum": 15.0, "provenance": "guess", "description": "How far the middle of the dynode cup is recessed above its rim. The paper calls the dynode a cup and gives no depth; the landing points do not pin it, a deeper cup moving the 100 eV ions further from the figure's."},
+        "dynodeThickness": {"value": 4.0, "unit": "mm", "minimum": 1.0, "maximum": 20.0, "provenance": "guess", "description": "Metal behind the cup's deepest point, and the thickness of the shield's cap. Neither faces the ions."},
+        "shieldRim": {"value": 13.0, "unit": "mm", "minimum": 2.0, "maximum": 40.0, "provenance": "fitted", "source": "where the 100 eV and 10 keV ions of Schwartz 2002 Figure 3 land", "description": "Height of the shield's lower edge above the plane the ions leave in. Above dynodeHeight, so the dynode stands proud of its shield, which is what brings the 100 eV ions down near the figure's landing point."},
+        "shieldGap": {"value": 3.0, "unit": "mm", "minimum": 1.0, "maximum": 20.0, "provenance": "guess", "description": "Clearance between the back of the dynode and the shield's cap."},
+        "dynodePotential": {"value": -15000.0, "unit": "V", "minimum": -20000.0, "maximum": 20000.0, "provenance": "published", "source": "Schwartz 2002: a conversion dynode held at 15 kV for positive ions", "description": "Potential of both conversion dynodes: negative for positive ions."},
+        "detectorCellSize": {"value": 1.0, "unit": "mm", "minimum": 0.25, "maximum": 4.0, "provenance": "chosen", "description": "Mesh of the two detector solves, coarser than the trap's: nothing behind the rods is finer than a millimeter."},
+        "detectorDepthY": {"value": 16.3, "unit": "mm", "minimum": 8.0, "maximum": 60.0, "provenance": "chosen", "description": "How far the detector solves reach on the side away from the dynodes. Not a round number on purpose: at 16.0 the back of each dynode lies exactly on a plane of mesh nodes."},
+        # The published distance, unless the housing is so wide that the shield would start before the
+        # detector solve does: then the whole assembly moves out with it.
+        "dynodeCentreX": {"expression": "domainHalfWidth + max(dynodeDistance - housingClearance, shieldOuter + detectorCellSize)", "unit": "mm"},
+        "detectorFarX": {"expression": "dynodeCentreX + shieldOuter + 9 * detectorCellSize", "unit": "mm"},
         "domainHalfWidth": {"expression": "rodBackX + housingClearance", "unit": "mm"},
         "rodHalfLength": {"expression": "centreHalfLength + sectionGap + endLength", "unit": "mm"},
         "domainHalfLength": {"expression": "rodHalfLength + lensGap + lensThickness + housingClearance", "unit": "mm"},
-        "detectorX": {"expression": "rodBackX + 0.5 * housingClearance", "unit": "mm"},
+        # Past both dynodes: an ion that reaches this plane missed the +x dynode and its shield.
+        "detectorX": {"expression": "detectorFarX + housingClearance", "unit": "mm"},
     },
     "ion": {"massToCharge": {"value": 524.3, "unit": "Da"}, "chargeNumber": 1},
     "source": {
@@ -198,7 +279,9 @@ doc = {
                 "cellSize": q("cellSize", "mm"),
                 "electrodes": electrodes,
             },
-        }
+        },
+        detector_solve("Right", ""),
+        detector_solve("Left", "-"),
     ],
     "detector": {
         "planePoint": {"expression": ["detectorX", "0", "0"], "unit": "mm"},

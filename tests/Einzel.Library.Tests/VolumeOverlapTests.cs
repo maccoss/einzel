@@ -36,7 +36,7 @@ public sealed class VolumeOverlapTests(ITestOutputHelper output)
             validation.IsValid,
             validation.IsValid ? string.Empty : validation.Errors[0].Constraint);
 
-        return validation.Model!.Fields.Single(f => f.Solve3D is not null).Solve3D!;
+        return validation.Model!.Fields.First(f => f.Solve3D is not null).Solve3D!; // the first: a template may add solves behind its instrument
     }
 
     /// <summary>Every shipped volume geometry passes, and passing is the claim.</summary>

@@ -3941,7 +3941,12 @@ the UI and render threads.
     walls give 62.9. Three causes, measured apart: the cut-away's shape, the mesh at the slot
     and the off-axis launch. `LinearIonTrapSlotTests`; `docs/device-templates.md`, "The slot,
     from the patent and from a fit". Not established: the taper's real angle, and whether the
-    released slot is shallower than the patent's optimum. The split
+    released slot is shallower than the patent's optimum. **The conversion dynodes are in the
+    volume template, 2026-12-07**: a -15 kV dynode cup and shield behind each slit, footprint
+    measured off the 2002 paper's Figure 3 and heights fitted to where its ions land (100 eV
+    at 30 to 32 mm behind the rod against about 26, 10 keV at 43 to 44 against about 44); every
+    ion that leaves a slit ends on a dynode. Not modeled: the channeltron, and the dynode's
+    field reaching into the cut-away. `LinearIonTrapDynodeTests`. The split
     between the two detectors is launch coherence rather than geometry - the field is symmetric
     to 1.5e-6 inside the trapping region - so the sum is reportable and the split is not. **And
     the format carries one detector plane where both instruments have two**, a LIB-1 signal
