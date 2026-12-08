@@ -710,8 +710,8 @@ public static class RunCommand
         // Three ions to place two second moments and their covariance. Below that
         // the area is not underdetermined so much as meaningless, and reporting a
         // zero would read as a perfectly collimated beam.
-        var packet = flight.Arrived.Count >= 3
-            ? Emittance.FromPacket(flight.Arrived)
+        var packet = flight.AtPlane.Count >= 3
+            ? Emittance.FromPacket(flight.AtPlane)
             : ((Emittance Wider, Emittance Narrower)?)null;
 
         var turnAround = FiguresOfMerit.Evaluator("turnAroundTime")(model) ?? 0.0;
@@ -727,7 +727,7 @@ public static class RunCommand
         // wherever a source states its own energy.
         var flightPotential = model.AccelerationPotentialSi != 0.0
             ? model.AccelerationPotentialSi
-            : MeanArrivalPotential(flight.Arrived, species);
+            : MeanArrivalPotential(flight.AtPlane, species);
 
         // The flight time matters to the estimate, because the dominant mechanism
         // is the packet expanding under its own charge and that goes on for as long

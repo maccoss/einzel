@@ -1058,6 +1058,7 @@ public static class FiguresOfMerit
 
         var arrivals = new List<double>(cloud.Length);
         var arrived = new List<PhaseState>(cloud.Length);
+        var atPlane = new List<PhaseState>(cloud.Length);
         var losses = new Dictionary<string, int>(StringComparer.Ordinal);
 
         var gas = DeclaredFlight.GasFor(model);
@@ -1110,6 +1111,12 @@ public static class FiguresOfMerit
                 // dropping them would make an instrument look cleaner than it is.
                 arrivals.Add(result.FlightTimeSeconds);
                 arrived.Add(result.FinalState);
+
+                if (result.Outcome == TrajectoryOutcome.StopConditionMet)
+                {
+                    atPlane.Add(result.FinalState);
+                }
+
                 continue;
             }
 
@@ -1153,6 +1160,7 @@ public static class FiguresOfMerit
             scattered)
         {
             Remaining = [.. remaining],
+            PlaneArrivals = atPlane.Count == arrived.Count ? null : [.. atPlane],
             Events = events,
             ArrivedAt = tally.ArrivedAt(),
             DetectorWarnings = tally.Warning() is { } beyond ? [beyond] : [],
@@ -1285,6 +1293,7 @@ public static class FiguresOfMerit
 
         var arrivals = new List<double>(cloud.Length);
         var arrived = new List<PhaseState>(cloud.Length);
+        var atPlane = new List<PhaseState>(cloud.Length);
         var losses = new Dictionary<string, int>(StringComparer.Ordinal);
         var events = new List<IonEvent>(cloud.Length);
         var collisions = 0;
@@ -1321,6 +1330,12 @@ public static class FiguresOfMerit
             {
                 arrivals.Add(member.FlightTimeSeconds);
                 arrived.Add(member.FinalState);
+
+                if (member.Outcome == TrajectoryOutcome.StopConditionMet)
+                {
+                    atPlane.Add(member.FinalState);
+                }
+
                 continue;
             }
 
@@ -1356,6 +1371,7 @@ public static class FiguresOfMerit
             Collisions: collisions,
             ScatteredIons: scattered)
         {
+            PlaneArrivals = atPlane.Count == arrived.Count ? null : [.. atPlane],
             Events = events,
             ArrivedAt = tally.ArrivedAt(),
             DetectorWarnings = tally.Warning() is { } beyond ? [beyond] : [],
@@ -1458,7 +1474,7 @@ public static class FiguresOfMerit
 
         var flight = FlyCloud(model, report);
 
-        return flight.Arrived.Count >= 3 ? Emittance.FromPacket(flight.Arrived) : null;
+        return flight.AtPlane.Count >= 3 ? Emittance.FromPacket(flight.AtPlane) : null;
     }
 
     /// <summary>
