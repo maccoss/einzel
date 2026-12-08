@@ -3693,7 +3693,11 @@ and the reference ion's width is 109.8 / 79.9 / 63.5 us at 256 / 512 / 1024, ext
 about 48 us and a resolving power near 41. Arrival times are converged to a part in a
 thousand. The transfer time and the plateau lengths
 are guesses, and an 8 ms scan is a twentieth of the scan time published resolving powers were
-measured at. Details and the three defects found on the way are in `docs/changelog.md`.
+measured at. A longer scan resolves more: the reference ion reads R = 24.9 / 35.8 / 47.7 at
+8 / 16 / 32 ms of scan on the shipped mesh, eluting at 0.835 / 0.893 / 0.932 of its
+quasi-static field. Only the 8 ms scan has a mesh ladder, so the longer two are floors and
+their ratios overstate the gain. Details and the three defects found on the way are in
+`docs/changelog.md`.
 
 With the packet's own charge (`spaceCharge: meanField`) and the beam raised: at 1e8 ions a
 second 1.2e6 ions are stored, all of them elute, and the peak is 500 us wide where it was 190;

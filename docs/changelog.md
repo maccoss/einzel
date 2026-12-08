@@ -6501,6 +6501,22 @@ Two findings from Stage 1 that bear on the spec:
   twentieth of the scan time the published 100 to 250 were measured at, and is not to be set
   beside them.
 
+  **A longer scan resolves more, as it should.** The reference ion at 8 / 16 / 32 ms of scan,
+  all on the shipped 512 intervals, every survivor arriving (82,003 each):
+
+  | scan | elutes at | field then | of quasi-static | sd | R |
+  | --- | --- | --- | --- | --- | --- |
+  | 8 ms | 3,319 us | 2,926 V/m | 0.835 | 79.9 us | 24.9 |
+  | 16 ms | 5,983 us | 3,130 V/m | 0.893 | 119.0 us | 35.8 |
+  | 32 ms | 11,102 us | 3,265 V/m | 0.932 | 185.9 us | 47.7 |
+
+  R rises 1.44 and then 1.33 a doubling against the scan-rate law's 2^(1/4) = 1.19, closing on
+  it from above as the single-region analyzer does, and the release lag shrinks as the scan
+  slows. **These three share a mesh and not a mesh error**: the 8 ms point is 40 percent below
+  its extrapolated value and the longer scans, whose packets are wider, will be less so - by
+  how much is not measured, since only the 8 ms scan has a ladder - so the ratios overstate the
+  true gain and the 32 ms figure is a floor, not a value.
+
   **With the ions' own charge in the field, the analysis region is the bottleneck, not the
   storage region.** The same two cycles with `spaceCharge: meanField` at ten and a hundred
   times the beam, one mobility:
