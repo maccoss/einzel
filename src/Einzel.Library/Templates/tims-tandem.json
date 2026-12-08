@@ -53,9 +53,9 @@
       "description": "Derived from the ring count and pitch."
     },
     "exitPotential": {
-      "expression": "storageRiseVolts * (1 + 1.5 * min(max(tunnelLength - storageStart - storageRise, 0), storagePlateau) / storageRise) + analysisRiseVolts * (1 + 1.5 * min(max(tunnelLength - analysisStart - analysisRise, 0), analysisPlateau) / analysisRise)",
+      "expression": "storageRiseVolts * (min(max(tunnelLength - storageStart, 0), storageRise) / storageRise) * sqrt(min(max(tunnelLength - storageStart, 0), storageRise) / storageRise) + 1.5 * storageRiseVolts * min(max(tunnelLength - storageStart - storageRise, 0), storagePlateau) / storageRise + analysisRiseVolts * (min(max(tunnelLength - analysisStart, 0), analysisRise) / analysisRise) * sqrt(min(max(tunnelLength - analysisStart, 0), analysisRise) / analysisRise) + 1.5 * analysisRiseVolts * min(max(tunnelLength - analysisStart - analysisRise, 0), analysisPlateau) / analysisRise",
       "unit": "V",
-      "description": "The potential the tunnel's profile reaches at its end: each region contributes its rising edge (one riseVolts) plus its plateau (1.5 riseVolts). Derived, so pulsing a region's field moves the end potential with it."
+      "description": "The potential the tunnel's profile reaches at its end: the ring profile's own expression evaluated at the tunnel length, so a region whose edge or plateau runs past the tunnel contributes only the part inside it. Derived, so pulsing a region's field moves the end potential with it. The exit funnel starts here."
     },
     "gasVelocity": {
       "value": 150.0,

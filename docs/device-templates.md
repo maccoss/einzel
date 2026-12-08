@@ -3691,3 +3691,10 @@ Converged in the radial density grid (32 against 64 intervals: 1e-5 in the arriv
 1e-4 in the width); the axial grid was not refined. The transfer time and the plateau lengths
 are guesses, and an 8 ms scan is a twentieth of the scan time published resolving powers were
 measured at. Details and the three defects found on the way are in `docs/changelog.md`.
+
+With the packet's own charge (`spaceCharge: meanField`) and the beam raised: at 1e8 ions a
+second 1.2e6 ions are stored, all of them elute, and the peak is 500 us wide where it was 190;
+at 1e9 a second the storage region holds 1.19e7 and only 6.3e6 elute, the rest lost on the
+rings where the analysis region parks them. The analysis region, a third the length of the
+storage region, is what limits the cycle. One mobility is the worst case, so this bounds the
+damage and is not a capacity for a mixture.

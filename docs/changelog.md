@@ -6490,6 +6490,25 @@ Two findings from Stage 1 that bear on the spec:
   power is this model's at a guessed plateau and an 8 ms scan, a twentieth of the scan time
   the published 100 to 250 were measured at, and is not to be set beside them.
 
+  **With the ions' own charge in the field, the analysis region is the bottleneck, not the
+  storage region.** The same two cycles with `spaceCharge: meanField` at ten and a hundred
+  times the beam, one mobility:
+
+  | beam | in storage before transfer | eluted in the second scan | peak full width | lost |
+  | --- | --- | --- | --- | --- |
+  | 1e7 /s, no charge | 1.2e5 | 1.18e5 | 190 us | 0.2 % |
+  | 1e8 /s | 1.2e6 | 1.18e6 | 500 us | 0.2 % |
+  | 1e9 /s | 1.19e7 | 6.3e6 | 750 us | 6.6e6, on rings 37 to 41 |
+
+  The storage region takes 1.19e7 ions without loss, as the capacity study found. The transfer
+  then loses 3.4e6 of them in half a millisecond and the scan more, all on the rings where the
+  analysis region parks this mobility (64 to 72 mm): the storage edge is 55 mm long and the
+  analysis edge 18, and one mobility parks within a millimeter of one point on it. And the
+  peak is 2.6 times wider at 1.2e6 ions, long before anything is lost. **One mobility is the
+  worst case** - a real mixture spreads along the edge - and the field is the mean field of an
+  axisymmetric density, so these are an upper bound on the damage and not a capacity for a
+  real sample. Each charged run took about as long as the uncharged one.
+
   `AScannedPopulationElutesThroughTheExitFunnelToTheDetector` (78.5 percent collected on the
   test's coarse grid, the rest the launch cloud's loss; with the old exit potential 0.0
   percent collected and 78.5 on the last six rings), `TheExitFunnelIsNoBarrierPastTheTunnel`
