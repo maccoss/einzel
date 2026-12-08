@@ -6545,3 +6545,38 @@ Two findings from Stage 1 that bear on the spec:
   dropped). Each fails with its fix reverted. Not done: a mixture with a beam, so a spectrum
   is still one run a mobility; space charge during the cycle; the real gas profile; and the
   transfer time, 0.5 ms here, is a guess.
+
+- **The field beside a conductor was wrong by tens of percent at every mesh, and now converges.**
+  The solve places a conductor's surface between nodes (cut cells) and gets the free nodes
+  right to second order; the bicubic interpolant an ion flies through then read a four-by-four
+  stencil that reaches into the metal, where every node holds the conductor's potential. The
+  true potential has a slope outside the surface and none inside, so the cubic was fitted
+  through a kink. **Measured** on a round rod in a box whose edges carry the exact
+  logarithmic potential, worst relative error of the field over 720 rays: a tenth of a cell
+  from the surface **54 / 55 / 55 percent at 64 / 128 / 256 intervals**, one cell out 13 / 12
+  / 12, and correct only from two cells out. It did not fall with the mesh at all: refining
+  shrank the band and left the error in it alone. Slits, apertures and trap rods put ions
+  there.
+
+  `ConductorExtension` replaces, for each cell with a free corner and metal in its stencil,
+  the metal nodes by the smooth continuation of the potential from that cell's own side of
+  the surface: along each grid line the polynomial through the free nodes and the surface
+  point the cut link records, carried on into the metal. After it: **6.2 / 1.5 / 0.39
+  percent** at a tenth of a cell and 1.1 / 0.24 / 0.05 at one cell, fourfold a halving. Per
+  cell rather than per node, because a node inside a thin plate has a different continuation
+  for each face: on a plate 1.3 cells thick between grounded plates at different distances
+  the field a fiftieth of a cell from either face is that side's own uniform field to 1e-6.
+  Cells clear of every conductor read exactly what they did, to the bit (16,124 of 16,384 in
+  the test geometry), so a flight that stays two cells from metal does not move. Stored
+  exactly, 16 values a continued cell plus two bits a cell, through `GridArrays`, so the
+  memory tests see it.
+
+  **Every flight that passes within two cells of a conductor moves**, so the
+  solver-behaviour version goes to 11. **Not done**: the volume (tricubic) interpolant has
+  the same defect and is unchanged; `PlanarMirror`'s own interpolant is unchanged; a cell
+  whose free corners are not connected to each other through free arms (a gap narrower than
+  a cell) keeps the plain stencil. `FieldNearConductorTests`; `docs/numerics.md`, "The field
+  beside a conductor". Mutation-checked: the gradient reading the plain stencil, the
+  continuation replaced by the surface's own value, and the builder handing the interpolant
+  no continuation each fail the curved-surface and thin-plate tests; the third test, that
+  cells clear of metal are unchanged to the bit, is the control and passes under all three.

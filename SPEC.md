@@ -3110,10 +3110,18 @@ published numbers.
   results move, so the solver-behaviour version goes to 6. Evidence:
   `ParticleInCellEvidenceTests` (eight) and `SpaceChargeMethodTests.APacketThinnerThanTheGridSaysSoOnTheRun`;
   mutation-checked (changelog). Not tested: the sequenced phase carrying the warnings.
-- **The interpolants never consult the cut links** (mechanism reported, magnitude suspected),
-  so within about two cells of a conductor the field is first order whatever the solve
-  achieved. No test measures field error against distance from a cut surface, and slots and
-  apertures are where ions pass that close.
+- **The interpolants never consult the cut links** - **measured, and fixed for
+  cross-sections, 2026-12-08.** It was worse than suspected: not first order but no order.
+  On a round rod against the logarithmic closed form the interpolated field within a cell of
+  the surface was wrong by 12 to 55 percent at 64, 128 and 256 intervals alike, because the
+  cubic was fitted through the kink where the potential goes flat inside the metal. The
+  plane interpolant now reads the potential continued into the conductor from the cell's own
+  side (`ConductorExtension`): 6.2 / 1.5 / 0.39 percent a tenth of a cell from the surface,
+  second order, exact on both sides of a thin plate, and bit-identical more than two cells
+  from metal (`FieldNearConductorTests`, `docs/numerics.md`). The solver-behaviour version
+  is 11. **Open: the volume interpolant has the same kink and is not changed or measured**,
+  and cells a sub-cell conductor passes through, and cells on the domain's edge, are left
+  as they were.
 - ~~**The CLI accepts any unknown `--flag`** (confirmed): `--vtuu` runs with defaults and exits
   0. The model format refuses an unknown key for exactly this reason (Amendment 14).~~ **Done,
   2026-12-06.** Every verb and sub-verb refuses an unknown, doubled or valueless flag, a switch
