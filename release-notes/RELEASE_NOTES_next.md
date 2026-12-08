@@ -731,6 +731,19 @@ Carried forward from v26.1.0 until they change:
   leaving the tunnel change; where ions park does not.
 - **A sequenced diffusive run lists ions that started inside a conductor** among its named
   losses, as an unsequenced run always has, so launched, arrived, held and lost add up.
+- **Several ion species through a sequence, each with its own beam (schema 0.18).** A model
+  with `species` may now declare a `sequence` whose phases are all diffusive, and each species
+  may declare a `rate`. One run gives a mobility spectrum of a mixture; each species' arrivals
+  are written to `results/<model>.<species>.arrivals.csv`.
+- **Electrodes can be detectors (schema 0.19).** `detector.collectors` names electrodes whose
+  strikes count as arrivals, for instruments that detect in more than one place. The linear
+  ion trap templates use it for their second detector, so their transmission is now the
+  scan-out through both slits: results from those templates read higher than before, by the
+  ions that used to be listed as lost on `detectorLeft` or on a dynode.
+- **An electrode may be an ideal grid** (model schema 0.20): `"transparent": true` makes an
+  electrode hold its potential and stop nothing, for ion flights and for gas-phase density
+  runs. It models the fine mesh between two regions of different field; the fraction a real
+  mesh stops and the lensing at its openings are not included.
 - **The field close to an electrode is now accurate.** Within about a cell and a half of a
   curved or off-grid electrode surface the interpolated field in a 2-D or axisymmetric solve
   was wrong by tens of percent whatever the mesh; it now converges at second order (0.4

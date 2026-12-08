@@ -134,7 +134,7 @@ public sealed class DensitySelfField
         {
             for (var i = 0; i < grid.CountX; i++)
             {
-                if (absorbers.Blocks((j * grid.CountX) + i))
+                if (absorbers.Screens((j * grid.CountX) + i))
                 {
                     _mask.Fix(i, j, 0.0);
                 }

@@ -190,7 +190,7 @@ electrodes += [
 ]
 
 doc = {
-    "schemaVersion": "0.9",
+    "schemaVersion": "0.19",
     "name": NAME,
     "description": DESCRIPTION,
     "parameters": {
@@ -326,6 +326,7 @@ doc = {
     "detector": {
         "planePoint": {"expression": ["detectorX", "0", "0"], "unit": "mm"},
         "normal": {"value": [-1, 0, 0]},
+        "collectors": ["detectorLeft"],
     },
     "transport": {
         "mode": "trajectory",

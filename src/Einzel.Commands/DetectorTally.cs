@@ -63,6 +63,7 @@ internal sealed class DetectorTally
 
     private readonly CompiledModel _model;
     private readonly (Vec3 Min, Vec3 Max)? _box;
+    private readonly Dictionary<string, int> _atCollectors = new(StringComparer.Ordinal);
 
     /// <summary>Starts a tally for one model.</summary>
     /// <param name="model">The validated model.</param>
@@ -77,6 +78,12 @@ internal sealed class DetectorTally
 
     /// <summary>Crossings of the plane that counted as arrivals.</summary>
     public int Arrived { get; private set; }
+
+    /// <summary>The arrivals that crossed the detector plane, as against striking a collector.</summary>
+    public int AtPlane { get; private set; }
+
+    /// <summary>How many arrivals each collecting electrode took, by name.</summary>
+    public IReadOnlyDictionary<string, int> AtCollectors => _atCollectors;
 
     /// <summary>Crossings outside a declared radius, which did not.</summary>
     public int Missed { get; private set; }
@@ -100,8 +107,25 @@ internal sealed class DetectorTally
     /// for a crossing outside a declared radius - see <see cref="IsMiss"/> to tell the two
     /// apart.
     /// </returns>
-    public bool Counts(TrajectoryOutcome outcome, Vec3 position)
+    public bool Counts(TrajectoryOutcome outcome, Vec3 position) => Counts(outcome, position, null);
+
+    /// <summary>
+    /// Whether a flight is an arrival: a crossing of the plane on the detector, or a strike on
+    /// an electrode the model declares a collector.
+    /// </summary>
+    /// <param name="outcome">How the integration ended.</param>
+    /// <param name="position">Where it ended.</param>
+    /// <param name="struck">The surface it struck, where it struck one.</param>
+    /// <returns>True for an arrival at the plane or at a collector.</returns>
+    public bool Counts(TrajectoryOutcome outcome, Vec3 position, string? struck)
     {
+        if (outcome == TrajectoryOutcome.StruckElectrode && _model.IsCollector(struck))
+        {
+            Arrived++;
+            _atCollectors[struck!] = _atCollectors.GetValueOrDefault(struck!) + 1;
+            return true;
+        }
+
         if (outcome != TrajectoryOutcome.StopConditionMet)
         {
             return false;
@@ -115,6 +139,7 @@ internal sealed class DetectorTally
         }
 
         Arrived++;
+        AtPlane++;
 
         if (_box is { } box && OutsideShadow(position, _model.DetectorNormal, box.Min, box.Max))
         {
@@ -123,6 +148,30 @@ internal sealed class DetectorTally
         }
 
         return true;
+    }
+
+    /// <summary>The name the detector plane goes by in an itemization of arrivals.</summary>
+    public const string PlaneChannel = "the detector plane";
+
+    /// <summary>
+    /// Where the arrivals arrived - the plane and each collector that took any, largest first -
+    /// or empty where the model declares no collector.
+    /// </summary>
+    public IReadOnlyList<LossChannel> ArrivedAt()
+    {
+        if (_model.Collectors.Count == 0)
+        {
+            return [];
+        }
+
+        var channels = _atCollectors.Select(pair => new LossChannel(pair.Key, pair.Value)).ToList();
+
+        if (AtPlane > 0)
+        {
+            channels.Add(new LossChannel(PlaneChannel, AtPlane));
+        }
+
+        return [.. channels.OrderByDescending(c => c.Ions).ThenBy(c => c.Surface, StringComparer.Ordinal)];
     }
 
     /// <summary>

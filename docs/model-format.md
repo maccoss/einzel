@@ -1,4 +1,4 @@
-# Model format, schema 0.17
+# Model format, schema 0.20
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -193,7 +193,8 @@ run and not from when that ion reached the source. A drift tube fed at a steady 
 the rate times its transit, which is the check: the corpus tube holds 212.9 us of beam
 against a closed-form transit of 211.1, the 0.86 per cent over being the packet's own spread. **Refused where
 it cannot act**: a run that flies trajectories in any phase, which would launch the ions it
-declares and say nothing about the beam, and a mixture, where one rate does not say which
+declares and say nothing about the beam. A mixture declares a `rate` on each species
+instead (below), since one rate on the source does not say which
 population is arriving. The beam is on in every diffusive phase; what a gate does with it
 is the field's business. `docs/pressure.md`, "A beam that keeps arriving".
 
@@ -232,7 +233,57 @@ an ion, projected onto the plane along its normal - says so with
 and how far. A model with no solved domain declares no walls and is not warned
 about.
 
-**The diffusive mode honors it as a window on the collecting face.** A density is
+**An electrode may be a grid (schema 0.20).** `"transparent": true` on an electrode, in a
+cross-section or a volume, makes it an ideal grid: it holds its potential in the solve
+exactly as any conductor does, and no ion ends on it. A trajectory flies through it, a
+density is not absorbed by it, a source may sit inside it, and it is still drawn.
+
+```json
+{ "name": "grid", "shape": "rectangle", "transparent": true,
+  "minX": { "value": 10, "unit": "mm" }, "maxX": { "value": 10.5, "unit": "mm" },
+  "minY": { "value": -5, "unit": "mm" }, "maxY": { "value": 5, "unit": "mm" },
+  "potential": { "value": 0, "unit": "V" } }
+```
+
+This is the usual model of the fine mesh that divides two regions of different field -
+the grids of a time-of-flight source, the entrance of a reflectron. Give it a thickness of
+a cell or two: the field steps across it, and the interpolant needs a node inside to hold
+the two sides apart. **What it leaves out is everything a real mesh does to an ion**: the
+fraction it stops (multiply the transmission by the mesh's open area yourself) and the
+small lens at each opening, which scatters the beam by an angle of order the wire spacing
+times the field difference over the ion's energy. A transparent electrode cannot be named
+in `collectors`, since nothing ends on it.
+
+**Electrodes may be detectors too (schema 0.19).** An instrument can detect in more than one
+place - a linear ion trap ejects through a slit in each of two rods, onto a conversion
+dynode behind each - and one plane cannot stand for two surfaces facing opposite ways.
+`collectors` names electrodes whose strikes are arrivals:
+
+```json
+"detector": {
+  "planePoint": { "expression": ["detectorX", "0", "0"], "unit": "mm" },
+  "normal":     { "value": [-1, 0, 0] },
+  "collectors": ["dynodeLeft", "dynodeRight"]
+}
+```
+
+An ion that strikes one has arrived exactly as one that crosses the plane has: it counts in
+the transmission, its time is in the arrival-time peak and everything taken from it, and it
+is not among the losses. The run says where the arrivals arrived (`arrivedAt` in the
+ensemble: each collector that took any and `the detector plane`, largest first). A name is
+an electrode's, in any solved element, and also stands for every electrode named with it
+and a hyphen after - a repeat's copies `ring-0`, `ring-1`, or the pieces one conductor is
+written as, `dynodeLeft-1a`. A name that matches nothing is refused, since it would declare
+a detector that never collects. In the per-ion ledger such an ion still reads
+`StruckElectrode` with the surface's name, which is what happened to it. **Trajectory runs
+only**: a run that steps a density in any phase refuses `collectors`, and reports what each
+surface took among its losses. And the figures of one nominal ion (a flight time with no
+cloud declared) are still of an ion that reaches the plane. Checked on the corpus slit,
+where the field is zero and the answer is geometry: 1363 of 2000 ions pass and 307 and 330
+land on the jaws (erf gives 0.683 and 0.159 each); with one jaw collecting exactly its 307
+move from the losses to the arrivals, and with both every ion arrives.
+
+**The diffusive mode honors a radius as a window on the collecting face.** A density is
 collected across a face of its grid, cell by cell; a cell whose node lies farther
 than the radius from the detector point, measured along the face, gives its ions to
 `missed the detector` and not to the collected count. No coefficient changes, so the
@@ -1341,7 +1392,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.17 all load, and a test reads a document at every version the
+Schema 0.1 through 0.20 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1351,8 +1402,9 @@ model-level sequence, 0.7 parametric directions, 0.8 a tilt on a cross-section's
 extrusion axis, 0.9 the polygon electrode, 0.10 parameter provenance, 0.11 an
 `axis` on the analytic RF quadrupole, 0.12 a `fringe` on a bounded element's
 region, 0.13 several ion species in one run, 0.14 the revolved
-outline, 0.15 the uniform magnetic field, 0.16 a `radius` on the detector and 0.17 a `rate`
-on the source cloud. All
+outline, 0.15 the uniform magnetic field, 0.16 a `radius` on the detector, 0.17 a `rate`
+on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 0.19
+`collectors` on the detector, and 0.20 `transparent` on an electrode. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,
@@ -1594,6 +1646,8 @@ there.
 | `source.cloud.population` and species populations | how many ions there are, twice |
 | a `species` list of one | that is an ion, and the document should say so |
 | `species` on a trajectory-only run | no mode in this build steps several trajectory species |
+| `species` with a sequence phase that flies trajectories | several populations are not converted to trajectories and back |
+| `source.cloud.rate` and `species` | one rate does not say which population arrives; each species takes its own |
 
 None of these has a reading under which one is a default for the other, so none is merged —
 the same rule that refuses a geometry declaring both `drive` and `drives`.
@@ -1610,3 +1664,35 @@ report one species wearing the name of the run. Per species: the mobility it act
 with and whether it was derived, launched / collected / remaining ions, named losses,
 transit, final centroid, and the step that species alone would have taken. Shared: the
 step actually used, which species set it, and what the self-field solved.
+
+### A mixture through a timeline, and a beam of each species (schema 0.18)
+
+A model with `species` may declare a `sequence`, provided every phase is diffusive. The
+populations are then stepped together through every phase - holds, switches and ramps -
+each through its own cycle-averaged well where the structure is driven, sharing one step
+and, with `"spaceCharge": "meanField"`, one self-field. This is what a mobility analyzer
+does with a real sample: a spectrum of several mobilities from one run.
+
+Each species may carry a `rate`, ions of it arriving per second with the cloud's position
+and spreads, and a species with a rate may declare a `population` of zero:
+
+```json
+"species": [
+  { "name": "a", "massToCharge": { "value": 622, "unit": "Da" },
+    "mobility": { "zeroField": { "value": 0.0407, "unit": "m^2/(V s)" } },
+    "population": 0, "rate": { "value": 5e6, "unit": "1/s" } },
+  { "name": "b", "massToCharge": { "value": 622, "unit": "Da" },
+    "mobility": { "zeroField": { "value": 0.0449, "unit": "m^2/(V s)" } },
+    "population": 0, "rate": { "value": 5e6, "unit": "1/s" } }
+]
+```
+
+The run reports under `sequence` as a single-ion sequenced run does, the totals being the
+populations' sums, with two additions: each phase carries a `species` list (held, center,
+width, collected and injected for each) and the sequence carries one (mobility, launched,
+injected, arrived, remaining, named losses, and the mean and spread of its arrivals).
+Each population's arrivals are written as `results/<model>.<species>.arrivals.csv`, since
+the summed file cannot say which peak is whose. Checked on the corpus drift tube: two
+populations of the single ion's mobility are each the single-ion run to twelve figures;
+two beams of mobilities a factor of two apart hold 212.9 and 425.9 us of beam against
+closed-form transits of 211.1 and 422.2; two packets arrive at those same times.

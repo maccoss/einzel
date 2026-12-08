@@ -1178,6 +1178,13 @@ public static class GeometryBuilder
         return solved;
     }
 
+    /// <summary>
+    /// The interpolant for points inside a transparent electrode: the nodes as solved, with no
+    /// continuation. Null where the solve has no such electrode, which is nearly always.
+    /// </summary>
+    private static BicubicInterpolant? WithinGrids(CompiledSolvedField solve, ScalarField2D potential) =>
+        solve.Electrodes.Any(e => e.Transparent) ? new BicubicInterpolant(potential) : null;
+
     /// <summary>Solves one channel's pattern, and lets go of everything but its potential.</summary>
     /// <param name="solve">The declared geometry.</param>
     /// <param name="grid">The finest grid.</param>
@@ -1348,7 +1355,8 @@ public static class GeometryBuilder
             potential,
             new BicubicInterpolant(potential, ConductorExtension.Build(potential, mask)),
             boundaryIsDiscontinuous: solve.BoundaryIsDiscontinuous,
-            conductors: solve.Electrodes);
+            conductors: solve.Electrodes,
+            withinGrids: WithinGrids(solve, potential));
 
         IElectrostaticField field = solved;
 
@@ -1442,7 +1450,8 @@ public static class GeometryBuilder
                 potential,
                 new BicubicInterpolant(potential, extension),
                 boundaryIsDiscontinuous: solve.BoundaryIsDiscontinuous,
-                conductors: solve.Electrodes);
+                conductors: solve.Electrodes,
+                withinGrids: WithinGrids(solve, potential));
 
             if (solve.Symmetry == SolveSymmetry.Cylindrical)
             {

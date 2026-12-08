@@ -6546,6 +6546,132 @@ Two findings from Stage 1 that bear on the spec:
   is still one run a mobility; space charge during the cycle; the real gas profile; and the
   transfer time, 0.5 ms here, is a guess.
 
+- **Several mobilities through a timeline, each with its own beam (schema 0.18).** A mixture
+  was refused in any sequenced run, and a beam was refused on any mixture, so the dual-TIMS
+  tunnel could be scanned one mobility a run and its space-charge result was a single
+  mobility parked at one point - the worst case. Both refusals are lifted where every phase
+  is diffusive: `SequencedMixtureRun` walks the phases with `MixtureDiffusion`, each species
+  stepping through its own cycle-averaged well and, where the field moves over a phase,
+  re-sampled from its own field at each instant (`MixtureMember.FieldAt`); each species may
+  declare a `rate`, and one with a rate may start empty. A phase that flies trajectories is
+  still refused for a mixture, by name, as is one rate on the source.
+
+  The run reports as a single-ion sequenced run does - the totals are the populations'
+  sums, so the phase table, the checkpoint and the report read it unchanged - with each
+  phase and the sequence carrying a `species` list, and each population's arrivals written
+  to its own `<model>.<species>.arrivals.csv`. The unsequenced mixture run takes the same
+  per-species beams and counts them in `launched`.
+
+  | check, on the corpus drift tube (38 mm, 2 kV/m) | expected | measured |
+  | --- | --- | --- |
+  | two populations of the single ion's mobility, two phases | the single-ion run, scaled | equal to 1e-12, held and center, every phase |
+  | two beams, mobilities a factor of two apart | each holds its rate times its own transit, 211.1 and 422.2 us | 212.9 and 425.9 us |
+  | the same, in the second phase | each collected at its own rate | within 1 percent |
+  | two packets released together | arrive at 211.1 and 422.2 us | 212.9 and 425.9 us |
+
+  And on the tandem tunnel, two mobilities (0.9 and 1.1 of the reference) parked in the
+  analysis region and scanned out together: the less mobile arrives first, at 1,847 us
+  against 2,119, with 77.3 and 79.0 percent of each reaching the detector on the test's
+  coarse grid (the rest is the launch cloud's overlap with the bore).
+
+  Mutation-checked five ways, each failing its own test: the beam never fed, a trajectory
+  phase allowed, arrivals left on the phase's clock, densities not handed from phase to
+  phase, and the per-species moving field ignored (the tandem scan then collects 0.0
+  percent). **The third passed at first**: both packets arrived inside the first phase, so
+  nothing depended on the offset; the phase boundary now falls between the two arrivals.
+  Not tested: a mixture whose seed overlaps metal in a sequenced run (the loss is scaled
+  per species and added to each ledger, and the drift tube has no metal to check it on).
+  Not built: a mixture in a phase that flies trajectories.
+
+  **The dual-TIMS cycle with three mobilities and three beams, as one run.** The shipped
+  `tims-tandem` sequence with three populations five percent apart in mobility, each fed at a
+  third of 1e7 ions a second through fill, scan, transfer and second scan (2 h 14 min at the
+  shipped 512 x 32): the second scan delivers 39,449 / 39,454 / 39,458 ions at 3,043 / 3,319
+  / 3,568 us into the scan, widths 81.8 / 79.9 / 78.2 us. Those are the one-packet-a-run
+  numbers to every printed digit, which is what three populations that cannot see each other
+  owe; of 68,333 of each injected, about 160 are lost and the rest is eluted or held.
+
+  **From review, eight places a sequenced mixture or a species' beam reached code that
+  still assumed otherwise.** A timeline declared as a solve's `stages` was not checked for a
+  trajectory stage, only a `sequence` was (the resolved timeline is asked now). A density
+  asked for at an instant came back as the end of the run, since the instants were dropped
+  on the way to the mixture stepper: `MixtureDiffusion.Run` records every population at
+  each asked instant and the walk hands back their sum. `render section` sent every mixture
+  to the unsequenced solver, timeline or not; one with a timeline is run through it. An
+  unsequenced mixture with a beam said nothing of the beam and reported a transit time for
+  the fed population; it says `beam.continuous` and reports none, and a transit asked of
+  such a model is refused. A species name is the author's and went into a file name as
+  written, so "M+H/2" would have failed the write after the whole run; a name that is not
+  letters, digits and `. _ + -` is filed as `species<index>`, and the result keeps the name.
+  A sequenced mixture whose source overlaps metal did not say so where the unsequenced one
+  does (`mixture.seed-overlaps-metal`, and `beam.source-in-conductor`), now from shared
+  helpers. Each phase's own row carried no width; it carries the width of the summed
+  density. And the estimate bills the shared beam shape for species rates. Each has a test
+  that fails with its fix reverted, except the `render section` routing and the estimate's
+  eight bytes a node, which have none.
+
+- **An electrode may be a detector (schema 0.19).** The format carried one detector plane, and
+  a linear ion trap has two detectors facing opposite ways, so one slit's ions "arrived" and
+  the other's were "lost" on a named absorber and added back by hand; in the three-section
+  trap both dynodes were electrodes, and every detected ion was reported as a loss.
+  `detector.collectors` names electrodes whose strikes are arrivals. The question is still
+  asked in one place (`DetectorTally.Counts`, now handed the struck surface at each of its
+  nine call sites), so the cloud loop, the pushed packet, the energy sweeps, a sequenced
+  trajectory leg, the mode comparison and the viewport's fate label all count the same ions.
+  The transmission, the arrival-time peak and everything taken from it include them; the run
+  reports `arrivedAt`, the plane and each collector that took any. A name also stands for
+  every electrode named with it and a hyphen after, so `dynodeLeft` covers the eleven pieces
+  that dynode is written as. Refused: a name that is no electrode's, and collectors on a run
+  that steps a density.
+
+  Checked on the corpus slit, in exactly zero field: 1363 of 2000 pass and 307 and 330 strike
+  the jaws, against erf's 0.683 and 0.159 each, within four standard errors; with one jaw
+  collecting exactly its 307 move from losses to arrivals and the other jaw's 330 stay lost;
+  with both every ion arrives and the transmission is one. `linear-ion-trap`,
+  `stellar-ion-trap` (the -x absorber) and `linear-ion-trap-3d` (both dynodes) declare
+  theirs, and the slot and dynode tests read the run's own count where they summed by hand.
+  **Not done**: a second detector *plane*; collectors in a density run; and a single nominal
+  ion's flight time is still of an ion that reaches the plane.
+  **From review**: the packet's emittance, its Twiss orientation and its mean arrival
+  energy were taken over every arrival, so ions that ended on a collector were pooled with
+  the packet crossing the plane; they are taken over the plane's arrivals alone
+  (`CloudFlight.AtPlane`). `einzel compare` counted collector strikes as arrivals on its
+  trajectory side and as losses on its diffusive side, and now refuses a model that
+  declares collectors. The viewport labelled a path ending on a collector by its electrode
+  and labels it arrived. Each has a test that fails with its fix reverted. A sequenced
+  trajectory leg asked the outcome before the tally and would have counted such a strike as
+  a loss; fixed, and untested, since a sequence with any diffusive phase refuses
+  collectors and no other sequence takes that path.
+
+- **An electrode may be an ideal grid (schema 0.20).** Electrodes were solid with no way to
+  say otherwise, recorded as a gap since the rectilinear trap. `"transparent": true` on an
+  electrode, plane or volume, makes it hold its potential in the solve as any conductor does
+  and stop nothing: the solved field leaves it out of the conductors an ion can strike (a
+  driven or staged field asks the same list), the density solver leaves it out of its
+  absorbers, a source may start inside it, and it is still drawn. It cannot be named a
+  collector. Checked on the first stage of a time-of-flight source made one-dimensional with
+  mirror edges: plate at 1000 V, grounded grid 10 mm on, an ion released at rest 2 mm from
+  the plate and timed 15 mm past the grid arrives at **1.764215 us against
+  `sqrt(2dm/qE) + L/v` = 1.764233** (1.1e-5); the same grid solid is where the ion ends. In a
+  gas, a density drifting down a tube with a grid across it at the local potential is
+  collected at 9,820 of 10,000 through the grid and at 2e-47 with it solid, all 10,000 named
+  on `grid`. Mutation-checked: the strike list keeping transparent electrodes, the absorber
+  scan keeping them, and the source check refusing one each fail their own test. **Not
+  tested**: the volume path (the same filter, one line). **Not modelled**: the fraction a
+  real mesh stops and the lens at each opening; a grid of no thickness (give it a cell or
+  two).
+  **From review**: leaving a grid out of the absorbers also left it out of the metal the
+  density's own potential is held at zero on, so with mean-field space charge a grid stopped
+  screening the packet. Its nodes are kept as screens that absorb nothing
+  (`AbsorbingCells.Screen`): a 1e8-ion packet sitting on a grounded grid has its own
+  potential peak at 0.070 V, against 0.620 V with the grid five millimeters away, and loses
+  nothing to it. `"transparent": false` was being written onto every electrode of every
+  model a command rewrote, which changed `outline --set` output and the model hash for
+  models with no grid; the flag is written only where it is set. And a collector name that
+  covers a grid and solid electrodes collects on the solid ones, where it was refused; a
+  name covering only grids is still refused. Each has a test that fails with its fix
+  reverted.
+
 - **The field beside a conductor was wrong by tens of percent at every mesh, and now converges.**
   The solve places a conductor's surface between nodes (cut cells) and gets the free nodes
   right to second order; the bicubic interpolant an ion flies through then read a four-by-four
@@ -6599,6 +6725,15 @@ Two findings from Stage 1 that bear on the spec:
   zero. Cells with no metal or cut in their stencil are now passed over before the flood.
   The retained continuation (128 bytes a cell beside metal) is not in the memory statement,
   which its remarks now say.
+
+  **And merging it with the transparent grid found a third.** A grid is flown through, and
+  inside its metal the continuation is the outside potential carried on: a ramp where an ion
+  inside a grid should find none. On a grid two cells thick in 2 kV/m it stood 0.26 V above
+  the grid's potential just inside one face - ten times the thermal energy of an ion in gas -
+  and a density that passed the grid at 98 percent passed at 12. A point inside a transparent
+  electrode is now read from the nodes as solved, with no continuation
+  (`SolvedField2D`'s `withinGrids`); the density test reads 9,835 of 10,000 again, and the
+  ion's flight through the grid is 5e-6 from its closed form, where it was 1e-5.
 
 - **A redraw after a voltage edit no longer solves the field again.** The window re-solved on
   every edit, though the field is linear in what is applied. A session now holds what it

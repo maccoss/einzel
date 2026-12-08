@@ -720,7 +720,7 @@ public static class FiguresOfMerit
         // Nor has one that crossed the plane outside the detector's declared radius: the
         // time to the plane is not an arrival time.
         var tally = new DetectorTally(model);
-        var arrived = tally.Counts(result.Outcome, result.FinalState.Position);
+        var arrived = tally.Counts(result.Outcome, result.FinalState.Position, result.StruckSurface);
         tally.Report(report);
 
         return arrived ? result : null;
@@ -794,7 +794,7 @@ public static class FiguresOfMerit
             var result = FlyReported(
                 LaunchAt(model, offset), species, field, settings, detector, null, collisions, 0, report);
 
-            if (tally.Counts(result.Outcome, result.FinalState.Position))
+            if (tally.Counts(result.Outcome, result.FinalState.Position, result.StruckSurface))
             {
                 samples.Add((offset, result.FlightTimeSeconds));
             }
@@ -1003,7 +1003,7 @@ public static class FiguresOfMerit
             var result = FlyReported(
                 LaunchAt(model, offset), species, field, settings, detector, null, collisions, k, report);
 
-            if (tally.Counts(result.Outcome, result.FinalState.Position))
+            if (tally.Counts(result.Outcome, result.FinalState.Position, result.StruckSurface))
             {
                 arrivals.Add(result.FlightTimeSeconds);
             }
@@ -1058,6 +1058,7 @@ public static class FiguresOfMerit
 
         var arrivals = new List<double>(cloud.Length);
         var arrived = new List<PhaseState>(cloud.Length);
+        var atPlane = new List<PhaseState>(cloud.Length);
         var losses = new Dictionary<string, int>(StringComparer.Ordinal);
 
         var gas = DeclaredFlight.GasFor(model);
@@ -1102,7 +1103,7 @@ public static class FiguresOfMerit
                 }
             }
 
-            if (tally.Counts(result.Outcome, result.FinalState.Position))
+            if (tally.Counts(result.Outcome, result.FinalState.Position, result.StruckSurface))
             {
                 // COL-1: an ion that scattered and still reached the detector is
                 // tracked to it with its arrival time recorded, not discarded as a
@@ -1110,6 +1111,12 @@ public static class FiguresOfMerit
                 // dropping them would make an instrument look cleaner than it is.
                 arrivals.Add(result.FlightTimeSeconds);
                 arrived.Add(result.FinalState);
+
+                if (result.Outcome == TrajectoryOutcome.StopConditionMet)
+                {
+                    atPlane.Add(result.FinalState);
+                }
+
                 continue;
             }
 
@@ -1153,7 +1160,9 @@ public static class FiguresOfMerit
             scattered)
         {
             Remaining = [.. remaining],
+            PlaneArrivals = atPlane.Count == arrived.Count ? null : [.. atPlane],
             Events = events,
+            ArrivedAt = tally.ArrivedAt(),
             DetectorWarnings = tally.Warning() is { } beyond ? [beyond] : [],
             Warnings = Unfinished(gaveUp, cloud.Length, together: false, report),
             Finished = gaveUp.Count == 0,
@@ -1284,6 +1293,7 @@ public static class FiguresOfMerit
 
         var arrivals = new List<double>(cloud.Length);
         var arrived = new List<PhaseState>(cloud.Length);
+        var atPlane = new List<PhaseState>(cloud.Length);
         var losses = new Dictionary<string, int>(StringComparer.Ordinal);
         var events = new List<IonEvent>(cloud.Length);
         var collisions = 0;
@@ -1316,10 +1326,16 @@ public static class FiguresOfMerit
                 gaveUp.Add((member.Outcome, member.FlightTimeSeconds));
             }
 
-            if (tally.Counts(member.Outcome, member.FinalState.Position))
+            if (tally.Counts(member.Outcome, member.FinalState.Position, member.StruckSurface))
             {
                 arrivals.Add(member.FlightTimeSeconds);
                 arrived.Add(member.FinalState);
+
+                if (member.Outcome == TrajectoryOutcome.StopConditionMet)
+                {
+                    atPlane.Add(member.FinalState);
+                }
+
                 continue;
             }
 
@@ -1355,7 +1371,9 @@ public static class FiguresOfMerit
             Collisions: collisions,
             ScatteredIons: scattered)
         {
+            PlaneArrivals = atPlane.Count == arrived.Count ? null : [.. atPlane],
             Events = events,
+            ArrivedAt = tally.ArrivedAt(),
             DetectorWarnings = tally.Warning() is { } beyond ? [beyond] : [],
             Warnings = [.. Unfinished(gaveUp, cloud.Length, together: true, report), .. selfField],
             Finished = gaveUp.Count == 0,
@@ -1456,7 +1474,7 @@ public static class FiguresOfMerit
 
         var flight = FlyCloud(model, report);
 
-        return flight.Arrived.Count >= 3 ? Emittance.FromPacket(flight.Arrived) : null;
+        return flight.AtPlane.Count >= 3 ? Emittance.FromPacket(flight.AtPlane) : null;
     }
 
     /// <summary>
@@ -2344,7 +2362,7 @@ public static class FiguresOfMerit
             var result = FlyReported(
                 LaunchAt(model, spread * fraction), species, field, settings, detector, null, collisions, k, report);
 
-            if (tally.Counts(result.Outcome, result.FinalState.Position))
+            if (tally.Counts(result.Outcome, result.FinalState.Position, result.StruckSurface))
             {
                 arrived++;
             }

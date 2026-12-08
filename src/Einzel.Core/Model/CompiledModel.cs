@@ -110,6 +110,17 @@ public sealed record CompiledModel
     public bool IsOnDetector(Vec3 position) =>
         DetectorRadiusSi is not { } radius || DetectorOffset(position) <= radius;
 
+    /// <summary>
+    /// The names of the electrodes that are detectors too: an ion that strikes one has arrived.
+    /// Expanded, so a repeated electrode's copies are each listed. Empty where none is declared.
+    /// </summary>
+    public IReadOnlySet<string> Collectors { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>Whether a strike on the named surface is an arrival.</summary>
+    /// <param name="surface">The surface an ion struck, or null where it struck none.</param>
+    /// <returns>True when the model declares that electrode a collector.</returns>
+    public bool IsCollector(string? surface) => surface is not null && Collectors.Contains(surface);
+
     /// <summary>Transport mode.</summary>
     public required string TransportMode { get; init; }
 
@@ -754,13 +765,15 @@ public sealed record CompiledMobility(
 /// Its mobility, or a derived marker: Mason-Schamp needs the ion assembled and validation does
 /// not have it, so the derivation happens where the run does.
 /// </param>
-/// <param name="Population">How many real ions of it there are.</param>
+/// <param name="Population">How many real ions of it there are at the start.</param>
+/// <param name="RateIonsPerSecond">Ions of it arriving each second as a beam, or zero.</param>
 public sealed record CompiledSpecies(
     string Name,
     double MassSi,
     double ChargeSi,
     CompiledMobility Mobility,
-    double Population);
+    double Population,
+    double RateIonsPerSecond = 0.0);
 
 
 /// <summary>The region a density is tracked over, compiled to SI.</summary>

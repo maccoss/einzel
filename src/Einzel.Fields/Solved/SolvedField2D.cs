@@ -31,6 +31,8 @@ public sealed class SolvedField2D : IElectrostaticField, IConductorBounded
     private readonly double _outsidePotential;
     private readonly bool _boundaryIsDiscontinuous;
     private readonly Core.Model.CompiledElectrode[] _conductors;
+    private readonly Core.Model.CompiledElectrode[] _grids;
+    private readonly IFieldInterpolant? _withinGrids;
 
     /// <summary>Creates a field from a solved potential.</summary>
     /// <param name="potential">The solved potential, in volts.</param>
@@ -58,13 +60,17 @@ public sealed class SolvedField2D : IElectrostaticField, IConductorBounded
     /// The electrodes, as solid bodies an ion can strike. Omit for a field whose
     /// geometry is not meant to block anything, and every ion passes through.
     /// </param>
+    /// <param name="withinGrids">
+    /// The interpolant read at a point inside a transparent electrode, or null to read the same one everywhere.
+    /// </param>
     public SolvedField2D(
         ScalarField2D potential,
         IFieldInterpolant interpolant,
         double outsidePotential = 0.0,
         bool allowDiscontinuousDerivatives = false,
         bool boundaryIsDiscontinuous = true,
-        IReadOnlyList<Core.Model.CompiledElectrode>? conductors = null)
+        IReadOnlyList<Core.Model.CompiledElectrode>? conductors = null,
+        IFieldInterpolant? withinGrids = null)
     {
         ArgumentNullException.ThrowIfNull(potential);
         ArgumentNullException.ThrowIfNull(interpolant);
@@ -84,10 +90,34 @@ public sealed class SolvedField2D : IElectrostaticField, IConductorBounded
         _boundaryIsDiscontinuous = boundaryIsDiscontinuous;
 
         // Edge profiles are excluded: they lie along a domain edge rather than
-        // enclosing a body, so there is no interior for an ion to be inside of.
+        // enclosing a body, so there is no interior for an ion to be inside of. And a
+        // transparent electrode - an ideal grid - holds its potential and stops nothing.
         _conductors = conductors is null
             ? []
-            : [.. conductors.Where(e => e.Shape != Core.Model.ElectrodeShape.EdgeProfile)];
+            : [.. conductors.Where(e => e.Shape != Core.Model.ElectrodeShape.EdgeProfile && !e.Transparent)];
+
+        // The inside of an ideal grid is flown through, and is read as the metal it is: from
+        // the nodes as solved, which hold the grid's potential there. The interpolant's
+        // continuation is the free side's potential carried on into the metal - right for
+        // a point outside, and a ramp where an ion inside a grid should find none (0.26 V
+        // on a grid two cells thick in 2 kV/m, ten times the thermal energy of an ion in gas).
+        _withinGrids = withinGrids;
+        _grids = conductors is null || withinGrids is null
+            ? []
+            : [.. conductors.Where(e => e.Shape != Core.Model.ElectrodeShape.EdgeProfile && e.Transparent)];
+    }
+
+    private IFieldInterpolant InterpolantAt(in Vec3 position)
+    {
+        foreach (var grid in _grids)
+        {
+            if (grid.Contains(position.X, position.Y))
+            {
+                return _withinGrids!;
+            }
+        }
+
+        return _interpolant;
     }
 
     /// <inheritdoc/>
@@ -142,7 +172,7 @@ public sealed class SolvedField2D : IElectrostaticField, IConductorBounded
             return Vec3.Zero;
         }
 
-        _interpolant.Gradient(position.X, position.Y, out var dx, out var dy);
+        InterpolantAt(in position).Gradient(position.X, position.Y, out var dx, out var dy);
 
         // E = -grad(phi). No z component: the potential does not vary along z.
         return new Vec3(-dx, -dy, 0.0);
@@ -151,7 +181,7 @@ public sealed class SolvedField2D : IElectrostaticField, IConductorBounded
     /// <inheritdoc/>
     public double PotentialAt(in Vec3 position) =>
         _grid.Contains(position.X, position.Y)
-            ? _interpolant.Value(position.X, position.Y)
+            ? InterpolantAt(in position).Value(position.X, position.Y)
             : _outsidePotential;
 
     /// <inheritdoc/>

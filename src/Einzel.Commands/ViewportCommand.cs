@@ -1833,7 +1833,7 @@ public static class ViewportCommand
             model, gas, species, field, settings, detector, in launch, member, samples, ceiling);
 
         // Asked of every flight, drawn or not, so the tally counts what the bundle flew.
-        var arrived = tally.Counts(flown.Result.Outcome, flown.Result.FinalState.Position);
+        var arrived = tally.Counts(flown.Result.Outcome, flown.Result.FinalState.Position, flown.Result.StruckSurface);
 
         foreach (var warning in flown.CollisionWarnings)
         {
@@ -1883,7 +1883,8 @@ public static class ViewportCommand
     /// </remarks>
     private static string Fate(TrajectoryResult result, bool arrived) => result.Outcome switch
     {
-        TrajectoryOutcome.StopConditionMet when arrived => "arrived",
+        // A strike on an electrode the model collects on is an arrival too.
+        TrajectoryOutcome.StopConditionMet or TrajectoryOutcome.StruckElectrode when arrived => "arrived",
         TrajectoryOutcome.StopConditionMet => DetectorTally.MissedChannel,
         TrajectoryOutcome.StruckElectrode => result.StruckSurface ?? "an electrode",
         _ => result.Outcome.ToString(),

@@ -268,10 +268,12 @@ solve here is a cross-section with translational invariance along that axis, so 
 axial field cannot be represented at all. That needs three dimensions, not another
 rectangle.
 
-**Electrodes are solid, with no way to say otherwise.** Real instruments use mesh
-and grid electrodes that are transparent to most of the beam, and there is
-currently no way to declare one — a mesh would have to be modelled as its wires,
-which the cross-section cannot do either.
+**An electrode may be an ideal grid (schema 0.20).** Real instruments use mesh
+and grid electrodes that are transparent to most of the beam. `"transparent": true`
+on an electrode makes it hold its potential and stop nothing - see the model format
+page. The trap template itself does not use one. What the ideal leaves out is the
+fraction a real mesh stops and the small lens at each of its openings; a mesh modelled
+as its wires is still out of reach of a cross-section.
 
 ## The einzel lens, and why it needed a new operator
 
@@ -3004,11 +3006,12 @@ cooling before the ramp, which gives each ion its own secular phase; this model 
 all at once. So the *sum* over both detectors is what this template can report, and the split
 between them is not.
 
-**A format gap, named rather than built.** The model format carries **one** detector plane,
-and both the LTQ and the Stellar have two. The +x slit gets the plane and the -x slit gets a
-named absorber, so a scan-out efficiency is the arrivals plus the ions itemised against
-`detectorLeft`. That asymmetry is the format's and not the instrument's - a LIB-1 signal,
-since a second real device needs it.
+**Both detectors count.** The model format carried one detector plane where the LTQ and the
+Stellar have two, so the +x slit got the plane, the -x slit a named absorber, and a scan-out
+was the arrivals plus the ions itemized against `detectorLeft`, added by hand. The absorber
+is now declared a collector (`detector.collectors`, schema 0.19), in the cross-sections and,
+for the two dynodes, in `linear-ion-trap-3d`: the run's own arrival count is the scan-out,
+its peak is of both detectors' ions, and `arrivedAt` says how many each took.
 
 **And the rod's thickness is not the missing factor.** `rodDepth` is a guess like the channel
 and the relief, and at 12 mm the slit runs through 8 mm of metal, so a thinner rod looked like
@@ -3686,6 +3689,16 @@ One packet a run at three mobilities five percent apart, transferred and scanned
 | 0.95 K | 3,043 us | 3,098 V/m | 81.9 us | 25.7 |
 | 1.00 K | 3,319 us | 2,926 V/m | 79.9 us | 24.9 |
 | 1.05 K | 3,568 us | 2,770 V/m | 78.2 us | 24.1 |
+
+**The same three as one run** (a mixture, each population fed by its own beam at a third of
+1e7 ions a second through the whole fill, scan, transfer and second scan; schema 0.18): the
+second scan delivers 39,449 / 39,454 / 39,458 ions of the three, at 3,043 / 3,319 / 3,568 us
+into the scan with widths of 81.8 / 79.9 / 78.2 us - the table's numbers, to every printed
+digit, from one run of 2 hours 14 minutes in place of three. Of 68,333 ions of each injected,
+39,450 eluted and 28,720 to 28,760 were held at the end, the rest (about 160 of each) lost.
+With no space charge the populations do not see each other, so agreement is what the
+mixture machinery owes; it is the check that a beam, a timeline and several mobilities are
+carried together correctly on the real geometry.
 
 Converged in the radial density grid (32 against 64 intervals: 1e-5 in the arrival time and
 1e-4 in the width). **Not converged along the axis**: the table is the shipped 512 intervals,

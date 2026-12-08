@@ -160,6 +160,7 @@ public static class ModelValidator
         // phase modes. A check that asks what an instrument is doing must ask over every
         // configuration it has.
         var modes = Modes(document, timeline);
+        var collectors = ValidateCollectors(document.Detector, fields, modes, errors);
         var transport = ValidateTransport(document.Transport, p, modes, errors);
 
         ValidateMagneticTransport(document.Fields, modes, transport, errors);
@@ -177,7 +178,7 @@ public static class ModelValidator
 
         // After transport, because a species may derive its mobility from the gas - which is
         // the same ordering ValidateMobility already needed and for the same reason.
-        var mixture = ValidateSpecies(document, transport.Gas, modes, p, errors);
+        var mixture = ValidateSpecies(document, transport.Gas, modes, timeline, p, errors);
 
         if (errors.Count > 0)
         {
@@ -205,6 +206,7 @@ public static class ModelValidator
             DetectorPoint = detector.Value.Point,
             DetectorNormal = detector.Value.Normal,
             DetectorRadiusSi = detector.Value.Radius,
+            Collectors = collectors,
             TransportMode = transport.Mode,
 
             // A phase that names no mode keeps the model's, which is the same rule its
@@ -274,7 +276,7 @@ public static class ModelValidator
                 Path = "/source/cloud/rate",
                 Constraint = "one rate does not say which of several ion populations is arriving",
                 Observed = new ObservedValue(model.Cloud.RateIonsPerSecond, "1/s"),
-                Suggestion = "model the beam with one \"ion\"; a beam of several species is not built",
+                Suggestion = "declare a \"rate\" on each species that arrives as a beam, and remove this one",
             });
         }
     }
@@ -2426,7 +2428,7 @@ public static class ModelValidator
 
             if (single is not null)
             {
-                into.Add(single);
+                into.Add(single with { Transparent = declared.Transparent });
             }
 
             return;
@@ -2488,7 +2490,7 @@ public static class ModelValidator
 
             if (copy is not null)
             {
-                into.Add(copy);
+                into.Add(copy with { Transparent = declared.Transparent });
             }
         }
     }
@@ -3998,7 +4000,7 @@ public static class ModelValidator
 
             if (single is not null)
             {
-                into.Add(single);
+                into.Add(single with { Transparent = declared.Transparent });
             }
 
             return;
@@ -4062,7 +4064,7 @@ public static class ModelValidator
 
             if (copy is not null)
             {
-                into.Add(copy);
+                into.Add(copy with { Transparent = declared.Transparent });
             }
         }
     }
@@ -4666,6 +4668,111 @@ public static class ModelValidator
     }
 
     /// <summary>
+    /// The electrodes a detector names as collectors, expanded to the names ions are reported
+    /// against.
+    /// </summary>
+    /// <remarks>
+    /// A name has to be an electrode's, or a typo would declare a detector that never collects
+    /// and the run would say only that fewer ions arrived. A name also stands for every
+    /// electrode named with it and a hyphen after - a repeat's copies <c>stem-0</c>,
+    /// <c>stem-1</c>, or the pieces one conductor is written as. Refused where the
+    /// run steps a density in any phase: a density's strikes are its named losses, and counting
+    /// some of them as arrivals there is not built.
+    /// </remarks>
+    private static HashSet<string> ValidateCollectors(
+        DetectorDocument? detector,
+        IReadOnlyList<CompiledField>? fields,
+        IReadOnlyCollection<string> modes,
+        List<EinzelError> errors)
+    {
+        var collectors = new HashSet<string>(StringComparer.Ordinal);
+
+        if (detector?.Collectors is not { Count: > 0 } declared)
+        {
+            return collectors;
+        }
+
+        if (modes.Contains("diffusion"))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/detector/collectors",
+                Constraint = "electrodes that collect are counted where trajectories are flown; this "
+                    + "run steps a density in at least one phase, where a strike is a named loss",
+                Suggestion = "remove \"collectors\" and read what each surface took from the run's "
+                    + "losses, or fly the model as trajectories",
+            });
+
+            return collectors;
+        }
+
+        var names = new List<string>();
+        var transparent = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var field in fields ?? [])
+        {
+            names.AddRange(field.Solve?.Electrodes.Select(e => e.Name) ?? []);
+            names.AddRange(field.Solve3D?.Electrodes.Select(e => e.Name) ?? []);
+            transparent.UnionWith(field.Solve?.Electrodes.Where(e => e.Transparent).Select(e => e.Name) ?? []);
+            transparent.UnionWith(field.Solve3D?.Electrodes.Where(e => e.Transparent).Select(e => e.Name) ?? []);
+        }
+
+        for (var i = 0; i < declared.Count; i++)
+        {
+            var name = declared[i];
+
+            // Its own name, or the stem several electrodes share before a hyphen: "ring" for a
+            // repeat's ring-0, ring-1, and "dynode" for dynode-1a, dynode-1b.
+            var named = names
+                .Where(n => string.Equals(n, name, StringComparison.Ordinal)
+                    || (!string.IsNullOrEmpty(name)
+                        && n.StartsWith(name + "-", StringComparison.Ordinal)))
+                .ToList();
+
+            // A transparent electrode stops nothing, so it collects nothing: a name that covers
+            // only such electrodes is refused, and one that covers solid ones too collects on those.
+            var matched = named.Where(n => !transparent.Contains(n)).ToList();
+
+            if (named.Count > 0 && matched.Count == 0)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"/detector/collectors/{i}",
+                    Constraint = $"'{named[0]}' is transparent, so no ion ends on it and it would collect nothing",
+                    Suggestion = "collect on a solid electrode behind the grid, or remove \"transparent\"",
+                });
+
+                continue;
+            }
+
+            if (matched.Count == 0)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"/detector/collectors/{i}",
+                    Constraint = $"'{name}' is not the name of an electrode in any solved element, so "
+                        + "it would collect nothing",
+                    Suggestion = names.Count > 0
+                        ? "name one of: " + string.Join(", ", names.Distinct(StringComparer.Ordinal).Take(12))
+                        : "this model has no solved element, and so no electrode to collect on",
+                });
+
+                continue;
+            }
+
+            foreach (var match in matched)
+            {
+                collectors.Add(match);
+            }
+        }
+
+        return collectors;
+    }
+
+    /// <summary>
     /// Refuses a phase that sets a parameter the detector's radius is written over.
     /// </summary>
     /// <remarks>
@@ -5215,6 +5322,7 @@ public static class ModelValidator
         ModelDocument document,
         CompiledGas gas,
         IReadOnlyCollection<string> modes,
+        IReadOnlyList<PhaseSurface> timeline,
         IReadOnlyDictionary<string, Quantity> p,
         List<EinzelError> errors)
     {
@@ -5289,24 +5397,25 @@ public static class ModelValidator
             return [];
         }
 
-        // A sequenced run takes its own path, and that path steps ONE density: it would
-        // run the first population's mass against a derived mobility, produce one packet
-        // and report nothing about the rest. Refused by name rather than run, because a
-        // mixture with an elution ramp is precisely what this feature is for and getting
-        // one population back would look exactly like getting the right answer.
-        if (document.Sequence is { Count: > 0 }
-            || (document.Fields?.Any(f => f?.Solve?.Stages is { Count: > 0 }
-                || f?.Solve3d?.Stages is { Count: > 0 }) ?? false))
+        // A mixture in a timeline is stepped as densities through every phase: there is no
+        // conversion of several populations to trajectories and back, so a phase that flies
+        // trajectories is refused by name rather than run as the first population.
+        //
+        // Asked of the resolved timeline, which is the model's `sequence` or a solve's `stages`,
+        // whichever declares it: a staged timeline with a trajectory stage is the same run.
+        var phaseModes = timeline
+            .Select(phase => phase.Mode ?? document.Transport?.Mode ?? "trajectory");
+
+        if (phaseModes.Any(mode => !string.Equals(mode, "diffusion", StringComparison.Ordinal)))
         {
             errors.Add(new EinzelError
             {
                 Code = ErrorCodes.SchemaInvalid,
                 Path = "/species",
-                Constraint = "a sequenced run steps one density, so it cannot carry several ion "
-                    + "populations in this build",
-                Suggestion = "run the sequence with a single \"ion\", or run the mixture without a "
-                    + "sequence. Stepping several populations through a timeline needs the "
-                    + "sequenced path to take the mixture stepper, which it does not yet",
+                Constraint = "several ion populations are stepped as densities in every phase; this "
+                    + "timeline has a phase that flies trajectories",
+                Suggestion = "set every phase's mode to \"diffusion\", or run that sequence with a "
+                    + "single \"ion\"",
             });
             return [];
         }
@@ -5401,7 +5510,30 @@ public static class ModelValidator
             // another, and a population defaulted to zero would be present in the separation and
             // absent from the space charge - the two halves of the same run disagreeing about
             // whether it is there.
-            if (member.Population <= 0.0)
+            var rate = Optional(
+                member.Rate, $"{at}/rate", Dimension.Dimensionless / Dimension.TimeDimension, p, errors);
+
+            if (rate is null)
+            {
+                continue;
+            }
+
+            if (rate.Value < 0.0)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = $"{at}/rate",
+                    Constraint = "a beam's rate cannot be negative",
+                    Observed = new ObservedValue(rate.Value, "1/s"),
+                    Suggestion = "omit it for a packet alone",
+                });
+                continue;
+            }
+
+            // A species fed by a beam may begin empty; one with neither a packet nor a beam is
+            // not there at all.
+            if (member.Population < 0.0 || (member.Population == 0.0 && !(rate.Value > 0.0)))
             {
                 errors.Add(new EinzelError
                 {
@@ -5431,7 +5563,8 @@ public static class ModelValidator
                 massToCharge.Value.SiValue * Math.Abs(member.ChargeNumber),
                 Quantity.From(member.ChargeNumber, "e").SiValue,
                 mobility,
-                member.Population));
+                member.Population,
+                rate.Value));
         }
 
         return compiled;
@@ -5766,7 +5899,7 @@ public static class ModelValidator
         {
             foreach (var electrode in element.Solve?.Electrodes ?? [])
             {
-                if (!electrode.Contains(source.X, source.Y))
+                if (electrode.Transparent || !electrode.Contains(source.X, source.Y))
                 {
                     continue;
                 }
@@ -5790,7 +5923,7 @@ public static class ModelValidator
 
             foreach (var electrode in element.Solve3D?.Electrodes ?? [])
             {
-                if (!electrode.Contains(source.X, source.Y, source.Z))
+                if (electrode.Transparent || !electrode.Contains(source.X, source.Y, source.Z))
                 {
                     continue;
                 }
