@@ -6624,4 +6624,14 @@ Two findings from Stage 1 that bear on the spec:
   theirs, and the slot and dynode tests read the run's own count where they summed by hand.
   **Not done**: a second detector *plane*; collectors in a density run; and a single nominal
   ion's flight time is still of an ion that reaches the plane.
+  **From review**: the packet's emittance, its Twiss orientation and its mean arrival
+  energy were taken over every arrival, so ions that ended on a collector were pooled with
+  the packet crossing the plane; they are taken over the plane's arrivals alone
+  (`CloudFlight.AtPlane`). `einzel compare` counted collector strikes as arrivals on its
+  trajectory side and as losses on its diffusive side, and now refuses a model that
+  declares collectors. The viewport labelled a path ending on a collector by its electrode
+  and labels it arrived. Each has a test that fails with its fix reverted. A sequenced
+  trajectory leg asked the outcome before the tally and would have counted such a strike as
+  a loss; fixed, and untested, since a sequence with any diffusive phase refuses
+  collectors and no other sequence takes that path.
 

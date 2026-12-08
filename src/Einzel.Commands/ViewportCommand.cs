@@ -1883,7 +1883,8 @@ public static class ViewportCommand
     /// </remarks>
     private static string Fate(TrajectoryResult result, bool arrived) => result.Outcome switch
     {
-        TrajectoryOutcome.StopConditionMet when arrived => "arrived",
+        // A strike on an electrode the model collects on is an arrival too.
+        TrajectoryOutcome.StopConditionMet or TrajectoryOutcome.StruckElectrode when arrived => "arrived",
         TrajectoryOutcome.StopConditionMet => DetectorTally.MissedChannel,
         TrajectoryOutcome.StruckElectrode => result.StruckSurface ?? "an electrode",
         _ => result.Outcome.ToString(),

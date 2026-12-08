@@ -905,7 +905,9 @@ public static class SequencedRun
                     flying.Add(flight.FinalState);
                     break;
 
-                case TrajectoryOutcome.StopConditionMet
+                // Asked of the tally before the outcome: an ion that ended on an electrode the
+                // model collects on is an arrival, though its outcome is a strike.
+                case TrajectoryOutcome.StopConditionMet or TrajectoryOutcome.StruckElectrode
                     when tally.Counts(flight.Outcome, flight.FinalState.Position, flight.StruckSurface):
                     arrived++;
                     break;

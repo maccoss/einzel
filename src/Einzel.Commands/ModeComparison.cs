@@ -124,6 +124,23 @@ public static class ModeComparison
             });
         }
 
+        // An electrode that collects is an arrival to the trajectory side and a named loss to
+        // the diffusive side, which does not know of collectors. The two would be counting
+        // different ions, and the difference would read as the modes disagreeing.
+        if (model.Collectors.Count > 0)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.RegimeInvalid,
+                Path = "/detector/collectors",
+                Constraint = "einzel compare runs the model in the diffusive mode as well as the "
+                    + "trajectory mode, and a density run does not count strikes on a collecting "
+                    + "electrode as arrivals",
+                Suggestion = "compare a copy of the model without \"collectors\", so both modes "
+                    + "count arrivals at the detector plane",
+            });
+        }
+
         // The comparison is of two transit times, and a beam has none.
         DiffusionRun.RefuseTransitOfABeam(model, "einzel compare");
 

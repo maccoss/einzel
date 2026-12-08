@@ -82,6 +82,66 @@ public sealed class DetectorCollectorTests(ITestOutputHelper output) : IDisposab
         Assert.Contains(Errors(diffusive), e => e == "/detector/collectors");
     }
 
+    /// <summary>
+    /// The packet's emittance is of the ions that crossed the plane. The jaws' ions are
+    /// arrivals for the count and are not part of that packet: with both jaws collecting,
+    /// every figure about the packet at the plane is what it was with neither.
+    /// </summary>
+    [Fact]
+    public void ThePacketAtThePlaneIsNotMixedWithWhatTheCollectorsTook()
+    {
+        // A warm cloud, so the packet has a divergence and an emittance that is not zero for
+        // every subset of it.
+        static void Warm(JsonObject model) =>
+            model["source"]!["cloud"]!["temperature"] = new JsonObject { ["value"] = 300.0, ["unit"] = "K" };
+
+        var plain = Ensemble(Run(Slit([], Warm)));
+        var both = Ensemble(Run(Slit(["slitUpper", "slitLower"], Warm)));
+
+        Assert.True(plain.GetProperty("emittanceMmMrad").GetDouble() > 0.0);
+        Assert.True(both.GetProperty("arrived").GetInt32() > plain.GetProperty("arrived").GetInt32());
+
+        var compared = 0;
+
+        foreach (var property in plain.EnumerateObject())
+        {
+            if (!property.Name.Contains("mittance", StringComparison.Ordinal)
+                && !property.Name.Contains("Twiss", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            Assert.True(both.TryGetProperty(property.Name, out var other), property.Name);
+            Assert.Equal(property.Value.ToString(), other.ToString());
+            compared++;
+        }
+
+        output.WriteLine($"{compared} packet figures compared");
+        Assert.True(compared >= 2);
+    }
+
+    /// <summary>The mode comparison counts arrivals at the plane on both sides, or not at all.</summary>
+    [Fact]
+    public void AComparisonOfModesRefusesCollectors()
+    {
+        var (exit, stdout, stderr) = Invoke("compare", Slit("slitUpper"), "--json");
+
+        Assert.NotEqual(0, exit);
+        Assert.Contains("/detector/collectors", stdout + stderr, StringComparison.Ordinal);
+    }
+
+    /// <summary>A path that ends on a collector is drawn as arrived, as the run counts it.</summary>
+    [Fact]
+    public void TheViewportLabelsACollectorStrikeAsArrived()
+    {
+        var plain = Einzel.Commands.ViewportCommand.Execute(Slit());
+        var both = Einzel.Commands.ViewportCommand.Execute(Slit("slitUpper", "slitLower"));
+
+        // The control: with no collector some drawn paths end on a jaw, and say so.
+        Assert.Contains(plain.Trajectories, t => t.Fate.StartsWith("slit", StringComparison.Ordinal));
+        Assert.All(both.Trajectories, t => Assert.Equal("arrived", t.Fate));
+    }
+
     private static double Sigma(double p, int n) => 4.0 * Math.Sqrt(p * (1.0 - p) / n);
 
     private static int Loss(JsonElement ensemble, string surface) =>
