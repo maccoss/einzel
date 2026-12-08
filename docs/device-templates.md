@@ -3688,6 +3688,16 @@ One packet a run at three mobilities five percent apart, transferred and scanned
 | 1.00 K | 3,319 us | 2,926 V/m | 79.9 us | 24.9 |
 | 1.05 K | 3,568 us | 2,770 V/m | 78.2 us | 24.1 |
 
+**The same three as one run** (a mixture, each population fed by its own beam at a third of
+1e7 ions a second through the whole fill, scan, transfer and second scan; schema 0.18): the
+second scan delivers 39,449 / 39,454 / 39,458 ions of the three, at 3,043 / 3,319 / 3,568 us
+into the scan with widths of 81.8 / 79.9 / 78.2 us - the table's numbers, to every printed
+digit, from one run of 2 hours 14 minutes in place of three. Of 68,333 ions of each injected,
+39,450 eluted and 28,720 to 28,760 were held at the end, the rest (about 160 of each) lost.
+With no space charge the populations do not see each other, so agreement is what the
+mixture machinery owes; it is the check that a beam, a timeline and several mobilities are
+carried together correctly on the real geometry.
+
 Converged in the radial density grid (32 against 64 intervals: 1e-5 in the arrival time and
 1e-4 in the width). **Not converged along the axis**: the table is the shipped 512 intervals,
 and the reference ion's width is 109.8 / 79.9 / 63.5 us at 256 / 512 / 1024, extrapolating to
