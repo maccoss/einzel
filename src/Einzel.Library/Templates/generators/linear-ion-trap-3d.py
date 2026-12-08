@@ -108,7 +108,7 @@ ARC = 25
 
 
 def arc_ring(name, sx, half, inner, outer, lower, upper, potential):
-    centre = "(domainHalfWidth - housingClearance + dynodeDistance)"
+    centre = "dynodeCentreX"
     s = "" if half > 0 else "-"
     return {
         "name": name, "shape": "prism", "axis": "y", "lower": q(lower, "mm"), "upper": q(upper, "mm"),
@@ -123,7 +123,7 @@ def arc_ring(name, sx, half, inner, outer, lower, upper, potential):
 
 
 def detector_solve(side, sx):
-    centre = f"{sx}(domainHalfWidth - housingClearance + dynodeDistance)"
+    centre = f"{sx}dynodeCentreX"
     top = "dynodeHeight + cupDepth + dynodeThickness"
     electrodes = []
     for k in range(CUP_RINGS):
@@ -141,7 +141,7 @@ def detector_solve(side, sx):
                 f"dynode{side}-{k}{label}", sx, half,
                 f"dynodeRadius * {k / CUP_RINGS:.6f}", f"dynodeRadius * {(k + 1) / CUP_RINGS:.6f}", face, top, "dynodePotential"))
     for label, half in (("a", +1), ("b", -1)):
-        electrodes.append(arc_ring(f"shield{side}-{label}", sx, half, "shieldInner", "shieldOuter", "shieldRim", f"{top} + shieldGap", "0 * dynodePotential"))
+        electrodes.append(arc_ring(f"shield{side}-{label}", sx, half, "shieldInner", "shieldOuter", f"min(shieldRim, {top})", f"{top} + shieldGap", "0 * dynodePotential"))
     electrodes.append({
         "name": f"shield{side}-cap", "shape": "cylinder", "axis": "y",
         "centreX": q(centre, "mm"), "centreY": q("0 * dynodeHeight", "mm"), "centreZ": q("0 * dynodeHeight", "mm"),
@@ -237,7 +237,7 @@ doc = {
 
         "rodBackX": {"expression": "xStretch + rodDepth", "unit": "mm"},
         "dynodeDistance": {"value": 34.5, "unit": "mm", "minimum": 28.0, "maximum": 80.0, "provenance": "drawn", "source": "Schwartz 2002, Figure 3, scaled from the 37 mm center section", "description": "From the back face of an x rod to the axis of the conversion dynode behind it. Measured off the paper's Figure 3 at 34.2 and 34.8 mm in its two panels."},
-        "dynodeRadius": {"value": 15.8, "unit": "mm", "minimum": 2.0, "maximum": 20.0, "provenance": "drawn", "source": "Schwartz 2002, Figure 3", "description": "Radius of the conversion dynode, which the figure shows face-on from above."},
+        "dynodeRadius": {"value": 15.8, "unit": "mm", "minimum": 2.0, "maximum": 15.9, "provenance": "drawn", "source": "Schwartz 2002, Figure 3", "description": "Radius of the conversion dynode, which the figure shows face-on from above."},
         "shieldInner": {"value": 22.3, "unit": "mm", "minimum": 16.0, "maximum": 24.0, "provenance": "drawn", "source": "Schwartz 2002, Figure 3", "description": "Inner radius of the ring round the dynode in the figure, taken here to be a grounded shield. The paper does not say what the ring is."},
         "shieldOuter": {"value": 26.9, "unit": "mm", "minimum": 24.5, "maximum": 27.5, "provenance": "drawn", "source": "Schwartz 2002, Figure 3", "description": "Outer radius of the same ring."},
         "dynodeHeight": {"value": 7.0, "unit": "mm", "minimum": 2.0, "maximum": 30.0, "provenance": "fitted", "source": "where the 100 eV and 10 keV ions of Schwartz 2002 Figure 3 land", "description": "Height of the dynode cup's rim above the plane the ions leave in. A top view cannot show it, so it is fitted with shieldRim and cupDepth: 100 eV ions land 30 to 32 mm behind the rod against about 26 in the figure, 10 keV ions 43 to 44 against about 44."},
@@ -248,7 +248,10 @@ doc = {
         "dynodePotential": {"value": -15000.0, "unit": "V", "minimum": -20000.0, "maximum": 20000.0, "provenance": "published", "source": "Schwartz 2002: a conversion dynode held at 15 kV for positive ions", "description": "Potential of both conversion dynodes: negative for positive ions."},
         "detectorCellSize": {"value": 1.0, "unit": "mm", "minimum": 0.25, "maximum": 4.0, "provenance": "chosen", "description": "Mesh of the two detector solves, coarser than the trap's: nothing behind the rods is finer than a millimeter."},
         "detectorDepthY": {"value": 16.3, "unit": "mm", "minimum": 8.0, "maximum": 60.0, "provenance": "chosen", "description": "How far the detector solves reach on the side away from the dynodes. Not a round number on purpose: at 16.0 the back of each dynode lies exactly on a plane of mesh nodes."},
-        "detectorFarX": {"expression": "domainHalfWidth - housingClearance + dynodeDistance + shieldOuter + 6 * housingClearance", "unit": "mm"},
+        # The published distance, unless the housing is so wide that the shield would start before the
+        # detector solve does: then the whole assembly moves out with it.
+        "dynodeCentreX": {"expression": "domainHalfWidth + max(dynodeDistance - housingClearance, shieldOuter + detectorCellSize)", "unit": "mm"},
+        "detectorFarX": {"expression": "dynodeCentreX + shieldOuter + 9 * detectorCellSize", "unit": "mm"},
         "domainHalfWidth": {"expression": "rodBackX + housingClearance", "unit": "mm"},
         "rodHalfLength": {"expression": "centreHalfLength + sectionGap + endLength", "unit": "mm"},
         "domainHalfLength": {"expression": "rodHalfLength + lensGap + lensThickness + housingClearance", "unit": "mm"},

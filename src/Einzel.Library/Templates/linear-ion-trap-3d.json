@@ -228,7 +228,7 @@
       "value": 15.8,
       "unit": "mm",
       "minimum": 2.0,
-      "maximum": 20.0,
+      "maximum": 15.9,
       "provenance": "drawn",
       "source": "Schwartz 2002, Figure 3",
       "description": "Radius of the conversion dynode, which the figure shows face-on from above."
@@ -318,8 +318,12 @@
       "provenance": "chosen",
       "description": "How far the detector solves reach on the side away from the dynodes. Not a round number on purpose: at 16.0 the back of each dynode lies exactly on a plane of mesh nodes."
     },
+    "dynodeCentreX": {
+      "expression": "domainHalfWidth + max(dynodeDistance - housingClearance, shieldOuter + detectorCellSize)",
+      "unit": "mm"
+    },
     "detectorFarX": {
-      "expression": "domainHalfWidth - housingClearance + dynodeDistance + shieldOuter + 6 * housingClearance",
+      "expression": "dynodeCentreX + shieldOuter + 9 * detectorCellSize",
       "unit": "mm"
     },
     "domainHalfWidth": {
@@ -2798,7 +2802,7 @@
             "shape": "cylinder",
             "axis": "y",
             "centreX": {
-              "expression": "(domainHalfWidth - housingClearance + dynodeDistance)",
+              "expression": "dynodeCentreX",
               "unit": "mm"
             },
             "centreY": {
@@ -2846,7 +2850,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.333333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -2861,7 +2865,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.166667 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.166667 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -2895,7 +2899,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.333333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -2910,7 +2914,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.166667 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.166667 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -2944,7 +2948,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.500000 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -2959,7 +2963,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.333333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -2993,7 +2997,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.500000 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3008,7 +3012,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.333333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3042,7 +3046,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.666667 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3057,7 +3061,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.500000 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3091,7 +3095,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.666667 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3106,7 +3110,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.500000 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3140,7 +3144,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.833333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3155,7 +3159,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.666667 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3189,7 +3193,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX + dynodeRadius * 0.833333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3204,7 +3208,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.666667 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3238,7 +3242,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 1.000000 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX + dynodeRadius * 1.000000 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3253,7 +3257,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.833333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3287,7 +3291,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 1.000000 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX + dynodeRadius * 1.000000 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3302,7 +3306,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX - dynodeRadius * 0.833333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3321,7 +3325,7 @@
             "shape": "prism",
             "axis": "y",
             "lower": {
-              "expression": "shieldRim",
+              "expression": "min(shieldRim, dynodeHeight + cupDepth + dynodeThickness)",
               "unit": "mm"
             },
             "upper": {
@@ -3336,7 +3340,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) + shieldOuter * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX + shieldOuter * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3351,7 +3355,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) - shieldInner * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX - shieldInner * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3370,7 +3374,7 @@
             "shape": "prism",
             "axis": "y",
             "lower": {
-              "expression": "shieldRim",
+              "expression": "min(shieldRim, dynodeHeight + cupDepth + dynodeThickness)",
               "unit": "mm"
             },
             "upper": {
@@ -3385,7 +3389,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) + shieldOuter * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX + shieldOuter * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3400,7 +3404,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "((domainHalfWidth - housingClearance + dynodeDistance) - shieldInner * cosPi(j / 24))",
+                  "expression": "(dynodeCentreX - shieldInner * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3419,7 +3423,7 @@
             "shape": "cylinder",
             "axis": "y",
             "centreX": {
-              "expression": "(domainHalfWidth - housingClearance + dynodeDistance)",
+              "expression": "dynodeCentreX",
               "unit": "mm"
             },
             "centreY": {
@@ -3487,7 +3491,7 @@
             "shape": "cylinder",
             "axis": "y",
             "centreX": {
-              "expression": "-(domainHalfWidth - housingClearance + dynodeDistance)",
+              "expression": "-dynodeCentreX",
               "unit": "mm"
             },
             "centreY": {
@@ -3535,7 +3539,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.333333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3550,7 +3554,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.166667 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.166667 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3584,7 +3588,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.333333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3599,7 +3603,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.166667 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.166667 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3633,7 +3637,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.500000 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3648,7 +3652,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.333333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3682,7 +3686,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.500000 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3697,7 +3701,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.333333 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.333333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3731,7 +3735,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.666667 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3746,7 +3750,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.500000 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3780,7 +3784,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.666667 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3795,7 +3799,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.500000 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.500000 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3829,7 +3833,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.833333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3844,7 +3848,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.666667 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3878,7 +3882,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX + dynodeRadius * 0.833333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3893,7 +3897,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.666667 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.666667 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3927,7 +3931,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 1.000000 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX + dynodeRadius * 1.000000 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3942,7 +3946,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.833333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3976,7 +3980,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) + dynodeRadius * 1.000000 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX + dynodeRadius * 1.000000 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -3991,7 +3995,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) - dynodeRadius * 0.833333 * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX - dynodeRadius * 0.833333 * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -4010,7 +4014,7 @@
             "shape": "prism",
             "axis": "y",
             "lower": {
-              "expression": "shieldRim",
+              "expression": "min(shieldRim, dynodeHeight + cupDepth + dynodeThickness)",
               "unit": "mm"
             },
             "upper": {
@@ -4025,7 +4029,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) + shieldOuter * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX + shieldOuter * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -4040,7 +4044,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) - shieldInner * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX - shieldInner * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -4059,7 +4063,7 @@
             "shape": "prism",
             "axis": "y",
             "lower": {
-              "expression": "shieldRim",
+              "expression": "min(shieldRim, dynodeHeight + cupDepth + dynodeThickness)",
               "unit": "mm"
             },
             "upper": {
@@ -4074,7 +4078,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) + shieldOuter * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX + shieldOuter * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -4089,7 +4093,7 @@
                 },
                 "index": "j",
                 "x": {
-                  "expression": "-((domainHalfWidth - housingClearance + dynodeDistance) - shieldInner * cosPi(j / 24))",
+                  "expression": "-(dynodeCentreX - shieldInner * cosPi(j / 24))",
                   "unit": "mm"
                 },
                 "y": {
@@ -4108,7 +4112,7 @@
             "shape": "cylinder",
             "axis": "y",
             "centreX": {
-              "expression": "-(domainHalfWidth - housingClearance + dynodeDistance)",
+              "expression": "-dynodeCentreX",
               "unit": "mm"
             },
             "centreY": {

@@ -6374,3 +6374,10 @@ Two findings from Stage 1 that bear on the spec:
   each dynode exactly on a plane of mesh nodes (232 arms); the domain's depth is 16.3 mm, not
   16, for that reason. `LinearIonTrapDynodeTests` launches from the end of the slot at both
   energies on both sides and asks for the dynode, the landing band and mirror symmetry.
+  **From review**: a third test assumed one volume solve - `ADrivenVolumeSolveIsBilledItsChannels`
+  in the command-line tests, which the first commit never ran - and now reads the trap's own.
+  And three parameter ranges could put the detector outside its own solve or its parts through
+  each other: a wide housing clearance or a short dynode distance (the assembly now moves out
+  with the housing, `dynodeCentreX`), a dynode wider than its shield's bore (its maximum is now
+  15.9 mm, under the bore's 16 mm minimum) and a shield edge above the shield's top (held at
+  it). Validated at both ends of every detector parameter; the shipped values are unchanged.

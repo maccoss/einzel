@@ -89,7 +89,9 @@ public sealed class SolveMemoryEstimateTests(ITestOutputHelper output) : IDispos
     public void ADrivenVolumeSolveIsBilledItsChannels()
     {
         var outcome = Estimate("linear-ion-trap-3d");
-        var element = Assert.Single(outcome.Elements, e => e.Nodes.Count == 3);
+
+        // The trap's own solve, the first: the two behind it are the static detector solves.
+        var element = outcome.Elements.First(e => e.Nodes.Count == 3);
 
         var perNode = element.MemoryMiB * 1024.0 * 1024.0 / element.NodeCount;
 
