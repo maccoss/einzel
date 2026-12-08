@@ -6312,3 +6312,29 @@ Two findings from Stage 1 that bear on the spec:
   The hash depends on this build's writer, so a release that changes what it writes makes results
   read stale - the safe direction - which the remarks say. `ReorderedParametersLeaveTheResultCurrent`
   and `AnOverflowingNumberIsAValidationErrorNotAnInternalOne` each fail with their fix removed.
+
+- **The linear ion trap's slot: the depth was published all along, and the cut-away behind it
+  is fitted.** Scan-out through both slits stood at 45.3 percent against the 2002 paper's
+  predicted 88, attributed to a slot profile the paper does not give. The trap's own patent
+  gives the depth - US 6,797,950, Schwartz and Senko: 1.0 mm for the 0.25 mm slot, three to five
+  widths preferred, above 80 percent ejected - and it was never read, because the papers were.
+  **Three things were holding the number down, measured apart on 2,000 ions a point.** The
+  cut-away's shape: parallel walls catch 22 to 32 percent of the ions, and one that tapers open
+  to 10 mm at the rod's back catches 4, wherever it starts. The mesh: the slot is two cells wide
+  at the default 32 cells per field radius, and the same shape reads 65.0 / 72.2 / 80.6 / 81.4
+  percent at 32 / 64 / 128 / 256. The launch: from 0.3 mm off axis 16 percent of ions strike the
+  rod face beside the slot, against 4 from a cooled cloud. Together: **80.6 percent at the
+  published depth** against the patent's "greater than 80", and 87.9 at 0.5 mm against the
+  paper's 88. `slotDepth` is 1.0 mm and marked published; `reliefBackRatio` is new, 40, marked
+  fitted, in `linear-ion-trap`, `linear-ion-trap-3d`, `stellar-ion-trap` and the two trap
+  examples, whose held and ejected outcomes are unchanged. The default mesh stays at 32, which
+  the trapping field was checked at; a scan-out is to be read at 128, two minutes a point.
+  **What made this cheap was noticing the cost**: a fixed-working-point run of 2,000 ions is 50
+  seconds, where the "hours" belonged to RF-ramp scans, so thirty-odd shapes were run instead of
+  four. One early result was an artifact and is recorded as one: at 32 cells a tighter cloud
+  passed fewer ions than a looser one; at 128 it is the other way, as it should be.
+  `LinearIonTrapSlotTests` holds the taper against parallel walls and 128 cells against 32, on
+  400 ions (80.0, 61.0 and 64.2 percent); `FaceOnNodePlaneSurveyTests`' four pinned counts for
+  these geometries moved with the outline. The generators also wrote CRLF on Windows and now
+  write LF. Not established: the taper's real angle, whether the released slot is shallower than
+  the patent's optimum, and the split between the two detectors.

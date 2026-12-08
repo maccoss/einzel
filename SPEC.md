@@ -3932,7 +3932,16 @@ the UI and render threads.
     dipole of 1.26e-3 and a hexapole of 1.84e-4 at one slit, 2.8e-15 and 8.6e-16 at two, since
     a slit in each x rod is symmetric about x. The quadrupole term moves 0.8219 to 0.8214, so
     no working point shifts. Scan-out doubles to 45.3 per cent and stays at half the paper's
-    88; the profile is the remaining factor and the rod's thickness is refuted. The split
+    88; ~~the profile is the remaining factor~~ and the rod's thickness is refuted. **The slot
+    is worked out, 2026-12-07**: its depth is published in the trap's own patent (US 6,797,950:
+    1.0 mm for the 0.25 mm slot, above 80 per cent ejected), and the cut-away behind it is
+    fitted - tapering open to 10 mm at the rod's back - which with a cooled cloud and a mesh
+    that resolves the slot (128 cells per field radius; the default 32 reads fifteen points
+    low) gives **80.6 per cent**, and 87.9 at a 0.5 mm depth against the paper's 88. Parallel
+    walls give 62.9. Three causes, measured apart: the cut-away's shape, the mesh at the slot
+    and the off-axis launch. `LinearIonTrapSlotTests`; `docs/device-templates.md`, "The slot,
+    from the patent and from a fit". Not established: the taper's real angle, and whether the
+    released slot is shallower than the patent's optimum. The split
     between the two detectors is launch coherence rather than geometry - the field is symmetric
     to 1.5e-6 inside the trapping region - so the sum is reportable and the split is not. **And
     the format carries one detector plane where both instruments have two**, a LIB-1 signal

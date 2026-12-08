@@ -3016,6 +3016,57 @@ the obvious candidate for the factor of two. Scanned at the shipped relief: **45
 36.7 / 47.7 per cent** through 3.5 / 4.5 / 6.0 / 8.0 mm of metal - non-monotone, no trend, and
 the thickest rod the highest. Refuted.
 
+### The slot, from the patent and from a fit
+
+**This section supersedes the scan-out figures in the two below it**, which were measured on
+a slot whose depth and cut-away were both guesses, at the template's default mesh, from a
+launch 0.3 mm off axis. Three things were holding the number down and only one was the slot.
+
+**The depth is published, in the trap's own patent.** US 6,797,950 (Schwartz and Senko)
+describes the 2002 paper's trap - a 4 mm field radius, 12 / 37 / 12 mm sections - and gives
+what the paper does not: a 0.25 mm slot is the optimum width, 30 mm its length, and **1.0 mm
+its optimum depth, three to five slot widths preferred**, with ejection efficiency above 80
+per cent. The rod here is 8 mm thick at the slot, so a 1.0 mm depth means the metal behind
+is cut away. How is not published beyond US 8,415,617 saying the slots are narrowest at the
+electrode surface and open outward. `slotDepth` is now 1.0 mm and marked published;
+`reliefBackRatio` is new, the cut-away's half-height at the rod's back, and marked fitted.
+
+**Measured**: 2,000 ions, a cooled cloud on the axis (0.04 mm, 300 K), effective q 0.875 with
+the paper's excitation, scan-out through both slits, about one point of counting error each.
+
+| slot depth | cut-away, at the channel to at the back | 32 cells per r0 | 128 cells per r0 |
+| --- | --- | --- | --- |
+| 1.0 mm | none, the channel runs through | 8.4 % | 11.7 % |
+| 1.0 mm | 2 mm, parallel walls | 45.0 % | 62.9 % |
+| 1.0 mm | 2 mm opening to 4 mm | - | 75.6 % |
+| 1.0 mm | 2 mm opening to 6 mm | 61.0 % | 79.0 % |
+| **1.0 mm** | **2 mm opening to 10 mm (shipped)** | 65.0 % | **80.6 %** |
+| 1.0 mm | 0.25, 1 or 4 mm opening to 10 mm | 65.5, 65.1, 63.7 % | 81.0, 81.1, 80.2 % |
+| 0.75 mm | 2 mm opening to 10 mm | - | 86.0 % |
+| 0.5 mm | 2 mm opening to 10 mm | 74.0 % | 87.9 % |
+| 0.5 mm | 2 mm, parallel walls (the old shipped shape) | 45.1 % | 62.9 % |
+
+**The taper is the cut-away's whole effect.** Parallel walls catch 22 to 32 per cent of the
+ions; opening to 10 mm at the back brings that to 4, and where the cut-away starts hardly
+matters. What is left at the published depth is the slot's own walls, 13 per cent, which a
+shallower slot halves: 0.5 mm reaches 87.9 per cent, the paper's predicted 88. The template
+keeps the published 1.0 mm and reads 80.6 against the patent's "greater than 80".
+
+**The mesh was a third of the old shortfall.** The slot is two cells wide at the default 32
+cells per field radius, and the shipped shape reads 65.0 / 72.2 / 80.6 / 81.4 per cent at
+32 / 64 / 128 / 256: converged at 128 and fifteen points low at the default. The trapping
+field does not need this - the quadrupole term and the working point were checked at 32 - so
+the default stays, and a scan-out is to be read at 128, where a point of 2,000 ions takes two
+minutes. **And the launch was the rest**: from the template's 0.3 mm offset 16 per cent of
+ions strike the rod face beside the slot before its shape has any say, against 4 from a
+cooled cloud. The cloud's size matters in the direction it should once the mesh resolves the
+slot - 82.7 / 80.6 / 74.9 per cent at 0.02 / 0.04 / 0.08 mm - and a second seed reads 82.2.
+
+**Not established**: the taper's real angle and the cut-away's real width, which are fitted
+to one published efficiency; whether the instrument's slot is shallower than the patent's
+optimum; and the split between the two detectors, which is still launch coherence (1,557
+against 55 here). Held by `LinearIonTrapSlotTests`, on 400 ions.
+
 ### Through the slot, or into it
 
 Only 1 of the 45 ions ejected toward the slotted rod in the scan reached the detector.

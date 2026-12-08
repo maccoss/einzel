@@ -60,18 +60,30 @@
       "description": "A closed slot, for the rods and sections that have none. Fixed at zero; it exists so every half-rod is the same outline."
     },
     "slotDepth": {
-      "value": 0.5,
+      "value": 1.0,
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 20.0,
-      "description": "How far behind the face the slot keeps its face height before opening into the relief. Not published."
+      "provenance": "published",
+      "source": "US 6,797,950 B2, Schwartz and Senko, Thermo Finnigan",
+      "description": "How far behind the face a slot keeps its face height before opening into the cut-away. Published for this trap in US 6,797,950 (Schwartz and Senko): for a 4 mm field radius and a 0.25 mm slot a depth of 1.0 mm is the optimum, three to five slot widths preferred. Measured here on a cooled cloud at 128 cells per field radius: 0.5 / 0.75 / 1.0 mm pass 87.9 / 86.0 / 80.6 per cent, the difference going onto the slot's own walls."
     },
     "reliefRatio": {
       "value": 8.0,
       "unit": "1",
       "minimum": 1.0,
       "maximum": 40.0,
-      "description": "The slot opens behind its channel to this multiple of its half-height. Not published."
+      "provenance": "guess",
+      "description": "Half-height of the cut-away where it begins, just behind the slot's channel, as a multiple of the slot's half-height. Not published, and it barely matters once the cut-away tapers: 1 / 4 / 8 / 16 pass 81.0 / 81.1 / 80.6 / 80.2 per cent. One, with reliefBackRatio at one too, is no cut-away, which passes 12 per cent."
+    },
+    "reliefBackRatio": {
+      "value": 40.0,
+      "unit": "1",
+      "minimum": 1.0,
+      "maximum": 44.0,
+      "provenance": "fitted",
+      "source": "scan-out through both slits against US 6,797,950 and Schwartz 2002, measured on the cross-section template",
+      "description": "Half-height of the cut-away at the rod's back, as a multiple of the slot's half-height: above reliefRatio the cut-away tapers open toward the detector, equal to it the walls are parallel. The taper is the published shape - US 8,415,617 has the slots narrowest at the electrode surface and opening outward - and its angle is not, so this is fitted: on a cooled cloud at 128 cells per field radius, 8 (parallel) / 16 / 24 / 40 pass 62.9 / 75.6 / 79.0 / 80.6 per cent against the patent's greater than 80 and the 2002 paper's predicted 88, the rest landing on the cut-away's walls."
     },
     "centreHalfLength": {
       "value": 18.5,
@@ -351,7 +363,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "(reliefRatio * noSlot)",
+                  "expression": "(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 }
               },
@@ -441,7 +453,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "-(reliefRatio * noSlot)",
+                  "expression": "-(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 }
               },
@@ -531,7 +543,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "(reliefRatio * noSlot)",
+                  "expression": "(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 }
               },
@@ -621,7 +633,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "-(reliefRatio * noSlot)",
+                  "expression": "-(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 }
               },
@@ -707,7 +719,7 @@
               },
               {
                 "x": {
-                  "expression": "(reliefRatio * noSlot)",
+                  "expression": "(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 },
                 "y": {
@@ -790,7 +802,7 @@
               },
               {
                 "x": {
-                  "expression": "-(reliefRatio * noSlot)",
+                  "expression": "-(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 },
                 "y": {
@@ -873,7 +885,7 @@
               },
               {
                 "x": {
-                  "expression": "(reliefRatio * noSlot)",
+                  "expression": "(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 },
                 "y": {
@@ -956,7 +968,7 @@
               },
               {
                 "x": {
-                  "expression": "-(reliefRatio * noSlot)",
+                  "expression": "-(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 },
                 "y": {
@@ -1043,7 +1055,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "(reliefRatio * slotXPlus)",
+                  "expression": "(reliefBackRatio * slotXPlus)",
                   "unit": "mm"
                 }
               },
@@ -1133,7 +1145,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "-(reliefRatio * slotXPlus)",
+                  "expression": "-(reliefBackRatio * slotXPlus)",
                   "unit": "mm"
                 }
               },
@@ -1223,7 +1235,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "(reliefRatio * slotXMinus)",
+                  "expression": "(reliefBackRatio * slotXMinus)",
                   "unit": "mm"
                 }
               },
@@ -1313,7 +1325,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "-(reliefRatio * slotXMinus)",
+                  "expression": "-(reliefBackRatio * slotXMinus)",
                   "unit": "mm"
                 }
               },
@@ -1399,7 +1411,7 @@
               },
               {
                 "x": {
-                  "expression": "(reliefRatio * noSlot)",
+                  "expression": "(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 },
                 "y": {
@@ -1482,7 +1494,7 @@
               },
               {
                 "x": {
-                  "expression": "-(reliefRatio * noSlot)",
+                  "expression": "-(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 },
                 "y": {
@@ -1565,7 +1577,7 @@
               },
               {
                 "x": {
-                  "expression": "(reliefRatio * noSlot)",
+                  "expression": "(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 },
                 "y": {
@@ -1648,7 +1660,7 @@
               },
               {
                 "x": {
-                  "expression": "-(reliefRatio * noSlot)",
+                  "expression": "-(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 },
                 "y": {
@@ -1735,7 +1747,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "(reliefRatio * noSlot)",
+                  "expression": "(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 }
               },
@@ -1825,7 +1837,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "-(reliefRatio * noSlot)",
+                  "expression": "-(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 }
               },
@@ -1915,7 +1927,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "(reliefRatio * noSlot)",
+                  "expression": "(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 }
               },
@@ -2005,7 +2017,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "-(reliefRatio * noSlot)",
+                  "expression": "-(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 }
               },
@@ -2091,7 +2103,7 @@
               },
               {
                 "x": {
-                  "expression": "(reliefRatio * noSlot)",
+                  "expression": "(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 },
                 "y": {
@@ -2174,7 +2186,7 @@
               },
               {
                 "x": {
-                  "expression": "-(reliefRatio * noSlot)",
+                  "expression": "-(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 },
                 "y": {
@@ -2257,7 +2269,7 @@
               },
               {
                 "x": {
-                  "expression": "(reliefRatio * noSlot)",
+                  "expression": "(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 },
                 "y": {
@@ -2340,7 +2352,7 @@
               },
               {
                 "x": {
-                  "expression": "-(reliefRatio * noSlot)",
+                  "expression": "-(reliefBackRatio * noSlot)",
                   "unit": "mm"
                 },
                 "y": {

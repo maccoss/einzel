@@ -29,10 +29,11 @@ def half_rod_vertices(axis, sign, half, slot_param, stretch_expr):
     mouth = f"({stretch_expr}inscribedRadius * sqrt(1 + ({slot_param} / inscribedRadius) * ({slot_param} / inscribedRadius)) + slotDepth)"
     channel_end = f"{'' if sign > 0 else '-'}{mouth}"
     relief = f"{'' if half > 0 else '-'}(reliefRatio * {slot_param})"
+    relief_back = f"{'' if half > 0 else '-'}(reliefBackRatio * {slot_param})"
     verts = [
         (along, across, FACE_SEGMENTS + 1),
         (back, f"{'' if half > 0 else '-'}rodHalfWidth", None),
-        (back, relief, None),
+        (back, relief_back, None),
         (channel_end, relief, None),
         (channel_end, f"{'' if half > 0 else '-'}{slot_param}", None),
     ]
@@ -143,8 +144,9 @@ doc = {
         "slotXPlus": {"value": 0.125, "unit": "mm", "minimum": 0.0, "maximum": 2.0, "description": "Half the height of the ejection slot through the centre section's +x rod. Published: 0.25 mm high, along the centre section."},
         "slotXMinus": {"value": 0.125, "unit": "mm", "minimum": 0.0, "maximum": 2.0, "description": "Half the height of the ejection slit through the centre section's -x rod. The released instrument ejects radially both ways, a slit in each x rod with a detector behind each, so this matches its opposite. Zero gives the single-slit prototype the 2002 paper describes, whose measured scan-out efficiency is 44 per cent against the 88 it predicts for two slits and two detectors."},
         "noSlot": {"value": 0.0, "unit": "mm", "minimum": 0.0, "maximum": 0.0, "description": "A closed slot, for the rods and sections that have none. Fixed at zero; it exists so every half-rod is the same outline."},
-        "slotDepth": {"value": 0.5, "unit": "mm", "minimum": 0.0, "maximum": 20.0, "description": "How far behind the face the slot keeps its face height before opening into the relief. Not published."},
-        "reliefRatio": {"value": 8.0, "unit": "1", "minimum": 1.0, "maximum": 40.0, "description": "The slot opens behind its channel to this multiple of its half-height. Not published."},
+        "slotDepth": {"value": 1.0, "unit": "mm", "minimum": 0.0, "maximum": 20.0, "provenance": "published", "source": "US 6,797,950 B2, Schwartz and Senko, Thermo Finnigan", "description": "How far behind the face a slot keeps its face height before opening into the cut-away. Published for this trap in US 6,797,950 (Schwartz and Senko): for a 4 mm field radius and a 0.25 mm slot a depth of 1.0 mm is the optimum, three to five slot widths preferred. Measured here on a cooled cloud at 128 cells per field radius: 0.5 / 0.75 / 1.0 mm pass 87.9 / 86.0 / 80.6 per cent, the difference going onto the slot's own walls."},
+        "reliefRatio": {"value": 8.0, "unit": "1", "minimum": 1.0, "maximum": 40.0, "provenance": "guess", "description": "Half-height of the cut-away where it begins, just behind the slot's channel, as a multiple of the slot's half-height. Not published, and it barely matters once the cut-away tapers: 1 / 4 / 8 / 16 pass 81.0 / 81.1 / 80.6 / 80.2 per cent. One, with reliefBackRatio at one too, is no cut-away, which passes 12 per cent."},
+        "reliefBackRatio": {"value": 40.0, "unit": "1", "minimum": 1.0, "maximum": 44.0, "provenance": "fitted", "source": "scan-out through both slits against US 6,797,950 and Schwartz 2002, measured on the cross-section template", "description": "Half-height of the cut-away at the rod's back, as a multiple of the slot's half-height: above reliefRatio the cut-away tapers open toward the detector, equal to it the walls are parallel. The taper is the published shape - US 8,415,617 has the slots narrowest at the electrode surface and opening outward - and its angle is not, so this is fitted: on a cooled cloud at 128 cells per field radius, 8 (parallel) / 16 / 24 / 40 pass 62.9 / 75.6 / 79.0 / 80.6 per cent against the patent's greater than 80 and the 2002 paper's predicted 88, the rest landing on the cut-away's walls."},
         "centreHalfLength": {"value": 18.5, "unit": "mm", "minimum": 5.0, "maximum": 100.0, "description": "Half the centre section's length. Published: 37 mm."},
         "endLength": {"value": 12.0, "unit": "mm", "minimum": 2.0, "maximum": 50.0, "description": "Each end section's length. Published: 12 mm."},
         "sectionGap": {"value": 1.0, "unit": "mm", "minimum": 0.1, "maximum": 5.0, "description": "Axial gap between sections. Not published."},
@@ -212,7 +214,7 @@ doc = {
     },
 }
 
-with open(OUT, "w", encoding="utf-8") as f:
+with open(OUT, "w", encoding="utf-8", newline="\n") as f:
     json.dump(doc, f, indent=2)
     f.write("\n")
 print(f"wrote {OUT}: {len(electrodes)} electrodes")

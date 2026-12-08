@@ -81,13 +81,13 @@ public sealed class FaceOnNodePlaneSurveyTests(ITestOutputHelper output) : IDisp
     {
         ["template astral-3d, field 2"] = 1860,
         ["template compact-astral-3d, field 2"] = 1860,
-        ["template linear-ion-trap, field 0"] = 48,
-        ["template linear-ion-trap-3d, field 0"] = 4219,
+        ["template linear-ion-trap, field 0"] = 60,
+        ["template linear-ion-trap-3d, field 0"] = 4178,
         ["template paul-trap, field 0"] = 12,
         ["template pnnl-ion-funnel, field 0"] = 200,
         ["template rectilinear-trap, field 0"] = 2,
-        ["example linear-ion-trap-ejected, field 0"] = 79,
-        ["example linear-ion-trap-held, field 0"] = 79,
+        ["example linear-ion-trap-ejected, field 0"] = 85,
+        ["example linear-ion-trap-held, field 0"] = 85,
         ["example rectilinear-trap-extraction, field 0"] = 2,
     };
 
