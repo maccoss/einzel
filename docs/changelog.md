@@ -6466,8 +6466,10 @@ Two findings from Stage 1 that bear on the spec:
 
   Of 210,000 ions injected, 118,362 eluted, 91,192 are held and about 440 were lost (ring-0 and the
   gate): the beam is taken for the whole of every phase, which is the device's 100 percent
-  duty cycle as a ledger. About 6,400 of the transferred ions did not elute; that they were still short of the
-  analysis region when the half-millisecond pulse ended is the likely reason and was not checked.
+  duty cycle as a ledger. About 6,400 of the ions held at the end of the transfer did not elute. They are the beam's:
+  5,000 arrive during the transfer itself and more are still in the funnel when it ends, and
+  the storage field catches them when it returns. A packet with no beam behind it transfers
+  whole in the same half millisecond (82,003 of 82,003 elute, below).
 
   **A first spectrum.** One packet a run, released in the storage region, transferred and
   scanned over 8 ms, at three mobilities five percent apart:
