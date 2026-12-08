@@ -220,6 +220,17 @@ public sealed class CutLinks3D
         SmallestFraction = Math.Min(SmallestFraction, clamped);
     }
 
+    /// <summary>Whether another set of links cuts the same arms at the same fractions.</summary>
+    /// <param name="other">The other links.</param>
+    internal bool SameFractionsAs(CutLinks3D other) =>
+        CutCount == other.CutCount
+        && _arms.AsSpan().SequenceEqual(other._arms)
+        && _fraction.AsSpan(0, CutCount).SequenceEqual(other._fraction.AsSpan(0, CutCount));
+
+    /// <summary>Reads each cut arm's potential, in (node, arm) order.</summary>
+    /// <param name="into">Where to write; <see cref="CutCount"/> long.</param>
+    internal void ReadPotentials(Span<double> into) => _potential.AsSpan(0, CutCount).CopyTo(into);
+
     /// <summary>Releases the packed arrays' unused capacity, once the last cut is recorded.</summary>
     /// <remarks>
     /// The arrays grow by doubling while cuts are recorded, so up to half of them can be
@@ -305,7 +316,7 @@ public sealed class CutLinks3D
 }
 
 /// <summary>Which nodes hold a fixed potential, and the conditions on the six faces.</summary>
-public sealed class DirichletMask3D
+public sealed class DirichletMask3D : IReusableMask
 {
     private readonly bool[] _fixed;
     private readonly double[] _value;
@@ -328,6 +339,56 @@ public sealed class DirichletMask3D
         Grid = grid;
         _fixed = GridArrays.New<bool>(grid.NodeCount);
         _value = GridArrays.New<double>(grid.NodeCount);
+    }
+
+    /// <summary>How many numbers the mask applies: one a fixed node and one a cut arm.</summary>
+    public int BoundaryLength => FixedCount + (Cuts?.CutCount ?? 0);
+
+    /// <summary>
+    /// Reads what the mask applies - each fixed node's potential, then each cut's - in an
+    /// order that depends on the operator alone.
+    /// </summary>
+    /// <param name="into">Where to write; <see cref="BoundaryLength"/> long.</param>
+    public void ReadBoundary(Span<double> into)
+    {
+        var at = 0;
+
+        for (var node = 0; node < _fixed.Length; node++)
+        {
+            if (_fixed[node])
+            {
+                into[at++] = _value[node];
+            }
+        }
+
+        Cuts?.ReadPotentials(into[at..]);
+    }
+
+    /// <inheritdoc/>
+    bool IReusableMask.SameOperatorAs(IReusableMask other)
+    {
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        if (other is not DirichletMask3D mask
+            || Grid.CountX != mask.Grid.CountX || Grid.CountY != mask.Grid.CountY || Grid.CountZ != mask.Grid.CountZ
+            || Grid.OriginX != mask.Grid.OriginX || Grid.OriginY != mask.Grid.OriginY || Grid.OriginZ != mask.Grid.OriginZ
+            || Grid.SpacingX != mask.Grid.SpacingX || Grid.SpacingY != mask.Grid.SpacingY || Grid.SpacingZ != mask.Grid.SpacingZ
+            || LowerX != mask.LowerX || UpperX != mask.UpperX
+            || LowerY != mask.LowerY || UpperY != mask.UpperY
+            || LowerZ != mask.LowerZ || UpperZ != mask.UpperZ
+            || FixedCount != mask.FixedCount
+            || (Cuts?.CutCount ?? 0) != (mask.Cuts?.CutCount ?? 0)
+            || !_fixed.AsSpan().SequenceEqual(mask._fixed))
+        {
+            return false;
+        }
+
+        return Cuts is null || mask.Cuts is null
+            ? (Cuts?.CutCount ?? 0) == 0 && (mask.Cuts?.CutCount ?? 0) == 0
+            : Cuts.SameFractionsAs(mask.Cuts);
     }
 
     /// <summary>The grid this mask covers.</summary>

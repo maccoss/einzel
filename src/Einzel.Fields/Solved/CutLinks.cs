@@ -162,6 +162,25 @@ public sealed class CutLinks
         SmallestFraction = Math.Min(SmallestFraction, clamped);
     }
 
+    /// <summary>Whether another set of links cuts the same arms at the same fractions.</summary>
+    /// <param name="other">The other links.</param>
+    internal bool SameFractionsAs(CutLinks other) => _fraction.AsSpan().SequenceEqual(other._fraction);
+
+    /// <summary>Reads each cut arm's potential, in slot order.</summary>
+    /// <param name="into">Where to write; <see cref="CutCount"/> long.</param>
+    internal void ReadPotentials(Span<double> into)
+    {
+        var at = 0;
+
+        for (var slot = 0; slot < _fraction.Length; slot++)
+        {
+            if (_fraction[slot] != 1.0)
+            {
+                into[at++] = _potential[slot];
+            }
+        }
+    }
+
     /// <summary>Whether any link in this set has been cut.</summary>
     public bool HasCuts => CutCount > 0;
 }

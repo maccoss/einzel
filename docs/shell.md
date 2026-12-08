@@ -741,6 +741,51 @@ The root is found from the open model **by the command layer**, not by the windo
 puts project layout outside the shell along with the rest of the file format, and a window
 that knew where `models/` sits would grow its own idea of what a project is.
 
+## A redraw after a voltage edit adds up fields it already has
+
+Every edit redraws, and a redraw solved the field again whatever the edit was. Most edits
+to a working model change what an electrode holds, not where it is, and the field is linear
+in what is applied. So the session keeps what it solves (`ShellSession.Solves`, a
+`HeldSolves`; the mechanism is `SolveReuse` in `Einzel.Fields`), and `ViewportAsync` runs
+inside it.
+
+**It compares discrete problems, not documents.** A solve is a mask: which nodes are fixed
+and where each surface cuts an arm (the operator), and what each fixed node and cut holds
+(the boundary data). Two masks with the same operator differ only in boundary data, and the
+solution of a sum is the sum of the solutions. A new mask whose operator is held and whose
+boundary data is a combination of held ones, exactly to rounding, is answered by that
+combination of the held potentials. Nothing in it knows what an electrode is, so a cross-
+section, an axisymmetric solve, a volume and every channel of a driven geometry are all
+covered by the one rule, and a geometry edit is simply an operator that is not held.
+
+| | redraw with a solve | from held fields |
+| --- | --- | --- |
+| `einzel-lens`, center voltage edited | 0.7 to 1.0 s | 0.2 s |
+| `parallel-plate-gap-3d`, plate voltage edited | 1.8 s | 0.15 s |
+
+One solve covers every value of one voltage. Two voltages need two solves, and so on: each
+independent direction is solved once, the first time an edit goes there.
+
+**What a reused field is not** is the bits of a fresh solve. Each held solution met its
+tolerance; a sum is within the sum of the coefficients' sizes times that. So:
+
+- the result carries `field.reused`, as provenance, and it rides out on the picture;
+- a combination whose coefficients are large against what they add up to (a small
+  difference of two nearly equal solutions) is refused, and solved;
+- a held solution answers only a request at its own tolerance or looser;
+- **only the redraw uses it.** Results, the regime view, a watched run, and every command
+  line - including the `einzel render section` the session journals for the redraw - solve.
+  Amendment 25 is not touched: the journalled command computes the same picture, from a
+  fresh solve, to the solve's tolerance.
+
+It holds up to six solutions for each of four geometries and 512 MiB of node values in
+all; past that the oldest go, and a single field larger than that is never held. Drawn
+paths in the two tests end within a nanometer of where a fresh solve puts them.
+
+**Not done**: the redraw still validates, extracts the conductors' meshes and flies the
+bundle every time, so a model whose redraw is mostly flights or mesh extraction gains
+little; the mesh of an unchanged geometry could be held the same way.
+
 ## What is not built
 
 - **A diffusive example with a geometry in it.** No corpus example declares one, so

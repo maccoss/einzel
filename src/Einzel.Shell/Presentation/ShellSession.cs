@@ -328,6 +328,11 @@ public sealed class ShellSession
         return (Record($"einzel preview {Quoted(Journal.ModelPath)}", entry: null), outcome);
     }
 
+    /// <summary>
+    /// The fields this session has solved, which a redraw reuses when only voltages changed.
+    /// </summary>
+    public HeldSolves Solves { get; } = new();
+
     /// <summary>Reads what the interactive viewport should draw.</summary>
     /// <returns>The paths, or none with a reason (RND-8).</returns>
     /// <remarks>
@@ -379,7 +384,13 @@ public sealed class ShellSession
         // Captured, so the worker touches nothing the UI thread may be changing.
         var path = Journal.ModelPath;
 
-        return Task.Run(() => ViewportCommand.Execute(path));
+        // A redraw after a voltage edit adds up fields this session has already solved for
+        // the same geometry; only the redraw does, so results and runs always solve.
+        return Task.Run(() =>
+        {
+            using var held = Solves.Begin();
+            return ViewportCommand.Execute(path);
+        });
     }
 
     /// <summary>Runs the model's transport, handing each frame back as it is drawn.</summary>

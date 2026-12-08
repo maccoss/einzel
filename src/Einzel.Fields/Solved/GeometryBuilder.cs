@@ -1149,6 +1149,35 @@ public static class GeometryBuilder
         return [.. solves.Select(channel => channel with { Report = channel.Report with { Warnings = warnings } })];
     }
 
+    /// <summary>
+    /// Solves a mask, or where the calling flow holds a <see cref="SolveReuse"/> and the mask
+    /// is a geometry it has solved with boundary data in the span of what it holds, adds
+    /// those solutions up.
+    /// </summary>
+    /// <param name="mask">The problem.</param>
+    /// <param name="tolerance">The tolerance.</param>
+    /// <param name="coarsener">Makes the coarse-level builder, asked only when a solve is done.</param>
+    /// <remarks>
+    /// With no cache in the flow - every command-line run - this is the solve it replaced,
+    /// to the bit. A reused field says so on its report, as provenance.
+    /// </remarks>
+    private static (ScalarField2D Potential, SolveReport Report) SolveOrReuse(
+        DirichletMask mask, double tolerance, Func<Func<Grid2D, DirichletMask>> coarsener)
+    {
+        var reuse = SolveReuse.Current;
+
+        if (reuse is not null && reuse.TryCombine(mask, tolerance, out var held, out var said))
+        {
+            return (held!, said!);
+        }
+
+        var solved = PoissonSolver2D.Solve(mask, tolerance, maximumCycles: 400, coarsen: coarsener());
+
+        reuse?.Remember(mask, tolerance, solved.Potential, solved.Report);
+
+        return solved;
+    }
+
     /// <summary>Solves one channel's pattern, and lets go of everything but its potential.</summary>
     /// <param name="solve">The declared geometry.</param>
     /// <param name="grid">The finest grid.</param>
@@ -1174,11 +1203,7 @@ public static class GeometryBuilder
     {
         var mask = BuildMask(solve, grid, potentialOf);
 
-        var (potential, report) = PoissonSolver2D.Solve(
-            mask,
-            solve.Tolerance,
-            maximumCycles: 400,
-            coarsen: Coarsener(solve, potentialOf));
+        var (potential, report) = SolveOrReuse(mask, solve.Tolerance, () => Coarsener(solve, potentialOf));
 
         var warnings = askMesh ? MeshWarnings(solve, grid, mask) : null;
 
@@ -1311,8 +1336,7 @@ public static class GeometryBuilder
 
         var grid = BuildGrid(solve);
         var mask = BuildMask(solve, grid);
-        var (potential, report) = PoissonSolver2D.Solve(
-            mask, solve.Tolerance, maximumCycles: 400, coarsen: Coarsener(solve));
+        var (potential, report) = SolveOrReuse(mask, solve.Tolerance, () => Coarsener(solve));
 
         // Added to what the solver said of its own result, never in place of it.
         report = report with
