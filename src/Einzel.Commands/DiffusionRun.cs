@@ -272,6 +272,7 @@ public static class DiffusionRun
         var warnings = new List<ValidityWarning>(fieldWarnings);
         warnings.AddRange(DetectorWindowWarnings(model, edges));
 
+        var beams = BeamsFor(model, grid, cylindrical);
         var members = new List<MixtureMember>(model.Species.Count);
         var mobilities = new List<CompiledMobility>(model.Species.Count);
         var launched = new List<double>(model.Species.Count);
@@ -279,19 +280,7 @@ public static class DiffusionRun
         for (var s = 0; s < model.Species.Count; s++)
         {
             var declared = model.Species[s];
-            var species = IonSpecies.Create(
-                Quantity.Si(declared.MassSi, Dimension.MassDimension),
-                Quantity.Si(declared.ChargeSi, Dimension.Charge));
-
-            // Mason-Schamp for THIS species' mass where the document left it to be derived, not
-            // a number shared across the mixture: a derived mobility that ignored the mass would
-            // separate nothing and would look like a converged answer.
-            var mobility = declared.Mobility.Derived
-                ? Mobility.FromCrossSection(gas, species)
-                : new Mobility(
-                    declared.Mobility.ZeroFieldSi,
-                    declared.Mobility.Alpha,
-                    declared.Mobility.ValidToTownsend);
+            var (species, mobility) = MemberOf(declared, gas);
 
             mobilities.Add(declared.Mobility with { ZeroFieldSi = mobility.ZeroFieldSi });
 
@@ -310,7 +299,7 @@ public static class DiffusionRun
                 warnings.AddRange(EffectiveFieldWarnings(effective, grid));
             }
 
-            members.Add(new MixtureMember(declared.Name, species, mobility, seeded, seen));
+            members.Add(new MixtureMember(declared.Name, species, mobility, seeded, seen, Source: beams[s]));
         }
 
         var chosen = scheme;
@@ -334,14 +323,31 @@ public static class DiffusionRun
             members, field, gas, model.MaximumFlightTimeSi, edges, absorbers,
             scheme: chosen, stepGain: gain, selfField: selfField, progress: progress);
 
-        if (seedLoss.Count > 0)
+        if (SeedOverlapWarning(seedLoss, shapePopulation) is { } overlap)
+        {
+            warnings.Add(overlap);
+        }
+
+        // What each beam added, and what part of it landed in metal at the source: the same
+        // two things a single-ion run with a beam says.
+        foreach (var member in result.Species.Where(member => member.Injected > 0.0))
         {
             warnings.Add(new ValidityWarning(
-                "mixture.seed-overlaps-metal",
-                $"the source overlaps a conductor, so every species lost part of its seed to it "
-                + $"before the run began: {string.Join(", ", seedLoss.Select(l => $"{l.Key} {l.Value / shapePopulation:P2}"))} "
-                + "of each population",
-                WarningSeverity.ValidityViolation));
+                "beam.continuous",
+                string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"a continuous beam added {member.Injected:G6} ions of '{member.Name}' over ")
+                + string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"{result.ElapsedSeconds * 1e6:G6} us, on top of the packet it began with; its counts are of ")
+                + "the two together, and no transit time is reported for it, since an arrival is timed "
+                + "from the start of the run and not from when that ion reached the source",
+                WarningSeverity.Provenance));
+        }
+
+        if (BeamInConductorWarning(beams.FirstOrDefault(beam => beam is not null)) is { } inMetal)
+        {
+            warnings.Add(inMetal);
         }
 
         warnings.Add(new ValidityWarning(
@@ -599,6 +605,14 @@ public static class DiffusionRun
             return null;
         }
 
+        var shape = BeamShape(model, grid, cylindrical);
+
+        return new DensitySource(shape, model.Cloud.RateIonsPerSecond);
+    }
+
+    /// <summary>Where one ion of a beam appears: the source's seed, of population one, less what lands in metal.</summary>
+    internal static DensityField BeamShape(CompiledModel model, Grid2D grid, bool cylindrical)
+    {
         var shape = Seed(model, grid, cylindrical);
         var seeded = shape.Population();
 
@@ -612,7 +626,51 @@ public static class DiffusionRun
 
         _ = Absorb(model, grid, shape);
 
-        return new DensitySource(shape, model.Cloud.RateIonsPerSecond);
+        return shape;
+    }
+
+    /// <summary>One declared population as the solver takes it: its ion and its mobility.</summary>
+    /// <remarks>
+    /// Mason-Schamp for this species' mass where the document left the mobility to be derived,
+    /// not a number shared across the mixture.
+    /// </remarks>
+    internal static (IonSpecies Species, Mobility Mobility) MemberOf(CompiledSpecies declared, BackgroundGas gas)
+    {
+        var species = IonSpecies.Create(
+            Quantity.Si(declared.MassSi, Dimension.MassDimension),
+            Quantity.Si(declared.ChargeSi, Dimension.Charge));
+
+        var mobility = declared.Mobility.Derived
+            ? Mobility.FromCrossSection(gas, species)
+            : new Mobility(
+                declared.Mobility.ZeroFieldSi,
+                declared.Mobility.Alpha,
+                declared.Mobility.ValidToTownsend);
+
+        return (species, mobility);
+    }
+
+    /// <summary>A beam per species, sharing one shape, or null for a species with no rate.</summary>
+    internal static DensitySource?[] BeamsFor(CompiledModel model, Grid2D grid, bool cylindrical)
+    {
+        var beams = new DensitySource?[model.Species.Count];
+
+        if (!model.Species.Any(member => member.RateIonsPerSecond > 0.0))
+        {
+            return beams;
+        }
+
+        var shape = BeamShape(model, grid, cylindrical);
+
+        for (var s = 0; s < beams.Length; s++)
+        {
+            if (model.Species[s].RateIonsPerSecond > 0.0)
+            {
+                beams[s] = new DensitySource(shape, model.Species[s].RateIonsPerSecond);
+            }
+        }
+
+        return beams;
     }
 
     /// <summary>Refuses a transit time asked of a model with a continuous beam.</summary>
@@ -622,7 +680,7 @@ public static class DiffusionRun
     /// </remarks>
     internal static void RefuseTransitOfABeam(CompiledModel model, string asker)
     {
-        if (!(model.Cloud.RateIonsPerSecond > 0.0))
+        if (!(model.Cloud.RateIonsPerSecond > 0.0) && !model.Species.Any(member => member.RateIonsPerSecond > 0.0))
         {
             return;
         }
@@ -638,6 +696,35 @@ public static class DiffusionRun
                 + "and delivers from 'einzel run'",
         });
     }
+
+    /// <summary>
+    /// The warning a mixture earns when its source overlaps a conductor, or null when it does not.
+    /// </summary>
+    /// <remarks>One function for the sequenced and the unsequenced mixture run, so that the same
+    /// document cannot warn in one and stay silent in the other.</remarks>
+    internal static ValidityWarning? SeedOverlapWarning(
+        IReadOnlyDictionary<string, double> seedLoss, double shapePopulation) =>
+        seedLoss.Count == 0
+            ? null
+            : new ValidityWarning(
+                "mixture.seed-overlaps-metal",
+                "the source overlaps a conductor, so every species lost part of its seed to it "
+                + $"before the run began: {string.Join(", ", seedLoss.Select(l => $"{l.Key} {l.Value / shapePopulation:P2}"))} "
+                + "of each population",
+                WarningSeverity.ValidityViolation);
+
+    /// <summary>
+    /// The warning a beam earns when part of it lands inside a conductor at the source, or null.
+    /// </summary>
+    internal static ValidityWarning? BeamInConductorWarning(DensitySource? beam) =>
+        beam is null || beam.Fraction >= 0.999
+            ? null
+            : new ValidityWarning(
+                "beam.source-in-conductor",
+                $"{(1.0 - beam.Fraction).ToString("P1", System.Globalization.CultureInfo.InvariantCulture)} of the beam lands inside a conductor at the "
+                + "source and is not added, so the rate reaching the gas is that much below the declared one; "
+                + "move the source or narrow its spreads",
+                WarningSeverity.Qualified);
 
     /// <summary>What a run with a beam says about it: how many ions arrived, and what was lost at the source.</summary>
     internal static IEnumerable<ValidityWarning> BeamWarnings(DensitySource? beam, double injected, double seconds)
@@ -658,14 +745,9 @@ public static class DiffusionRun
             + "when that ion reached the source",
             WarningSeverity.Provenance);
 
-        if (beam.Fraction < 0.999)
+        if (BeamInConductorWarning(beam) is { } inMetal)
         {
-            yield return new ValidityWarning(
-                "beam.source-in-conductor",
-                $"{(1.0 - beam.Fraction).ToString("P1", invariant)} of the beam lands inside a conductor at the "
-                + "source and is not added, so the rate reaching the gas is that much below the declared one; "
-                + "move the source or narrow its spreads",
-                WarningSeverity.Qualified);
+            yield return inMetal;
         }
     }
 
@@ -749,7 +831,7 @@ public static class DiffusionRun
     /// </para>
     /// </remarks>
     /// <exception cref="EinzelException">The source seeds no density inside the tracked region.</exception>
-    private static (List<DensityField> Seeds, AbsorbingCells Absorbers, IReadOnlyDictionary<string, double> SeedLoss, double ShapePopulation)
+    internal static (List<DensityField> Seeds, AbsorbingCells Absorbers, IReadOnlyDictionary<string, double> SeedLoss, double ShapePopulation)
         SeedEach(CompiledModel model, Grid2D grid, bool cylindrical)
     {
         var shape = Seed(model, grid, cylindrical);
@@ -921,6 +1003,7 @@ public static class DiffusionRun
         var at = -1;
         var index = 0;
         var claimed = false;
+        var screened = false;
 
         foreach (var (declaration, electrode, i, j) in ConductorNodes(model, grid))
         {
@@ -941,6 +1024,20 @@ public static class DiffusionRun
             }
 
             var k = (j * grid.CountX) + i;
+
+            // An ideal grid takes no ions and bills for none. It is still metal to the density's
+            // own field, which is held at zero on it; an absorbing electrode over the same node
+            // claims it as usual.
+            if (electrode.Transparent)
+            {
+                if (owner[k] == -1)
+                {
+                    owner[k] = AbsorbingCells.Screen;
+                    screened = true;
+                }
+
+                continue;
+            }
 
             // First claim wins, so two overlapping electrodes do not
             // both bill for the same ions. Which one is arbitrary and
@@ -969,7 +1066,7 @@ public static class DiffusionRun
             names.Add(current!.Name);
         }
 
-        return names.Count > 0
+        return names.Count > 0 || screened
             ? (new AbsorbingCells(owner, names), seedLoss)
             : (AbsorbingCells.None, seedLoss);
     }

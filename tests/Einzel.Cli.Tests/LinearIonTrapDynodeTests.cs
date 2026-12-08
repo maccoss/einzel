@@ -86,6 +86,12 @@ public sealed class LinearIonTrapDynodeTests(ITestOutputHelper output) : IDispos
         var landed = document.RootElement.GetProperty("ensemble").GetProperty("events")[0];
         Assert.Equal("StruckElectrode", landed.GetProperty("outcome").GetString());
 
+        // The dynodes are the template's detectors (detector.collectors), so an ion that lands
+        // on one has arrived, and the run says where.
+        var ensemble = document.RootElement.GetProperty("ensemble");
+        Assert.Equal(1, ensemble.GetProperty("arrived").GetInt32());
+        Assert.StartsWith(side > 0 ? "dynodeRight" : "dynodeLeft", ensemble.GetProperty("arrivedAt")[0].GetProperty("surface").GetString());
+
         var rodBack = 12.75;
 
         return (

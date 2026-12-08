@@ -4123,6 +4123,22 @@ public static class Program
                 Console.Out.WriteLine(string.Create(
                     invariant, $"  lost on {loss.Surface}: {loss.Ions:G6} ions"));
             }
+
+            // Per population, where there are several: the totals above are their sums, and a
+            // mixture is run to see them apart.
+            foreach (var member in sequence.Species ?? [])
+            {
+                var derived = member.MobilityDerived ? " (derived)" : string.Empty;
+                var when = member.MeanArrivalUs is { } mean
+                    ? string.Create(invariant, $", arriving at {mean:F1} +- {member.ArrivalSpreadUs:F1} us")
+                    : string.Empty;
+
+                Console.Out.WriteLine(string.Create(
+                    invariant,
+                    $"  {member.Name,-14} K {member.MobilitySi:G6} m2/(V s){derived}: "
+                    + $"{member.Arrived:G6} arrived, {member.Remaining:G6} held, of "
+                    + $"{member.Launched:G6} launched and {member.Injected:G6} injected{when}"));
+            }
         }
 
         if (run.Mixture is { } mixture)
@@ -4233,6 +4249,15 @@ public static class Program
                             $"resolving     {resolving.Value:G6} +/- "
                             + $"{(resolving.Uncertainty.Upper - resolving.Uncertainty.Lower) / 2.0:G3}"
                             + $" (from the central half)"));
+            }
+
+            // Where they arrived, where there is more than one place to.
+            foreach (var at in ensemble.ArrivedAt ?? [])
+            {
+                Console.Out.WriteLine(string.Create(
+                    invariant,
+                    $"  arrived     {at.Ions:N0} at {at.Surface} "
+                    + $"({(double)at.Ions / ensemble.Launched:P1})"));
             }
 
             // ACC-5: never a bare percentage. A named surface says which one to

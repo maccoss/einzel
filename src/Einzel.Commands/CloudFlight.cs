@@ -82,6 +82,20 @@ public sealed record CloudFlight(
     int ScatteredIons = 0)
 {
     /// <summary>
+    /// The arrivals that crossed the detector plane, where the model also collects on
+    /// electrodes; null where every arrival is at the plane.
+    /// </summary>
+    /// <remarks>
+    /// An emittance, a Twiss orientation and the packet's arrival energy are statements about
+    /// one packet crossing one plane. Ions that ended on a dynode behind another slit, facing
+    /// another way, are arrivals for a count and a time and are not part of that packet.
+    /// </remarks>
+    public IReadOnlyList<PhaseState>? PlaneArrivals { get; init; }
+
+    /// <summary>The arrivals at the detector plane: all of them unless electrodes collect too.</summary>
+    public IReadOnlyList<PhaseState> AtPlane => PlaneArrivals ?? Arrived;
+
+    /// <summary>
     /// Members still in flight at the time limit, having struck nothing.
     /// </summary>
     /// <remarks>
@@ -98,6 +112,13 @@ public sealed record CloudFlight(
     /// </para>
     /// </remarks>
     public IReadOnlyList<PhaseState> Remaining { get; init; } = [];
+
+    /// <summary>
+    /// Where the arrivals arrived, where the model declares electrodes that collect: the
+    /// detector plane and each collector that took any, largest first. Empty where the plane
+    /// is the only detector, since the count is then <see cref="Arrived"/>'s.
+    /// </summary>
+    public IReadOnlyList<LossChannel> ArrivedAt { get; init; } = [];
 
     /// <summary>Every launched ion's outcome and end time, in launch order.</summary>
     public IReadOnlyList<IonEvent> Events { get; init; } = [];
