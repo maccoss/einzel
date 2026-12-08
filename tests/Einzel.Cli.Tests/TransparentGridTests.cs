@@ -122,32 +122,102 @@ public sealed class TransparentGridTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("grid", stopped.GetProperty("losses").ToString(), StringComparison.Ordinal);
     }
 
-    private string DriftTube(bool transparent)
+    /// <summary>
+    /// A grid is still metal to the ions' own charge. A dense packet sitting on a grounded
+    /// transparent grid has its own potential held at zero through its middle; the same packet
+    /// with the grid five millimeters away does not.
+    /// </summary>
+    [Fact]
+    public void ATransparentGridStillScreensThePacketsOwnCharge()
+    {
+        var onTheGrid = Run(DriftTube(transparent: true, volts: 0.0, sourceMm: 10.25, gridMm: 10.0, charged: true));
+        var clearOfIt = Run(DriftTube(transparent: true, volts: 0.0, sourceMm: 10.25, gridMm: 15.0, charged: true));
+
+        Assert.True(onTheGrid.TryGetProperty("diffusion", out var probe) && probe.TryGetProperty("peakSelfPotentialVolts", out _), onTheGrid.ToString()[..Math.Min(1500, onTheGrid.ToString().Length)]);
+        var screened = onTheGrid.GetProperty("diffusion").GetProperty("peakSelfPotentialVolts").GetDouble();
+        var free = clearOfIt.GetProperty("diffusion").GetProperty("peakSelfPotentialVolts").GetDouble();
+
+        output.WriteLine($"the packet's own potential peaks at {screened:F3} V on the grid and {free:F3} V clear of it");
+
+        Assert.True(free > 0.1, $"the packet's own potential is only {free} V");
+        Assert.True(screened < 0.6 * free, $"{screened} V on the grid against {free} V clear of it");
+
+        // And it takes none of the packet.
+        Assert.DoesNotContain("\"grid\"", onTheGrid.GetProperty("diffusion").GetProperty("losses").ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A model that declares no grid is written as it was: the flag appears in a written
+    /// document only where it is set.
+    /// </summary>
+    [Fact]
+    public void TheFlagIsWrittenOnlyWhereItIsSet()
+    {
+        var solid = Einzel.Io.ModelJson.Write(Einzel.Io.ModelJson.Parse(File.ReadAllText(Model(transparent: false))));
+        var grid = Einzel.Io.ModelJson.Write(Einzel.Io.ModelJson.Parse(File.ReadAllText(Model(transparent: true))));
+
+        Assert.DoesNotContain("transparent", solid, StringComparison.Ordinal);
+        Assert.Contains("\"transparent\": true", grid, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A collector's name may cover several electrodes. Where some are grids, the solid ones
+    /// collect; where all are, the name collects nothing and is refused.
+    /// </summary>
+    [Fact]
+    public void ACollectorNameCoveringAGridAndASolidElectrodeCollectsOnTheSolidOne()
+    {
+        var text = File.ReadAllText(Model(transparent: true))
+            .Replace("\"name\": \"grid\"", "\"name\": \"back-grid\"", StringComparison.Ordinal)
+            .Replace("\"name\": \"back\"", "\"name\": \"back-plate\"", StringComparison.Ordinal);
+
+        string With(string collector)
+        {
+            var path = Path.Combine(_root, "models", $"stem-{collector}.json");
+            var edited = text.Replace(
+                "\"normal\": { \"value\": [-1, 0, 0] }",
+                "\"normal\": { \"value\": [-1, 0, 0] }, \"collectors\": [\"" + collector + "\"]",
+                StringComparison.Ordinal);
+
+            Assert.NotEqual(text, edited);
+            File.WriteAllText(path, edited);
+
+            return path;
+        }
+
+        Assert.Equal(0, Invoke("validate", With("back")).Exit);
+        Assert.Equal(0, Invoke("validate", With("back-plate")).Exit);
+        Assert.Equal(1, Invoke("validate", With("back-grid")).Exit);
+    }
+
+    private string DriftTube(
+        bool transparent, double volts = 40.0, double sourceMm = 3.0, double gridMm = 10.0, bool charged = false)
     {
         if (!Directory.Exists(_root))
         {
             Assert.Equal(0, Invoke("init", _root).Exit);
         }
 
-        var path = Path.Combine(_root, "models", $"tube-{transparent}.json");
+        var path = Path.Combine(_root, "models", FormattableString.Invariant($"tube-{transparent}-{volts}-{sourceMm}-{gridMm}-{charged}.json"));
 
         File.WriteAllText(path, "{\n"
             + "\"schemaVersion\": \"0.20\", \"name\": \"tube\",\n"
             + "\"ion\": { \"massToCharge\": { \"value\": 500.0, \"unit\": \"Da\" }, \"chargeNumber\": 1 },\n"
-            + "\"source\": { \"position\": { \"value\": [3, 0, 0], \"unit\": \"mm\" }, \"direction\": { \"value\": [1, 0, 0] },\n"
+            + FormattableString.Invariant($"\"source\": {{ \"position\": {{ \"value\": [{sourceMm}, 0, 0], \"unit\": \"mm\" }}, \"direction\": {{ \"value\": [1, 0, 0] }},\n")
             + "  \"accelerationPotential\": { \"value\": 0.001, \"unit\": \"V\" },\n"
-            + "  \"cloud\": { \"ions\": 1, \"population\": 10000,\n"
+            + "  \"cloud\": { \"ions\": 1, \"population\": " + (charged ? "100000000" : "10000") + ",\n"
             + "    \"transverseSpread\": { \"value\": 0.5, \"unit\": \"mm\" }, \"longitudinalSpread\": { \"value\": 0.5, \"unit\": \"mm\" } } },\n"
             + "\"fields\": [ { \"type\": \"solved2d\", \"solve\": {\n"
             + "  \"minX\": { \"value\": -1, \"unit\": \"mm\" }, \"maxX\": { \"value\": 21, \"unit\": \"mm\" },\n"
             + "  \"minY\": { \"value\": -4, \"unit\": \"mm\" }, \"maxY\": { \"value\": 4, \"unit\": \"mm\" },\n"
             + "  \"cellSize\": { \"value\": 0.25, \"unit\": \"mm\" }, \"bottomEdge\": \"neumann\", \"topEdge\": \"neumann\",\n"
             + "  \"electrodes\": [\n"
-            + Plate("plate", -2, 0, 40, false) + ",\n"
-            + Plate("grid", 10, 10.5, 19.5, transparent) + ",\n"
+            + Plate("plate", -2, 0, volts, false) + ",\n"
+            + Plate("grid", gridMm, gridMm + 0.5, volts * 19.5 / 40.0, transparent) + ",\n"
             + Plate("back", 20, 22, 0, false) + " ] } } ],\n"
             + "\"detector\": { \"planePoint\": { \"value\": [18, 0, 0], \"unit\": \"mm\" }, \"normal\": { \"value\": [-1, 0, 0] } },\n"
-            + "\"transport\": { \"mode\": \"diffusion\", \"maximumFlightTime\": { \"value\": 400, \"unit\": \"us\" },\n"
+            + "\"transport\": { \"mode\": \"diffusion\", " + (charged ? "\"spaceCharge\": \"meanField\", " : string.Empty)
+            + "\"maximumFlightTime\": { \"value\": " + (charged ? "2" : "400") + ", \"unit\": \"us\" },\n"
             + "  \"mobility\": { \"zeroField\": { \"value\": 0.09, \"unit\": \"m^2/(V s)\" } },\n"
             + "  \"densityGrid\": { \"minX\": { \"value\": 1, \"unit\": \"mm\" }, \"maxX\": { \"value\": 18, \"unit\": \"mm\" },\n"
             + "    \"minY\": { \"value\": -4, \"unit\": \"mm\" }, \"maxY\": { \"value\": 4, \"unit\": \"mm\" }, \"intervalsX\": 128, \"intervalsY\": 32 },\n"

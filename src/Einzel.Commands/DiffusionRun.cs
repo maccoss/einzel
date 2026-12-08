@@ -928,7 +928,7 @@ public static class DiffusionRun
                 {
                     for (var i = fromI; i <= toI; i++)
                     {
-                        if (!electrode.Transparent && electrode.Contains(grid.X(i), grid.Y(j)))
+                        if (electrode.Contains(grid.X(i), grid.Y(j)))
                         {
                             yield return (declaration, electrode, i, j);
                         }
@@ -1003,6 +1003,7 @@ public static class DiffusionRun
         var at = -1;
         var index = 0;
         var claimed = false;
+        var screened = false;
 
         foreach (var (declaration, electrode, i, j) in ConductorNodes(model, grid))
         {
@@ -1023,6 +1024,20 @@ public static class DiffusionRun
             }
 
             var k = (j * grid.CountX) + i;
+
+            // An ideal grid takes no ions and bills for none. It is still metal to the density's
+            // own field, which is held at zero on it; an absorbing electrode over the same node
+            // claims it as usual.
+            if (electrode.Transparent)
+            {
+                if (owner[k] == -1)
+                {
+                    owner[k] = AbsorbingCells.Screen;
+                    screened = true;
+                }
+
+                continue;
+            }
 
             // First claim wins, so two overlapping electrodes do not
             // both bill for the same ions. Which one is arbitrary and
@@ -1051,7 +1066,7 @@ public static class DiffusionRun
             names.Add(current!.Name);
         }
 
-        return names.Count > 0
+        return names.Count > 0 || screened
             ? (new AbsorbingCells(owner, names), seedLoss)
             : (AbsorbingCells.None, seedLoss);
     }

@@ -4722,31 +4722,30 @@ public static class ModelValidator
         {
             var name = declared[i];
 
-            // A transparent electrode stops nothing, so it can collect nothing.
-            var passes = names.FirstOrDefault(n => transparent.Contains(n)
-                && (string.Equals(n, name, StringComparison.Ordinal)
-                    || (!string.IsNullOrEmpty(name) && n.StartsWith(name + "-", StringComparison.Ordinal))));
+            // Its own name, or the stem several electrodes share before a hyphen: "ring" for a
+            // repeat's ring-0, ring-1, and "dynode" for dynode-1a, dynode-1b.
+            var named = names
+                .Where(n => string.Equals(n, name, StringComparison.Ordinal)
+                    || (!string.IsNullOrEmpty(name)
+                        && n.StartsWith(name + "-", StringComparison.Ordinal)))
+                .ToList();
 
-            if (passes is not null)
+            // A transparent electrode stops nothing, so it collects nothing: a name that covers
+            // only such electrodes is refused, and one that covers solid ones too collects on those.
+            var matched = named.Where(n => !transparent.Contains(n)).ToList();
+
+            if (named.Count > 0 && matched.Count == 0)
             {
                 errors.Add(new EinzelError
                 {
                     Code = ErrorCodes.SchemaInvalid,
                     Path = $"/detector/collectors/{i}",
-                    Constraint = $"'{passes}' is transparent, so no ion ends on it and it would collect nothing",
+                    Constraint = $"'{named[0]}' is transparent, so no ion ends on it and it would collect nothing",
                     Suggestion = "collect on a solid electrode behind the grid, or remove \"transparent\"",
                 });
 
                 continue;
             }
-
-            // Its own name, or the stem several electrodes share before a hyphen: "ring" for a
-            // repeat's ring-0, ring-1, and "dynode" for dynode-1a, dynode-1b.
-            var matched = names
-                .Where(n => string.Equals(n, name, StringComparison.Ordinal)
-                    || (!string.IsNullOrEmpty(name)
-                        && n.StartsWith(name + "-", StringComparison.Ordinal)))
-                .ToList();
 
             if (matched.Count == 0)
             {

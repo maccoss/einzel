@@ -18,12 +18,13 @@ public sealed class AbsorbingCellsTests(ITestOutputHelper output)
         // The upper bound was checked and the lower was not, so -2 read as an open
         // node - an owner map built wrong in that direction would have produced a
         // field with fewer absorbers than the geometry declared, and nothing would
-        // have said so. -1 is the one negative value that means anything.
+        // have said so. -1 is an open node and -2 a conductor that screens and takes no
+        // ions (an ideal grid); nothing below that means anything.
         var tooHigh = Assert.Throws<ArgumentOutOfRangeException>(
             () => new AbsorbingCells([0, 1, 2], ["a", "b"]));
 
         var tooLow = Assert.Throws<ArgumentOutOfRangeException>(
-            () => new AbsorbingCells([0, -2, 1], ["a", "b"]));
+            () => new AbsorbingCells([0, -3, 1], ["a", "b"]));
 
         output.WriteLine(tooHigh.Message.Split('\n')[0]);
         output.WriteLine(tooLow.Message.Split('\n')[0]);
@@ -33,6 +34,16 @@ public sealed class AbsorbingCellsTests(ITestOutputHelper output)
 
         Assert.False(open.Blocks(1));
         Assert.Null(open.NameAt(1));
+        Assert.False(open.Screens(1));
+
+        // A screen is metal to the density's own field and is not an absorber.
+        var grid = new AbsorbingCells([0, AbsorbingCells.Screen, -1], ["a"]);
+
+        Assert.True(grid.Screens(0));
+        Assert.True(grid.Screens(1));
+        Assert.False(grid.Screens(2));
+        Assert.False(grid.Blocks(1));
+        Assert.Null(grid.NameAt(1));
     }
 
     [Fact]

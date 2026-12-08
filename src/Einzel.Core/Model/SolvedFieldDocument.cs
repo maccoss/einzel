@@ -162,6 +162,7 @@ public sealed record ElectrodeDocument : ITappedElectrode
     /// fully transparent. What it leaves out is what a real mesh does to an ion: the fraction
     /// it stops, and the small lens at each opening.
     /// </remarks>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool Transparent { get; init; }
 
     /// <summary>

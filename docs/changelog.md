@@ -6652,3 +6652,14 @@ Two findings from Stage 1 that bear on the spec:
   tested**: the volume path (the same filter, one line). **Not modelled**: the fraction a
   real mesh stops and the lens at each opening; a grid of no thickness (give it a cell or
   two).
+  **From review**: leaving a grid out of the absorbers also left it out of the metal the
+  density's own potential is held at zero on, so with mean-field space charge a grid stopped
+  screening the packet. Its nodes are kept as screens that absorb nothing
+  (`AbsorbingCells.Screen`): a 1e8-ion packet sitting on a grounded grid has its own
+  potential peak at 0.070 V, against 0.620 V with the grid five millimeters away, and loses
+  nothing to it. `"transparent": false` was being written onto every electrode of every
+  model a command rewrote, which changed `outline --set` output and the model hash for
+  models with no grid; the flag is written only where it is set. And a collector name that
+  covers a grid and solid electrodes collects on the solid ones, where it was refused; a
+  name covering only grids is still refused. Each has a test that fails with its fix
+  reverted.
