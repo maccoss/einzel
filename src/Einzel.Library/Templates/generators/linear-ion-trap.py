@@ -93,8 +93,13 @@ def half_rod(axis, sign, half, slot_param, stretch_expr):
     # relief closes with it and the rod is solid.
     mouth = f"({stretch_expr}inscribedRadius * sqrt(1 + ({slot_param} / inscribedRadius) * ({slot_param} / inscribedRadius)) + slotDepth)"
     channel_end = f"{'' if sign > 0 else '-'}{mouth}"
-    relief = f"{'' if half > 0 else '-'}(reliefRatio * {slot_param})"
-    relief_back = f"{'' if half > 0 else '-'}(reliefBackRatio * {slot_param})"
+    # Both corners of the cut-away stay inside the rod's side whatever the slot and the
+    # rod's width are, or the outline would cross itself.
+    # ... and the front corners stay behind the hyperbolic face, which reaches the
+    # channel's end at this distance from the slot plane.
+    face_reach = f"(0.9 * inscribedRadius * sqrt((sqrt(1 + ({slot_param} / inscribedRadius) * ({slot_param} / inscribedRadius)) + slotDepth / inscribedRadius) * (sqrt(1 + ({slot_param} / inscribedRadius) * ({slot_param} / inscribedRadius)) + slotDepth / inscribedRadius) - 1))"
+    relief = f"{'' if half > 0 else '-'}max({slot_param}, min(min(reliefRatio * {slot_param}, 0.9 * rodHalfWidth), {face_reach}))"
+    relief_back = f"{'' if half > 0 else '-'}max({slot_param}, min(reliefBackRatio * {slot_param}, 0.9 * rodHalfWidth))"
     verts = [
         (along, across, FACE_SEGMENTS + 1),
         (back, f"{'' if half > 0 else '-'}rodHalfWidth", None),

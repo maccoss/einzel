@@ -64,6 +64,32 @@ public sealed class LinearIonTrapSlotTests(ITestOutputHelper output) : IDisposab
         Assert.True(tapered - coarse > 0.07, "the slit needs more than two cells across it");
     }
 
+    /// <summary>
+    /// A wide slit or a narrow rod still makes an outline that does not cross itself: the
+    /// cut-away's corners are held inside the rod's side.
+    /// </summary>
+    [Theory]
+    [InlineData("slotXPlus", 0.75)]
+    [InlineData("slotXMinus", 2.0)]
+    [InlineData("rodHalfWidth", 3.0)]
+    public void TheCutAwayStaysInsideTheRod(string parameter, double value)
+    {
+        Assert.Equal(0, Run("init", _root).Exit);
+
+        foreach (var template in new[] { "linear-ion-trap", "stellar-ion-trap", "linear-ion-trap-3d" })
+        {
+            var model = JsonNode.Parse(Einzel.Library.DeviceTemplates.Read(template))!.AsObject();
+            model["parameters"]![parameter]!["value"] = value;
+
+            var path = Path.Combine(_root, "models", template + "-" + parameter + ".json");
+            File.WriteAllText(path, model.ToJsonString());
+
+            var (exit, stdout, stderr) = Run("validate", path);
+
+            Assert.True(exit == 0, template + ": " + stdout + stderr);
+        }
+    }
+
     // Both slits count: the +x slit has the detector plane and the -x slit a named absorber.
     private double ScanOut(string name, int cellsPerRadius, double? reliefBackRatio)
     {

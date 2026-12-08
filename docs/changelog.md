@@ -6338,3 +6338,12 @@ Two findings from Stage 1 that bear on the spec:
   these geometries moved with the outline. The generators also wrote CRLF on Windows and now
   write LF. Not established: the taper's real angle, whether the released slot is shallower than
   the patent's optimum, and the split between the two detectors.
+  **From review**: the cut-away's back corner sat at `reliefBackRatio` times the slot's
+  half-height with nothing holding it inside the rod, so a slot wider than 0.15 mm, or a rod
+  narrower than 5 mm, gave an outline that crossed itself. Checking the claim against `main`
+  showed the older shape had the same limit at the front: there too only 0.15 mm validated, the
+  front corner coming out through the hyperbolic face. Both corners are now held inside the rod's
+  side, and the front one behind the face; at the shipped values every expression evaluates as it
+  did. `TheCutAwayStaysInsideTheRod` validates the three templates at slot half-heights of 0.75 and
+  2.0 mm and a 3 mm rod; the slot cases fail with the face term removed. Still refused, as on
+  `main`: a rod wider than it is deep, and a slot deeper than the rod.

@@ -307,7 +307,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "(reliefBackRatio * slotXPlus)",
+                  "expression": "max(slotXPlus, min(reliefBackRatio * slotXPlus, 0.9 * rodHalfWidth))",
                   "unit": "mm"
                 }
               },
@@ -317,7 +317,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "(reliefRatio * slotXPlus)",
+                  "expression": "max(slotXPlus, min(min(reliefRatio * slotXPlus, 0.9 * rodHalfWidth), (0.9 * inscribedRadius * sqrt((sqrt(1 + (slotXPlus / inscribedRadius) * (slotXPlus / inscribedRadius)) + slotDepth / inscribedRadius) * (sqrt(1 + (slotXPlus / inscribedRadius) * (slotXPlus / inscribedRadius)) + slotDepth / inscribedRadius) - 1))))",
                   "unit": "mm"
                 }
               },
@@ -388,7 +388,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "-(reliefBackRatio * slotXPlus)",
+                  "expression": "-max(slotXPlus, min(reliefBackRatio * slotXPlus, 0.9 * rodHalfWidth))",
                   "unit": "mm"
                 }
               },
@@ -398,7 +398,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "-(reliefRatio * slotXPlus)",
+                  "expression": "-max(slotXPlus, min(min(reliefRatio * slotXPlus, 0.9 * rodHalfWidth), (0.9 * inscribedRadius * sqrt((sqrt(1 + (slotXPlus / inscribedRadius) * (slotXPlus / inscribedRadius)) + slotDepth / inscribedRadius) * (sqrt(1 + (slotXPlus / inscribedRadius) * (slotXPlus / inscribedRadius)) + slotDepth / inscribedRadius) - 1))))",
                   "unit": "mm"
                 }
               },
@@ -469,7 +469,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "(reliefBackRatio * slotXMinus)",
+                  "expression": "max(slotXMinus, min(reliefBackRatio * slotXMinus, 0.9 * rodHalfWidth))",
                   "unit": "mm"
                 }
               },
@@ -479,7 +479,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "(reliefRatio * slotXMinus)",
+                  "expression": "max(slotXMinus, min(min(reliefRatio * slotXMinus, 0.9 * rodHalfWidth), (0.9 * inscribedRadius * sqrt((sqrt(1 + (slotXMinus / inscribedRadius) * (slotXMinus / inscribedRadius)) + slotDepth / inscribedRadius) * (sqrt(1 + (slotXMinus / inscribedRadius) * (slotXMinus / inscribedRadius)) + slotDepth / inscribedRadius) - 1))))",
                   "unit": "mm"
                 }
               },
@@ -550,7 +550,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "-(reliefBackRatio * slotXMinus)",
+                  "expression": "-max(slotXMinus, min(reliefBackRatio * slotXMinus, 0.9 * rodHalfWidth))",
                   "unit": "mm"
                 }
               },
@@ -560,7 +560,7 @@
                   "unit": "mm"
                 },
                 "y": {
-                  "expression": "-(reliefRatio * slotXMinus)",
+                  "expression": "-max(slotXMinus, min(min(reliefRatio * slotXMinus, 0.9 * rodHalfWidth), (0.9 * inscribedRadius * sqrt((sqrt(1 + (slotXMinus / inscribedRadius) * (slotXMinus / inscribedRadius)) + slotDepth / inscribedRadius) * (sqrt(1 + (slotXMinus / inscribedRadius) * (slotXMinus / inscribedRadius)) + slotDepth / inscribedRadius) - 1))))",
                   "unit": "mm"
                 }
               },
@@ -627,7 +627,7 @@
               },
               {
                 "x": {
-                  "expression": "(reliefBackRatio * slotYPlus)",
+                  "expression": "max(slotYPlus, min(reliefBackRatio * slotYPlus, 0.9 * rodHalfWidth))",
                   "unit": "mm"
                 },
                 "y": {
@@ -637,7 +637,7 @@
               },
               {
                 "x": {
-                  "expression": "(reliefRatio * slotYPlus)",
+                  "expression": "max(slotYPlus, min(min(reliefRatio * slotYPlus, 0.9 * rodHalfWidth), (0.9 * inscribedRadius * sqrt((sqrt(1 + (slotYPlus / inscribedRadius) * (slotYPlus / inscribedRadius)) + slotDepth / inscribedRadius) * (sqrt(1 + (slotYPlus / inscribedRadius) * (slotYPlus / inscribedRadius)) + slotDepth / inscribedRadius) - 1))))",
                   "unit": "mm"
                 },
                 "y": {
@@ -701,7 +701,7 @@
               },
               {
                 "x": {
-                  "expression": "-(reliefBackRatio * slotYPlus)",
+                  "expression": "-max(slotYPlus, min(reliefBackRatio * slotYPlus, 0.9 * rodHalfWidth))",
                   "unit": "mm"
                 },
                 "y": {
@@ -711,7 +711,7 @@
               },
               {
                 "x": {
-                  "expression": "-(reliefRatio * slotYPlus)",
+                  "expression": "-max(slotYPlus, min(min(reliefRatio * slotYPlus, 0.9 * rodHalfWidth), (0.9 * inscribedRadius * sqrt((sqrt(1 + (slotYPlus / inscribedRadius) * (slotYPlus / inscribedRadius)) + slotDepth / inscribedRadius) * (sqrt(1 + (slotYPlus / inscribedRadius) * (slotYPlus / inscribedRadius)) + slotDepth / inscribedRadius) - 1))))",
                   "unit": "mm"
                 },
                 "y": {
@@ -775,7 +775,7 @@
               },
               {
                 "x": {
-                  "expression": "(reliefBackRatio * slotYMinus)",
+                  "expression": "max(slotYMinus, min(reliefBackRatio * slotYMinus, 0.9 * rodHalfWidth))",
                   "unit": "mm"
                 },
                 "y": {
@@ -785,7 +785,7 @@
               },
               {
                 "x": {
-                  "expression": "(reliefRatio * slotYMinus)",
+                  "expression": "max(slotYMinus, min(min(reliefRatio * slotYMinus, 0.9 * rodHalfWidth), (0.9 * inscribedRadius * sqrt((sqrt(1 + (slotYMinus / inscribedRadius) * (slotYMinus / inscribedRadius)) + slotDepth / inscribedRadius) * (sqrt(1 + (slotYMinus / inscribedRadius) * (slotYMinus / inscribedRadius)) + slotDepth / inscribedRadius) - 1))))",
                   "unit": "mm"
                 },
                 "y": {
@@ -849,7 +849,7 @@
               },
               {
                 "x": {
-                  "expression": "-(reliefBackRatio * slotYMinus)",
+                  "expression": "-max(slotYMinus, min(reliefBackRatio * slotYMinus, 0.9 * rodHalfWidth))",
                   "unit": "mm"
                 },
                 "y": {
@@ -859,7 +859,7 @@
               },
               {
                 "x": {
-                  "expression": "-(reliefRatio * slotYMinus)",
+                  "expression": "-max(slotYMinus, min(min(reliefRatio * slotYMinus, 0.9 * rodHalfWidth), (0.9 * inscribedRadius * sqrt((sqrt(1 + (slotYMinus / inscribedRadius) * (slotYMinus / inscribedRadius)) + slotDepth / inscribedRadius) * (sqrt(1 + (slotYMinus / inscribedRadius) * (slotYMinus / inscribedRadius)) + slotDepth / inscribedRadius) - 1))))",
                   "unit": "mm"
                 },
                 "y": {
