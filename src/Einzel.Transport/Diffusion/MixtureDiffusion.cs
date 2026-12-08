@@ -17,6 +17,11 @@ namespace Einzel.Transport.Diffusion;
 /// The field <em>this</em> species feels, where that differs from the one the others do; null to
 /// use the run's shared field.
 /// </param>
+/// <param name="FieldAt">
+/// That field as a function of time, for a phase that ramps: where it is given, the member is
+/// re-sampled from it every step, as the run's shared <c>fieldAt</c> does for an undriven mixture.
+/// </param>
+/// <param name="Source">A beam of this species, added after every step; null for a packet alone.</param>
 /// <remarks>
 /// <b>A per-species field is not a convenience, and a driven mixture cannot work without it.</b>
 /// The cycle-averaged well an ion feels in an RF field depends on its charge, its mass and its
@@ -31,7 +36,9 @@ public sealed record MixtureMember(
     IonSpecies Species,
     Mobility Mobility,
     DensityField Initial,
-    IElectrostaticField? Field = null);
+    IElectrostaticField? Field = null,
+    Func<double, IElectrostaticField>? FieldAt = null,
+    DensitySource? Source = null);
 
 /// <summary>What became of one species over a mixture run.</summary>
 /// <param name="Name">Which species this is.</param>
@@ -45,6 +52,7 @@ public sealed record MixtureMember(
 /// shortest one and this is how a reader sees what that cost: a run whose step is set by a fast
 /// light ion charges every heavy one for it, and nothing else in the result would say so.
 /// </param>
+/// <param name="Injected">Real ions of it a beam added over the run.</param>
 public sealed record MixtureSpeciesResult(
     string Name,
     DensityField Density,
@@ -52,7 +60,8 @@ public sealed record MixtureSpeciesResult(
     double Collected,
     IReadOnlyDictionary<string, double> Losses,
     IReadOnlyList<(double AtSeconds, double Ions)> Arrivals,
-    double StableStepSeconds);
+    double StableStepSeconds,
+    double Injected = 0.0);
 
 /// <summary>What a mixture run did.</summary>
 /// <param name="Species">Each population, in the order given.</param>
@@ -88,7 +97,23 @@ public sealed record MixtureResult(
     int SelfFieldSolves,
     double PeakSelfPotentialVolts,
     double NetChargeSi,
-    SolveReport? SelfFieldReport);
+    SolveReport? SelfFieldReport)
+{
+    /// <summary>
+    /// Every population's density at each instant asked for, in the order asked: recorded at
+    /// the first step at or after it, as the single-species solver records its own.
+    /// </summary>
+    public IReadOnlyList<MixtureSnapshot> Snapshots { get; init; } = [];
+}
+
+/// <summary>Every population's density at one recorded instant of a mixture run.</summary>
+/// <param name="RequestedSeconds">The instant asked for.</param>
+/// <param name="AtSeconds">The instant recorded: the end of the first step at or after it.</param>
+/// <param name="Densities">A copy of each population's density then, in the members' order.</param>
+public sealed record MixtureSnapshot(
+    double RequestedSeconds,
+    double AtSeconds,
+    IReadOnlyList<DensityField> Densities);
 
 /// <summary>
 /// Several ion populations stepped together through one field, interacting through their own
@@ -146,6 +171,10 @@ public static class MixtureDiffusion
     /// what this is for; nothing it is handed reaches the solve, so a watched run and an
     /// unwatched one are bit-identical.
     /// </param>
+    /// <param name="snapshotSeconds">
+    /// Instants, ascending, at which to keep a copy of every population's density; null for none.
+    /// Recording reads the densities and changes nothing.
+    /// </param>
     /// <returns>What became of each species, and what the run cost.</returns>
     public static MixtureResult Run(
         IReadOnlyList<MixtureMember> members,
@@ -159,7 +188,8 @@ public static class MixtureDiffusion
         double stepGain = 1.0,
         Func<double, IElectrostaticField>? fieldAt = null,
         DensitySelfField? selfField = null,
-        IDensityProgress? progress = null)
+        IDensityProgress? progress = null,
+        IReadOnlyList<double>? snapshotSeconds = null)
     {
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(field);
@@ -278,8 +308,11 @@ public static class MixtureDiffusion
 
         foreach (var walker in state)
         {
-            walker.Sample(at, gas, grid, cylindrical, selfField);
+            walker.Sample(at, gas, grid, cylindrical, selfField, atSeconds: 0.0);
         }
+
+        // A member whose own field moves makes every step a re-sample, as a moving shared one does.
+        var moving = fieldAt is not null || members.Any(m => m.FieldAt is not null);
 
         var assemblies = 1;
         var time = 0.0;
@@ -292,6 +325,22 @@ public static class MixtureDiffusion
             walker.AssembleFaces(grid, edges, absorbers);
         }
 
+        var snapshots = new List<MixtureSnapshot>(snapshotSeconds?.Count ?? 0);
+        var pending = 0;
+
+        void Record()
+        {
+            while (pending < (snapshotSeconds?.Count ?? 0) && snapshotSeconds![pending] <= time)
+            {
+                snapshots.Add(new MixtureSnapshot(
+                    snapshotSeconds[pending], time, [.. state.Select(w => w.Density.Clone())]));
+                pending++;
+            }
+        }
+
+        // An instant at or before the launch is the densities the run was handed.
+        Record();
+
         while (time < untilSeconds && steps < maximumSteps)
         {
             // Either the applied field moved, or the mixture's own charge did. The second is a
@@ -302,13 +351,13 @@ public static class MixtureDiffusion
 
             var selfMoved = steps > 0 && (selfField?.Refresh(densities, charges) ?? false);
 
-            if ((fieldAt is not null || selfMoved) && steps > 0)
+            if ((moving || selfMoved) && steps > 0)
             {
                 var now = fieldAt?.Invoke(time) ?? at;
 
                 foreach (var walker in state)
                 {
-                    walker.Sample(now, gas, grid, cylindrical, selfField);
+                    walker.Sample(now, gas, grid, cylindrical, selfField, atSeconds: time);
                     walker.AssembleFaces(grid, edges, absorbers);
                 }
 
@@ -331,10 +380,12 @@ public static class MixtureDiffusion
             foreach (var walker in state)
             {
                 walker.Commit();
+                walker.Feed(dt);
             }
 
             time += dt;
             steps++;
+            Record();
 
             // WHERE IT HAS GOT TO, WHILE IT IS STILL GOING - per species, because in a
             // mixture the interesting thing is how far apart two populations have moved
@@ -365,7 +416,10 @@ public static class MixtureDiffusion
             selfField?.Solves ?? 0,
             selfField?.PeakVolts ?? 0.0,
             selfField?.ChargeSi ?? 0.0,
-            selfField?.Report);
+            selfField?.Report)
+        {
+            Snapshots = snapshots,
+        };
     }
 
     /// <summary>The shortest step any species needs, and which one needs it.</summary>
@@ -412,6 +466,7 @@ public static class MixtureDiffusion
         private double[] _gasY = [];
         private FaceCoefficients? _faces;
         private double _collected;
+        private double _injected;
 
         internal Walker(MixtureMember member, BackgroundGas gas, bool cylindrical)
         {
@@ -448,11 +503,12 @@ public static class MixtureDiffusion
             BackgroundGas gas,
             Grid2D grid,
             bool cylindrical,
-            DensitySelfField? selfField)
+            DensitySelfField? selfField,
+            double atSeconds)
         {
             // The species' own field where it has one - which for a driven mixture is its own
-            // pseudopotential - and the shared one otherwise.
-            var seen = Member.Field ?? shared;
+            // pseudopotential, at this instant where it moves - and the shared one otherwise.
+            var seen = Member.FieldAt?.Invoke(atSeconds) ?? Member.Field ?? shared;
 
             // One cycle-averaged well per species, kept across re-samples. The well is a
             // property of the APPLIED field, and a re-sample driven by the mixture's own charge
@@ -510,7 +566,16 @@ public static class MixtureDiffusion
 
         internal void Commit() => (Density, _next) = (_next, Density);
 
+        /// <summary>Adds what this species' beam delivers in one step, after the step.</summary>
+        internal void Feed(double dt)
+        {
+            if (Member.Source is { } source)
+            {
+                _injected += source.AddTo(Density, dt);
+            }
+        }
+
         internal MixtureSpeciesResult Result() => new(
-            Member.Name, Density, Density.Population(), _collected, _lost, _arrivals, Stable);
+            Member.Name, Density, Density.Population(), _collected, _lost, _arrivals, Stable, _injected);
     }
 }

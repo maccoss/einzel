@@ -330,6 +330,91 @@ public sealed class TimsTandemTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// Two mobilities scanned out of the analysis region in one run arrive apart, the less
+    /// mobile first, and both arrive.
+    /// </summary>
+    /// <remarks>
+    /// What a mobility analyzer is for, and what one population a run cannot show. A parked ion
+    /// is released when the falling field can no longer hold it against the gas, which is
+    /// sooner for the ion the gas pushes harder: trapped mobility elutes in the order opposite
+    /// to a drift tube's. The ramp is walked per species - each steps through its own
+    /// cycle-averaged well at each instant - and a run that held the field instead would
+    /// collect nothing.
+    /// </remarks>
+    [Fact]
+    public void TwoMobilitiesScannedTogetherEluteLeastMobileFirst()
+    {
+        var document = JsonNode.Parse(DeviceTemplates.Read("tims-tandem"))!.AsObject();
+
+        document["schemaVersion"] = "0.18";
+        document["parameters"]!["sourceX"]!["value"] = 70.0;
+        document["transport"]!["maximumFlightTime"] = JsonNode.Parse("""{ "value": 3000, "unit": "us" }""");
+        document["transport"]!["densityGrid"]!["intervalsX"] = 256;
+        document["transport"]!["densityGrid"]!["intervalsY"] = 16;
+        document["transport"]!.AsObject().Remove("mobility");
+        document["source"]!["cloud"]!.AsObject().Remove("population");
+
+        var massToCharge = document["ion"]!["massToCharge"]!.DeepClone();
+        document.Remove("ion");
+
+        JsonNode Member(string name, double ratio) => new JsonObject
+        {
+            ["name"] = name,
+            ["massToCharge"] = massToCharge.DeepClone(),
+            ["chargeNumber"] = 1,
+            ["mobility"] = new JsonObject
+            {
+                ["zeroField"] = new JsonObject { ["value"] = 0.042802 * ratio, ["unit"] = "m^2/(V s)" },
+            },
+            ["population"] = 50000,
+        };
+
+        document["species"] = new JsonArray(Member("slow", 0.9), Member("quick", 1.1));
+
+        document["sequence"] = new JsonArray(
+            JsonNode.Parse("""
+                { "name": "hold", "duration": { "value": 750, "unit": "us" },
+                  "set": { "storagePeakField": { "value": 5000, "unit": "V/m" },
+                           "analysisPeakField": { "value": 5000, "unit": "V/m" } } }
+                """),
+            JsonNode.Parse("""
+                { "name": "scan", "duration": { "value": 2250, "unit": "us" },
+                  "set": { "storagePeakField": { "value": 5000, "unit": "V/m" },
+                           "analysisPeakField": { "value": 5000, "unit": "V/m" } },
+                  "ramp": { "analysisPeakField": { "value": 0, "unit": "V/m" } } }
+                """));
+
+        var validation = ModelValidator.Validate(ModelJson.Parse(document.ToJsonString()));
+
+        Assert.True(
+            validation.IsValid,
+            validation.IsValid ? string.Empty : string.Join("; ", validation.Errors.Select(e => $"{e.Path}: {e.Constraint}")));
+
+        var model = validation.Model!;
+        var built = FieldAssembly.BuildReported(model);
+        var run = SequencedRun.Execute(model, built.Field, BackgroundGas.FromModel(model.Gas!));
+
+        Assert.Equal(2, run.Species.Count);
+
+        double Mean(SequencedSpecies member) =>
+            member.Arrivals.Sum(a => a.TimeSeconds * a.Ions) / member.Arrivals.Sum(a => a.Ions) * 1e6;
+
+        var slow = run.Species[0];
+        var quick = run.Species[1];
+
+        output.WriteLine(
+            $"slow (0.9 K): {slow.Arrived / slow.Launched:P1} arrived at {Mean(slow):F0} us; "
+            + $"quick (1.1 K): {quick.Arrived / quick.Launched:P1} at {Mean(quick):F0} us");
+
+        Assert.True(slow.Arrived / slow.Launched > 0.5, $"only {slow.Arrived / slow.Launched:P1} of the less mobile population eluted");
+        Assert.True(quick.Arrived / quick.Launched > 0.5, $"only {quick.Arrived / quick.Launched:P1} of the more mobile population eluted");
+        Assert.True(Mean(slow) + 100.0 < Mean(quick), "the less mobile population elutes first, by more than a peak width");
+
+        // The totals are the populations' sums.
+        Assert.Equal(slow.Arrived + quick.Arrived, run.Arrived, run.Arrived * 1e-12);
+    }
+
+    /// <summary>
     /// Past the tunnel's last ring nothing stands in an eluted ion's way: the exit funnel
     /// starts at the potential the tunnel ends at and falls from there.
     /// </summary>

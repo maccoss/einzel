@@ -252,7 +252,7 @@ public sealed class MixtureSurfaceTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
-    /// A sequenced mixture is refused, and so is a figure of merit over one.
+    /// A mixture in a sequence with a trajectory phase is refused, and so is a figure of merit over one.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -265,20 +265,20 @@ public sealed class MixtureSurfaceTests(ITestOutputHelper output) : IDisposable
     /// the document never declared.
     /// </para>
     /// <para>
-    /// Refused rather than wired, for now: stepping several populations through a timeline
-    /// needs the sequenced path to take the mixture stepper, and a refusal naming what is
-    /// missing is honest where a plausible single-population answer is not.
+    /// The sequenced path takes the mixture stepper now, where every phase is diffusive
+    /// (<see cref="SequencedMixtureTests"/>). What is still refused is a phase that flies
+    /// trajectories: several populations are not converted to trajectories and back.
     /// </para>
     /// </remarks>
     [Fact]
-    public void ASequencedMixtureIsRefused()
+    public void AMixtureInASequenceThatFliesTrajectoriesIsRefused()
     {
         var path = Model(TwoSpecies);
         var text = File.ReadAllText(path);
 
         const string Sequence =
             "\"sequence\": [ { \"name\": \"hold\", \"duration\": "
-            + "{ \"value\": 30, \"unit\": \"us\" } }, { \"name\": \"go\", "
+            + "{ \"value\": 30, \"unit\": \"us\" } }, { \"name\": \"go\", \"mode\": \"trajectory\", "
             + "\"duration\": { \"value\": 30, \"unit\": \"us\" } } ], \"fields\": [";
 
         var edited = text.Replace(
@@ -296,7 +296,7 @@ public sealed class MixtureSurfaceTests(ITestOutputHelper output) : IDisposable
 
         Assert.NotEqual(0, exit);
         Assert.Contains("/species", stderr, StringComparison.Ordinal);
-        Assert.Contains("sequenced run steps one density", stderr, StringComparison.Ordinal);
+        Assert.Contains("a phase that flies trajectories", stderr, StringComparison.Ordinal);
     }
 
     /// <summary>

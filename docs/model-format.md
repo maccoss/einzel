@@ -1,4 +1,4 @@
-# Model format, schema 0.17
+# Model format, schema 0.18
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -193,7 +193,8 @@ run and not from when that ion reached the source. A drift tube fed at a steady 
 the rate times its transit, which is the check: the corpus tube holds 212.9 us of beam
 against a closed-form transit of 211.1, the 0.86 per cent over being the packet's own spread. **Refused where
 it cannot act**: a run that flies trajectories in any phase, which would launch the ions it
-declares and say nothing about the beam, and a mixture, where one rate does not say which
+declares and say nothing about the beam. A mixture declares a `rate` on each species
+instead (below), since one rate on the source does not say which
 population is arriving. The beam is on in every diffusive phase; what a gate does with it
 is the field's business. `docs/pressure.md`, "A beam that keeps arriving".
 
@@ -1341,7 +1342,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.17 all load, and a test reads a document at every version the
+Schema 0.1 through 0.18 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1351,8 +1352,8 @@ model-level sequence, 0.7 parametric directions, 0.8 a tilt on a cross-section's
 extrusion axis, 0.9 the polygon electrode, 0.10 parameter provenance, 0.11 an
 `axis` on the analytic RF quadrupole, 0.12 a `fringe` on a bounded element's
 region, 0.13 several ion species in one run, 0.14 the revolved
-outline, 0.15 the uniform magnetic field, 0.16 a `radius` on the detector and 0.17 a `rate`
-on the source cloud. All
+outline, 0.15 the uniform magnetic field, 0.16 a `radius` on the detector, 0.17 a `rate`
+on the source cloud and 0.18 a `rate` on each species and a mixture in a sequence. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,
@@ -1594,6 +1595,8 @@ there.
 | `source.cloud.population` and species populations | how many ions there are, twice |
 | a `species` list of one | that is an ion, and the document should say so |
 | `species` on a trajectory-only run | no mode in this build steps several trajectory species |
+| `species` with a sequence phase that flies trajectories | several populations are not converted to trajectories and back |
+| `source.cloud.rate` and `species` | one rate does not say which population arrives; each species takes its own |
 
 None of these has a reading under which one is a default for the other, so none is merged —
 the same rule that refuses a geometry declaring both `drive` and `drives`.
@@ -1610,3 +1613,35 @@ report one species wearing the name of the run. Per species: the mobility it act
 with and whether it was derived, launched / collected / remaining ions, named losses,
 transit, final centroid, and the step that species alone would have taken. Shared: the
 step actually used, which species set it, and what the self-field solved.
+
+### A mixture through a timeline, and a beam of each species (schema 0.18)
+
+A model with `species` may declare a `sequence`, provided every phase is diffusive. The
+populations are then stepped together through every phase - holds, switches and ramps -
+each through its own cycle-averaged well where the structure is driven, sharing one step
+and, with `"spaceCharge": "meanField"`, one self-field. This is what a mobility analyzer
+does with a real sample: a spectrum of several mobilities from one run.
+
+Each species may carry a `rate`, ions of it arriving per second with the cloud's position
+and spreads, and a species with a rate may declare a `population` of zero:
+
+```json
+"species": [
+  { "name": "a", "massToCharge": { "value": 622, "unit": "Da" },
+    "mobility": { "zeroField": { "value": 0.0407, "unit": "m^2/(V s)" } },
+    "population": 0, "rate": { "value": 5e6, "unit": "1/s" } },
+  { "name": "b", "massToCharge": { "value": 622, "unit": "Da" },
+    "mobility": { "zeroField": { "value": 0.0449, "unit": "m^2/(V s)" } },
+    "population": 0, "rate": { "value": 5e6, "unit": "1/s" } }
+]
+```
+
+The run reports under `sequence` as a single-ion sequenced run does, the totals being the
+populations' sums, with two additions: each phase carries a `species` list (held, center,
+width, collected and injected for each) and the sequence carries one (mobility, launched,
+injected, arrived, remaining, named losses, and the mean and spread of its arrivals).
+Each population's arrivals are written as `results/<model>.<species>.arrivals.csv`, since
+the summed file cannot say which peak is whose. Checked on the corpus drift tube: two
+populations of the single ion's mobility are each the single-ion run to twelve figures;
+two beams of mobilities a factor of two apart hold 212.9 and 425.9 us of beam against
+closed-form transits of 211.1 and 422.2; two packets arrive at those same times.

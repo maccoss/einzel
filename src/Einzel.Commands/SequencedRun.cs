@@ -105,7 +105,14 @@ public sealed record PhaseOutcome(
     int? SelfFieldSolves = null,
     double? PeakSelfPotentialVolts = null,
     int? DensitySteps = null,
-    double? Injected = null);
+    double? Injected = null)
+{
+    /// <summary>
+    /// Each population at the end of the phase, where the run carries several; null where it
+    /// carries one ion.
+    /// </summary>
+    public IReadOnlyList<SpeciesPhase>? Species { get; init; }
+}
 
 /// <summary>What a run across a changing transport mode did.</summary>
 /// <param name="Phases">Each phase, in order.</param>
@@ -191,6 +198,12 @@ public sealed record SequencedOutcome(
     /// run, so the comparison is the question rather than a flag somebody has to remember.
     /// </remarks>
     public int PhasesDeclared { get; init; }
+
+    /// <summary>
+    /// Each population over the whole run, where the model declares several; empty where it
+    /// declares one ion. The totals beside it are their sums.
+    /// </summary>
+    public IReadOnlyList<SequencedSpecies> Species { get; init; } = [];
 }
 
 /// <summary>Ions lost one way, in real ions rather than in trajectories.</summary>
@@ -275,6 +288,13 @@ public static class SequencedRun
                 Suggestion = "add a \"sequence\", or run the model in its declared transport "
                     + "mode with einzel run",
             });
+        }
+
+        // Several populations take the mixture stepper through the same timeline. Before
+        // anything of the single-ion walk, which would step the first population alone.
+        if (model.IsMixture)
+        {
+            return SequencedMixtureRun.Execute(model, field, gas, progress, phaseLimit, snapshotSeconds);
         }
 
         var species = IonSpecies.FromModel(model);
@@ -589,6 +609,35 @@ public static class SequencedRun
             Snapshots = snapshots,
             PhasesDeclared = model.Phases.Count,
         };
+    }
+
+    /// <summary>
+    /// Whether the field a species steps through differs between a phase's start and one tick
+    /// inside its end, at the packet's centre or the corners of the grid.
+    /// </summary>
+    internal static bool Moves(
+        IElectrostaticField field,
+        DensityField density,
+        Grid2D grid,
+        double startedAt,
+        double end,
+        IonSpecies species,
+        Mobility mobility,
+        BackgroundGas gas)
+    {
+        var inside = Math.BitDecrement(end);
+
+        foreach (var probe in Probes(density, grid))
+        {
+            if (Changed(
+                    Felt(field, startedAt, in probe, species, mobility, gas),
+                    Felt(field, inside, in probe, species, mobility, gas)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -1088,11 +1137,8 @@ public static class SequencedRun
             // the state that BEGINS at that boundary, so probing exactly at the end asks
             // about the next phase.
             var end = startedAt + phase.DurationSeconds;
-            var inside = Math.BitDecrement(end);
 
-            if (Probes(density, grid).Any(probe => Changed(
-                    Felt(field, startedAt, in probe, species, mobility, gas),
-                    Felt(field, inside, in probe, species, mobility, gas))))
+            if (Moves(field, density, grid, startedAt, end, species, mobility, gas))
             {
                 fieldAt = elapsed =>
                 {

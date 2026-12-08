@@ -4123,6 +4123,22 @@ public static class Program
                 Console.Out.WriteLine(string.Create(
                     invariant, $"  lost on {loss.Surface}: {loss.Ions:G6} ions"));
             }
+
+            // Per population, where there are several: the totals above are their sums, and a
+            // mixture is run to see them apart.
+            foreach (var member in sequence.Species ?? [])
+            {
+                var derived = member.MobilityDerived ? " (derived)" : string.Empty;
+                var when = member.MeanArrivalUs is { } mean
+                    ? string.Create(invariant, $", arriving at {mean:F1} +- {member.ArrivalSpreadUs:F1} us")
+                    : string.Empty;
+
+                Console.Out.WriteLine(string.Create(
+                    invariant,
+                    $"  {member.Name,-14} K {member.MobilitySi:G6} m2/(V s){derived}: "
+                    + $"{member.Arrived:G6} arrived, {member.Remaining:G6} held, of "
+                    + $"{member.Launched:G6} launched and {member.Injected:G6} injected{when}"));
+            }
         }
 
         if (run.Mixture is { } mixture)

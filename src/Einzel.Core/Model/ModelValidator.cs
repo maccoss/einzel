@@ -177,7 +177,7 @@ public static class ModelValidator
 
         // After transport, because a species may derive its mobility from the gas - which is
         // the same ordering ValidateMobility already needed and for the same reason.
-        var mixture = ValidateSpecies(document, transport.Gas, modes, p, errors);
+        var mixture = ValidateSpecies(document, transport.Gas, modes, timeline, p, errors);
 
         if (errors.Count > 0)
         {
@@ -274,7 +274,7 @@ public static class ModelValidator
                 Path = "/source/cloud/rate",
                 Constraint = "one rate does not say which of several ion populations is arriving",
                 Observed = new ObservedValue(model.Cloud.RateIonsPerSecond, "1/s"),
-                Suggestion = "model the beam with one \"ion\"; a beam of several species is not built",
+                Suggestion = "declare a \"rate\" on each species that arrives as a beam, and remove this one",
             });
         }
     }
@@ -5215,6 +5215,7 @@ public static class ModelValidator
         ModelDocument document,
         CompiledGas gas,
         IReadOnlyCollection<string> modes,
+        IReadOnlyList<PhaseSurface> timeline,
         IReadOnlyDictionary<string, Quantity> p,
         List<EinzelError> errors)
     {
@@ -5289,24 +5290,25 @@ public static class ModelValidator
             return [];
         }
 
-        // A sequenced run takes its own path, and that path steps ONE density: it would
-        // run the first population's mass against a derived mobility, produce one packet
-        // and report nothing about the rest. Refused by name rather than run, because a
-        // mixture with an elution ramp is precisely what this feature is for and getting
-        // one population back would look exactly like getting the right answer.
-        if (document.Sequence is { Count: > 0 }
-            || (document.Fields?.Any(f => f?.Solve?.Stages is { Count: > 0 }
-                || f?.Solve3d?.Stages is { Count: > 0 }) ?? false))
+        // A mixture in a timeline is stepped as densities through every phase: there is no
+        // conversion of several populations to trajectories and back, so a phase that flies
+        // trajectories is refused by name rather than run as the first population.
+        //
+        // Asked of the resolved timeline, which is the model's `sequence` or a solve's `stages`,
+        // whichever declares it: a staged timeline with a trajectory stage is the same run.
+        var phaseModes = timeline
+            .Select(phase => phase.Mode ?? document.Transport?.Mode ?? "trajectory");
+
+        if (phaseModes.Any(mode => !string.Equals(mode, "diffusion", StringComparison.Ordinal)))
         {
             errors.Add(new EinzelError
             {
                 Code = ErrorCodes.SchemaInvalid,
                 Path = "/species",
-                Constraint = "a sequenced run steps one density, so it cannot carry several ion "
-                    + "populations in this build",
-                Suggestion = "run the sequence with a single \"ion\", or run the mixture without a "
-                    + "sequence. Stepping several populations through a timeline needs the "
-                    + "sequenced path to take the mixture stepper, which it does not yet",
+                Constraint = "several ion populations are stepped as densities in every phase; this "
+                    + "timeline has a phase that flies trajectories",
+                Suggestion = "set every phase's mode to \"diffusion\", or run that sequence with a "
+                    + "single \"ion\"",
             });
             return [];
         }
@@ -5401,7 +5403,30 @@ public static class ModelValidator
             // another, and a population defaulted to zero would be present in the separation and
             // absent from the space charge - the two halves of the same run disagreeing about
             // whether it is there.
-            if (member.Population <= 0.0)
+            var rate = Optional(
+                member.Rate, $"{at}/rate", Dimension.Dimensionless / Dimension.TimeDimension, p, errors);
+
+            if (rate is null)
+            {
+                continue;
+            }
+
+            if (rate.Value < 0.0)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = $"{at}/rate",
+                    Constraint = "a beam's rate cannot be negative",
+                    Observed = new ObservedValue(rate.Value, "1/s"),
+                    Suggestion = "omit it for a packet alone",
+                });
+                continue;
+            }
+
+            // A species fed by a beam may begin empty; one with neither a packet nor a beam is
+            // not there at all.
+            if (member.Population < 0.0 || (member.Population == 0.0 && !(rate.Value > 0.0)))
             {
                 errors.Add(new EinzelError
                 {
@@ -5431,7 +5456,8 @@ public static class ModelValidator
                 massToCharge.Value.SiValue * Math.Abs(member.ChargeNumber),
                 Quantity.From(member.ChargeNumber, "e").SiValue,
                 mobility,
-                member.Population));
+                member.Population,
+                rate.Value));
         }
 
         return compiled;
