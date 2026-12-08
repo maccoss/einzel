@@ -72,7 +72,8 @@ internal static class SequencedMixtureRun
         IElectrostaticField field,
         BackgroundGas gas,
         IRunProgress? progress,
-        int? phaseLimit)
+        int? phaseLimit,
+        IReadOnlyList<double>? snapshotSeconds = null)
     {
         var grid = DiffusionRun.GridFor(model);
         var cylindrical = model.Fields.Any(f => f.Solve?.Symmetry == SolveSymmetry.Cylindrical);
@@ -84,6 +85,14 @@ internal static class SequencedMixtureRun
 
         var warnings = new List<ValidityWarning>();
         warnings.AddRange(DiffusionRun.DetectorWindowWarnings(model, edges));
+
+        // The same two things the unsequenced mixture says of its source, from the same helpers.
+        if (DiffusionRun.SeedOverlapWarning(seedLoss, shapePopulation) is { } overlap)
+        {
+            warnings.Add(overlap);
+        }
+
+        var snapshots = new List<DensitySnapshot>(snapshotSeconds?.Count ?? 0);
 
         var ions = new IonSpecies[count];
         var mobilities = new Mobility[count];
@@ -167,9 +176,41 @@ internal static class SequencedMixtureRun
 
             var selfField = DiffusionRun.SelfFieldFor(model, grid, absorbers, edges, ions[0]);
 
+            // The instants this phase answers for, on its own clock: half-open at its end, the
+            // last phase unbounded, and one landing on its start snapped to it - the rules the
+            // single-ion walk follows, for the reasons it gives.
+            var last = i == model.Phases.Count - 1;
+            var mine = snapshotSeconds?
+                .Where(at => at >= started && (last || at < phase.EndsAtSeconds))
+                .Select(at => at - started <= Math.Abs(phase.DurationSeconds) * 1e-9 ? 0.0 : at - started)
+                .ToList();
+
             var result = MixtureDiffusion.Run(
                 members, shared, gas, phase.DurationSeconds, edges, absorbers,
-                scheme: scheme, stepGain: gain, selfField: selfField, progress: progress);
+                scheme: scheme, stepGain: gain, selfField: selfField, progress: progress,
+                snapshotSeconds: mine is { Count: > 0 } ? mine : null);
+
+            foreach (var shot in result.Snapshots)
+            {
+                snapshots.Add(new DensitySnapshot(
+                    started + shot.RequestedSeconds, started + shot.AtSeconds, Sum(shot.Densities, grid)));
+            }
+
+            // An instant at the very end of the phase is served by what the phase ended with,
+            // where the steps landed a rounding short of it.
+            if (mine is { Count: > 0 } && result.Snapshots.Count < mine.Count)
+            {
+                var served = result.Snapshots.Select(s => s.RequestedSeconds).ToHashSet();
+
+                foreach (var at in mine.Where(at => !served.Contains(at)
+                    && at <= result.ElapsedSeconds + (Math.Abs(phase.DurationSeconds) * 1e-9)))
+                {
+                    snapshots.Add(new DensitySnapshot(
+                        started + at,
+                        started + result.ElapsedSeconds,
+                        Sum([.. result.Species.Select(member => member.Density)], grid)));
+                }
+            }
 
             solves += result.SelfFieldSolves;
             peak = Math.Max(peak, result.PeakSelfPotentialVolts);
@@ -180,6 +221,8 @@ internal static class SequencedMixtureRun
             var added = 0.0;
             var weightedX = 0.0;
             var weightedY = 0.0;
+            var secondX = 0.0;
+            var secondY = 0.0;
 
             for (var s = 0; s < count; s++)
             {
@@ -212,13 +255,34 @@ internal static class SequencedMixtureRun
                 added += member.Injected;
                 weightedX += member.Population * cx;
                 weightedY += member.Population * cy;
+
+                // Second moments about the origin, so the pooled width is of the summed density.
+                if (member.Population > 0.0)
+                {
+                    secondX += member.Population * ((sx * sx) + (cx * cx));
+                    secondY += member.Population * ((sy * sy) + (cy * cy));
+                }
+            }
+
+            IReadOnlyList<double>? pooled = null;
+
+            if (held > 0.0)
+            {
+                var meanX = weightedX / held;
+                var meanY = weightedY / held;
+
+                pooled =
+                [
+                    Math.Sqrt(Math.Max(0.0, (secondX / held) - (meanX * meanX))) * 1e3,
+                    Math.Sqrt(Math.Max(0.0, (secondY / held) - (meanY * meanY))) * 1e3,
+                ];
             }
 
             outcomes.Add(new PhaseOutcome(
                 phase.Name, phase.Mode, phase.DurationSeconds, phase.EndsAtSeconds,
                 held, 0,
                 held > 0.0 ? [weightedX / held * 1e3, weightedY / held * 1e3] : [0.0, 0.0],
-                null, false, 0, [],
+                pooled, false, 0, [],
                 result.Assemblies, 0,
                 model.ModelsMeanField ? result.SelfFieldSolves : null,
                 model.ModelsMeanField ? result.PeakSelfPotentialVolts : null,
@@ -262,20 +326,14 @@ internal static class SequencedMixtureRun
                 + "two together, and an arrival is timed from the start of the run, not from when that "
                 + "ion reached the source",
                 WarningSeverity.Provenance));
-        }
 
-        var total = densities[0].Clone();
-
-        for (var s = 1; s < count; s++)
-        {
-            for (var j = 0; j < grid.CountY; j++)
+            if (DiffusionRun.BeamInConductorWarning(beams.FirstOrDefault(beam => beam is not null)) is { } inMetal)
             {
-                for (var k = 0; k < grid.CountX; k++)
-                {
-                    total[k, j] += densities[s][k, j];
-                }
+                warnings.Add(inMetal);
             }
         }
+
+        var total = Sum(densities, grid);
 
         var lostTotal = new Dictionary<string, double>(StringComparer.Ordinal);
 
@@ -313,8 +371,28 @@ internal static class SequencedMixtureRun
             [.. arrivals.SelectMany(list => list).OrderBy(entry => entry.TimeSeconds)])
         {
             FinalDensity = total,
+            Snapshots = snapshots,
             PhasesDeclared = model.Phases.Count,
             Species = species_,
         };
+    }
+
+    /// <summary>The populations' densities added together: where any ion is, whichever it is.</summary>
+    private static DensityField Sum(IReadOnlyList<DensityField> densities, Einzel.Fields.Solved.Grid2D grid)
+    {
+        var total = densities[0].Clone();
+
+        for (var s = 1; s < densities.Count; s++)
+        {
+            for (var j = 0; j < grid.CountY; j++)
+            {
+                for (var k = 0; k < grid.CountX; k++)
+                {
+                    total[k, j] += densities[s][k, j];
+                }
+            }
+        }
+
+        return total;
     }
 }

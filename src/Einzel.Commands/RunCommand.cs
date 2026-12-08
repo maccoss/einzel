@@ -1554,7 +1554,8 @@ public static class RunCommand
                     mean = weighted * 1e6;
                     spread = Math.Sqrt(Math.Max(0.0, variance)) * 1e6;
 
-                    var path = Path.Combine(project.Results, $"{stem}.{member.Name}.arrivals.csv");
+                    var path = Path.Combine(
+                        project.Results, $"{stem}.{SpeciesFileName(member.Name, perSpecies.Count)}.arrivals.csv");
                     var rows = new List<string>(member.Arrivals.Count + 1) { "time_us,ions" };
                     rows.AddRange(member.Arrivals.Select(a => string.Create(
                         System.Globalization.CultureInfo.InvariantCulture, $"{a.TimeSeconds * 1e6:R},{a.Ions:R}")));
@@ -1707,6 +1708,22 @@ public static class RunCommand
     /// A single `diffusion` block filled from the first population would be a report of one
     /// species wearing the name of the run.
     /// </remarks>
+    /// <summary>
+    /// A species' name as part of a file name: the name itself where it is only letters, digits,
+    /// and <c>. _ + -</c>, and otherwise <c>species</c> and its index.
+    /// </summary>
+    /// <remarks>
+    /// A name is the model author's and may be anything distinct - "M+H/2" - while a file name
+    /// may not hold a separator. The result document keeps the name as written.
+    /// </remarks>
+    internal static string SpeciesFileName(string name, int index) =>
+        name.Length > 0
+        && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '+' or '-')
+        && !name.Contains("..", StringComparison.Ordinal)
+        && name[0] != '.'
+            ? name
+            : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"species{index}");
+
     private static RunOutcome Mixture(
         CompiledModel model,
         Fields.IElectrostaticField field,
@@ -1761,7 +1778,9 @@ public static class RunCommand
 
             double? transit = null;
 
-            if (member.Arrivals.Count > 0 && member.Collected > 0.0)
+            // Not for a population a beam feeds: its arrivals are timed from the start of the
+            // run, so their mean says how long the run was.
+            if (member.Arrivals.Count > 0 && member.Collected > 0.0 && !(member.Injected > 0.0))
             {
                 transit = member.Arrivals.Sum(a => a.AtSeconds * a.Ions) / member.Collected * 1e6;
             }
@@ -1805,7 +1824,9 @@ public static class RunCommand
 
             foreach (var member in result.Species)
             {
-                var densityPath = Path.Combine(project.Scratch, $"{stem}.{member.Name}.density.vti");
+                var densityPath = Path.Combine(
+                    project.Scratch,
+                    $"{stem}.{SpeciesFileName(member.Name, result.Species.ToList().IndexOf(member))}.density.vti");
 
                 // GRD-2: the warnings travel with the file, because a volume is the artifact
                 // most likely to be looked at by someone who never saw the result envelope.

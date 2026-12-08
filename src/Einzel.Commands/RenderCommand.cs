@@ -212,7 +212,8 @@ public static class RenderCommand
                 // not the others is the defect this whole branch was just corrected for.
                 var watcher = Watch(progress);
 
-                if (validation.Model!.IsMixture)
+                // A mixture with no timeline. One with a timeline is run through it, below.
+                if (validation.Model!.IsMixture && !validation.Model!.NeedsSequencedTransport)
                 {
                     var mixture = DiffusionRun.ExecuteMixture(validation.Model!, built, fieldWarnings);
 
@@ -249,7 +250,11 @@ public static class RenderCommand
 
                     var shot = sequenced.Snapshots.Count > 0 ? sequenced.Snapshots[0] : null;
 
-                    densities = [shot?.Density ?? sequenced.FinalDensity
+                    // A mixture's populations are contoured apart where the run's end is drawn;
+                    // at an asked instant the density recorded is their sum.
+                    densities = shot is null && sequenced.Species.Count > 0
+                        ? [.. sequenced.Species.Select(member => member.FinalDensity)]
+                        : [shot?.Density ?? sequenced.FinalDensity
                         ?? throw new EinzelException(new EinzelError
                         {
                             Code = ErrorCodes.SchemaInvalid,
