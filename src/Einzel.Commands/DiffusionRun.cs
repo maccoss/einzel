@@ -272,6 +272,7 @@ public static class DiffusionRun
         var warnings = new List<ValidityWarning>(fieldWarnings);
         warnings.AddRange(DetectorWindowWarnings(model, edges));
 
+        var beams = BeamsFor(model, grid, cylindrical);
         var members = new List<MixtureMember>(model.Species.Count);
         var mobilities = new List<CompiledMobility>(model.Species.Count);
         var launched = new List<double>(model.Species.Count);
@@ -279,19 +280,7 @@ public static class DiffusionRun
         for (var s = 0; s < model.Species.Count; s++)
         {
             var declared = model.Species[s];
-            var species = IonSpecies.Create(
-                Quantity.Si(declared.MassSi, Dimension.MassDimension),
-                Quantity.Si(declared.ChargeSi, Dimension.Charge));
-
-            // Mason-Schamp for THIS species' mass where the document left it to be derived, not
-            // a number shared across the mixture: a derived mobility that ignored the mass would
-            // separate nothing and would look like a converged answer.
-            var mobility = declared.Mobility.Derived
-                ? Mobility.FromCrossSection(gas, species)
-                : new Mobility(
-                    declared.Mobility.ZeroFieldSi,
-                    declared.Mobility.Alpha,
-                    declared.Mobility.ValidToTownsend);
+            var (species, mobility) = MemberOf(declared, gas);
 
             mobilities.Add(declared.Mobility with { ZeroFieldSi = mobility.ZeroFieldSi });
 
@@ -310,7 +299,7 @@ public static class DiffusionRun
                 warnings.AddRange(EffectiveFieldWarnings(effective, grid));
             }
 
-            members.Add(new MixtureMember(declared.Name, species, mobility, seeded, seen));
+            members.Add(new MixtureMember(declared.Name, species, mobility, seeded, seen, Source: beams[s]));
         }
 
         var chosen = scheme;
@@ -599,6 +588,14 @@ public static class DiffusionRun
             return null;
         }
 
+        var shape = BeamShape(model, grid, cylindrical);
+
+        return new DensitySource(shape, model.Cloud.RateIonsPerSecond);
+    }
+
+    /// <summary>Where one ion of a beam appears: the source's seed, of population one, less what lands in metal.</summary>
+    internal static DensityField BeamShape(CompiledModel model, Grid2D grid, bool cylindrical)
+    {
         var shape = Seed(model, grid, cylindrical);
         var seeded = shape.Population();
 
@@ -612,7 +609,51 @@ public static class DiffusionRun
 
         _ = Absorb(model, grid, shape);
 
-        return new DensitySource(shape, model.Cloud.RateIonsPerSecond);
+        return shape;
+    }
+
+    /// <summary>One declared population as the solver takes it: its ion and its mobility.</summary>
+    /// <remarks>
+    /// Mason-Schamp for this species' mass where the document left the mobility to be derived,
+    /// not a number shared across the mixture.
+    /// </remarks>
+    internal static (IonSpecies Species, Mobility Mobility) MemberOf(CompiledSpecies declared, BackgroundGas gas)
+    {
+        var species = IonSpecies.Create(
+            Quantity.Si(declared.MassSi, Dimension.MassDimension),
+            Quantity.Si(declared.ChargeSi, Dimension.Charge));
+
+        var mobility = declared.Mobility.Derived
+            ? Mobility.FromCrossSection(gas, species)
+            : new Mobility(
+                declared.Mobility.ZeroFieldSi,
+                declared.Mobility.Alpha,
+                declared.Mobility.ValidToTownsend);
+
+        return (species, mobility);
+    }
+
+    /// <summary>A beam per species, sharing one shape, or null for a species with no rate.</summary>
+    internal static DensitySource?[] BeamsFor(CompiledModel model, Grid2D grid, bool cylindrical)
+    {
+        var beams = new DensitySource?[model.Species.Count];
+
+        if (!model.Species.Any(member => member.RateIonsPerSecond > 0.0))
+        {
+            return beams;
+        }
+
+        var shape = BeamShape(model, grid, cylindrical);
+
+        for (var s = 0; s < beams.Length; s++)
+        {
+            if (model.Species[s].RateIonsPerSecond > 0.0)
+            {
+                beams[s] = new DensitySource(shape, model.Species[s].RateIonsPerSecond);
+            }
+        }
+
+        return beams;
     }
 
     /// <summary>Refuses a transit time asked of a model with a continuous beam.</summary>
@@ -749,7 +790,7 @@ public static class DiffusionRun
     /// </para>
     /// </remarks>
     /// <exception cref="EinzelException">The source seeds no density inside the tracked region.</exception>
-    private static (List<DensityField> Seeds, AbsorbingCells Absorbers, IReadOnlyDictionary<string, double> SeedLoss, double ShapePopulation)
+    internal static (List<DensityField> Seeds, AbsorbingCells Absorbers, IReadOnlyDictionary<string, double> SeedLoss, double ShapePopulation)
         SeedEach(CompiledModel model, Grid2D grid, bool cylindrical)
     {
         var shape = Seed(model, grid, cylindrical);

@@ -6545,3 +6545,42 @@ Two findings from Stage 1 that bear on the spec:
   dropped). Each fails with its fix reverted. Not done: a mixture with a beam, so a spectrum
   is still one run a mobility; space charge during the cycle; the real gas profile; and the
   transfer time, 0.5 ms here, is a guess.
+
+- **Several mobilities through a timeline, each with its own beam (schema 0.18).** A mixture
+  was refused in any sequenced run, and a beam was refused on any mixture, so the dual-TIMS
+  tunnel could be scanned one mobility a run and its space-charge result was a single
+  mobility parked at one point - the worst case. Both refusals are lifted where every phase
+  is diffusive: `SequencedMixtureRun` walks the phases with `MixtureDiffusion`, each species
+  stepping through its own cycle-averaged well and, where the field moves over a phase,
+  re-sampled from its own field at each instant (`MixtureMember.FieldAt`); each species may
+  declare a `rate`, and one with a rate may start empty. A phase that flies trajectories is
+  still refused for a mixture, by name, as is one rate on the source.
+
+  The run reports as a single-ion sequenced run does - the totals are the populations'
+  sums, so the phase table, the checkpoint and the report read it unchanged - with each
+  phase and the sequence carrying a `species` list, and each population's arrivals written
+  to its own `<model>.<species>.arrivals.csv`. The unsequenced mixture run takes the same
+  per-species beams and counts them in `launched`.
+
+  | check, on the corpus drift tube (38 mm, 2 kV/m) | expected | measured |
+  | --- | --- | --- |
+  | two populations of the single ion's mobility, two phases | the single-ion run, scaled | equal to 1e-12, held and center, every phase |
+  | two beams, mobilities a factor of two apart | each holds its rate times its own transit, 211.1 and 422.2 us | 212.9 and 425.9 us |
+  | the same, in the second phase | each collected at its own rate | within 1 percent |
+  | two packets released together | arrive at 211.1 and 422.2 us | 212.9 and 425.9 us |
+
+  And on the tandem tunnel, two mobilities (0.9 and 1.1 of the reference) parked in the
+  analysis region and scanned out together: the less mobile arrives first, at 1,847 us
+  against 2,119, with 77.3 and 79.0 percent of each reaching the detector on the test's
+  coarse grid (the rest is the launch cloud's overlap with the bore).
+
+  Mutation-checked five ways, each failing its own test: the beam never fed, a trajectory
+  phase allowed, arrivals left on the phase's clock, densities not handed from phase to
+  phase, and the per-species moving field ignored (the tandem scan then collects 0.0
+  percent). **The third passed at first**: both packets arrived inside the first phase, so
+  nothing depended on the offset; the phase boundary now falls between the two arrivals.
+  Not tested: a mixture whose seed overlaps metal in a sequenced run (the loss is scaled
+  per species and added to each ledger, and the drift tube has no metal to check it on).
+  Not built: a mixture in a phase that flies trajectories; recorded instants (snapshots)
+  and a watched viewport for a sequenced mixture, which draw the summed density.
+

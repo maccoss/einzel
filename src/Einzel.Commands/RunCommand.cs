@@ -396,7 +396,39 @@ public sealed record SequencePhaseJson(
     int WellRebuilds,
     int? SelfFieldSolves = null,
     double? PeakSelfPotentialVolts = null,
-    double? Injected = null);
+    double? Injected = null)
+{
+    /// <summary>
+    /// Each population at the end of the phase, where the run carries several; absent where it
+    /// carries one ion.
+    /// </summary>
+    public IReadOnlyList<SpeciesPhase>? Species { get; init; }
+}
+
+/// <summary>One population over a whole sequenced run, as it is reported.</summary>
+/// <param name="Name">Which population.</param>
+/// <param name="MobilitySi">The mobility it was stepped with, in m2/(V s).</param>
+/// <param name="MobilityDerived">Whether that mobility was derived from the gas cross section.</param>
+/// <param name="Launched">Real ions of it the run began with.</param>
+/// <param name="Injected">Real ions of it a beam added.</param>
+/// <param name="Arrived">Real ions of it that reached the detector.</param>
+/// <param name="Remaining">Real ions of it still in the tracked region at the end.</param>
+/// <param name="Losses">Every other way it left, by named surface.</param>
+/// <param name="MeanArrivalUs">
+/// When it arrived, on the instrument's clock, weighted by ions; absent where none of it eluted.
+/// </param>
+/// <param name="ArrivalSpreadUs">The standard deviation of that; absent with it.</param>
+public sealed record SequenceSpeciesJson(
+    string Name,
+    double MobilitySi,
+    bool MobilityDerived,
+    double Launched,
+    double Injected,
+    double Arrived,
+    double Remaining,
+    IReadOnlyList<WeightedLoss> Losses,
+    double? MeanArrivalUs,
+    double? ArrivalSpreadUs);
 
 /// <summary>What a run across a changing transport mode did (SEQ-1).</summary>
 /// <param name="Phases">Each phase, in order.</param>
@@ -427,6 +459,13 @@ public sealed record SequenceJson(
 
     /// <summary>One standard deviation of the arrival instants, in microseconds.</summary>
     public double? ArrivalSpreadUs { get; init; }
+
+    /// <summary>
+    /// Each population over the whole run, where the model declares several; absent where it
+    /// declares one ion. Each one's arrivals are also written as
+    /// <c>&lt;name&gt;.&lt;species&gt;.arrivals.csv</c>.
+    /// </summary>
+    public IReadOnlyList<SequenceSpeciesJson>? Species { get; init; }
 }
 
 /// <summary>What a diffusive run produced, on the wire.</summary>
@@ -1334,7 +1373,10 @@ public static class RunCommand
             phase.WellRebuilds,
             phase.SelfFieldSolves,
             phase.PeakSelfPotentialVolts,
-            phase.Injected);
+            phase.Injected)
+        {
+            Species = phase.Species,
+        };
     }
 
     private static RunOutcome Sequenced(
@@ -1429,6 +1471,11 @@ public static class RunCommand
         // phase's share of a beam in it; the later phases' shares are added to it.
         var launched = (outcome.Phases.Count > 0 ? outcome.Phases[0].Population : 0.0)
             + outcome.Phases.Skip(1).Sum(phase => phase.Injected ?? 0.0);
+        if (outcome.Species.Count > 0)
+        {
+            launched = outcome.Species.Sum(member => member.Launched + member.Injected);
+        }
+
         var meaningful = Eluted(collected, launched);
 
         if (outcome.Arrivals.Count > 0 && !meaningful)
@@ -1476,6 +1523,51 @@ public static class RunCommand
         //
         // One list, two readers. A caveat added in future reaches both by being added
         // here, rather than by somebody remembering there are two places.
+        // Per population, where there are several: each one's spectrum is its own file, since
+        // the summed one above cannot say which peak is whose.
+        List<SequenceSpeciesJson>? perSpecies = null;
+
+        if (outcome.Species.Count > 0)
+        {
+            perSpecies = new List<SequenceSpeciesJson>(outcome.Species.Count);
+
+            foreach (var member in outcome.Species)
+            {
+                double? mean = null;
+                double? spread = null;
+                var got = member.Arrivals.Sum(a => a.Ions);
+
+                if (member.Arrivals.Count > 0 && Eluted(got, member.Launched + member.Injected))
+                {
+                    var weighted = member.Arrivals.Sum(a => a.TimeSeconds * a.Ions) / got;
+                    var variance = member.Arrivals.Sum(
+                        a => a.Ions * (a.TimeSeconds - weighted) * (a.TimeSeconds - weighted)) / got;
+
+                    mean = weighted * 1e6;
+                    spread = Math.Sqrt(Math.Max(0.0, variance)) * 1e6;
+
+                    var path = Path.Combine(project.Results, $"{stem}.{member.Name}.arrivals.csv");
+                    var rows = new List<string>(member.Arrivals.Count + 1) { "time_us,ions" };
+                    rows.AddRange(member.Arrivals.Select(a => string.Create(
+                        System.Globalization.CultureInfo.InvariantCulture, $"{a.TimeSeconds * 1e6:R},{a.Ions:R}")));
+                    File.WriteAllLines(path, rows);
+                    artifacts.Add(Path.GetRelativePath(project.Root, path));
+                }
+
+                perSpecies.Add(new SequenceSpeciesJson(
+                    member.Name,
+                    member.Mobility.ZeroFieldSi,
+                    member.Mobility.Derived,
+                    member.Launched,
+                    member.Injected,
+                    member.Arrived,
+                    member.FinalDensity.Population(),
+                    member.Losses,
+                    mean,
+                    spread));
+            }
+        }
+
         var sequencedNote = new ValidityWarning(
             "transport.sequenced-no-flight-time",
             "this run ends when its sequence ends, not when an ion arrives, so there is "
@@ -1570,6 +1662,7 @@ public static class RunCommand
             {
                 MeanArrivalUs = meanArrivalUs,
                 ArrivalSpreadUs = arrivalSpreadUs,
+                Species = perSpecies,
             },
         };
 
@@ -1671,7 +1764,8 @@ public static class RunCommand
                 member.Name,
                 outcome.Mobilities[s].ZeroFieldSi,
                 outcome.Mobilities[s].Derived,
-                outcome.Launched[s],
+                // The packet and what a beam of this species added: the ledger closes on the two.
+                outcome.Launched[s] + member.Injected,
                 member.Collected,
                 member.Population,
                 [

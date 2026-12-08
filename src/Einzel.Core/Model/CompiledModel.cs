@@ -754,13 +754,15 @@ public sealed record CompiledMobility(
 /// Its mobility, or a derived marker: Mason-Schamp needs the ion assembled and validation does
 /// not have it, so the derivation happens where the run does.
 /// </param>
-/// <param name="Population">How many real ions of it there are.</param>
+/// <param name="Population">How many real ions of it there are at the start.</param>
+/// <param name="RateIonsPerSecond">Ions of it arriving each second as a beam, or zero.</param>
 public sealed record CompiledSpecies(
     string Name,
     double MassSi,
     double ChargeSi,
     CompiledMobility Mobility,
-    double Population);
+    double Population,
+    double RateIonsPerSecond = 0.0);
 
 
 /// <summary>The region a density is tracked over, compiled to SI.</summary>

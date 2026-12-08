@@ -731,3 +731,8 @@ Carried forward from v26.1.0 until they change:
   leaving the tunnel change; where ions park does not.
 - **A sequenced diffusive run lists ions that started inside a conductor** among its named
   losses, as an unsequenced run always has, so launched, arrived, held and lost add up.
+- **Several ion species through a sequence, each with its own beam (schema 0.18).** A model
+  with `species` may now declare a `sequence` whose phases are all diffusive, and each species
+  may declare a `rate`. One run gives a mobility spectrum of a mixture; each species' arrivals
+  are written to `results/<model>.<species>.arrivals.csv`.
+

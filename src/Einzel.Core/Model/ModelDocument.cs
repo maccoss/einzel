@@ -193,7 +193,7 @@ public static class ModelSchema
     /// <remarks>
     /// 0.3 adds the source cloud, 0.5 the mutual Coulomb force, 0.6 the model-level
     /// sequence, 0.8 a tilt on a cross-section's extrusion axis, 0.9 the polygon
-    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate. All additive, so every
+    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence. All additive, so every
     /// earlier document still reads - but a document whose ions push on each other
     /// genuinely is not a 0.4 document, and saying so is cheaper than an older build
     /// reading it, ignoring the field it does not know, and reporting a different flight
@@ -201,7 +201,7 @@ public static class ModelSchema
     /// case in a sharper form: an older build would solve the untilted cross-section and
     /// report a converging analyser as a parallel one.
     /// </remarks>
-    public const string CurrentVersion = "0.17";
+    public const string CurrentVersion = "0.18";
 
     /// <summary>Versions this build can read.</summary>
     /// <remarks>
@@ -211,7 +211,7 @@ public static class ModelSchema
     /// </remarks>
     public static IReadOnlyList<string> SupportedVersions { get; } =
         ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12",
-         "0.13", "0.14", "0.15", "0.16", "0.17"];
+         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18"];
 }
 
 /// <summary>The ion being tracked.</summary>
@@ -274,6 +274,17 @@ public sealed record SpeciesDocument
     /// for is that the populations push on one another, and a population with no size cannot.
     /// </summary>
     public double Population { get; init; }
+
+    /// <summary>
+    /// Ions of this population arriving per second as a continuous beam, with the cloud's
+    /// position and spreads. Absent or zero for a packet alone.
+    /// </summary>
+    /// <remarks>
+    /// Per species, because one rate on the source would not say which population is arriving.
+    /// A unit is required: <c>{"value": 1e7, "unit": "1/s"}</c>. A species with a rate may
+    /// declare a population of zero: it is then fed by the beam alone.
+    /// </remarks>
+    public QuantityValue? Rate { get; init; }
 }
 
 /// <summary>Where the ion starts, and with what energy.</summary>
@@ -363,7 +374,7 @@ public sealed record CloudDocument
     /// The packet is what is there at the start, <c>population</c> ions; the beam is what keeps
     /// arriving, and a run with both has the two together. A unit is required, a frequency's:
     /// <c>{"value": 1e8, "unit": "1/s"}</c>. Refused where it cannot act - a run that flies
-    /// trajectories in any phase, and a mixture.
+    /// trajectories in any phase. A mixture declares a rate on each species.
     /// </remarks>
     public QuantityValue? Rate { get; init; }
 
