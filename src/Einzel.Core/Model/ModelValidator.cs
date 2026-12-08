@@ -225,8 +225,58 @@ public static class ModelValidator
         };
 
         ValidateGeometryConsistency(model, errors);
+        ValidateBeam(model, errors);
 
         return errors.Count > 0 ? new ModelValidation(null, errors) : new ModelValidation(model, errors);
+    }
+
+    /// <summary>
+    /// A continuous beam is ions added to a density, so it needs a run that steps one density
+    /// throughout.
+    /// </summary>
+    /// <remarks>
+    /// Refused rather than ignored where it cannot act: a trajectory flight launches the ions it
+    /// declares and would fly as though no beam had been asked for, and a mixture declares its
+    /// populations per species, where one rate says nothing about which of them arrives.
+    /// </remarks>
+    private static void ValidateBeam(CompiledModel model, List<EinzelError> errors)
+    {
+        if (!(model.Cloud.RateIonsPerSecond > 0.0))
+        {
+            return;
+        }
+
+        // The modes the run actually uses: every phase's where there is a sequence, and the
+        // model's own only where there is none. `Modes` also holds the model's own mode beside
+        // a sequence that overrides it in every phase, which is a run that steps a density
+        // throughout.
+        var used = model.Phases.Count > 0 ? model.Phases.Select(phase => phase.Mode) : [model.TransportMode];
+
+        if (used.Any(mode => !string.Equals(mode, "diffusion", StringComparison.Ordinal)))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/source/cloud/rate",
+                Constraint = "a continuous beam is added to a density as it is stepped, which is the "
+                    + "diffusive mode; this run flies trajectories in at least one phase",
+                Observed = new ObservedValue(model.Cloud.RateIonsPerSecond, "1/s"),
+                Suggestion = "set \"transport\": { \"mode\": \"diffusion\" } and leave every phase in "
+                    + "it, or remove the rate and declare a packet with \"population\"",
+            });
+        }
+
+        if (model.Species.Count > 0)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/source/cloud/rate",
+                Constraint = "one rate does not say which of several ion populations is arriving",
+                Observed = new ObservedValue(model.Cloud.RateIonsPerSecond, "1/s"),
+                Suggestion = "model the beam with one \"ion\"; a beam of several species is not built",
+            });
+        }
     }
 
     private static void ValidateSchemaVersion(ModelDocument document, List<EinzelError> errors)
@@ -523,13 +573,19 @@ public static class ModelValidator
         var longitudinal = Optional(
             cloud.LongitudinalSpread, "/source/cloud/longitudinalSpread", Dimension.LengthDimension, p, errors);
 
+        // Ions per second: a count over a time, so a frequency's dimension, and the unit says
+        // which - "1/s", "kHz". A beam current would be a second way to say the same thing and
+        // would need the charge state to mean it.
+        var rate = Optional(
+            cloud.Rate, "/source/cloud/rate", Dimension.Dimensionless / Dimension.TimeDimension, p, errors);
+
         // Dimensionless, because that is what an angle is in SI - `deg` and `mrad` are
         // conversions to radians, not a separate dimension. So the unit is required and
         // is the whole of the meaning: 20 and 20 deg differ by a factor of 57.
         var divergence = Optional(
             cloud.Divergence, "/source/cloud/divergence", Dimension.Dimensionless, p, errors);
 
-        if (temperature is null || transverse is null || longitudinal is null || divergence is null)
+        if (temperature is null || transverse is null || longitudinal is null || divergence is null || rate is null)
         {
             return null;
         }
@@ -558,6 +614,7 @@ public static class ModelValidator
             (temperature.Value, "/source/cloud/temperature"),
             (transverse.Value, "/source/cloud/transverseSpread"),
             (longitudinal.Value, "/source/cloud/longitudinalSpread"),
+            (rate.Value, "/source/cloud/rate"),
             (divergence.Value, "/source/cloud/divergence"),
         })
         {
@@ -599,6 +656,7 @@ public static class ModelValidator
             TemperatureK = temperature.Value,
             TransverseSpreadM = transverse.Value,
             LongitudinalSpreadM = longitudinal.Value,
+            RateIonsPerSecond = rate.Value,
             EnergyFractionSpread = cloud.EnergyFractionSpread,
             DivergenceRadians = divergence.Value,
         };

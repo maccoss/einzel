@@ -6381,3 +6381,37 @@ Two findings from Stage 1 that bear on the spec:
   with the housing, `dynodeCentreX`), a dynode wider than its shield's bore (its maximum is now
   15.9 mm, under the bore's 16 mm minimum) and a shield edge above the shield's top (held at
   it). Validated at both ends of every detector parameter; the shipped values are unchanged.
+
+- **A continuous beam: ions that keep arriving while a density is stepped.** The dual-TIMS
+  template could not show what the device is for - one population accumulating while another is
+  analyzed - because a diffusive run held only the packet it began with. `source.cloud.rate`
+  (schema **0.17**; `1/s` joins the units) adds ions at a steady rate with the source's position
+  and the cloud's spreads, after every step, in both diffusive paths through one helper
+  (`DiffusionRun.BeamFor`); `DriftDiffusion.Run` takes a `DensitySource` and reports
+  `Injected`. The amount added is the rate times the step, exact whatever the step, so the
+  ledger closes on the packet plus what was injected: a closed box fed for 200 us at 3e9 a
+  second holds 600,000.0000000005 ions; a tube fed at one end and collecting at the other holds
+  1.0045 of the rate times `L/(mu E)` and hands ions to the collector at 1.000 of the rate; a
+  packet and a beam stepped together are the two apart to the last digit; a run with no beam is
+  what it was, node for node. Through `einzel run` the corpus drift tube holds 212.9 us of beam
+  against a closed-form 211.1 (0.86 percent over, as its own packet's transit is), stepped whole or in two
+  phases alike. `launched` counts packet and beam, `injected` says the beam's share (per phase
+  in a sequence), `beam.continuous` rides on the run, and **no transit time is printed with a
+  beam on** - an arrival is timed from the start of the run, not from when that ion set out.
+  Refused where it cannot act: a run with a trajectory phase, a mixture, a negative rate, a
+  unit that is not a rate. **Got wrong on the way**: the first end-to-end try was refused
+  because `1/s` was not a unit; and a background run I had capped at ten minutes was still
+  alive holding the CLI's files, and I stopped it at 3.6 of its 8 ms. Mutation-checked five
+  ways (the rate ignoring the step, the sequenced path dropping the beam, `launched` leaving it
+  out, the refusal removed, the transit left in), each failing its own test. Not built: a beam
+  that a phase switches, a beam of several species, a beam in a trajectory run.
+  **From review**: `einzel run` withheld the transit time and two other readers of a diffusive
+  run's arrivals did not - the `transitTime` figure of merit and `einzel compare` - so both now
+  refuse a model with a beam, through one function, at `/source/cloud/rate`. A sequenced run's
+  launched count added the first phase's share of the beam twice (that phase's population
+  already holds it); and a beam was refused on a model whose own mode says `trajectory` while
+  every phase says `diffusion`, a run that flies no trajectory. The second and third each have a
+  test that fails with the fix reverted; the launched count is used only for the "nothing
+  eluted" bar and has no test of its own. **And a number of mine was wrong**: the drift tube's
+  closed-form transit is 211.1 us (0.09 m^2/(V s) in 2 kV/m over 38 mm), not the 205.7 I had
+  written, so the fed tube's 212.9 us is 0.86 percent over it, the same as its own packet's.

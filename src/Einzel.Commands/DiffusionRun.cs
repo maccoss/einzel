@@ -164,15 +164,21 @@ public static class DiffusionRun
         // own width is half of what says whether the mesh resolves the packet.
         var seeded = density.Spread();
 
+        var beam = BeamFor(model, grid, cylindrical);
+
         var result = DriftDiffusion.Run(
             density, field, gas, mobility, species, model.MaximumFlightTimeSi, edges, absorbers,
             scheme: chosen, stepGain: gain, snapshotSeconds: snapshotSeconds,
-            selfField: selfField, progress: progress);
+            selfField: selfField, progress: progress, source: beam);
 
         if (selfField is not null)
         {
             warnings.AddRange(SelfFieldWarnings(selfField, result, gas));
         }
+
+        // What the beam added joins what the run began with: the ledger closes on the two.
+        launched += result.Injected;
+        warnings.AddRange(BeamWarnings(beam, result.Injected, result.ElapsedSeconds));
 
         // The seed's overlap with metal joins the same ledger the run fills, so the
         // itemisation adds back up to the launched population.
@@ -575,6 +581,92 @@ public static class DiffusionRun
         field = effective;
 
         return effective;
+    }
+
+    /// <summary>
+    /// The model's continuous beam on a grid, or null where it declares none.
+    /// </summary>
+    /// <remarks>
+    /// One ion of the beam has the shape the packet is seeded with - the source's position and
+    /// the cloud's spreads - so the two are the same source said two ways: what is there at the
+    /// start, and what keeps arriving. The part of the shape inside a conductor is removed, as
+    /// the seed's is, and <see cref="DensitySource.Fraction"/> says how much was left.
+    /// </remarks>
+    internal static DensitySource? BeamFor(CompiledModel model, Grid2D grid, bool cylindrical)
+    {
+        if (!(model.Cloud.RateIonsPerSecond > 0.0))
+        {
+            return null;
+        }
+
+        var shape = Seed(model, grid, cylindrical);
+        var seeded = shape.Population();
+
+        for (var j = 0; j < grid.CountY; j++)
+        {
+            for (var i = 0; i < grid.CountX; i++)
+            {
+                shape[i, j] /= seeded;
+            }
+        }
+
+        _ = Absorb(model, grid, shape);
+
+        return new DensitySource(shape, model.Cloud.RateIonsPerSecond);
+    }
+
+    /// <summary>Refuses a transit time asked of a model with a continuous beam.</summary>
+    /// <remarks>
+    /// One refusal for every reader of a diffusive run's arrivals as a transit: the arrivals
+    /// of a beam are timed from the start of the run, so their mean says how long the run was.
+    /// </remarks>
+    internal static void RefuseTransitOfABeam(CompiledModel model, string asker)
+    {
+        if (!(model.Cloud.RateIonsPerSecond > 0.0))
+        {
+            return;
+        }
+
+        throw new EinzelException(new EinzelError
+        {
+            Code = ErrorCodes.RegimeInvalid,
+            Path = "/source/cloud/rate",
+            Constraint = $"{asker} reads a transit time, and a continuous beam has none: an arrival is "
+                + "timed from the start of the run and not from when that ion reached the source",
+            Observed = new ObservedValue(model.Cloud.RateIonsPerSecond, "1/s"),
+            Suggestion = "remove the rate to time a packet, or read what the fed instrument holds "
+                + "and delivers from 'einzel run'",
+        });
+    }
+
+    /// <summary>What a run with a beam says about it: how many ions arrived, and what was lost at the source.</summary>
+    internal static IEnumerable<ValidityWarning> BeamWarnings(DensitySource? beam, double injected, double seconds)
+    {
+        if (beam is null)
+        {
+            yield break;
+        }
+
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+
+        yield return new ValidityWarning(
+            "beam.continuous",
+            $"a continuous beam of {beam.IonsPerSecond.ToString("G4", invariant)} ions a second added "
+            + $"{injected.ToString("G6", invariant)} ions over {(seconds * 1e6).ToString("G6", invariant)} us, on top "
+            + "of the packet the run began with; every count this run reports is of the two together, and no "
+            + "transit time is reported, since an arrival is timed from the start of the run and not from "
+            + "when that ion reached the source",
+            WarningSeverity.Provenance);
+
+        if (beam.Fraction < 0.999)
+        {
+            yield return new ValidityWarning(
+                "beam.source-in-conductor",
+                $"{(1.0 - beam.Fraction).ToString("P1", invariant)} of the beam lands inside a conductor at the "
+                + "source and is not added, so the rate reaching the gas is that much below the declared one; "
+                + "move the source or narrow its spreads",
+                WarningSeverity.Qualified);
+        }
     }
 
     internal static DensityField Seed(CompiledModel model, Grid2D grid, bool cylindrical)

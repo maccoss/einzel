@@ -193,7 +193,7 @@ public static class ModelSchema
     /// <remarks>
     /// 0.3 adds the source cloud, 0.5 the mutual Coulomb force, 0.6 the model-level
     /// sequence, 0.8 a tilt on a cross-section's extrusion axis, 0.9 the polygon
-    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius. All additive, so every
+    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate. All additive, so every
     /// earlier document still reads - but a document whose ions push on each other
     /// genuinely is not a 0.4 document, and saying so is cheaper than an older build
     /// reading it, ignoring the field it does not know, and reporting a different flight
@@ -201,7 +201,7 @@ public static class ModelSchema
     /// case in a sharper form: an older build would solve the untilted cross-section and
     /// report a converging analyser as a parallel one.
     /// </remarks>
-    public const string CurrentVersion = "0.16";
+    public const string CurrentVersion = "0.17";
 
     /// <summary>Versions this build can read.</summary>
     /// <remarks>
@@ -211,7 +211,7 @@ public static class ModelSchema
     /// </remarks>
     public static IReadOnlyList<string> SupportedVersions { get; } =
         ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12",
-         "0.13", "0.14", "0.15", "0.16"];
+         "0.13", "0.14", "0.15", "0.16", "0.17"];
 }
 
 /// <summary>The ion being tracked.</summary>
@@ -354,6 +354,18 @@ public sealed record CloudDocument
 
     /// <summary>Gaussian width of the cloud across the direction of travel.</summary>
     public QuantityValue? TransverseSpread { get; init; }
+
+    /// <summary>
+    /// Ions arriving per second as a continuous beam, in a diffusive run: each has the cloud's
+    /// position and spreads. Absent or zero for a packet alone.
+    /// </summary>
+    /// <remarks>
+    /// The packet is what is there at the start, <c>population</c> ions; the beam is what keeps
+    /// arriving, and a run with both has the two together. A unit is required, a frequency's:
+    /// <c>{"value": 1e8, "unit": "1/s"}</c>. Refused where it cannot act - a run that flies
+    /// trajectories in any phase, and a mixture.
+    /// </remarks>
+    public QuantityValue? Rate { get; init; }
 
     /// <summary>Gaussian width of the cloud along the direction of travel.</summary>
     public QuantityValue? LongitudinalSpread { get; init; }

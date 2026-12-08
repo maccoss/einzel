@@ -66,6 +66,11 @@ namespace Einzel.Commands;
 /// How many steps a diffusive phase took the density through, or <c>null</c> for a trajectory
 /// phase, which steps none - what <c>einzel estimate</c> predicts, phase by phase.
 /// </param>
+/// <param name="Injected">
+/// Ions a continuous beam added during a diffusive phase, or <c>null</c> where the model
+/// declares no beam. The phase's population is what it held at its end, so the two together
+/// with the phase before say what the phase lost.
+/// </param>
 /// <remarks>
 /// <para>
 /// <b>Every trajectory is accounted for within a phase</b>, which ACC-5 requires and
@@ -99,7 +104,8 @@ public sealed record PhaseOutcome(
     int WellRebuilds = 0,
     int? SelfFieldSolves = null,
     double? PeakSelfPotentialVolts = null,
-    int? DensitySteps = null);
+    int? DensitySteps = null,
+    double? Injected = null);
 
 /// <summary>What a run across a changing transport mode did.</summary>
 /// <param name="Phases">Each phase, in order.</param>
@@ -536,7 +542,8 @@ public static class SequencedRun
                     // different one.
                     model.ModelsMeanField ? diffused.SelfFieldSolves : null,
                     model.ModelsMeanField ? diffused.PeakSelfPotentialVolts : null,
-                    diffused.Steps));
+                    diffused.Steps,
+                    diffused.Injected > 0.0 ? diffused.Injected : null));
             }
 
             // A FINISHED PHASE IS A MEASUREMENT. Handed over whole, so a run killed in
@@ -1115,6 +1122,10 @@ public static class SequencedRun
             }
         }
 
+        // The same beam the wholly diffusive path adds, from the same helper, in every
+        // diffusive phase: what a gate does with it is the field's business.
+        var beam = DiffusionRun.BeamFor(model, grid, Cylindrical(model));
+
         var result = DriftDiffusion.Run(
             density,
             seen,
@@ -1129,7 +1140,17 @@ public static class SequencedRun
             fieldAt: fieldAt,
             selfField: selfField,
             snapshotSeconds: snapshotSeconds,
-            progress: progress);
+            progress: progress,
+            source: beam);
+
+        foreach (var warning in DiffusionRun.BeamWarnings(beam, result.Injected, result.ElapsedSeconds))
+        {
+            // Once for the run: each phase adds its own ions, and the phase table says how many.
+            if (!warnings.Any(w => w.Code == warning.Code))
+            {
+                warnings.Add(warning);
+            }
+        }
 
         if (selfField is not null)
         {

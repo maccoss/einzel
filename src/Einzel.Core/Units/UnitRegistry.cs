@@ -111,6 +111,9 @@ public static class UnitRegistry
         Add("N", 1.0, Dimension.Force);
 
         var frequency = Dimension.Frequency;
+        // A rate of things per second - ions arriving in a beam - reads better as a count over a time
+        // than as a frequency, and is the same dimension.
+        Add("1/s", 1.0, frequency);
         Add("Hz", 1.0, frequency);
         Add("kHz", 1e3, frequency);
         Add("MHz", 1e6, frequency);

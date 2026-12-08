@@ -1955,3 +1955,32 @@ weights and a ramp is linear in time, so a phase's extremes are at its ends. Zer
 to be right for this device, which ramps *down* so its first instant is its strongest field, and
 would be an **under**-estimate for one that ramps up - the unsafe direction for a gate, and
 right by luck is not right.
+
+## A beam that keeps arriving
+
+A density run held only the ions it began with, which is a packet. A trap filling from a
+source, and the storage half of a tandem mobility tunnel taking ions while the other half is
+scanned, are fed the whole time. `source.cloud.rate` (schema 0.17) is that: ions per second,
+each with the source's position and the cloud's spreads, added to the density after every
+step.
+
+**It is an operator split and it is exact in what it adds.** Each step moves the ions already
+there and then adds the rate times the step times the shape of one ion, so the count injected
+is the rate times the time to rounding whatever the step is, and the run's ledger closes on
+the packet plus `injected`. First order in the step, like the scheme. With no rate the run is
+what it was, node for node; a packet and a beam stepped together are the packet alone plus the
+beam alone, to 0 in the last digit, since everything is linear in the density.
+
+| check | expected | measured |
+| --- | --- | --- |
+| a closed box fed for 200 us at 3e9 a second | 600,000 ions | 600,000.0000000005 |
+| a tube fed at one end, collecting at the other, held after eight transits | rate x L/(mu E) | 1.0045 of it |
+| the same, delivered to the collector | the rate | 1.000 |
+| its ledger: held + collected + lost against injected | equal | to 3e-14 |
+| the corpus drift tube through `einzel run`, held | 211.1 us of beam (closed form) | 212.9 us, 0.86 per cent over, as its own packet's transit is |
+
+**What it does not do.** The beam has one shape and one rate for the whole run - it is on in
+every diffusive phase, and a gate that shuts turns it away by its field, not by switching the
+source. It is refused for a run with a trajectory phase and for a mixture. And **no transit
+time is reported with it on**: an arrival is timed from the start of the run, and an ion that
+set out at 900 us and arrived at 1100 is not a 1100 us transit.

@@ -47,6 +47,15 @@ public sealed record DiffusionResult(
     IReadOnlyList<(double TimeSeconds, double Ions)> Arrivals)
 {
     /// <summary>
+    /// Ions a continuous beam added during the run, or zero where there was none.
+    /// </summary>
+    /// <remarks>
+    /// The ledger of a run with a beam closes on the initial population plus this: what
+    /// remains, what was collected and what each surface took add up to the two together.
+    /// </remarks>
+    public double Injected { get; init; }
+
+    /// <summary>
     /// How many times the density's own self-potential was solved, or zero where space
     /// charge was not modelled.
     /// </summary>
@@ -251,6 +260,10 @@ public static class DriftDiffusion
     /// what this is for; nothing it is handed reaches the solve, so a watched run and an
     /// unwatched one are bit-identical.
     /// </param>
+    /// <param name="source">
+    /// A beam that keeps arriving while the density is stepped, or null where every ion is in
+    /// the initial density. With none the run is bit-identical to what it was.
+    /// </param>
     /// <returns>What happened.</returns>
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The duration is not positive.</exception>
@@ -269,7 +282,8 @@ public static class DriftDiffusion
         IReadOnlyList<double>? snapshotSeconds = null,
         Func<double, IElectrostaticField>? fieldAt = null,
         DensitySelfField? selfField = null,
-        IDensityProgress? progress = null)
+        IDensityProgress? progress = null,
+        DensitySource? source = null)
     {
         ArgumentNullException.ThrowIfNull(initial);
         ArgumentNullException.ThrowIfNull(field);
@@ -367,6 +381,7 @@ public static class DriftDiffusion
         var lost = new Dictionary<string, double>(StringComparer.Ordinal);
 
         var collected = 0.0;
+        var injected = 0.0;
         var time = 0.0;
         var steps = 0;
         var assemblies = 1;
@@ -446,6 +461,14 @@ public static class DriftDiffusion
 
             (density, next) = (next, density);
 
+            // The beam's ions for this step, put in after the step that moved the ones already
+            // there: an operator split, first order in the step like the scheme itself, and
+            // exact in what it adds - the rate times the step, whatever the step is.
+            if (source is not null)
+            {
+                injected += source.AddTo(density, dt);
+            }
+
             time += dt;
             steps++;
 
@@ -492,6 +515,7 @@ public static class DriftDiffusion
             density, steps, time, density.Population(), collected, lost, arrivals)
         {
             Snapshots = snapshots,
+            Injected = injected,
             Scheme = scheme,
             StepSeconds = step,
             StepGain = stepGain,

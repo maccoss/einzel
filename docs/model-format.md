@@ -1,4 +1,4 @@
-# Model format, schema 0.16
+# Model format, schema 0.17
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -174,6 +174,29 @@ ion crosses from the positive side to the negative side, and the integrator land
 on the crossing exactly rather than at the end of whichever step passed it,
 because the crossing time is the measurement.
 
+**A source may be a continuous beam (schema 0.17).** `source.cloud.rate` is ions arriving
+per second, each with the cloud's position and spreads, added to the density while a
+diffusive run steps it:
+
+```json
+"cloud": { "population": 1, "transverseSpread": { "value": 1, "unit": "mm" },
+           "rate": { "value": 1e8, "unit": "1/s" } }
+```
+
+The packet (`population`) is what is there at the start and the beam is what keeps
+arriving; a run with both holds the two together, and `launched` counts both, with the
+beam's share reported as `injected` (per phase, in a sequenced run). The amount added in a
+step is the rate times the step, so it is exact whatever the step is, and the ledger closes
+on the packet plus what was injected. A unit is required, a frequency's (`1/s`, `kHz`).
+**No transit time is reported with a beam on**: an arrival is timed from the start of the
+run and not from when that ion reached the source. A drift tube fed at a steady rate holds
+the rate times its transit, which is the check: the corpus tube holds 212.9 us of beam
+against a closed-form transit of 211.1, the 0.86 per cent over being the packet's own spread. **Refused where
+it cannot act**: a run that flies trajectories in any phase, which would launch the ions it
+declares and say nothing about the beam, and a mixture, where one rate does not say which
+population is arriving. The beam is on in every diffusive phase; what a gate does with it
+is the field's business. `docs/pressure.md`, "A beam that keeps arriving".
+
 **A detector may have an edge (schema 0.16).** `radius` makes it a disc in the plane,
 centered on `planePoint`; like every placement it may be an expression over the
 parameters. **A sequence phase may not change it**: the radius is compiled once and
@@ -258,6 +281,7 @@ why resolving powers here have carried the caveat "energy aberration only".
 | `transverseSpread` | Gaussian width across the direction of travel. Costs transmission |
 | `longitudinalSpread` | Gaussian width along it. Costs arrival time directly — two ions a millimetre apart are a millimetre of flight path apart |
 | `energyFractionSpread` | Gaussian width of the acceleration energy. Supply ripple, not temperature |
+| `rate` | Ions arriving per second as a continuous beam, with its unit (`1/s`), in a diffusive run. The packet is what is there at the start; this is what keeps coming |
 | `divergence` | Half-angle of the cone the beam fills, with its unit (`deg`, `mrad`). Directions are drawn uniformly in solid angle inside it: what an aperture or an upstream optic left behind |
 
 Every spread defaults to zero, so a model that says nothing about a cloud launches
@@ -1317,7 +1341,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.16 all load, and a test reads a document at every version the
+Schema 0.1 through 0.17 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1327,7 +1351,8 @@ model-level sequence, 0.7 parametric directions, 0.8 a tilt on a cross-section's
 extrusion axis, 0.9 the polygon electrode, 0.10 parameter provenance, 0.11 an
 `axis` on the analytic RF quadrupole, 0.12 a `fringe` on a bounded element's
 region, 0.13 several ion species in one run, 0.14 the revolved
-outline, 0.15 the uniform magnetic field and 0.16 a `radius` on the detector. All
+outline, 0.15 the uniform magnetic field, 0.16 a `radius` on the detector and 0.17 a `rate`
+on the source cloud. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,
