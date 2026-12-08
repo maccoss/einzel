@@ -53,7 +53,7 @@
       "description": "Derived from the ring count and pitch."
     },
     "exitPotential": {
-      "expression": "storageRiseVolts * 2.5 + analysisRiseVolts * 2.5",
+      "expression": "storageRiseVolts * (1 + 1.5 * min(max(tunnelLength - storageStart - storageRise, 0), storagePlateau) / storageRise) + analysisRiseVolts * (1 + 1.5 * min(max(tunnelLength - analysisStart - analysisRise, 0), analysisPlateau) / analysisRise)",
       "unit": "V",
       "description": "The potential the tunnel's profile reaches at its end: each region contributes its rising edge (one riseVolts) plus its plateau (1.5 riseVolts). Derived, so pulsing a region's field moves the end potential with it."
     },
@@ -79,8 +79,8 @@
       "value": -40.0,
       "unit": "mm",
       "minimum": -60,
-      "maximum": 40,
-      "description": "Where the packet is released: in the funnel, well upstream of the gate, so it has to be delivered."
+      "maximum": 90,
+      "description": "Where the packet is released: in the funnel, well upstream of the gate, so it has to be delivered. A study may release it inside the tunnel instead, to ask what a region does with ions already in it."
     },
     "cellSize": {
       "value": 0.25,
@@ -655,7 +655,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "exitPotential + exitFunnelDrop * plate / (exitFunnelPlates - 1)",
+              "expression": "exitPotential - exitFunnelDrop * plate / (exitFunnelPlates - 1)",
               "unit": "V"
             },
             "driveAmplitude": {

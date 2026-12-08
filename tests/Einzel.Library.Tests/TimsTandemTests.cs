@@ -5,6 +5,7 @@ using Einzel.Core.Model;
 using Einzel.Fields;
 using Einzel.Io;
 using Einzel.Library;
+using Einzel.Transport.Collisions;
 using Einzel.Transport.Diffusion;
 
 using Xunit.Abstractions;
@@ -60,7 +61,15 @@ public sealed class TimsTandemTests(ITestOutputHelper output)
                 parameters["storagePeakField"].Value.SiValue);
     }
 
-    private static (DiffusiveOutcome Outcome, CompiledModel Model) Run(
+    /// <summary>What a run ended with, whichever path flew it.</summary>
+    private sealed record Ended(
+        DensityField Density,
+        double Launched,
+        double Collected,
+        double Remaining,
+        IReadOnlyDictionary<string, double> Lost);
+
+    private static (Ended Outcome, CompiledModel Model) Run(
         double mobilityRatio,
         double sourceMm,
         double flightUs,
@@ -111,14 +120,39 @@ public sealed class TimsTandemTests(ITestOutputHelper output)
             validation.IsValid ? string.Empty : string.Join("; ", validation.Errors.Select(e => $"{e.Path}: {e.Constraint}")));
 
         var built = FieldAssembly.BuildReported(validation.Model!);
+
+        // A RAMP IS WALKED ONLY BY THE SEQUENCED RUN. The wholly diffusive solver reads the
+        // field once and never looks at the sequence, so a "scan" flown through it is a hold:
+        // this helper did exactly that until a test asked the scanned population to reach the
+        // detector and found it parked where it began, with the field it was supposedly
+        // ramped away from still at full strength.
+        if (analysisRampTo is not null)
+        {
+            var sequenced = SequencedRun.Execute(validation.Model!, built.Field, BackgroundGas.FromModel(validation.Model!.Gas!));
+            var density = sequenced.FinalDensity!;
+            var launched = (double)(validation.Model!.Cloud.Population ?? 1);
+
+            return (new Ended(
+                density,
+                launched,
+                sequenced.Arrived,
+                density.Population(),
+                sequenced.Losses.ToDictionary(loss => loss.Surface, loss => loss.Ions)), validation.Model!);
+        }
+
         var outcome = DiffusionRun.Execute(validation.Model!, built.Field, built.Warnings, scheme: StepScheme.Implicit, stepGain: 64.0);
-        return (outcome, validation.Model!);
+        return (new Ended(
+            outcome.Result.Density,
+            outcome.Launched,
+            outcome.Result.Collected,
+            outcome.Result.Remaining,
+            outcome.Result.Lost), validation.Model!);
     }
 
     /// <summary>How much of the density lies between two axial positions, of what was launched.</summary>
-    private static double Between(DiffusiveOutcome outcome, double fromMm, double toMm)
+    private static double Between(Ended outcome, double fromMm, double toMm)
     {
-        var density = outcome.Result.Density;
+        var density = outcome.Density;
         var ions = 0.0;
 
         for (var j = 0; j < density.Grid.CountY; j++)
@@ -141,12 +175,12 @@ public sealed class TimsTandemTests(ITestOutputHelper output)
         // during a millisecond hold - equally in every arm of every comparison here. Dividing
         // by the launched population would make "where is the density" unanswerable above
         // four fifths and would have the tests failing on a loss they are not about.
-        return ions / outcome.Result.Remaining;
+        return ions / outcome.Remaining;
     }
 
     /// <summary>What fraction of the launched population is still in flight at all.</summary>
-    private static double Surviving(DiffusiveOutcome outcome) =>
-        outcome.Result.Remaining / outcome.Launched;
+    private static double Surviving(Ended outcome) =>
+        outcome.Remaining / outcome.Launched;
 
     /// <summary>
     /// On a rising edge whose field goes as the square root of position, the parking point
@@ -161,7 +195,7 @@ public sealed class TimsTandemTests(ITestOutputHelper output)
         foreach (var ratio in new[] { 1.5, 1.0, 0.75 })
         {
             var (outcome, _) = Run(ratio, sourceMm: 10.0, flightUs: 2500.0);
-            var (x, _) = outcome.Result.Density.Centroid();
+            var (x, _) = outcome.Density.Centroid();
             measured[ratio] = x * 1e3;
 
             // Where the declared profile balances the gas: the field is peak sqrt(z / rise)
@@ -198,11 +232,11 @@ public sealed class TimsTandemTests(ITestOutputHelper output)
         var end = start + rise + plateau;
         var stayed = Between(scanned, 0.0, end);
         var leaked = Between(scanned, end, 200.0);
-        var (x, _) = scanned.Result.Density.Centroid();
+        var (x, _) = scanned.Density.Centroid();
 
         output.WriteLine($"analysis field ramped 5000 -> 0 V/m: {stayed:P2} of the surviving density still in the "
             + $"storage region (centre {x * 1e3:F2} mm), {leaked:P3} past it, "
-            + $"{scanned.Result.Collected / scanned.Launched:P3} collected; {Surviving(scanned):P1} of the launched "
+            + $"{scanned.Collected / scanned.Launched:P3} collected; {Surviving(scanned):P1} of the launched "
             + "population survived the hold at all");
 
         // The claim is decoupling, so what must be true is that nothing crossed out of the
@@ -210,7 +244,7 @@ public sealed class TimsTandemTests(ITestOutputHelper output)
         // wall, which happens equally whatever the analysis region is doing.
         Assert.True(stayed > 0.99, $"only {stayed:P1} of the surviving density stayed in the storage region while the analysis region was scanned");
         Assert.True(leaked < 0.005, $"{leaked:P2} of the density crossed out of the storage region during the scan");
-        Assert.True(scanned.Result.Collected / scanned.Launched < 0.001, "the scan eluted the stored population, so the regions are not decoupled");
+        Assert.True(scanned.Collected / scanned.Launched < 0.001, "the scan eluted the stored population, so the regions are not decoupled");
     }
 
     /// <summary>
@@ -228,8 +262,8 @@ public sealed class TimsTandemTests(ITestOutputHelper output)
         var heldInStorage = Between(held, 0.0, end);
         var pulsedInStorage = Between(pulsed, 0.0, end);
         var pulsedDownstream = Between(pulsed, end, 200.0);
-        var (hx, _) = held.Result.Density.Centroid();
-        var (px, _) = pulsed.Result.Density.Centroid();
+        var (hx, _) = held.Density.Centroid();
+        var (px, _) = pulsed.Density.Centroid();
 
         // Where the analysis region's own rising edge balances the gas for this ion, which is
         // where a transferred population should come to rest: the same closed form as the
@@ -252,5 +286,96 @@ public sealed class TimsTandemTests(ITestOutputHelper output)
         // And it does not merely leave - it parks where the analysis region holds it, which is
         // what makes this a transfer between two traps rather than a loss out of one.
         Assert.Equal(analysisBalance, px * 1e3, 2.5);
+    }
+
+    /// <summary>
+    /// A population parked in the analysis region elutes to the detector when the analysis
+    /// field is scanned down: across the plateau, out of the tunnel and into the exit funnel.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The other tests here stop at where ions park. This one asks for the device's output,
+    /// and it is what found that the template could not produce one: the exit funnel's
+    /// potential was written as two and a half rise-voltages a region, which is the tunnel's
+    /// end potential only when a plateau is as long as its rising edge. The storage plateau
+    /// is 5 mm on a 55 mm edge, so the funnel stood some 250 V above the last ring - 30 kV/m
+    /// against a gas that balances 3.5 - and every eluting ion ended on the last three rings.
+    /// </para>
+    /// <para>
+    /// Asserted two ways because each alone is weaker: most of the population reaches the
+    /// detector, and what is lost is not lost on the rings beside the tunnel's exit.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void AScannedPopulationElutesThroughTheExitFunnelToTheDetector()
+    {
+        var (scanned, model) = Run(1.0, sourceMm: 70.0, flightUs: 3000.0, analysisRampTo: 0.0);
+
+        var collected = scanned.Collected / scanned.Launched;
+        var rings = (int)Math.Round(model.Parameters.Parameters["ringCount"].Value.SiValue);
+        var onTheLastRings = scanned.Lost
+            .Where(loss => Enumerable.Range(rings - 6, 6).Any(ring => loss.Key == $"ring-{ring}"))
+            .Sum(loss => loss.Value) / scanned.Launched;
+
+        output.WriteLine($"analysis field ramped 5000 -> 0 V/m from a packet at 70 mm: {collected:P2} collected, "
+            + $"{onTheLastRings:P3} lost on the last six rings, {Surviving(scanned):P2} still in flight");
+
+        foreach (var loss in scanned.Lost.Where(loss => loss.Value / scanned.Launched > 1e-3))
+        {
+            output.WriteLine($"  {loss.Key}: {loss.Value / scanned.Launched:P2}");
+        }
+
+        Assert.True(collected > 0.5, $"only {collected:P1} of the scanned population reached the detector");
+        Assert.True(onTheLastRings < 0.05, $"{onTheLastRings:P1} of the population ended on the rings beside the tunnel's exit");
+    }
+
+    /// <summary>
+    /// Past the tunnel's last ring nothing stands in an eluted ion's way: the exit funnel
+    /// starts at the potential the tunnel ends at and falls from there.
+    /// </summary>
+    /// <remarks>
+    /// The cheap half of the elution test, on the solved potential alone. Two mistakes each
+    /// fail it: an exit funnel set from a formula that is not the tunnel's own profile (it
+    /// stood 190 V above the tunnel's end on the axis), and a funnel gradient with its sign
+    /// the wrong way round (20 V above). What is left is about 2 V, the plateau's own slope
+    /// continuing over the last millimetre between the last ring and the funnel.
+    /// </remarks>
+    [Fact]
+    public void TheExitFunnelIsNoBarrierPastTheTunnel()
+    {
+        var document = JsonNode.Parse(DeviceTemplates.Read("tims-tandem"))!.AsObject();
+        document.Remove("sequence");
+
+        var validation = ModelValidator.Validate(ModelJson.Parse(document.ToJsonString()));
+
+        Assert.True(validation.IsValid, validation.IsValid ? string.Empty : validation.Errors[0].Constraint);
+
+        var model = validation.Model!;
+        // The cycle mean, not the field's own answer: asked plainly, a driven field gives the
+        // instant t = 0, with every funnel plate at the top of its RF swing.
+        var driven = Assert.IsAssignableFrom<ITimeVaryingField>(FieldAssembly.BuildReported(model).Field);
+        var period = driven.ShortestPeriodSeconds;
+
+        double Mean(double x) =>
+            driven.CycleMeanPotentialAt(new Einzel.Core.Geometry.Vec3(x, 0.0, 0.0), 0.0, period, 64);
+        var parameters = model.Parameters.Parameters;
+        var tunnelEnd = parameters["tunnelLength"].Value.SiValue;
+        var funnelEnd = tunnelEnd + parameters["gateGap"].Value.SiValue + parameters["exitFunnelLength"].Value.SiValue;
+
+        var atTunnelEnd = Mean(tunnelEnd);
+        var highest = double.NegativeInfinity;
+
+        for (var x = tunnelEnd; x <= funnelEnd; x += 0.25e-3)
+        {
+            highest = Math.Max(highest, Mean(x));
+        }
+
+        var atFunnelEnd = Mean(funnelEnd - 3e-3);
+
+        output.WriteLine($"on the axis: {atTunnelEnd:F2} V at the tunnel's end, at most {highest:F2} V past it, "
+            + $"{atFunnelEnd:F2} V three millimetres short of the funnel's end");
+
+        Assert.True(highest - atTunnelEnd < 5.0, $"the potential rises {highest - atTunnelEnd:F1} V past the tunnel's end");
+        Assert.True(atFunnelEnd < atTunnelEnd, "the exit funnel does not pull an eluted ion onward");
     }
 }
