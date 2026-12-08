@@ -6471,6 +6471,11 @@ Two findings from Stage 1 that bear on the spec:
   the storage field catches them when it returns. A packet with no beam behind it transfers
   whole in the same half millisecond (82,003 of 82,003 elute, below).
 
+  **The shipped sequence now runs through a second scan** (`accumulateAndEluteAgain`, 20.5 ms
+  in all), because fill, scan and transfer alone end with the packet parked in the analysis
+  region and nothing at the detector. The template still ships a packet, not a beam; a
+  `rate` on its cloud makes it one.
+
   **A first spectrum.** One packet a run, released in the storage region, transferred and
   scanned over 8 ms, at three mobilities five percent apart:
 

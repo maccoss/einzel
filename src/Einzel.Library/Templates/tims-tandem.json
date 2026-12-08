@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.12",
   "name": "tims-tandem",
-  "description": "Silveira's second-generation TIMS tunnel with both funnels: 96 mm rather than 46, holding an ion accumulation trap upstream of the analysis region so that one population is accumulated while a previous one is mobility-analysed - the parallel-accumulation mode that gives a 100 per cent duty cycle. The storage region is a long rising edge, which is where the ion capacity the longer tunnel was built for comes from; the analysis region downstream of it is a shorter rising edge and a plateau ions elute across. The field on a rising edge goes as the square root of position, which the paper reports gives equivalent axial storage per mobility interval. The sequence is the published one: accumulate-and-elute at the same time, then a short transfer pulse that sweeps the stored population into the analysis region. This runs at the commercial operating point - 150 m/s of gas puts the parked ion near 47 townsend - so the declared low-field mobility is outside its fitted range and the run says so. It declares no space charge as shipped, so it shows the timing benefit of two regions and not the capacity limit; setting transport.spaceCharge to meanField adds the packet's own field. Behind the tunnel a four-plate exit funnel starts at the potential the tunnel's profile ends at and falls from there, so an eluted ion meets no barrier on its way to the detector plane.",
+  "description": "Silveira's second-generation TIMS tunnel with both funnels: 96 mm rather than 46, holding an ion accumulation trap upstream of the analysis region so that one population is accumulated while a previous one is mobility-analysed - the parallel-accumulation mode that gives a 100 per cent duty cycle. The storage region is a long rising edge, which is where the ion capacity the longer tunnel was built for comes from; the analysis region downstream of it is a shorter rising edge and a plateau ions elute across. The field on a rising edge goes as the square root of position, which the paper reports gives equivalent axial storage per mobility interval. The sequence is the published one: accumulate-and-elute at the same time, then a short transfer pulse that sweeps the stored population into the analysis region. It is run through a second accumulate-and-elute, because the first scan has nothing in the analysis region to elute: the packet reaches the detector in the second. Giving the cloud a rate (source.cloud.rate) turns the packet into a continuous beam, taken during every phase. This runs at the commercial operating point - 150 m/s of gas puts the parked ion near 47 townsend - so the declared low-field mobility is outside its fitted range and the run says so. It declares no space charge as shipped, so it shows the timing benefit of two regions and not the capacity limit; setting transport.spaceCharge to meanField adds the packet's own field. Behind the tunnel a four-plate exit funnel starts at the potential the tunnel's profile ends at and falls from there, so an eluted ion meets no barrier on its way to the detector plane.",
   "parameters": {
     "ringCount": {
       "value": 55,
@@ -454,7 +454,7 @@
   "transport": {
     "mode": "diffusion",
     "maximumFlightTime": {
-      "value": 12500,
+      "value": 20500,
       "unit": "us"
     },
     "mobility": {
@@ -790,6 +790,33 @@
         },
         "analysisPeakField": {
           "value": 5000.0,
+          "unit": "V/m"
+        }
+      }
+    },
+    {
+      "name": "accumulateAndEluteAgain",
+      "duration": {
+        "value": 8000,
+        "unit": "us"
+      },
+      "set": {
+        "gatePotential": {
+          "value": 0.0,
+          "unit": "V"
+        },
+        "storagePeakField": {
+          "value": 5000.0,
+          "unit": "V/m"
+        },
+        "analysisPeakField": {
+          "value": 5000.0,
+          "unit": "V/m"
+        }
+      },
+      "ramp": {
+        "analysisPeakField": {
+          "value": 0.0,
           "unit": "V/m"
         }
       }
