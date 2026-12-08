@@ -17,6 +17,16 @@ FACE_SEGMENTS = 24
 OUT = sys.argv[1] if len(sys.argv) > 1 else "linear-ion-trap.json"
 VARIANT = sys.argv[2] if len(sys.argv) > 2 else "ltq"     # "ltq" (Schwartz 2002) or "stellar" (Remes 2024)
 
+# The slot's depth and the cut-away behind it are the 2002 LTQ's: its patent gives the depth, and
+# the taper is fitted to its published efficiencies. The Stellar's are not published, so there the
+# same shape is borrowed and marked a guess, and the figures quoted are the LTQ cross-section's.
+if VARIANT == "stellar":
+    SLOT_DEPTH_PROVENANCE = {"provenance": "guess", "source": "borrowed from the LTQ: US 6,797,950 B2, Schwartz and Senko"}
+    SLOT_BORROWED = "NOT PUBLISHED FOR THE STELLAR: borrowed from the 2002 LTQ, and every figure quoted here was measured on the LTQ cross-section, not on this trap. "
+else:
+    SLOT_DEPTH_PROVENANCE = {"provenance": "published", "source": "US 6,797,950 B2, Schwartz and Senko, Thermo Finnigan"}
+    SLOT_BORROWED = ""
+
 if VARIANT == "ltq":
     NAME = "linear-ion-trap"
     XSTRETCH, YSTRETCH = 0.75, 0.0
@@ -207,18 +217,18 @@ doc = {
         },
         "slotDepth": {
             "value": 1.0, "unit": "mm", "minimum": 0.0, "maximum": 20.0,
-            "provenance": "published", "source": "US 6,797,950 B2, Schwartz and Senko, Thermo Finnigan",
-            "description": "How far behind the face a slot keeps its face height before opening into the cut-away. Published for this trap in US 6,797,950 (Schwartz and Senko): for a 4 mm field radius and a 0.25 mm slot a depth of 1.0 mm is the optimum, three to five slot widths preferred. Measured here on a cooled cloud at 128 cells per field radius: 0.5 / 0.75 / 1.0 mm pass 87.9 / 86.0 / 80.6 per cent, the difference going onto the slot's own walls.",
+            **SLOT_DEPTH_PROVENANCE,
+            "description": SLOT_BORROWED + "How far behind the face a slot keeps its face height before opening into the cut-away. Published for this trap in US 6,797,950 (Schwartz and Senko): for a 4 mm field radius and a 0.25 mm slot a depth of 1.0 mm is the optimum, three to five slot widths preferred. Measured here on a cooled cloud at 128 cells per field radius: 0.5 / 0.75 / 1.0 mm pass 87.9 / 86.0 / 80.6 per cent, the difference going onto the slot's own walls.",
         },
         "reliefRatio": {
             "value": 8.0, "unit": "1", "minimum": 1.0, "maximum": 40.0,
             "provenance": "guess",
-            "description": "Half-height of the cut-away where it begins, just behind the slot's channel, as a multiple of the slot's half-height. Not published, and it barely matters once the cut-away tapers: 1 / 4 / 8 / 16 pass 81.0 / 81.1 / 80.6 / 80.2 per cent. One, with reliefBackRatio at one too, is no cut-away, which passes 12 per cent.",
+            "description": SLOT_BORROWED + "Half-height of the cut-away where it begins, just behind the slot's channel, as a multiple of the slot's half-height. Not published, and it barely matters once the cut-away tapers: 1 / 4 / 8 / 16 pass 81.0 / 81.1 / 80.6 / 80.2 per cent. One, with reliefBackRatio at one too, is no cut-away, which passes 12 per cent.",
         },
         "reliefBackRatio": {
             "value": 40.0, "unit": "1", "minimum": 1.0, "maximum": 44.0,
-            "provenance": "fitted", "source": "scan-out through both slits against US 6,797,950 (greater than 80 per cent) and Schwartz 2002 (88 per cent predicted)",
-            "description": "Half-height of the cut-away at the rod's back, as a multiple of the slot's half-height: above reliefRatio the cut-away tapers open toward the detector, equal to it the walls are parallel. The taper is the published shape - US 8,415,617 has the slots narrowest at the electrode surface and opening outward - and its angle is not, so this is fitted: on a cooled cloud at 128 cells per field radius, 8 (parallel) / 16 / 24 / 40 pass 62.9 / 75.6 / 79.0 / 80.6 per cent against the patent's greater than 80 and the 2002 paper's predicted 88, the rest landing on the cut-away's walls.",
+            "provenance": "guess" if VARIANT == "stellar" else "fitted", "source": "scan-out through both slits against US 6,797,950 (greater than 80 per cent) and Schwartz 2002 (88 per cent predicted)",
+            "description": SLOT_BORROWED + "Half-height of the cut-away at the rod's back, as a multiple of the slot's half-height: above reliefRatio the cut-away tapers open toward the detector, equal to it the walls are parallel. The taper is the published shape - US 8,415,617 has the slots narrowest at the electrode surface and opening outward - and its angle is not, so this is fitted: on a cooled cloud at 128 cells per field radius, 8 (parallel) / 16 / 24 / 40 pass 62.9 / 75.6 / 79.0 / 80.6 per cent against the patent's greater than 80 and the 2002 paper's predicted 88, the rest landing on the cut-away's walls.",
         },
         "slotXMinus": {
             "value": SLOTS["slotXMinus"], "unit": "mm", "minimum": 0.0, "maximum": 2.0,

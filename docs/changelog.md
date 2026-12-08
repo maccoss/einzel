@@ -6347,3 +6347,7 @@ Two findings from Stage 1 that bear on the spec:
   did. `TheCutAwayStaysInsideTheRod` validates the three templates at slot half-heights of 0.75 and
   2.0 mm and a 3 mm rod; the slot cases fail with the face term removed. Still refused, as on
   `main`: a rod wider than it is deep, and a slot deeper than the rod.
+  And the Stellar template had taken the LTQ's slot depth marked "published": nothing about the
+  Stellar's slot is published, so there `slotDepth` and `reliefBackRatio` are marked guesses,
+  borrowed from the LTQ, and their descriptions say the quoted figures are the LTQ
+  cross-section's.
