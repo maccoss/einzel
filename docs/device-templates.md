@@ -27,7 +27,7 @@ physics or the abstraction is wrong, and almost always the second.
 | `pnnl-ion-funnel` | The published PNNL 100-electrode funnel, as built to a literature benchmark: Kim 2000's transmission against RF amplitude and Page 2006's low-m/z cutoff |
 | `linear-ion-trap` | The radial-ejection linear ion trap of Schwartz, Senko and Syka (2002) in cross-section: hyperbolic rods as polygons, a 0.25 mm ejection slot, the x pair stretched 0.75 mm, main RF and a dipole excitation on two generators, helium |
 | `stellar-ion-trap` | The Stellar's analysing cell from its paper (Remes 2024): the Velos Pro trap, four-fold stretch of 0.76 mm, slots in all four rods for symmetric RF with a detector behind each of the x pair, helium at 0.5 mTorr - from the same generator as the LTQ |
-| `linear-ion-trap-3d` | The 2002 trap as a volume: the same hyperbolic half-rods as prisms in three axial sections at their own DC, the slot only in the centre, a plate lens at each end |
+| `linear-ion-trap-3d` | The 2002 trap as a volume: the same hyperbolic half-rods as prisms in three axial sections at their own DC, the slot only in the centre, a plate lens at each end, and a conversion dynode behind each slit |
 | `astral-mirror` | A cross-section study of one mirror of the published Thermo Astral analyser at its published potentials (Stewart 2024): five electrodes, one earthed, one strongly accelerating for spatial focusing, three reflecting. The electrode *lengths* are in no paper and are this model's own reconstruction. The instrument is `astral-3d` |
 | `tims-front-end` | The analyser with Hernandez's entrance funnel and gate in front of it: a 50 mm funnel tapering 26 to 8 mm with plate-alternating RF delivers a wide packet to the tunnel's own balance point at 99.8 per cent, and the fill-trap-ramp sequence runs as phases |
 | `tims-analyzer` | The separating tunnel of a trapped ion mobility spectrometer, which is the Bruker timsTOF analyser: 27 rings over 46 mm of 8 mm bore, holding ions still against a 50 m/s counterflow while a quadrupolar RF on the ring segments — entering as its pseudopotential, 1.27 of a hyperbolic quadrupole by the solved cross-section — holds them off the bore. Each mobility parks at its own position, which is the elution relation `E_e = v_g / K`, and a ramped phase elutes them in mobility order |
@@ -3244,6 +3244,47 @@ as prisms - the two-dimensional polygon given a length, a new primitive built fo
 into the paper's 12, 37 and 12 mm sections, each at its own DC, the slot only in the centre
 section, and a plate with a 2 mm square aperture at each end. Thirty-two electrodes; at a
 millimetre cell the two solves take a minute, at half a millimetre four.
+
+### The conversion dynodes
+
+**Ions that leave a slit end on a conversion dynode, as they do in the instrument.** The
+2002 paper used the LCQ's detector - a conversion dynode at 15 kV and a channeltron - and
+gives it one paragraph and one figure: its Figure 3, a top view of a SIMION run in which
+100 eV and 10 keV ions leaving anywhere along the slot all land on the "dynode cup". The
+template now carries a dynode behind **each** slit, since the released instrument ejects
+both ways; each is a solve of its own on a 1 mm mesh, starting at the trap solve's grounded
+outer face.
+
+**What the figure gives, scaled from the 37 mm center section**: the dynode face-on, a disc
+of 15.8 mm radius whose axis is 34.5 mm behind the rod's back face, inside a ring of 22.3
+and 26.9 mm radii. So the dynode faces across the direction the ions leave in, above their
+plane, and pulls them sideways onto itself. **What it cannot give is height**, and the ring
+is not labeled. Read here as a grounded shield, with the dynode's rim 7 mm above the ions'
+plane, the shield's edge at 13 mm so the dynode stands proud of it, and a cup 3 mm deep -
+the first two fitted to where the figure's ions land, the third a guess.
+
+| started behind the rod | figure | model, from the slot's middle to its end |
+| --- | --- | --- |
+| 100 eV, lands behind the rod at | about 26 mm | 30.3 to 31.8 mm |
+| 10 keV, lands behind the rod at | about 44 mm | 42.8 to 44.3 mm |
+| 100 eV, 13.5 mm along the slot, lands at | about 1 mm from the middle | 5.7 mm |
+| 10 keV, the same | about 6 mm | 8.7 mm |
+
+Every ion reaches the dynode at both energies, which is the paper's claim. The 100 eV ions
+land 4 to 6 mm further in than the figure's and are drawn together along the slot less
+than half as strongly; a deeper cup improves the second a little (5.0, 4.3, 3.5 mm at 3, 6
+and 10 mm deep) and worsens the first, so the cup's shape is not what is missing. **Ejected
+from the trap** at an effective q of 0.875 with the paper's excitation, a cooled cloud of 60
+ions put 31 through the slits and **all 31 onto a dynode, 17 on one and 14 on the other**,
+landing 30 to 33 mm behind the rods within 7 mm of the middle.
+
+**What this does not carry.** The 31 of 60 is not a scan-out: the 0.25 mm slit is half a
+cell wide on this mesh, and that number is the cross-section's 80.6 per cent. The grounded
+face between the trap's solve and a detector's stands where nothing may stand in the
+instrument, so a dynode's field does not reach into the cut-away behind the slit. The cup
+is a disc and five rings stepped on a parabola. The gas is the trap's helium everywhere.
+And the channeltron is not modeled: an ion's end on the dynode is where the model stops.
+Held by `LinearIonTrapDynodeTests`.
 
 **The end offset is common, not quadrupolar, and the first draft had it wrong.** Raising
 the end sections' x pair and lowering their y pair is a change of Mathieu a, zero on the

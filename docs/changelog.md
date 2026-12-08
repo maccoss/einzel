@@ -6351,3 +6351,26 @@ Two findings from Stage 1 that bear on the spec:
   Stellar's slot is published, so there `slotDepth` and `reliefBackRatio` are marked guesses,
   borrowed from the LTQ, and their descriptions say the quoted figures are the LTQ
   cross-section's.
+
+- **The three-section trap's ions end on conversion dynodes.** In `linear-ion-trap-3d` an ion
+  that left a slit had nothing behind it: through the +x slit it met a counting plane, through
+  the -x slit it coasted a meter out of the box. The 2002 paper's detector is the LCQ's - a
+  conversion dynode at 15 kV and a channeltron - shown in its Figure 3 as a top view of 100 eV
+  and 10 keV ions leaving along the slot and all landing on the "dynode cup". The template now
+  has a -15 kV dynode cup inside a grounded shield behind each slit, each a solve of its own on a
+  1 mm mesh. The footprint is measured off the figure against the 37 mm center section (15.8 mm
+  radius, 34.5 mm behind the rod, a ring of 22.3 and 26.9 mm); a top view has no heights, so the
+  dynode's and the shield's are fitted to where the figure's ions land and the cup's depth is a
+  guess, each marked as what it is. Started behind the rod as the paper's were, every ion lands
+  on the dynode: 100 eV at 30.3 to 31.8 mm behind the rod against about 26 in the figure, 10 keV
+  at 42.8 to 44.3 against about 44. The figure draws its 100 eV ions together along the slot
+  more than twice as strongly as the model does, and a deeper cup does not close that. Ejected
+  from the trap, 31 of 60 ions passed the slits and all 31 ended on a dynode, 17 and 14 - the 31
+  is not a scan-out, the slit being half a cell wide in a volume. **Stated limits**: the
+  channeltron is not modeled; the grounded face between the trap's solve and a detector's keeps
+  the dynode's field out of the cut-away; the cup is stepped rings. **Three tests assumed a
+  template has one volume solve** (`Single`), and `FaceOnNodePlaneSurveyTests` pins the two new
+  solves' seams, where the half rings of one conductor meet. The first domain put the back of
+  each dynode exactly on a plane of mesh nodes (232 arms); the domain's depth is 16.3 mm, not
+  16, for that reason. `LinearIonTrapDynodeTests` launches from the end of the slot at both
+  energies on both sides and asks for the dynode, the landing band and mirror symmetry.

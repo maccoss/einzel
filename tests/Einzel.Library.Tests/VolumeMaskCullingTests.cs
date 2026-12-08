@@ -329,7 +329,7 @@ public sealed class VolumeMaskCullingTests(ITestOutputHelper output)
             validation.IsValid,
             validation.IsValid ? string.Empty : validation.Errors[0].Constraint);
 
-        var solve = validation.Model!.Fields.Single(f => f.Solve3D is not null).Solve3D!;
+        var solve = validation.Model!.Fields.First(f => f.Solve3D is not null).Solve3D!; // the first: a template may add solves behind its instrument
 
         return new Geometry3D(
             solve.MinX, solve.MinY, solve.MinZ,
