@@ -140,6 +140,85 @@ public sealed class FieldNearConductorTests(ITestOutputHelper output)
         return errors;
     }
 
+    /// <summary>
+    /// The worst jump in the field, and in the potential, across the faces between cells
+    /// within three cells of the rod: the field's as a fraction of the field there, the
+    /// potential's as a fraction of the field times the cell.
+    /// </summary>
+    internal static (double Field, double Potential) JumpsAcrossFaces(int intervals)
+    {
+        var solve = Coaxial(2.0 * OuterHalfWidth / intervals);
+        var field = GeometryBuilder.Build(solve).Field;
+        var grid = GeometryBuilder.BuildGrid(solve);
+        var h = grid.SpacingX;
+        var a = Applied / Math.Log(InnerRadius / OuterHalfWidth);
+        var step = 1e-7 * h;
+
+        var worstField = 0.0;
+        var worstPotential = 0.0;
+
+        void Across(double x, double y, bool vertical)
+        {
+            var r = Math.Sqrt((x * x) + (y * y));
+
+            if (r < InnerRadius + (0.05 * h) || r > InnerRadius + (3.0 * h))
+            {
+                return;
+            }
+
+            var before = new Einzel.Core.Geometry.Vec3(vertical ? x - step : x, vertical ? y : y - step, 0.0);
+            var after = new Einzel.Core.Geometry.Vec3(vertical ? x + step : x, vertical ? y : y + step, 0.0);
+
+            var scale = Math.Abs(a / r);
+            var jump = (field.ElectricFieldAt(in after) - field.ElectricFieldAt(in before)).Length / scale;
+            var lift = Math.Abs(field.PotentialAt(in after) - field.PotentialAt(in before)) / (scale * h);
+
+            worstField = Math.Max(worstField, jump);
+            worstPotential = Math.Max(worstPotential, lift);
+        }
+
+        for (var i = 1; i < grid.CountX - 1; i++)
+        {
+            for (var j = 0; j < grid.CountY - 1; j++)
+            {
+                foreach (var along in new[] { 0.13, 0.5, 0.87 })
+                {
+                    Across(grid.X(i), grid.Y(j) + (along * h), vertical: true);
+                    Across(grid.X(j) + (along * h), grid.Y(i), vertical: false);
+                }
+            }
+        }
+
+        return (worstField, worstPotential);
+    }
+
+    /// <summary>
+    /// Neighboring cells agree on the metal nodes they share, so the interpolant has no step
+    /// where they meet.
+    /// </summary>
+    /// <remarks>
+    /// Worked out in each cell's own stencil alone, a metal node's continued value differed
+    /// between two cells that share it - a line reaching it from just outside one stencil
+    /// counted for the neighbor and not for it - and the field stepped by 5.9 / 1.1 / 0.4
+    /// percent of itself at 64 / 128 / 256 intervals, the potential by a thousandth of a
+    /// cell's worth: an energy error at every face an ion crossed beside metal.
+    /// </remarks>
+    [Fact]
+    public void TheFieldIsContinuousAcrossCellFacesBesideTheSurface()
+    {
+        foreach (var intervals in new[] { 64, 128, 256 })
+        {
+            var (jump, lift) = JumpsAcrossFaces(intervals);
+
+            output.WriteLine($"{intervals,4} intervals: field jumps by at most {jump:E2} of itself, the potential by {lift:E2} of a cell's worth");
+
+            // Two points 2e-7 of a cell apart: a continuous field differs between them by its
+            // own slope over that distance, and the potential by 2e-7 of a cell's worth.
+            Assert.True(jump < 1e-5, $"the field steps by {jump:E2} of itself across a cell face at {intervals} intervals");
+            Assert.True(lift < 1e-6, $"the potential steps by {lift:E2} of a cell's worth across a cell face at {intervals} intervals");
+        }
+    }
+
     [Fact]
     public void TheFieldBesideACurvedSurfaceConvergesAtSecondOrder()
     {
