@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "0.9",
+  "schemaVersion": "0.19",
   "name": "linear-ion-trap-3d",
   "description": "The 2002 linear ion trap (Schwartz, Senko, Syka, JASMS 2002) as a volume: the same hyperbolic half-rods and 0.25 mm slits as the linear-ion-trap cross-section, extruded along the axis as prisms and cut into the paper's three axial sections of 12, 37 and 12 mm, each at its own DC offset, with the slits only in the centre section and a plate lens with a 2 mm aperture at each end. Behind each slit a conversion dynode cup at -15 kV in a grounded shield, from the paper's Figure 3, each on a solve of its own: an ejected ion ends on a dynode. THE RELEASED INSTRUMENT EJECTS BOTH WAYS - a slit in each x rod with a detector behind each - which is what this carries; the 2002 paper's device is the prototype and has one, at slotXMinus zero. The end sections' DC offset makes the axial well, which is the thing this template exists to hold and a cross-section cannot: the paper's 3 V lifts the ends above the centre and traps along z. The paper argues that applying the RF and the dipole excitation equally across all three sections keeps the excitation field free of an axial component in the centre section, which a single-section trap with DC end lenses cannot do, and that is what this template exists to measure. The cross-section is generated from the same outline as linear-ion-trap, so anything measured there about the slot and the stretch holds here. Not modelled: the gaps' exact widths and the lenses' thickness, which the paper does not give.",
   "parameters": {
@@ -4159,7 +4159,11 @@
         0,
         0
       ]
-    }
+    },
+    "collectors": [
+      "dynodeRight",
+      "dynodeLeft"
+    ]
   },
   "transport": {
     "mode": "trajectory",

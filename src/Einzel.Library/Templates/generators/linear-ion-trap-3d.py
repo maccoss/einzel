@@ -187,7 +187,7 @@ electrodes += lens("frontLens", "-(rodHalfLength + lensGap + lensThickness)", "-
 electrodes += lens("backLens", "rodHalfLength + lensGap", "rodHalfLength + lensGap + lensThickness")
 
 doc = {
-    "schemaVersion": "0.9",
+    "schemaVersion": "0.19",
     "name": "linear-ion-trap-3d",
     "description": (
         "The 2002 linear ion trap (Schwartz, Senko, Syka, JASMS 2002) as a volume: the same hyperbolic half-rods and "
@@ -286,6 +286,7 @@ doc = {
     "detector": {
         "planePoint": {"expression": ["detectorX", "0", "0"], "unit": "mm"},
         "normal": {"value": [-1, 0, 0]},
+        "collectors": ["dynodeRight", "dynodeLeft"],
     },
     "transport": {
         "mode": "trajectory",

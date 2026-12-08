@@ -90,7 +90,8 @@ public sealed class LinearIonTrapSlotTests(ITestOutputHelper output) : IDisposab
         }
     }
 
-    // Both slits count: the +x slit has the detector plane and the -x slit a named absorber.
+    // Both slits count: the +x slit has the detector plane and the -x slit's absorber is declared
+    // a collector, so the run's own count of arrivals is the scan-out.
     private double ScanOut(string name, int cellsPerRadius, double? reliefBackRatio)
     {
         var model = JsonNode.Parse(Einzel.Library.DeviceTemplates.Read("linear-ion-trap"))!.AsObject();
@@ -125,13 +126,13 @@ public sealed class LinearIonTrapSlotTests(ITestOutputHelper output) : IDisposab
         var launched = ensemble.GetProperty("launched").GetInt32();
         var through = ensemble.GetProperty("arrived").GetInt32();
 
-        foreach (var loss in ensemble.GetProperty("losses").EnumerateArray())
-        {
-            if (loss.GetProperty("surface").GetString() == "detectorLeft")
-            {
-                through += loss.GetProperty("ions").GetInt32();
-            }
-        }
+        // And it says how many came through each slit, which add up to it.
+        var each = ensemble.GetProperty("arrivedAt").EnumerateArray()
+            .ToDictionary(at => at.GetProperty("surface").GetString()!, at => at.GetProperty("ions").GetInt32());
+
+        Assert.Equal(through, each.Values.Sum());
+        Assert.True(each.GetValueOrDefault("detectorLeft") > 0, "nothing came through the -x slit");
+        Assert.True(each.GetValueOrDefault("the detector plane") > 0, "nothing came through the +x slit");
 
         Assert.Equal(400, launched);
 

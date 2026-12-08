@@ -6584,3 +6584,26 @@ Two findings from Stage 1 that bear on the spec:
   Not built: a mixture in a phase that flies trajectories; recorded instants (snapshots)
   and a watched viewport for a sequenced mixture, which draw the summed density.
 
+- **An electrode may be a detector (schema 0.19).** The format carried one detector plane, and
+  a linear ion trap has two detectors facing opposite ways, so one slit's ions "arrived" and
+  the other's were "lost" on a named absorber and added back by hand; in the three-section
+  trap both dynodes were electrodes, and every detected ion was reported as a loss.
+  `detector.collectors` names electrodes whose strikes are arrivals. The question is still
+  asked in one place (`DetectorTally.Counts`, now handed the struck surface at each of its
+  nine call sites), so the cloud loop, the pushed packet, the energy sweeps, a sequenced
+  trajectory leg, the mode comparison and the viewport's fate label all count the same ions.
+  The transmission, the arrival-time peak and everything taken from it include them; the run
+  reports `arrivedAt`, the plane and each collector that took any. A name also stands for
+  every electrode named with it and a hyphen after, so `dynodeLeft` covers the eleven pieces
+  that dynode is written as. Refused: a name that is no electrode's, and collectors on a run
+  that steps a density.
+
+  Checked on the corpus slit, in exactly zero field: 1363 of 2000 pass and 307 and 330 strike
+  the jaws, against erf's 0.683 and 0.159 each, within four standard errors; with one jaw
+  collecting exactly its 307 move from losses to arrivals and the other jaw's 330 stay lost;
+  with both every ion arrives and the transmission is one. `linear-ion-trap`,
+  `stellar-ion-trap` (the -x absorber) and `linear-ion-trap-3d` (both dynodes) declare
+  theirs, and the slot and dynode tests read the run's own count where they summed by hand.
+  **Not done**: a second detector *plane*; collectors in a density run; and a single nominal
+  ion's flight time is still of an ion that reaches the plane.
+

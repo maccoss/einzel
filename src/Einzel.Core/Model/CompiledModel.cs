@@ -110,6 +110,17 @@ public sealed record CompiledModel
     public bool IsOnDetector(Vec3 position) =>
         DetectorRadiusSi is not { } radius || DetectorOffset(position) <= radius;
 
+    /// <summary>
+    /// The names of the electrodes that are detectors too: an ion that strikes one has arrived.
+    /// Expanded, so a repeated electrode's copies are each listed. Empty where none is declared.
+    /// </summary>
+    public IReadOnlySet<string> Collectors { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>Whether a strike on the named surface is an arrival.</summary>
+    /// <param name="surface">The surface an ion struck, or null where it struck none.</param>
+    /// <returns>True when the model declares that electrode a collector.</returns>
+    public bool IsCollector(string? surface) => surface is not null && Collectors.Contains(surface);
+
     /// <summary>Transport mode.</summary>
     public required string TransportMode { get; init; }
 

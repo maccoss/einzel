@@ -3004,11 +3004,12 @@ cooling before the ramp, which gives each ion its own secular phase; this model 
 all at once. So the *sum* over both detectors is what this template can report, and the split
 between them is not.
 
-**A format gap, named rather than built.** The model format carries **one** detector plane,
-and both the LTQ and the Stellar have two. The +x slit gets the plane and the -x slit gets a
-named absorber, so a scan-out efficiency is the arrivals plus the ions itemised against
-`detectorLeft`. That asymmetry is the format's and not the instrument's - a LIB-1 signal,
-since a second real device needs it.
+**Both detectors count.** The model format carried one detector plane where the LTQ and the
+Stellar have two, so the +x slit got the plane, the -x slit a named absorber, and a scan-out
+was the arrivals plus the ions itemized against `detectorLeft`, added by hand. The absorber
+is now declared a collector (`detector.collectors`, schema 0.19), in the cross-sections and,
+for the two dynodes, in `linear-ion-trap-3d`: the run's own arrival count is the scan-out,
+its peak is of both detectors' ions, and `arrivedAt` says how many each took.
 
 **And the rod's thickness is not the missing factor.** `rodDepth` is a guess like the channel
 and the relief, and at 12 mm the slit runs through 8 mm of metal, so a thinner rod looked like

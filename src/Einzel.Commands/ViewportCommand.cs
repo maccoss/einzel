@@ -1833,7 +1833,7 @@ public static class ViewportCommand
             model, gas, species, field, settings, detector, in launch, member, samples, ceiling);
 
         // Asked of every flight, drawn or not, so the tally counts what the bundle flew.
-        var arrived = tally.Counts(flown.Result.Outcome, flown.Result.FinalState.Position);
+        var arrived = tally.Counts(flown.Result.Outcome, flown.Result.FinalState.Position, flown.Result.StruckSurface);
 
         foreach (var warning in flown.CollisionWarnings)
         {

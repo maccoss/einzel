@@ -1,4 +1,4 @@
-# Model format, schema 0.18
+# Model format, schema 0.19
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -233,7 +233,36 @@ an ion, projected onto the plane along its normal - says so with
 and how far. A model with no solved domain declares no walls and is not warned
 about.
 
-**The diffusive mode honors it as a window on the collecting face.** A density is
+**Electrodes may be detectors too (schema 0.19).** An instrument can detect in more than one
+place - a linear ion trap ejects through a slit in each of two rods, onto a conversion
+dynode behind each - and one plane cannot stand for two surfaces facing opposite ways.
+`collectors` names electrodes whose strikes are arrivals:
+
+```json
+"detector": {
+  "planePoint": { "expression": ["detectorX", "0", "0"], "unit": "mm" },
+  "normal":     { "value": [-1, 0, 0] },
+  "collectors": ["dynodeLeft", "dynodeRight"]
+}
+```
+
+An ion that strikes one has arrived exactly as one that crosses the plane has: it counts in
+the transmission, its time is in the arrival-time peak and everything taken from it, and it
+is not among the losses. The run says where the arrivals arrived (`arrivedAt` in the
+ensemble: each collector that took any and `the detector plane`, largest first). A name is
+an electrode's, in any solved element, and also stands for every electrode named with it
+and a hyphen after - a repeat's copies `ring-0`, `ring-1`, or the pieces one conductor is
+written as, `dynodeLeft-1a`. A name that matches nothing is refused, since it would declare
+a detector that never collects. In the per-ion ledger such an ion still reads
+`StruckElectrode` with the surface's name, which is what happened to it. **Trajectory runs
+only**: a run that steps a density in any phase refuses `collectors`, and reports what each
+surface took among its losses. And the figures of one nominal ion (a flight time with no
+cloud declared) are still of an ion that reaches the plane. Checked on the corpus slit,
+where the field is zero and the answer is geometry: 1363 of 2000 ions pass and 307 and 330
+land on the jaws (erf gives 0.683 and 0.159 each); with one jaw collecting exactly its 307
+move from the losses to the arrivals, and with both every ion arrives.
+
+**The diffusive mode honors a radius as a window on the collecting face.** A density is
 collected across a face of its grid, cell by cell; a cell whose node lies farther
 than the radius from the detector point, measured along the face, gives its ions to
 `missed the detector` and not to the collected count. No coefficient changes, so the
@@ -1342,7 +1371,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.18 all load, and a test reads a document at every version the
+Schema 0.1 through 0.19 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1353,7 +1382,8 @@ extrusion axis, 0.9 the polygon electrode, 0.10 parameter provenance, 0.11 an
 `axis` on the analytic RF quadrupole, 0.12 a `fringe` on a bounded element's
 region, 0.13 several ion species in one run, 0.14 the revolved
 outline, 0.15 the uniform magnetic field, 0.16 a `radius` on the detector, 0.17 a `rate`
-on the source cloud and 0.18 a `rate` on each species and a mixture in a sequence. All
+on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, and 0.19
+`collectors` on the detector. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,

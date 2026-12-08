@@ -99,6 +99,13 @@ public sealed record CloudFlight(
     /// </remarks>
     public IReadOnlyList<PhaseState> Remaining { get; init; } = [];
 
+    /// <summary>
+    /// Where the arrivals arrived, where the model declares electrodes that collect: the
+    /// detector plane and each collector that took any, largest first. Empty where the plane
+    /// is the only detector, since the count is then <see cref="Arrived"/>'s.
+    /// </summary>
+    public IReadOnlyList<LossChannel> ArrivedAt { get; init; } = [];
+
     /// <summary>Every launched ion's outcome and end time, in launch order.</summary>
     public IReadOnlyList<IonEvent> Events { get; init; } = [];
 

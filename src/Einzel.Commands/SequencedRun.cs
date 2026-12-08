@@ -906,7 +906,7 @@ public static class SequencedRun
                     break;
 
                 case TrajectoryOutcome.StopConditionMet
-                    when tally.Counts(flight.Outcome, flight.FinalState.Position):
+                    when tally.Counts(flight.Outcome, flight.FinalState.Position, flight.StruckSurface):
                     arrived++;
                     break;
 

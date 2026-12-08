@@ -720,7 +720,7 @@ public static class FiguresOfMerit
         // Nor has one that crossed the plane outside the detector's declared radius: the
         // time to the plane is not an arrival time.
         var tally = new DetectorTally(model);
-        var arrived = tally.Counts(result.Outcome, result.FinalState.Position);
+        var arrived = tally.Counts(result.Outcome, result.FinalState.Position, result.StruckSurface);
         tally.Report(report);
 
         return arrived ? result : null;
@@ -794,7 +794,7 @@ public static class FiguresOfMerit
             var result = FlyReported(
                 LaunchAt(model, offset), species, field, settings, detector, null, collisions, 0, report);
 
-            if (tally.Counts(result.Outcome, result.FinalState.Position))
+            if (tally.Counts(result.Outcome, result.FinalState.Position, result.StruckSurface))
             {
                 samples.Add((offset, result.FlightTimeSeconds));
             }
@@ -1003,7 +1003,7 @@ public static class FiguresOfMerit
             var result = FlyReported(
                 LaunchAt(model, offset), species, field, settings, detector, null, collisions, k, report);
 
-            if (tally.Counts(result.Outcome, result.FinalState.Position))
+            if (tally.Counts(result.Outcome, result.FinalState.Position, result.StruckSurface))
             {
                 arrivals.Add(result.FlightTimeSeconds);
             }
@@ -1102,7 +1102,7 @@ public static class FiguresOfMerit
                 }
             }
 
-            if (tally.Counts(result.Outcome, result.FinalState.Position))
+            if (tally.Counts(result.Outcome, result.FinalState.Position, result.StruckSurface))
             {
                 // COL-1: an ion that scattered and still reached the detector is
                 // tracked to it with its arrival time recorded, not discarded as a
@@ -1154,6 +1154,7 @@ public static class FiguresOfMerit
         {
             Remaining = [.. remaining],
             Events = events,
+            ArrivedAt = tally.ArrivedAt(),
             DetectorWarnings = tally.Warning() is { } beyond ? [beyond] : [],
             Warnings = Unfinished(gaveUp, cloud.Length, together: false, report),
             Finished = gaveUp.Count == 0,
@@ -1316,7 +1317,7 @@ public static class FiguresOfMerit
                 gaveUp.Add((member.Outcome, member.FlightTimeSeconds));
             }
 
-            if (tally.Counts(member.Outcome, member.FinalState.Position))
+            if (tally.Counts(member.Outcome, member.FinalState.Position, member.StruckSurface))
             {
                 arrivals.Add(member.FlightTimeSeconds);
                 arrived.Add(member.FinalState);
@@ -1356,6 +1357,7 @@ public static class FiguresOfMerit
             ScatteredIons: scattered)
         {
             Events = events,
+            ArrivedAt = tally.ArrivedAt(),
             DetectorWarnings = tally.Warning() is { } beyond ? [beyond] : [],
             Warnings = [.. Unfinished(gaveUp, cloud.Length, together: true, report), .. selfField],
             Finished = gaveUp.Count == 0,
@@ -2344,7 +2346,7 @@ public static class FiguresOfMerit
             var result = FlyReported(
                 LaunchAt(model, spread * fraction), species, field, settings, detector, null, collisions, k, report);
 
-            if (tally.Counts(result.Outcome, result.FinalState.Position))
+            if (tally.Counts(result.Outcome, result.FinalState.Position, result.StruckSurface))
             {
                 arrived++;
             }

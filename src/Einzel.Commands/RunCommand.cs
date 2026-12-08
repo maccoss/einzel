@@ -114,6 +114,13 @@ public sealed record EnsembleOutcome
     public required IReadOnlyList<LossChannel> Losses { get; init; }
 
     /// <summary>
+    /// Where the arrivals arrived, where the model declares electrodes that collect
+    /// (<c>detector.collectors</c>): the detector plane and each collector, largest first.
+    /// Absent where the plane is the only detector.
+    /// </summary>
+    public IReadOnlyList<LossChannel>? ArrivedAt { get; init; }
+
+    /// <summary>
     /// Every launched ion's outcome and end time, in launch order - the raw ledger
     /// the counts above are computed from. A mass scan is read off this list: each
     /// ion's ejection instant is its position on the scan's mass axis.
@@ -790,6 +797,7 @@ public static class RunCommand
                 Carry(peak is null ? transmission : peak.Transmission(), warnings), "1"),
 
             Losses = flight.Losses,
+            ArrivedAt = flight.ArrivedAt.Count > 0 ? flight.ArrivedAt : null,
             Events = [.. flight.Events.Select(e => new IonEventJson(e.Ion, e.Outcome, e.Surface, e.TimeSeconds * 1e6, e.Position.X * 1e3, e.Position.Y * 1e3, e.Position.Z * 1e3))],
 
             // Absent rather than zero where there is no peak to measure. Zero is a

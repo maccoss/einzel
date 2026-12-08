@@ -317,7 +317,7 @@ public static class ModeComparison
             var result = DeclaredFlight.Fly(
                 model, gas, species, field, settings, detector, in cloud[i], i, null, out _);
 
-            if (tally.Counts(result.Outcome, result.FinalState.Position))
+            if (tally.Counts(result.Outcome, result.FinalState.Position, result.StruckSurface))
             {
                 arrivals.Add(result.FlightTimeSeconds * 1e6);
             }
