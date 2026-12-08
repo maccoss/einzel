@@ -17,6 +17,19 @@ FACE_SEGMENTS = 24
 OUT = sys.argv[1] if len(sys.argv) > 1 else "linear-ion-trap.json"
 VARIANT = sys.argv[2] if len(sys.argv) > 2 else "ltq"     # "ltq" (Schwartz 2002) or "stellar" (Remes 2024)
 
+# The slot's depth and the cut-away behind it are the 2002 LTQ's: its patent gives the depth, and
+# the taper is fitted to its published efficiencies. The Stellar's are not published, so there the
+# same shape is borrowed and marked a guess, and the figures quoted are the LTQ cross-section's.
+if VARIANT == "stellar":
+    # A guess carries no source: where it was borrowed from is in the description.
+    SLOT_DEPTH_PROVENANCE = {"provenance": "guess"}
+    BACK_PROVENANCE = {"provenance": "guess"}
+    SLOT_BORROWED = "NOT PUBLISHED FOR THE STELLAR: borrowed from the 2002 LTQ (depth from US 6,797,950, the taper fitted to its efficiencies), and every figure quoted here was measured on the LTQ cross-section, not on this trap. "
+else:
+    SLOT_DEPTH_PROVENANCE = {"provenance": "published", "source": "US 6,797,950 B2, Schwartz and Senko, Thermo Finnigan"}
+    BACK_PROVENANCE = {"provenance": "fitted", "source": "scan-out through both slits against US 6,797,950 (greater than 80 per cent) and Schwartz 2002 (88 per cent predicted)"}
+    SLOT_BORROWED = ""
+
 if VARIANT == "ltq":
     NAME = "linear-ion-trap"
     XSTRETCH, YSTRETCH = 0.75, 0.0
@@ -93,11 +106,17 @@ def half_rod(axis, sign, half, slot_param, stretch_expr):
     # relief closes with it and the rod is solid.
     mouth = f"({stretch_expr}inscribedRadius * sqrt(1 + ({slot_param} / inscribedRadius) * ({slot_param} / inscribedRadius)) + slotDepth)"
     channel_end = f"{'' if sign > 0 else '-'}{mouth}"
-    relief = f"{'' if half > 0 else '-'}(reliefRatio * {slot_param})"
+    # Both corners of the cut-away stay inside the rod's side whatever the slot and the
+    # rod's width are, or the outline would cross itself.
+    # ... and the front corners stay behind the hyperbolic face, which reaches the
+    # channel's end at this distance from the slot plane.
+    face_reach = f"(0.9 * inscribedRadius * sqrt((sqrt(1 + ({slot_param} / inscribedRadius) * ({slot_param} / inscribedRadius)) + slotDepth / inscribedRadius) * (sqrt(1 + ({slot_param} / inscribedRadius) * ({slot_param} / inscribedRadius)) + slotDepth / inscribedRadius) - 1))"
+    relief = f"{'' if half > 0 else '-'}max({slot_param}, min(min(reliefRatio * {slot_param}, 0.9 * rodHalfWidth), {face_reach}))"
+    relief_back = f"{'' if half > 0 else '-'}max({slot_param}, min(reliefBackRatio * {slot_param}, 0.9 * rodHalfWidth))"
     verts = [
         (along, across, FACE_SEGMENTS + 1),
         (back, f"{'' if half > 0 else '-'}rodHalfWidth", None),
-        (back, relief, None),
+        (back, relief_back, None),
         (channel_end, relief, None),
         (channel_end, f"{'' if half > 0 else '-'}{slot_param}", None),
     ]
@@ -200,12 +219,19 @@ doc = {
             "description": "Half the height of the ejection slot through the +x rod. Published slot: 0.25 mm high. Zero closes it and the rod is whole.",
         },
         "slotDepth": {
-            "value": 0.5, "unit": "mm", "minimum": 0.0, "maximum": 20.0,
-            "description": "How far behind the face a slot keeps its face height before opening into the relief. Not published. Measured here: a 0.25 mm channel run straight through 7 mm of rod catches three quarters of the ions ejected toward it on its own walls, because the slot mouth is a diverging aperture lens for an ion leaving the RF field; half a millimetre lets most of them through.",
+            "value": 1.0, "unit": "mm", "minimum": 0.0, "maximum": 20.0,
+            **SLOT_DEPTH_PROVENANCE,
+            "description": SLOT_BORROWED + "How far behind the face a slot keeps its face height before opening into the cut-away. Published for this trap in US 6,797,950 (Schwartz and Senko): for a 4 mm field radius and a 0.25 mm slot a depth of 1.0 mm is the optimum, three to five slot widths preferred. Measured here on a cooled cloud at 128 cells per field radius: 0.5 / 0.75 / 1.0 mm pass 87.9 / 86.0 / 80.6 per cent, the difference going onto the slot's own walls.",
         },
         "reliefRatio": {
             "value": 8.0, "unit": "1", "minimum": 1.0, "maximum": 40.0,
-            "description": "The slot opens behind its channel to this multiple of its half-height; one is no relief, the channel running through to the back at the face's height. Not published. Measured at effective q 0.875 with twenty ions: the straight channel passes none or one of the ions ejected toward it and puts the rest on its walls, an eightfold relief half a millimetre behind the face passes four to nine, and the rest strike the relief's walls or the face beside the slot. Scales with the slot, so a closed slot has no relief and the rod is solid.",
+            "provenance": "guess",
+            "description": SLOT_BORROWED + "Half-height of the cut-away where it begins, just behind the slot's channel, as a multiple of the slot's half-height. Not published, and it barely matters once the cut-away tapers: 1 / 4 / 8 / 16 pass 81.0 / 81.1 / 80.6 / 80.2 per cent. One, with reliefBackRatio at one too, is no cut-away, which passes 12 per cent.",
+        },
+        "reliefBackRatio": {
+            "value": 40.0, "unit": "1", "minimum": 1.0, "maximum": 44.0,
+            **BACK_PROVENANCE,
+            "description": SLOT_BORROWED + "Half-height of the cut-away at the rod's back, as a multiple of the slot's half-height: above reliefRatio the cut-away tapers open toward the detector, equal to it the walls are parallel. The taper is the published shape - US 8,415,617 has the slots narrowest at the electrode surface and opening outward - and its angle is not, so this is fitted: on a cooled cloud at 128 cells per field radius, 8 (parallel) / 16 / 24 / 40 pass 62.9 / 75.6 / 79.0 / 80.6 per cent against the patent's greater than 80 and the 2002 paper's predicted 88, the rest landing on the cut-away's walls.",
         },
         "slotXMinus": {
             "value": SLOTS["slotXMinus"], "unit": "mm", "minimum": 0.0, "maximum": 2.0,
@@ -316,7 +342,7 @@ doc = {
     },
 }
 
-with open(OUT, "w", encoding="utf-8") as f:
+with open(OUT, "w", encoding="utf-8", newline="\n") as f:
     json.dump(doc, f, indent=2)
     f.write("\n")
 print(f"wrote {OUT}: {len(electrodes)} electrodes, {sum(len(e.get('vertices', [])) for e in electrodes)} vertex entries")

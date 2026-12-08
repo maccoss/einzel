@@ -375,6 +375,8 @@ The paper gives the trap in one paragraph, and it is enough to draw it:
 | Analysis scan rates | 33, 67, 125, 200 kDa/s | 5,555 Da/s |
 | Peak widths at m/z 622 | **~0.35, 0.5, 0.7, 1.0 Th** at those rates | unit resolution |
 | RF frequency, ejection q, excitation | not given | 1 MHz, 0.88, 3 V + 20 mV per m/z |
+| Slot | not given | 0.25 mm by 30 mm (paper); **1.0 mm deep**, 3 to 5 widths preferred, above 80 % ejected (US 6,797,950, the same trap) |
+| Behind the slot | not given | not given; slots "open outwardly" (US 8,415,617). Fitted here: a taper to 10 mm gives 80.6 % at the published depth |
 
 **What the geometry alone says, before any ion is flown.** With both pairs out *and*
 slots in all four rods the cross-section is four-fold symmetric again, and the field
