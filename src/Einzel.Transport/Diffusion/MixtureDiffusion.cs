@@ -97,7 +97,23 @@ public sealed record MixtureResult(
     int SelfFieldSolves,
     double PeakSelfPotentialVolts,
     double NetChargeSi,
-    SolveReport? SelfFieldReport);
+    SolveReport? SelfFieldReport)
+{
+    /// <summary>
+    /// Every population's density at each instant asked for, in the order asked: recorded at
+    /// the first step at or after it, as the single-species solver records its own.
+    /// </summary>
+    public IReadOnlyList<MixtureSnapshot> Snapshots { get; init; } = [];
+}
+
+/// <summary>Every population's density at one recorded instant of a mixture run.</summary>
+/// <param name="RequestedSeconds">The instant asked for.</param>
+/// <param name="AtSeconds">The instant recorded: the end of the first step at or after it.</param>
+/// <param name="Densities">A copy of each population's density then, in the members' order.</param>
+public sealed record MixtureSnapshot(
+    double RequestedSeconds,
+    double AtSeconds,
+    IReadOnlyList<DensityField> Densities);
 
 /// <summary>
 /// Several ion populations stepped together through one field, interacting through their own
@@ -155,6 +171,10 @@ public static class MixtureDiffusion
     /// what this is for; nothing it is handed reaches the solve, so a watched run and an
     /// unwatched one are bit-identical.
     /// </param>
+    /// <param name="snapshotSeconds">
+    /// Instants, ascending, at which to keep a copy of every population's density; null for none.
+    /// Recording reads the densities and changes nothing.
+    /// </param>
     /// <returns>What became of each species, and what the run cost.</returns>
     public static MixtureResult Run(
         IReadOnlyList<MixtureMember> members,
@@ -168,7 +188,8 @@ public static class MixtureDiffusion
         double stepGain = 1.0,
         Func<double, IElectrostaticField>? fieldAt = null,
         DensitySelfField? selfField = null,
-        IDensityProgress? progress = null)
+        IDensityProgress? progress = null,
+        IReadOnlyList<double>? snapshotSeconds = null)
     {
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(field);
@@ -304,6 +325,22 @@ public static class MixtureDiffusion
             walker.AssembleFaces(grid, edges, absorbers);
         }
 
+        var snapshots = new List<MixtureSnapshot>(snapshotSeconds?.Count ?? 0);
+        var pending = 0;
+
+        void Record()
+        {
+            while (pending < (snapshotSeconds?.Count ?? 0) && snapshotSeconds![pending] <= time)
+            {
+                snapshots.Add(new MixtureSnapshot(
+                    snapshotSeconds[pending], time, [.. state.Select(w => w.Density.Clone())]));
+                pending++;
+            }
+        }
+
+        // An instant at or before the launch is the densities the run was handed.
+        Record();
+
         while (time < untilSeconds && steps < maximumSteps)
         {
             // Either the applied field moved, or the mixture's own charge did. The second is a
@@ -348,6 +385,7 @@ public static class MixtureDiffusion
 
             time += dt;
             steps++;
+            Record();
 
             // WHERE IT HAS GOT TO, WHILE IT IS STILL GOING - per species, because in a
             // mixture the interesting thing is how far apart two populations have moved
@@ -378,7 +416,10 @@ public static class MixtureDiffusion
             selfField?.Solves ?? 0,
             selfField?.PeakVolts ?? 0.0,
             selfField?.ChargeSi ?? 0.0,
-            selfField?.Report);
+            selfField?.Report)
+        {
+            Snapshots = snapshots,
+        };
     }
 
     /// <summary>The shortest step any species needs, and which one needs it.</summary>

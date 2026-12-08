@@ -323,14 +323,31 @@ public static class DiffusionRun
             members, field, gas, model.MaximumFlightTimeSi, edges, absorbers,
             scheme: chosen, stepGain: gain, selfField: selfField, progress: progress);
 
-        if (seedLoss.Count > 0)
+        if (SeedOverlapWarning(seedLoss, shapePopulation) is { } overlap)
+        {
+            warnings.Add(overlap);
+        }
+
+        // What each beam added, and what part of it landed in metal at the source: the same
+        // two things a single-ion run with a beam says.
+        foreach (var member in result.Species.Where(member => member.Injected > 0.0))
         {
             warnings.Add(new ValidityWarning(
-                "mixture.seed-overlaps-metal",
-                $"the source overlaps a conductor, so every species lost part of its seed to it "
-                + $"before the run began: {string.Join(", ", seedLoss.Select(l => $"{l.Key} {l.Value / shapePopulation:P2}"))} "
-                + "of each population",
-                WarningSeverity.ValidityViolation));
+                "beam.continuous",
+                string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"a continuous beam added {member.Injected:G6} ions of '{member.Name}' over ")
+                + string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"{result.ElapsedSeconds * 1e6:G6} us, on top of the packet it began with; its counts are of ")
+                + "the two together, and no transit time is reported for it, since an arrival is timed "
+                + "from the start of the run and not from when that ion reached the source",
+                WarningSeverity.Provenance));
+        }
+
+        if (BeamInConductorWarning(beams.FirstOrDefault(beam => beam is not null)) is { } inMetal)
+        {
+            warnings.Add(inMetal);
         }
 
         warnings.Add(new ValidityWarning(
@@ -663,7 +680,7 @@ public static class DiffusionRun
     /// </remarks>
     internal static void RefuseTransitOfABeam(CompiledModel model, string asker)
     {
-        if (!(model.Cloud.RateIonsPerSecond > 0.0))
+        if (!(model.Cloud.RateIonsPerSecond > 0.0) && !model.Species.Any(member => member.RateIonsPerSecond > 0.0))
         {
             return;
         }
@@ -679,6 +696,35 @@ public static class DiffusionRun
                 + "and delivers from 'einzel run'",
         });
     }
+
+    /// <summary>
+    /// The warning a mixture earns when its source overlaps a conductor, or null when it does not.
+    /// </summary>
+    /// <remarks>One function for the sequenced and the unsequenced mixture run, so that the same
+    /// document cannot warn in one and stay silent in the other.</remarks>
+    internal static ValidityWarning? SeedOverlapWarning(
+        IReadOnlyDictionary<string, double> seedLoss, double shapePopulation) =>
+        seedLoss.Count == 0
+            ? null
+            : new ValidityWarning(
+                "mixture.seed-overlaps-metal",
+                "the source overlaps a conductor, so every species lost part of its seed to it "
+                + $"before the run began: {string.Join(", ", seedLoss.Select(l => $"{l.Key} {l.Value / shapePopulation:P2}"))} "
+                + "of each population",
+                WarningSeverity.ValidityViolation);
+
+    /// <summary>
+    /// The warning a beam earns when part of it lands inside a conductor at the source, or null.
+    /// </summary>
+    internal static ValidityWarning? BeamInConductorWarning(DensitySource? beam) =>
+        beam is null || beam.Fraction >= 0.999
+            ? null
+            : new ValidityWarning(
+                "beam.source-in-conductor",
+                $"{(1.0 - beam.Fraction).ToString("P1", System.Globalization.CultureInfo.InvariantCulture)} of the beam lands inside a conductor at the "
+                + "source and is not added, so the rate reaching the gas is that much below the declared one; "
+                + "move the source or narrow its spreads",
+                WarningSeverity.Qualified);
 
     /// <summary>What a run with a beam says about it: how many ions arrived, and what was lost at the source.</summary>
     internal static IEnumerable<ValidityWarning> BeamWarnings(DensitySource? beam, double injected, double seconds)
@@ -699,14 +745,9 @@ public static class DiffusionRun
             + "when that ion reached the source",
             WarningSeverity.Provenance);
 
-        if (beam.Fraction < 0.999)
+        if (BeamInConductorWarning(beam) is { } inMetal)
         {
-            yield return new ValidityWarning(
-                "beam.source-in-conductor",
-                $"{(1.0 - beam.Fraction).ToString("P1", invariant)} of the beam lands inside a conductor at the "
-                + "source and is not added, so the rate reaching the gas is that much below the declared one; "
-                + "move the source or narrow its spreads",
-                WarningSeverity.Qualified);
+            yield return inMetal;
         }
     }
 

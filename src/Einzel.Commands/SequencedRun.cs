@@ -294,7 +294,7 @@ public static class SequencedRun
         // anything of the single-ion walk, which would step the first population alone.
         if (model.IsMixture)
         {
-            return SequencedMixtureRun.Execute(model, field, gas, progress, phaseLimit);
+            return SequencedMixtureRun.Execute(model, field, gas, progress, phaseLimit, snapshotSeconds);
         }
 
         var species = IonSpecies.FromModel(model);

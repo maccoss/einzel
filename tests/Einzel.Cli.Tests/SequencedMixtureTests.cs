@@ -57,8 +57,13 @@ public sealed class SequencedMixtureTests(ITestOutputHelper output) : IDisposabl
             Assert.Equal(centre, rows[0].GetProperty("centroidMm")[0].GetDouble(), 1e-9);
             Assert.Equal(centre, rows[1].GetProperty("centroidMm")[0].GetDouble(), 1e-9);
 
-            // The phase's own row is the sum of its populations.
+            // The phase's own row is the sum of its populations, and its width the width of
+            // their sum - which for two populations of one shape is that shape's.
             Assert.Equal(4.0 * held, many[i].GetProperty("population").GetDouble(), held * 1e-11);
+            Assert.Equal(
+                one[i].GetProperty("spreadMm")[0].GetDouble(),
+                many[i].GetProperty("spreadMm")[0].GetDouble(),
+                1e-9);
         }
     }
 
@@ -187,6 +192,160 @@ public sealed class SequencedMixtureTests(ITestOutputHelper output) : IDisposabl
 
         Assert.Contains(Errors(negative), e => e.Path == "/species/1/rate");
     }
+
+    /// <summary>
+    /// A timeline declared as a solve's stages is the same timeline: a stage that flies
+    /// trajectories is refused for a mixture there too.
+    /// </summary>
+    [Fact]
+    public void AStagedTimelineWithATrajectoryStageIsRefused()
+    {
+        var staged = Run(
+            Tube(model =>
+            {
+                Species(model, ("a", Mobility, 10000, null), ("b", Mobility / 2.0, 10000, null));
+                model["fields"]!.AsArray().Add(Plate(
+                    minYmm: 4.0,
+                    stages: "[ { \"name\": \"hold\", \"mode\": \"diffusion\", \"duration\": { \"value\": 50, \"unit\": \"us\" } }, "
+                        + "{ \"name\": \"fly\", \"mode\": \"trajectory\", \"duration\": { \"value\": 50, \"unit\": \"us\" } } ]"));
+            }),
+            expectRun: false);
+
+        Assert.Contains(Errors(staged), e => e.Path == "/species");
+    }
+
+    /// <summary>
+    /// A mixture with beams and no sequence says what its beams added, and reports no transit
+    /// for a population a beam feeds - its arrivals are timed from the start of the run.
+    /// </summary>
+    [Fact]
+    public void AnUnsequencedMixtureWithABeamSaysSoAndTimesNoTransit()
+    {
+        var run = Run(Tube(model => Species(model, ("fed", Mobility, 0, 1.0e8), ("packet", Mobility, 10000, null))));
+
+        var species = run.GetProperty("mixture").GetProperty("species").EnumerateArray()
+            .ToDictionary(member => member.GetProperty("name").GetString()!);
+
+        Assert.False(species["fed"].TryGetProperty("meanTransitUs", out _));
+        Assert.True(species["packet"].TryGetProperty("meanTransitUs", out _));
+        Assert.Contains("beam.continuous", Codes(run));
+
+        // What the beam added is counted as launched.
+        Assert.Equal(1.0e8 * 3000e-6, species["fed"].GetProperty("launched").GetDouble(), 1.0);
+    }
+
+    /// <summary>
+    /// A source that overlaps metal says so in a sequenced mixture as in an unsequenced one, each
+    /// population's share is a named loss, and a beam landing partly in metal says that too.
+    /// </summary>
+    [Fact]
+    public void ASourceInMetalIsNamedPerPopulationAndWarnedOf()
+    {
+        var run = Run(Tube(model =>
+        {
+            Species(model, ("a", Mobility, 10000, 1.0e7), ("b", Mobility / 2.0, 30000, null));
+            model["fields"]!.AsArray().Add(Plate(minYmm: 0.5, stages: null));
+            model["sequence"] = Phases(50);
+        }));
+
+        Assert.Contains("mixture.seed-overlaps-metal", Codes(run));
+        Assert.Contains("beam.source-in-conductor", Codes(run));
+
+        var species = run.GetProperty("sequence").GetProperty("species").EnumerateArray().ToList();
+
+        double On(JsonElement member) => member.GetProperty("losses").EnumerateArray()
+            .Where(l => l.GetProperty("surface").GetString() == "plate")
+            .Sum(l => l.GetProperty("ions").GetDouble());
+
+        // The packets were seeded with one shape, so the plate took the same share of each at
+        // the start; 'a' also loses what its beam and its drift put there, so only 'b' is clean.
+        Assert.True(On(species[1]) > 0.2 * 30000, "the plate took a named share of the second population");
+
+        foreach (var member in species)
+        {
+            var lost = member.GetProperty("losses").EnumerateArray().Sum(l => l.GetProperty("ions").GetDouble());
+
+            Assert.Equal(
+                member.GetProperty("launched").GetDouble() + member.GetProperty("injected").GetDouble(),
+                member.GetProperty("arrived").GetDouble() + member.GetProperty("remaining").GetDouble() + lost,
+                1e-3);
+        }
+    }
+
+    /// <summary>
+    /// A species may be named anything distinct; its file is named so that it can be written.
+    /// </summary>
+    [Fact]
+    public void ASpeciesNameThatIsNoFileNameStillGetsItsFile()
+    {
+        var path = Tube(model =>
+        {
+            Species(model, ("M+H", Mobility, 10000, null), ("M+H/2", Mobility / 2.0, 10000, null));
+            model["sequence"] = Phases(600, 900);
+        });
+
+        var run = Run(path);
+        var stem = Path.GetFileNameWithoutExtension(path);
+
+        Assert.True(File.Exists(Path.Combine(_root, "results", stem + ".M+H.arrivals.csv")));
+        Assert.True(File.Exists(Path.Combine(_root, "results", stem + ".species1.arrivals.csv")));
+        Assert.Equal("M+H/2", run.GetProperty("sequence").GetProperty("species")[1].GetProperty("name").GetString());
+    }
+
+    /// <summary>
+    /// A density asked for at an instant of a sequenced mixture is the populations' sum then,
+    /// not the end of the run.
+    /// </summary>
+    [Fact]
+    public void ARecordedInstantIsThePopulationsSumAtThatInstant()
+    {
+        var path = Tube(model =>
+        {
+            Species(model, ("a", Mobility, 10000, null), ("b", Mobility / 2.0, 30000, null));
+            model["sequence"] = Phases(100, 400);
+        });
+
+        var validation = Einzel.Core.Model.ModelValidator.Validate(Einzel.Io.ModelJson.Parse(File.ReadAllText(path)));
+        Assert.True(validation.IsValid);
+
+        var model = validation.Model!;
+        var field = Einzel.Fields.FieldAssembly.BuildReported(model).Field;
+        var gas = Einzel.Transport.Collisions.BackgroundGas.FromModel(model.Gas);
+
+        // One instant in each phase, and one on the boundary between them.
+        var run = Einzel.Commands.SequencedRun.Execute(
+            model, field, gas, snapshotSeconds: [50e-6, 100e-6, 300e-6]);
+
+        Assert.Equal(3, run.Snapshots.Count);
+
+        var centers = run.Snapshots.Select(shot => shot.Density.Centroid().X * 1e3).ToList();
+
+        output.WriteLine("summed center at 50, 100, 300 us: " + string.Join(", ", centers.Select(c => c.ToString("F2"))));
+
+        // Nothing has arrived by 100 us (the quicker transit is 211), so the sum holds all
+        // forty thousand; by 300 us the quicker population has gone.
+        Assert.Equal(40000.0, run.Snapshots[0].Density.Population(), 1.0);
+        Assert.Equal(40000.0, run.Snapshots[1].Density.Population(), 1.0);
+        Assert.InRange(run.Snapshots[2].Density.Population(), 29000.0, 31000.0);
+
+        // And the packets are where their mobilities put them: the sum's center moves at the
+        // population-weighted speed, 2 mm + (0.25 * 180 + 0.75 * 90) m/s * t.
+        Assert.Equal(2.0 + (112.5e3 * 50e-6), centers[0], 0.15);
+        Assert.Equal(2.0 + (112.5e3 * 100e-6), centers[1], 0.15);
+    }
+
+    private static JsonNode Plate(double minYmm, string? stages) =>
+        JsonNode.Parse($$"""
+            { "type": "solved2d", "solve": {
+                "minX": { "value": -2, "unit": "mm" }, "maxX": { "value": 40, "unit": "mm" },
+                "minY": { "value": -6, "unit": "mm" }, "maxY": { "value": 6, "unit": "mm" },
+                "cellSize": { "value": 0.25, "unit": "mm" }, "boundaryIsDiscontinuous": false,
+                {{(stages is null ? string.Empty : "\"stages\": " + stages + ",")}}
+                "electrodes": [ { "name": "plate", "shape": "rectangle",
+                    "minX": { "value": -1, "unit": "mm" }, "maxX": { "value": 5, "unit": "mm" },
+                    "minY": { "value": {{minYmm.ToString(System.Globalization.CultureInfo.InvariantCulture)}}, "unit": "mm" }, "maxY": { "value": 5, "unit": "mm" },
+                    "potential": { "value": 0, "unit": "V" } } ] } }
+            """)!;
 
     private static JsonArray Phases(params double[] microseconds) =>
         [.. microseconds.Select((us, i) => (JsonNode)new JsonObject

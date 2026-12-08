@@ -6581,6 +6581,24 @@ Two findings from Stage 1 that bear on the spec:
   nothing depended on the offset; the phase boundary now falls between the two arrivals.
   Not tested: a mixture whose seed overlaps metal in a sequenced run (the loss is scaled
   per species and added to each ledger, and the drift tube has no metal to check it on).
-  Not built: a mixture in a phase that flies trajectories; recorded instants (snapshots)
-  and a watched viewport for a sequenced mixture, which draw the summed density.
+  Not built: a mixture in a phase that flies trajectories.
+
+  **From review, eight places a sequenced mixture or a species' beam reached code that
+  still assumed otherwise.** A timeline declared as a solve's `stages` was not checked for a
+  trajectory stage, only a `sequence` was (the resolved timeline is asked now). A density
+  asked for at an instant came back as the end of the run, since the instants were dropped
+  on the way to the mixture stepper: `MixtureDiffusion.Run` records every population at
+  each asked instant and the walk hands back their sum. `render section` sent every mixture
+  to the unsequenced solver, timeline or not; one with a timeline is run through it. An
+  unsequenced mixture with a beam said nothing of the beam and reported a transit time for
+  the fed population; it says `beam.continuous` and reports none, and a transit asked of
+  such a model is refused. A species name is the author's and went into a file name as
+  written, so "M+H/2" would have failed the write after the whole run; a name that is not
+  letters, digits and `. _ + -` is filed as `species<index>`, and the result keeps the name.
+  A sequenced mixture whose source overlaps metal did not say so where the unsequenced one
+  does (`mixture.seed-overlaps-metal`, and `beam.source-in-conductor`), now from shared
+  helpers. Each phase's own row carried no width; it carries the width of the summed
+  density. And the estimate bills the shared beam shape for species rates. Each has a test
+  that fails with its fix reverted, except the `render section` routing and the estimate's
+  eight bytes a node, which have none.
 

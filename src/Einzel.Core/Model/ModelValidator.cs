@@ -177,7 +177,7 @@ public static class ModelValidator
 
         // After transport, because a species may derive its mobility from the gas - which is
         // the same ordering ValidateMobility already needed and for the same reason.
-        var mixture = ValidateSpecies(document, transport.Gas, modes, p, errors);
+        var mixture = ValidateSpecies(document, transport.Gas, modes, timeline, p, errors);
 
         if (errors.Count > 0)
         {
@@ -5215,6 +5215,7 @@ public static class ModelValidator
         ModelDocument document,
         CompiledGas gas,
         IReadOnlyCollection<string> modes,
+        IReadOnlyList<PhaseSurface> timeline,
         IReadOnlyDictionary<string, Quantity> p,
         List<EinzelError> errors)
     {
@@ -5292,8 +5293,11 @@ public static class ModelValidator
         // A mixture in a timeline is stepped as densities through every phase: there is no
         // conversion of several populations to trajectories and back, so a phase that flies
         // trajectories is refused by name rather than run as the first population.
-        var phaseModes = (document.Sequence ?? [])
-            .Select(phase => phase?.Mode ?? document.Transport?.Mode ?? "trajectory");
+        //
+        // Asked of the resolved timeline, which is the model's `sequence` or a solve's `stages`,
+        // whichever declares it: a staged timeline with a trajectory stage is the same run.
+        var phaseModes = timeline
+            .Select(phase => phase.Mode ?? document.Transport?.Mode ?? "trajectory");
 
         if (phaseModes.Any(mode => !string.Equals(mode, "diffusion", StringComparison.Ordinal)))
         {
@@ -5302,7 +5306,7 @@ public static class ModelValidator
                 Code = ErrorCodes.SchemaInvalid,
                 Path = "/species",
                 Constraint = "several ion populations are stepped as densities in every phase; this "
-                    + "sequence has a phase that flies trajectories",
+                    + "timeline has a phase that flies trajectories",
                 Suggestion = "set every phase's mode to \"diffusion\", or run that sequence with a "
                     + "single \"ion\"",
             });
