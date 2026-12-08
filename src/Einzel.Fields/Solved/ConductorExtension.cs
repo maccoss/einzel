@@ -111,10 +111,11 @@ public sealed class ConductorExtension
         var grid = potential.Grid;
         var extension = new ConductorExtension(grid);
 
-        Span<double> value = stackalloc double[Stencil];
-        Span<double> sum = stackalloc double[Stencil];
-        Span<int> count = stackalloc int[Stencil];
-        Span<byte> state = stackalloc byte[Stencil];
+        Span<double> value = stackalloc double[Window];
+        Span<double> sum = stackalloc double[Window];
+        Span<int> count = stackalloc int[Window];
+        Span<byte> state = stackalloc byte[Window];
+        Span<double> middle = stackalloc double[Stencil];
 
         // Twice over the cells: once to learn which carry a stencil, so that the values are one
         // array of exactly the size they need, and once to fill it.
@@ -135,7 +136,10 @@ public sealed class ConductorExtension
                         continue;
                     }
 
-                    if (!Continue(potential, mask, cuts, i0, j0, value, sum, count, state))
+                    // Nothing to continue where the stencil holds no metal and no cut: most
+                    // of a mesh, passed over without the flood.
+                    if (!NearMetal(mask, cuts, i0, j0)
+                        || !Continue(potential, mask, cuts, i0, j0, value, sum, count, state))
                     {
                         continue;
                     }
@@ -147,7 +151,15 @@ public sealed class ConductorExtension
                         continue;
                     }
 
-                    value.CopyTo(extension._values.AsSpan(filled * Stencil, Stencil));
+                    for (var b = -1; b <= 2; b++)
+                    {
+                        for (var a = -1; a <= 2; a++)
+                        {
+                            middle[((b + 1) * 4) + (a + 1)] = value[Slot(a, b)];
+                        }
+                    }
+
+                    middle.CopyTo(extension._values.AsSpan(filled * Stencil, Stencil));
                     filled++;
                 }
             }
@@ -175,11 +187,34 @@ public sealed class ConductorExtension
     }
 
     private const byte Unknown = 0;
+    /// <summary>
+    /// How far apart two lines' continuations of one metal node may be, as a fraction of how
+    /// far the further of them departs from the metal's own potential, before the node is
+    /// taken to be at a corner and keeps the metal's potential.
+    /// </summary>
+    private const double CornerDisagreement = 0.5;
+
+    /// <summary>
+    /// How far past the cell's own four-by-four stencil the continuation is worked out. A
+    /// metal node's continued value has to be the same whichever cell asks for it, or the
+    /// interpolant steps where two cells meet; worked out in the stencil alone, a line that
+    /// reaches a node from just outside it counts for one cell and not its neighbor. Four
+    /// nodes of margin put every line and every carry that reaches the stencil inside the
+    /// window of both.
+    /// </summary>
+    private const int Margin = 4;
+
+    private const int Low = -1 - Margin;
+    private const int High = 2 + Margin;
+    private const int Side = High - Low + 1;
+    private const int Window = Side * Side;
+
     private const byte Known = 1;
     private const byte Filled = 2;
+    private const byte Outside = 3;
 
-    // Stencil slot of the node a to the right and b above the cell's lower-left corner.
-    private static int Slot(int a, int b) => ((b + 1) * 4) + (a + 1);
+    // Window slot of the node a to the right and b above the cell's lower-left corner.
+    private static int Slot(int a, int b) => ((b - Low) * Side) + (a - Low);
 
     /// <summary>
     /// Fills one cell's stencil with the potential continued from the cell's side. False where
@@ -199,6 +234,23 @@ public sealed class ConductorExtension
         state.Clear();
         sum.Clear();
         count.Clear();
+
+        // The least and greatest of what the lines offered each node, to see where they disagree.
+        Span<double> low = stackalloc double[Window];
+        Span<double> high = stackalloc double[Window];
+
+        var grid = potential.Grid;
+
+        for (var b = Low; b <= High; b++)
+        {
+            for (var a = Low; a <= High; a++)
+            {
+                if (i0 + a < 0 || j0 + b < 0 || i0 + a > grid.CountX - 1 || j0 + b > grid.CountY - 1)
+                {
+                    state[Slot(a, b)] = Outside;
+                }
+            }
+        }
 
         // The cell's free corners, which have to be one region: joined by uncut edges.
         var free = 0;
@@ -242,9 +294,9 @@ public sealed class ConductorExtension
         {
             grew = false;
 
-            for (var b = -1; b <= 2; b++)
+            for (var b = Low; b <= High; b++)
             {
-                for (var a = -1; a <= 2; a++)
+                for (var a = Low; a <= High; a++)
                 {
                     if (state[Slot(a, b)] != Known || mask.IsFixed(i0 + a, j0 + b))
                     {
@@ -262,9 +314,9 @@ public sealed class ConductorExtension
         // Every free corner has to have been reached, or the cell has two sides.
         var anyUnknown = false;
 
-        for (var b = -1; b <= 2; b++)
+        for (var b = Low; b <= High; b++)
         {
-            for (var a = -1; a <= 2; a++)
+            for (var a = Low; a <= High; a++)
             {
                 var slot = Slot(a, b);
 
@@ -272,9 +324,10 @@ public sealed class ConductorExtension
                 {
                     value[slot] = potential[i0 + a, j0 + b];
                 }
-                else
+                else if (state[slot] == Unknown)
                 {
-                    anyUnknown = true;
+                    // What decides whether the cell has anything to continue is its own stencil.
+                    anyUnknown |= a >= -1 && a <= 2 && b >= -1 && b <= 2;
 
                     if (a is 0 or 1 && b is 0 or 1 && !mask.IsFixed(i0 + a, j0 + b))
                     {
@@ -292,19 +345,37 @@ public sealed class ConductorExtension
         // Along every row and column, both ways: where a known free node has a cut link
         // toward an unknown one, carry the polynomial through the free nodes and the surface
         // point on into the metal.
-        for (var line = -1; line <= 2; line++)
+        for (var line = Low; line <= High; line++)
         {
-            Sweep(potential, mask, cuts, state, sum, count, i0, j0, line, horizontal: true, forward: true);
-            Sweep(potential, mask, cuts, state, sum, count, i0, j0, line, horizontal: true, forward: false);
-            Sweep(potential, mask, cuts, state, sum, count, i0, j0, line, horizontal: false, forward: true);
-            Sweep(potential, mask, cuts, state, sum, count, i0, j0, line, horizontal: false, forward: false);
+            Sweep(potential, mask, cuts, state, sum, count, low, high, i0, j0, line, horizontal: true, forward: true);
+            Sweep(potential, mask, cuts, state, sum, count, low, high, i0, j0, line, horizontal: true, forward: false);
+            Sweep(potential, mask, cuts, state, sum, count, low, high, i0, j0, line, horizontal: false, forward: true);
+            Sweep(potential, mask, cuts, state, sum, count, low, high, i0, j0, line, horizontal: false, forward: false);
         }
 
-        for (var slot = 0; slot < Stencil; slot++)
+        for (var b = Low; b <= High; b++)
         {
-            if (state[slot] == Unknown && count[slot] > 0)
+            for (var a = Low; a <= High; a++)
             {
-                value[slot] = sum[slot] / count[slot];
+                var slot = Slot(a, b);
+
+                if (state[slot] != Unknown || count[slot] == 0)
+                {
+                    continue;
+                }
+
+                var mean = sum[slot] / count[slot];
+                var own = potential[i0 + a, j0 + b];
+
+                // Beside a smooth surface the row's continuation and the column's agree to
+                // the surface's curvature. At a corner of the metal there is no smooth
+                // continuation, the two disagree by as much as either departs from the
+                // metal's own potential, and their mean belongs to neither face: it made the
+                // interpolant read 7 V past a 500 V range on the face beside a tube's end.
+                // Such a node keeps the metal's potential, as every metal node did before.
+                var departs = Math.Max(Math.Abs(low[slot] - own), Math.Abs(high[slot] - own));
+
+                value[slot] = high[slot] - low[slot] > CornerDisagreement * departs ? own : mean;
                 state[slot] = Filled;
             }
         }
@@ -318,9 +389,9 @@ public sealed class ConductorExtension
             sum.Clear();
             count.Clear();
 
-            for (var b = -1; b <= 2; b++)
+            for (var b = Low; b <= High; b++)
             {
-                for (var a = -1; a <= 2; a++)
+                for (var a = Low; a <= High; a++)
                 {
                     if (state[Slot(a, b)] != Unknown)
                     {
@@ -341,7 +412,7 @@ public sealed class ConductorExtension
                 break;
             }
 
-            for (var slot = 0; slot < Stencil; slot++)
+            for (var slot = 0; slot < Window; slot++)
             {
                 if (state[slot] == Unknown && count[slot] > 0)
                 {
@@ -352,9 +423,9 @@ public sealed class ConductorExtension
         }
 
         // Anything still unknown keeps the node's own value, as it had before.
-        for (var b = -1; b <= 2; b++)
+        for (var b = Low; b <= High; b++)
         {
-            for (var a = -1; a <= 2; a++)
+            for (var a = Low; a <= High; a++)
             {
                 if (state[Slot(a, b)] == Unknown)
                 {
@@ -366,13 +437,37 @@ public sealed class ConductorExtension
         return true;
     }
 
+    /// <summary>Whether a cell's stencil holds a fixed node or a cut arm.</summary>
+    private static bool NearMetal(DirichletMask mask, CutLinks cuts, int i0, int j0)
+    {
+        for (var b = -1; b <= 2; b++)
+        {
+            for (var a = -1; a <= 2; a++)
+            {
+                var i = i0 + a;
+                var j = j0 + b;
+
+                if (mask.IsFixed(i, j)
+                    || cuts.Fraction(i, j, StencilDirection.East) < 1.0
+                    || cuts.Fraction(i, j, StencilDirection.West) < 1.0
+                    || cuts.Fraction(i, j, StencilDirection.North) < 1.0
+                    || cuts.Fraction(i, j, StencilDirection.South) < 1.0)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private static bool Reach(
         CutLinks cuts, Span<byte> state, int i0, int j0, int a, int b, int da, int db, StencilDirection direction)
     {
         var na = a + da;
         var nb = b + db;
 
-        if (na < -1 || na > 2 || nb < -1 || nb > 2 || state[Slot(na, nb)] == Known)
+        if (na < Low || na > High || nb < Low || nb > High || state[Slot(na, nb)] is Known or Outside)
         {
             return false;
         }
@@ -398,6 +493,8 @@ public sealed class ConductorExtension
         Span<byte> state,
         Span<double> sum,
         Span<int> count,
+        Span<double> low,
+        Span<double> high,
         int i0,
         int j0,
         int line,
@@ -409,13 +506,13 @@ public sealed class ConductorExtension
             ? (forward ? StencilDirection.East : StencilDirection.West)
             : (forward ? StencilDirection.North : StencilDirection.South);
 
-        for (var at = -1; at <= 2; at++)
+        for (var at = Low; at <= High; at++)
         {
             var a = horizontal ? at : line;
             var b = horizontal ? line : at;
             var next = at + step;
 
-            if (next < -1 || next > 2 || state[Slot(a, b)] != Known || mask.IsFixed(i0 + a, j0 + b))
+            if (next < Low || next > High || state[Slot(a, b)] != Known || mask.IsFixed(i0 + a, j0 + b))
             {
                 continue;
             }
@@ -423,7 +520,7 @@ public sealed class ConductorExtension
             var na = horizontal ? next : line;
             var nb = horizontal ? line : next;
 
-            if (state[Slot(na, nb)] == Known)
+            if (state[Slot(na, nb)] is Known or Outside)
             {
                 continue;
             }
@@ -458,7 +555,7 @@ public sealed class ConductorExtension
             {
                 var target = at + (step * reach);
 
-                if (target < -1 || target > 2)
+                if (target < Low || target > High)
                 {
                     break;
                 }
@@ -467,12 +564,16 @@ public sealed class ConductorExtension
                 var tb = horizontal ? line : target;
                 var slot = Slot(ta, tb);
 
-                if (state[slot] == Known)
+                if (state[slot] is Known or Outside)
                 {
                     break;
                 }
 
-                sum[slot] += Continued(theta, surface, here, has1, back1, has2, back2, reach);
+                var offered = Continued(theta, surface, here, has1, back1, has2, back2, reach);
+
+                low[slot] = count[slot] == 0 ? offered : Math.Min(low[slot], offered);
+                high[slot] = count[slot] == 0 ? offered : Math.Max(high[slot], offered);
+                sum[slot] += offered;
                 count[slot]++;
             }
         }
@@ -571,12 +672,12 @@ public sealed class ConductorExtension
         var a2 = a - (2 * da);
         var b2 = b - (2 * db);
 
-        if (a1 < -1 || a1 > 2 || b1 < -1 || b1 > 2 || a2 < -1 || a2 > 2 || b2 < -1 || b2 > 2)
+        if (a1 < Low || a1 > High || b1 < Low || b1 > High || a2 < Low || a2 > High || b2 < Low || b2 > High)
         {
             return;
         }
 
-        if (state[Slot(a1, b1)] == Unknown || state[Slot(a2, b2)] == Unknown)
+        if (state[Slot(a1, b1)] is Unknown or Outside || state[Slot(a2, b2)] is Unknown or Outside)
         {
             return;
         }

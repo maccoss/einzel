@@ -1183,7 +1183,7 @@ records (its distance and its potential), carried on into the metal. A node reac
 two lines takes the mean. After it the error falls fourfold for each halving of the cell,
 at every distance.
 
-Three decisions worth knowing.
+Five decisions worth knowing.
 
 - **Per cell, not per node.** A node inside a thin plate has a different continuation for
   each face, and which is wanted depends on where the question is asked from. Checked on a
@@ -1197,6 +1197,24 @@ Three decisions worth knowing.
 - **A cell clear of every conductor has no entry** and is read from the nodes exactly as
   before, so a flight that stays more than two cells from metal is unchanged to the bit
   (asserted on 3,000 points).
+
+- **Neighboring cells agree, so the field has no step where they meet.** Each cell's stencil
+  is its own copy, and the first version worked each copy out inside the stencil alone: a
+  line reaching a metal node from just outside one cell's stencil counted for its neighbor
+  and not for it, the two held different values for the node they share, and the field
+  stepped at the face between them by 5.9 / 1.1 / 0.4 percent of itself at 64 / 128 / 256
+  intervals - the potential by a thousandth of a cell's worth, an energy error at every face
+  an ion crossed beside metal. The continuation is now worked out over the stencil and four
+  nodes beyond it on every side, which puts every line and every carry that reaches the
+  stencil inside both cells' windows, and only the stencil is kept. The step is gone to the
+  resolution of the measurement (1e-8), and the accuracy table above is unchanged by it.
+- **A corner keeps the metal's own potential.** At a corner of the metal the row's
+  continuation and the column's disagree by as much as either departs from the metal, and
+  their mean belongs to neither face: on the einzel lens it made the interpolant read
+  506.6 V and -7.2 V on the bore's surface beside the tubes' ends, where the range is 0 to
+  500. A metal node whose two continuations differ by more than half of what the further one
+  departs from the metal's potential keeps that potential, as every metal node did before.
+  The lens surface then reads 0 to 500 to a rounding.
 
 What it does not do. A cell whose free corners are not joined by uncut edges (a conductor
 thinner than a cell passes through it) is left as it was, and so is a cell on the edge of

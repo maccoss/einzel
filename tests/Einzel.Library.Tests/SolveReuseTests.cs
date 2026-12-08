@@ -257,6 +257,59 @@ public sealed class SolveReuseTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// An axisymmetric field added up from held ones keeps its axis: a mirror, on which the
+    /// radial field is exactly zero, and not a wall the interpolant extrapolates across.
+    /// </summary>
+    [Fact]
+    public void AReusedAxisymmetricFieldKeepsItsAxis()
+    {
+        var cache = new SolveReuse();
+
+        using (cache.Use())
+        {
+            FieldAssembly.BuildReported(Lens(500));
+
+            var (reused, warnings) = FieldAssembly.BuildReported(Lens(350));
+
+            Assert.Contains(warnings, w => w.Code == "field.reused");
+
+            IElectrostaticField fresh;
+
+            using (SolveReuse.None())
+            {
+                fresh = FieldAssembly.BuildReported(Lens(350)).Field;
+            }
+
+            var worst = 0.0;
+
+            for (var k = 0; k <= 60; k++)
+            {
+                var onAxis = new Vec3(20e-3 + (k * 1e-3), 0.0, 0.0);
+                var beside = new Vec3(20e-3 + (k * 1e-3), 0.1e-3, 0.0);
+
+                // On the axis there is no radial direction.
+                Assert.Equal(0.0, reused.ElectricFieldAt(onAxis).Y);
+
+                worst = Math.Max(worst, (reused.ElectricFieldAt(onAxis) - fresh.ElectricFieldAt(onAxis)).Length);
+                worst = Math.Max(worst, (reused.ElectricFieldAt(beside) - fresh.ElectricFieldAt(beside)).Length);
+            }
+
+            // Against fields of tens of kilovolts a meter.
+            Assert.True(worst < 1e-3, $"a reused axisymmetric field is {worst} V/m from a fresh one near the axis");
+        }
+    }
+
+    private static CompiledModel Lens(double volts)
+    {
+        var document = Io.ModelJson.Parse(DeviceTemplates.Read("einzel-lens"));
+        var parameters = new Dictionary<string, ParameterDocument>(document.Parameters!, StringComparer.Ordinal);
+
+        parameters["centrePotential"] = parameters["centrePotential"] with { Value = volts };
+
+        return Compile(document with { Parameters = parameters });
+    }
+
     private static CompiledModel Quadrupole(double amplitude)
     {
         var document = Io.ModelJson.Parse(DeviceTemplates.Read("quadrupole-rf"));

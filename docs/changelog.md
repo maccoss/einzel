@@ -6581,6 +6581,25 @@ Two findings from Stage 1 that bear on the spec:
   no continuation each fail the curved-surface and thin-plate tests; the third test, that
   cells clear of metal are unchanged to the bit, is the control and passes under all three.
 
+  **CI and review each found a defect in the first version.** A test of the lens's potential
+  surface failed: beside a tube's end the interpolant read 506.6 V and -7.2 V on a surface
+  whose range is 0 to 500. At a corner of the metal the row's continuation and the column's
+  disagree by as much as either departs from the metal, and their mean belongs to neither
+  face; a metal node whose two continuations differ by more than half of what the further
+  departs keeps the metal's potential, and the lens reads 0 to 500 to a rounding. And the
+  field **stepped between neighboring cells**: each cell worked its stencil out alone, so a
+  line reaching a shared metal node from just outside one stencil counted for the neighbor
+  only. Measured across every cell face within three cells of the rod: the field stepped by
+  5.9 / 1.1 / 0.4 percent of itself at 64 / 128 / 256 intervals and the potential by a
+  thousandth of a cell's worth, an energy error at every face crossed beside metal, where
+  the plain interpolant was continuous. The continuation is now worked out over the stencil
+  and four nodes beyond it, so both cells see every line that reaches a shared node; the
+  step is 2e-8 to 6e-8 (the measurement's own resolution) and the accuracy table is
+  unchanged. `TheFieldIsContinuousAcrossCellFacesBesideTheSurface` fails with the margin at
+  zero. Cells with no metal or cut in their stencil are now passed over before the flood.
+  The retained continuation (128 bytes a cell beside metal) is not in the memory statement,
+  which its remarks now say.
+
 - **A redraw after a voltage edit no longer solves the field again.** The window re-solved on
   every edit, though the field is linear in what is applied. A session now holds what it
   solves (`SolveReuse` in `Einzel.Fields`, `HeldSolves` for the shell) and `ViewportAsync`
@@ -6614,3 +6633,11 @@ Two findings from Stage 1 that bear on the spec:
   volume - in every geometry tried a moved conductor also changes what the other check
   reads, so each is a second lock rather than a tested one. **Not done**: the redraw still
   re-extracts the picture's meshes and re-flies the bundle.
+  **From review**: a plane field added up from held ones lost its edge conditions - a copy
+  of a plane field carries its values alone - so the axis of an axisymmetric lens was
+  extrapolated across rather than reflected, and a reused field had a radial component on
+  the axis where a fresh one has exactly none. The sum takes the held field's edges;
+  `AReusedAxisymmetricFieldKeepsItsAxis` asserts the radial field on the axis is exactly
+  zero and fails without them. And the mask each geometry is recognized by was held
+  outside the 512 MiB limit; it is counted in it now, and the least recently used geometry
+  goes whole when the limit is passed.

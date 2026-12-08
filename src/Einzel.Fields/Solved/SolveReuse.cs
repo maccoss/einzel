@@ -41,10 +41,20 @@ public sealed class SolveReuse
     public const int Geometries = 4;
 
     /// <summary>
-    /// How many node values of held solutions are kept in all, 512 MiB of them. Past it the
-    /// oldest are let go, and a single field larger than this is never held.
+    /// How many node values are kept in all, 512 MiB of them: the held solutions, and the mask
+    /// each geometry is recognized by. Past it the least recently used geometry is let go, and
+    /// a field too large to hold with its mask is never held.
     /// </summary>
     public const long NodesHeld = 64L * 1024 * 1024;
+
+    /// <summary>
+    /// What a kept plane mask weighs, in node values a node: a flag, a potential, and a
+    /// fraction and a potential for each of four arms - 73 bytes.
+    /// </summary>
+    private const long PlaneMaskValues = 10;
+
+    /// <summary>What a kept volume mask weighs, in node values a node: its cut arms are stored sparsely.</summary>
+    private const long VolumeMaskValues = 2;
 
     /// <summary>
     /// The most the coefficients' weighted magnitudes may exceed what they add up to. A
@@ -103,7 +113,16 @@ public sealed class SolveReuse
             tolerance,
             static parts =>
             {
-                var sum = parts[0].Field.Clone();
+                // A plane field's copy carries its values and not its edges, and the interpolant
+                // reads the edges to know a mirror from a wall: without them the axis of an
+                // axisymmetric solve is extrapolated across, where it should be reflected.
+                var first = parts[0].Field;
+                var sum = first.Clone();
+
+                sum.LeftEdge = first.LeftEdge;
+                sum.RightEdge = first.RightEdge;
+                sum.BottomEdge = first.BottomEdge;
+                sum.TopEdge = first.TopEdge;
                 sum.Values.Clear();
 
                 foreach (var (field, weight) in parts)
@@ -237,7 +256,7 @@ public sealed class SolveReuse
     /// <param name="potential">Its solution.</param>
     /// <param name="report">How the solve went.</param>
     internal void Remember(DirichletMask mask, double tolerance, ScalarField2D potential, SolveReport report) =>
-        Remember(mask, tolerance, potential, potential.Values.Length, report);
+        Remember(mask, tolerance, potential, potential.Values.Length, PlaneMaskValues, report);
 
     /// <summary>Keeps a volume solve for later.</summary>
     /// <param name="mask">The problem that was solved.</param>
@@ -245,13 +264,14 @@ public sealed class SolveReuse
     /// <param name="potential">Its solution.</param>
     /// <param name="report">How the solve went.</param>
     internal void Remember(DirichletMask3D mask, double tolerance, ScalarField3D potential, SolveReport report) =>
-        Remember(mask, tolerance, potential, potential.Values.Length, report);
+        Remember(mask, tolerance, potential, potential.Values.Length, VolumeMaskValues, report);
 
-    private void Remember(IReusableMask mask, double tolerance, object potential, long nodes, SolveReport report)
+    private void Remember(
+        IReusableMask mask, double tolerance, object potential, long nodes, long maskValuesPerNode, SolveReport report)
     {
         // A field too large to hold beside the rest is not held: the session then solves
         // that geometry every time, as it would with no cache.
-        if (nodes > NodesHeld)
+        if (nodes * (1 + maskValuesPerNode) > NodesHeld)
         {
             lock (_gate)
             {
@@ -269,7 +289,7 @@ public sealed class SolveReuse
 
             if (geometry is null)
             {
-                geometry = new Geometry(mask);
+                geometry = new Geometry(mask, nodes * maskValuesPerNode);
                 _geometries.Add(geometry);
 
                 if (_geometries.Count > Geometries)
@@ -287,15 +307,23 @@ public sealed class SolveReuse
 
             // The least recently used geometry gives up its oldest solutions first, and
             // never the one just added.
-            while (_geometries.Sum(g => g.Solutions.Sum(h => h.Nodes)) > NodesHeld)
+            while (_geometries.Sum(g => g.MaskValues + g.Solutions.Sum(h => h.Nodes)) > NodesHeld)
             {
-                var oldest = _geometries.First(g => g.Solutions.Count > 0);
+                // A geometry other than the one just solved goes whole, its mask with it; the
+                // one just solved gives up its older solutions.
+                var oldest = _geometries[0];
 
-                oldest.Solutions.RemoveAt(0);
-
-                if (oldest.Solutions.Count == 0 && !ReferenceEquals(oldest, geometry))
+                if (!ReferenceEquals(oldest, geometry))
                 {
-                    _geometries.Remove(oldest);
+                    _geometries.RemoveAt(0);
+                }
+                else if (geometry.Solutions.Count > 1)
+                {
+                    geometry.Solutions.RemoveAt(0);
+                }
+                else
+                {
+                    break;
                 }
             }
         }
@@ -532,8 +560,10 @@ public sealed class SolveReuse
         return largest;
     }
 
-    private sealed class Geometry(IReusableMask @operator)
+    private sealed class Geometry(IReusableMask @operator, long maskValues)
     {
+        public long MaskValues { get; } = maskValues;
+
         public IReusableMask Operator { get; } = @operator;
 
         public List<Solution> Solutions { get; } = [];
