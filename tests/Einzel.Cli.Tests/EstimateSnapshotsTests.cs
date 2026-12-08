@@ -75,6 +75,30 @@ public sealed class EstimateSnapshotsTests(ITestOutputHelper output) : IDisposab
     }
 
     /// <summary>
+    /// A continuous beam is billed its shape: one more density over the grid, held for the run.
+    /// </summary>
+    [Fact]
+    public void ABeamIsBilledItsShape()
+    {
+        const int Intervals = 64;
+        var nodes = (Intervals + 1.0) * (Intervals + 1.0);
+
+        var plain = Model("tube-plain", Intervals);
+        var fed = Path.Combine(_root, "tube-fed.json");
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(plain))!;
+
+        document["schemaVersion"] = "0.17";
+        document["source"]!["cloud"]!["rate"] =
+            new System.Text.Json.Nodes.JsonObject { ["value"] = 1e7, ["unit"] = "1/s" };
+        File.WriteAllText(fed, document.ToJsonString());
+
+        var bytes = (string path) =>
+            EstimateCommand.Execute(path, calibrate: false).MemoryMiB * 1024.0 * 1024.0;
+
+        Assert.Equal(sizeof(double), (bytes(fed) - bytes(plain)) / nodes, 6);
+    }
+
+    /// <summary>
     /// <c>--snapshots</c> on a run that steps no density is refused by name, through the command
     /// and through the CLI.
     /// </summary>

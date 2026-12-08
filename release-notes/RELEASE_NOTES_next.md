@@ -724,3 +724,10 @@ Carried forward from v26.1.0 until they change:
   ions at a steady rate while a density is stepped, so a trap or a mobility tunnel can be
   modeled filling. `launched` counts the starting packet and the beam together and `injected`
   reports the beam's share; no transit time is reported with a beam on.
+
+- **The dual-TIMS template (`tims-tandem`) now delivers ions to its detector.** Its exit funnel
+  was set about 250 V above the end of the tunnel, so nothing could elute; it starts at the
+  tunnel's end potential and falls from there. Results from this template that depend on ions
+  leaving the tunnel change; where ions park does not.
+- **A sequenced diffusive run lists ions that started inside a conductor** among its named
+  losses, as an unsequenced run always has, so launched, arrived, held and lost add up.

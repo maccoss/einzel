@@ -396,6 +396,15 @@ public static class EstimateCommand
     /// </remarks>
     private const double SnapshotBytesPerNode = sizeof(double);
 
+    /// <summary>A continuous beam's shape: one more density, kept for the run.</summary>
+    /// <remarks>
+    /// <c>DiffusionRun.BeamFor</c> seeds one ion of the beam on the density grid and the run
+    /// adds a multiple of it after every step, so it is held beside the stepped densities
+    /// until the run returns. Charged once, like the conductors' map: a mixture takes no beam.
+    /// By the array's size; no measured run carries a beam.
+    /// </remarks>
+    private const double BeamShapeBytesPerNode = sizeof(double);
+
     /// <summary>The map of which conductor owns each node, an integer a node, held once for the run.</summary>
     /// <remarks>
     /// Built for every run and kept only where a solved element's conductors are there to absorb:
@@ -3115,7 +3124,8 @@ public static class EstimateCommand
 
         return grid.NodeCount
             * ((speciesCount * (DiffusiveBytesPerNode + (averaged ? WellCacheBytesPerNode : 0.0)))
-                + absorbers + SelfFieldBytes(model) + (snapshots * SnapshotBytesPerNode))
+                + absorbers + SelfFieldBytes(model) + (snapshots * SnapshotBytesPerNode)
+                + (model.Cloud.RateIonsPerSecond > 0.0 ? BeamShapeBytesPerNode : 0.0))
             / Mebibyte;
     }
 

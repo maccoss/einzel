@@ -3667,3 +3667,41 @@ forces a coefficient re-sample whenever it moves, and although the cycle-average
 survives one, everything else about the operator is rebuilt. The geometry is solved **once**
 for the whole study and reused: re-solving 55 rings and two funnels per configuration ran for
 over an hour without reaching its first line of output.
+
+## `tims-tandem` run as a cycle: the exit, the duty cycle and a first spectrum
+
+The template's exit funnel now starts at the potential the tunnel's ring profile ends at and
+falls from there. Before that it stood about 250 V above the last ring and no ion could
+leave; the tests of this template stopped at where ions park, so nothing had noticed.
+
+With a continuous beam of 1e7 ions a second (`source.cloud.rate`), a fill and two cycles of
+accumulate-and-elute (8 ms) and transfer (0.5 ms): of 210,000 ions injected, 118,362 reach the
+detector in the second scan, 91,192 are held in the tunnel at the end and about 440 are lost.
+The beam is accepted during every phase, the scan included.
+
+One packet a run at three mobilities five percent apart, transferred and scanned over 8 ms:
+
+| mobility | elutes at | field then | sd | R = E / FWHM |
+| --- | --- | --- | --- | --- |
+| 0.95 K | 3,043 us | 3,098 V/m | 81.9 us | 25.7 |
+| 1.00 K | 3,319 us | 2,926 V/m | 79.9 us | 24.9 |
+| 1.05 K | 3,568 us | 2,770 V/m | 78.2 us | 24.1 |
+
+Converged in the radial density grid (32 against 64 intervals: 1e-5 in the arrival time and
+1e-4 in the width). **Not converged along the axis**: the table is the shipped 512 intervals,
+and the reference ion's width is 109.8 / 79.9 / 63.5 us at 256 / 512 / 1024, extrapolating to
+about 48 us and a resolving power near 41. Arrival times are converged to a part in a
+thousand. The transfer time and the plateau lengths
+are guesses, and an 8 ms scan is a twentieth of the scan time published resolving powers were
+measured at. A longer scan resolves more: the reference ion reads R = 24.9 / 35.8 / 47.7 at
+8 / 16 / 32 ms of scan on the shipped mesh, eluting at 0.835 / 0.893 / 0.932 of its
+quasi-static field. Only the 8 ms scan has a mesh ladder, so the longer two are floors and
+their ratios overstate the gain. Details and the three defects found on the way are in
+`docs/changelog.md`.
+
+With the packet's own charge (`spaceCharge: meanField`) and the beam raised: at 1e8 ions a
+second 1.2e6 ions are stored, all of them elute, and the peak is 500 us wide where it was 190;
+at 1e9 a second the storage region holds 1.19e7 and only 6.3e6 elute, the rest lost on the
+rings where the analysis region parks them. The analysis region, a third the length of the
+storage region, is what limits the cycle. One mobility is the worst case, so this bounds the
+damage and is not a capacity for a mixture.

@@ -1008,7 +1008,14 @@ public static class SequencedRun
         // diffusive run. Leaving them out would let a density pass through metal, which
         // is the defect that made every diffusive transmission an upper bound with
         // nothing saying so.
-        var (absorbers, _) = DiffusionRun.Absorb(model, grid, density);
+        //
+        // WHAT WAS IN METAL WHEN THE LEG BEGAN IS A LOSS WITH A NAME. `Absorb` empties those
+        // cells and says how much each conductor took; this leg used to discard the second
+        // half, so a packet seeded wider than a bore - 13.5 per cent of the tandem tunnel's
+        // two-millimetre cloud in its four-millimetre bore - left the ledger without a line,
+        // and launched, arrived, held and lost did not add up. The wholly diffusive path has
+        // joined it to the ledger since electrodes began absorbing.
+        var (absorbers, entryLoss) = DiffusionRun.Absorb(model, grid, density);
 
         var mobility = Mobility(model, gas, species);
 
@@ -1150,6 +1157,18 @@ public static class SequencedRun
             {
                 warnings.Add(warning);
             }
+        }
+
+        if (entryLoss.Count > 0)
+        {
+            var merged = new Dictionary<string, double>(result.Lost, StringComparer.Ordinal);
+
+            foreach (var (where, ions) in entryLoss)
+            {
+                merged[where] = merged.GetValueOrDefault(where) + ions;
+            }
+
+            result = result with { Lost = merged };
         }
 
         if (selfField is not null)

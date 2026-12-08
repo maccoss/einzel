@@ -6415,3 +6415,133 @@ Two findings from Stage 1 that bear on the spec:
   eluted" bar and has no test of its own. **And a number of mine was wrong**: the drift tube's
   closed-form transit is 211.1 us (0.09 m^2/(V s) in 2 kV/m over 38 mm), not the 205.7 I had
   written, so the fed tube's 212.9 us is 0.86 percent over it, the same as its own packet's.
+
+- **The dual-TIMS tunnel elutes, and three things that had hidden that it could not.** With a
+  continuous beam the two-region `tims-tandem` could at last be run as the device it models -
+  fill, then accumulate while the previous population is scanned out, then a transfer pulse,
+  twice over - and the first such run delivered **5e-155 ions** to the detector. The 120,000
+  transferred ions ended on rings 51 to 53, at the tunnel's exit.
+
+  **The exit funnel stood about 250 V above the tunnel's end.** Its potential was written as
+  two and a half rise-voltages a region, which is the tunnel's end potential only when a
+  plateau is as long as its rising edge; the storage plateau is 5 mm on a 55 mm edge. Mapped
+  on the axis with the analysis field half scanned, the cycle-mean potential went 271 V at
+  90 mm, 380 V at the tunnel's end and 529 V five millimeters on - some 30 kV/m against a gas
+  that balances 3.5 - and fell away toward the rings, so the stalled ions were pushed onto
+  them. The funnel's own gradient also rose by 20 V where its description says it pulls ions
+  out. `exitPotential` is now the ring profile's own expression evaluated at the tunnel's
+  end and the funnel falls from it. Nothing had asked for an ion at the detector: every tandem
+  test stopped at where ions park.
+
+  **The test that scanned the analysis region never scanned it.** `TimsTandemTests`' helper
+  flew a hold-and-ramp sequence through `DiffusionRun.Execute`, which reads the field once and
+  never looks at the sequence, so "the analysis field ramped 5000 to 0 V/m leaves the stored
+  population alone" was a hold at full field - true by construction. Found when the new
+  elution test, written on that helper, came back with 99 percent of its packet parked at
+  70 mm under a field supposedly ramped to zero. Ramped runs in that class now go through
+  `SequencedRun.Execute`, and the decoupling claim holds on a real scan: 100.00 percent of the
+  stored density still in the storage region, nothing collected. The recurring shape here: a time-varying quantity reached through a time-free route answers
+  at one instant and says nothing.
+
+  **And a sequenced leg dropped what its seed left in metal.** `Absorb` empties the cells
+  inside conductors and reports how much each took; the sequenced leg discarded the report
+  (`var (absorbers, _)`), so its ledger was short by the seed's overlap. On the tandem tunnel
+  the 2 mm launch cloud puts exp(-2) of itself outside a 4 mm bore: 100,000 launched, 82,003
+  held, 3,642 on named rings and 14,355 nowhere. Merged into the leg's ledger as the wholly
+  diffusive path has always done: the same hold now closes on 100,000.0 with 17,997 named.
+  **That also answers an open item**: the capacity study recorded that the tunnel holds 81
+  percent of whatever it is given "and where the other 19 goes is not established". It is the
+  launch cloud - 14.4 percent seeded in the rings, 3.6 striking them while the packet
+  collapses onto the axis - and so a property of the study's packet, not of the tunnel.
+
+  **Corrected, the cycle works** (512 x 32 density grid, beam of 1e7 ions a second, 43 minutes):
+
+  | end of phase | held in the tunnel | where |
+  | --- | --- | --- |
+  | fill, 4 ms | 39,921 | storage |
+  | accumulate and elute, 8 ms | 119,741 | storage; nothing in analysis yet |
+  | transfer, 0.5 ms | 124,739 | analysis, centered at 67 mm |
+  | accumulate and elute, 8 ms | 86,195 | storage, refilled; **118,362 at the detector** |
+  | transfer, 0.5 ms | 91,192 | analysis |
+
+  Of 210,000 ions injected, 118,362 eluted, 91,192 are held and about 440 were lost (ring-0 and the
+  gate): the beam is taken for the whole of every phase, which is the device's 100 percent
+  duty cycle as a ledger. About 6,400 of the ions held at the end of the transfer did not elute. They are the beam's:
+  5,000 arrive during the transfer itself and more are still in the funnel when it ends, and
+  the storage field catches them when it returns. A packet with no beam behind it transfers
+  whole in the same half millisecond (82,003 of 82,003 elute, below).
+
+  **The shipped sequence now runs through a second scan** (`accumulateAndEluteAgain`, 20.5 ms
+  in all), because fill, scan and transfer alone end with the packet parked in the analysis
+  region and nothing at the detector. The template still ships a packet, not a beam; a
+  `rate` on its cloud makes it one.
+
+  **A first spectrum.** One packet a run, released in the storage region, transferred and
+  scanned over 8 ms, at three mobilities five percent apart:
+
+  | mobility | elutes at | field then | quasi-static v/K | sd | R = E / FWHM |
+  | --- | --- | --- | --- | --- | --- |
+  | 0.95 K | 3,043 us | 3,098 V/m | 3,689 | 81.9 us | 25.7 |
+  | 1.00 K | 3,319 us | 2,926 V/m | 3,504 | 79.9 us | 24.9 |
+  | 1.05 K | 3,568 us | 2,770 V/m | 3,338 | 78.2 us | 24.1 |
+
+  Least mobile first, as trapped mobility elutes; every ion that survived the hold arrived
+  (81,764 / 82,003 / 82,217). Peaks five percent apart are 276 and 249 us apart against a
+  188 us full width, so about 1.4 widths: partly resolved. Each elutes at 0.83 to 0.84 of its
+  quasi-static field, the release lag the single-region analyzer shows at this ramp rate.
+  **Converged in the radial grid**: 64 radial intervals in place of 32 move the mean arrival
+  from 4818.973 to 4818.959 us and the width from 79.950 to 79.944. **Not converged along the
+  axis, and the table above is the shipped 512 intervals**: the reference ion's width is
+  109.8 / 79.9 / 63.5 us at 256 / 512 / 1024 axial intervals (R = 18.1 / 24.9 / 31.3) while
+  its arrival time moves only 3321.9 / 3319.0 / 3317.9 us. The variances fall by 5,657 and
+  then 2,360, an observed order of 1.26, and extrapolate to a width near 48 us: **R about 41,
+  and peaks five percent apart about 2.3 widths apart where the shipped mesh shows 1.4**. An
+  extrapolation from three rungs at a fitted order, not a fourth rung; the 1024 run is 95
+  minutes. The resolving power is this model's at a guessed plateau and an 8 ms scan, a
+  twentieth of the scan time the published 100 to 250 were measured at, and is not to be set
+  beside them.
+
+  **A longer scan resolves more, as it should.** The reference ion at 8 / 16 / 32 ms of scan,
+  all on the shipped 512 intervals, every survivor arriving (82,003 each):
+
+  | scan | elutes at | field then | of quasi-static | sd | R |
+  | --- | --- | --- | --- | --- | --- |
+  | 8 ms | 3,319 us | 2,926 V/m | 0.835 | 79.9 us | 24.9 |
+  | 16 ms | 5,983 us | 3,130 V/m | 0.893 | 119.0 us | 35.8 |
+  | 32 ms | 11,102 us | 3,265 V/m | 0.932 | 185.9 us | 47.7 |
+
+  R rises 1.44 and then 1.33 a doubling against the scan-rate law's 2^(1/4) = 1.19, closing on
+  it from above as the single-region analyzer does, and the release lag shrinks as the scan
+  slows. **These three share a mesh and not a mesh error**: the 8 ms point is 40 percent below
+  its extrapolated value and the longer scans, whose packets are wider, will be less so - by
+  how much is not measured, since only the 8 ms scan has a ladder - so the ratios overstate the
+  true gain and the 32 ms figure is a floor, not a value.
+
+  **With the ions' own charge in the field, the analysis region is the bottleneck, not the
+  storage region.** The same two cycles with `spaceCharge: meanField` at ten and a hundred
+  times the beam, one mobility:
+
+  | beam | in storage before transfer | eluted in the second scan | peak full width | lost |
+  | --- | --- | --- | --- | --- |
+  | 1e7 /s, no charge | 1.2e5 | 1.18e5 | 190 us | 0.2 % |
+  | 1e8 /s | 1.2e6 | 1.18e6 | 500 us | 0.2 % |
+  | 1e9 /s | 1.19e7 | 6.3e6 | 750 us | 6.6e6, on rings 37 to 41 |
+
+  The storage region takes 1.19e7 ions without loss, as the capacity study found. The transfer
+  then loses 3.4e6 of them in half a millisecond and the scan more, all on the rings where the
+  analysis region parks this mobility (64 to 72 mm): the storage edge is 55 mm long and the
+  analysis edge 18, and one mobility parks within a millimeter of one point on it. And the
+  peak is 2.6 times wider at 1.2e6 ions, long before anything is lost. **One mobility is the
+  worst case** - a real mixture spreads along the edge - and the field is the mean field of an
+  axisymmetric density, so these are an upper bound on the damage and not a capacity for a
+  real sample. Each charged run took about as long as the uncharged one.
+
+  `AScannedPopulationElutesThroughTheExitFunnelToTheDetector` (78.5 percent collected on the
+  test's coarse grid, the rest the launch cloud's loss; with the old exit potential 0.0
+  percent collected and 78.5 on the last six rings), `TheExitFunnelIsNoBarrierPastTheTunnel`
+  on the cycle-mean potential (2.3 V of rise past the tunnel's end; 25 V with the funnel's
+  sign reversed) and `ASequencedRunNamesWhatItsSeedLeftInMetal`
+  (3,212 ions on a plate half a sigma from the seed, whole or sequenced; 364 with the report
+  dropped). Each fails with its fix reverted. Not done: a mixture with a beam, so a spectrum
+  is still one run a mobility; space charge during the cycle; the real gas profile; and the
+  transfer time, 0.5 ms here, is a guess.
