@@ -1691,15 +1691,6 @@ public static class RunCommand
     }
 
 
-    /// <summary>Runs a model that declares several ion populations.</summary>
-    /// <remarks>
-    /// Beside <see cref="Diffusive"/> rather than folded into it. The shared reporting - the
-    /// manifest, the regime, the warnings - is the same because it is about the run rather than
-    /// about any one population; what differs is that there is no single density, no single
-    /// mobility and no single transit, so the block that carries those has to be per species.
-    /// A single `diffusion` block filled from the first population would be a report of one
-    /// species wearing the name of the run.
-    /// </remarks>
     /// <summary>
     /// A species' name as part of a file name: the name itself where it is only letters, digits,
     /// and <c>. _ + -</c>, and otherwise <c>species</c> and its index.
@@ -1716,6 +1707,15 @@ public static class RunCommand
             ? name
             : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"species{index}");
 
+    /// <summary>Runs a model that declares several ion populations.</summary>
+    /// <remarks>
+    /// Beside <see cref="Diffusive"/> rather than folded into it. The shared reporting - the
+    /// manifest, the regime, the warnings - is the same because it is about the run rather than
+    /// about any one population; what differs is that there is no single density, no single
+    /// mobility and no single transit, so the block that carries those has to be per species.
+    /// A single `diffusion` block filled from the first population would be a report of one
+    /// species wearing the name of the run.
+    /// </remarks>
     private static RunOutcome Mixture(
         CompiledModel model,
         Fields.IElectrostaticField field,
