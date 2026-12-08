@@ -246,7 +246,13 @@ public static class ModelValidator
             return;
         }
 
-        if (model.Modes.Any(mode => !string.Equals(mode, "diffusion", StringComparison.Ordinal)))
+        // The modes the run actually uses: every phase's where there is a sequence, and the
+        // model's own only where there is none. `Modes` also holds the model's own mode beside
+        // a sequence that overrides it in every phase, which is a run that steps a density
+        // throughout.
+        var used = model.Phases.Count > 0 ? model.Phases.Select(phase => phase.Mode) : [model.TransportMode];
+
+        if (used.Any(mode => !string.Equals(mode, "diffusion", StringComparison.Ordinal)))
         {
             errors.Add(new EinzelError
             {

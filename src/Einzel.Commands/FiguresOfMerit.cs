@@ -1504,6 +1504,11 @@ public static class FiguresOfMerit
         RefuseUnlessDiffusive(
             model, "transitTime", "the transit of a density", "use 'flightTime' for a trajectory run");
 
+        // With a beam on an arrival is timed from the start of the run and not from when that
+        // ion reached the source, so its mean is not a transit. `einzel run` leaves it out
+        // for the same reason; a figure that answered would be the one place it was printed.
+        DiffusionRun.RefuseTransitOfABeam(model, "the figure of merit 'transitTime'");
+
         var run = DiffusiveRun(model, report);
 
         if (run.Arrivals.Count == 0 || run.Collected <= 0.0)

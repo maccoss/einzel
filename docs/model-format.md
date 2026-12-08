@@ -191,7 +191,7 @@ on the packet plus what was injected. A unit is required, a frequency's (`1/s`, 
 **No transit time is reported with a beam on**: an arrival is timed from the start of the
 run and not from when that ion reached the source. A drift tube fed at a steady rate holds
 the rate times its transit, which is the check: the corpus tube holds 212.9 us of beam
-against a closed-form transit of 205.7 and the 212.9 its own packet takes. **Refused where
+against a closed-form transit of 211.1, the 0.86 per cent over being the packet's own spread. **Refused where
 it cannot act**: a run that flies trajectories in any phase, which would launch the ions it
 declares and say nothing about the beam, and a mixture, where one rate does not say which
 population is arriving. The beam is on in every diffusive phase; what a gate does with it

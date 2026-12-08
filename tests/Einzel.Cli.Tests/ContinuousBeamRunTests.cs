@@ -10,13 +10,13 @@ namespace Einzel.Cli.Tests;
 /// </summary>
 /// <remarks>
 /// The model is the corpus drift tube, whose transit is a division: 38 mm at a declared
-/// mobility of 0.09 m^2/(V s) in 2052.6 V/m is 205.7 us. Fed at a steady rate for seven
+/// mobility of 0.09 m^2/(V s) in 2 kV/m is 211.1 us. Fed at a steady rate for seven
 /// transits, the tube holds the rate times the transit and has been handed everything else.
 /// </remarks>
 public sealed class ContinuousBeamRunTests(ITestOutputHelper output) : IDisposable
 {
     private const double Rate = 1.0e8;
-    private const double ClosedFormTransitSeconds = 205.7e-6;
+    private const double ClosedFormTransitSeconds = 211.1e-6;
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "einzel-beam-" + Guid.NewGuid().ToString("N"));
 
@@ -52,7 +52,7 @@ public sealed class ContinuousBeamRunTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(packet + injected, launched, launched * 1e-9);
 
         // Seven transits in, the packet is gone and what is held is the beam in flight.
-        Assert.InRange(remaining / Rate, ClosedFormTransitSeconds * 0.97, ClosedFormTransitSeconds * 1.06);
+        Assert.InRange(remaining / Rate, ClosedFormTransitSeconds * 0.97, ClosedFormTransitSeconds * 1.03);
 
         // The ledger closes on the two together; the named losses are printed as whole ions.
         Assert.Equal(launched, remaining + collected + lost, 10.0);
@@ -103,6 +103,43 @@ public sealed class ContinuousBeamRunTests(ITestOutputHelper output) : IDisposab
         // A rate is a count over a time, and the unit has to say so.
         var length = Run(Tube(Rate, model => model["source"]!["cloud"]!["rate"]!["unit"] = "mm"), expectRun: false);
         Assert.Contains(Errors(length), e => e.Path == "/source/cloud/rate");
+    }
+
+    [Fact]
+    public void ATransitTimeIsRefusedOfABeam()
+    {
+        // The example's own test asserts 'transitTime'; with a beam on there is none to assert,
+        // and the mode comparison is of two transit times.
+        var path = Tube(Rate);
+
+        var compare = Invoke("compare", path, "--json");
+        Assert.NotEqual(0, compare.Exit);
+        Assert.Contains("/source/cloud/rate", compare.Stdout + compare.Stderr, StringComparison.Ordinal);
+
+        // `new --from-example` wrote the example's test beside the model; point it at this one.
+        var test = Directory.GetFiles(Path.Combine(_root, "tests"), Path.GetFileName(path)).Single();
+        var tested = Invoke("test", "--project", _root, "--json");
+
+        Assert.True(File.Exists(test));
+        Assert.NotEqual(0, tested.Exit);
+        Assert.Contains("continuous beam has none", tested.Stdout + tested.Stderr, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARunWhoseEveryPhaseIsDiffusiveTakesABeamWhateverTheModelsOwnModeSays()
+    {
+        // The model's own mode is overridden by every phase, so no trajectory is flown and the
+        // beam can act.
+        var run = Run(Tube(Rate, model =>
+        {
+            model["transport"]!["mode"] = "trajectory";
+            model["sequence"] = new JsonArray(
+                new JsonObject { ["name"] = "only", ["mode"] = "diffusion", ["duration"] = new JsonObject { ["value"] = 400, ["unit"] = "us" } });
+        }));
+
+        var phase = run.GetProperty("sequence").GetProperty("phases")[0];
+
+        Assert.Equal(Rate * 400e-6, phase.GetProperty("injected").GetDouble(), 1e-3);
     }
 
     private string Tube(double? rate, Action<JsonObject>? edit = null)

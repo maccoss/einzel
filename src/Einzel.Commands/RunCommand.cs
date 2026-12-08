@@ -1425,8 +1425,10 @@ public static class RunCommand
         // the launched population rather than an absolute count, because a model may launch
         // few ions on purpose and 1e-6 of anything is still enormously above a tail that
         // runs at 1e-245.
+        // The first phase's population is what it held at its end, which already has that
+        // phase's share of a beam in it; the later phases' shares are added to it.
         var launched = (outcome.Phases.Count > 0 ? outcome.Phases[0].Population : 0.0)
-            + outcome.Phases.Sum(phase => phase.Injected ?? 0.0);
+            + outcome.Phases.Skip(1).Sum(phase => phase.Injected ?? 0.0);
         var meaningful = Eluted(collected, launched);
 
         if (outcome.Arrivals.Count > 0 && !meaningful)

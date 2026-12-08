@@ -1977,7 +1977,7 @@ beam alone, to 0 in the last digit, since everything is linear in the density.
 | a tube fed at one end, collecting at the other, held after eight transits | rate x L/(mu E) | 1.0045 of it |
 | the same, delivered to the collector | the rate | 1.000 |
 | its ledger: held + collected + lost against injected | equal | to 3e-14 |
-| the corpus drift tube through `einzel run`, held | 205.7 us of beam (closed form) | 212.9 us, the transit its own packet takes |
+| the corpus drift tube through `einzel run`, held | 211.1 us of beam (closed form) | 212.9 us, 0.86 per cent over, as its own packet's transit is |
 
 **What it does not do.** The beam has one shape and one rate for the whole run - it is on in
 every diffusive phase, and a gate that shuts turns it away by its field, not by switching the

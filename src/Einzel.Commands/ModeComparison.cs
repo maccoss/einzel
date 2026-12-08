@@ -124,6 +124,9 @@ public static class ModeComparison
             });
         }
 
+        // The comparison is of two transit times, and a beam has none.
+        DiffusionRun.RefuseTransitOfABeam(model, "einzel compare");
+
         // Resolved rather than taken from the document alone: REG-3 only means
         // something if the two modes are asked about the same gas, and a compare that
         // dropped an imported field would be comparing them in a gas neither model

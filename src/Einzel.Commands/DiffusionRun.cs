@@ -615,6 +615,30 @@ public static class DiffusionRun
         return new DensitySource(shape, model.Cloud.RateIonsPerSecond);
     }
 
+    /// <summary>Refuses a transit time asked of a model with a continuous beam.</summary>
+    /// <remarks>
+    /// One refusal for every reader of a diffusive run's arrivals as a transit: the arrivals
+    /// of a beam are timed from the start of the run, so their mean says how long the run was.
+    /// </remarks>
+    internal static void RefuseTransitOfABeam(CompiledModel model, string asker)
+    {
+        if (!(model.Cloud.RateIonsPerSecond > 0.0))
+        {
+            return;
+        }
+
+        throw new EinzelException(new EinzelError
+        {
+            Code = ErrorCodes.RegimeInvalid,
+            Path = "/source/cloud/rate",
+            Constraint = $"{asker} reads a transit time, and a continuous beam has none: an arrival is "
+                + "timed from the start of the run and not from when that ion reached the source",
+            Observed = new ObservedValue(model.Cloud.RateIonsPerSecond, "1/s"),
+            Suggestion = "remove the rate to time a packet, or read what the fed instrument holds "
+                + "and delivers from 'einzel run'",
+        });
+    }
+
     /// <summary>What a run with a beam says about it: how many ions arrived, and what was lost at the source.</summary>
     internal static IEnumerable<ValidityWarning> BeamWarnings(DensitySource? beam, double injected, double seconds)
     {

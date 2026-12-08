@@ -6394,7 +6394,7 @@ Two findings from Stage 1 that bear on the spec:
   1.0045 of the rate times `L/(mu E)` and hands ions to the collector at 1.000 of the rate; a
   packet and a beam stepped together are the two apart to the last digit; a run with no beam is
   what it was, node for node. Through `einzel run` the corpus drift tube holds 212.9 us of beam
-  against a closed-form 205.7 and the 212.9 its own packet takes, stepped whole or in two
+  against a closed-form 211.1 (0.86 percent over, as its own packet's transit is), stepped whole or in two
   phases alike. `launched` counts packet and beam, `injected` says the beam's share (per phase
   in a sequence), `beam.continuous` rides on the run, and **no transit time is printed with a
   beam on** - an arrival is timed from the start of the run, not from when that ion set out.
@@ -6405,3 +6405,13 @@ Two findings from Stage 1 that bear on the spec:
   ways (the rate ignoring the step, the sequenced path dropping the beam, `launched` leaving it
   out, the refusal removed, the transit left in), each failing its own test. Not built: a beam
   that a phase switches, a beam of several species, a beam in a trajectory run.
+  **From review**: `einzel run` withheld the transit time and two other readers of a diffusive
+  run's arrivals did not - the `transitTime` figure of merit and `einzel compare` - so both now
+  refuse a model with a beam, through one function, at `/source/cloud/rate`. A sequenced run's
+  launched count added the first phase's share of the beam twice (that phase's population
+  already holds it); and a beam was refused on a model whose own mode says `trajectory` while
+  every phase says `diffusion`, a run that flies no trajectory. The second and third each have a
+  test that fails with the fix reverted; the launched count is used only for the "nothing
+  eluted" bar and has no test of its own. **And a number of mine was wrong**: the drift tube's
+  closed-form transit is 211.1 us (0.09 m^2/(V s) in 2 kV/m over 38 mm), not the 205.7 I had
+  written, so the fed tube's 212.9 us is 0.86 percent over it, the same as its own packet's.
