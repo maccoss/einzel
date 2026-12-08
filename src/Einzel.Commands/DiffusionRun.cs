@@ -928,7 +928,7 @@ public static class DiffusionRun
                 {
                     for (var i = fromI; i <= toI; i++)
                     {
-                        if (electrode.Contains(grid.X(i), grid.Y(j)))
+                        if (!electrode.Transparent && electrode.Contains(grid.X(i), grid.Y(j)))
                         {
                             yield return (declaration, electrode, i, j);
                         }

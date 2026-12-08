@@ -69,6 +69,9 @@ public enum CylinderAxis
 /// </remarks>
 public sealed record CompiledElectrode3D
 {
+    /// <summary>Whether ions pass through it: an ideal grid, which holds a potential and stops nothing.</summary>
+    public bool Transparent { get; init; }
+
     /// <summary>A name, used in reporting and as the basis-field label.</summary>
     public required string Name { get; init; }
 

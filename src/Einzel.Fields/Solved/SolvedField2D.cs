@@ -84,10 +84,11 @@ public sealed class SolvedField2D : IElectrostaticField, IConductorBounded
         _boundaryIsDiscontinuous = boundaryIsDiscontinuous;
 
         // Edge profiles are excluded: they lie along a domain edge rather than
-        // enclosing a body, so there is no interior for an ion to be inside of.
+        // enclosing a body, so there is no interior for an ion to be inside of. And a
+        // transparent electrode - an ideal grid - holds its potential and stops nothing.
         _conductors = conductors is null
             ? []
-            : [.. conductors.Where(e => e.Shape != Core.Model.ElectrodeShape.EdgeProfile)];
+            : [.. conductors.Where(e => e.Shape != Core.Model.ElectrodeShape.EdgeProfile && !e.Transparent)];
     }
 
     /// <inheritdoc/>

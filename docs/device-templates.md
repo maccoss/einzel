@@ -268,10 +268,12 @@ solve here is a cross-section with translational invariance along that axis, so 
 axial field cannot be represented at all. That needs three dimensions, not another
 rectangle.
 
-**Electrodes are solid, with no way to say otherwise.** Real instruments use mesh
-and grid electrodes that are transparent to most of the beam, and there is
-currently no way to declare one — a mesh would have to be modelled as its wires,
-which the cross-section cannot do either.
+**An electrode may be an ideal grid (schema 0.20).** Real instruments use mesh
+and grid electrodes that are transparent to most of the beam. `"transparent": true`
+on an electrode makes it hold its potential and stop nothing - see the model format
+page. The trap template itself does not use one. What the ideal leaves out is the
+fraction a real mesh stops and the small lens at each of its openings; a mesh modelled
+as its wires is still out of reach of a cross-section.
 
 ## The einzel lens, and why it needed a new operator
 

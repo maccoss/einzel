@@ -118,6 +118,20 @@ public sealed record SolvedField3DDocument
 public sealed record Electrode3DDocument : ITappedElectrode
 {
     /// <summary>
+    /// Whether ions pass through this electrode: an ideal grid. It holds its potential in the
+    /// solve exactly as any conductor does and stops nothing.
+    /// </summary>
+    /// <remarks>
+    /// A real instrument divides regions of different field with a fine mesh that most ions
+    /// fly through. A mesh's wires cannot be drawn in a cross-section - they run along the
+    /// axis the solve is invariant in - and at their true size they would need a mesh far
+    /// finer than the instrument. The ideal is the usual model: a surface at one potential,
+    /// fully transparent. What it leaves out is what a real mesh does to an ion: the fraction
+    /// it stops, and the small lens at each opening.
+    /// </remarks>
+    public bool Transparent { get; init; }
+
+    /// <summary>
     /// What the electrode is called: how a lost ion, a channel and an error name it, so it
     /// must differ from every other electrode's in the same solve. Omitted, it is
     /// <c>electrode-N</c> after its place in the list.

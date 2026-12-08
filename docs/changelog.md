@@ -6625,3 +6625,20 @@ Two findings from Stage 1 that bear on the spec:
   **Not done**: a second detector *plane*; collectors in a density run; and a single nominal
   ion's flight time is still of an ion that reaches the plane.
 
+- **An electrode may be an ideal grid (schema 0.20).** Electrodes were solid with no way to
+  say otherwise, recorded as a gap since the rectilinear trap. `"transparent": true` on an
+  electrode, plane or volume, makes it hold its potential in the solve as any conductor does
+  and stop nothing: the solved field leaves it out of the conductors an ion can strike (a
+  driven or staged field asks the same list), the density solver leaves it out of its
+  absorbers, a source may start inside it, and it is still drawn. It cannot be named a
+  collector. Checked on the first stage of a time-of-flight source made one-dimensional with
+  mirror edges: plate at 1000 V, grounded grid 10 mm on, an ion released at rest 2 mm from
+  the plate and timed 15 mm past the grid arrives at **1.764215 us against
+  `sqrt(2dm/qE) + L/v` = 1.764233** (1.1e-5); the same grid solid is where the ion ends. In a
+  gas, a density drifting down a tube with a grid across it at the local potential is
+  collected at 9,820 of 10,000 through the grid and at 2e-47 with it solid, all 10,000 named
+  on `grid`. Mutation-checked: the strike list keeping transparent electrodes, the absorber
+  scan keeping them, and the source check refusing one each fail their own test. **Not
+  tested**: the volume path (the same filter, one line). **Not modelled**: the fraction a
+  real mesh stops and the lens at each opening; a grid of no thickness (give it a cell or
+  two).

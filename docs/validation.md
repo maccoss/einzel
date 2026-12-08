@@ -341,10 +341,10 @@ covering everything.
   cross-reference table is valid, and that the decimation bound is respected. None
   of that says the drawing is *legible* - that is a judgement no test makes, and
   the figures should be looked at when they change.
-- **Electrodes are solid, with no way to say otherwise.** Real instruments use
-  mesh and grid electrodes that pass most of the beam. There is no way to declare
-  one, and a mesh cannot be modelled as its wires either, because the wires run
-  along the invariant axis of a 2D solve.
+- **A grid is ideal or absent.** An electrode may be declared `transparent`
+  (schema 0.20): it holds its potential and stops nothing. The fraction a real mesh
+  stops and the lens at each opening are not modelled, and a mesh cannot be modelled
+  as its wires, because the wires run along the invariant axis of a 2D solve.
 - **Space charge is modelled by direct summation and by nothing else.** The
   pairwise sum SC-1 names as the reference exists and is checked; the *approximate*
   method it is meant to validate — particle-in-cell — does not.
