@@ -6583,6 +6583,14 @@ Two findings from Stage 1 that bear on the spec:
   per species and added to each ledger, and the drift tube has no metal to check it on).
   Not built: a mixture in a phase that flies trajectories.
 
+  **The dual-TIMS cycle with three mobilities and three beams, as one run.** The shipped
+  `tims-tandem` sequence with three populations five percent apart in mobility, each fed at a
+  third of 1e7 ions a second through fill, scan, transfer and second scan (2 h 14 min at the
+  shipped 512 x 32): the second scan delivers 39,449 / 39,454 / 39,458 ions at 3,043 / 3,319
+  / 3,568 us into the scan, widths 81.8 / 79.9 / 78.2 us. Those are the one-packet-a-run
+  numbers to every printed digit, which is what three populations that cannot see each other
+  owe; of 68,333 of each injected, about 160 are lost and the rest is eluted or held.
+
   **From review, eight places a sequenced mixture or a species' beam reached code that
   still assumed otherwise.** A timeline declared as a solve's `stages` was not checked for a
   trajectory stage, only a `sequence` was (the resolved timeline is asked now). A density
