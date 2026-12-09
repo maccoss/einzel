@@ -188,8 +188,13 @@ public sealed class IdealQuadrupoleRf : ITimeVaryingField
         && InscribedRadiusM == field.InscribedRadiusM && Waveform == field.Waveform && Axis == field.Axis;
 
     /// <inheritdoc/>
-    /// <remarks>Never: an analytic drive runs one way for the whole flight.</remarks>
-    public double NextSwitchAfter(double timeSeconds) => double.PositiveInfinity;
+    /// <remarks>
+    /// Every edge of a rectangular wave, so a step lands on it and asks the level ending
+    /// there; never for a sinusoid or a Fourier series, which do not jump.
+    /// </remarks>
+    public double NextSwitchAfter(double timeSeconds) => AmplitudeVolts == 0.0
+        ? double.PositiveInfinity
+        : Waveform.NextEdgeTimeAfter(timeSeconds, AngularFrequency / (2.0 * Math.PI), 0.0);
 
     /// <inheritdoc/>
     /// <remarks>An analytic field is defined everywhere and resolves everything.</remarks>

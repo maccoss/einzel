@@ -6814,3 +6814,54 @@ Two findings from Stage 1 that bear on the spec:
   10,000-ion run read 674 s against 300 once, on the same commit that had passed. The fix
   for those is in the workflow (fewer projects at once, or a longer connection timeout) and
   is not made here.
+
+- **A rectangular drive's edges are landed on.** A square wave jumps twice a cycle, and the
+  integrators stepped across the jumps: a step with an edge inside it has no accurate answer
+  at any length, so it was refused and retried shorter until one happened to end on one side.
+  Measured on a flight that is arithmetic - an ion from rest in a uniform field that is square
+  in time, a parabola between edges - over 200 cycles at a tolerance of 1e-9:
+
+  | duty | steps accepted, refused, before | error before | after | error after |
+  | --- | --- | --- | --- | --- |
+  | 0.5 | 14,086 and 13,975 | 2.2e-5 | 4,003 and 0 | 5e-14 |
+  | 0.3 | 9,280 and 10,466 | 9.7e-7 | 4,003 and 0 | 2e-14 |
+  | 0.6115 | 9,830 and 10,852 | 1.4e-6 | 4,202 and 0 | 2e-15 |
+
+  `RfWaveform.NextEdgeAfter` gives the next jump (none for a sinusoid or a Fourier series),
+  and the oscillating uniform field, the ideal RF quadrupole and a solved driven geometry
+  report it through `NextSwitchAfter`, the solved one at the phase each tap reads its
+  generator at. Both integrators already cut a step to a switch and ask the level ending
+  there, from the sequence-boundary work, so nothing else was needed in principle.
+
+  **Two things were needed in practice, both found by the test failing.** Reporting the edges
+  alone left 321 refused steps of the 13,975. A time the integrator landed on is handed back
+  to the field, and the phase worked out from it is the edge's to a rounding and not to the
+  bit, so a step that began on an edge was sometimes told the level that had just ended: a
+  phase within 1e-9 of a cycle of an edge is now on it, with whichever level was asked for.
+  And steps of a twentieth of a period from one edge end a rounding short of the next, so the
+  step before an edge ended beside it without being told and the sliver after was a step of
+  its own: a step that would end within a billionth of its length of a switch is stretched
+  onto it, in both integrators.
+
+  **What moved**: nothing published. No shipped template or example declares a rectangular
+  drive. The square-wave cut-off test still brackets 0.710 to 0.715 against the published
+  0.712, the asymmetric-duty working point still reads 0.2643, and the 80-term Fourier
+  series, which does not jump and reports no edge, is untouched. Any stored result of a model
+  with a rectangular drive takes different steps, so the solver-behavior version goes to 12.
+  And the stretch applies to every switch, so a sequenced flight whose step happened to end a
+  rounding short of a stage boundary moves within its tolerance; the 429 transport tests and
+  497 field tests pass unchanged.
+
+  **One reader of `NextSwitchAfter` was using it as a proxy.** `einzel probe` and `render
+  surface` decided a field was sequenced or ramped by asking whether it reported a switch,
+  which a rectangular drive now does; a cycle-mean surface of one would have been told its
+  mean depends on the instant. It asks whether holding the field at an operating point gives
+  back a different field, which is the question.
+
+  `RectangularEdgeTests` (the flights, the edge schedule, the level on an edge whichever way
+  the phase rounds), a packet test in `PacketSwitchLandingTests`, and a solved-field test in
+  `HeldAndEdgeLimitTests`. Seven mutations each fail their test: no edge reported, no stretch
+  (single ion and packet separately), no tolerance on an edge, an edge a rounding ahead not
+  passed over, the tap's phase ignored, and a solved field reporting none. **Not done**: a
+  diffusive run does not read edges (it averages over the cycle); and the digital-drive
+  results in `docs/validation.md` were re-read from the tests' printed output, not re-derived.

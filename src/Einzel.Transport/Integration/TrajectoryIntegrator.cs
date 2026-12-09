@@ -387,7 +387,11 @@ public static class TrajectoryIntegrator
             {
                 switchAt = driven.NextSwitchAfter(time.Total);
 
-                if (double.IsFinite(switchAt) && switchAt - time.Total <= step)
+                // A step that would end a billionth of its own length short of the switch is the
+                // step to the switch. Left as it is, it ends beside a jump without being told so, and
+                // the sliver after it is a step of its own: a drive whose edges fall on the steps'
+                // own cadence - a twentieth of a period at a time, from an edge - did that at every edge.
+                if (double.IsFinite(switchAt) && switchAt - time.Total <= step * (1.0 + 1e-9))
                 {
                     step = switchAt - time.Total;
                 }

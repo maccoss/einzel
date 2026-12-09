@@ -159,6 +159,45 @@ public sealed class HeldAndEdgeLimitTests(ITestOutputHelper output)
         Assert.Equal(quadrupole.PotentialAt(off, 1.25e-6), quadrupole.PotentialBefore(off, quadrupoleEdge));
     }
 
+    /// <summary>
+    /// A solved field driven by a rectangular wave reports every edge as a switch, at the phase
+    /// each tap reads the generator at, and a sinusoidal drive reports none.
+    /// </summary>
+    [Fact]
+    public void ASolvedRectangularDriveReportsItsEdgesAsSwitches()
+    {
+        var square = (ITimeVaryingField)GeometryBuilder.Build(Pusher(
+            [],
+            [Plate(0.0, [new CompiledTap(0, 100.0, 0.25)])],
+            [new CompiledDrive(1.0e6, DriveWaveform.Rectangular, 0.3)])).Field;
+
+        // The tap is a quarter cycle ahead, so the wave falls where its phase reaches 0.3 - at
+        // 0.05 us - rises at 0.75 us, and so on, two a microsecond.
+        var expected = new[] { 0.05e-6, 0.75e-6, 1.05e-6, 1.75e-6, 2.05e-6 };
+        var at = 0.0;
+
+        foreach (var edge in expected)
+        {
+            at = square.NextSwitchAfter(at);
+
+            Assert.Equal(edge, at, 1e-15);
+        }
+
+        // And the field changes sign across each, with the level ending there asked for from before.
+        var before = square.ElectricFieldBefore(Probe, expected[0]).X;
+        var after = square.ElectricFieldAt(Probe, expected[0]).X;
+
+        Assert.NotEqual(0.0, before);
+        Assert.Equal(-before, after, 1e-9 * Math.Abs(before));
+
+        var sine = (ITimeVaryingField)GeometryBuilder.Build(Pusher(
+            [],
+            [Plate(0.0, [new CompiledTap(0, 100.0, 0.25)])],
+            [new CompiledDrive(1.0e6, DriveWaveform.Sinusoid, 0.5)])).Field;
+
+        Assert.Equal(double.PositiveInfinity, sine.NextSwitchAfter(0.0));
+    }
+
     private static CompiledElectrode Plate(double volts, IReadOnlyList<CompiledTap> taps) => new()
     {
         Name = "pusher",
