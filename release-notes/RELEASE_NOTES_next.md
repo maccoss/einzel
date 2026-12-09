@@ -735,4 +735,9 @@ Carried forward from v26.1.0 until they change:
   with `species` may now declare a `sequence` whose phases are all diffusive, and each species
   may declare a `rate`. One run gives a mobility spectrum of a mixture; each species' arrivals
   are written to `results/<model>.<species>.arrivals.csv`.
+- **Electrodes can be detectors (schema 0.19).** `detector.collectors` names electrodes whose
+  strikes count as arrivals, for instruments that detect in more than one place. The linear
+  ion trap templates use it for their second detector, so their transmission is now the
+  scan-out through both slits: results from those templates read higher than before, by the
+  ions that used to be listed as lost on `detectorLeft` or on a dynode.
 

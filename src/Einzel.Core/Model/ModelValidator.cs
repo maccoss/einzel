@@ -160,6 +160,7 @@ public static class ModelValidator
         // phase modes. A check that asks what an instrument is doing must ask over every
         // configuration it has.
         var modes = Modes(document, timeline);
+        var collectors = ValidateCollectors(document.Detector, fields, modes, errors);
         var transport = ValidateTransport(document.Transport, p, modes, errors);
 
         ValidateMagneticTransport(document.Fields, modes, transport, errors);
@@ -205,6 +206,7 @@ public static class ModelValidator
             DetectorPoint = detector.Value.Point,
             DetectorNormal = detector.Value.Normal,
             DetectorRadiusSi = detector.Value.Radius,
+            Collectors = collectors,
             TransportMode = transport.Mode,
 
             // A phase that names no mode keeps the model's, which is the same rule its
@@ -4663,6 +4665,91 @@ public static class ModelValidator
         }
 
         return point is null || normal is null || !radiusValid ? null : (point.Value, normal.Value, radius);
+    }
+
+    /// <summary>
+    /// The electrodes a detector names as collectors, expanded to the names ions are reported
+    /// against.
+    /// </summary>
+    /// <remarks>
+    /// A name has to be an electrode's, or a typo would declare a detector that never collects
+    /// and the run would say only that fewer ions arrived. A name also stands for every
+    /// electrode named with it and a hyphen after - a repeat's copies <c>stem-0</c>,
+    /// <c>stem-1</c>, or the pieces one conductor is written as. Refused where the
+    /// run steps a density in any phase: a density's strikes are its named losses, and counting
+    /// some of them as arrivals there is not built.
+    /// </remarks>
+    private static HashSet<string> ValidateCollectors(
+        DetectorDocument? detector,
+        IReadOnlyList<CompiledField>? fields,
+        IReadOnlyCollection<string> modes,
+        List<EinzelError> errors)
+    {
+        var collectors = new HashSet<string>(StringComparer.Ordinal);
+
+        if (detector?.Collectors is not { Count: > 0 } declared)
+        {
+            return collectors;
+        }
+
+        if (modes.Contains("diffusion"))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/detector/collectors",
+                Constraint = "electrodes that collect are counted where trajectories are flown; this "
+                    + "run steps a density in at least one phase, where a strike is a named loss",
+                Suggestion = "remove \"collectors\" and read what each surface took from the run's "
+                    + "losses, or fly the model as trajectories",
+            });
+
+            return collectors;
+        }
+
+        var names = new List<string>();
+
+        foreach (var field in fields ?? [])
+        {
+            names.AddRange(field.Solve?.Electrodes.Select(e => e.Name) ?? []);
+            names.AddRange(field.Solve3D?.Electrodes.Select(e => e.Name) ?? []);
+        }
+
+        for (var i = 0; i < declared.Count; i++)
+        {
+            var name = declared[i];
+
+            // Its own name, or the stem several electrodes share before a hyphen: "ring" for a
+            // repeat's ring-0, ring-1, and "dynode" for dynode-1a, dynode-1b.
+            var matched = names
+                .Where(n => string.Equals(n, name, StringComparison.Ordinal)
+                    || (!string.IsNullOrEmpty(name)
+                        && n.StartsWith(name + "-", StringComparison.Ordinal)))
+                .ToList();
+
+            if (matched.Count == 0)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"/detector/collectors/{i}",
+                    Constraint = $"'{name}' is not the name of an electrode in any solved element, so "
+                        + "it would collect nothing",
+                    Suggestion = names.Count > 0
+                        ? "name one of: " + string.Join(", ", names.Distinct(StringComparer.Ordinal).Take(12))
+                        : "this model has no solved element, and so no electrode to collect on",
+                });
+
+                continue;
+            }
+
+            foreach (var match in matched)
+            {
+                collectors.Add(match);
+            }
+        }
+
+        return collectors;
     }
 
     /// <summary>

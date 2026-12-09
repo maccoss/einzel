@@ -6610,3 +6610,36 @@ Two findings from Stage 1 that bear on the spec:
   that fails with its fix reverted, except the `render section` routing and the estimate's
   eight bytes a node, which have none.
 
+- **An electrode may be a detector (schema 0.19).** The format carried one detector plane, and
+  a linear ion trap has two detectors facing opposite ways, so one slit's ions "arrived" and
+  the other's were "lost" on a named absorber and added back by hand; in the three-section
+  trap both dynodes were electrodes, and every detected ion was reported as a loss.
+  `detector.collectors` names electrodes whose strikes are arrivals. The question is still
+  asked in one place (`DetectorTally.Counts`, now handed the struck surface at each of its
+  nine call sites), so the cloud loop, the pushed packet, the energy sweeps, a sequenced
+  trajectory leg, the mode comparison and the viewport's fate label all count the same ions.
+  The transmission, the arrival-time peak and everything taken from it include them; the run
+  reports `arrivedAt`, the plane and each collector that took any. A name also stands for
+  every electrode named with it and a hyphen after, so `dynodeLeft` covers the eleven pieces
+  that dynode is written as. Refused: a name that is no electrode's, and collectors on a run
+  that steps a density.
+
+  Checked on the corpus slit, in exactly zero field: 1363 of 2000 pass and 307 and 330 strike
+  the jaws, against erf's 0.683 and 0.159 each, within four standard errors; with one jaw
+  collecting exactly its 307 move from losses to arrivals and the other jaw's 330 stay lost;
+  with both every ion arrives and the transmission is one. `linear-ion-trap`,
+  `stellar-ion-trap` (the -x absorber) and `linear-ion-trap-3d` (both dynodes) declare
+  theirs, and the slot and dynode tests read the run's own count where they summed by hand.
+  **Not done**: a second detector *plane*; collectors in a density run; and a single nominal
+  ion's flight time is still of an ion that reaches the plane.
+  **From review**: the packet's emittance, its Twiss orientation and its mean arrival
+  energy were taken over every arrival, so ions that ended on a collector were pooled with
+  the packet crossing the plane; they are taken over the plane's arrivals alone
+  (`CloudFlight.AtPlane`). `einzel compare` counted collector strikes as arrivals on its
+  trajectory side and as losses on its diffusive side, and now refuses a model that
+  declares collectors. The viewport labelled a path ending on a collector by its electrode
+  and labels it arrived. Each has a test that fails with its fix reverted. A sequenced
+  trajectory leg asked the outcome before the tally and would have counted such a strike as
+  a loss; fixed, and untested, since a sequence with any diffusive phase refuses
+  collectors and no other sequence takes that path.
+

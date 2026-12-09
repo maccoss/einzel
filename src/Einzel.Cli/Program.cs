@@ -4251,6 +4251,15 @@ public static class Program
                             + $" (from the central half)"));
             }
 
+            // Where they arrived, where there is more than one place to.
+            foreach (var at in ensemble.ArrivedAt ?? [])
+            {
+                Console.Out.WriteLine(string.Create(
+                    invariant,
+                    $"  arrived     {at.Ions:N0} at {at.Surface} "
+                    + $"({(double)at.Ions / ensemble.Launched:P1})"));
+            }
+
             // ACC-5: never a bare percentage. A named surface says which one to
             // move; "transmission is 51 percent" says only that something is wrong.
             foreach (var loss in ensemble.Losses)

@@ -193,7 +193,7 @@ public static class ModelSchema
     /// <remarks>
     /// 0.3 adds the source cloud, 0.5 the mutual Coulomb force, 0.6 the model-level
     /// sequence, 0.8 a tilt on a cross-section's extrusion axis, 0.9 the polygon
-    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence. All additive, so every
+    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence, 0.19 electrodes that collect. All additive, so every
     /// earlier document still reads - but a document whose ions push on each other
     /// genuinely is not a 0.4 document, and saying so is cheaper than an older build
     /// reading it, ignoring the field it does not know, and reporting a different flight
@@ -201,7 +201,7 @@ public static class ModelSchema
     /// case in a sharper form: an older build would solve the untilted cross-section and
     /// report a converging analyser as a parallel one.
     /// </remarks>
-    public const string CurrentVersion = "0.18";
+    public const string CurrentVersion = "0.19";
 
     /// <summary>Versions this build can read.</summary>
     /// <remarks>
@@ -211,7 +211,7 @@ public static class ModelSchema
     /// </remarks>
     public static IReadOnlyList<string> SupportedVersions { get; } =
         ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12",
-         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18"];
+         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19"];
 }
 
 /// <summary>The ion being tracked.</summary>
@@ -714,6 +714,27 @@ public sealed record DetectorDocument
     /// </para>
     /// </remarks>
     public QuantityValue? Radius { get; init; }
+
+    /// <summary>
+    /// Optional: electrodes that are detectors too, by name. An ion that strikes one has
+    /// arrived, exactly as one that crosses the plane has.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// An instrument may detect in more than one place - a linear ion trap ejects through a
+    /// slit in each of two rods onto a conversion dynode behind each - and one plane cannot
+    /// stand for two surfaces facing opposite ways. Naming the electrodes that collect lets
+    /// every figure taken from the arrivals (transmission, the arrival-time peak, resolving
+    /// power) count them, and the run reports how many arrived at each.
+    /// </para>
+    /// <para>
+    /// A name is an electrode's as the model declares it, in any solved element, and also
+    /// stands for every electrode named with it and a hyphen after: a repeat's copies, or the
+    /// pieces one conductor is written as. Trajectory runs only: a
+    /// density run reports what each named surface took among its losses.
+    /// </para>
+    /// </remarks>
+    public IReadOnlyList<string>? Collectors { get; init; }
 }
 
 /// <summary>Transport mode and its settings.</summary>
