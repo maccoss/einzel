@@ -131,9 +131,9 @@ the last bit of the arithmetic (`mesh.node-on-shared-face`; `docs/numerics.md`, 
 grounded face of the domain is a third conductor"). A ring whose outer face *is* the
 outer wall does exactly that; one whose outer radius runs past the wall does not, as
 long as no face that crosses the wall does so on a line of nodes. A conductor meant
-to *be* the edge - a cap lying in it - is an edge profile. Seventeen shipped solved
-elements break this rule: fifteen are measured harmless, and the two mirrors' end
-caps are not (below).
+to *be* the edge - a cap lying in it - is an edge profile. Fifteen shipped solved
+elements break this rule and are measured harmless; the two mirrors' end caps broke
+it harmfully and are edge profiles now (below).
 
 **Write the description for someone who has never seen the platform.** There are
 no forum posts and no decades of example files to fall back on. Say what the
@@ -562,15 +562,17 @@ the ramp given as piecewise-linear breakpoints. Setting `firstStageFraction` to 
 gives a single-stage mirror; a positive value gives the two-stage Mamyrin
 arrangement.
 
-**The cap is not, and it should be.** It is a rectangle with no thickness lying in
+**The cap is an edge profile too.** It was a rectangle with no thickness lying in
 the grounded left edge, written with the same expression as the edge
-(`-mirrorDepth`), so it holds that edge only because the two agree to the bit. Moved
-1e-7 of the domain's extent outside the edge it is not in the solve at all: the
-potential ten cells in moves by 44 percent of the cap's, and the ion is never
-reflected to the detector. The shipped arithmetic lands on the side with a cap, and
-the engine says so on every solve (`mesh.node-on-shared-face`). `astral-mirror` is
-built the same way. An edge profile at the cap potential is the fix, and it is
-bit-identical; it waits on its own change (SPEC.md, *What to do next*, item 11).
+(`-mirrorDepth`), so it held that edge only because the two agreed to the bit. Moved
+1e-7 of the domain's extent outside the edge it was not in the solve at all: the
+potential ten cells in moved by 44 percent of the cap's, and the ion was never
+reflected to the detector. A cap meant to be the edge is the edge: a profile on the
+left edge holding the cap potential from one board to the other. The solve is the
+same to the bit (flight time 27.96764383083119 us before and after, and
+21.995140970242524 us for `astral-mirror`, built the same way), the warning the
+engine put on every solve is gone, and there is no position left to be a rounding
+out.
 
 One consequence of solving rather than assuming, worth stating because a design
 that missed it would be designing a mirror it does not have: **the applied stripe

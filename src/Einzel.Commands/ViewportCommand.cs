@@ -1530,7 +1530,11 @@ public static class ViewportCommand
                 continue;
             }
 
-            var pieces = Math.Max(1, (int)Math.Ceiling(span / longest));
+            // The profile is linear between two breaks, so equal ends are one potential
+            // throughout and one piece says so: a cap written as a board, or the earthed
+            // stretch of a mirror's board, is a single sheet and not ninety-six alike.
+            var flat = electrode.ProfileAt(breaks[k]) == electrode.ProfileAt(breaks[k + 1]);
+            var pieces = flat ? 1 : Math.Max(1, (int)Math.Ceiling(span / longest));
 
             for (var n = 0; n < pieces; n++)
             {

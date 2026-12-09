@@ -589,6 +589,10 @@ become a feature release without being renamed twice.
   too, since it would also collect the mirror image's strip. And an unbounded analytic field,
   such as a deflector filling all space, no longer makes the ions it carried read as having
   left the instrument.
+- **The mirror templates no longer carry a mesh warning on every run.** The end cap of
+  `planar-mirror-pair` and `astral-mirror` is written as an edge profile instead of a
+  zero-thickness plate lying in the grounded edge. Every number is identical; the
+  `mesh.node-on-shared-face` warning both templates carried is gone.
 
 ## Breaking Changes
 

@@ -84,12 +84,11 @@
             ]
           },
           {
-            "name": "cap", "shape": "rectangle",
-            "minX": { "expression": "-mirrorDepth", "unit": "mm" },
-            "maxX": { "expression": "-mirrorDepth", "unit": "mm" },
-            "minY": { "expression": "-halfGap", "unit": "mm" },
-            "maxY": { "expression": "halfGap", "unit": "mm" },
-            "potential": { "expression": "capPotential", "unit": "V" }
+            "name": "cap", "shape": "edgeProfile", "edge": "left",
+            "profile": [
+              { "at": { "expression": "-halfGap", "unit": "mm" }, "potential": { "expression": "capPotential", "unit": "V" } },
+              { "at": { "expression": "halfGap", "unit": "mm" }, "potential": { "expression": "capPotential", "unit": "V" } }
+            ]
           }
         ]
       }

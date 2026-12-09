@@ -6814,3 +6814,34 @@ Two findings from Stage 1 that bear on the spec:
   10,000-ion run read 674 s against 300 once, on the same commit that had passed. The fix
   for those is in the workflow (fewer projects at once, or a longer connection timeout) and
   is not made here.
+
+- **The two mirror templates' end cap is the edge, and no longer a plate lying in it.**
+  `planar-mirror-pair` and `astral-mirror` wrote their cap as a rectangle of no thickness in
+  the grounded left edge of the solve, in the same expression as the edge. It held the edge's
+  nodes only because the two agreed to the bit, the engine said so on every run
+  (`mesh.node-on-shared-face`, on the declared solve and again on the mesh companion), and a
+  cap 1e-7 of the domain outside the edge is not in the solve at all: transmission 1 to 0. It
+  was recorded as bit-identical to fix and waiting on its own change. This is that change: the
+  cap is an edge profile on the left edge holding the cap potential.
+
+  **Bit-identical, measured through the command line.** `einzel run --json` on each template
+  before and after, compared field by field: every number equal - flight time
+  27.96764383083119 us and 21.995140970242524 us, intervals and evidence included - and the
+  only difference the two warnings gone from each. The memo's analyzer and the Astral's
+  cross-section no longer carry a qualified mark on every figure.
+
+  **The picture needed one change.** A board is drawn in up to ninety-six pieces so a
+  potential ramp reads as a ramp, and the cap, now a board, came out as ninety-six sheets of
+  one color where it had been one. A stretch between two breaks whose ends hold the same
+  potential is flat, the profile being linear between breaks, and is drawn as one piece: the
+  cap, and the earthed stretch of each mirror board. Stills of the templates are unchanged in
+  what they show.
+
+  `SharedFaceCorpusTests` pins fifteen elements where it pinned seventeen, and
+  `AMirrorCapIsTheEdgeAndNotAPlateLyingInIt` holds both templates to an edge profile with no
+  finding, rebuilds the old plate to show it is the same flight to the bit on the edge, and
+  keeps the reason on record: transmission 1 with the plate just inside the edge and 0 just
+  outside. The render test of a sheet in a grounded edge builds its own sheet now. Reverting
+  a template fails the corpus test; drawing a flat stretch in pieces again fails two viewport
+  tests (192 caps where 2 are expected). Not done: the other fifteen, which need geometry
+  moved by a fraction of a cell and their numbers re-measured.
