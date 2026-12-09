@@ -131,9 +131,9 @@ the last bit of the arithmetic (`mesh.node-on-shared-face`; `docs/numerics.md`, 
 grounded face of the domain is a third conductor"). A ring whose outer face *is* the
 outer wall does exactly that; one whose outer radius runs past the wall does not, as
 long as no face that crosses the wall does so on a line of nodes. A conductor meant
-to *be* the edge - a cap lying in it - is an edge profile. Seventeen shipped solved
-elements break this rule: fifteen are measured harmless, and the two mirrors' end
-caps are not (below).
+to *be* the edge - a cap lying in it - is an edge profile. Fifteen shipped solved
+elements break this rule and are measured harmless; the two mirrors' end caps broke
+it harmfully and are edge profiles now (below).
 
 **Write the description for someone who has never seen the platform.** There are
 no forum posts and no decades of example files to fall back on. Say what the
@@ -562,15 +562,17 @@ the ramp given as piecewise-linear breakpoints. Setting `firstStageFraction` to 
 gives a single-stage mirror; a positive value gives the two-stage Mamyrin
 arrangement.
 
-**The cap is not, and it should be.** It is a rectangle with no thickness lying in
+**The cap is an edge profile too.** It was a rectangle with no thickness lying in
 the grounded left edge, written with the same expression as the edge
-(`-mirrorDepth`), so it holds that edge only because the two agree to the bit. Moved
-1e-7 of the domain's extent outside the edge it is not in the solve at all: the
-potential ten cells in moves by 44 percent of the cap's, and the ion is never
-reflected to the detector. The shipped arithmetic lands on the side with a cap, and
-the engine says so on every solve (`mesh.node-on-shared-face`). `astral-mirror` is
-built the same way. An edge profile at the cap potential is the fix, and it is
-bit-identical; it waits on its own change (SPEC.md, *What to do next*, item 11).
+(`-mirrorDepth`), so it held that edge only because the two agreed to the bit. Moved
+1e-7 of the domain's extent outside the edge it was not in the solve at all: the
+potential ten cells in moved by 44 percent of the cap's, and the ion was never
+reflected to the detector. A cap meant to be the edge is the edge: a profile on the
+left edge holding the cap potential from one board to the other. The solve is the
+same to the bit (flight time 27.96764383083119 us before and after, and
+21.995140970242524 us for `astral-mirror`, built the same way), the warning the
+engine put on every solve is gone, and there is no position left to be a rounding
+out.
 
 One consequence of solving rather than assuming, worth stating because a design
 that missed it would be designing a mirror it does not have: **the applied stripe
@@ -1567,14 +1569,14 @@ is not a width, and reading it as one overstates the packet by 1.9x.
 ## What is missing
 
 The two-dimensional primitives are `rectangle`, `disc`, `polygon` and `edgeProfile`; three
-dimensions add `box`, `sphere`, `cylinder`, `prism` and `revolve`. Symmetry covers translational
+dimensions add `box`, `sphere`, `cylinder`, `prism`, `revolve` and `mesh`. Symmetry covers translational
 invariance, an axis of rotation, mirror planes and discrete periodicity, so an einzel lens,
 a funnel and a stacked-ring guide are each one file.
 
 What is not covered: **a curved surface in a cross-section** other than a circle, so a
-hyperbolic rod is a polygon of many vertices rather than a curve; **mesh and grid
-electrodes**, which real instruments use and which cannot be modelled as their wires in a
-cross-section, since the wires run along the invariant axis; and **geometry that moves**, a
+hyperbolic rod is a polygon of many vertices rather than a curve; **the wires of a real
+grid**, which cannot be drawn in a cross-section, since they run along the invariant axis -
+an electrode marked `transparent` is the ideal grid that stands in for one; and **geometry that moves**, a
 stage being allowed to change what an electrode holds but not where it is.
 
 ---
@@ -3718,3 +3720,28 @@ at 1e9 a second the storage region holds 1.19e7 and only 6.3e6 elute, the rest l
 rings where the analysis region parks them. The analysis region, a third the length of the
 storage region, is what limits the cycle. One mobility is the worst case, so this bounds the
 damage and is not a capacity for a mixture.
+
+**A mixture at that beam, run.** The same 1e9 ions a second split over the three mobilities
+five percent apart, each fed by its own beam, with their summed charge in the field (2 hours
+19 minutes at 512 x 32):
+
+| | 0.95 K | 1.00 K | 1.05 K | all three |
+| --- | --- | --- | --- | --- |
+| stored before the transfer | 3.99e6 | 3.99e6 | 3.99e6 | 1.20e7 |
+| held after the transfer | 3.27e6 | 2.74e6 | 3.54e6 | 9.55e6 |
+| eluted in the second scan | 2.69e6 | 1.80e6 | 2.94e6 | 7.44e6 |
+| lost on rings 37 to 42 | 1.24e6 | 2.13e6 | 1.00e6 | 4.37e6 |
+| elutes at, into the scan | 2,773 us | 3,197 us | 3,605 us | |
+| the same with no charge | 3,043 us | 3,319 us | 3,568 us | |
+| full width at half maximum | 463 us | 296 us | 477 us | |
+| the same with no charge | 193 us | 188 us | 184 us | |
+
+Spreading the charge over three mobilities helps, and not by much: 7.4e6 of 1.2e7 elute
+where one mobility delivered 6.3e6 of 1.19e7, and the loss is on the same six rings. **The
+middle mobility pays most** - it loses 2.1e6 where its neighbors lose 1.2e6 and 1.0e6 -
+because it parks between them and is pushed from both sides, where each outer one can give
+way outward. The peaks are pushed apart, 424 and 408 us where they were 276 and 249, and
+widen more than that buys: the outer two are 2.4 and 2.6 times wider and the middle 1.6, so
+neighbors 1.45 widths apart with no charge are about 1.1 apart with it. One run on one
+mesh, a mean field of an axisymmetric density, and a five percent spread of mobility where a
+real sample spans far more: a measure of what charge does to this cycle, not a capacity.

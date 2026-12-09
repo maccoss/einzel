@@ -589,6 +589,17 @@ become a feature release without being renamed twice.
   too, since it would also collect the mirror image's strip. And an unbounded analytic field,
   such as a deflector filling all space, no longer makes the ions it carried read as having
   left the instrument.
+- **A square-wave (digital) RF drive is integrated at its edges.** The integrator now ends a
+  step on every edge of a rectangular drive instead of stepping across it. A 200-cycle flight
+  through a square-wave field took 14,000 refused steps and ended 2e-5 from the exact answer;
+  it now refuses none and ends 5e-14 from it. Results of models with a rectangular drive move
+  within their tolerance and are reported as stale by `einzel verify`; no shipped model has one.
+
+- **The mirror templates no longer carry a mesh warning on every run.** The end cap of
+  `planar-mirror-pair` and `astral-mirror` is written as an edge profile instead of a
+  zero-thickness plate lying in the grounded edge. Every number is identical; the
+  `mesh.node-on-shared-face` warning both templates carried is gone.
+
 - **A sensitivity-field campaign reports its solves' warnings.** `SensitivityFields.Build`
   and `Check` now return the mesh, range and convergence findings of the solves they run,
   which were discarded. Library callers: `SolveAt` and `Build` return one more value.
@@ -757,3 +768,21 @@ Carried forward from v26.1.0 until they change:
   solved in a session and, when an edit changes only what electrodes hold, adds them up
   instead of solving again (0.15 s against 1.8 s on the 3-D parallel-plate example). The
   picture is marked as drawn from held fields; results and command-line runs always solve.
+
+- **Measured, not a code change:** the dual-TIMS cycle with three mobilities, a beam each and
+  their own charge. At 1e9 ions a second 7.4e6 of 1.2e7 stored ions elute (6.3e6 for a single
+  mobility), the middle mobility losing most, and neighboring peaks five percent apart in
+  mobility are about 1.1 widths apart where they are 1.45 with no charge.
+  `docs/device-templates.md`.
+
+- **A volume electrode may have holes (schema 0.21).** `subtract` on a `solved3d` electrode
+  lists boxes, spheres and cylinders cut out of it, so a plate with an aperture, a block
+  with a bore or a slotted plate is one electrode. Ions pass through the hole, the solver
+  resolves its wall as it does any face, and another electrode may sit inside it. Holes must
+  be one of those three shapes; cross-section solves are unchanged. `docs/model-format.md`.
+
+- **Electrodes can be imported from STL (schema 0.22).** A 3-D electrode with
+  `"shape": "mesh"` reads a closed surface from an STL file beside the model, text or
+  binary. Name the file's unit with `fileUnit`; move the part with `offsetX/Y/Z`. The file
+  is recorded with each run, so `einzel verify` notices when the part changes. Curved parts
+  are as round as their export, so export them finely. No rotation, scaling or STEP yet.

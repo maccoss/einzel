@@ -298,10 +298,24 @@ public static class ResultsCommand
         // absent. The registry's own `Measure` decides which those are; a figure it has no
         // envelope for comes back null and is named below rather than printed bare, which
         // is the failure GRD-1 exists to prevent.
-        var model = ModelValidator.Validate(
+        // Compiling reads the files the document names - a part's surface - so it can fail, or
+        // give another geometry, though the text is the text the run read. A failure is the
+        // model's and is reported as one; and the files are held to what the run's manifest
+        // says it read, so the flight time and the other figures are of one instrument.
+        var compiled = ModelValidator.Validate(
             Io.ModelJson.Parse(text),
             null,
-            Path.GetDirectoryName(modelPath)).Model!;
+            Path.GetDirectoryName(modelPath));
+
+        if (compiled.Model is not { } model)
+        {
+            throw new EinzelException(compiled.Errors);
+        }
+
+        if (run.Manifest.InputHashes is { } inputs)
+        {
+            RunInputs.Checked(inputs, project.Root);
+        }
 
         foreach (var figure in FiguresOfMerit.All)
         {

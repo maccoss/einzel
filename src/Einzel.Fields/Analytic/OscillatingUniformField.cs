@@ -104,6 +104,14 @@ public sealed class OscillatingUniformField : ITimeVaryingField
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// Every edge of a rectangular wave, so a step lands on it and asks the level ending
+    /// there; never for a sinusoid or a Fourier series, which do not jump.
+    /// </remarks>
+    public double NextSwitchAfter(double timeSeconds) =>
+        _waveform.NextEdgeTimeAfter(timeSeconds, _frequencyHz, 0.0);
+
+    /// <inheritdoc/>
     public Vec3 ElectricFieldAt(in Vec3 position, double timeSeconds) =>
         _amplitude * _waveform.At(timeSeconds * _frequencyHz);
 

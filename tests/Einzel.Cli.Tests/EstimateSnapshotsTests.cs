@@ -158,7 +158,43 @@ public sealed class EstimateSnapshotsTests(ITestOutputHelper output) : IDisposab
         Assert.Contains("/args/--snapshots", said, StringComparison.Ordinal);
     }
 
-    /// <summary>A mixture's run records no instants, so recorded instants are refused for it.</summary>
+    /// <summary>
+    /// A mixture walked through a timeline does record instants, and is billed a copy a species
+    /// and one more for each: the populations copied at the instant, and their sum.
+    /// </summary>
+    /// <remarks>
+    /// The expectation is arithmetic on the grid: the difference between an estimate with
+    /// instants and one without is instants x (species + 1) x 8 bytes a node.
+    /// </remarks>
+    [Fact]
+    public void RecordedInstantsAreBilledForAMixtureWalkedThroughATimeline()
+    {
+        var path = Model("tube-mixture");
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+
+        document["sequence"] = System.Text.Json.Nodes.JsonNode.Parse("""
+            [ { "name": "first", "duration": { "value": 2, "unit": "us" }, "mode": "diffusion" },
+              { "name": "second", "duration": { "value": 2, "unit": "us" }, "mode": "diffusion" } ]
+            """);
+
+        var sequenced = Path.Combine(_root, "tube-mixture-sequenced.json");
+
+        File.WriteAllText(sequenced, document.ToJsonString());
+
+        var none = EstimateCommand.Execute(sequenced, calibrate: false);
+        var three = EstimateCommand.Execute(sequenced, calibrate: false, snapshots: 3);
+
+        var model = Core.Model.ModelValidator.Validate(Io.ModelJson.Parse(File.ReadAllText(sequenced)), null, _root).Model!;
+        var grid = DiffusionRun.GridFor(model);
+        var expected = 3.0 * (model.Species.Count + 1) * sizeof(double) * grid.NodeCount / (1024.0 * 1024.0);
+
+        output.WriteLine($"{model.Species.Count} species, {grid.NodeCount} nodes: {three.MemoryMiB - none.MemoryMiB:F4} MiB for three instants against {expected:F4}");
+
+        Assert.Equal(2, model.Species.Count);
+        Assert.Equal(expected, three.MemoryMiB - none.MemoryMiB, 6);
+    }
+
+    /// <summary>A mixture's run with no timeline records no instants, so recorded instants are refused for it.</summary>
     [Fact]
     public void RecordedInstantsAreRefusedForAMixture()
     {

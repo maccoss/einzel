@@ -363,7 +363,70 @@ public sealed class DrivenSolvedField : ITimeVaryingField, IConductorBounded, IH
         // The boundaries are in order, so the first past the instant is found by halving: a leg
         // of a long staircase reads its switches a window at a time, and a scan from the start for
         // each made reading a window cost the whole timeline.
-        return SortedInstants.NextAfter(_boundaries, timeSeconds);
+        var boundary = SortedInstants.NextAfter(_boundaries, timeSeconds);
+        var next = boundary;
+
+        // And every edge of a rectangular drive, which is a jump in the weights as a stage
+        // boundary is. An edge that falls on the boundary to within the edge tolerance is the
+        // boundary: two switches a rounding apart would be two landings where there is one.
+        foreach (var (drive, phase) in Edges)
+        {
+            var edge = _waveforms[drive].NextEdgeTimeAfter(timeSeconds, _frequencies[drive], phase);
+
+            if (edge < next && !(Math.Abs(edge - boundary) <= RfWaveform.EdgeTolerance / _frequencies[drive]))
+            {
+                next = edge;
+            }
+        }
+
+        return next;
+    }
+
+    /// <summary>
+    /// The clocks whose rectangular edges this field jumps at: a generator and the phase a
+    /// term reads it at, once for each distinct pair, over every stage.
+    /// </summary>
+    private (int Drive, double Phase)[] Edges => _edges ??= FindEdges();
+
+    private (int Drive, double Phase)[]? _edges;
+
+    private (int Drive, double Phase)[] FindEdges()
+    {
+        var found = new HashSet<(int, double)>();
+
+        void Gather(WeightTerm[][]? channels)
+        {
+            if (channels is null)
+            {
+                return;
+            }
+
+            foreach (var channel in channels)
+            {
+                foreach (var term in channel)
+                {
+                    if (term.Amplitude != 0.0 && term.Drive >= 0 && term.Drive < _waveforms.Length
+                        && _waveforms[term.Drive] is RfWaveform.Rectangular)
+                    {
+                        found.Add((term.Drive, term.Phase));
+                    }
+                }
+            }
+        }
+
+        Gather(_harmonics);
+
+        foreach (var stage in _stageHarmonics)
+        {
+            Gather(stage);
+        }
+
+        foreach (var stage in _stageEndHarmonics)
+        {
+            Gather(stage);
+        }
+
+        return [.. found.OrderBy(edge => edge.Item1).ThenBy(edge => edge.Item2)];
     }
 
     /// <summary>

@@ -60,5 +60,21 @@ jobs:
       - name: Build
         run: dotnet build --no-restore --configuration Release
 
+      # Two test projects at a time, and five minutes for a test host to answer.
+      #
+      # `dotnet test` on a solution starts one test host per project, as many at once as
+      # there are cores, and each host then runs its own classes in parallel and starts
+      # children of its own (the measuring processes, the live-session server, the CLI).
+      # On a four-core runner that starved everything: over one afternoon of six pull
+      # requests, eight Windows re-runs, none for a defect in the change under test - a
+      # live-session server that took over three minutes to start, a 10,000-ion run at
+      # 674 s against a 300 s budget, a memory reading disturbed by the host, and twice no
+      # failing test at all, only "vstest.console process failed to connect to testhost
+      # process after 90 seconds".
+      #
+      # -m:2 is MSBuild's node count, which is what decides how many projects' tests run
+      # at once. The timeout is vstest's own setting for the wait that failed, in seconds.
       - name: Test
-        run: dotnet test --no-build --configuration Release --verbosity normal
+        env:
+          VSTEST_CONNECTION_TIMEOUT: 300
+        run: dotnet test --no-build --configuration Release --verbosity normal -m:2
