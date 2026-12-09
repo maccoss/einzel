@@ -109,7 +109,13 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - run: dotnet test --configuration Release --verbosity minimal
+      # Built first and with every core, then tested two projects at a time with five
+      # minutes for a test host to answer: the settings ci.yml's test step has, and for the
+      # reason given there. A release gate that fails on a starved runner blocks a tag.
+      - run: dotnet build --configuration Release
+      - run: dotnet test --no-build --configuration Release --verbosity minimal -m:2
+        env:
+          VSTEST_CONNECTION_TIMEOUT: 300
 
   # Framework-dependent archives, one per platform. `-r <rid>` still gives each archive a native
   # apphost and the right native libraries (Skia, HarfBuzz); nothing of the runtime is bundled.
