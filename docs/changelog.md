@@ -7046,10 +7046,15 @@ Two findings from Stage 1 that bear on the spec:
 
   **Not fixed here, and why it is not a port of the plane's fix.** That one stores a
   continued stencil for every cell beside metal, sixteen values. In a volume it is
-  sixty-four, half a kilobyte a cell, and how many cells are beside metal on the shipped
-  volume templates has not been counted (their meshes cut up to a fifth of an arm a node),
-  so the storage has to be measured and settled first - held for every such cell, worked
-  out as an ion reaches one, or held more compactly - along with what the plane's
+  sixty-four, half a kilobyte a cell, and a volume mesh is mostly surface. Counted on the
+  shipped volume templates (once, by a throwaway probe; no test holds it), the cells with a
+  free corner and metal or a cut arm in their stencil are 64.6 percent of the Astral's,
+  44.6 and 20.9 percent of the linear ion trap's trap and detector solves, 41.8 percent of
+  the C-trap's and 38.1 of the segmented quadrupole's. Stored for every such cell with a
+  whole stencil that is **244, 186, 73, 144 and 150 bytes a node** - 261 MiB on the Astral,
+  whose solved field is 9 MiB and whose solve peaks near 150 bytes a node. So it cannot be
+  held the plane's way: it has to be worked out as an ion reaches a cell, or held far more
+  compactly, and that is to be settled first - along with what the plane's
   review found: one continued value for a metal node whichever neighboring cell asks, the
   metal's own potential at a corner, and the nodes as solved inside a grid an ion flies
   through. It is the next piece of numerical work. SPEC.md, R0 list; `docs/numerics.md`,

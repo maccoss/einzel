@@ -1245,6 +1245,23 @@ or two of metal - an aperture's rim, a slot's wall, the gap between trap rods - 
 converge the way the rest of the model does. The test asserts the band is there and fails
 on the day it is fixed, to be replaced then by the bound the fix reaches.
 
+Why it is not the plane's fix with a third axis. The plane holds a continued stencil for
+every cell beside metal. Counted on the shipped volume templates, the cells with a free
+corner and metal or a cut arm somewhere in their sixty-four-node stencil are:
+
+| template (solve) | nodes | cells beside metal | held at 512 bytes a cell |
+| --- | --- | --- | --- |
+| `astral-3d` | 1,122,833 | 64.6 % | 244 bytes a node, 261 MiB |
+| `linear-ion-trap-3d` (trap) | 1,085,825 | 44.6 % | 186 bytes a node, 193 MiB |
+| `linear-ion-trap-3d` (each detector) | 1,081,665 | 20.9 % | 73 bytes a node, 76 MiB |
+| `c-trap` | 139,425 | 41.8 % | 144 bytes a node, 19 MiB |
+| `segmented-quadrupole` | 545,025 | 38.1 % | 150 bytes a node, 78 MiB |
+
+Counted once by a throwaway probe; no test holds these. The field such a table would serve
+is eight bytes a node, and the solve that made it peaks near 150, so holding it for every
+cell would make the kept field several times larger than the solve. A volume version has to
+work a cell's continuation out when an ion reaches it, or hold it far more compactly.
+
 It costs 128 bytes for each cell beside a conductor, held with the field, and two bits a
 cell to find them. On the test rod that is 260 of 16,384 cells.
 

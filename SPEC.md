@@ -3132,9 +3132,11 @@ published numbers.
   slot, between trap rods - is pushed by a field tens of percent off. The test asserts the
   defect is there and fails on the day it is fixed. What the fix has to settle that the
   plane's did not is where to keep it: a continued stencil is 64 values, half a kilobyte a
-  cell, and how many cells that is on the shipped volume templates has not been counted
-  (their meshes cut up to a fifth of an arm a node, the Astral's), so whether it can be
-  stored for every such cell as the plane's is has to be measured first. Cells a sub-cell conductor passes through,
+  cell, and on the shipped volume templates 21 to 65 percent of the cells have metal or a
+  cut arm in their stencil (counted once, not held by a test): stored for every such cell as
+  the plane's is, that is 73 to 244 bytes a node - 261 MiB on the Astral's 1.1 M nodes,
+  where the field it serves is 9 MiB and the solve's own peak is about 150 bytes a node. So
+  it has to be worked out as an ion reaches a cell, or held far more compactly. Cells a sub-cell conductor passes through,
   and cells on the domain's edge, are left as they were in both.
 - ~~**The CLI accepts any unknown `--flag`** (confirmed): `--vtuu` runs with defaults and exits
   0. The model format refuses an unknown key for exactly this reason (Amendment 14).~~ **Done,
