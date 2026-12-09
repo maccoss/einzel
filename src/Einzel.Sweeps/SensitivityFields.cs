@@ -31,7 +31,15 @@ public sealed record LinearityCheck(
     double WorstRelativeResidual,
     double WorstFieldResidual,
     double Budget,
-    bool Passed);
+    bool Passed)
+{
+    /// <summary>
+    /// What the fully re-solved draws said of their own quality: a mesh finding, a potential
+    /// outside its applied range, a solve that stopped short. Once for each code, from the
+    /// first draw that earned it.
+    /// </summary>
+    public IReadOnlyList<Core.Results.ValidityWarning> Warnings { get; init; } = [];
+}
 
 /// <summary>
 /// First-order sensitivity fields, and the check that gates their use.
@@ -69,11 +77,17 @@ public static class SensitivityFields
     /// <param name="document">The model.</param>
     /// <param name="overrides">Parameter overrides, or null for nominal.</param>
     /// <param name="fieldIndex">Which field element to solve; it must be a solved element.</param>
-    /// <returns>The solved potential and the geometry it came from.</returns>
+    /// <returns>The solved potential, the geometry it came from, and how the solve went.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="document"/> is null.</exception>
     /// <exception cref="Core.Errors.EinzelException">The model does not validate.</exception>
     /// <exception cref="ArgumentException">The named field element is not a solved one.</exception>
-    public static (ScalarField2D Potential, CompiledSolvedField Geometry) SolveAt(
+    /// <remarks>
+    /// The report is returned and not dropped. It used to be: every solve of a campaign
+    /// discarded what the mesh and the solver said of it, so a derivative differenced from two
+    /// solves that had each stopped short, or that sat on a face the mesh rounds, read as
+    /// cleanly as any other.
+    /// </remarks>
+    public static (ScalarField2D Potential, CompiledSolvedField Geometry, SolveReport Report) SolveAt(
         ModelDocument document, IReadOnlyDictionary<string, Quantity>? overrides, int fieldIndex = 0)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -95,15 +109,44 @@ public static class SensitivityFields
                 nameof(fieldIndex));
         }
 
-        var grid = GeometryBuilder.BuildGrid(element.Solve);
-        var mask = GeometryBuilder.BuildMask(element.Solve, grid);
-        var (potential, _) = PoissonSolver2D.Solve(
-            mask,
-            element.Solve.Tolerance,
-            maximumCycles: 400,
-            coarsen: GeometryBuilder.Coarsener(element.Solve));
+        var (potential, report) = GeometryBuilder.SolvePotential(element.Solve, maximumCycles: 400);
 
-        return (potential, element.Solve);
+        return (potential, element.Solve, report);
+    }
+
+    /// <summary>
+    /// Adds what one solve of a campaign said of itself, once for each code, saying which solve.
+    /// </summary>
+    /// <remarks>
+    /// Once a code, because a campaign is (2 x channels + 1) solves of nearly one geometry and
+    /// a mesh finding true of one is true of most: the first says it, with where it was found.
+    /// A solve that did not converge is a finding too, written as a run writes it.
+    /// </remarks>
+    private static void Gather(List<Core.Results.ValidityWarning> into, SolveReport report, string where)
+    {
+        void Add(Core.Results.ValidityWarning found)
+        {
+            if (!into.Exists(held => held.Code == found.Code))
+            {
+                into.Add(found with { Message = $"sensitivity solve {where}: {found.Message}" });
+            }
+        }
+
+        foreach (var found in report.Warnings)
+        {
+            Add(found);
+        }
+
+        if (!report.Converged)
+        {
+            var relative = report.InitialResidual > 0.0 ? report.FinalResidual / report.InitialResidual : 0.0;
+
+            Add(new Core.Results.ValidityWarning(
+                "field.not-converged",
+                FormattableString.Invariant(
+                    $"stopped at a relative residual of {relative:G3} after {report.Cycles} cycles, so the potential it produced is not known to be the solution of the geometry declared, and a derivative differenced from it is not known to be one"),
+                Core.Results.WarningSeverity.ValidityViolation));
+        }
     }
 
     /// <summary>
@@ -116,7 +159,10 @@ public static class SensitivityFields
     /// <param name="stepFraction">
     /// The finite-difference step, as a fraction of each channel's half-width.
     /// </param>
-    /// <returns>The nominal potential and one derivative field per channel.</returns>
+    /// <returns>
+    /// The nominal potential, one derivative field per channel, and what the campaign's solves
+    /// said of their own quality - which travels with any figure computed through the fields.
+    /// </returns>
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
     /// <remarks>
     /// <para>
@@ -137,7 +183,7 @@ public static class SensitivityFields
     /// grid, so that is checked rather than assumed.
     /// </para>
     /// </remarks>
-    public static (ScalarField2D Nominal, IReadOnlyList<SensitivityField> Fields) Build(
+    public static (ScalarField2D Nominal, IReadOnlyList<SensitivityField> Fields, IReadOnlyList<Core.Results.ValidityWarning> Warnings) Build(
         ModelDocument document,
         IReadOnlyList<PerturbationChannel> channels,
         int fieldIndex = 0,
@@ -147,7 +193,10 @@ public static class SensitivityFields
         ArgumentNullException.ThrowIfNull(channels);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(stepFraction);
 
-        var (nominal, _) = SolveAt(document, null, fieldIndex);
+        var warnings = new List<Core.Results.ValidityWarning>();
+        var (nominal, _, nominalReport) = SolveAt(document, null, fieldIndex);
+
+        Gather(warnings, nominalReport, "at nominal");
 
         var baseline = ModelValidator.Validate(document, null).Model!;
         var derivatives = new List<SensitivityField>(channels.Count);
@@ -172,8 +221,11 @@ public static class SensitivityFields
 
             var dimension = parameter.Value.Dimension;
 
-            var (high, _) = SolveAt(document, Override(channel.Parameter, parameter.Value, step, dimension), fieldIndex);
-            var (low, _) = SolveAt(document, Override(channel.Parameter, parameter.Value, -step, dimension), fieldIndex);
+            var (high, _, highReport) = SolveAt(document, Override(channel.Parameter, parameter.Value, step, dimension), fieldIndex);
+            var (low, _, lowReport) = SolveAt(document, Override(channel.Parameter, parameter.Value, -step, dimension), fieldIndex);
+
+            Gather(warnings, highReport, $"with '{channel.Parameter}' stepped up");
+            Gather(warnings, lowReport, $"with '{channel.Parameter}' stepped down");
 
             RequireSameGrid(nominal, high, channel.Parameter);
             RequireSameGrid(nominal, low, channel.Parameter);
@@ -199,7 +251,7 @@ public static class SensitivityFields
                 channel.Parameter, derivative, Quantity.Si(step, dimension)));
         }
 
-        return (nominal, derivatives);
+        return (nominal, derivatives, warnings);
     }
 
     /// <summary>Builds a perturbed potential by superposition, without solving.</summary>
@@ -275,6 +327,7 @@ public static class SensitivityFields
         var worstPotential = 0.0;
         var worstField = 0.0;
         var performed = 0;
+        var warnings = new List<Core.Results.ValidityWarning>();
 
         for (var d = 0; d < draws; d++)
         {
@@ -299,7 +352,10 @@ public static class SensitivityFields
 
             try
             {
-                (exact, _) = SolveAt(document, overrides, fieldIndex);
+                SolveReport report;
+
+                (exact, _, report) = SolveAt(document, overrides, fieldIndex);
+                Gather(warnings, report, $"of check draw {d}");
             }
             catch (Core.Errors.EinzelException)
             {
@@ -325,7 +381,10 @@ public static class SensitivityFields
 
         return new LinearityCheck(
             performed, worstPotential, worstField, budget,
-            performed > 0 && worstPotential <= budget && worstField <= budget);
+            performed > 0 && worstPotential <= budget && worstField <= budget)
+        {
+            Warnings = warnings,
+        };
     }
 
     /// <summary>

@@ -589,6 +589,9 @@ become a feature release without being renamed twice.
   too, since it would also collect the mirror image's strip. And an unbounded analytic field,
   such as a deflector filling all space, no longer makes the ions it carried read as having
   left the instrument.
+- **A sensitivity-field campaign reports its solves' warnings.** `SensitivityFields.Build`
+  and `Check` now return the mesh, range and convergence findings of the solves they run,
+  which were discarded. Library callers: `SolveAt` and `Build` return one more value.
 
 ## Breaking Changes
 
