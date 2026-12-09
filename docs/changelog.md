@@ -7074,3 +7074,48 @@ Two findings from Stage 1 that bear on the spec:
   passed over, the tap's phase ignored, and a solved field reporting none. **Not done**: a
   diffusive run does not read edges (it averages over the cycle); and the digital-drive
   results in `docs/validation.md` were re-read from the tests' printed output, not re-derived.
+
+- **The two mirror templates' end cap is the edge, and no longer a plate lying in it.**
+  `planar-mirror-pair` and `astral-mirror` wrote their cap as a rectangle of no thickness in
+  the grounded left edge of the solve, in the same expression as the edge. It held the edge's
+  nodes only because the two agreed to the bit, the engine said so on every run
+  (`mesh.node-on-shared-face`, on the declared solve and again on the mesh companion), and a
+  cap 1e-7 of the domain outside the edge is not in the solve at all: transmission 1 to 0. It
+  was recorded as bit-identical to fix and waiting on its own change. This is that change: the
+  cap is an edge profile on the left edge holding the cap potential.
+
+  **Bit-identical, measured through the command line.** `einzel run --json` on each template
+  before and after, compared field by field: every number equal - flight time
+  27.96764383083119 us and 21.995140970242524 us, intervals and evidence included - and the
+  only difference the two warnings gone from each. The memo's analyzer and the Astral's
+  cross-section no longer carry a qualified mark on every figure.
+
+  **The picture needed one change.** A board is drawn in up to ninety-six pieces so a
+  potential ramp reads as a ramp, and the cap, now a board, came out as ninety-six sheets of
+  one color where it had been one. A stretch between two breaks whose ends hold the same
+  potential is flat, the profile being linear between breaks, and is drawn as one piece: the
+  cap, and the earthed stretch of each mirror board. Stills of the templates are unchanged in
+  what they show.
+
+  `SharedFaceCorpusTests` pins fifteen elements where it pinned seventeen, and
+  `AMirrorCapIsTheEdgeAndNotAPlateLyingInIt` holds both templates to an edge profile with no
+  finding, rebuilds the old plate to show it is the same flight to the bit on the edge, and
+  keeps the reason on record: transmission 1 with the plate just inside the edge and 0 just
+  outside. The render test of a sheet in a grounded edge builds its own sheet now. Reverting
+  a template fails the corpus test; drawing a flat stretch in pieces again fails two viewport
+  tests (192 caps where 2 are expected). Not done: the other fifteen, which need geometry
+  moved by a fraction of a cell and their numbers re-measured.
+
+  **From review, the vector section lost its only metal.** `einzel render section` traces a
+  conductor from its signed distance, and a printed board has none: it is the edge of its
+  solve. While the cap was a plate it was the one conductor a mirror's section drew, so with
+  the cap an edge profile the figure had no metal in it and gained
+  `render.plane-misses-conductors`, three declared and none cut. A board is now drawn in a
+  section as the line it is, along the whole edge it is on and on both sides of the axis of
+  an axisymmetric solve, and counted as cut. Both mirror sections draw three conductors - the
+  cap down the left edge and a board along the top and the bottom - where they drew one, and
+  the boards had never been in the figure at all. And the flatness test added here asked a
+  stretch's two ends, where a profile with two knots at one place steps and answers with the
+  value before the step: a stretch ramping away from a step read as flat and was drawn as one
+  sheet at its mean. It asks the middle and the far end. `AMirrorOfBoardsIsDrawnWithItsBoards`
+  and `AStretchRampingFromAStepIsDrawnAsARamp`; each fails with its fix reverted.

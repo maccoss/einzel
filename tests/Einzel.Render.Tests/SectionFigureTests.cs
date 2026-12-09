@@ -289,6 +289,40 @@ public sealed class SectionFigureTests(ITestOutputHelper output)
         Assert.Equal(2, conductors.Count(p => Math.Abs(p.Points.Max(q => q.X) - right) < 1e-6));
     }
 
+    /// <summary>
+    /// A mirror whose every conductor is a printed board is drawn with its boards: a line along
+    /// each edge that carries one, and no warning that the plane missed the metal.
+    /// </summary>
+    /// <remarks>
+    /// A board has no interior, so tracing its signed distance draws nothing. While the cap was
+    /// a plate it was the one conductor these figures drew; written as the edge it is, the
+    /// figure had no metal in it at all.
+    /// </remarks>
+    [Theory]
+    [InlineData("planar-mirror-pair")]
+    [InlineData("astral-mirror")]
+    public void AMirrorOfBoardsIsDrawnWithItsBoards(string template)
+    {
+        var figure = SectionRenderer.Render(Compile(template), new RenderSpec());
+
+        var frame = Assert.Single(figure.Scene.Paths, p => p.Layer == "frame");
+        var (left, right) = (frame.Points.Min(p => p.X), frame.Points.Max(p => p.X));
+        var (top, bottom) = (frame.Points.Min(p => p.Y), frame.Points.Max(p => p.Y));
+
+        var conductors = figure.Scene.Paths.Where(p => p.Layer == "conductors").ToList();
+
+        Assert.Equal(3, conductors.Count);
+        Assert.All(conductors, path => Assert.False(path.Closed));
+        Assert.DoesNotContain(figure.Warnings, w => w.Code == "render.plane-misses-conductors");
+
+        // The cap down the left edge, and a board along the top and the bottom.
+        Assert.Single(conductors, p => p.Points.All(q => Math.Abs(q.X - left) < 1e-6)
+            && Math.Abs(p.Points.Max(q => q.Y) - p.Points.Min(q => q.Y) - (bottom - top)) < 1e-6);
+        Assert.Single(conductors, p => p.Points.All(q => Math.Abs(q.Y - top) < 1e-6));
+        Assert.Single(conductors, p => p.Points.All(q => Math.Abs(q.Y - bottom) < 1e-6));
+        Assert.True(right > left);
+    }
+
     /// <summary>A drift tube declaring diffusive transport, so no path exists to draw.</summary>
     private const string DiffusiveTube = """
     {

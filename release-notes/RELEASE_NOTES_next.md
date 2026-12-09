@@ -595,6 +595,11 @@ become a feature release without being renamed twice.
   it now refuses none and ends 5e-14 from it. Results of models with a rectangular drive move
   within their tolerance and are reported as stale by `einzel verify`; no shipped model has one.
 
+- **The mirror templates no longer carry a mesh warning on every run.** The end cap of
+  `planar-mirror-pair` and `astral-mirror` is written as an edge profile instead of a
+  zero-thickness plate lying in the grounded edge. Every number is identical; the
+  `mesh.node-on-shared-face` warning both templates carried is gone.
+
 ## Breaking Changes
 
 - **`einzel <verb> --help` prints that verb's help and does not run the verb.** It lists every

@@ -197,16 +197,27 @@ public sealed class HeldConductorTests(ITestOutputHelper output)
 
     /// <summary>A sheet lying in a grounded edge is traced as declared.</summary>
     /// <remarks>
-    /// The planar mirror pair's end cap is a rectangle of no thickness lying in the grounded
-    /// left edge. Clipped and inset from the edge it holds nothing at all, so it would vanish;
-    /// clipping only ever closes an interior, so a conductor with no sample inside it is
-    /// traced from its declared distance, exactly as it was.
+    /// A rectangle of no thickness lying in a grounded edge - how the planar mirror pair's end
+    /// cap was written before it became an edge profile, and still a legal thing to write.
+    /// Clipped and inset from the edge it holds nothing at all, so it would vanish; clipping
+    /// only ever closes an interior, so a conductor with no sample inside it is traced from
+    /// its declared distance, exactly as it was.
     /// </remarks>
     [Fact]
     public void ASheetInAGroundedEdgeIsTracedAsDeclared()
     {
         var solve = Solve("planar-mirror-pair");
-        var cap = solve.Electrodes.Single(e => e.Name == "cap");
+        var cap = new CompiledElectrode
+        {
+            Name = "sheet",
+            Shape = ElectrodeShape.Rectangle,
+            MinX = solve.MinX,
+            MaxX = solve.MinX,
+            MinY = solve.MinY,
+            MaxY = solve.MaxY,
+            Potential = 100.0,
+            Taps = [],
+        };
         var sampling = new Sampling(solve);
 
         var (values, _) = HeldConductor.Sample(

@@ -230,8 +230,9 @@ it moves the potential by about a fifth of the applied. **For the two mirrors it
 the mirror has an end cap**: the documents write the cap and the edge as one expression, so the
 shipped arithmetic lands on the side with a cap, but 1e-7 of the extent outside the edge the cap
 is not in the solve, the potential ten cells in moves by 45 percent of the applied, and
-transmission goes from 1 to 0. Nothing in the templates is changed here; `SharedFaceCorpusTests`
-pins the seventeen, and the fixes are item 11 of *What to do next*.
+transmission goes from 1 to 0. Nothing in the templates was changed by that amendment. **The two
+mirrors' caps are edge profiles now**, bit-identical and unwarned; `SharedFaceCorpusTests` pins
+the fifteen that remain, and their fix is item 11 of *What to do next*.
 
 **Two traps in measuring it, both general.** Moving the domain face itself moved the mesh: the
 ion funnel's radius is exactly 64 cells, and growing it by anything made it 128, which the first
@@ -4278,10 +4279,12 @@ the UI and render threads.
    puts a qualified mark on every figure of those models, and a warning that is always there is
    the one people learn to skim.
 
-   - **The two mirrors first**, because there the coin is the physics: the end cap of
-     `planar-mirror-pair` and `astral-mirror` is a rectangle with no thickness lying in the
-     grounded edge, in the solve only because two expressions agree to the bit. A cap meant to be
-     the edge is an edge profile, and the change is bit-identical - check it is.
+   - ~~**The two mirrors first**~~ - **done.** The end cap of `planar-mirror-pair` and
+     `astral-mirror` was a rectangle with no thickness lying in the grounded edge, in the solve
+     only because two expressions agreed to the bit. It is an edge profile on that edge now.
+     Checked bit-identical through `einzel run --json` on both templates before and after:
+     every number equal (27.96764383083119 and 21.995140970242524 us), the two
+     `mesh.node-on-shared-face` warnings on each run gone. Fifteen pinned elements remain.
    - **Then the ring stacks, the lens and the Paul trap**: carry the conductor past the wall so
      every node on it is inside by any arithmetic. Bit-identical where no side face crosses the
      wall on a line of nodes (the lens, the TIMS stacks); the funnels and the traveling-wave guide

@@ -302,27 +302,30 @@
           },
           {
             "name": "cap",
-            "shape": "rectangle",
-            "minX": {
-              "expression": "-d4",
-              "unit": "mm"
-            },
-            "maxX": {
-              "expression": "-d4",
-              "unit": "mm"
-            },
-            "minY": {
-              "expression": "-halfGap",
-              "unit": "mm"
-            },
-            "maxY": {
-              "expression": "halfGap",
-              "unit": "mm"
-            },
-            "potential": {
-              "expression": "c4 * ionEnergy",
-              "unit": "V"
-            }
+            "shape": "edgeProfile",
+            "edge": "left",
+            "profile": [
+              {
+                "at": {
+                  "expression": "-halfGap",
+                  "unit": "mm"
+                },
+                "potential": {
+                  "expression": "c4 * ionEnergy",
+                  "unit": "V"
+                }
+              },
+              {
+                "at": {
+                  "expression": "halfGap",
+                  "unit": "mm"
+                },
+                "potential": {
+                  "expression": "c4 * ionEnergy",
+                  "unit": "V"
+                }
+              }
+            ]
           }
         ],
         "rightEdge": "neumann",
