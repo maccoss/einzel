@@ -1220,8 +1220,30 @@ What it does not do. A cell whose free corners are not joined by uncut edges (a 
 thinner than a cell passes through it) is left as it was, and so is a cell on the edge of
 the domain. **The volume interpolant is not changed**: a tricubic stencil is 64 nodes and a
 continued copy per near-surface cell would be half a kilobyte each, which on a volume mesh
-is too much to hold that way. The same kink is in every volume field and is not measured
-here. And a sharp corner has a singular field that no polynomial continues.
+is too much to hold that way. And a sharp corner has a singular field that no polynomial
+continues.
+
+**The same kink is in every volume field, measured.** A sphere of 5 mm radius at 1000 V
+inside a grounded block with a concentric 16 mm spherical cavity cut out of it has a field
+that is exactly radial, `V / (1/a - 1/b) / r^2`, with nothing approximated. Worst relative
+error of the interpolated field over 2,000 directions (`FieldNearConductor3DTests`):
+
+| from the inner sphere | 32 intervals | 64 | 128 |
+| --- | --- | --- | --- |
+| 0.1 cell | 56.6 % | 55.9 % | 55.4 % |
+| 0.25 cell | 42.5 % | 42.4 % | 42.1 % |
+| 0.5 cell | 23.5 % | 24.7 % | 25.3 % |
+| 1 cell | 16.4 % | 14.3 % | 13.1 % |
+| 1.5 cells | 3.6 % | 3.5 % | 3.8 % |
+| 2 cells | 3.0 % | 0.88 % | 0.37 % |
+| 4 cells | 2.1 % | 0.77 % | 0.22 % |
+
+The same picture as the plane's before its fix: a band a cell and a half wide in which the
+error does not fall with the mesh, and convergence outside it. Refining a volume model
+narrows the band and leaves the error inside it alone, so a flight that passes within a cell
+or two of metal - an aperture's rim, a slot's wall, the gap between trap rods - does not
+converge the way the rest of the model does. The test asserts the band is there and fails
+on the day it is fixed, to be replaced then by the bound the fix reaches.
 
 It costs 128 bytes for each cell beside a conductor, held with the field, and two bits a
 cell to find them. On the test rod that is 260 of 16,384 cells.

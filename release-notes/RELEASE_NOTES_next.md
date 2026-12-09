@@ -717,6 +717,12 @@ Carried forward from v26.1.0 until they change:
 - **A still cannot check the window's own GPU path**, and it does not draw the name of a
   validity violation as text: the codes are in the file's text chunks and on stderr.
 - **No installer and no updater.** The assets are portable: unpack and run.
+- **In a volume (3-D) model the field within about a cell and a half of an electrode is
+  inaccurate at every mesh size**: up to 56 percent a tenth of a cell from the surface and
+  13 to 16 percent one cell out, measured against an exact field, and refining the mesh
+  narrows that band without improving the field inside it. Cross-section and axisymmetric
+  models were fixed in this release; volume models were not. A flight that passes within a
+  cell or two of metal in a volume model should be checked at two mesh sizes.
 - **The extension sandbox states what it does not enforce** — no network confinement, no
   filesystem confinement, no memory ceiling — on every listing and on every result.
 

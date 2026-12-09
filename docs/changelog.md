@@ -7023,3 +7023,34 @@ Two findings from Stage 1 that bear on the spec:
   errors, and `results` holds the files to the hashes in the run's manifest before it
   computes its other figures. Six mutations each fail their test; the last item has none,
   since it needs a file rewritten between two lines of one command.
+
+- **The 3-D field beside a conductor is measured, and is as wrong as the plane's was.** The
+  plane fix recorded the volume interpolant as having "the same kink", unchanged and
+  unmeasured. Measured now, on a geometry whose field is exact: a 5 mm sphere at 1000 V
+  inside a grounded block with a concentric 16 mm spherical cavity (a hole, which the
+  format gained with `subtract`), so the field is radial and goes as one over the radius
+  squared. Worst error of the interpolated field over 2,000 directions at 32 / 64 / 128
+  intervals: a tenth of a cell from the surface **56.6 / 55.9 / 55.4 percent**, half a cell
+  23.5 / 24.7 / 25.3, one cell 16.4 / 14.3 / 13.1, a cell and a half 3.6 / 3.5 / 3.8; two
+  cells out 3.0 / 0.88 / 0.37 and four cells out 2.1 / 0.77 / 0.22. The band is a cell and
+  a half wide at every mesh and the error inside it does not fall; outside it the field
+  converges. That is the plane's table before its fix, almost number for number.
+
+  `FieldNearConductor3DTests` holds it both ways: the far field must fall by more than half
+  a refinement and be under half a percent at 128 intervals, which is the control that says
+  the near-surface error is the stencil and not the solve (a field made one percent too
+  strong fails it, 3.16 then 1.78 percent at four cells); and the near-surface error must
+  still be there at every mesh, **so the test fails on the day the volume interpolant is
+  fixed** and is replaced then by the bound the fix reaches. Nothing in the engine changed
+  and no number moves.
+
+  **Not fixed here, and why it is not a port of the plane's fix.** That one stores a
+  continued stencil for every cell beside metal, sixteen values. In a volume it is
+  sixty-four, half a kilobyte a cell, and how many cells are beside metal on the shipped
+  volume templates has not been counted (their meshes cut up to a fifth of an arm a node),
+  so the storage has to be measured and settled first - held for every such cell, worked
+  out as an ion reaches one, or held more compactly - along with what the plane's
+  review found: one continued value for a metal node whichever neighboring cell asks, the
+  metal's own potential at a corner, and the nodes as solved inside a grid an ion flies
+  through. It is the next piece of numerical work. SPEC.md, R0 list; `docs/numerics.md`,
+  "The field beside a conductor".
