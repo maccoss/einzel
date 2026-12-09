@@ -6824,3 +6824,20 @@ Two findings from Stage 1 that bear on the spec:
   `VSTEST_CONNECTION_TIMEOUT` to 300. What it costs in wall clock is read off the pull
   request's own runs and recorded there, not predicted here. The release workflow's test
   gate ran the same solution-wide command and has the same two settings now (from review).
+
+- **The dual-TIMS cycle with three mobilities, three beams and their own charge.** The
+  single-mobility space-charge row was recorded as the worst case, with a mixture left
+  unrun. Run: three mobilities five percent apart, 1e9 ions a second between them, mean-field
+  space charge, the shipped fill, scan, transfer and second scan (2 h 19 min at 512 x 32).
+  Each stores 3.99e6 before the transfer; 3.27e6 / 2.74e6 / 3.54e6 are held after it and
+  2.69e6 / 1.80e6 / 2.94e6 elute, **7.44e6 of 1.20e7 where one mobility delivered 6.3e6 of
+  1.19e7**. The 4.37e6 lost are on rings 37 to 42, the same rings. **The middle mobility
+  loses most** (2.13e6 against 1.24e6 and 1.00e6): it parks between the other two and is
+  pushed from both sides. Arrival times move from 3,043 / 3,319 / 3,568 us to 2,773 / 3,197 /
+  3,605, so the peaks are 424 and 408 us apart where they were 276 and 249, and their full
+  widths go from 193 / 188 / 184 us to 463 / 296 / 477: neighbors about 1.1 widths apart
+  where they were 1.45. The uncharged control is the mixture run of the entry above, same
+  model with `spaceCharge` removed and the beam a hundredth. One run, one mesh, an
+  axisymmetric mean field: recorded in `docs/device-templates.md` as a measure of what charge
+  does to this cycle and not as a capacity. A run at 1e8 a second was started and did not get
+  past 0.8 ms of its first scan; it has no result.
