@@ -3469,11 +3469,16 @@ What is true now (the findings are in `docs/changelog.md`, under "The pages a ne
   file's opening line, which is dated; the cold-start timings in `docs/cli.md`; the archive
   sizes in `release-notes/README.md`.
 
-**R2. Magnetic fields.** Three reviewers ranked this the largest gap independently: there is no
-B field and no velocity-dependent force anywhere. A uniform or imported B plus a v x B term in
-the integrator is the first step and opens sectors, Wien filters, Penning and ICR cells and
-electron optics; a solved magnetic potential is a later one. r06 does not ask for it, so this
-is an amendment when it is started, not before.
+**R2. Magnetic fields.** **First step done, 2026-11-15 (PR #71), and this entry went on saying
+otherwise until 2026-12-09.** ~~There is no B field and no velocity-dependent force anywhere.~~
+A declared uniform B (`uniformMagnetic`, schema 0.15), optionally bounded to a box with a hard
+edge, and the v x B force in single-ion flight: the `magnetic-sector-180` example holds
+`15 mm / v + pi m / (|q| B)` = 6.853527 us to a part in a million, and abutting magnets are
+landed on at their shared face. **Still open**: an imported B, a solved magnetic potential, a
+fringe (a linear ramp of B has a curl no magnet makes, so it is refused, not approximated), B
+with space charge or in the diffusive mode, and a B that changes over a sequence - each
+refused by name today. r06 does not ask for magnetic fields at all, and **no amendment records
+that this was started**, which the entry itself said was owed; that is still to write.
 
 **R3. Geometry that does not have to be typed.** STL or CAD import (RND-13/15 are Not built),
 union and subtraction of primitives, placing and rotating a solved element the way a SIMION

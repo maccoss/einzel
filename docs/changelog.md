@@ -6814,3 +6814,23 @@ Two findings from Stage 1 that bear on the spec:
   10,000-ion run read 674 s against 300 once, on the same commit that had passed. The fix
   for those is in the workflow (fewer projects at once, or a longer connection timeout) and
   is not made here.
+
+- **`einzel estimate --snapshots` takes a mixture that has a timeline.** A mixture's run was
+  refused recorded instants because it recorded none; since schema 0.18 one walked through a
+  sequence does (`SequencedMixtureRun`), and the estimate still refused it. It is billed now,
+  and for more than a single population's eight bytes a node: every population is copied at
+  the instant and held until its phase ends, when their sum - the copy kept to the end - has
+  been made beside them, so an instant is a copy a species and one more
+  (`EstimateCommand.SnapshotCopies`). That is the most, reached when every instant falls in
+  one phase, and it is **counted from the code and not measured**; the single-population
+  figure is the measured one. The test is arithmetic on the grid: three instants on two
+  species over 4,225 nodes add 0.2901 MiB against 3 x 3 x 8 x 4,225 bytes, and one copy an
+  instant fails it. A mixture with no timeline is still refused, and says that is why.
+
+  **And SPEC said there was no magnetic field, three weeks after one shipped.** R2 of the
+  2026-11-14 review read "there is no B field and no velocity-dependent force anywhere"; a
+  declared uniform B and the v x B force landed the next day (PR #71, schema 0.15), with a
+  closed-form sector example, and neither SPEC nor this file recorded it. The entry now says
+  what exists and what is still refused by name - an imported or solved B, a fringe, B with
+  space charge or a density, a B that changes over a sequence - and that the amendment it said
+  was owed when the work started has not been written.
