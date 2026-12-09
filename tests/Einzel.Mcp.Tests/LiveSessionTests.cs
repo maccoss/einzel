@@ -105,6 +105,14 @@ public sealed class LiveSessionTests(ITestOutputHelper output) : IDisposable
     /// fast a starved process starts.
     /// </para>
     /// <para>
+    /// <b>And a start that times out is tried again, twice.</b> Three minutes was still not
+    /// always enough: on a Windows runner one start took over three minutes in a class whose
+    /// other tests took 7 to 98 seconds, with four test hosts and their child processes on
+    /// four cores. A start that timed out has had nothing asked of it, so starting again
+    /// repeats nothing, and a server that cannot start at all still fails, after three
+    /// starts, saying how long each waited.
+    /// </para>
+    /// <para>
     /// <b>One second to shut down, not five.</b> The client library (ModelContextProtocol
     /// 2.2.0) waits for the server to exit <i>before</i> it closes the server's input, and
     /// this server exits when its input closes - so every disposal waited the whole
@@ -123,20 +131,47 @@ public sealed class LiveSessionTests(ITestOutputHelper output) : IDisposable
 
         Assert.True(File.Exists(server), $"the server was not copied to {server}");
 
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
-        {
-            Name = "einzel",
-            Command = server,
-            Arguments = [modelPath, "--human", "mike"],
-            ShutdownTimeout = TimeSpan.FromSeconds(1),
-        });
+        var waited = new List<string>();
 
-        return await McpClient.CreateAsync(transport, new McpClientOptions
+        for (var attempt = 1; ; attempt++)
         {
-            ClientInfo = new Implementation { Name = as_, Version = version },
-            InitializationTimeout = TimeSpan.FromMinutes(3),
-        });
+            var transport = new StdioClientTransport(new StdioClientTransportOptions
+            {
+                Name = "einzel",
+                Command = server,
+                Arguments = [modelPath, "--human", "mike"],
+                ShutdownTimeout = TimeSpan.FromSeconds(1),
+            });
+
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+
+            try
+            {
+                return await McpClient.CreateAsync(transport, new McpClientOptions
+                {
+                    ClientInfo = new Implementation { Name = as_, Version = version },
+                    InitializationTimeout = TimeSpan.FromMinutes(3),
+                });
+            }
+            catch (TimeoutException) when (attempt < StartAttempts)
+            {
+                // Nothing has been asked of the server yet, so starting it again repeats nothing.
+                waited.Add($"{clock.Elapsed.TotalSeconds:F0} s");
+            }
+            catch (TimeoutException timeout)
+            {
+                waited.Add($"{clock.Elapsed.TotalSeconds:F0} s");
+
+                throw new TimeoutException(
+                    $"the server did not finish its handshake in {StartAttempts} starts ({string.Join(", ", waited)}), "
+                    + "which is no longer a slow start",
+                    timeout);
+            }
+        }
     }
+
+    /// <summary>How many times <see cref="JoinAsync"/> starts the server before a timeout is a failure.</summary>
+    private const int StartAttempts = 3;
 
     /// <summary>The launched server, as <see cref="JoinAsync"/> finds it.</summary>
     private static string ServerPath() => Path.Combine(

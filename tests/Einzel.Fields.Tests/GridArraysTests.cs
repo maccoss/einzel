@@ -396,6 +396,52 @@ public sealed class GridArraysTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A baseline that lets go of something during a build does not put the bound under what
+    /// the build held.
+    /// </summary>
+    /// <remarks>
+    /// The process's reading is short by whatever died, and an array allocated outside
+    /// <see cref="GridArrays"/> is bounded from that reading. On a Windows runner the test
+    /// host let go of 12 kB and <see cref="AnArrayAllocatedDirectlyIsBoundedAsHeld"/> failed
+    /// by that much; here the build lets go of 16 MB the baseline held, so it happens every time.
+    /// </remarks>
+    [Fact]
+    public void ALetGoBaselineDoesNotPutTheBoundUnderWhatWasHeld()
+    {
+        const int length = 200_000;
+        const long bytes = sizeof(double) * (long)length;
+
+        LivePeak peak;
+
+        try
+        {
+            heldByTheBaseline = new double[2_000_000];
+
+            peak = LiveSet.Peak(() =>
+            {
+                heldByTheBaseline = null;
+
+                var through = new ScalarField3D(new Grid3D(0, 0, 0, 1, 1, 1, 33, 33, 33));
+                var silent = new double[length];
+
+                silent[0] = 1.0;
+
+                var later = new ScalarField3D(new Grid3D(0, 0, 0, 1, 1, 1, 9, 9, 9));
+
+                return new object[] { through, silent, later };
+            });
+        }
+        finally
+        {
+            heldByTheBaseline = null;
+        }
+
+        output.WriteLine(SolveMemoryTests.Describe(peak, 1));
+
+        Assert.True(peak.Bound >= (8.0 * 33 * 33 * 33) + bytes, $"the bound is {peak.Bound:N0}");
+    }
+
+    /// <summary>
     /// Memory another thread allocates and keeps during a measurement moves neither end of the
     /// interval: it stays tight about what the build held.
     /// </summary>
@@ -413,6 +459,7 @@ public sealed class GridArraysTests(ITestOutputHelper output)
 
         var kept = new List<byte[]>();
         var stop = 0;
+        var blocks = 0;
 
         var other = new Thread(() =>
         {
@@ -422,6 +469,8 @@ public sealed class GridArraysTests(ITestOutputHelper output)
                 {
                     kept.Add(new byte[32 * 1024]);
                 }
+
+                Interlocked.Increment(ref blocks);
 
                 Thread.SpinWait(2_000);
             }
@@ -442,6 +491,20 @@ public sealed class GridArraysTests(ITestOutputHelper output)
                 for (var field = 0; field < fields.Length; field++)
                 {
                     fields[field] = new ScalarField3D(new Grid3D(0, 0, 0, 1, 1, 1, 9, 9, 9));
+
+                    // The other thread allocates between the first few readings for certain, not
+                    // only when the scheduler happens to run it: on a cold, loaded host it once
+                    // got 35,720 bytes in across the whole build, under what this test needs to
+                    // be about anything. Waiting allocates nothing on this thread.
+                    if (field < 6)
+                    {
+                        var seen = Volatile.Read(ref blocks);
+
+                        while (Volatile.Read(ref blocks) == seen)
+                        {
+                            Thread.Yield();
+                        }
+                    }
                 }
 
                 return new object[] { fields, new ScalarField3D(new Grid3D(0, 0, 0, 1, 1, 1, 129, 129, 129)) };
