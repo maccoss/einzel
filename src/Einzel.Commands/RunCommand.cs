@@ -2368,8 +2368,15 @@ public static class RunCommand
 
         var document = ModelJson.Parse(text);
         var inputHashes = RunInputs.Capture(document, validation.ModelPath, project.Root);
-        var model = ModelValidator.Validate(
-            document, null, Path.GetDirectoryName(validation.ModelPath)).Model!;
+        // Compiled again from the same text, and a part's file may have been rewritten since
+        // the validation a few lines up: that is an error in the model as it now stands.
+        var compiled = ModelValidator.Validate(
+            document, null, Path.GetDirectoryName(validation.ModelPath));
+
+        if (compiled.Model is not { } model)
+        {
+            throw new EinzelException(compiled.Errors);
+        }
 
         // THE SOLVE IS THE LONGEST SILENT STRETCH OF A LONG RUN, so it is announced
         // before it starts rather than after. On the TIMS front end - a sixteen-plate

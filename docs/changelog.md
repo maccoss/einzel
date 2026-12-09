@@ -6938,3 +6938,28 @@ Two findings from Stage 1 that bear on the spec:
   cross-section; the thinnest feature of a mesh, which is taken as its bounding box's
   smallest half-extent and so is too generous for a thin limb of a large part; and a mesh's
   memory is not in the solve's memory statement (72 bytes a triangle and its tree).
+
+  **From review, five things, the first two of which gave a different geometry from the one
+  written.** A segment passing beside a part's face within the caller's slack, without
+  crossing it, missed the part: the slack was applied to the segment's start alone, where a
+  box or a cylinder grows by it along the whole segment. A face a rounding off a plane of
+  mesh nodes is the ordinary case for a file of single-precision corners, so which side the
+  rounding fell decided whether an arm in that plane was cut. A triangle not crossed is now
+  asked where the segment first comes within the slack of it: nearly all are turned away by
+  their plane, and for the rest the distance along the segment is convex, so its least value
+  and the first place it falls to the slack are found by narrowing. A segment half a
+  micrometer over a one-meter box's face, with a micrometer allowed, meets it a third of the
+  way along, where it comes over the edge; two micrometers over, it does not. And **a tilt on
+  a mesh validated and was solved unturned**, while `file`, `fileUnit` and the offsets were
+  accepted on a typed shape and dropped - a stray `file` there was also hashed as a run
+  input. Both are refused at the key. The surface cache was keyed by a file's length and
+  date, which a re-export of the same triangle count within the file system's clock tick
+  shares, and it kept every version it had ever read; the file is now hashed each time
+  (milliseconds) and one surface is held a file and unit, rebuilt when the bytes differ. A
+  model's folder given relative to the working directory was an exception out of `Validate`;
+  it resolves as a gas field's does. And the two places that compile a model a second time
+  from text already validated (`einzel run`, `einzel results`) took the result as certain,
+  which a part rewritten in between makes false: a failure there is reported as the model's
+  errors, and `results` holds the files to the hashes in the run's manifest before it
+  computes its other figures. Six mutations each fail their test; the last item has none,
+  since it needs a file rewritten between two lines of one command.

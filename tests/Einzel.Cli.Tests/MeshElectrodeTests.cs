@@ -200,6 +200,101 @@ public sealed class MeshElectrodeTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(errors, e => e.Code == "SCHEMA_INVALID" && e.Path.EndsWith("/electrodes/1/file", StringComparison.Ordinal));
     }
 
+    /// <summary>A mesh is not turned: a tilt on one is refused, where it used to validate and be solved unturned.</summary>
+    [Fact]
+    public void ATiltOnAMeshIsRefused()
+    {
+        var errors = Errors(Validate(Plates((_, mesh) =>
+        {
+            mesh["tiltAxis"] = "z";
+            mesh["tiltHalfTurns"] = new JsonObject { ["value"] = 0.1, ["unit"] = "" };
+        })));
+
+        Assert.Contains(errors, e => e.Code == "SCHEMA_INVALID" && e.Path.EndsWith("/electrodes/1/tiltHalfTurns", StringComparison.Ordinal));
+    }
+
+    /// <summary>A key that belongs to a mesh is refused on a typed shape, where it was accepted and dropped.</summary>
+    [Theory]
+    [InlineData("offsetZ")]
+    [InlineData("file")]
+    [InlineData("fileUnit")]
+    public void AMeshKeyOnATypedShapeIsRefused(string key)
+    {
+        var errors = Errors(Validate(Plates((model, _) =>
+        {
+            var typed = model["fields"]![0]!["solve3d"]!["electrodes"]![0]!.AsObject();
+
+            Assert.NotEqual("mesh", (string?)typed["shape"]);
+
+            typed[key] = key switch
+            {
+                "offsetZ" => new JsonObject { ["value"] = 1.0, ["unit"] = "mm" },
+                "file" => "parts/upper.stl",
+                _ => "mm",
+            };
+        })));
+
+        Assert.Contains(errors, e => e.Code == "SCHEMA_INVALID" && e.Path.EndsWith("/electrodes/0/" + key, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A part rewritten with the same length and the same date is read again: the surface is
+    /// held by what the file contains.
+    /// </summary>
+    [Fact]
+    public void AFileRewrittenAtTheSameLengthAndDateIsReadAgain()
+    {
+        var path = Plates();
+        var stl = Path.Combine(Path.GetDirectoryName(path)!, "parts", "upper.stl");
+        var written = File.GetLastWriteTimeUtc(stl);
+        var good = File.ReadAllText(stl);
+
+        Assert.Empty(Errors(Validate(path)));
+
+        // One corner of one triangle moved, in the same number of characters: the surface no
+        // longer closes. The date is put back, so only the bytes say the file changed.
+        var first = good.IndexOf("vertex 20 ", StringComparison.Ordinal);
+        var broken = good[..first] + "vertex 21 " + good[(first + "vertex 20 ".Length)..];
+
+        Assert.Equal(good.Length, broken.Length);
+
+        File.WriteAllText(stl, broken);
+        File.SetLastWriteTimeUtc(stl, written);
+
+        Assert.Contains(Errors(Validate(path)), e => e.Constraint.Contains("not a closed surface", StringComparison.Ordinal));
+
+        File.WriteAllText(stl, good);
+        File.SetLastWriteTimeUtc(stl, written);
+
+        Assert.Empty(Errors(Validate(path)));
+    }
+
+    /// <summary>A model's folder given relative to the working directory resolves; it is not an exception.</summary>
+    [Fact]
+    public void AFolderGivenRelativeToTheWorkingDirectoryResolves()
+    {
+        var path = Plates();
+
+        // A folder beside the working directory, so its relative name is a plain one whatever
+        // drive the temporary folder is on.
+        var folder = "mesh-relative-" + Guid.NewGuid().ToString("N")[..8];
+
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(folder, "parts"));
+            File.Copy(Path.Combine(Path.GetDirectoryName(path)!, "parts", "upper.stl"), Path.Combine(folder, "parts", "upper.stl"));
+
+            var validation = Einzel.Core.Model.ModelValidator.Validate(
+                Einzel.Io.ModelJson.Parse(File.ReadAllText(path)), null, folder);
+
+            Assert.True(validation.Model is not null, string.Join("; ", validation.Errors.Select(e => e.Constraint)));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     /// <summary>The unit named is the unit applied: the same file read as inches is another plate.</summary>
     [Fact]
     public void TheUnitNamedIsTheUnitApplied()

@@ -191,7 +191,18 @@ public sealed class TriangleMesh
     {
         ArgumentNullException.ThrowIfNull(path);
 
-        var bytes = File.ReadAllBytes(path);
+        return Read(File.ReadAllBytes(path), unitMeters);
+    }
+
+    /// <summary>Reads an STL file's bytes, binary or text.</summary>
+    /// <param name="bytes">The file's contents.</param>
+    /// <param name="unitMeters">What one unit of the file's coordinates is, in meters.</param>
+    /// <returns>The mesh, in meters.</returns>
+    /// <exception cref="FormatException">The bytes are not an STL file this reads.</exception>
+    public static TriangleMesh Read(byte[] bytes, double unitMeters)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+
         var corners = Binary(bytes) ?? Text(bytes);
 
         for (var i = 0; i < corners.Length; i++)
@@ -541,23 +552,123 @@ public sealed class TriangleMesh
         return ((e2x * qx) + (e2y * qy) + (e2z * qz)) * inverse;
     }
 
+    /// <summary>
+    /// Where a segment that does not cross a triangle first comes within a distance of it, as
+    /// a fraction of the segment, or NaN when it never does.
+    /// </summary>
+    /// <remarks>
+    /// Nearly every triangle is turned away by its plane: a segment whose two ends are on one
+    /// side of the plane and both further from it than the distance cannot come that near the
+    /// triangle. For the rest, the distance from a point moving along a line to a triangle is a
+    /// convex function of where the point is, so its least value is found by narrowing an
+    /// interval, and the first place it falls to the distance by halving between the start and
+    /// there.
+    /// </remarks>
+    private double Beside(
+        int triangle, double ox, double oy, double oz, double dx, double dy, double dz, double within)
+    {
+        var i = 9 * triangle;
+        double ax = _corners[i], ay = _corners[i + 1], az = _corners[i + 2];
+        double e1x = _corners[i + 3] - ax, e1y = _corners[i + 4] - ay, e1z = _corners[i + 5] - az;
+        double e2x = _corners[i + 6] - ax, e2y = _corners[i + 7] - ay, e2z = _corners[i + 8] - az;
+        double nx = (e1y * e2z) - (e1z * e2y), ny = (e1z * e2x) - (e1x * e2z), nz = (e1x * e2y) - (e1y * e2x);
+        var length = Math.Sqrt(Square(nx, ny, nz));
+
+        if (length > 0.0)
+        {
+            var start = (((ox - ax) * nx) + ((oy - ay) * ny) + ((oz - az) * nz)) / length;
+            var end = start + (((dx * nx) + (dy * ny) + (dz * nz)) / length);
+
+            if (start * end > 0.0 && Math.Min(Math.Abs(start), Math.Abs(end)) > within)
+            {
+                return double.NaN;
+            }
+        }
+
+        var limit = within * within;
+
+        double Away(double at) => TriangleDistance2(triangle, ox + (at * dx), oy + (at * dy), oz + (at * dz));
+
+        // The least distance, by golden section on a convex function.
+        const double golden = 0.6180339887498949;
+        double low = 0.0, high = 1.0;
+        var left = high - (golden * (high - low));
+        var right = low + (golden * (high - low));
+        double atLeft = Away(left), atRight = Away(right);
+
+        for (var step = 0; step < 60 && Math.Min(atLeft, atRight) > limit; step++)
+        {
+            if (atLeft < atRight)
+            {
+                high = right;
+                right = left;
+                atRight = atLeft;
+                left = high - (golden * (high - low));
+                atLeft = Away(left);
+            }
+            else
+            {
+                low = left;
+                left = right;
+                atLeft = atRight;
+                right = low + (golden * (high - low));
+                atRight = Away(right);
+            }
+        }
+
+        var nearest = atLeft < atRight ? left : right;
+
+        if (Math.Min(atLeft, atRight) > limit)
+        {
+            return double.NaN;
+        }
+
+        // Within the distance at `nearest` and not at the start, which the caller has asked
+        // about already: the first place it is, by halving.
+        double outside = 0.0, inside = nearest;
+
+        if (Away(outside) <= limit)
+        {
+            return 0.0;
+        }
+
+        for (var step = 0; step < 60; step++)
+        {
+            var middle = 0.5 * (outside + inside);
+
+            if (Away(middle) <= limit)
+            {
+                inside = middle;
+            }
+            else
+            {
+                outside = middle;
+            }
+        }
+
+        return inside;
+    }
+
     /// <summary>Whether a line from a point along a direction can reach a node's box at a multiple from zero to <paramref name="reach"/>.</summary>
-    private bool Reaches(int node, double ox, double oy, double oz, double dx, double dy, double dz, double reach)
+    private bool Reaches(
+        int node, double ox, double oy, double oz, double dx, double dy, double dz, double reach, double grow = 0.0)
     {
         var b = 6 * node;
         var low = 0.0;
         var high = reach;
 
-        return Slab(ox, dx, _boxes[b], _boxes[b + 3], ref low, ref high)
-            && Slab(oy, dy, _boxes[b + 1], _boxes[b + 4], ref low, ref high)
-            && Slab(oz, dz, _boxes[b + 2], _boxes[b + 5], ref low, ref high);
+        return Slab(ox, dx, _boxes[b], _boxes[b + 3], ref low, ref high, grow)
+            && Slab(oy, dy, _boxes[b + 1], _boxes[b + 4], ref low, ref high, grow)
+            && Slab(oz, dz, _boxes[b + 2], _boxes[b + 5], ref low, ref high, grow);
     }
 
-    private static bool Slab(double origin, double direction, double lower, double upper, ref double low, ref double high)
+    private static bool Slab(
+        double origin, double direction, double lower, double upper, ref double low, ref double high, double grow = 0.0)
     {
         // A little room either side, so a triangle lying in a face of its own box is not lost
-        // to the rounding of the box test before its own test is asked.
-        var room = 1e-12 * (Math.Abs(lower) + Math.Abs(upper) + (upper - lower));
+        // to the rounding of the box test before its own test is asked - and the slack a
+        // caller allows, so a segment passing beside a box within it is not turned away.
+        var room = (1e-12 * (Math.Abs(lower) + Math.Abs(upper) + (upper - lower))) + grow;
 
         lower -= room;
         upper += room;
@@ -662,8 +773,18 @@ public sealed class TriangleMesh
     /// <param name="toX">End x, in meters.</param>
     /// <param name="toY">End y, in meters.</param>
     /// <param name="toZ">End z, in meters.</param>
-    /// <param name="slack">How near the surface the start may be and count as on it, in meters.</param>
+    /// <param name="slack">
+    /// How near the surface a point of the segment may be and count as on it, in meters: the
+    /// solid is met where the segment first comes within this of it, whether or not it goes
+    /// on to cross the surface.
+    /// </param>
     /// <returns>The fraction at which the solid is first met, or null when the segment misses it.</returns>
+    /// <remarks>
+    /// The slack holds along the whole segment, as it does for a box or a cylinder, whose
+    /// tests grow the solid by it. A part's face lies a rounding off a plane of mesh nodes as
+    /// often as on it - a binary STL holds single-precision corners - and an arm running in
+    /// that plane must be met by the face whichever side the rounding fell.
+    /// </remarks>
     public double? FirstEntry(
         double fromX, double fromY, double fromZ, double toX, double toY, double toZ, double slack)
     {
@@ -691,7 +812,7 @@ public sealed class TriangleMesh
         {
             var node = stack[--depth];
 
-            if (!Reaches(node, fromX, fromY, fromZ, dx, dy, dz, Math.Min(first, 1.0)))
+            if (!Reaches(node, fromX, fromY, fromZ, dx, dy, dz, Math.Min(first, 1.0), slack))
             {
                 continue;
             }
@@ -702,9 +823,19 @@ public sealed class TriangleMesh
                 {
                     var at = Crossing(t, fromX, fromY, fromZ, dx, dy, dz);
 
-                    if (at >= 0.0 && at <= 1.0 && at < first)
+                    if (at >= 0.0 && at <= 1.0)
                     {
-                        first = at;
+                        first = Math.Min(first, at);
+                    }
+                    else if (slack > 0.0)
+                    {
+                        // Not crossed, and perhaps passed beside within the slack.
+                        var near = Beside(t, fromX, fromY, fromZ, dx, dy, dz, slack);
+
+                        if (near < first)
+                        {
+                            first = near;
+                        }
                     }
                 }
 

@@ -176,6 +176,44 @@ public sealed class TriangleMeshTests(ITestOutputHelper output)
     /// A sphere of flat facets lies inside the sphere by the sag of a facet, which falls
     /// fourfold when the facets are halved; and it never lies outside.
     /// </summary>
+    /// <summary>
+    /// A segment that runs beside a face within the slack, without crossing it, meets the mesh
+    /// where it comes over the face - as it meets a typed box, whose test grows by the slack.
+    /// </summary>
+    /// <remarks>
+    /// A face a rounding off a plane of mesh nodes is the ordinary case for a part read from a
+    /// file. The segment runs along x at a height over the box's top face: from x = -1 to 2 over
+    /// a box from 0 to 1, so it comes over the face a third of the way along.
+    /// </remarks>
+    [Theory]
+    [InlineData(0.5e-6, true)]
+    [InlineData(0.9e-6, true)]
+    [InlineData(2e-6, false)]
+    [InlineData(1e-3, false)]
+    public void ASegmentBesideAFaceWithinTheSlackMeetsIt(double above, bool met)
+    {
+        // A micrometer on a one-meter box: far more than the crossing test's own allowance at
+        // a triangle's edge, which is a billionth of the triangle, so what is met here is met
+        // by the slack and by nothing else.
+        const double slack = 1e-6;
+
+        var mesh = TriangleMesh.FromTriangles(Box(0, 0, 0, 1, 1, 1));
+        var entry = mesh.FirstEntry(-1, 0.4, 1 + above, 2, 0.4, 1 + above, slack);
+
+        output.WriteLine($"{above:E1} above the face: {(entry.HasValue ? entry.Value.ToString("R") : "not met")}");
+
+        Assert.Equal(met, entry.HasValue);
+
+        if (met)
+        {
+            // Within the slack of the edge at x = 0, which is a third of the way along three meters.
+            Assert.Equal(1.0 / 3.0, entry!.Value, 1e-6);
+        }
+
+        // With no slack allowed it is a miss at every one of these heights.
+        Assert.Null(mesh.FirstEntry(-1, 0.4, 1 + above, 2, 0.4, 1 + above, 0.0));
+    }
+
     [Fact]
     public void ASphereOfTrianglesConvergesOnTheSphereAtTheRateOfItsFacets()
     {

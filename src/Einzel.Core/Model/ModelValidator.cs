@@ -81,13 +81,15 @@ public static class ModelValidator
     [ThreadStatic]
     private static string? meshDirectory;
 
-    /// <summary>Surfaces already read, by file, unit and the file's own length and date.</summary>
+    /// <summary>The surface last read from each file in each unit, with the hash of the bytes it was read from.</summary>
     /// <remarks>
     /// A staged or swept model compiles its electrodes many times over, and a part of a
-    /// hundred thousand triangles should be read and indexed once. The length and the date
-    /// are in the key, so an edited file is read again.
+    /// hundred thousand triangles should be indexed once. The file is read and hashed every
+    /// time, which is milliseconds, and the surface is built again only when the bytes differ:
+    /// a length and a date can both survive a re-export, and the manifest hashes the bytes. One
+    /// entry a file and unit, so a part edited fifty times in a long session holds one surface.
     /// </remarks>
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, double, long, long), Geometry.TriangleMesh> Meshes = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string File, double Unit), (string Hash, Geometry.TriangleMesh Mesh)> Meshes = new();
 
     /// <summary>Validates and compiles a document, the folder its files are in already set.</summary>
     private static ModelValidation Check(
@@ -2602,22 +2604,32 @@ public static class ModelValidator
             return null;
         }
 
-        var file = Path.GetFullPath(electrode.File, meshDirectory ?? Directory.GetCurrentDirectory());
+        // Combined and then made full, so a folder given relative to the working directory
+        // resolves as a gas field's does and is not refused as a base.
+        var file = Path.GetFullPath(Path.Combine(meshDirectory ?? string.Empty, electrode.File));
 
         Geometry.TriangleMesh mesh;
 
         try
         {
-            var info = new FileInfo(file);
-
-            if (!info.Exists)
+            if (!File.Exists(file))
             {
                 throw new FileNotFoundException("there is no such file");
             }
 
-            mesh = Meshes.GetOrAdd(
-                (file, unit.Value.SiValue, info.Length, info.LastWriteTimeUtc.Ticks),
-                key => Geometry.TriangleMesh.Read(key.Item1, key.Item2));
+            var bytes = File.ReadAllBytes(file);
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+            var key = (file, unit.Value.SiValue);
+
+            if (Meshes.TryGetValue(key, out var held) && held.Hash == hash)
+            {
+                mesh = held.Mesh;
+            }
+            else
+            {
+                mesh = Geometry.TriangleMesh.Read(bytes, unit.Value.SiValue);
+                Meshes[key] = (hash, mesh);
+            }
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
@@ -2811,6 +2823,31 @@ public static class ModelValidator
             Potential = potential.Value.SiValue,
             Taps = Taps(electrode, drives, path, p, errors),
         };
+
+        // A key that belongs to a mesh, on a shape that is not one, binds cleanly and would be
+        // dropped: an offset that moves nothing, or a file hashed as an input and never read.
+        if (electrode.Shape != "mesh")
+        {
+            var stray = electrode.File is not null ? "file"
+                : electrode.FileUnit is not null ? "fileUnit"
+                : electrode.OffsetX is not null ? "offsetX"
+                : electrode.OffsetY is not null ? "offsetY"
+                : electrode.OffsetZ is not null ? "offsetZ"
+                : null;
+
+            if (stray is not null)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{path}/{stray}",
+                    Constraint = $"'{name}' is a {electrode.Shape ?? "(no shape)"}, and '{stray}' belongs to a mesh alone",
+                    Observed = new ObservedValue(0.0, electrode.Shape ?? "(none)"),
+                    Suggestion = "remove it, or make this electrode \"shape\": \"mesh\"; a typed shape is placed by its own lengths",
+                });
+                return null;
+            }
+        }
 
         switch (electrode.Shape)
         {
@@ -3245,6 +3282,19 @@ public static class ModelValidator
             }
 
             case "mesh":
+                if (electrode.TiltHalfTurns is not null || electrode.TiltAxis is not null)
+                {
+                    errors.Add(new EinzelError
+                    {
+                        Code = ErrorCodes.SchemaInvalid,
+                        Path = $"{path}/{(electrode.TiltHalfTurns is not null ? "tiltHalfTurns" : "tiltAxis")}",
+                        Constraint = $"'{name}' is a mesh and only a box may be tilted",
+                        Observed = new ObservedValue(0.0, "mesh"),
+                        Suggestion = "export the part from CAD in the orientation it has in the instrument; a mesh is placed by its offsets and not turned",
+                    });
+                    return null;
+                }
+
                 return CompileMesh(electrode, common, name, path, p, errors);
 
             default:
