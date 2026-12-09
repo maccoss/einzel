@@ -261,9 +261,15 @@ another potential shares no metal with the plate; and in a drawing.
   at `subtract/N/shape`: cut it into the electrode's own `prism` or `revolve` outline.
 - **Any electrode shape may be cut**, a prism or a revolved outline included.
 - **Carry a hole past the face it opens through**, as the bore above runs from 4 to 7 mm
-  through a plate from 5 to 6. One that stops exactly on the face is allowed for - the two
-  are different expressions and agree to a rounding - but a hole that visibly runs through
-  leaves nothing to allow for.
+  through a plate from 5 to 6. One that stops exactly on the face is open there by rule -
+  a mesh node on the mouth is free, an arm across it meets the metal at the hole's edge,
+  and a line through meets nothing on the way in or out - but the two are different
+  expressions that agree only to a rounding, and a hole that visibly runs through leaves
+  nothing to rule on.
+- **The distance `einzel probe` reports near a cut electrode is a lower bound.** In or over
+  a hole it is the hole's own depth at that point, which is never more than the distance to
+  the nearest metal and can be less: 0.5 mm where the rim is 2.06 mm away, half a
+  millimeter above the plate in the example. Whether a point is in the metal is exact.
 - A hole that does not reach its electrode is refused, since it cuts nothing; a mistake
   inside a hole is located there (`.../subtract/0/radius`); and a stage that moves or
   resizes a hole is refused as one that moves the electrode is.
