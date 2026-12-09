@@ -177,8 +177,13 @@ public static class EngineBuild
     /// 10: the turning-point cap is scaled by the larger of the launch's speed and the ion's own,
     /// so a flight that decelerates while faster than it was launched takes different steps.
     /// </para>
+    /// <para>
+    /// 11: beside a conductor a solved cross-section's field is interpolated over the potential
+    /// continued into the metal, not over the flat values inside it, so every flight that passes
+    /// within two cells of a surface moves - by tens of percent of the local field on a coarse mesh.
+    /// </para>
     /// </remarks>
-    public const int SolverBehaviourVersion = 10;
+    public const int SolverBehaviourVersion = 11;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

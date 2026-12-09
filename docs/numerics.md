@@ -1148,6 +1148,84 @@ electrodes, so the convergence factor degrades — has a concrete cost that is e
 underestimate, because the geometry that shows it worst is the simplest one anybody
 would write.
 
+## The field beside a conductor: the interpolant reads the potential continued into the metal
+
+The solve puts a conductor's surface between nodes and gets the free nodes right to second
+order. An ion does not fly through nodes. It flies through a cubic interpolant over a
+four-by-four stencil of them, and beside a conductor that stencil reaches into the metal,
+where every node holds the conductor's potential. The true potential has a finite slope
+outside the surface and none inside, so the cubic was being fitted through a kink.
+
+**Measured**, on a round rod in a box whose edges carry the exact logarithmic potential, so
+that the field is `A / r` everywhere outside the rod: the relative error of the interpolated
+field over 720 rays, worst case, at a set distance from the surface in cells.
+
+| cells from the surface | 64 intervals, before | 256, before | 64, after | 128, after | 256, after |
+| --- | --- | --- | --- | --- | --- |
+| 0.10 | 54 % | 55 % | 6.2 % | 1.5 % | 0.39 % |
+| 0.25 | 41 % | 41 % | 4.2 % | 1.4 % | 0.38 % |
+| 0.50 | 23 % | 25 % | 1.1 % | 0.82 % | 0.25 % |
+| 1.00 | 13 % | 12 % | 1.1 % | 0.24 % | 0.05 % |
+| 1.50 | 2.8 % | 3.8 % | 0.29 % | 0.10 % | 0.04 % |
+| 2.00 | 0.32 % | 0.30 % | 0.27 % | 0.08 % | 0.03 % |
+| 4.00 | 0.24 % | 0.02 % | 0.24 % | 0.07 % | 0.02 % |
+
+**Before, the error within a cell of the surface did not fall with the mesh at all.** It is a
+property of the kink, so refining shrank the band it occupied and left its size alone: an
+ion passing within a cell and a half of a curved electrode met a field wrong by tens of
+percent at every mesh. That is where slits, apertures and trap rods put ions.
+
+**The fix is in what the interpolant reads, not in the solve** (`ConductorExtension`). For
+each cell with a free corner and metal in its stencil, the stencil's metal nodes are replaced
+by the smooth continuation of the potential from the cell's own side of the surface: along
+each grid line, the polynomial through the free nodes and the surface point the cut link
+records (its distance and its potential), carried on into the metal. A node reached along
+two lines takes the mean. After it the error falls fourfold for each halving of the cell,
+at every distance.
+
+Five decisions worth knowing.
+
+- **Per cell, not per node.** A node inside a thin plate has a different continuation for
+  each face, and which is wanted depends on where the question is asked from. Checked on a
+  plate 1.3 cells thick between two grounded plates at different distances, where the field
+  is exactly uniform in each gap and different in the two: a fiftieth of a cell from either
+  face the field is that gap's own, to every printed digit. Free nodes on the far side of
+  the plate are replaced as well, since the field there is no part of the field here.
+- **A surface close to a node leaves that node out.** With the surface at a fraction `theta`
+  of a cell past the last free node, a polynomial through both amplifies the solve's own
+  error by `1/theta`; below a half, the node is dropped and the next one back used.
+- **A cell clear of every conductor has no entry** and is read from the nodes exactly as
+  before, so a flight that stays more than two cells from metal is unchanged to the bit
+  (asserted on 3,000 points).
+
+- **Neighboring cells agree, so the field has no step where they meet.** Each cell's stencil
+  is its own copy, and the first version worked each copy out inside the stencil alone: a
+  line reaching a metal node from just outside one cell's stencil counted for its neighbor
+  and not for it, the two held different values for the node they share, and the field
+  stepped at the face between them by 5.9 / 1.1 / 0.4 percent of itself at 64 / 128 / 256
+  intervals - the potential by a thousandth of a cell's worth, an energy error at every face
+  an ion crossed beside metal. The continuation is now worked out over the stencil and four
+  nodes beyond it on every side, which puts every line and every carry that reaches the
+  stencil inside both cells' windows, and only the stencil is kept. The step is gone to the
+  resolution of the measurement (1e-8), and the accuracy table above is unchanged by it.
+- **A corner keeps the metal's own potential.** At a corner of the metal the row's
+  continuation and the column's disagree by as much as either departs from the metal, and
+  their mean belongs to neither face: on the einzel lens it made the interpolant read
+  506.6 V and -7.2 V on the bore's surface beside the tubes' ends, where the range is 0 to
+  500. A metal node whose two continuations differ by more than half of what the further one
+  departs from the metal's potential keeps that potential, as every metal node did before.
+  The lens surface then reads 0 to 500 to a rounding.
+
+What it does not do. A cell whose free corners are not joined by uncut edges (a conductor
+thinner than a cell passes through it) is left as it was, and so is a cell on the edge of
+the domain. **The volume interpolant is not changed**: a tricubic stencil is 64 nodes and a
+continued copy per near-surface cell would be half a kilobyte each, which on a volume mesh
+is too much to hold that way. The same kink is in every volume field and is not measured
+here. And a sharp corner has a singular field that no polynomial continues.
+
+It costs 128 bytes for each cell beside a conductor, held with the field, and two bits a
+cell to find them. On the test rod that is 260 of 16,384 cells.
+
 ## Galerkin coarsening, and the choice between two hierarchies
 
 `A_coarse = R A_fine P`. Rediscretising on a coarse grid asks the geometry what it looks

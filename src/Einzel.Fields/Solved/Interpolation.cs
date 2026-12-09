@@ -54,6 +54,7 @@ public interface IFieldInterpolant
 public sealed class BicubicInterpolant : IFieldInterpolant
 {
     private readonly ScalarField2D _field;
+    private readonly ConductorExtension? _extension;
 
     /// <summary>Creates an interpolant over a field.</summary>
     /// <param name="field">The gridded values.</param>
@@ -62,6 +63,20 @@ public sealed class BicubicInterpolant : IFieldInterpolant
     {
         ArgumentNullException.ThrowIfNull(field);
         _field = field;
+    }
+
+    /// <summary>
+    /// Creates an interpolant that reads the potential's smooth continuation into the
+    /// conductors beside each cell, where there is one.
+    /// </summary>
+    /// <param name="field">The solved potential.</param>
+    /// <param name="extension">
+    /// The continuation (<see cref="ConductorExtension"/>), or null to read the nodes alone.
+    /// </param>
+    public BicubicInterpolant(ScalarField2D field, ConductorExtension? extension)
+        : this(field)
+    {
+        _extension = extension;
     }
 
     /// <inheritdoc/>
@@ -73,6 +88,17 @@ public sealed class BicubicInterpolant : IFieldInterpolant
         Locate(x, y, out var i, out var j, out var tx, out var ty);
 
         Span<double> column = stackalloc double[4];
+
+        // Beside a conductor the stencil is the potential continued from this cell's side.
+        if (_extension is not null && _extension.TryGet(i, j, out var continued))
+        {
+            for (var n = 0; n < 4; n++)
+            {
+                column[n] = CatmullRom(continued.Slice(n * 4, 4), tx);
+            }
+
+            return CatmullRom(column, ty);
+        }
 
         for (var n = 0; n < 4; n++)
         {
@@ -90,6 +116,20 @@ public sealed class BicubicInterpolant : IFieldInterpolant
 
         Span<double> column = stackalloc double[4];
         Span<double> columnDerivative = stackalloc double[4];
+
+        if (_extension is not null && _extension.TryGet(i, j, out var continued))
+        {
+            for (var n = 0; n < 4; n++)
+            {
+                var along = continued.Slice(n * 4, 4);
+                column[n] = CatmullRom(along, tx);
+                columnDerivative[n] = CatmullRomDerivative(along, tx);
+            }
+
+            dx = CatmullRom(columnDerivative, ty) / _field.Grid.SpacingX;
+            dy = CatmullRomDerivative(column, ty) / _field.Grid.SpacingY;
+            return;
+        }
 
         for (var n = 0; n < 4; n++)
         {

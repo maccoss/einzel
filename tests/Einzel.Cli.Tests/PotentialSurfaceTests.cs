@@ -112,7 +112,10 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
 
         // And free space is not flattened: the bore between the plateaus climbs toward them.
         var bore = Enumerable.Range(0, surface.Values.Count).Where(k => surface.Inside[k] is null).Select(k => surface.Values[k]).ToList();
-        Assert.True(bore.Max() > 300.0 && bore.Max() < 500.0, $"bore peaks at {bore.Max()} V");
+        // Up to the 500 V of the surface itself and no further: a sample on the tube's inner
+        // face is not inside it, and reads the face's potential to a rounding.
+        Assert.True(bore.Max() > 300.0 && bore.Max() <= 500.0 + 1e-9, $"bore peaks at {bore.Max()} V");
+        Assert.True(bore.Min() >= -1e-9, $"bore dips to {bore.Min()} V");
     }
 
     /// <summary>The potential energy is q phi: a negative ion's hills are a positive ion's valleys.</summary>

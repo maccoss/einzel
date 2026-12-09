@@ -1149,6 +1149,13 @@ public static class GeometryBuilder
         return [.. solves.Select(channel => channel with { Report = channel.Report with { Warnings = warnings } })];
     }
 
+    /// <summary>
+    /// The interpolant for points inside a transparent electrode: the nodes as solved, with no
+    /// continuation. Null where the solve has no such electrode, which is nearly always.
+    /// </summary>
+    private static BicubicInterpolant? WithinGrids(CompiledSolvedField solve, ScalarField2D potential) =>
+        solve.Electrodes.Any(e => e.Transparent) ? new BicubicInterpolant(potential) : null;
+
     /// <summary>Solves one channel's pattern, and lets go of everything but its potential.</summary>
     /// <param name="solve">The declared geometry.</param>
     /// <param name="grid">The finest grid.</param>
@@ -1169,7 +1176,7 @@ public static class GeometryBuilder
     /// </para>
     /// </remarks>
     private static (ScalarField2D Potential, SolveReport Report, int FixedNodes, int CutLinks,
-        IReadOnlyList<Core.Results.ValidityWarning>? MeshWarnings) SolvePattern(
+        IReadOnlyList<Core.Results.ValidityWarning>? MeshWarnings, ConductorExtension? Extension) SolvePattern(
         CompiledSolvedField solve, Grid2D grid, Func<CompiledElectrode, double>? potentialOf, bool askMesh)
     {
         var mask = BuildMask(solve, grid, potentialOf);
@@ -1182,7 +1189,10 @@ public static class GeometryBuilder
 
         var warnings = askMesh ? MeshWarnings(solve, grid, mask) : null;
 
-        return (potential, report, mask.FixedCount, mask.Cuts?.CutCount ?? 0, warnings);
+        // Made here, while the mask that knows where the surfaces are is still alive.
+        var extension = ConductorExtension.Build(potential, mask);
+
+        return (potential, report, mask.FixedCount, mask.Cuts?.CutCount ?? 0, warnings, extension);
     }
 
     /// <summary>A solve's reflection, its plane edge's continuity decided from the boundary condition.</summary>
@@ -1319,9 +1329,10 @@ public static class GeometryBuilder
 
         var solved = new SolvedField2D(
             potential,
-            new BicubicInterpolant(potential),
+            new BicubicInterpolant(potential, ConductorExtension.Build(potential, mask)),
             boundaryIsDiscontinuous: solve.BoundaryIsDiscontinuous,
-            conductors: solve.Electrodes);
+            conductors: solve.Electrodes,
+            withinGrids: WithinGrids(solve, potential));
 
         IElectrostaticField field = solved;
 
@@ -1405,7 +1416,7 @@ public static class GeometryBuilder
             // does not reach. The scale was taken out during normalisation and put
             // back on the weight, so this solve is in units of that weight. Solved in a
             // frame of its own, which lets go of the mask - see SolvePattern.
-            var (potential, report, _, _, warnings) =
+            var (potential, report, _, _, warnings, extension) =
                 SolvePattern(solve, grid, Weighted(group.Pattern), askMesh: index == 0);
 
             meshWarnings ??= warnings;
@@ -1413,9 +1424,10 @@ public static class GeometryBuilder
 
             IElectrostaticField basis = new SolvedField2D(
                 potential,
-                new BicubicInterpolant(potential),
+                new BicubicInterpolant(potential, extension),
                 boundaryIsDiscontinuous: solve.BoundaryIsDiscontinuous,
-                conductors: solve.Electrodes);
+                conductors: solve.Electrodes,
+                withinGrids: WithinGrids(solve, potential));
 
             if (solve.Symmetry == SolveSymmetry.Cylindrical)
             {

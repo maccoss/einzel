@@ -6671,3 +6671,66 @@ Two findings from Stage 1 that bear on the spec:
   covers a grid and solid electrodes collects on the solid ones, where it was refused; a
   name covering only grids is still refused. Each has a test that fails with its fix
   reverted.
+
+- **The field beside a conductor was wrong by tens of percent at every mesh, and now converges.**
+  The solve places a conductor's surface between nodes (cut cells) and gets the free nodes
+  right to second order; the bicubic interpolant an ion flies through then read a four-by-four
+  stencil that reaches into the metal, where every node holds the conductor's potential. The
+  true potential has a slope outside the surface and none inside, so the cubic was fitted
+  through a kink. **Measured** on a round rod in a box whose edges carry the exact
+  logarithmic potential, worst relative error of the field over 720 rays: a tenth of a cell
+  from the surface **54 / 55 / 55 percent at 64 / 128 / 256 intervals**, one cell out 13 / 12
+  / 12, and correct only from two cells out. It did not fall with the mesh at all: refining
+  shrank the band and left the error in it alone. Slits, apertures and trap rods put ions
+  there.
+
+  `ConductorExtension` replaces, for each cell with a free corner and metal in its stencil,
+  the metal nodes by the smooth continuation of the potential from that cell's own side of
+  the surface: along each grid line the polynomial through the free nodes and the surface
+  point the cut link records, carried on into the metal. After it: **6.2 / 1.5 / 0.39
+  percent** at a tenth of a cell and 1.1 / 0.24 / 0.05 at one cell, fourfold a halving. Per
+  cell rather than per node, because a node inside a thin plate has a different continuation
+  for each face: on a plate 1.3 cells thick between grounded plates at different distances
+  the field a fiftieth of a cell from either face is that side's own uniform field to 1e-6.
+  Cells clear of every conductor read exactly what they did, to the bit (16,124 of 16,384 in
+  the test geometry), so a flight that stays two cells from metal does not move. Stored
+  exactly, 16 values a continued cell plus two bits a cell, through `GridArrays`, so the
+  memory tests see it.
+
+  **Every flight that passes within two cells of a conductor moves**, so the
+  solver-behaviour version goes to 11. **Not done**: the volume (tricubic) interpolant has
+  the same defect and is unchanged; `PlanarMirror`'s own interpolant is unchanged; a cell
+  whose free corners are not connected to each other through free arms (a gap narrower than
+  a cell) keeps the plain stencil. `FieldNearConductorTests`; `docs/numerics.md`, "The field
+  beside a conductor". Mutation-checked: the gradient reading the plain stencil, the
+  continuation replaced by the surface's own value, and the builder handing the interpolant
+  no continuation each fail the curved-surface and thin-plate tests; the third test, that
+  cells clear of metal are unchanged to the bit, is the control and passes under all three.
+
+  **CI and review each found a defect in the first version.** A test of the lens's potential
+  surface failed: beside a tube's end the interpolant read 506.6 V and -7.2 V on a surface
+  whose range is 0 to 500. At a corner of the metal the row's continuation and the column's
+  disagree by as much as either departs from the metal, and their mean belongs to neither
+  face; a metal node whose two continuations differ by more than half of what the further
+  departs keeps the metal's potential, and the lens reads 0 to 500 to a rounding. And the
+  field **stepped between neighboring cells**: each cell worked its stencil out alone, so a
+  line reaching a shared metal node from just outside one stencil counted for the neighbor
+  only. Measured across every cell face within three cells of the rod: the field stepped by
+  5.9 / 1.1 / 0.4 percent of itself at 64 / 128 / 256 intervals and the potential by a
+  thousandth of a cell's worth, an energy error at every face crossed beside metal, where
+  the plain interpolant was continuous. The continuation is now worked out over the stencil
+  and four nodes beyond it, so both cells see every line that reaches a shared node; the
+  step is 2e-8 to 6e-8 (the measurement's own resolution) and the accuracy table is
+  unchanged. `TheFieldIsContinuousAcrossCellFacesBesideTheSurface` fails with the margin at
+  zero. Cells with no metal or cut in their stencil are now passed over before the flood.
+  The retained continuation (128 bytes a cell beside metal) is not in the memory statement,
+  which its remarks now say.
+
+  **And merging it with the transparent grid found a third.** A grid is flown through, and
+  inside its metal the continuation is the outside potential carried on: a ramp where an ion
+  inside a grid should find none. On a grid two cells thick in 2 kV/m it stood 0.26 V above
+  the grid's potential just inside one face - ten times the thermal energy of an ion in gas -
+  and a density that passed the grid at 98 percent passed at 12. A point inside a transparent
+  electrode is now read from the nodes as solved, with no continuation
+  (`SolvedField2D`'s `withinGrids`); the density test reads 9,835 of 10,000 again, and the
+  ion's flight through the grid is 5e-6 from its closed form, where it was 1e-5.

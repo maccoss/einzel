@@ -744,3 +744,9 @@ Carried forward from v26.1.0 until they change:
   electrode hold its potential and stop nothing, for ion flights and for gas-phase density
   runs. It models the fine mesh between two regions of different field; the fraction a real
   mesh stops and the lensing at its openings are not included.
+- **The field close to an electrode is now accurate.** Within about a cell and a half of a
+  curved or off-grid electrode surface the interpolated field in a 2-D or axisymmetric solve
+  was wrong by tens of percent whatever the mesh; it now converges at second order (0.4
+  percent a tenth of a cell from the surface at 256 intervals, where it was 55). Results for
+  ions that pass close to metal - through slits and apertures, near trap rods - will change;
+  flights that stay two cells clear do not. 3-D solves are not yet corrected.
