@@ -6815,6 +6815,16 @@ Two findings from Stage 1 that bear on the spec:
   for those is in the workflow (fewer projects at once, or a longer connection timeout) and
   is not made here.
 
+- **CI runs two test projects at a time, and gives a test host five minutes to answer.**
+  `dotnet test` on the solution started a test host for every project at once on a four-core
+  runner, each running its classes in parallel and starting children of its own; that is
+  what starved the tests fixed in the entry above, and twice it failed a run in which no test
+  failed ("vstest.console process failed to connect to testhost process after 90 seconds").
+  The test step now passes `-m:2`, MSBuild's node count, and sets
+  `VSTEST_CONNECTION_TIMEOUT` to 300. What it costs in wall clock is read off the pull
+  request's own runs and recorded there, not predicted here. The release workflow's test
+  gate ran the same solution-wide command and has the same two settings now (from review).
+
 - **`einzel estimate --snapshots` takes a mixture that has a timeline.** A mixture's run was
   refused recorded instants because it recorded none; since schema 0.18 one walked through a
   sequence does (`SequencedMixtureRun`), and the estimate still refused it. It is billed now,
