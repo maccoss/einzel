@@ -75,6 +75,22 @@ public sealed record CompiledElectrode3D
     /// <summary>A name, used in reporting and as the basis-field label.</summary>
     public required string Name { get; init; }
 
+    /// <summary>
+    /// Shapes cut out of this electrode: where one of them is, there is no metal.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A plate with a hole in it, a block with a bore, a slot. Each is a box, a sphere or a
+    /// cylinder - the convex primitives, for which the stretch of a segment inside is one
+    /// interval in closed form - and holds nothing of its own: only where it is matters.
+    /// </para>
+    /// <para>
+    /// Empty leaves every query exactly what it was, to the bit: the distance and entry
+    /// below ask it first and take the solid's own code when there is none.
+    /// </para>
+    /// </remarks>
+    public IReadOnlyList<CompiledElectrode3D> Holes { get; init; } = [];
+
     /// <summary>Which shape this is.</summary>
     public required Electrode3DShape Shape { get; init; }
 
@@ -257,8 +273,28 @@ public sealed record CompiledElectrode3D
     /// larger than it is; past that the sub-cell machinery is still recording a
     /// surface, but on arms so short that the coefficients it produces are enormous
     /// and the coarse operator is ill-conditioned rather than merely coarse.
+    /// <para>
+    /// A hole counts: a bore narrower than the electrode is the feature a mesh has to hold,
+    /// and one a coarse level cannot hold is filled in there as surely as a thin plate is lost.
+    /// </para>
     /// </remarks>
-    public double CharacteristicSize => Shape switch
+    public double CharacteristicSize
+    {
+        get
+        {
+            var size = SolidSize;
+
+            for (var i = 0; i < Holes.Count; i++)
+            {
+                size = Math.Min(size, Holes[i].SolidSize);
+            }
+
+            return size;
+        }
+    }
+
+    /// <summary>The smallest half-extent of the shape as declared, its holes not counted.</summary>
+    private double SolidSize => Shape switch
     {
         Electrode3DShape.Sphere => Radius,
         Electrode3DShape.Cylinder => Math.Min(Radius, 0.5 * Math.Abs(Upper - Lower)),
@@ -451,7 +487,27 @@ public sealed record CompiledElectrode3D
     /// <param name="y">y, in metres.</param>
     /// <param name="z">z, in metres.</param>
     /// <returns>The signed distance, in metres.</returns>
+    /// <remarks>
+    /// With <see cref="Holes"/> this is the larger of the solid's distance and the negated
+    /// distance of each hole. Its sign is exact - negative in the metal, positive in a hole
+    /// and outside - and its size is never more than the true distance to the surface, which
+    /// is what a search that steps by it, and a root-find on its sign, both need. It is the
+    /// true distance except near where a hole's wall meets the solid's face.
+    /// </remarks>
     public double SignedDistance(double x, double y, double z)
+    {
+        var distance = SolidDistance(x, y, z);
+
+        for (var i = 0; i < Holes.Count; i++)
+        {
+            distance = Math.Max(distance, -Holes[i].SolidDistance(x, y, z));
+        }
+
+        return distance;
+    }
+
+    /// <summary>The signed distance to the shape as declared, its holes not yet cut.</summary>
+    private double SolidDistance(double x, double y, double z)
     {
         switch (Shape)
         {
@@ -584,8 +640,101 @@ public sealed record CompiledElectrode3D
     public double? FirstEntry(
         double fromX, double fromY, double fromZ, double toX, double toY, double toZ, double slack)
     {
-        double low;
-        double high;
+        if (Holes.Count == 0)
+        {
+            return SolidEntry(fromX, fromY, fromZ, toX, toY, toZ, slack);
+        }
+
+        // The stretch of the segment inside each hole, as fractions of it. A hole is convex,
+        // so that is one interval; and it is taken with the slack turned round, so a segment
+        // lying in the plane of a hole's wall is in the metal and not in the hole - the same
+        // side a node on a face is given, the conductor's.
+        Span<double> inside = Holes.Count <= HolesOnStack
+            ? stackalloc double[2 * Holes.Count]
+            : new double[2 * Holes.Count];
+
+        for (var i = 0; i < Holes.Count; i++)
+        {
+            if (Holes[i].ConvexInterval(fromX, fromY, fromZ, toX, toY, toZ, -slack, out var low, out var high))
+            {
+                inside[2 * i] = low;
+                inside[(2 * i) + 1] = high;
+            }
+            else
+            {
+                inside[2 * i] = double.PositiveInfinity;
+                inside[(2 * i) + 1] = double.NegativeInfinity;
+            }
+        }
+
+        var dx = toX - fromX;
+        var dy = toY - fromY;
+        var dz = toZ - fromZ;
+
+        // Walk along the segment: into the solid, and if that is inside a hole, on to where
+        // the hole ends, and into the solid again from there. A hole's far wall can be passed
+        // once, so this ends within a pass a hole.
+        var at = 0.0;
+
+        for (var pass = 0; pass <= Holes.Count; pass++)
+        {
+            var entry = SolidEntry(
+                fromX + (at * dx), fromY + (at * dy), fromZ + (at * dz), toX, toY, toZ, slack);
+
+            if (entry is null)
+            {
+                return null;
+            }
+
+            // Back onto the whole segment's own fractions.
+            at += entry.Value * (1.0 - at);
+
+            var leaves = double.NegativeInfinity;
+
+            for (var i = 0; i < Holes.Count; i++)
+            {
+                // Within a billionth of the segment of a hole's mouth is in it, and of its far
+                // wall is at the wall: a hole meant to open on a face is written as another
+                // expression than the face and agrees with it to a rounding.
+                if (inside[2 * i] - HoleEdge <= at && at < inside[(2 * i) + 1] - HoleEdge)
+                {
+                    leaves = Math.Max(leaves, inside[(2 * i) + 1]);
+                }
+            }
+
+            if (leaves == double.NegativeInfinity)
+            {
+                return at;
+            }
+
+            if (leaves >= 1.0)
+            {
+                return null;
+            }
+
+            at = leaves;
+        }
+
+        return null;
+    }
+
+    /// <summary>How many holes' intervals <see cref="FirstEntry(double, double, double, double, double, double, double)"/> keeps on the stack.</summary>
+    private const int HolesOnStack = 32;
+
+    /// <summary>How near a hole's end, as a fraction of the segment, counts as on it.</summary>
+    private const double HoleEdge = 1e-9;
+
+    /// <summary>
+    /// The fractions of a segment over which it lies inside this shape, for the shapes that
+    /// are convex: a box, a sphere, a cylinder.
+    /// </summary>
+    /// <returns>False when the segment's line misses the shape altogether.</returns>
+    private bool ConvexInterval(
+        double fromX, double fromY, double fromZ, double toX, double toY, double toZ, double slack,
+        out double low, out double high)
+    {
+        low = 0.0;
+        high = 0.0;
 
         switch (Shape)
         {
@@ -602,33 +751,20 @@ public sealed record CompiledElectrode3D
                     || !Slab(fromLocalY, toLocalY, MinY, MaxY, slack, out var yLow, out var yHigh)
                     || !Slab(fromLocalZ, toLocalZ, MinZ, MaxZ, slack, out var zLow, out var zHigh))
                 {
-                    return null;
+                    return false;
                 }
 
                 low = Math.Max(xLow, Math.Max(yLow, zLow));
                 high = Math.Min(xHigh, Math.Min(yHigh, zHigh));
-                break;
+                return true;
             }
 
             case Electrode3DShape.Sphere:
-            {
-                if (!Quadratic(
+                return Quadratic(
                     fromX - CentreX, toX - fromX,
                     fromY - CentreY, toY - fromY,
                     fromZ - CentreZ, toZ - fromZ,
-                    Radius, 0.0, out low, out high))
-                {
-                    return null;
-                }
-
-                break;
-            }
-
-            case Electrode3DShape.Prism:
-                return PrismEntry(fromX, fromY, fromZ, toX, toY, toZ, slack);
-
-            case Electrode3DShape.Revolve:
-                return RevolveEntry(fromX, fromY, fromZ, toX, toY, toZ, slack);
+                    Radius, 0.0, out low, out high);
 
             case Electrode3DShape.Cylinder:
             {
@@ -641,18 +777,50 @@ public sealed record CompiledElectrode3D
                     0.0, 0.0,
                     Radius, slack, out var radialLow, out var radialHigh))
                 {
-                    return null;
+                    return false;
                 }
 
                 if (!Slab(fromAlong, toAlong, Lower, Upper, slack, out var axialLow, out var axialHigh))
                 {
-                    return null;
+                    return false;
                 }
 
                 low = Math.Max(radialLow, axialLow);
                 high = Math.Min(radialHigh, axialHigh);
+                return true;
+            }
+
+            default:
+                throw Unhandled();
+        }
+    }
+
+    /// <summary>Where a segment first enters the shape as declared, its holes not yet cut.</summary>
+    private double? SolidEntry(
+        double fromX, double fromY, double fromZ, double toX, double toY, double toZ, double slack)
+    {
+        double low;
+        double high;
+
+        switch (Shape)
+        {
+            case Electrode3DShape.Box:
+            case Electrode3DShape.Sphere:
+            case Electrode3DShape.Cylinder:
+            {
+                if (!ConvexInterval(fromX, fromY, fromZ, toX, toY, toZ, slack, out low, out high))
+                {
+                    return null;
+                }
+
                 break;
             }
+
+            case Electrode3DShape.Prism:
+                return PrismEntry(fromX, fromY, fromZ, toX, toY, toZ, slack);
+
+            case Electrode3DShape.Revolve:
+                return RevolveEntry(fromX, fromY, fromZ, toX, toY, toZ, slack);
 
             default:
                 throw Unhandled();

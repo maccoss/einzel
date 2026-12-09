@@ -754,3 +754,9 @@ Carried forward from v26.1.0 until they change:
   solved in a session and, when an edit changes only what electrodes hold, adds them up
   instead of solving again (0.15 s against 1.8 s on the 3-D parallel-plate example). The
   picture is marked as drawn from held fields; results and command-line runs always solve.
+
+- **A volume electrode may have holes (schema 0.21).** `subtract` on a `solved3d` electrode
+  lists boxes, spheres and cylinders cut out of it, so a plate with an aperture, a block
+  with a bore or a slotted plate is one electrode. Ions pass through the hole, the solver
+  resolves its wall as it does any face, and another electrode may sit inside it. Holes must
+  be one of those three shapes; cross-section solves are unchanged. `docs/model-format.md`.

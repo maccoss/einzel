@@ -2426,9 +2426,9 @@ public static class ModelValidator
         {
             var single = CompileElectrode3D(declared, name, path, drives, p, errors);
 
-            if (single is not null)
+            if (single is not null && WithHoles(single, declared, path, p, errors) is { } cut)
             {
-                into.Add(single with { Transparent = declared.Transparent });
+                into.Add(cut with { Transparent = declared.Transparent });
             }
 
             return;
@@ -2488,11 +2488,115 @@ public static class ModelValidator
                 scoped,
                 errors);
 
-            if (copy is not null)
+            if (copy is not null
+                && WithHoles(
+                    copy, declared,
+                    $"{path}/repeat/{k.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+                    scoped, errors) is { } cut)
             {
-                into.Add(copy with { Transparent = declared.Transparent });
+                into.Add(cut with { Transparent = declared.Transparent });
             }
         }
+    }
+
+    /// <summary>The shapes a hole may be: the convex ones, whose stretch of a segment is one interval.</summary>
+    private static readonly string[] HoleShapes = ["box", "sphere", "cylinder"];
+
+    /// <summary>Cuts an electrode's declared holes out of it, or says why one cannot be cut.</summary>
+    /// <returns>The electrode with its holes, or null when a hole was refused.</returns>
+    /// <remarks>
+    /// A hole is compiled as the electrode of the same shape would be, so its bounds, radius
+    /// and tilt are checked by the code that checks an electrode's, and then held to two
+    /// things of its own: it is one of the convex shapes, and it reaches the electrode it is
+    /// cut from. A hole clear of its electrode cuts nothing, which is a slip in a placement
+    /// far more often than an intention.
+    /// </remarks>
+    private static CompiledElectrode3D? WithHoles(
+        CompiledElectrode3D electrode,
+        Electrode3DDocument declared,
+        string path,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors)
+    {
+        if (declared.Subtract is not { Count: > 0 } subtract)
+        {
+            return electrode;
+        }
+
+        var holes = new List<CompiledElectrode3D>(subtract.Count);
+        var bounds = electrode.Bounds;
+        var refused = false;
+
+        for (var i = 0; i < subtract.Count; i++)
+        {
+            var hole = subtract[i];
+            var at = $"{path}/subtract/{i.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+
+            if (hole.Shape is null || !HoleShapes.Contains(hole.Shape, StringComparer.Ordinal))
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{at}/shape",
+                    Constraint =
+                        $"a shape cut out of electrode '{electrode.Name}' is a box, a sphere or a cylinder, "
+                        + $"and this one is {(hole.Shape is null ? "not given" : $"'{hole.Shape}'")}",
+                    Suggestion =
+                        "use \"box\", \"sphere\" or \"cylinder\"; a cut-out of another outline is written into "
+                        + "the electrode's own prism or revolve outline",
+                });
+
+                refused = true;
+                continue;
+            }
+
+            var compiled = CompileElectrode3D(
+                new Electrode3DDocument
+                {
+                    Shape = hole.Shape,
+                    MinX = hole.MinX, MinY = hole.MinY, MinZ = hole.MinZ,
+                    MaxX = hole.MaxX, MaxY = hole.MaxY, MaxZ = hole.MaxZ,
+                    CentreX = hole.CentreX, CentreY = hole.CentreY, CentreZ = hole.CentreZ,
+                    Radius = hole.Radius, Axis = hole.Axis, Lower = hole.Lower, Upper = hole.Upper,
+                    TiltAxis = hole.TiltAxis, TiltHalfTurns = hole.TiltHalfTurns,
+                    Potential = new QuantityValue(0.0, "V"),
+                },
+                $"{electrode.Name} hole {i.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+                at,
+                [],
+                p,
+                errors);
+
+            if (compiled is null)
+            {
+                refused = true;
+                continue;
+            }
+
+            var cut = compiled.Bounds;
+
+            if (cut.MinX > bounds.MaxX || cut.MaxX < bounds.MinX
+                || cut.MinY > bounds.MaxY || cut.MaxY < bounds.MinY
+                || cut.MinZ > bounds.MaxZ || cut.MaxZ < bounds.MinZ)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = at,
+                    Constraint =
+                        $"this shape is cut out of electrode '{electrode.Name}' and does not reach it: "
+                        + "the two do not overlap along at least one axis, so it cuts nothing",
+                    Suggestion = "check the hole's placement against the electrode's, or remove it",
+                });
+
+                refused = true;
+                continue;
+            }
+
+            holes.Add(compiled);
+        }
+
+        return refused ? null : electrode with { Holes = holes };
     }
 
     /// <summary>Compiles one 3D electrode, its repeat already applied.</summary>
@@ -3288,6 +3392,39 @@ public static class ModelValidator
         return stages;
     }
 
+    /// <summary>Whether two compiled electrodes are the same shape in the same place, holes included.</summary>
+    /// <remarks>
+    /// Every number that places metal: the shape's own, how a box is turned, how far an
+    /// outline is swept, and each hole by the same test. A turn and a sweep were not
+    /// compared before holes were added, so a stage that changed either passed.
+    /// </remarks>
+    private static bool SamePlace3D(CompiledElectrode3D a, CompiledElectrode3D b)
+    {
+        if (a.Shape != b.Shape || a.Axis != b.Axis
+            || a.MinX != b.MinX || a.MaxX != b.MaxX
+            || a.MinY != b.MinY || a.MaxY != b.MaxY
+            || a.MinZ != b.MinZ || a.MaxZ != b.MaxZ
+            || a.CentreX != b.CentreX || a.CentreY != b.CentreY || a.CentreZ != b.CentreZ
+            || a.Radius != b.Radius || a.Lower != b.Lower || a.Upper != b.Upper
+            || a.TiltAxis != b.TiltAxis || a.TiltHalfTurns != b.TiltHalfTurns
+            || a.FromHalfTurns != b.FromHalfTurns || a.ToHalfTurns != b.ToHalfTurns
+            || !a.Vertices.SequenceEqual(b.Vertices)
+            || a.Holes.Count != b.Holes.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < a.Holes.Count; i++)
+        {
+            if (!SamePlace3D(a.Holes[i], b.Holes[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>Whether two compilations put the same metal in the same places.</summary>
     private static bool SameGeometry3D(
         IReadOnlyList<CompiledElectrode3D> baseline,
@@ -3316,13 +3453,7 @@ public static class ModelValidator
             var a = baseline[i];
             var b = staged[i];
 
-            var moved = a.Shape != b.Shape || a.Axis != b.Axis
-                || a.MinX != b.MinX || a.MaxX != b.MaxX
-                || a.MinY != b.MinY || a.MaxY != b.MaxY
-                || a.MinZ != b.MinZ || a.MaxZ != b.MaxZ
-                || a.CentreX != b.CentreX || a.CentreY != b.CentreY || a.CentreZ != b.CentreZ
-                || a.Radius != b.Radius || a.Lower != b.Lower || a.Upper != b.Upper
-                || !a.Vertices.SequenceEqual(b.Vertices);
+            var moved = !SamePlace3D(a, b);
 
             if (moved)
             {

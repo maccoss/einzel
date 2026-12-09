@@ -1,4 +1,4 @@
-# Model format, schema 0.20
+# Model format, schema 0.21
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -232,6 +232,48 @@ an ion, projected onto the plane along its normal - says so with
 `detector.arrivals-beyond-instrument`, which cannot be suppressed and names how many
 and how far. A model with no solved domain declares no walls and is not warned
 about.
+
+**A volume electrode may have shapes cut out of it (schema 0.21).** `subtract` on a
+`solved3d` electrode lists shapes where the electrode has no metal: a hole through a plate,
+a bore, a slot.
+
+```json
+{ "name": "plate", "shape": "box",
+  "minX": { "value": -20, "unit": "mm" }, "maxX": { "value": 20, "unit": "mm" },
+  "minY": { "value": -20, "unit": "mm" }, "maxY": { "value": 20, "unit": "mm" },
+  "minZ": { "value": 5, "unit": "mm" },   "maxZ": { "value": 6, "unit": "mm" },
+  "potential": { "value": -500, "unit": "V" },
+  "subtract": [
+    { "shape": "cylinder", "axis": "z",
+      "centreX": { "value": 0, "unit": "mm" }, "centreY": { "value": 0, "unit": "mm" },
+      "radius": { "value": 2, "unit": "mm" },
+      "lower": { "value": 4, "unit": "mm" }, "upper": { "value": 7, "unit": "mm" } } ] }
+```
+
+The electrode is its own shape less every shape listed, everywhere an electrode is asked
+about: in the solve, where the hole's wall is a cut cell as any face is; where an ion
+strikes; where a density is absorbed; in the overlap check, so a rod through a bore at
+another potential shares no metal with the plate; and in a drawing.
+
+- **A hole is a `box`, a `sphere` or a `cylinder`**, written with the properties those
+  shapes take as electrodes (a box may be tilted). Those are the convex shapes, for which
+  the stretch of a line inside is one interval in closed form. Another outline is refused
+  at `subtract/N/shape`: cut it into the electrode's own `prism` or `revolve` outline.
+- **Any electrode shape may be cut**, a prism or a revolved outline included.
+- **Carry a hole past the face it opens through**, as the bore above runs from 4 to 7 mm
+  through a plate from 5 to 6. One that stops exactly on the face is allowed for - the two
+  are different expressions and agree to a rounding - but a hole that visibly runs through
+  leaves nothing to allow for.
+- A hole that does not reach its electrode is refused, since it cuts nothing; a mistake
+  inside a hole is located there (`.../subtract/0/radius`); and a stage that moves or
+  resizes a hole is refused as one that moves the electrode is.
+- A hole narrower than the electrode is its smallest feature, for the mesh warnings and
+  for how far the solver coarsens.
+- Under a `repeat`, a hole's placement may use the repeat's index.
+
+**Not in a cross-section.** A `solved2d` electrode takes no `subtract`: there a hole in a
+plate is two rectangles or a polygon, and an aperture in an axisymmetric solve is a
+rectangle that starts off the axis.
 
 **An electrode may be a grid (schema 0.20).** `"transparent": true` on an electrode, in a
 cross-section or a volume, makes it an ideal grid: it holds its potential in the solve
@@ -1392,7 +1434,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.20 all load, and a test reads a document at every version the
+Schema 0.1 through 0.21 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1404,7 +1446,8 @@ extrusion axis, 0.9 the polygon electrode, 0.10 parameter provenance, 0.11 an
 region, 0.13 several ion species in one run, 0.14 the revolved
 outline, 0.15 the uniform magnetic field, 0.16 a `radius` on the detector, 0.17 a `rate`
 on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 0.19
-`collectors` on the detector, and 0.20 `transparent` on an electrode. All
+`collectors` on the detector, 0.20 `transparent` on an electrode, and 0.21 `subtract` on a
+volume electrode. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,

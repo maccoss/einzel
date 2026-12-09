@@ -114,6 +114,71 @@ public sealed record SolvedField3DDocument
     public string? UpperZEdge { get; init; }
 }
 
+/// <summary>
+/// A shape cut out of a volume electrode: where it is, the electrode has no metal.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A box, a sphere or a cylinder, written with the same properties those shapes take as
+/// electrodes. It holds no potential and has no name: a hole is where metal is not.
+/// </para>
+/// <para>
+/// Carry a hole past the face it opens on. One written to end exactly at the face agrees
+/// with it only to a rounding, and although that is allowed for, a hole that visibly runs
+/// through leaves nothing to allow for.
+/// </para>
+/// </remarks>
+public sealed record HoleDocument
+{
+    /// <summary>The shape cut out: <c>box</c>, <c>sphere</c> or <c>cylinder</c>.</summary>
+    public string? Shape { get; init; }
+
+    /// <summary>A box's lower x bound.</summary>
+    public QuantityValue? MinX { get; init; }
+
+    /// <summary>A box's lower y bound.</summary>
+    public QuantityValue? MinY { get; init; }
+
+    /// <summary>A box's lower z bound.</summary>
+    public QuantityValue? MinZ { get; init; }
+
+    /// <summary>A box's upper x bound.</summary>
+    public QuantityValue? MaxX { get; init; }
+
+    /// <summary>A box's upper y bound.</summary>
+    public QuantityValue? MaxY { get; init; }
+
+    /// <summary>A box's upper z bound.</summary>
+    public QuantityValue? MaxZ { get; init; }
+
+    /// <summary>A sphere's or cylinder's center x.</summary>
+    public QuantityValue? CentreX { get; init; }
+
+    /// <summary>A sphere's or cylinder's center y.</summary>
+    public QuantityValue? CentreY { get; init; }
+
+    /// <summary>A sphere's or cylinder's center z.</summary>
+    public QuantityValue? CentreZ { get; init; }
+
+    /// <summary>A sphere's or cylinder's radius.</summary>
+    public QuantityValue? Radius { get; init; }
+
+    /// <summary>A cylinder's axis: <c>x</c>, <c>y</c> or <c>z</c>.</summary>
+    public string? Axis { get; init; }
+
+    /// <summary>Where a cylinder starts along its axis.</summary>
+    public QuantityValue? Lower { get; init; }
+
+    /// <summary>Where a cylinder ends along its axis.</summary>
+    public QuantityValue? Upper { get; init; }
+
+    /// <summary>The axis a box is turned about, as an electrode's <c>tiltAxis</c>.</summary>
+    public string? TiltAxis { get; init; }
+
+    /// <summary>How far a box is turned, in half turns, as an electrode's <c>tiltHalfTurns</c>.</summary>
+    public QuantityValue? TiltHalfTurns { get; init; }
+}
+
 /// <summary>A three-dimensional electrode, as it appears in a model document.</summary>
 public sealed record Electrode3DDocument : ITappedElectrode
 {
@@ -131,6 +196,17 @@ public sealed record Electrode3DDocument : ITappedElectrode
     /// </remarks>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool Transparent { get; init; }
+
+    /// <summary>
+    /// Shapes cut out of this electrode: a hole through a plate, a bore, a slot (schema 0.21).
+    /// </summary>
+    /// <remarks>
+    /// Each is a box, a sphere or a cylinder. The electrode is its own shape less every one
+    /// of these, in the solve, where an ion strikes and in a drawing alike. Under a
+    /// <c>repeat</c> a hole's placement may use the repeat's index, as the electrode's may.
+    /// </remarks>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<HoleDocument>? Subtract { get; init; }
 
     /// <summary>
     /// What the electrode is called: how a lost ion, a channel and an error name it, so it

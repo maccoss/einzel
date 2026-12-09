@@ -19,7 +19,7 @@ states the intent and these pages state the reality; both are noted.
 | [Coming from SIMION](coming-from-simion.md) | What maps to what, for someone who knows SIMION |
 | [Warning codes](warning-codes.md) | What each warning and error code means and what to do about it |
 | [Architecture](architecture.md) | Assemblies, layering, the four invariants, and why each exists |
-| [Model format](model-format.md) | Schema 0.20 in full: parameters and their provenance, expressions, fields (including a uniform magnetic field), electrodes (rectangle, disc, polygon, prism, revolve, edge profile), detectors with an optional radius, source clouds, ion species, drives, sequences, bounded analytic elements |
+| [Model format](model-format.md) | Schema 0.21 in full: parameters and their provenance, expressions, fields (including a uniform magnetic field), electrodes (rectangle, disc, polygon, prism, revolve, edge profile), detectors with an optional radius, source clouds, ion species, drives, sequences, bounded analytic elements |
 | [Device templates](device-templates.md) | Writing a new device as data, and the shipped templates, each with what solving it bought |
 | [Numerics](numerics.md) | Integrator, field solver, interpolation, and the accuracy budget |
 | [Sweeps and optimisation](optimisation.md) | Tolerance studies, sensitivity fields, Nelder-Mead and CMA-ES |
