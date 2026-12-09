@@ -6815,6 +6815,66 @@ Two findings from Stage 1 that bear on the spec:
   for those is in the workflow (fewer projects at once, or a longer connection timeout) and
   is not made here.
 
+- **CI runs two test projects at a time, and gives a test host five minutes to answer.**
+  `dotnet test` on the solution started a test host for every project at once on a four-core
+  runner, each running its classes in parallel and starting children of its own; that is
+  what starved the tests fixed in the entry above, and twice it failed a run in which no test
+  failed ("vstest.console process failed to connect to testhost process after 90 seconds").
+  The test step now passes `-m:2`, MSBuild's node count, and sets
+  `VSTEST_CONNECTION_TIMEOUT` to 300. What it costs in wall clock is read off the pull
+  request's own runs and recorded there, not predicted here. The release workflow's test
+  gate ran the same solution-wide command and has the same two settings now (from review).
+
+- **The dual-TIMS cycle with three mobilities, three beams and their own charge.** The
+  single-mobility space-charge row was recorded as the worst case, with a mixture left
+  unrun. Run: three mobilities five percent apart, 1e9 ions a second between them, mean-field
+  space charge, the shipped fill, scan, transfer and second scan (2 h 19 min at 512 x 32).
+  Each stores 3.99e6 before the transfer; 3.27e6 / 2.74e6 / 3.54e6 are held after it and
+  2.69e6 / 1.80e6 / 2.94e6 elute, **7.44e6 of 1.20e7 where one mobility delivered 6.3e6 of
+  1.19e7**. The 4.37e6 lost are on rings 37 to 42, the same rings. **The middle mobility
+  loses most** (2.13e6 against 1.24e6 and 1.00e6): it parks between the other two and is
+  pushed from both sides. Arrival times move from 3,043 / 3,319 / 3,568 us to 2,773 / 3,197 /
+  3,605, so the peaks are 424 and 408 us apart where they were 276 and 249, and their full
+  widths go from 193 / 188 / 184 us to 463 / 296 / 477: neighbors about 1.1 widths apart
+  where they were 1.45. The uncharged control is the mixture run of the entry above, same
+  model with `spaceCharge` removed and the beam a hundredth. One run, one mesh, an
+  axisymmetric mean field: recorded in `docs/device-templates.md` as a measure of what charge
+  does to this cycle and not as a capacity. A run at 1e8 a second was started and did not get
+  past 0.8 ms of its first scan; it has no result.
+
+- **`einzel estimate --snapshots` takes a mixture that has a timeline.** A mixture's run was
+  refused recorded instants because it recorded none; since schema 0.18 one walked through a
+  sequence does (`SequencedMixtureRun`), and the estimate still refused it. It is billed now,
+  and for more than a single population's eight bytes a node: every population is copied at
+  the instant and held until its phase ends, when their sum - the copy kept to the end - has
+  been made beside them, so an instant is a copy a species and one more
+  (`EstimateCommand.SnapshotCopies`). That is the most, reached when every instant falls in
+  one phase, and it is **counted from the code and not measured**; the single-population
+  figure is the measured one. The test is arithmetic on the grid: three instants on two
+  species over 4,225 nodes add 0.2901 MiB against 3 x 3 x 8 x 4,225 bytes, and one copy an
+  instant fails it. A mixture with no timeline is still refused, and says that is why.
+
+  **And SPEC said there was no magnetic field, three weeks after one shipped.** R2 of the
+  2026-11-14 review read "there is no B field and no velocity-dependent force anywhere"; a
+  declared uniform B and the v x B force landed the next day (PR #71, schema 0.15), with a
+  closed-form sector example, and neither SPEC nor this file recorded it. The entry now says
+  what exists and what is still refused by name - an imported or solved B, a fringe, B with
+  space charge or a density, a B that changes over a sequence - and that the amendment it said
+  was owed when the work started has not been written.
+
+  **And the test that failed this change's first Linux run is no longer about the runner.**
+  `EstimateSpansTests.ADeclaredPilotIsNotCalledAFloor` asks what the estimate says when a
+  pilot is flown at the declared resolution, and that pilot is flown only where the declared
+  solve is estimated under a second - at a rate measured on the machine as the test runs. An
+  idle workstation puts the lens's solve well under; a loaded runner put it over once, the
+  pilot was not flown, and the test failed on a branch that does not touch that code. The
+  budget is now a test seam (`EstimateCommand.DeclaredPilotSolveBudgetForTest`): the test
+  sets it to infinity, and the same model with a budget of zero is the control, not flown and
+  reported unknown. With the seam ignored the control fails; with the shipped budget cut to a
+  nanosecond, as a machine a billion times slower would see it, the test still passes. The
+  Astral test beside it still uses the shipped second, since a machine fast enough to solve
+  that volume in under one is not the direction a loaded runner errs in.
+
 - **A shape may be cut out of a volume electrode (schema 0.21).** A plate with a hole in it
   could not be written in a volume solve: a round plate with a round hole was a revolved
   rectangle, a slot was four boxes, and a square plate with a round hole was nothing. Now
