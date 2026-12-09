@@ -13,6 +13,23 @@ internal static class RunInputs
             yield return (velocity, "/transport/gas/velocityField/path");
         if (document.Transport?.Gas?.PressureField?.Path is string pressure && !string.IsNullOrWhiteSpace(pressure))
             yield return (pressure, "/transport/gas/pressureField/path");
+
+        // Every part an electrode reads from a file. The same file named by several electrodes
+        // is one input, recorded once by the first place that names it.
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        for (var f = 0; f < (document.Fields?.Count ?? 0); f++)
+        {
+            var electrodes = document.Fields![f].Solve3d?.Electrodes;
+
+            for (var e = 0; e < (electrodes?.Count ?? 0); e++)
+            {
+                if (electrodes![e].File is string mesh && !string.IsNullOrWhiteSpace(mesh) && seen.Add(mesh))
+                {
+                    yield return (mesh, $"/fields/{f}/solve3d/electrodes/{e}/file");
+                }
+            }
+        }
     }
 
     internal static IEnumerable<string> ImportedPaths(ModelDocument document) =>

@@ -283,6 +283,38 @@ public sealed record Electrode3DDocument : ITappedElectrode
 
 
     /// <summary>
+    /// For a <c>mesh</c>: the STL file holding the surface, relative to this model's own
+    /// folder (schema 0.22).
+    /// </summary>
+    /// <remarks>
+    /// Text or binary STL, a closed surface: every edge shared by exactly two triangles. The
+    /// file is read when the model is, and its contents are recorded with a run's other
+    /// inputs, so a result made from one version of the part is not mistaken for another's.
+    /// </remarks>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? File { get; init; }
+
+    /// <summary>
+    /// For a <c>mesh</c>: the unit the file's coordinates are in, such as <c>mm</c>. Required,
+    /// because an STL file does not say and a part read in the wrong one is a thousand times
+    /// the wrong size.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? FileUnit { get; init; }
+
+    /// <summary>For a <c>mesh</c>: how far to move the part along x from where its file puts it. Zero when absent.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public QuantityValue? OffsetX { get; init; }
+
+    /// <summary>For a <c>mesh</c>: how far to move the part along y. Zero when absent.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public QuantityValue? OffsetY { get; init; }
+
+    /// <summary>For a <c>mesh</c>: how far to move the part along z. Zero when absent.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public QuantityValue? OffsetZ { get; init; }
+
+    /// <summary>
     /// Prism or revolve: the outline's vertices, in order, in the outline's own plane. Runs
     /// with <c>count</c> and <c>index</c> are allowed, as for a polygon.
     /// </summary>

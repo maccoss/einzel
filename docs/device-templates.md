@@ -1567,14 +1567,14 @@ is not a width, and reading it as one overstates the packet by 1.9x.
 ## What is missing
 
 The two-dimensional primitives are `rectangle`, `disc`, `polygon` and `edgeProfile`; three
-dimensions add `box`, `sphere`, `cylinder`, `prism` and `revolve`. Symmetry covers translational
+dimensions add `box`, `sphere`, `cylinder`, `prism`, `revolve` and `mesh`. Symmetry covers translational
 invariance, an axis of rotation, mirror planes and discrete periodicity, so an einzel lens,
 a funnel and a stacked-ring guide are each one file.
 
 What is not covered: **a curved surface in a cross-section** other than a circle, so a
-hyperbolic rod is a polygon of many vertices rather than a curve; **mesh and grid
-electrodes**, which real instruments use and which cannot be modelled as their wires in a
-cross-section, since the wires run along the invariant axis; and **geometry that moves**, a
+hyperbolic rod is a polygon of many vertices rather than a curve; **the wires of a real
+grid**, which cannot be drawn in a cross-section, since they run along the invariant axis -
+an electrode marked `transparent` is the ideal grid that stands in for one; and **geometry that moves**, a
 stage being allowed to change what an electrode holds but not where it is.
 
 ---

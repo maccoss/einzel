@@ -1,4 +1,4 @@
-# Model format, schema 0.21
+# Model format, schema 0.22
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -514,7 +514,8 @@ there each distinct phase is its own supply and the solve count says so.
 Three simple primitives: `box` (a plate, a segment wall, a housing), `cylinder` (a rod, a
 tube, a ring - along `x`, `y` or `z`), and `sphere` (a bead, a rounded end). Two more take
 an outline: `prism` (a polygon extruded along an axis) and `revolve` (a polygon swept
-round an axis), each described in its own section below.
+round an axis), each described in its own section below. And one is not typed at all:
+`mesh`, a part exported from a CAD program as an STL file.
 Everything else is as it is for `solved2d`: repeats, drives, stages, sub-cell
 boundaries, solid electrodes.
 
@@ -527,6 +528,42 @@ quality is the thing to check first rather than to assume - see
 Use it when the geometry genuinely varies along all three axes. A device that is a
 cross-section extruded, or a half-plane rotated, is enormously cheaper and more
 accurate as `solved2d` with the matching symmetry.
+
+### A mesh: a part read from an STL file (schema 0.22)
+
+```json
+{ "name": "repeller", "shape": "mesh",
+  "file": "parts/repeller.stl", "fileUnit": "mm",
+  "offsetZ": { "expression": "-gap / 2", "unit": "mm" },
+  "potential": { "value": 500, "unit": "V" } }
+```
+
+The electrode is the solid a closed surface of triangles encloses. It is asked the same
+two things every typed shape is - how far a point is from it, and where a line first enters
+it - so it is a cut cell in the solver, a surface an ion ends on, an absorber for a density
+and an outline in a drawing, with nothing special-cased anywhere.
+
+- **`file`** is relative to the model's own folder, so a project moves as a folder. Text
+  and binary STL are both read.
+- **`fileUnit` is required.** An STL file holds numbers and no unit, and a part read as
+  meters when it was drawn in millimeters is a thousand times too large - plausible-looking
+  and wrong, which is the mistake `{"energy": 4000}` is refused for.
+- **`offsetX`, `offsetY`, `offsetZ`** move the part from where its file puts it. They are
+  expressions like any placement, so a part can follow a parameter. There is no rotation
+  and no scaling: export the part the way round it sits.
+- **The surface must be closed**: every edge shared by exactly two triangles. A surface
+  with a gap has no inside, and a conductor is its inside, so it is refused with the number
+  of open edges. Export a solid body, not a sheet.
+- **The file is one of the run's inputs.** Its contents are hashed into the run's manifest
+  beside the model, and `einzel verify` reports a result as drift when the file has changed.
+- `subtract` cuts holes in it as in any electrode. A stage may not move it.
+
+**It is exact for the triangles and no rounder than they are.** A cylinder exported as
+sixty flat facets is a sixty-sided prism here, and a finer solve converges on the prism. A
+sphere of 224 / 960 / 3,968 triangles solves to within 1.96 / 0.35 / 0.10 V of the true
+sphere's field at 100 V, so export curved parts finely - the cost of more triangles is
+small, since they are searched through a tree. Where a shape *can* be typed, typing it is
+still better: it is exact, it is parametric, and it is readable in the model.
 
 ### A prism: the polygon, given a length
 
@@ -1440,7 +1477,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.21 all load, and a test reads a document at every version the
+Schema 0.1 through 0.22 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1452,8 +1489,8 @@ extrusion axis, 0.9 the polygon electrode, 0.10 parameter provenance, 0.11 an
 region, 0.13 several ion species in one run, 0.14 the revolved
 outline, 0.15 the uniform magnetic field, 0.16 a `radius` on the detector, 0.17 a `rate`
 on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 0.19
-`collectors` on the detector, 0.20 `transparent` on an electrode, and 0.21 `subtract` on a
-volume electrode. All
+`collectors` on the detector, 0.20 `transparent` on an electrode, 0.21 `subtract` on a
+volume electrode, and 0.22 the `mesh` electrode read from an STL file. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,

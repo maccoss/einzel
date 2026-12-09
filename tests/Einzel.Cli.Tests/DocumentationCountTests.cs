@@ -52,7 +52,7 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
         {
             ("docs/extending.md", @"\*\*([A-Za-z-]+|\d+) device templates have cost"),
             ("SPEC.md", @"\| `LIB-1` \|[^\n]*\| \*\*Met\*\* \| ([A-Za-z-]+|\d+) device templates, all data"),
-            ("SPEC.md", @"\| `LIB-1` \|[^\n]* ([A-Za-z-]+|\d+) templates have cost [a-z]+ schema versions"),
+            ("SPEC.md", @"\| `LIB-1` \|[^\n]* ([A-Za-z-]+|\d+) templates have cost [a-z-]+ schema versions"),
         })
         {
             var stated = Claim(page, pattern);
