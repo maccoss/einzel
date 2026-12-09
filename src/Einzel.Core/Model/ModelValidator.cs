@@ -59,6 +59,44 @@ public static class ModelValidator
     {
         ArgumentNullException.ThrowIfNull(document);
 
+        // Where a file an electrode names is looked for. Held for the length of this call on
+        // the thread making it, so that it reaches the one place that reads such a file
+        // without passing through every function between here and there; a study validating
+        // on several threads has one on each.
+        var outer = meshDirectory;
+
+        meshDirectory = sourceDirectory;
+
+        try
+        {
+            return Check(document, overrides, sourceDirectory);
+        }
+        finally
+        {
+            meshDirectory = outer;
+        }
+    }
+
+    /// <summary>The folder a mesh electrode's file is resolved against, during a validation on this thread.</summary>
+    [ThreadStatic]
+    private static string? meshDirectory;
+
+    /// <summary>The surface last read from each file in each unit, with the hash of the bytes it was read from.</summary>
+    /// <remarks>
+    /// A staged or swept model compiles its electrodes many times over, and a part of a
+    /// hundred thousand triangles should be indexed once. The file is read and hashed every
+    /// time, which is milliseconds, and the surface is built again only when the bytes differ:
+    /// a length and a date can both survive a re-export, and the manifest hashes the bytes. One
+    /// entry a file and unit, so a part edited fifty times in a long session holds one surface.
+    /// </remarks>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string File, double Unit), (string Hash, Geometry.TriangleMesh Mesh)> Meshes = new();
+
+    /// <summary>Validates and compiles a document, the folder its files are in already set.</summary>
+    private static ModelValidation Check(
+        ModelDocument document,
+        IReadOnlyDictionary<string, Quantity>? overrides,
+        string? sourceDirectory)
+    {
         var errors = new List<EinzelError>();
 
         ValidateSchemaVersion(document, errors);
@@ -2426,9 +2464,9 @@ public static class ModelValidator
         {
             var single = CompileElectrode3D(declared, name, path, drives, p, errors);
 
-            if (single is not null)
+            if (single is not null && WithHoles(single, declared, path, p, errors) is { } cut)
             {
-                into.Add(single with { Transparent = declared.Transparent });
+                into.Add(cut with { Transparent = declared.Transparent });
             }
 
             return;
@@ -2488,11 +2526,271 @@ public static class ModelValidator
                 scoped,
                 errors);
 
-            if (copy is not null)
+            if (copy is not null
+                && WithHoles(
+                    copy, declared,
+                    $"{path}/repeat/{k.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+                    scoped, errors) is { } cut)
             {
-                into.Add(copy with { Transparent = declared.Transparent });
+                into.Add(cut with { Transparent = declared.Transparent });
             }
         }
+    }
+
+    /// <summary>Compiles an electrode whose surface is read from an STL file.</summary>
+    /// <remarks>
+    /// Everything that can be wrong with such an electrode is refused here, by name and at the
+    /// property that is wrong, before a solve is asked to make sense of it: no file named, no
+    /// unit for it, a model with no folder to look in, a file that is not there or is not an
+    /// STL file, a surface with no triangles, and a surface that is not closed - which has no
+    /// inside, so nothing about it as a conductor is defined.
+    /// </remarks>
+    private static CompiledElectrode3D? CompileMesh(
+        Electrode3DDocument electrode,
+        CompiledElectrode3D common,
+        string name,
+        string path,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors)
+    {
+        if (string.IsNullOrWhiteSpace(electrode.File))
+        {
+            errors.Add(Missing($"{path}/file", $"mesh '{name}' needs the STL file its surface is in",
+                "give \"file\", a path relative to this model's own folder"));
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(electrode.FileUnit))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.UnitsRequired,
+                Path = $"{path}/fileUnit",
+                Constraint =
+                    $"mesh '{name}' must say what unit its file's coordinates are in: an STL file does not, "
+                    + "and a part read in the wrong one is a thousand times the wrong size",
+                Suggestion = "give \"fileUnit\", such as \"mm\" - what the program that wrote the file was set to",
+            });
+            return null;
+        }
+
+        var unit = TryQuantity(new QuantityValue(1.0, electrode.FileUnit), $"{path}/fileUnit", Dimension.LengthDimension, p, errors);
+
+        Quantity? Offset(QuantityValue? declared, string property) =>
+            declared is null
+                ? Quantity.Si(0.0, Dimension.LengthDimension)
+                : TryQuantity(declared, $"{path}/{property}", Dimension.LengthDimension, p, errors);
+
+        var offsetX = Offset(electrode.OffsetX, "offsetX");
+        var offsetY = Offset(electrode.OffsetY, "offsetY");
+        var offsetZ = Offset(electrode.OffsetZ, "offsetZ");
+
+        if (unit is null || offsetX is null || offsetY is null || offsetZ is null)
+        {
+            return null;
+        }
+
+        if (meshDirectory is null && !Path.IsPathRooted(electrode.File))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"{path}/file",
+                Constraint =
+                    $"mesh '{name}' names its file relative to the model's folder, and this model was not read from a file, "
+                    + "so there is no folder to look in",
+                Suggestion = "load the model from its file, or give the mesh's file as a full path",
+            });
+            return null;
+        }
+
+        // Combined and then made full, so a folder given relative to the working directory
+        // resolves as a gas field's does and is not refused as a base.
+        var file = Path.GetFullPath(Path.Combine(meshDirectory ?? string.Empty, electrode.File));
+
+        Geometry.TriangleMesh mesh;
+
+        try
+        {
+            if (!File.Exists(file))
+            {
+                throw new FileNotFoundException("there is no such file");
+            }
+
+            var bytes = File.ReadAllBytes(file);
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+            var key = (file, unit.Value.SiValue);
+
+            if (Meshes.TryGetValue(key, out var held) && held.Hash == hash)
+            {
+                mesh = held.Mesh;
+            }
+            else
+            {
+                mesh = Geometry.TriangleMesh.Read(bytes, unit.Value.SiValue);
+                Meshes[key] = (hash, mesh);
+            }
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.IoRefused,
+                Path = $"{path}/file",
+                Constraint = $"mesh '{name}' reads its surface from {file}, which could not be read: {failure.Message}",
+                Suggestion = "check the path, which is relative to the model's own folder, and that the file can be read",
+            });
+            return null;
+        }
+        catch (Exception failure) when (failure is FormatException or ArgumentException)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"{path}/file",
+                Constraint = $"mesh '{name}' reads its surface from {file}, which is not an STL file this build reads: {failure.Message}",
+                Suggestion = "export the part as STL, text or binary",
+            });
+            return null;
+        }
+
+        if (mesh.Triangles == 0)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = $"{path}/file",
+                Constraint = $"mesh '{name}' has no triangles: {file} holds no surface",
+                Suggestion = "export the part again and check the file is not empty",
+            });
+            return null;
+        }
+
+        if (mesh.OpenEdges > 0)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = $"{path}/file",
+                Constraint =
+                    $"mesh '{name}' is not a closed surface: {mesh.OpenEdges} of its edges are not shared by exactly two triangles, "
+                    + "so it has no inside, and a conductor is its inside",
+                Observed = new ObservedValue(mesh.OpenEdges, "edges"),
+                Suggestion =
+                    "export a solid body and not a sheet, and with the corners of neighboring triangles written as "
+                    + "the same numbers: most CAD programs do both when asked for a watertight or manifold STL",
+            });
+            return null;
+        }
+
+        return common with
+        {
+            Shape = Electrode3DShape.Mesh,
+            Mesh = mesh,
+            OffsetX = offsetX.Value.SiValue,
+            OffsetY = offsetY.Value.SiValue,
+            OffsetZ = offsetZ.Value.SiValue,
+        };
+    }
+
+    /// <summary>The shapes a hole may be: the convex ones, whose stretch of a segment is one interval.</summary>
+    private static readonly string[] HoleShapes = ["box", "sphere", "cylinder"];
+
+    /// <summary>Cuts an electrode's declared holes out of it, or says why one cannot be cut.</summary>
+    /// <returns>The electrode with its holes, or null when a hole was refused.</returns>
+    /// <remarks>
+    /// A hole is compiled as the electrode of the same shape would be, so its bounds, radius
+    /// and tilt are checked by the code that checks an electrode's, and then held to two
+    /// things of its own: it is one of the convex shapes, and it reaches the electrode it is
+    /// cut from. A hole clear of its electrode cuts nothing, which is a slip in a placement
+    /// far more often than an intention.
+    /// </remarks>
+    private static CompiledElectrode3D? WithHoles(
+        CompiledElectrode3D electrode,
+        Electrode3DDocument declared,
+        string path,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors)
+    {
+        if (declared.Subtract is not { Count: > 0 } subtract)
+        {
+            return electrode;
+        }
+
+        var holes = new List<CompiledElectrode3D>(subtract.Count);
+        var bounds = electrode.Bounds;
+        var refused = false;
+
+        for (var i = 0; i < subtract.Count; i++)
+        {
+            var hole = subtract[i];
+            var at = $"{path}/subtract/{i.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+
+            if (hole.Shape is null || !HoleShapes.Contains(hole.Shape, StringComparer.Ordinal))
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{at}/shape",
+                    Constraint =
+                        $"a shape cut out of electrode '{electrode.Name}' is a box, a sphere or a cylinder, "
+                        + $"and this one is {(hole.Shape is null ? "not given" : $"'{hole.Shape}'")}",
+                    Suggestion =
+                        "use \"box\", \"sphere\" or \"cylinder\"; a cut-out of another outline is written into "
+                        + "the electrode's own prism or revolve outline",
+                });
+
+                refused = true;
+                continue;
+            }
+
+            var compiled = CompileElectrode3D(
+                new Electrode3DDocument
+                {
+                    Shape = hole.Shape,
+                    MinX = hole.MinX, MinY = hole.MinY, MinZ = hole.MinZ,
+                    MaxX = hole.MaxX, MaxY = hole.MaxY, MaxZ = hole.MaxZ,
+                    CentreX = hole.CentreX, CentreY = hole.CentreY, CentreZ = hole.CentreZ,
+                    Radius = hole.Radius, Axis = hole.Axis, Lower = hole.Lower, Upper = hole.Upper,
+                    TiltAxis = hole.TiltAxis, TiltHalfTurns = hole.TiltHalfTurns,
+                    Potential = new QuantityValue(0.0, "V"),
+                },
+                $"{electrode.Name} hole {i.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+                at,
+                [],
+                p,
+                errors);
+
+            if (compiled is null)
+            {
+                refused = true;
+                continue;
+            }
+
+            var cut = compiled.Bounds;
+
+            if (cut.MinX > bounds.MaxX || cut.MaxX < bounds.MinX
+                || cut.MinY > bounds.MaxY || cut.MaxY < bounds.MinY
+                || cut.MinZ > bounds.MaxZ || cut.MaxZ < bounds.MinZ)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = at,
+                    Constraint =
+                        $"this shape is cut out of electrode '{electrode.Name}' and does not reach it: "
+                        + "the two do not overlap along at least one axis, so it cuts nothing",
+                    Suggestion = "check the hole's placement against the electrode's, or remove it",
+                });
+
+                refused = true;
+                continue;
+            }
+
+            holes.Add(compiled);
+        }
+
+        return refused ? null : electrode with { Holes = holes };
     }
 
     /// <summary>Compiles one 3D electrode, its repeat already applied.</summary>
@@ -2525,6 +2823,31 @@ public static class ModelValidator
             Potential = potential.Value.SiValue,
             Taps = Taps(electrode, drives, path, p, errors),
         };
+
+        // A key that belongs to a mesh, on a shape that is not one, binds cleanly and would be
+        // dropped: an offset that moves nothing, or a file hashed as an input and never read.
+        if (electrode.Shape != "mesh")
+        {
+            var stray = electrode.File is not null ? "file"
+                : electrode.FileUnit is not null ? "fileUnit"
+                : electrode.OffsetX is not null ? "offsetX"
+                : electrode.OffsetY is not null ? "offsetY"
+                : electrode.OffsetZ is not null ? "offsetZ"
+                : null;
+
+            if (stray is not null)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{path}/{stray}",
+                    Constraint = $"'{name}' is a {electrode.Shape ?? "(no shape)"}, and '{stray}' belongs to a mesh alone",
+                    Observed = new ObservedValue(0.0, electrode.Shape ?? "(none)"),
+                    Suggestion = "remove it, or make this electrode \"shape\": \"mesh\"; a typed shape is placed by its own lengths",
+                });
+                return null;
+            }
+        }
 
         switch (electrode.Shape)
         {
@@ -2958,17 +3281,34 @@ public static class ModelValidator
                 };
             }
 
+            case "mesh":
+                if (electrode.TiltHalfTurns is not null || electrode.TiltAxis is not null)
+                {
+                    errors.Add(new EinzelError
+                    {
+                        Code = ErrorCodes.SchemaInvalid,
+                        Path = $"{path}/{(electrode.TiltHalfTurns is not null ? "tiltHalfTurns" : "tiltAxis")}",
+                        Constraint = $"'{name}' is a mesh and only a box may be tilted",
+                        Observed = new ObservedValue(0.0, "mesh"),
+                        Suggestion = "export the part from CAD in the orientation it has in the instrument; a mesh is placed by its offsets and not turned",
+                    });
+                    return null;
+                }
+
+                return CompileMesh(electrode, common, name, path, p, errors);
+
             default:
                 errors.Add(new EinzelError
                 {
                     Code = ErrorCodes.SchemaInvalid,
                     Path = $"{path}/shape",
                     Constraint =
-                        "an electrode shape must be 'box', 'sphere', 'cylinder', 'prism' or 'revolve'",
+                        "an electrode shape must be 'box', 'sphere', 'cylinder', 'prism', 'revolve' or 'mesh'",
                     Observed = new ObservedValue(0.0, electrode.Shape ?? "(none)"),
                     Suggestion =
                         "a box is a plate or a housing, a cylinder is a rod or a tube, a sphere is a bead, "
-                        + "a prism is any outline given a length, a revolve is one given a turn",
+                        + "a prism is any outline given a length, a revolve is one given a turn, "
+                        + "a mesh is a part exported from CAD as an STL file",
                 });
 
                 return null;
@@ -3288,6 +3628,41 @@ public static class ModelValidator
         return stages;
     }
 
+    /// <summary>Whether two compiled electrodes are the same shape in the same place, holes included.</summary>
+    /// <remarks>
+    /// Every number that places metal: the shape's own, how a box is turned, how far an
+    /// outline is swept, and each hole by the same test. A turn and a sweep were not
+    /// compared before holes were added, so a stage that changed either passed.
+    /// </remarks>
+    private static bool SamePlace3D(CompiledElectrode3D a, CompiledElectrode3D b)
+    {
+        if (a.Shape != b.Shape || a.Axis != b.Axis
+            || a.MinX != b.MinX || a.MaxX != b.MaxX
+            || a.MinY != b.MinY || a.MaxY != b.MaxY
+            || a.MinZ != b.MinZ || a.MaxZ != b.MaxZ
+            || a.CentreX != b.CentreX || a.CentreY != b.CentreY || a.CentreZ != b.CentreZ
+            || a.Radius != b.Radius || a.Lower != b.Lower || a.Upper != b.Upper
+            || a.TiltAxis != b.TiltAxis || a.TiltHalfTurns != b.TiltHalfTurns
+            || a.FromHalfTurns != b.FromHalfTurns || a.ToHalfTurns != b.ToHalfTurns
+            || !ReferenceEquals(a.Mesh, b.Mesh)
+            || a.OffsetX != b.OffsetX || a.OffsetY != b.OffsetY || a.OffsetZ != b.OffsetZ
+            || !a.Vertices.SequenceEqual(b.Vertices)
+            || a.Holes.Count != b.Holes.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < a.Holes.Count; i++)
+        {
+            if (!SamePlace3D(a.Holes[i], b.Holes[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>Whether two compilations put the same metal in the same places.</summary>
     private static bool SameGeometry3D(
         IReadOnlyList<CompiledElectrode3D> baseline,
@@ -3316,13 +3691,7 @@ public static class ModelValidator
             var a = baseline[i];
             var b = staged[i];
 
-            var moved = a.Shape != b.Shape || a.Axis != b.Axis
-                || a.MinX != b.MinX || a.MaxX != b.MaxX
-                || a.MinY != b.MinY || a.MaxY != b.MaxY
-                || a.MinZ != b.MinZ || a.MaxZ != b.MaxZ
-                || a.CentreX != b.CentreX || a.CentreY != b.CentreY || a.CentreZ != b.CentreZ
-                || a.Radius != b.Radius || a.Lower != b.Lower || a.Upper != b.Upper
-                || !a.Vertices.SequenceEqual(b.Vertices);
+            var moved = !SamePlace3D(a, b);
 
             if (moved)
             {

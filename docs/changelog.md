@@ -6815,6 +6815,215 @@ Two findings from Stage 1 that bear on the spec:
   for those is in the workflow (fewer projects at once, or a longer connection timeout) and
   is not made here.
 
+- **CI runs two test projects at a time, and gives a test host five minutes to answer.**
+  `dotnet test` on the solution started a test host for every project at once on a four-core
+  runner, each running its classes in parallel and starting children of its own; that is
+  what starved the tests fixed in the entry above, and twice it failed a run in which no test
+  failed ("vstest.console process failed to connect to testhost process after 90 seconds").
+  The test step now passes `-m:2`, MSBuild's node count, and sets
+  `VSTEST_CONNECTION_TIMEOUT` to 300. What it costs in wall clock is read off the pull
+  request's own runs and recorded there, not predicted here. The release workflow's test
+  gate ran the same solution-wide command and has the same two settings now (from review).
+
+- **The dual-TIMS cycle with three mobilities, three beams and their own charge.** The
+  single-mobility space-charge row was recorded as the worst case, with a mixture left
+  unrun. Run: three mobilities five percent apart, 1e9 ions a second between them, mean-field
+  space charge, the shipped fill, scan, transfer and second scan (2 h 19 min at 512 x 32).
+  Each stores 3.99e6 before the transfer; 3.27e6 / 2.74e6 / 3.54e6 are held after it and
+  2.69e6 / 1.80e6 / 2.94e6 elute, **7.44e6 of 1.20e7 where one mobility delivered 6.3e6 of
+  1.19e7**. The 4.37e6 lost are on rings 37 to 42, the same rings. **The middle mobility
+  loses most** (2.13e6 against 1.24e6 and 1.00e6): it parks between the other two and is
+  pushed from both sides. Arrival times move from 3,043 / 3,319 / 3,568 us to 2,773 / 3,197 /
+  3,605, so the peaks are 424 and 408 us apart where they were 276 and 249, and their full
+  widths go from 193 / 188 / 184 us to 463 / 296 / 477: neighbors about 1.1 widths apart
+  where they were 1.45. The uncharged control is the mixture run of the entry above, same
+  model with `spaceCharge` removed and the beam a hundredth. One run, one mesh, an
+  axisymmetric mean field: recorded in `docs/device-templates.md` as a measure of what charge
+  does to this cycle and not as a capacity. A run at 1e8 a second was started and did not get
+  past 0.8 ms of its first scan; it has no result.
+
+- **`einzel estimate --snapshots` takes a mixture that has a timeline.** A mixture's run was
+  refused recorded instants because it recorded none; since schema 0.18 one walked through a
+  sequence does (`SequencedMixtureRun`), and the estimate still refused it. It is billed now,
+  and for more than a single population's eight bytes a node: every population is copied at
+  the instant and held until its phase ends, when their sum - the copy kept to the end - has
+  been made beside them, so an instant is a copy a species and one more
+  (`EstimateCommand.SnapshotCopies`). That is the most, reached when every instant falls in
+  one phase, and it is **counted from the code and not measured**; the single-population
+  figure is the measured one. The test is arithmetic on the grid: three instants on two
+  species over 4,225 nodes add 0.2901 MiB against 3 x 3 x 8 x 4,225 bytes, and one copy an
+  instant fails it. A mixture with no timeline is still refused, and says that is why.
+
+  **And SPEC said there was no magnetic field, three weeks after one shipped.** R2 of the
+  2026-11-14 review read "there is no B field and no velocity-dependent force anywhere"; a
+  declared uniform B and the v x B force landed the next day (PR #71, schema 0.15), with a
+  closed-form sector example, and neither SPEC nor this file recorded it. The entry now says
+  what exists and what is still refused by name - an imported or solved B, a fringe, B with
+  space charge or a density, a B that changes over a sequence - and that the amendment it said
+  was owed when the work started has not been written.
+
+  **And the test that failed this change's first Linux run is no longer about the runner.**
+  `EstimateSpansTests.ADeclaredPilotIsNotCalledAFloor` asks what the estimate says when a
+  pilot is flown at the declared resolution, and that pilot is flown only where the declared
+  solve is estimated under a second - at a rate measured on the machine as the test runs. An
+  idle workstation puts the lens's solve well under; a loaded runner put it over once, the
+  pilot was not flown, and the test failed on a branch that does not touch that code. The
+  budget is now a test seam (`EstimateCommand.DeclaredPilotSolveBudgetForTest`): the test
+  sets it to infinity, and the same model with a budget of zero is the control, not flown and
+  reported unknown. With the seam ignored the control fails; with the shipped budget cut to a
+  nanosecond, as a machine a billion times slower would see it, the test still passes. The
+  Astral test beside it still uses the shipped second, since a machine fast enough to solve
+  that volume in under one is not the direction a loaded runner errs in.
+
+- **A shape may be cut out of a volume electrode (schema 0.21).** A plate with a hole in it
+  could not be written in a volume solve: a round plate with a round hole was a revolved
+  rectangle, a slot was four boxes, and a square plate with a round hole was nothing. Now
+  `subtract` on a `solved3d` electrode lists boxes, spheres and cylinders where it has no
+  metal.
+
+  **No new primitive, and no change outside the electrode itself.** Every consumer of a
+  volume electrode asks it two things, a signed distance and where a segment first enters
+  it, and nothing below the validator switches on its shape - so the solver's cut cells, an
+  ion's strike, a density's absorber, the overlap check and the drawing all see the hole
+  through those two. The distance is the larger of the solid's and each hole's negated:
+  exact in sign, and never more than the true distance (in the middle of a bore it reports
+  the cutting cylinder's own depth, 1.0 mm where the wall is 1.5 away). The entry walks the
+  segment: into the solid, and where that is inside a hole, on to the hole's far end and into
+  the solid again. That needs the interval a segment spends in each hole, which is closed
+  form for the convex shapes and is why a hole is one of those. With no hole both queries
+  take the code they always took, asserted on 2,000 segments.
+
+  | check | result |
+  | --- | --- |
+  | a slot through a plate against the two plates it leaves, 20,000 segments | met at the same fraction, 0 apart, on the 11,887 that meet metal |
+  | the same as meshes, 33 x 33 x 17 | the same 5,106 nodes fixed and 1,020 arms cut, potentials equal to the bit |
+  | a bore through a disc against a revolved rectangle, 20,000 segments | 0 apart on 11,376; the two solved fields 0 V apart |
+  | potential at the middle of the bore, disc at 100 V | 81.8 V |
+  | an ion released between two plates, detector behind the far one | ends on the plate at 5.0000 mm; with a 2 mm bore, reaches the detector at 9.0000 mm |
+  | a rod at another potential through a bore | validates; through solid metal, refused as sharing it |
+
+  **Two rules that had to be decided.** An arm lying in the plane of a hole's wall is in
+  the metal, however the wall rounds, which is the side a node on a face is given; so the
+  hole's interval is taken with the face slack turned round. And a hole written to stop
+  exactly on the face it opens through is open there: within a billionth of an arm of a
+  hole's mouth counts as in it. The advice in the format page is still to carry a hole past
+  the face.
+
+  **A small defect found on the way**: a stage may not move an electrode, and the comparison
+  that enforces it did not include how a box is turned or how far an outline is swept, so a
+  stage changing a tilt passed. It is one function now, holes included, and both are tested.
+
+  Ten mutations, each failing the test written for it: entry ignoring holes (5 tests),
+  the slack not turned round (2), no tolerance at a hole's end (1), distance ignoring holes
+  (4), size ignoring holes (1), stopping at a hole's far end without asking the solid (2),
+  stages not comparing holes (1) or a box's turn (1), a hole clear of its electrode not
+  refused (1), any shape allowed as a hole (1). Removing the hole-count comparison alone
+  fails nothing, since two compilations of one document have the same number of holes.
+
+  **Not done**: a hole that is not convex; `subtract` in a cross-section, where a hole in a
+  plate is two rectangles or a polygon; and no shipped template or example uses one yet, so
+  nothing published moves.
+
+  **From review, a hole that ends exactly on the face it opens through was half open.** The
+  first version allowed for a flush mouth on the way in and nowhere else, and two things
+  followed. A segment right through such a hole was a strike on the way out: after a hole
+  the solid was asked again from the hole's end itself, which is on the solid's own face,
+  and any point on a face is "met at once". It is asked from a hair past the end now, and
+  metal found at once from there is reported at the end exactly, so a blind hole's floor is
+  still where it is to the last bit. And the mesh closed the mouth: on that plane the
+  solid's distance and the hole's are both zero, zero counts as inside, and every node of
+  the plate's face over the hole was fixed as metal - a sheet across an aperture that ions
+  nevertheless flew through, since a strike is a change of sign and there was none. A point
+  on a surface is now given a side by rule: metal on the solid's face and on a hole's wall,
+  open where the two coincide, and an arm lying in the face is asked the same question. A
+  plate with a flush slot, its faces on planes of nodes, meshes to the two plates the slot
+  leaves, bit for bit; without the rule the two differ in fixed nodes. **Also from review**:
+  the point a coarse level pins an unresolved electrode at was its middle, which for an
+  aperture is in the hole, on the beam's axis. It is the deepest metal on a lattice over the
+  electrode's box when the middle is not metal (a disc bored through is pinned 0.5 mm inside
+  its metal, at (-2.67, -1.78, 0) mm), and the middle otherwise, as before. Four more
+  mutations, each failing its test. **Left as it is and said in the format page**: the
+  distance `einzel probe` prints near a cut electrode is a lower bound, not the distance to
+  the nearest metal.
+
+- **An electrode may be a part read from an STL file (schema 0.22).** Geometry had to be
+  typed: five volume primitives and nothing else, recorded as a gap since the first review
+  and the first thing a SIMION user looks for. `"shape": "mesh"` on a `solved3d` electrode
+  names an STL file, text or binary, and the electrode is the solid its triangles enclose.
+
+  **Still only the two queries.** `TriangleMesh` answers a signed distance and a first
+  entry, as every typed shape does, and nothing downstream changed: the solver's cut cells,
+  an ion's strike, a density's absorber, the overlap check, a hole cut by `subtract` and the
+  drawing all work through them. The distance is the true distance to the nearest triangle,
+  found through a tree of boxes; the entry is the first triangle a segment crosses; inside
+  is a count of how many times a ray crosses the surface. Neither query allocates.
+
+  | check | result |
+  | --- | --- |
+  | signed distance of a box of twelve triangles against the box's own, 20,000 points | within 4.4e-16 |
+  | first entry of the same, 20,000 segments | within 1.1e-16 on the 8,182 that enter |
+  | a faceted sphere's distance against the sphere's, 8 / 16 / 32 bands | within 3.73e-2 / 9.55e-3 / 2.40e-3 of the radius: fourfold a halving, the sag of a chord, and never outside |
+  | the corpus's plate example with one plate read from a file | 0.9105714200943 us against 0.9105714200835 typed, 1.2e-11 |
+  | a solve round a faceted sphere against the true sphere, 100 V | within 1.96 / 0.35 / 0.10 V at 224 / 960 / 3,968 triangles, 0.2 s each |
+  | text and binary files of one box | the same surface |
+
+  **Three things the format decides.** The file's unit is required (`fileUnit`), because an
+  STL file has none and a part read in the wrong one is a thousand times the wrong size -
+  the same refusal a bare `{"energy": 4000}` gets. The surface must be closed, every edge
+  shared by exactly two triangles, because an open one has no inside; it is refused with
+  the number of open edges. And the file is one of the run's inputs: it is hashed into the
+  manifest, and `einzel verify` reports a result as drift once the part has changed.
+
+  **A ray through a corner counts wrong, so two are asked.** Inside is the parity of a
+  ray's crossings, and a ray that leaves through an edge or a corner meets several
+  triangles at one place. Two rays in directions no mesh is aligned with are asked, and a
+  third where they disagree. The first set of tests passed with one ray; a test that backs
+  points off from every corner, edge and face middle of a box along the first ray's own
+  direction fails with one and passes with the vote.
+
+  **Where the model's folder comes from.** A file is named relative to the model, and the
+  validator compiles electrodes five calls below where it is told the model's folder. It is
+  held for the length of a validation on the thread making it, not passed through every
+  function between. Parsed surfaces are kept by file, unit, length and date, since a staged
+  or swept model compiles its electrodes many times.
+
+  Nine mutations, each failing its test: no inside (4 tests), the unit ignored (1), open
+  edges not counted (1), one ray only (1), the offset ignored (2), an open surface accepted
+  (1), a stage moving a mesh not refused (1), the file not recorded (1).
+
+  **Also corrected**: `docs/coming-from-simion.md` still said there was no transparent
+  grid, no subtraction and no import, after the first two had shipped.
+
+  **Not done**: rotating or scaling a part; STEP or any other CAD format; a mesh in a
+  cross-section; the thinnest feature of a mesh, which is taken as its bounding box's
+  smallest half-extent and so is too generous for a thin limb of a large part; and a mesh's
+  memory is not in the solve's memory statement (72 bytes a triangle and its tree).
+
+  **From review, five things, the first two of which gave a different geometry from the one
+  written.** A segment passing beside a part's face within the caller's slack, without
+  crossing it, missed the part: the slack was applied to the segment's start alone, where a
+  box or a cylinder grows by it along the whole segment. A face a rounding off a plane of
+  mesh nodes is the ordinary case for a file of single-precision corners, so which side the
+  rounding fell decided whether an arm in that plane was cut. A triangle not crossed is now
+  asked where the segment first comes within the slack of it: nearly all are turned away by
+  their plane, and for the rest the distance along the segment is convex, so its least value
+  and the first place it falls to the slack are found by narrowing. A segment half a
+  micrometer over a one-meter box's face, with a micrometer allowed, meets it a third of the
+  way along, where it comes over the edge; two micrometers over, it does not. And **a tilt on
+  a mesh validated and was solved unturned**, while `file`, `fileUnit` and the offsets were
+  accepted on a typed shape and dropped - a stray `file` there was also hashed as a run
+  input. Both are refused at the key. The surface cache was keyed by a file's length and
+  date, which a re-export of the same triangle count within the file system's clock tick
+  shares, and it kept every version it had ever read; the file is now hashed each time
+  (milliseconds) and one surface is held a file and unit, rebuilt when the bytes differ. A
+  model's folder given relative to the working directory was an exception out of `Validate`;
+  it resolves as a gas field's does. And the two places that compile a model a second time
+  from text already validated (`einzel run`, `einzel results`) took the result as certain,
+  which a part rewritten in between makes false: a failure there is reported as the model's
+  errors, and `results` holds the files to the hashes in the run's manifest before it
+  computes its other figures. Six mutations each fail their test; the last item has none,
+  since it needs a file rewritten between two lines of one command.
+
 - **A rectangular drive's edges are landed on.** A square wave jumps twice a cycle, and the
   integrators stepped across the jumps: a step with an edge inside it has no accurate answer
   at any length, so it was refused and retried shorter until one happened to end on one side.

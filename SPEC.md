@@ -2568,7 +2568,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost nineteen schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-one schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -3469,11 +3469,16 @@ What is true now (the findings are in `docs/changelog.md`, under "The pages a ne
   file's opening line, which is dated; the cold-start timings in `docs/cli.md`; the archive
   sizes in `release-notes/README.md`.
 
-**R2. Magnetic fields.** Three reviewers ranked this the largest gap independently: there is no
-B field and no velocity-dependent force anywhere. A uniform or imported B plus a v x B term in
-the integrator is the first step and opens sectors, Wien filters, Penning and ICR cells and
-electron optics; a solved magnetic potential is a later one. r06 does not ask for it, so this
-is an amendment when it is started, not before.
+**R2. Magnetic fields.** **First step done, 2026-11-15 (PR #71), and this entry went on saying
+otherwise until 2026-12-09.** ~~There is no B field and no velocity-dependent force anywhere.~~
+A declared uniform B (`uniformMagnetic`, schema 0.15), optionally bounded to a box with a hard
+edge, and the v x B force in single-ion flight: the `magnetic-sector-180` example holds
+`15 mm / v + pi m / (|q| B)` = 6.853527 us to a part in a million, and abutting magnets are
+landed on at their shared face. **Still open**: an imported B, a solved magnetic potential, a
+fringe (a linear ramp of B has a curl no magnet makes, so it is refused, not approximated), B
+with space charge or in the diffusive mode, and a B that changes over a sequence - each
+refused by name today. r06 does not ask for magnetic fields at all, and **no amendment records
+that this was started**, which the entry itself said was owed; that is still to write.
 
 **R3. Geometry that does not have to be typed.** STL or CAD import (RND-13/15 are Not built),
 union and subtraction of primitives, placing and rotating a solved element the way a SIMION
@@ -3486,7 +3491,25 @@ density, in a cross-section and a volume. Evidence, `TransparentGridTests`: an i
 accelerated to a grid and drifting past it arrives at 1.764215 us against a closed form of
 1.764233 (1e-5), and ends on the same grid when it is solid; a density drifts through one
 (9,820 of 10,000 collected) and is taken whole by a solid one. The volume path has no test
-of its own. Import, union and subtraction, and placing a solved element are not started.
+of its own. **Subtraction, for volume electrodes (2026-12-09, schema 0.21)**: `subtract` on a
+`solved3d` electrode cuts boxes, spheres and cylinders out of it, so a plate with a hole is
+one electrode. Evidence, `ElectrodeHoleTests` and `ElectrodeSubtractTests`: a slot through a
+plate is met where the two plates it leaves are, along 20,000 segments, and meshes to the
+same nodes and cut arms to the bit; a bore through a disc is the ring a revolved rectangle
+makes, entry for entry, and solves to the same field; an ion goes through a bore to a
+detector behind the plate and ends on the plate at 5.0000 mm without one. Union needs no
+feature - electrodes at one potential may overlap - except that the pieces keep their own
+names. **STL import (2026-12-09, schema 0.22)**: `"shape": "mesh"` reads a closed triangle
+surface from an STL file, text or binary, with a required unit and a parametric offset, and
+records the file among the run's inputs. Evidence, `TriangleMeshTests`, `MeshElectrodeTests`
+and `MeshElectrodeSolveTests`: a box of twelve triangles has the box's signed distance to
+4e-16 and its entry to 1e-16 over 20,000 points and segments; a plate read from a file flies
+the corpus's plate example to 1.2e-11 of the plate typed; a faceted sphere converges on the
+sphere at the rate of its facets, in distance (fourfold a halving) and in solved field (1.96 /
+0.35 / 0.10 V of 100). **Not done**: a hole that is not convex, `subtract` in a cross-section,
+rotating or scaling an imported part, STEP or any CAD format but STL, a mesh in a
+cross-section, and placing a solved element. RND-13 and RND-15 are about Gmsh's MSH format
+and a boundary-element mesher and are still not built; an STL surface is not a volume mesh.
 
 **R4. Seeing and asking about a field.** **First parts done, 2026-11-14.** ~~No verb returns the
 potential or field at a point or along a line~~ - `einzel probe` does, for the composite field at
