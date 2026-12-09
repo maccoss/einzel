@@ -1530,10 +1530,13 @@ public static class ViewportCommand
                 continue;
             }
 
-            // The profile is linear between two breaks, so equal ends are one potential
-            // throughout and one piece says so: a cap written as a board, or the earthed
-            // stretch of a mirror's board, is a single sheet and not ninety-six alike.
-            var flat = electrode.ProfileAt(breaks[k]) == electrode.ProfileAt(breaks[k + 1]);
+            // The profile is linear between two breaks, so two equal values are one
+            // potential throughout and one piece says so: a cap written as a board, or the
+            // earthed stretch of a mirror's board, is a single sheet and not ninety-six
+            // alike. Asked at the middle and the far end and not at the near end: where two
+            // knots share a place the profile steps, and at the step it answers with the
+            // value before it, which belongs to the stretch on the other side.
+            var flat = electrode.ProfileAt(0.5 * (breaks[k] + breaks[k + 1])) == electrode.ProfileAt(breaks[k + 1]);
             var pieces = flat ? 1 : Math.Max(1, (int)Math.Ceiling(span / longest));
 
             for (var n = 0; n < pieces; n++)

@@ -6845,3 +6845,17 @@ Two findings from Stage 1 that bear on the spec:
   a template fails the corpus test; drawing a flat stretch in pieces again fails two viewport
   tests (192 caps where 2 are expected). Not done: the other fifteen, which need geometry
   moved by a fraction of a cell and their numbers re-measured.
+
+  **From review, the vector section lost its only metal.** `einzel render section` traces a
+  conductor from its signed distance, and a printed board has none: it is the edge of its
+  solve. While the cap was a plate it was the one conductor a mirror's section drew, so with
+  the cap an edge profile the figure had no metal in it and gained
+  `render.plane-misses-conductors`, three declared and none cut. A board is now drawn in a
+  section as the line it is, along the whole edge it is on and on both sides of the axis of
+  an axisymmetric solve, and counted as cut. Both mirror sections draw three conductors - the
+  cap down the left edge and a board along the top and the bottom - where they drew one, and
+  the boards had never been in the figure at all. And the flatness test added here asked a
+  stretch's two ends, where a profile with two knots at one place steps and answers with the
+  value before the step: a stretch ramping away from a step read as flat and was drawn as one
+  sheet at its mean. It asks the middle and the far end. `AMirrorOfBoardsIsDrawnWithItsBoards`
+  and `AStretchRampingFromAStepIsDrawnAsARamp`; each fails with its fix reverted.

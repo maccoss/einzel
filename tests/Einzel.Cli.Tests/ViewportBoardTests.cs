@@ -207,6 +207,49 @@ public sealed class ViewportBoardTests(ITestOutputHelper output) : IDisposable
         _ => 0.0,
     };
 
+    /// <summary>
+    /// A stretch that ramps away from a step in the profile is drawn as a ramp, not as one
+    /// sheet at its mean.
+    /// </summary>
+    /// <remarks>
+    /// Two knots at one place are a step, and at the step the profile answers with the value
+    /// before it. The cap is given the cap potential up to the mid-height, a step down to
+    /// earth there, and a ramp back up: the upper stretch's two ends then read the same, and a
+    /// flatness test that asked the ends drew it as one piece at half the cap potential.
+    /// </remarks>
+    [Fact]
+    public void AStretchRampingFromAStepIsDrawnAsARamp()
+    {
+        var path = Template("planar-mirror-pair");
+        var model = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        var cap = model["fields"]![0]!["solve"]!["electrodes"]!.AsArray()
+            .Select(e => e!.AsObject()).Single(e => (string?)e["name"] == "cap");
+        var profile = cap["profile"]!.AsArray();
+        var volts = profile[0]!["potential"]!;
+
+        System.Text.Json.Nodes.JsonObject Knot(System.Text.Json.Nodes.JsonNode at, System.Text.Json.Nodes.JsonNode potential) =>
+            new() { ["at"] = at.DeepClone(), ["potential"] = potential.DeepClone() };
+
+        var middle = new System.Text.Json.Nodes.JsonObject { ["value"] = 0, ["unit"] = "mm" };
+        var earth = new System.Text.Json.Nodes.JsonObject { ["value"] = 0, ["unit"] = "V" };
+
+        cap["profile"] = new System.Text.Json.Nodes.JsonArray(
+            Knot(profile[0]!["at"]!, volts), Knot(middle, volts), Knot(middle, earth), Knot(profile[1]!["at"]!, volts));
+        File.WriteAllText(path, model.ToJsonString());
+
+        var pieces = Half(ViewportCommand.Execute(path), "cap", declared: true);
+        var upper = pieces.Where(p => Ys(p).Average() > 0.0).ToList();
+        var lower = pieces.Where(p => Ys(p).Average() < 0.0).ToList();
+
+        output.WriteLine($"{lower.Count} piece(s) below the step, {upper.Count} above it");
+
+        // Flat below the step: one piece. A ramp above it: many, from near earth to near the cap.
+        Assert.Single(lower);
+        Assert.True(upper.Count > 10, $"{upper.Count} pieces for a ramp");
+        Assert.True(upper.Min(p => p.PotentialVolts) < 0.1 * CapVolts);
+        Assert.True(upper.Max(p => p.PotentialVolts) > 0.9 * CapVolts);
+    }
+
     private static List<ConductorSurface> Half(ViewportOutcome outcome, string name, bool declared) =>
         [.. outcome.Conductors
             .Where(c => c.Name == name)
