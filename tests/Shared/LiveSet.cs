@@ -88,7 +88,9 @@ internal sealed record LivePeak(
 /// that is reported in <see cref="LivePeak.Invalid"/> and fails by name; an array allocated
 /// on a worker some other way is refused in the source by <c>GridArraySourceTests</c>. And both
 /// ends assume the objects live at the baseline stay live, which in a process doing nothing
-/// else they do.
+/// else they do. Where they do not, the least is only lower, which it may be; the bound's
+/// first term would be too low, and is raised by what the baseline is proved to have let go
+/// of: the most by which a reading fell under the build's own arrays alive at it.
 /// </para>
 /// <para>
 /// <b>When the interval is still too wide to decide, that is said, not guessed at.</b>
@@ -186,6 +188,16 @@ internal static class LiveSet
         double least = 0, bound = 0, held = 0, tracked = 0;
         double previous = 0, trackedPrevious = 0, foreignPrevious = 0;
         long unreported = 0, silent = 0, foreign = 0, burst = 0, pending = 0;
+
+        // What the baseline has been seen to let go of: the most by which a reading fell under
+        // the build's own grid arrays alive at it. The process's reading is the build's live
+        // set less whatever was live at the baseline and has died since, so as an upper bound
+        // it is short by that much, and this is the part of it that is proved. Once dead is
+        // dead, so the most seen holds from then on. On a Windows runner the test host let go
+        // of about 12 kB between the baseline and a build's first array: the reading was
+        // 275 kB under 287 kB of arrays, and the bound came out 1,875,568 bytes where the build
+        // had held 1,887,496.
+        double released = 0;
         var collections = 0;
         var threadAtPrevious = GC.GetAllocatedBytesForCurrentThread();
 
@@ -246,7 +258,7 @@ internal static class LiveSet
             // the last reading plus everything allocated since; or the grid arrays alive at the
             // last reading, plus those allocated since, plus everything ever allocated outside
             // GridArrays.
-            var most = Math.Min(previous + allocated, trackedPrevious + pending + occupies + silent + since);
+            var most = Math.Min(previous + released + allocated, trackedPrevious + pending + occupies + silent + since);
 
             // What a reading here could add to the least, which is the larger of the grid arrays
             // alive and the process's reading less other threads' bytes. The first can rise only
@@ -279,7 +291,7 @@ internal static class LiveSet
 
             silent += since;
             unreported = Math.Max(unreported, since);
-            bound = Math.Max(bound, Math.Min(previous + allocated - occupies, trackedPrevious + pending + silent));
+            bound = Math.Max(bound, Math.Min(previous + released + allocated - occupies, trackedPrevious + pending + silent));
 
             GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: false);
             collections++;
@@ -294,7 +306,8 @@ internal static class LiveSet
             held = Math.Max(held, reading);
             tracked = Math.Max(tracked, alive);
             least = Math.Max(least, Math.Max(alive, reading - foreign));
-            bound = Math.Max(bound, Math.Min(reading, alive + silent));
+            released = Math.Max(released, alive - reading);
+            bound = Math.Max(bound, Math.Min(reading + released, alive + silent));
 
             previous = reading;
             foreignPrevious = foreign;
@@ -330,7 +343,7 @@ internal static class LiveSet
 
         silent += tailSilent;
         unreported = Math.Max(unreported, tailSilent);
-        bound = Math.Max(bound, Math.Min(previous + tail, trackedPrevious + pending + silent));
+        bound = Math.Max(bound, Math.Min(previous + released + tail, trackedPrevious + pending + silent));
         Others();
 
         // What the build returned was let go when its frame returned. Whatever of its grid

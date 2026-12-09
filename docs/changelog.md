@@ -6776,3 +6776,41 @@ Two findings from Stage 1 that bear on the spec:
   zero and fails without them. And the mask each geometry is recognized by was held
   outside the 512 MiB limit; it is counted in it now, and the least recently used geometry
   goes whole when the limit is passed.
+
+- **Two tests that failed Windows CI on unrelated pull requests, and a third found fixing
+  them.** Five pull requests merged in one afternoon took eight re-runs, every failure on the
+  Windows runner and none in the change under test. Two tests had now failed more than once.
+
+  **The memory measurement's upper bound was too low when the baseline let go of something.**
+  `GridArraysTests.AnArrayAllocatedDirectlyIsBoundedAsHeld` read a bound of 1,875,568 bytes
+  for a build that had held 1,887,496. The bound's first term starts from the process's
+  reading, and the reading is the build's live set less whatever was live at the baseline
+  and has died since: the test host let go of about 12 kB between the baseline and the
+  build's first array, so the reading was 275 kB under 287 kB of the build's own arrays, and
+  an array allocated outside `GridArrays` was then bounded from the short reading. `LiveSet`'s
+  remarks stated the assumption - "both ends assume the objects live at the baseline stay
+  live" - and a test host does not keep it. The bound's first term is now raised by what the
+  baseline is proved to have let go of, the most by which a reading fell under the build's
+  own arrays alive at it; once dead is dead, so the most seen holds from then on. The least
+  needs nothing: it is only lower. `ALetGoBaselineDoesNotPutTheBoundUnderWhatWasHeld` has the
+  build let go of 16 MB the baseline held, so it happens every time: the bound reads
+  1,893,632 against 1,887,496 held, and 293,376 with the correction removed.
+
+  **`AnotherThreadsMemoryDoesNotMoveTheInterval` relied on the scheduler**, found on the first
+  run of the class after that change: its second thread got 35,720 bytes in across the whole
+  build where the test asks for 64 kB before it is about anything. The build now waits for
+  that thread to allocate between each of its first six arrays; six runs read 235 to 576 kB.
+
+  **A live-session server start that times out is tried again, twice.** Three minutes was
+  not always enough: one start took over three minutes in a class whose other tests took 7
+  to 98 seconds, with four test hosts and their children on four cores. A start that timed
+  out has had nothing asked of it, so starting again repeats nothing; a server that cannot
+  start still fails after three starts, saying how long each waited. Checked by setting the
+  timeout to a millisecond: three starts, that message, and no server left running.
+
+  **Not fixed, because it is the runner and not a test**: every test project of the solution
+  runs at once on four cores, which is what starved all of these, and twice no test failed
+  at all - two test hosts did not connect within 90 seconds. The speed budget for a
+  10,000-ion run read 674 s against 300 once, on the same commit that had passed. The fix
+  for those is in the workflow (fewer projects at once, or a longer connection timeout) and
+  is not made here.
