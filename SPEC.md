@@ -4342,8 +4342,9 @@ the UI and render threads.
      the shared-face detector ask with the mask's slack (it had counted no arm where the
      mask cut two faces straddling a row by ulps). **Left open**: removing the step needs a
      discretization that cuts arms passing near a corner without crossing it, which was not
-     attempted; the FLD-1 sensitivity solve discards its solve report, so no mesh warning
-     reaches a sensitivity field; and the diffusive density grid's absorber raster still uses
+     attempted; the FLD-1 sensitivity solve used to discard its solve report and now returns it
+     (`SensitivityFields.Build` and `Check` carry each solve's mesh, range and convergence
+     findings); and the diffusive density grid's absorber raster still uses
      the exact comparison.
 
 

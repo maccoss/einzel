@@ -7119,3 +7119,32 @@ Two findings from Stage 1 that bear on the spec:
   value before the step: a stretch ramping away from a step read as flat and was drawn as one
   sheet at its mean. It asks the middle and the far end. `AMirrorOfBoardsIsDrawnWithItsBoards`
   and `AStretchRampingFromAStepIsDrawnAsARamp`; each fails with its fix reverted.
+
+- **A sensitivity campaign returns what its solves said of themselves.** `SensitivityFields`
+  (FLD-1) solved the nominal geometry and two perturbed ones a channel, and every one of
+  those solves was written `var (potential, _) = PoissonSolver2D.Solve(...)`: the report was
+  dropped at the solve, so a derivative differenced from fields that had stopped short of
+  their tolerance, or whose geometry sat on a face the mesh rounds, read as cleanly as any
+  other. It also never asked the mesh anything, because it called the solver directly and the
+  mesh's findings are added by the builder. Recorded as open by the maximum-principle work and
+  again by the node-plane work; the same shape as `FieldAssembly.Build` once discarding its
+  report.
+
+  `GeometryBuilder.SolvePotential` solves a declared geometry for its potential alone and
+  returns the report a field built from it would carry, mesh findings included, so the
+  campaign has no shorter spelling that leaves them behind. `SolveAt` returns the report as a
+  third value, `Build` returns the campaign's warnings beside the fields, and a
+  `LinearityCheck` carries those of its re-solved draws. Once a code, from the first solve
+  that earned it and saying which, since a campaign is many solves of nearly one geometry; a
+  solve that did not converge is `field.not-converged`, a validity violation, as a run writes
+  it. The potentials are the same to the bit: the same solver call with the same arguments,
+  and the 57 existing sweep tests pass unchanged.
+
+  `WhatTheSolvesSaidOfThemselvesIsReturned`: the tests' model is clean; with its earthed
+  plate holding five volts in the grounded edge it returns `mesh.node-on-shared-face`, from
+  the campaign and from the check; at a tolerance of 1e-17 it returns `field.not-converged`
+  (2.8e-16 after 400 cycles). Four mutations each fail it: mesh findings left off the report,
+  the nominal solve's report dropped, an unconverged solve not said, the check's warnings
+  dropped. **Not done**: nothing above `Einzel.Sweeps` calls a sensitivity campaign yet, so
+  no command prints these; and `PlanarMirror.Build` and `BasisFieldSet` still keep reports
+  nothing reads.

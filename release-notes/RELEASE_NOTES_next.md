@@ -600,6 +600,10 @@ become a feature release without being renamed twice.
   zero-thickness plate lying in the grounded edge. Every number is identical; the
   `mesh.node-on-shared-face` warning both templates carried is gone.
 
+- **A sensitivity-field campaign reports its solves' warnings.** `SensitivityFields.Build`
+  and `Check` now return the mesh, range and convergence findings of the solves they run,
+  which were discarded. Library callers: `SolveAt` and `Build` return one more value.
+
 ## Breaking Changes
 
 - **`einzel <verb> --help` prints that verb's help and does not run the verb.** It lists every
