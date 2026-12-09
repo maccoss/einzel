@@ -34,7 +34,7 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
     /// question is where.
     /// </para>
     /// </remarks>
-    private static ModelDocument Model() => new()
+    private static ModelDocument Model(double groundVolts = 0.0, double tolerance = 1e-9) => new()
     {
         SchemaVersion = "0.2",
         Name = "movable-plate",
@@ -70,7 +70,7 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
                     // bring down the test host. The solve tolerance is still three
                     // orders below the residual being measured.
                     CellSize = new QuantityValue(1.0, "mm"),
-                    Tolerance = 1e-9,
+                    Tolerance = tolerance,
                     TopEdge = "neumann",
                     BottomEdge = "neumann",
                     RightEdge = "neumann",
@@ -88,7 +88,7 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
                             // measure a linearisation against.
                             MinY = new QuantityValue(-50.0, "mm"),
                             MaxY = new QuantityValue(50.0, "mm"),
-                            Potential = new QuantityValue(0.0, "V"),
+                            Potential = new QuantityValue(groundVolts, "V"),
                         },
                         new ElectrodeDocument
                         {
@@ -121,7 +121,7 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
         // sensitivity field is the whole story and superposition is not an
         // approximation at all.
         var channels = new[] { Channel("applied", 200.0, "V") };
-        var (nominal, fields) = SensitivityFields.Build(Model(), channels);
+        var (nominal, fields, _) = SensitivityFields.Build(Model(), channels);
 
         var check = SensitivityFields.Check(Model(), channels, nominal, fields, budget: 1e-6, draws: 3);
 
@@ -137,12 +137,12 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
     public void SuperpositionReproducesAReSolveForAVoltageChange()
     {
         var channels = new[] { Channel("applied", 200.0, "V") };
-        var (nominal, fields) = SensitivityFields.Build(Model(), channels);
+        var (nominal, fields, _) = SensitivityFields.Build(Model(), channels);
 
         var linear = SensitivityFields.Linearise(
             nominal, fields, new Dictionary<string, double>(StringComparer.Ordinal) { ["applied"] = 150.0 });
 
-        var (exact, _) = SensitivityFields.SolveAt(
+        var (exact, _, _) = SensitivityFields.SolveAt(
             Model(),
             new Dictionary<string, Quantity>(StringComparer.Ordinal) { ["applied"] = Quantity.From(1150.0, "V") });
 
@@ -171,7 +171,7 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
         // With a cut-cell boundary the surface is where the geometry says it is,
         // at any fraction of a cell, so a fifth of a cell is a fifth of a cell.
         var step = 0.1e-3;
-        var (nominal, fields) = SensitivityFields.Build(Model(), [Channel("plateX", 0.2, "mm")]);
+        var (nominal, fields, _) = SensitivityFields.Build(Model(), [Channel("plateX", 0.2, "mm")]);
         var derivative = fields[0].Derivative;
 
         // The gap is a ramp from the grounded plane at x = 0 to the plate face at
@@ -230,7 +230,7 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
         foreach (var halfWidthMm in new[] { 0.05, 0.1, 0.2, 0.4 })
         {
             var channels = new[] { Channel("plateX", halfWidthMm, "mm") };
-            var (nominal, fields) = SensitivityFields.Build(Model(), channels);
+            var (nominal, fields, _) = SensitivityFields.Build(Model(), channels);
             var check = SensitivityFields.Check(Model(), channels, nominal, fields, budget: 1e-6, draws: 3);
 
             var ratio = results.Count == 0 ? double.NaN : check.WorstRelativeResidual / results[^1].Residual;
@@ -267,7 +267,7 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
     public void AFixedChannelHasNoSensitivity()
     {
         var channels = new[] { Channel("applied", 0.0, "V") };
-        var (_, fields) = SensitivityFields.Build(Model(), channels);
+        var (_, fields, _) = SensitivityFields.Build(Model(), channels);
 
         Assert.All(fields[0].Derivative.Values.ToArray(), v => Assert.Equal(0.0, v));
     }
@@ -307,7 +307,7 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
         // The whole economic argument for FLD-1: build once, then every draw is a
         // weighted sum. Counted here as elapsed work rather than asserted in prose.
         var channels = new[] { Channel("plateX", 2.5, "mm"), Channel("applied", 50.0, "V") };
-        var (nominal, fields) = SensitivityFields.Build(Model(), channels);
+        var (nominal, fields, _) = SensitivityFields.Build(Model(), channels);
 
         var start = System.Diagnostics.Stopwatch.StartNew();
 
@@ -333,5 +333,42 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
         Assert.True(
             linearised < oneSolve * 500,
             "superposition over 500 draws should cost far less than 500 solves");
+    }
+    /// <summary>
+    /// What a campaign's solves say of themselves reaches the caller: a mesh finding, and a
+    /// solve that stopped short. Both were dropped at the solve, on every solve of every campaign.
+    /// </summary>
+    [Fact]
+    public void WhatTheSolvesSaidOfThemselvesIsReturned()
+    {
+        var channels = new[] { Channel("applied", 100.0, "V") };
+
+        // As the tests' model stands: nothing to say.
+        var (nominal, fields, clean) = SensitivityFields.Build(Model(), channels);
+
+        Assert.Empty(clean);
+        Assert.Empty(SensitivityFields.Check(Model(), channels, nominal, fields, draws: 2).Warnings);
+
+        // The plate in the grounded left edge holding five volts: its nodes are the plate's or
+        // the edge's by a rule the mesh warns of.
+        var (meshNominal, meshFields, onTheWall) = SensitivityFields.Build(Model(groundVolts: 5.0), channels);
+        var found = Assert.Single(onTheWall);
+
+        output.WriteLine(found.Message);
+
+        Assert.Equal("mesh.node-on-shared-face", found.Code);
+        Assert.StartsWith("sensitivity solve at nominal:", found.Message, StringComparison.Ordinal);
+        Assert.Contains(
+            SensitivityFields.Check(Model(groundVolts: 5.0), channels, meshNominal, meshFields, draws: 2).Warnings,
+            w => w.Code == "mesh.node-on-shared-face");
+
+        // A tolerance no solve reaches: every solve stops at its cycle limit, and says so once.
+        var (_, _, short_) = SensitivityFields.Build(Model(tolerance: 1e-17), []);
+        var stopped = Assert.Single(short_);
+
+        output.WriteLine(stopped.Message);
+
+        Assert.Equal("field.not-converged", stopped.Code);
+        Assert.Equal(Einzel.Core.Results.WarningSeverity.ValidityViolation, stopped.Severity);
     }
 }

@@ -589,6 +589,20 @@ become a feature release without being renamed twice.
   too, since it would also collect the mirror image's strip. And an unbounded analytic field,
   such as a deflector filling all space, no longer makes the ions it carried read as having
   left the instrument.
+- **A square-wave (digital) RF drive is integrated at its edges.** The integrator now ends a
+  step on every edge of a rectangular drive instead of stepping across it. A 200-cycle flight
+  through a square-wave field took 14,000 refused steps and ended 2e-5 from the exact answer;
+  it now refuses none and ends 5e-14 from it. Results of models with a rectangular drive move
+  within their tolerance and are reported as stale by `einzel verify`; no shipped model has one.
+
+- **The mirror templates no longer carry a mesh warning on every run.** The end cap of
+  `planar-mirror-pair` and `astral-mirror` is written as an edge profile instead of a
+  zero-thickness plate lying in the grounded edge. Every number is identical; the
+  `mesh.node-on-shared-face` warning both templates carried is gone.
+
+- **A sensitivity-field campaign reports its solves' warnings.** `SensitivityFields.Build`
+  and `Check` now return the mesh, range and convergence findings of the solves they run,
+  which were discarded. Library callers: `SolveAt` and `Build` return one more value.
 
 ## Breaking Changes
 

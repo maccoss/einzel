@@ -1313,6 +1313,33 @@ public static class GeometryBuilder
         ];
     }
 
+    /// <summary>
+    /// Solves a declared geometry as it stands, for its potential alone, with the report a
+    /// field built from it would carry.
+    /// </summary>
+    /// <param name="solve">The declared geometry, taken at its declared potentials: no drive, no stage.</param>
+    /// <param name="maximumCycles">The most V-cycles to take.</param>
+    /// <returns>The potential on the solve's own mesh, and how the solve went.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="solve"/> is null.</exception>
+    /// <remarks>
+    /// For a caller that differences potentials node by node and has no use for a field - a
+    /// sensitivity campaign. The report carries what the mesh says of the geometry as well as
+    /// what the solver says of its result, as <see cref="Build"/>'s does, so that caller has
+    /// no shorter spelling that leaves them behind.
+    /// </remarks>
+    public static (ScalarField2D Potential, SolveReport Report) SolvePotential(
+        CompiledSolvedField solve, int maximumCycles = 400)
+    {
+        ArgumentNullException.ThrowIfNull(solve);
+
+        var grid = BuildGrid(solve);
+        var mask = BuildMask(solve, grid);
+        var (potential, report) = PoissonSolver2D.Solve(
+            mask, solve.Tolerance, maximumCycles: maximumCycles, coarsen: Coarsener(solve));
+
+        return (potential, report with { Warnings = [.. MeshWarnings(solve, grid, mask), .. report.Warnings] });
+    }
+
     /// <summary>Builds, solves, and wraps a declared geometry as a field.</summary>
     /// <param name="solve">The declared geometry.</param>
     /// <returns>The field, and how the solve went.</returns>

@@ -32,10 +32,12 @@ namespace Einzel.Library.Tests;
 /// a Kingdon wire's ends, and two mirrors whose end cap is a plate with no thickness lying in
 /// the grounded edge. Moving only the face on the wall by 1e-7 of the domain's extent either
 /// way leaves every figure of fifteen of them bit-identical, and every potential more than three
-/// cells from the wall; for the two mirrors it decides whether the cap is in the solve at all.
-/// None is cleared here: the funnels' ring corners that cross the wall on a line of nodes cannot
-/// be cleared without moving geometry, and moving it would move published numbers. So the list
-/// is pinned, and any change to it - a new trip, or one gone - fails until somebody measures it.
+/// cells from the wall; for the two mirrors it decided whether the cap was in the solve at all.
+/// <b>The two mirrors are cleared</b>: their cap is written as an edge profile, which is the
+/// same solve to the bit and has no face to round. The other fifteen are not: the funnels' ring
+/// corners that cross the wall on a line of nodes cannot be cleared without moving geometry,
+/// and moving it would move published numbers. So the list of fifteen is pinned, and any change
+/// to it - a new trip, or one gone - fails until somebody measures it.
 /// </para>
 /// </remarks>
 public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposable
@@ -46,12 +48,10 @@ public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposabl
     /// </summary>
     private static readonly Dictionary<string, int> AgainstTheGroundedWall = new(StringComparer.Ordinal)
     {
-        ["template astral-mirror, field 0"] = 33,
         ["template einzel-lens, field 0"] = 148,
         ["template ion-funnel, field 0"] = 78,
         ["template kingdon-trap, field 0"] = 2,
         ["template paul-trap, field 0"] = 35,
-        ["template planar-mirror-pair, field 0"] = 33,
         ["template pnnl-ion-funnel, field 0"] = 234,
         ["template tims-analyzer, field 0"] = 373,
         ["template tims-front-end, field 0"] = 105,
@@ -152,35 +152,72 @@ public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposabl
     }
 
     /// <summary>
-    /// And the kind that matters: a mirror's end cap is a plate with no thickness lying in the
-    /// grounded edge, so it is in the solve only through the edge nodes it holds - and 1e-7 of the
-    /// domain's extent outside the edge, it is not in the solve at all.
+    /// And the kind that matters, which is why the mirrors' end cap is no longer written this
+    /// way: a plate with no thickness lying in the grounded edge is in the solve only through
+    /// the edge nodes it holds - and 1e-7 of the domain's extent outside the edge, it is not in
+    /// the solve at all.
     /// </summary>
     /// <remarks>
-    /// The shipped document writes the cap and the domain's edge as the same expression, so the
-    /// arithmetic lands on the side with a cap, deterministically; the warning is what says the
-    /// cap exists on the last bit. Just inside the edge the cap is a cut surface and the flight
-    /// is the shipped one to 6e-8; just outside it the ion is never reflected to the detector.
+    /// The two mirror templates wrote their cap as such a rectangle, in the same expression as
+    /// the domain's edge, so the arithmetic landed on the side with a cap and the warning was
+    /// what said the cap existed on the last bit. They write it as an edge profile now - the
+    /// cap is the edge - which is the same solve to the bit, carries no warning and has no
+    /// position to be a rounding out. The rectangle is rebuilt here to keep the reason on
+    /// record: just inside the edge it is a cut surface and the flight is the shipped one;
+    /// just outside it the ion is never reflected to the detector.
     /// </remarks>
-    [Fact]
-    public void AMirrorCapLyingInTheGroundedEdgeIsInTheSolveOnlyByTheCoin()
+    [Theory]
+    [InlineData("planar-mirror-pair")]
+    [InlineData("astral-mirror")]
+    public void AMirrorCapIsTheEdgeAndNotAPlateLyingInIt(string template)
     {
-        var model = ModelValidator.Validate(ModelJson.Parse(DeviceTemplates.Read("planar-mirror-pair"))).Model!;
+        var model = ModelValidator.Validate(ModelJson.Parse(DeviceTemplates.Read(template))).Model!;
         var index = FieldIndex(model);
         var solve = model.Fields[index].Solve!;
+        var cap = solve.Electrodes.Single(e => e.Name == "cap");
         var nudge = 1e-7 * (solve.MaxX - solve.MinX);
 
-        CompiledModel Moved(double by) => With(model, index, solve with
+        // As shipped: an edge profile on the left edge, and nothing for the detector to find.
+        Assert.Equal(ElectrodeShape.EdgeProfile, cap.Shape);
+        Assert.Equal(GridEdge.Left, cap.Edge);
+        Assert.Null(GeometryBuilder.NodesOnSharedFaces(solve, GeometryBuilder.BuildGrid(solve)));
+
+        // As it was written: a rectangle of no thickness at the edge, holding what the cap holds.
+        CompiledModel Plate(double by) => With(model, index, solve with
         {
-            Electrodes = [.. solve.Electrodes.Select(e => e.Name == "cap" ? e with { MinX = e.MinX + by, MaxX = e.MaxX + by } : e)],
+            Electrodes =
+            [
+                .. solve.Electrodes.Where(e => e.Name != "cap"),
+                new CompiledElectrode
+                {
+                    Name = "cap",
+                    Shape = ElectrodeShape.Rectangle,
+                    MinX = solve.MinX + by,
+                    MaxX = solve.MinX + by,
+                    MinY = solve.MinY,
+                    MaxY = solve.MaxY,
+                    Potential = cap.ProfileAt(0.0),
+                    Taps = [],
+                },
+            ],
         });
 
+        var flight = FiguresOfMerit.Evaluator("flightTime", report: _ => { });
         var transmission = FiguresOfMerit.Evaluator("transmission", ions: 1, report: _ => { });
-        var (shipped, inside, outside) = (transmission(model), transmission(Moved(+nudge)), transmission(Moved(-nudge)));
 
-        output.WriteLine($"transmission {shipped} shipped, {inside} with the cap just inside the edge, {outside} just outside");
+        var (shipped, onEdge) = (flight(model), flight(Plate(0.0)));
+        var (inside, outside) = (transmission(Plate(+nudge)), transmission(Plate(-nudge)));
 
-        Assert.Equal(1.0, shipped);
+        output.WriteLine(
+            $"{template}: flight {shipped:R} s as an edge profile, {onEdge:R} s as a plate on the edge; "
+            + $"transmission {inside} with the plate just inside the edge, {outside} just outside");
+
+        // The same solve to the bit, so the same flight to the bit.
+        Assert.NotNull(shipped);
+        Assert.Equal(shipped, onEdge);
+        Assert.NotNull(GeometryBuilder.NodesOnSharedFaces(
+            Plate(0.0).Fields[index].Solve!, GeometryBuilder.BuildGrid(solve)));
+
         Assert.Equal(1.0, inside);
         Assert.Equal(0.0, outside);
     }

@@ -870,6 +870,52 @@ public static class SectionRenderer
             {
                 declared++;
 
+                // A printed board is the edge of its solve and has no interior to trace: its
+                // signed distance is infinite everywhere. It is drawn as the line it is, along
+                // the whole edge, which is what the solve holds - and counted as cut, or a
+                // mirror whose every conductor is a board is a figure with no metal in it and
+                // a warning that the plane missed the instrument.
+                if (electrode.Shape == ElectrodeShape.EdgeProfile)
+                {
+                    var solve = element.Solve!;
+                    var ends = electrode.Edge switch
+                    {
+                        GridEdge.Top => ((solve.MinX, solve.MaxY), (solve.MaxX, solve.MaxY)),
+                        GridEdge.Bottom => ((solve.MinX, solve.MinY), (solve.MaxX, solve.MinY)),
+                        GridEdge.Left => ((solve.MinX, solve.MinY), (solve.MinX, solve.MaxY)),
+                        _ => ((solve.MaxX, solve.MinY), (solve.MaxX, solve.MaxY)),
+                    };
+
+                    var drawn = false;
+
+                    // Both sides of the axis for an axisymmetric solve, as a ring is drawn.
+                    foreach (var side in mirrored ? new[] { 1.0, -1.0 } : [1.0])
+                    {
+                        var from = plane.Project(new Vec3(ends.Item1.Item1, side * ends.Item1.Item2, plane.Through.Z));
+                        var to = plane.Project(new Vec3(ends.Item2.Item1, side * ends.Item2.Item2, plane.Through.Z));
+
+                        // A board lying along the axis is drawn once.
+                        if (side < 0.0 && ends.Item1.Item2 == 0.0 && ends.Item2.Item2 == 0.0)
+                        {
+                            continue;
+                        }
+
+                        if (Math.Abs(plane.Normal.Z) > 0.999999)
+                        {
+                            Emit(paths, new Contours.Run([from, to], Closed: false), tolerance, toPage, fill with { Fill = null }, "conductors");
+                            drawn = true;
+                        }
+                    }
+
+                    if (drawn)
+                    {
+                        cut++;
+                        nearest = 0.0;
+                    }
+
+                    continue;
+                }
+
                 // As the solve holds it, ended against every domain edge that is not a
                 // mirror. The page is the domain, so a face lying on a domain edge lies on
                 // the page's last row with nothing sampled past it, and was left open - and

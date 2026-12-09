@@ -7024,6 +7024,131 @@ Two findings from Stage 1 that bear on the spec:
   computes its other figures. Six mutations each fail their test; the last item has none,
   since it needs a file rewritten between two lines of one command.
 
+- **A rectangular drive's edges are landed on.** A square wave jumps twice a cycle, and the
+  integrators stepped across the jumps: a step with an edge inside it has no accurate answer
+  at any length, so it was refused and retried shorter until one happened to end on one side.
+  Measured on a flight that is arithmetic - an ion from rest in a uniform field that is square
+  in time, a parabola between edges - over 200 cycles at a tolerance of 1e-9:
+
+  | duty | steps accepted, refused, before | error before | after | error after |
+  | --- | --- | --- | --- | --- |
+  | 0.5 | 14,086 and 13,975 | 2.2e-5 | 4,003 and 0 | 5e-14 |
+  | 0.3 | 9,280 and 10,466 | 9.7e-7 | 4,003 and 0 | 2e-14 |
+  | 0.6115 | 9,830 and 10,852 | 1.4e-6 | 4,202 and 0 | 2e-15 |
+
+  `RfWaveform.NextEdgeAfter` gives the next jump (none for a sinusoid or a Fourier series),
+  and the oscillating uniform field, the ideal RF quadrupole and a solved driven geometry
+  report it through `NextSwitchAfter`, the solved one at the phase each tap reads its
+  generator at. Both integrators already cut a step to a switch and ask the level ending
+  there, from the sequence-boundary work, so nothing else was needed in principle.
+
+  **Two things were needed in practice, both found by the test failing.** Reporting the edges
+  alone left 321 refused steps of the 13,975. A time the integrator landed on is handed back
+  to the field, and the phase worked out from it is the edge's to a rounding and not to the
+  bit, so a step that began on an edge was sometimes told the level that had just ended: a
+  phase within 1e-9 of a cycle of an edge is now on it, with whichever level was asked for.
+  And steps of a twentieth of a period from one edge end a rounding short of the next, so the
+  step before an edge ended beside it without being told and the sliver after was a step of
+  its own: a step that would end within a billionth of its length of a switch is stretched
+  onto it, in both integrators.
+
+  **What moved**: nothing published. No shipped template or example declares a rectangular
+  drive. The square-wave cut-off test still brackets 0.710 to 0.715 against the published
+  0.712, the asymmetric-duty working point still reads 0.2643, and the 80-term Fourier
+  series, which does not jump and reports no edge, is untouched. Any stored result of a model
+  with a rectangular drive takes different steps, so the solver-behavior version goes to 12.
+  And the stretch applies to every switch, so a sequenced flight whose step happened to end a
+  rounding short of a stage boundary moves within its tolerance; the 429 transport tests and
+  497 field tests pass unchanged.
+
+  **One reader of `NextSwitchAfter` was using it as a proxy.** `einzel probe` and `render
+  surface` decided a field was sequenced or ramped by asking whether it reported a switch,
+  which a rectangular drive now does; a cycle-mean surface of one would have been told its
+  mean depends on the instant. It asks whether holding the field at an operating point gives
+  back a different field, which is the question.
+
+  `RectangularEdgeTests` (the flights, the edge schedule, the level on an edge whichever way
+  the phase rounds), a packet test in `PacketSwitchLandingTests`, and a solved-field test in
+  `HeldAndEdgeLimitTests`. Seven mutations each fail their test: no edge reported, no stretch
+  (single ion and packet separately), no tolerance on an edge, an edge a rounding ahead not
+  passed over, the tap's phase ignored, and a solved field reporting none. **Not done**: a
+  diffusive run does not read edges (it averages over the cycle); and the digital-drive
+  results in `docs/validation.md` were re-read from the tests' printed output, not re-derived.
+
+- **The two mirror templates' end cap is the edge, and no longer a plate lying in it.**
+  `planar-mirror-pair` and `astral-mirror` wrote their cap as a rectangle of no thickness in
+  the grounded left edge of the solve, in the same expression as the edge. It held the edge's
+  nodes only because the two agreed to the bit, the engine said so on every run
+  (`mesh.node-on-shared-face`, on the declared solve and again on the mesh companion), and a
+  cap 1e-7 of the domain outside the edge is not in the solve at all: transmission 1 to 0. It
+  was recorded as bit-identical to fix and waiting on its own change. This is that change: the
+  cap is an edge profile on the left edge holding the cap potential.
+
+  **Bit-identical, measured through the command line.** `einzel run --json` on each template
+  before and after, compared field by field: every number equal - flight time
+  27.96764383083119 us and 21.995140970242524 us, intervals and evidence included - and the
+  only difference the two warnings gone from each. The memo's analyzer and the Astral's
+  cross-section no longer carry a qualified mark on every figure.
+
+  **The picture needed one change.** A board is drawn in up to ninety-six pieces so a
+  potential ramp reads as a ramp, and the cap, now a board, came out as ninety-six sheets of
+  one color where it had been one. A stretch between two breaks whose ends hold the same
+  potential is flat, the profile being linear between breaks, and is drawn as one piece: the
+  cap, and the earthed stretch of each mirror board. Stills of the templates are unchanged in
+  what they show.
+
+  `SharedFaceCorpusTests` pins fifteen elements where it pinned seventeen, and
+  `AMirrorCapIsTheEdgeAndNotAPlateLyingInIt` holds both templates to an edge profile with no
+  finding, rebuilds the old plate to show it is the same flight to the bit on the edge, and
+  keeps the reason on record: transmission 1 with the plate just inside the edge and 0 just
+  outside. The render test of a sheet in a grounded edge builds its own sheet now. Reverting
+  a template fails the corpus test; drawing a flat stretch in pieces again fails two viewport
+  tests (192 caps where 2 are expected). Not done: the other fifteen, which need geometry
+  moved by a fraction of a cell and their numbers re-measured.
+
+  **From review, the vector section lost its only metal.** `einzel render section` traces a
+  conductor from its signed distance, and a printed board has none: it is the edge of its
+  solve. While the cap was a plate it was the one conductor a mirror's section drew, so with
+  the cap an edge profile the figure had no metal in it and gained
+  `render.plane-misses-conductors`, three declared and none cut. A board is now drawn in a
+  section as the line it is, along the whole edge it is on and on both sides of the axis of
+  an axisymmetric solve, and counted as cut. Both mirror sections draw three conductors - the
+  cap down the left edge and a board along the top and the bottom - where they drew one, and
+  the boards had never been in the figure at all. And the flatness test added here asked a
+  stretch's two ends, where a profile with two knots at one place steps and answers with the
+  value before the step: a stretch ramping away from a step read as flat and was drawn as one
+  sheet at its mean. It asks the middle and the far end. `AMirrorOfBoardsIsDrawnWithItsBoards`
+  and `AStretchRampingFromAStepIsDrawnAsARamp`; each fails with its fix reverted.
+
+- **A sensitivity campaign returns what its solves said of themselves.** `SensitivityFields`
+  (FLD-1) solved the nominal geometry and two perturbed ones a channel, and every one of
+  those solves was written `var (potential, _) = PoissonSolver2D.Solve(...)`: the report was
+  dropped at the solve, so a derivative differenced from fields that had stopped short of
+  their tolerance, or whose geometry sat on a face the mesh rounds, read as cleanly as any
+  other. It also never asked the mesh anything, because it called the solver directly and the
+  mesh's findings are added by the builder. Recorded as open by the maximum-principle work and
+  again by the node-plane work; the same shape as `FieldAssembly.Build` once discarding its
+  report.
+
+  `GeometryBuilder.SolvePotential` solves a declared geometry for its potential alone and
+  returns the report a field built from it would carry, mesh findings included, so the
+  campaign has no shorter spelling that leaves them behind. `SolveAt` returns the report as a
+  third value, `Build` returns the campaign's warnings beside the fields, and a
+  `LinearityCheck` carries those of its re-solved draws. Once a code, from the first solve
+  that earned it and saying which, since a campaign is many solves of nearly one geometry; a
+  solve that did not converge is `field.not-converged`, a validity violation, as a run writes
+  it. The potentials are the same to the bit: the same solver call with the same arguments,
+  and the 57 existing sweep tests pass unchanged.
+
+  `WhatTheSolvesSaidOfThemselvesIsReturned`: the tests' model is clean; with its earthed
+  plate holding five volts in the grounded edge it returns `mesh.node-on-shared-face`, from
+  the campaign and from the check; at a tolerance of 1e-17 it returns `field.not-converged`
+  (2.8e-16 after 400 cycles). Four mutations each fail it: mesh findings left off the report,
+  the nominal solve's report dropped, an unconverged solve not said, the check's warnings
+  dropped. **Not done**: nothing above `Einzel.Sweeps` calls a sensitivity campaign yet, so
+  no command prints these; and `PlanarMirror.Build` and `BasisFieldSet` still keep reports
+  nothing reads.
+
 - **The 3-D field beside a conductor is measured, and is as wrong as the plane's was.** The
   plane fix recorded the volume interpolant as having "the same kink", unchanged and
   unmeasured. Measured now, on a geometry whose field is exact: a 5 mm sphere at 1000 V

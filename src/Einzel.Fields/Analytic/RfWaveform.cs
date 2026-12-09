@@ -38,6 +38,65 @@ public abstract record RfWaveform
     public virtual double Before(double phase) => At(phase);
 
     /// <summary>
+    /// The phase of the next instant at which this waveform jumps, after a given phase, or
+    /// positive infinity for one that never does.
+    /// </summary>
+    /// <param name="phase">A phase, in cycles.</param>
+    /// <returns>The phase of the next jump past it.</returns>
+    /// <remarks>
+    /// What lets an integrator land a step on a jump instead of stepping across it. A step
+    /// across a jump has the jump inside it, and its error estimate reads the jump as error:
+    /// the step is refused and retried shorter until one happens to fall on one side.
+    /// </remarks>
+    public virtual double NextEdgeAfter(double phase) => double.PositiveInfinity;
+
+    /// <summary>
+    /// How near an edge, in cycles, a phase is taken to be on it.
+    /// </summary>
+    /// <remarks>
+    /// An instant an integrator landed on an edge is handed back as a time, and the phase
+    /// worked out from it again is the edge's to a rounding and not to the bit: a part in
+    /// 1e16 of the cycles elapsed, so 1e-10 of a cycle after a million cycles. Within this of
+    /// an edge a phase is the edge, and which level it has is whichever was asked for - the
+    /// one ending there or the one beginning.
+    /// </remarks>
+    public const double EdgeTolerance = 1e-9;
+
+    /// <summary>
+    /// The next instant after a time at which this waveform jumps, on a clock where the phase
+    /// is the frequency times the time plus an offset.
+    /// </summary>
+    /// <param name="timeSeconds">The instant asked from.</param>
+    /// <param name="frequencyHz">Cycles a second.</param>
+    /// <param name="phaseOffset">The phase at time zero, in cycles.</param>
+    /// <returns>The instant of the next jump, strictly later, or positive infinity.</returns>
+    public double NextEdgeTimeAfter(double timeSeconds, double frequencyHz, double phaseOffset)
+    {
+        if (!(frequencyHz > 0.0))
+        {
+            return double.PositiveInfinity;
+        }
+
+        var edge = NextEdgeAfter((frequencyHz * timeSeconds) + phaseOffset);
+
+        // Strictly later, whatever the division rounds to: an integrator told of a switch at
+        // the instant it stands on would cut a step of no length.
+        for (var tries = 0; tries < 4 && double.IsFinite(edge); tries++)
+        {
+            var at = (edge - phaseOffset) / frequencyHz;
+
+            if (at > timeSeconds)
+            {
+                return at;
+            }
+
+            edge = NextEdgeAfter(edge);
+        }
+
+        return double.PositiveInfinity;
+    }
+
+    /// <summary>
     /// The mean value over a cycle, which acts as a DC component.
     /// </summary>
     /// <remarks>
@@ -125,7 +184,45 @@ public abstract record RfWaveform
         public override double At(double phase)
         {
             var wrapped = Wrapped(phase);
+
+            // On an edge, to within the tolerance, the level beginning there.
+            if (wrapped <= EdgeTolerance || wrapped >= 1.0 - EdgeTolerance)
+            {
+                return 1.0;
+            }
+
+            if (Math.Abs(wrapped - DutyCycle) <= EdgeTolerance)
+            {
+                return -1.0;
+            }
+
             return wrapped < DutyCycle ? 1.0 : -1.0;
+        }
+
+        /// <inheritdoc/>
+        /// <remarks>
+        /// Two a cycle: up at each whole number of cycles and down at the duty point. An edge
+        /// within the tolerance of the phase asked about is that phase's own, and is passed over.
+        /// </remarks>
+        public override double NextEdgeAfter(double phase)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(DutyCycle);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(DutyCycle, 1.0);
+
+            var cycle = Math.Floor(phase);
+            var past = phase + EdgeTolerance;
+
+            if (cycle + DutyCycle > past)
+            {
+                return cycle + DutyCycle;
+            }
+
+            if (cycle + 1.0 > past)
+            {
+                return cycle + 1.0;
+            }
+
+            return cycle + 1.0 + DutyCycle;
         }
 
         /// <inheritdoc/>
@@ -137,7 +234,19 @@ public abstract record RfWaveform
         public override double Before(double phase)
         {
             var wrapped = Wrapped(phase);
-            return wrapped > 0.0 && wrapped <= DutyCycle ? 1.0 : -1.0;
+
+            // On an edge, to within the tolerance, the level ending there.
+            if (wrapped <= EdgeTolerance || wrapped >= 1.0 - EdgeTolerance)
+            {
+                return -1.0;
+            }
+
+            if (Math.Abs(wrapped - DutyCycle) <= EdgeTolerance)
+            {
+                return 1.0;
+            }
+
+            return wrapped < DutyCycle ? 1.0 : -1.0;
         }
 
         /// <summary>The phase within its cycle, once the duty cycle is checked.</summary>
