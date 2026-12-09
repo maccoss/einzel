@@ -939,6 +939,13 @@ public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
     /// A pilot flown at the declared resolution says it was flown through the run's own field, not
     /// that it is a floor from a coarser one.
     /// </summary>
+    /// <remarks>
+    /// Whether the pilot is flown as declared turns on what the lens's solve is estimated to cost,
+    /// which is a rate measured on this machine now: under a second on an idle one, and over it
+    /// once on a loaded CI runner, where this test then failed on a branch that had not touched
+    /// the estimate. The budget is set here, so the wording is what is tested, on any machine; the
+    /// same model with no budget at all is the control, and is not flown.
+    /// </remarks>
     [Fact]
     public void ADeclaredPilotIsNotCalledAFloor()
     {
@@ -956,6 +963,7 @@ public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
 
         EstimateOutcome outcome;
 
+        using (EstimateCommand.DeclaredPilotSolveBudgetForTest(double.PositiveInfinity))
         using (EstimateCommand.PilotsForTestBy(coarsening => coarsening > 1.0 ? failed : null))
         {
             outcome = EstimateCommand.Execute(model, calibrate: true, threshold: 1e12);
@@ -967,6 +975,19 @@ public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("flown at the declared resolution", outcome.Basis, StringComparison.Ordinal);
         Assert.Contains("solved at the declared mesh", outcome.Basis, StringComparison.Ordinal);
         Assert.DoesNotContain("FLOOR", DeclaredPart(outcome.Basis), StringComparison.Ordinal);
+
+        // The control: with no budget the same model's declared solve is too dear by any rate,
+        // so the pilot is not flown and the cost is unknown.
+        EstimateOutcome refused;
+
+        using (EstimateCommand.DeclaredPilotSolveBudgetForTest(0.0))
+        using (EstimateCommand.PilotsForTestBy(coarsening => coarsening > 1.0 ? failed : null))
+        {
+            refused = EstimateCommand.Execute(model, calibrate: true, threshold: 1e12);
+        }
+
+        Assert.False(refused.TrajectoryMeasured);
+        Assert.Contains("not flown at the declared resolution", refused.Basis, StringComparison.Ordinal);
     }
 
     /// <summary>

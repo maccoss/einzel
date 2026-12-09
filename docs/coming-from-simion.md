@@ -22,7 +22,7 @@ Two things to know first.
 | --- | --- | --- |
 | Potential array (`.PA`), Refine | A `solved2d` or `solved3d` field element; `einzel solve` | Multigrid with cut-cell boundaries; solved on every run from the declared geometry |
 | `.PA#` / `.PA0` and Fast Adjust | Basis superposition, inside a run | Used for RF, sequences and ramps; no stored array reused across runs |
-| `.GEM` files, Modify | Electrodes declared as primitives with parametric expressions | No CSG, no drawing, no STL/CAD import |
+| `.GEM` files, Modify | Electrodes declared as primitives with parametric expressions, or read from an STL file | Subtraction of boxes, spheres and cylinders in 3-D only; no drawing; no STEP |
 | Workbench (`.IOB`), array instances | A list of field elements, superposed in one coordinate frame | No placing, rotating or scaling a solved array |
 | Symmetry and mirroring | `cylindrical` or planar 2-D, full 3-D, Neumann edges, `reflectAboutX` | Similar coverage |
 | `.FLY2` / `.ION` particle definitions | The `ion` and `source` blocks, with an optional `cloud` | One source and one ion species per trajectory run |
@@ -36,7 +36,7 @@ Two things to know first.
 | PE view, contours | `einzel render surface` (PNG), `render section` (SVG/PDF), `render still` (PNG), the shell's viewport | The PE surface is headless and static (named views, coordinate planes); not yet in the window |
 | Trajectory quality (T.Qual) | Adaptive Dormand-Prince 5(4), tolerance ladder, energy drift | Tolerance-controlled, with the interval reported |
 | Simplex optimiser, batch mode | Study files: `scan`, `sweep`, `boundary`, `optimise` (Nelder-Mead, CMA-ES) | Every verb is batch; studies are declarative files |
-| STL / CAD import | None | Geometry is declared primitives only |
+| STL / CAD import | A `mesh` electrode reads an STL file (3-D) | A closed surface, with a unit and an offset; no rotation or scaling, no STEP |
 
 ## Potential arrays and Refine
 
@@ -102,7 +102,12 @@ Einzel electrodes are primitives declared in the model file:
   hyperbola is written once) and `edgeProfile` (a domain edge whose potential varies
   piecewise-linearly along it, for printed-circuit mirrors).
 - **3-D:** `box` (optionally tilted), `sphere`, `cylinder`, `prism` (a polygon
-  extruded along an axis) and `revolve` (a polygon swept round an axis).
+  extruded along an axis), `revolve` (a polygon swept round an axis) and `mesh` (a part
+  read from an STL file).
+- **`subtract`** on a 3-D electrode cuts boxes, spheres and cylinders out of it: a
+  plate with an aperture, a block with a bore.
+- **`"transparent": true`** makes an electrode an ideal grid: it holds its potential
+  and stops nothing.
 - **`repeat`** stamps out an electrode N times with its index available to every
   expression, so a 200-ring stack is one declaration.
 
@@ -110,9 +115,10 @@ Every coordinate and potential can be an expression over named parameters with
 units and bounds (`"boreRadius + wallThickness"`). Change one parameter and
 everything that depends on it moves; a scan or optimiser can vary it.
 
-What Einzel does not have: **no CSG** (no union, intersection or subtraction of
-solids), **no STL, STEP or other CAD import**, no graphical geometry editor, and no
-ideal transparent grids or meshes (a fine mesh cannot be declared as an electrode).
+What Einzel does not have: **no general CSG** (no intersection, no subtraction of an
+arbitrary solid, and none at all in 2-D; a union is simply electrodes at one potential
+overlapping), **no STEP or other CAD format** than STL, no rotating or scaling an imported
+part, and no graphical geometry editor.
 Two conductors that overlap at different potentials are refused at validation. See
 [Model format](model-format.md) and [Extending](extending.md).
 
@@ -347,8 +353,12 @@ cost of a study before you run it. See [Optimisation](optimisation.md).
 
 ## STL and CAD import
 
-Not available. Geometry is the declared primitives listed above. The project does
-intend to read mesh formats out of process in a later phase; nothing does today.
+A 3-D electrode may be `"shape": "mesh"`, read from an STL file (text or binary) that
+sits beside the model. The surface must be closed, the file's unit must be named, and the
+part can be moved by an offset but not turned or scaled. The file is hashed into each
+run's manifest, so a result is tied to the version of the part it was made from. STEP,
+IGES and other CAD formats are not read: export STL from the CAD program. See
+[Model format](model-format.md).
 
 ## What Einzel has that SIMION does not
 

@@ -1,4 +1,4 @@
-# Model format, schema 0.20
+# Model format, schema 0.22
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -233,6 +233,54 @@ an ion, projected onto the plane along its normal - says so with
 and how far. A model with no solved domain declares no walls and is not warned
 about.
 
+**A volume electrode may have shapes cut out of it (schema 0.21).** `subtract` on a
+`solved3d` electrode lists shapes where the electrode has no metal: a hole through a plate,
+a bore, a slot.
+
+```json
+{ "name": "plate", "shape": "box",
+  "minX": { "value": -20, "unit": "mm" }, "maxX": { "value": 20, "unit": "mm" },
+  "minY": { "value": -20, "unit": "mm" }, "maxY": { "value": 20, "unit": "mm" },
+  "minZ": { "value": 5, "unit": "mm" },   "maxZ": { "value": 6, "unit": "mm" },
+  "potential": { "value": -500, "unit": "V" },
+  "subtract": [
+    { "shape": "cylinder", "axis": "z",
+      "centreX": { "value": 0, "unit": "mm" }, "centreY": { "value": 0, "unit": "mm" },
+      "radius": { "value": 2, "unit": "mm" },
+      "lower": { "value": 4, "unit": "mm" }, "upper": { "value": 7, "unit": "mm" } } ] }
+```
+
+The electrode is its own shape less every shape listed, everywhere an electrode is asked
+about: in the solve, where the hole's wall is a cut cell as any face is; where an ion
+strikes; where a density is absorbed; in the overlap check, so a rod through a bore at
+another potential shares no metal with the plate; and in a drawing.
+
+- **A hole is a `box`, a `sphere` or a `cylinder`**, written with the properties those
+  shapes take as electrodes (a box may be tilted). Those are the convex shapes, for which
+  the stretch of a line inside is one interval in closed form. Another outline is refused
+  at `subtract/N/shape`: cut it into the electrode's own `prism` or `revolve` outline.
+- **Any electrode shape may be cut**, a prism or a revolved outline included.
+- **Carry a hole past the face it opens through**, as the bore above runs from 4 to 7 mm
+  through a plate from 5 to 6. One that stops exactly on the face is open there by rule -
+  a mesh node on the mouth is free, an arm across it meets the metal at the hole's edge,
+  and a line through meets nothing on the way in or out - but the two are different
+  expressions that agree only to a rounding, and a hole that visibly runs through leaves
+  nothing to rule on.
+- **The distance `einzel probe` reports near a cut electrode is a lower bound.** In or over
+  a hole it is the hole's own depth at that point, which is never more than the distance to
+  the nearest metal and can be less: 0.5 mm where the rim is 2.06 mm away, half a
+  millimeter above the plate in the example. Whether a point is in the metal is exact.
+- A hole that does not reach its electrode is refused, since it cuts nothing; a mistake
+  inside a hole is located there (`.../subtract/0/radius`); and a stage that moves or
+  resizes a hole is refused as one that moves the electrode is.
+- A hole narrower than the electrode is its smallest feature, for the mesh warnings and
+  for how far the solver coarsens.
+- Under a `repeat`, a hole's placement may use the repeat's index.
+
+**Not in a cross-section.** A `solved2d` electrode takes no `subtract`: there a hole in a
+plate is two rectangles or a polygon, and an aperture in an axisymmetric solve is a
+rectangle that starts off the axis.
+
 **An electrode may be a grid (schema 0.20).** `"transparent": true` on an electrode, in a
 cross-section or a volume, makes it an ideal grid: it holds its potential in the solve
 exactly as any conductor does, and no ion ends on it. A trajectory flies through it, a
@@ -466,7 +514,8 @@ there each distinct phase is its own supply and the solve count says so.
 Three simple primitives: `box` (a plate, a segment wall, a housing), `cylinder` (a rod, a
 tube, a ring - along `x`, `y` or `z`), and `sphere` (a bead, a rounded end). Two more take
 an outline: `prism` (a polygon extruded along an axis) and `revolve` (a polygon swept
-round an axis), each described in its own section below.
+round an axis), each described in its own section below. And one is not typed at all:
+`mesh`, a part exported from a CAD program as an STL file.
 Everything else is as it is for `solved2d`: repeats, drives, stages, sub-cell
 boundaries, solid electrodes.
 
@@ -479,6 +528,42 @@ quality is the thing to check first rather than to assume - see
 Use it when the geometry genuinely varies along all three axes. A device that is a
 cross-section extruded, or a half-plane rotated, is enormously cheaper and more
 accurate as `solved2d` with the matching symmetry.
+
+### A mesh: a part read from an STL file (schema 0.22)
+
+```json
+{ "name": "repeller", "shape": "mesh",
+  "file": "parts/repeller.stl", "fileUnit": "mm",
+  "offsetZ": { "expression": "-gap / 2", "unit": "mm" },
+  "potential": { "value": 500, "unit": "V" } }
+```
+
+The electrode is the solid a closed surface of triangles encloses. It is asked the same
+two things every typed shape is - how far a point is from it, and where a line first enters
+it - so it is a cut cell in the solver, a surface an ion ends on, an absorber for a density
+and an outline in a drawing, with nothing special-cased anywhere.
+
+- **`file`** is relative to the model's own folder, so a project moves as a folder. Text
+  and binary STL are both read.
+- **`fileUnit` is required.** An STL file holds numbers and no unit, and a part read as
+  meters when it was drawn in millimeters is a thousand times too large - plausible-looking
+  and wrong, which is the mistake `{"energy": 4000}` is refused for.
+- **`offsetX`, `offsetY`, `offsetZ`** move the part from where its file puts it. They are
+  expressions like any placement, so a part can follow a parameter. There is no rotation
+  and no scaling: export the part the way round it sits.
+- **The surface must be closed**: every edge shared by exactly two triangles. A surface
+  with a gap has no inside, and a conductor is its inside, so it is refused with the number
+  of open edges. Export a solid body, not a sheet.
+- **The file is one of the run's inputs.** Its contents are hashed into the run's manifest
+  beside the model, and `einzel verify` reports a result as drift when the file has changed.
+- `subtract` cuts holes in it as in any electrode. A stage may not move it.
+
+**It is exact for the triangles and no rounder than they are.** A cylinder exported as
+sixty flat facets is a sixty-sided prism here, and a finer solve converges on the prism. A
+sphere of 224 / 960 / 3,968 triangles solves to within 1.96 / 0.35 / 0.10 V of the true
+sphere's field at 100 V, so export curved parts finely - the cost of more triangles is
+small, since they are searched through a tree. Where a shape *can* be typed, typing it is
+still better: it is exact, it is parametric, and it is readable in the model.
 
 ### A prism: the polygon, given a length
 
@@ -1392,7 +1477,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.20 all load, and a test reads a document at every version the
+Schema 0.1 through 0.22 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1404,7 +1489,8 @@ extrusion axis, 0.9 the polygon electrode, 0.10 parameter provenance, 0.11 an
 region, 0.13 several ion species in one run, 0.14 the revolved
 outline, 0.15 the uniform magnetic field, 0.16 a `radius` on the detector, 0.17 a `rate`
 on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 0.19
-`collectors` on the detector, and 0.20 `transparent` on an electrode. All
+`collectors` on the detector, 0.20 `transparent` on an electrode, 0.21 `subtract` on a
+volume electrode, and 0.22 the `mesh` electrode read from an STL file. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,

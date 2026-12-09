@@ -218,9 +218,11 @@ public sealed class FieldProbe
         }
 
         // Once: asking a sequenced field for its operating point allocates a held copy of it.
+        // A field with stages or ramps hands back a held copy and any other hands back itself.
+        // Whether it reports a switch is not the question: a rectangular drive reports every
+        // edge as one and has a single operating point.
         _hasOperatingPoints = field is ITimeVaryingField timed
-            && (!ReferenceEquals(timed.AtOperatingPoint(0.0), timed)
-                || double.IsFinite(timed.NextSwitchAfter(0.0)));
+            && !ReferenceEquals(timed.AtOperatingPoint(0.0), timed);
         _model = model;
         _field = field;
         _driven = field as ITimeVaryingField;

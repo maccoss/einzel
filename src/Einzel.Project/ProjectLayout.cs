@@ -183,7 +183,7 @@ public static class EngineBuild
     /// within two cells of a surface moves - by tens of percent of the local field on a coarse mesh.
     /// </para>
     /// </remarks>
-    public const int SolverBehaviourVersion = 11;
+    public const int SolverBehaviourVersion = 12;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =
