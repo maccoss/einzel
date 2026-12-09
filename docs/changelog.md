@@ -6814,3 +6814,12 @@ Two findings from Stage 1 that bear on the spec:
   10,000-ion run read 674 s against 300 once, on the same commit that had passed. The fix
   for those is in the workflow (fewer projects at once, or a longer connection timeout) and
   is not made here.
+
+- **CI runs two test projects at a time, and gives a test host five minutes to answer.**
+  `dotnet test` on the solution started a test host for every project at once on a four-core
+  runner, each running its classes in parallel and starting children of its own; that is
+  what starved the tests fixed in the entry above, and twice it failed a run in which no test
+  failed ("vstest.console process failed to connect to testhost process after 90 seconds").
+  The test step now passes `-m:2`, MSBuild's node count, and sets
+  `VSTEST_CONNECTION_TIMEOUT` to 300. What it costs in wall clock is read off the pull
+  request's own runs and recorded there, not predicted here.
