@@ -3503,6 +3503,19 @@ its name and potential.
 basis superposition makes a voltage change a re-weighting; the smoother is single-threaded
 (the measured bandwidth ceiling was for concurrent solves, not a tiled red-black sweep); the
 independent-ion cloud loop is single-threaded.
+**The re-solve is done for the window's redraw (2026-12-08).** A session holds the fields it
+has solved (`SolveReuse`, reached by the shell as `HeldSolves`), and a redraw whose geometry
+is one already solved and whose applied potentials are in the span of ones already solved
+adds those solutions up instead of solving: one solve covers every value of one voltage,
+and each further independent voltage costs one more. Compared mask against mask, so it
+knows nothing of electrodes and covers plane and volume, static and driven alike. Measured
+in `RedrawReuseTests`: the einzel lens redraws in 0.2 s against 0.7 to 1.0 s, the 3-D
+parallel plates in 0.15 s against 1.8 s, drawn paths ending within a nanometer of a fresh
+solve's. A reused field is within the solve tolerance of a fresh one and not the same bits:
+it says so (`field.reused`), a combination by cancellation is refused and solved, and only
+the redraw uses it - results, the regime view, a watched run and every command line solve.
+Still every redraw: validation, mesh extraction for the picture, and the flights; and the
+two single-threaded loops above.
 
 **R6. Space charge that knows about the electrodes.** PIC solves in an earthed box round the
 packet: no image charge on a conductor, no continuous-beam mode.

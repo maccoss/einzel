@@ -466,11 +466,7 @@ public static class GeometryBuilder3D
         var grid = BuildGrid(geometry);
         var mask = BuildMask(geometry, grid);
 
-        var (potential, report) = PoissonSolver3D.Solve(
-            mask,
-            geometry.Tolerance,
-            maximumCycles: 200,
-            coarsen: Coarsener(geometry));
+        var (potential, report) = SolveOrReuse(mask, geometry.Tolerance, () => Coarsener(geometry));
 
         // Added to what the solver said of its own result, never in place of it.
         return (
@@ -1128,8 +1124,7 @@ public static class GeometryBuilder3D
             var grid = BuildGrid(geometry);
             var mask = BuildMask(geometry, grid);
 
-            var (potential, report) = PoissonSolver3D.Solve(
-                mask, geometry.Tolerance, maximumCycles: 200, coarsen: Coarsener(geometry));
+            var (potential, report) = SolveOrReuse(mask, geometry.Tolerance, () => Coarsener(geometry));
 
             return
             [
@@ -1239,6 +1234,31 @@ public static class GeometryBuilder3D
         return solves;
     }
 
+    /// <summary>
+    /// Solves a mask, or where the calling flow holds a <see cref="SolveReuse"/> and the mask
+    /// is a geometry it has solved with boundary data in the span of what it holds, adds
+    /// those solutions up.
+    /// </summary>
+    /// <param name="mask">The problem.</param>
+    /// <param name="tolerance">The tolerance.</param>
+    /// <param name="coarsener">Makes the coarse-level builder, asked only when a solve is done.</param>
+    private static (ScalarField3D Potential, SolveReport Report) SolveOrReuse(
+        DirichletMask3D mask, double tolerance, Func<Func<Grid3D, DirichletMask3D>> coarsener)
+    {
+        var reuse = SolveReuse.Current;
+
+        if (reuse is not null && reuse.TryCombine(mask, tolerance, out var held, out var said))
+        {
+            return (held!, said!);
+        }
+
+        var solved = PoissonSolver3D.Solve(mask, tolerance, maximumCycles: 200, coarsen: coarsener());
+
+        reuse?.Remember(mask, tolerance, solved.Potential, solved.Report);
+
+        return solved;
+    }
+
     /// <summary>Solves one channel, and lets go of everything but its potential.</summary>
     /// <remarks>
     /// <para>
@@ -1267,11 +1287,7 @@ public static class GeometryBuilder3D
 
         var mask = BuildMask(geometry, grid, Weight);
 
-        var (potential, report) = PoissonSolver3D.Solve(
-            mask,
-            geometry.Tolerance,
-            maximumCycles: 200,
-            coarsen: Coarsener(geometry, Weight));
+        var (potential, report) = SolveOrReuse(mask, geometry.Tolerance, () => Coarsener(geometry, Weight));
 
         // Asked of the first channel only and while its mask is in hand, because which nodes
         // sit on a shared face is a property of the mesh and the conductors and every channel

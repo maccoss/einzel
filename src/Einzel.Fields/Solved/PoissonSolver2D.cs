@@ -38,6 +38,12 @@ public sealed record SolveReport(
     /// </remarks>
     public int Levels { get; init; }
 
+    /// <summary>
+    /// Whether this field was added up from solutions held earlier in a session rather than
+    /// solved (see <see cref="SolveReuse"/>). Never true unless a caller opted in.
+    /// </summary>
+    public bool Reused { get; init; }
+
     /// <summary>Smoothing sweeps over every level, summed across all cycles.</summary>
     /// <remarks>
     /// The unit of work a cycle count is usually taken to stand for, reported because

@@ -132,7 +132,7 @@ public enum EdgeCondition
 /// 0.15 to 0.47 at 128.
 /// </para>
 /// </remarks>
-public sealed class DirichletMask
+public sealed class DirichletMask : IReusableMask
 {
     private static readonly StencilDirection[] AllDirections =
         [StencilDirection.East, StencilDirection.West, StencilDirection.North, StencilDirection.South];
@@ -380,6 +380,68 @@ public sealed class DirichletMask
         }
 
         Cuts = zeroed;
+    }
+
+    /// <summary>
+    /// Whether another mask poses the same discrete operator: the same mesh, symmetry and
+    /// edges, the same nodes fixed and every arm cut at the same fraction. What the fixed
+    /// nodes and the cuts hold is not compared - that is the boundary data.
+    /// </summary>
+    /// <param name="other">The other mask.</param>
+    /// <returns>Whether a solution of one is a solution of the other for the same boundary data.</returns>
+    bool IReusableMask.SameOperatorAs(IReusableMask other) => other is DirichletMask mask && SameOperatorAs(mask);
+
+    /// <inheritdoc cref="IReusableMask.SameOperatorAs"/>
+    internal bool SameOperatorAs(DirichletMask other)
+    {
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        if (Grid.CountX != other.Grid.CountX || Grid.CountY != other.Grid.CountY
+            || Grid.X(0) != other.Grid.X(0) || Grid.Y(0) != other.Grid.Y(0)
+            || Grid.SpacingX != other.Grid.SpacingX || Grid.SpacingY != other.Grid.SpacingY
+            || Symmetry != other.Symmetry
+            || LeftEdge != other.LeftEdge || RightEdge != other.RightEdge
+            || BottomEdge != other.BottomEdge || TopEdge != other.TopEdge
+            || FixedCount != other.FixedCount
+            || (Cuts?.CutCount ?? 0) != (other.Cuts?.CutCount ?? 0))
+        {
+            return false;
+        }
+
+        if (!_fixed.AsSpan().SequenceEqual(other._fixed))
+        {
+            return false;
+        }
+
+        return Cuts is null || other.Cuts is null
+            ? (Cuts?.CutCount ?? 0) == 0 && (other.Cuts?.CutCount ?? 0) == 0
+            : Cuts.SameFractionsAs(other.Cuts);
+    }
+
+    /// <summary>How many numbers the mask applies: one a fixed node and one a cut arm.</summary>
+    public int BoundaryLength => FixedCount + (Cuts?.CutCount ?? 0);
+
+    /// <summary>
+    /// Reads what the mask applies - each fixed node's potential, then each cut's - in an
+    /// order that depends on the operator alone, so two masks with the same operator line up.
+    /// </summary>
+    /// <param name="into">Where to write; <see cref="BoundaryLength"/> long.</param>
+    public void ReadBoundary(Span<double> into)
+    {
+        var at = 0;
+
+        for (var node = 0; node < _fixed.Length; node++)
+        {
+            if (_fixed[node])
+            {
+                into[at++] = _value[node];
+            }
+        }
+
+        Cuts?.ReadPotentials(into[at..]);
     }
 
     /// <summary>Writes the fixed potentials into a field, leaving free nodes alone.</summary>

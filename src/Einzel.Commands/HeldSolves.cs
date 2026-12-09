@@ -1,0 +1,40 @@
+using Einzel.Fields.Solved;
+
+namespace Einzel.Commands;
+
+/// <summary>
+/// A session's solved fields, kept so that a redraw after a voltage change adds up what is
+/// held instead of solving again.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A window redraws after every edit, and most edits to a working model are to what an
+/// electrode holds, not to where it is. The field is linear in what is applied, so once a
+/// geometry has been solved at enough voltages to span the ones being tried - two values of
+/// one voltage, a few more for several - every further redraw is a sum
+/// (<see cref="SolveReuse"/>). A geometry edit is another geometry and is solved.
+/// </para>
+/// <para>
+/// <b>For pictures, not for numbers of record.</b> A reused field is within the solve's
+/// tolerance of a fresh one and is not the same bits, and says so on what it produced
+/// (<c>field.reused</c>). Nothing a command line runs is ever inside one of these, so the
+/// command a session journals for a redraw computes the same picture from a fresh solve.
+/// </para>
+/// </remarks>
+public sealed class HeldSolves
+{
+    private readonly SolveReuse _reuse = new();
+
+    /// <summary>How many solves in this session were answered from what was held.</summary>
+    public int Reused => _reuse.Reused;
+
+    /// <summary>How many solves in this session were done and kept.</summary>
+    public int Solved => _reuse.Solved;
+
+    /// <summary>
+    /// Makes these the solves in use in the calling flow, and in work it starts, until the
+    /// result is disposed.
+    /// </summary>
+    /// <returns>What ends the use.</returns>
+    public IDisposable Begin() => _reuse.Use();
+}

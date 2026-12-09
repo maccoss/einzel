@@ -6734,3 +6734,45 @@ Two findings from Stage 1 that bear on the spec:
   electrode is now read from the nodes as solved, with no continuation
   (`SolvedField2D`'s `withinGrids`); the density test reads 9,835 of 10,000 again, and the
   ion's flight through the grid is 5e-6 from its closed form, where it was 1e-5.
+
+- **A redraw after a voltage edit no longer solves the field again.** The window re-solved on
+  every edit, though the field is linear in what is applied. A session now holds what it
+  solves (`SolveReuse` in `Einzel.Fields`, `HeldSolves` for the shell) and `ViewportAsync`
+  runs inside it: a solve whose mask poses an operator already held - same mesh, same nodes
+  fixed, every arm cut at the same fraction - and whose boundary data is, to rounding, a
+  combination of held boundary data, is answered by that combination of the held potentials.
+  It compares discrete problems and knows nothing of electrodes, so plane, axisymmetric and
+  volume solves and every channel of a driven geometry are covered by one rule; a geometry
+  edit is an operator not held, and is solved. One solve covers every value of one voltage;
+  each further independent voltage costs one solve, once.
+
+  | | redraw with a solve | from held fields |
+  | --- | --- | --- |
+  | `einzel-lens`, center voltage | 0.7 to 1.0 s | 0.2 s |
+  | `parallel-plate-gap-3d`, plate voltage | 1.8 s | 0.15 s |
+
+  On two plates in a grounded box, two solves then answer any pair of voltages to 7e-13 to
+  3e-8 V of a fresh solve, and paths drawn through a reused field end within a nanometer of
+  a fresh solve's. **Not the same bits**, so: the result says `field.reused`; a combination
+  by cancellation (coefficients sixteen times what they add up to) is refused and solved; a
+  held solution answers only its own tolerance or looser; and only the redraw is inside the
+  cache - results, the regime view, a watched run and every command line solve, so with no
+  cache in the flow the solve is the one it replaced, to the bit (asserted). Held solutions
+  that are multiples of each other made the least-squares system singular and every reuse
+  after them fail, found by the tolerance test: an independent subset is chosen first.
+  `SolveReuseTests` (eight) and `RedrawReuseTests` (two). Mutation-checked: no amplification
+  limit, the tolerance not asked, the exact-match check on the boundary data removed,
+  dependent held solutions all taken, the redraw outside the cache, cut fractions not
+  compared (plane and volume) and fixed nodes not compared (volume) each fail a test.
+  **Two survive**: fixed nodes not compared in the plane, and cut arms not compared in a
+  volume - in every geometry tried a moved conductor also changes what the other check
+  reads, so each is a second lock rather than a tested one. **Not done**: the redraw still
+  re-extracts the picture's meshes and re-flies the bundle.
+  **From review**: a plane field added up from held ones lost its edge conditions - a copy
+  of a plane field carries its values alone - so the axis of an axisymmetric lens was
+  extrapolated across rather than reflected, and a reused field had a radial component on
+  the axis where a fresh one has exactly none. The sum takes the held field's edges;
+  `AReusedAxisymmetricFieldKeepsItsAxis` asserts the radial field on the axis is exactly
+  zero and fails without them. And the mask each geometry is recognized by was held
+  outside the 512 MiB limit; it is counted in it now, and the least recently used geometry
+  goes whole when the limit is passed.

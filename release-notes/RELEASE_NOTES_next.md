@@ -750,3 +750,7 @@ Carried forward from v26.1.0 until they change:
   percent a tenth of a cell from the surface at 256 intervals, where it was 55). Results for
   ions that pass close to metal - through slits and apertures, near trap rods - will change;
   flights that stay two cells clear do not. 3-D solves are not yet corrected.
+- **The window redraws faster after a voltage change.** The shell keeps the fields it has
+  solved in a session and, when an edit changes only what electrodes hold, adds them up
+  instead of solving again (0.15 s against 1.8 s on the 3-D parallel-plate example). The
+  picture is marked as drawn from held fields; results and command-line runs always solve.
