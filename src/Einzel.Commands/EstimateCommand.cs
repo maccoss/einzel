@@ -388,6 +388,17 @@ public static class EstimateCommand
     private static readonly double FaceOperatorBytesPerNode =
         (4 * ((4 * sizeof(double)) + (2 * sizeof(bool)) + IntPtr.Size)) + sizeof(double);
 
+    /// <summary>How many copies of a density one recorded instant holds at the most.</summary>
+    /// <remarks>
+    /// One for a single population. A mixture walked through a timeline copies every
+    /// population at the instant and holds those until the phase ends, when their sum - the one
+    /// copy kept to the end of the run - has been made beside them: a copy a species and one
+    /// more. That is the most, reached when every instant falls in one phase, and it is
+    /// counted from the code (`MixtureDiffusion.Run`, `SequencedMixtureRun`), not measured.
+    /// </remarks>
+    internal static int SnapshotCopies(CompiledModel model) =>
+        model.IsMixture ? model.Species.Count + 1 : 1;
+
     /// <summary>One recorded instant: a copy of the density, kept until the run returns.</summary>
     /// <remarks>
     /// Read at 280.00 bytes a node with four instants recorded against 248.00 with none
@@ -520,6 +531,27 @@ public static class EstimateCommand
     /// declines to fly one, in seconds: the same second the pilots' own repeats are allowed.
     /// </summary>
     private const double DeclaredPilotSolveBudgetSeconds = PilotRepeatBudgetMs / 1000.0;
+
+    /// <summary>
+    /// Set within a test, through <see cref="DeclaredPilotSolveBudgetForTest"/>, to the budget a
+    /// declared-resolution pilot's solve is held to in place of the shipped one.
+    /// </summary>
+    private static readonly AsyncLocal<Budget?> ForcedDeclaredBudget = new();
+
+    /// <summary>A budget in seconds, boxed so a test seam can hold one or none.</summary>
+    /// <param name="Seconds">The budget.</param>
+    private sealed record Budget(double Seconds);
+
+    /// <summary>
+    /// Holds a declared-resolution pilot's solve to <paramref name="seconds"/> in the calling flow
+    /// until disposed. The solve's estimate is a rate measured on this machine at this moment, so
+    /// which side of the shipped second a small model falls on depends on how loaded the machine
+    /// is; a test of what either side says sets the budget and takes the machine out of it.
+    /// </summary>
+    /// <param name="seconds">The budget: infinity to always fly the pilot, zero never to.</param>
+    /// <returns>What restores the budget that was in force before, when disposed.</returns>
+    internal static IDisposable DeclaredPilotSolveBudgetForTest(double seconds) =>
+        Override(ForcedDeclaredBudget, new Budget(seconds));
 
     /// <summary>What solving every element at the declared mesh is estimated to cost, in seconds.</summary>
     /// <param name="model">The validated model.</param>
@@ -1027,9 +1059,10 @@ public static class EstimateCommand
             });
         }
 
-        // And a mixture records none either: its run takes no instants to record at, so an
-        // estimate billing them would bill copies nothing makes.
-        if (snapshots > 0 && model.IsMixture)
+        // And a mixture with no timeline records none either: its run takes no instants to
+        // record at, so an estimate billing them would bill copies nothing makes. One walked
+        // through a timeline does record them (`SequencedMixtureRun`), and is billed for them.
+        if (snapshots > 0 && model.IsMixture && !model.NeedsSequencedTransport)
         {
             throw new Core.Errors.EinzelException(new Core.Errors.EinzelError
             {
@@ -1037,8 +1070,8 @@ public static class EstimateCommand
                 Path = Einzel.Core.Errors.FlagPath.Of("snapshots"),
                 Constraint = string.Create(
                     Inv,
-                    $"a run of {model.Species.Count} species records its densities at no instant, so {snapshots} recorded instant(s) cannot apply"),
-                Suggestion = "leave out --snapshots: a mixture's densities are reported only as they end",
+                    $"a run of {model.Species.Count} species with no timeline records its densities at no instant, so {snapshots} recorded instant(s) cannot apply"),
+                Suggestion = "leave out --snapshots: without a sequence a mixture's densities are reported only as they end",
             });
         }
 
@@ -1120,8 +1153,9 @@ public static class EstimateCommand
         if (!trajectory.Measured && calibrate && spans.TrajectorySeconds > 0.0)
         {
             var declaredSolve = DeclaredSolveSeconds(model, plans, planeRate.Item1, volumeRate.Item1);
+            var budget = ForcedDeclaredBudget.Value?.Seconds ?? DeclaredPilotSolveBudgetSeconds;
 
-            if (declaredSolve <= DeclaredPilotSolveBudgetSeconds)
+            if (declaredSolve <= budget)
             {
                 var declared = Pilots(model, spans, coarsening: 1.0);
 
@@ -1142,7 +1176,7 @@ public static class EstimateCommand
                         Inv,
                         $"NOT MEASURED at {PilotCoarsening:G2}x the cell size ({trajectory.How}), and not "
                         + $"flown at the declared resolution: its solve is estimated at {declaredSolve:G3} s, "
-                        + $"over the {DeclaredPilotSolveBudgetSeconds:G3} s an estimate spends on a pilot"),
+                        + $"over the {budget:G3} s an estimate spends on a pilot"),
                 };
             }
         }
@@ -3071,7 +3105,7 @@ public static class EstimateCommand
                 ? string.Create(Inv, $", with one mean-field self-field over the grid at {selfField:F0} bytes a node")
                 : string.Empty)
             + (snapshots > 0
-                ? string.Create(Inv, $", and {snapshots} recorded instant(s), each a copy of the density kept to the end")
+                ? string.Create(Inv, $", and {snapshots} recorded instant(s), each {(SnapshotCopies(model) > 1 ? $"up to {SnapshotCopies(model)} copies of a density (one a species until its phase ends, and their sum kept to the end)" : "a copy of the density kept to the end")}")
                 : string.Empty)
             + $", a stability-limited step of "
             + $"{stable:G3} s set by {limit}, "
@@ -3124,7 +3158,7 @@ public static class EstimateCommand
 
         return grid.NodeCount
             * ((speciesCount * (DiffusiveBytesPerNode + (averaged ? WellCacheBytesPerNode : 0.0)))
-                + absorbers + SelfFieldBytes(model) + (snapshots * SnapshotBytesPerNode)
+                + absorbers + SelfFieldBytes(model) + (snapshots * SnapshotBytesPerNode * SnapshotCopies(model))
                 + (model.Cloud.RateIonsPerSecond > 0.0 || model.Species.Any(member => member.RateIonsPerSecond > 0.0)
                     ? BeamShapeBytesPerNode
                     : 0.0))
