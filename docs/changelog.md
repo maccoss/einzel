@@ -6734,6 +6734,7 @@ Two findings from Stage 1 that bear on the spec:
   electrode is now read from the nodes as solved, with no continuation
   (`SolvedField2D`'s `withinGrids`); the density test reads 9,835 of 10,000 again, and the
   ion's flight through the grid is 5e-6 from its closed form, where it was 1e-5.
+<<<<<<< HEAD
 
 - **A redraw after a voltage edit no longer solves the field again.** The window re-solved on
   every edit, though the field is linear in what is applied. A session now holds what it
@@ -6776,3 +6777,5 @@ Two findings from Stage 1 that bear on the spec:
   zero and fails without them. And the mask each geometry is recognized by was held
   outside the 512 MiB limit; it is counted in it now, and the least recently used geometry
   goes whole when the limit is passed.
+=======
+>>>>>>> origin/feature/field-near-conductors
