@@ -40,7 +40,7 @@ integrator, or the transport core.
 | TIMS front end | `fringe` on a bounded element's region | attribute |
 | rectilinear trap | start at rest; parametric vector placement; a dimensionless zero | attributes |
 
-Three kinds, and that is the whole list. **Twenty-three device templates have cost twenty
+Three kinds, and that is the whole list. **Twenty-three device templates have cost twenty-one
 schema versions, all purely additive.** Roughly half the templates needed nothing below the
 library at all.
 
@@ -210,6 +210,16 @@ closed-form torus at exactly the inscribed-polygon rate, 14.446 / 3.614 / 0.904 
 **And it owes a symmetry check the shape itself cannot fail.** A mirror-symmetric electrode
 must be cut symmetrically, which is a property of the *entry* code rather than of the distance,
 and the conductor mask stays symmetric whether or not it holds.
+
+**A mesh is the primitive that is read, not typed, and it is still only the two queries.**
+`mesh` (schema 0.22) is a closed triangle surface from an STL file
+(`Einzel.Core.Geometry.TriangleMesh`): the distance is to the nearest triangle, found
+through a tree of boxes and signed by counting a ray's crossings; the entry is the first
+triangle a segment crosses. Everything downstream is unchanged. What it gives up is what
+the closed forms have: the inside is decided by two rays and a third where they disagree,
+since a ray through an edge meets two triangles at one place; and an arm lying in the plane
+of a flat face meets the solid at the neighboring triangle's edge, to a tolerance on its
+barycentric coordinates, not by a comparison of two coordinates.
 
 **A shape may be cut out of a volume electrode, and that needed no new primitive.**
 `subtract` (schema 0.21) rests on the two queries above. The distance is the larger of the

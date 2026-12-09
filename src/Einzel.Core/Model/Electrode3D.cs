@@ -45,6 +45,12 @@ public enum Electrode3DShape
     /// two-dimensional polygon <see cref="Prism"/> takes, given a turn instead of a length.
     /// </summary>
     Revolve,
+
+    /// <summary>
+    /// A closed surface of triangles read from a file: a shape drawn in a CAD program and
+    /// exported, where the others are typed.
+    /// </summary>
+    Mesh,
 }
 
 /// <summary>Which coordinate axis a cylinder runs along.</summary>
@@ -90,6 +96,26 @@ public sealed record CompiledElectrode3D
     /// </para>
     /// </remarks>
     public IReadOnlyList<CompiledElectrode3D> Holes { get; init; } = [];
+
+    /// <summary>The surface of a <see cref="Electrode3DShape.Mesh"/> electrode, in meters, as its file has it.</summary>
+    /// <remarks>
+    /// Shared between every compilation of the same file: where the electrode sits is
+    /// <see cref="OffsetX"/>, <see cref="OffsetY"/> and <see cref="OffsetZ"/>, applied to the
+    /// point asked about and not to the triangles.
+    /// </remarks>
+    public Geometry.TriangleMesh? Mesh { get; init; }
+
+    /// <summary>How far a mesh is moved along x from where its file puts it, in meters.</summary>
+    public double OffsetX { get; init; }
+
+    /// <summary>How far a mesh is moved along y from where its file puts it, in meters.</summary>
+    public double OffsetY { get; init; }
+
+    /// <summary>How far a mesh is moved along z from where its file puts it, in meters.</summary>
+    public double OffsetZ { get; init; }
+
+    private Geometry.TriangleMesh Surface =>
+        Mesh ?? throw new InvalidOperationException($"electrode '{Name}' is a mesh with no surface");
 
     /// <summary>Which shape this is.</summary>
     public required Electrode3DShape Shape { get; init; }
@@ -316,6 +342,13 @@ public sealed record CompiledElectrode3D
                 Vertices.Max(v => v.Y) - Vertices.Min(v => v.Y)),
             0.5 * Vertices.Min(v => v.X) * Math.Abs(ToHalfTurns - FromHalfTurns) * Math.PI),
 
+        // The smallest half-extent of the surface's box, which is right for a plate or a rod
+        // and too generous for a thin limb of a large part: a mesh does not say what its
+        // thinnest feature is, and finding it is a search this does not make.
+        Electrode3DShape.Mesh => 0.5 * Math.Min(
+            Surface.MaxX - Surface.MinX,
+            Math.Min(Surface.MaxY - Surface.MinY, Surface.MaxZ - Surface.MinZ)),
+
         _ => throw Unhandled(),
     };
 
@@ -349,6 +382,11 @@ public sealed record CompiledElectrode3D
 
         Electrode3DShape.Revolve => RevolveCenter(),
 
+        Electrode3DShape.Mesh => (
+            OffsetX + (0.5 * (Surface.MinX + Surface.MaxX)),
+            OffsetY + (0.5 * (Surface.MinY + Surface.MaxY)),
+            OffsetZ + (0.5 * (Surface.MinZ + Surface.MaxZ))),
+
         _ => throw Unhandled(),
     };
 
@@ -379,6 +417,9 @@ public sealed record CompiledElectrode3D
 
         Electrode3DShape.Prism => PrismBounds(),
         Electrode3DShape.Revolve => RevolveBounds(),
+        Electrode3DShape.Mesh => (
+            OffsetX + Surface.MinX, OffsetY + Surface.MinY, OffsetZ + Surface.MinZ,
+            OffsetX + Surface.MaxX, OffsetY + Surface.MaxY, OffsetZ + Surface.MaxZ),
         Electrode3DShape.Cylinder => Axis switch
         {
             CylinderAxis.X => (
@@ -586,6 +627,9 @@ public sealed record CompiledElectrode3D
 
             case Electrode3DShape.Revolve:
                 return RevolveDistance(x, y, z);
+
+            case Electrode3DShape.Mesh:
+                return Surface.SignedDistance(x - OffsetX, y - OffsetY, z - OffsetZ);
 
             default:
                 throw Unhandled();
@@ -821,6 +865,11 @@ public sealed record CompiledElectrode3D
 
             case Electrode3DShape.Revolve:
                 return RevolveEntry(fromX, fromY, fromZ, toX, toY, toZ, slack);
+
+            case Electrode3DShape.Mesh:
+                return Surface.FirstEntry(
+                    fromX - OffsetX, fromY - OffsetY, fromZ - OffsetZ,
+                    toX - OffsetX, toY - OffsetY, toZ - OffsetZ, slack);
 
             default:
                 throw Unhandled();

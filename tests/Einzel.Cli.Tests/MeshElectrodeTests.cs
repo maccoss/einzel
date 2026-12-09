@@ -1,0 +1,317 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+using Xunit.Abstractions;
+
+namespace Einzel.Cli.Tests;
+
+/// <summary>
+/// An electrode read from an STL file (<c>"shape": "mesh"</c>, schema 0.22), through the command line.
+/// </summary>
+/// <remarks>
+/// The model is the corpus's two square plates, with one of them taken away and put back as
+/// a file: twelve triangles that are the same box. So the run has an answer the mesh code
+/// had no part in - the flight time of the model as shipped, with the plate typed.
+/// </remarks>
+public sealed class MeshElectrodeTests(ITestOutputHelper output) : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "einzel-mesh-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+    }
+
+    /// <summary>The twelve triangles of a box, as a text STL in millimeters.</summary>
+    private static string BoxStl(double x0, double y0, double z0, double x1, double y1, double z1, int leaveOut = -1)
+    {
+        double[][] p =
+        [
+            [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+            [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+        ];
+
+        int[][] faces =
+        [
+            [0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7],
+            [0, 1, 5], [0, 5, 4], [2, 3, 7], [2, 7, 6],
+            [1, 2, 6], [1, 6, 5], [3, 0, 4], [3, 4, 7],
+        ];
+
+        var text = new StringBuilder("solid plate\n");
+
+        for (var f = 0; f < faces.Length; f++)
+        {
+            if (f == leaveOut)
+            {
+                continue;
+            }
+
+            text.Append(" facet normal 0 0 0\n  outer loop\n");
+
+            foreach (var corner in faces[f])
+            {
+                text.Append(CultureInfo.InvariantCulture, $"   vertex {p[corner][0]:R} {p[corner][1]:R} {p[corner][2]:R}\n");
+            }
+
+            text.Append("  endloop\n endfacet\n");
+        }
+
+        return text.Append("endsolid plate\n").ToString();
+    }
+
+    /// <summary>
+    /// The corpus plates, with the far plate read from <c>parts/upper.stl</c>: the plate as a
+    /// box centered on the origin, moved to its place by an offset.
+    /// </summary>
+    private string Plates(Action<JsonObject, JsonObject>? edit = null, string? stl = null, bool writeFile = true)
+    {
+        if (!Directory.Exists(_root))
+        {
+            Assert.Equal(0, Invoke("init", _root).Exit);
+        }
+
+        var folder = Path.Combine(_root, "models");
+        var path = Path.Combine(folder, "plates-" + Guid.NewGuid().ToString("N")[..8] + ".json");
+
+        Assert.Equal(0, Invoke("new", path, "--from-example", "parallel-plate-gap-3d").Exit);
+
+        if (writeFile)
+        {
+            Directory.CreateDirectory(Path.Combine(folder, "parts"));
+
+            // 40 mm square and 1 mm thick, as the example's plate is, about its own middle.
+            File.WriteAllText(Path.Combine(folder, "parts", "upper.stl"), stl ?? BoxStl(-20, -20, -0.5, 20, 20, 0.5));
+        }
+
+        var model = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+
+        model["schemaVersion"] = "0.22";
+
+        var electrodes = model["fields"]![0]!["solve3d"]!["electrodes"]!.AsArray();
+        var typed = electrodes.Select(e => e!.AsObject()).Single(e => (string?)e["name"] == "upper");
+        var mesh = new JsonObject
+        {
+            ["name"] = "upper",
+            ["shape"] = "mesh",
+            ["file"] = "parts/upper.stl",
+            ["fileUnit"] = "mm",
+            ["offsetZ"] = new JsonObject { ["expression"] = "halfGap + plateThickness / 2", ["unit"] = "mm" },
+            ["potential"] = typed["potential"]!.DeepClone(),
+        };
+
+        electrodes[electrodes.IndexOf(typed)] = mesh;
+
+        edit?.Invoke(model, mesh);
+        File.WriteAllText(path, model.ToJsonString());
+
+        return path;
+    }
+
+    [Fact]
+    public void APlateReadFromAFileFliesAsThePlateTyped()
+    {
+        if (!Directory.Exists(_root))
+        {
+            Assert.Equal(0, Invoke("init", _root).Exit);
+        }
+
+        var typedPath = Path.Combine(_root, "models", "typed.json");
+
+        Assert.Equal(0, Invoke("new", typedPath, "--from-example", "parallel-plate-gap-3d").Exit);
+
+        var typed = Run(typedPath).GetProperty("flightTime").GetProperty("value").GetDouble();
+        var read = Run(Plates()).GetProperty("flightTime").GetProperty("value").GetDouble();
+
+        output.WriteLine($"plate typed: {typed:R} us; plate read from an STL file: {read:R} us ({(read - typed) / typed:E2})");
+
+        // The closed form the example is held to is sqrt(2 d m / (q E)) = 0.910572113 us.
+        Assert.InRange(typed, 0.9105, 0.9106);
+        Assert.True(Math.Abs(read - typed) <= 1e-9 * typed, $"{read:R} against {typed:R}");
+    }
+
+    [Fact]
+    public void TheFileIsRecordedWithTheRunAndAChangedFileIsDrift()
+    {
+        var path = Plates();
+        var run = Run(path);
+        var inputs = run.GetProperty("manifest").GetProperty("inputHashes");
+
+        Assert.Contains(inputs.EnumerateObject(), input => input.Name.EndsWith("parts/upper.stl", StringComparison.Ordinal));
+
+        var (clean, cleanOut, _) = Invoke("verify", "--project", _root);
+
+        Assert.True(clean == 0, cleanOut);
+
+        // The same plate a tenth of a millimeter thicker: another part.
+        File.WriteAllText(Path.Combine(_root, "models", "parts", "upper.stl"), BoxStl(-20, -20, -0.5, 20, 20, 0.6));
+
+        var (changed, changedOut, changedError) = Invoke("verify", "--project", _root);
+
+        output.WriteLine(changedOut + changedError);
+
+        Assert.NotEqual(0, changed);
+        Assert.Contains("upper.stl", changedOut + changedError, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AMissingFileIsRefusedAtTheFile()
+    {
+        var errors = Errors(Validate(Plates(writeFile: false)));
+
+        Assert.Contains(errors, e => e.Code == "IO_REFUSED" && e.Path.EndsWith("/electrodes/1/file", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AFileWithNoUnitIsRefused()
+    {
+        var errors = Errors(Validate(Plates((_, mesh) => mesh.Remove("fileUnit"))));
+
+        Assert.Contains(errors, e => e.Code == "UNITS_REQUIRED" && e.Path.EndsWith("/electrodes/1/fileUnit", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AUnitThatIsNotALengthIsRefused()
+    {
+        var errors = Errors(Validate(Plates((_, mesh) => mesh["fileUnit"] = "V")));
+
+        Assert.Contains(errors, e => e.Code == "UNITS_INCOMPATIBLE" && e.Path.EndsWith("/electrodes/1/fileUnit", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ASurfaceThatIsNotClosedIsRefusedWithItsOpenEdges()
+    {
+        var errors = Errors(Validate(Plates(stl: BoxStl(-20, -20, -0.5, 20, 20, 0.5, leaveOut: 0))));
+
+        Assert.Contains(errors, e => e.Path.EndsWith("/electrodes/1/file", StringComparison.Ordinal)
+            && e.Constraint.Contains("not a closed surface: 3 of its edges", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AFileThatIsNotAnStlFileIsRefused()
+    {
+        var errors = Errors(Validate(Plates(stl: "{ \"not\": \"an STL file\" }")));
+
+        Assert.Contains(errors, e => e.Code == "SCHEMA_INVALID" && e.Path.EndsWith("/electrodes/1/file", StringComparison.Ordinal));
+    }
+
+    /// <summary>The unit named is the unit applied: the same file read as inches is another plate.</summary>
+    [Fact]
+    public void TheUnitNamedIsTheUnitApplied()
+    {
+        // In meters the plate is forty meters across and overlaps the other plate, which
+        // holds another potential: refused as two conductors in one place.
+        var errors = Errors(Validate(Plates((_, mesh) => mesh["fileUnit"] = "m")));
+
+        Assert.NotEmpty(errors);
+        Assert.Empty(Errors(Validate(Plates())));
+    }
+
+    /// <summary>A shape may be cut out of a part read from a file, as out of any electrode.</summary>
+    [Fact]
+    public void AHoleMayBeCutInAPartReadFromAFile()
+    {
+        var path = Plates((model, mesh) =>
+        {
+            var parameters = model["parameters"]!.AsObject();
+
+            parameters["clear"] = new JsonObject { ["value"] = 1.0, ["unit"] = "mm" };
+            parameters["behindPlate"] = new JsonObject { ["value"] = 3.0, ["unit"] = "mm" };
+            parameters["boreRadius"] = new JsonObject { ["value"] = 2.0, ["unit"] = "mm" };
+
+            model["detector"]!["planePoint"] = new JsonObject
+            {
+                ["expression"] = new JsonArray("0", "0", "halfGap + plateThickness + behindPlate"),
+                ["unit"] = "mm",
+            };
+
+            mesh["subtract"] = new JsonArray(new JsonObject
+            {
+                ["shape"] = "cylinder",
+                ["axis"] = "z",
+                ["centreX"] = new JsonObject { ["expression"] = "0", ["unit"] = "mm" },
+                ["centreY"] = new JsonObject { ["expression"] = "0", ["unit"] = "mm" },
+                ["radius"] = new JsonObject { ["expression"] = "boreRadius", ["unit"] = "mm" },
+                ["lower"] = new JsonObject { ["expression"] = "halfGap - clear", ["unit"] = "mm" },
+                ["upper"] = new JsonObject { ["expression"] = "halfGap + plateThickness + clear", ["unit"] = "mm" },
+            });
+        });
+
+        var run = Run(path);
+
+        Assert.Equal("StopConditionMet", run.GetProperty("outcome").GetString());
+        Assert.Equal(9.0, run.GetProperty("finalPositionMm")[2].GetDouble(), 6);
+    }
+
+    /// <summary>A stage may not move a part read from a file, as it may not move any electrode.</summary>
+    [Fact]
+    public void AStageThatMovesAMeshIsRefused()
+    {
+        var errors = Errors(Validate(Plates((model, mesh) =>
+        {
+            model["parameters"]!["shift"] = new JsonObject { ["value"] = 0.0, ["unit"] = "mm" };
+            mesh["offsetX"] = new JsonObject { ["expression"] = "shift", ["unit"] = "mm" };
+
+            model["fields"]![0]!["solve3d"]!["stages"] = new JsonArray(
+                new JsonObject { ["name"] = "hold", ["duration"] = new JsonObject { ["value"] = 1.0, ["unit"] = "us" } },
+                new JsonObject
+                {
+                    ["name"] = "shifted",
+                    ["duration"] = new JsonObject { ["value"] = 1.0, ["unit"] = "us" },
+                    ["set"] = new JsonObject { ["shift"] = new JsonObject { ["value"] = 0.5, ["unit"] = "mm" } },
+                });
+        })));
+
+        Assert.Contains(errors, e => e.Constraint.Contains("'shifted'", StringComparison.Ordinal)
+            && e.Constraint.Contains("upper", StringComparison.Ordinal));
+    }
+
+    private JsonElement Run(string path)
+    {
+        var (exit, stdout, stderr) = Invoke("run", path, "--json", "--progress", "0", "--project", _root);
+
+        Assert.True(exit == 0 && stdout.TrimStart().StartsWith('{'), $"exit {exit}: {stdout}{stderr}");
+
+        return JsonDocument.Parse(stdout).RootElement.Clone();
+    }
+
+    private static JsonElement Validate(string path)
+    {
+        var (exit, stdout, stderr) = Invoke("validate", path, "--json");
+
+        Assert.True(stdout.TrimStart().StartsWith('{'), $"exit {exit}: {stdout}{stderr}");
+
+        return JsonDocument.Parse(stdout).RootElement.Clone();
+    }
+
+    private static List<(string Code, string Path, string Constraint)> Errors(JsonElement outcome) =>
+        outcome.TryGetProperty("errors", out var errors)
+            ? [.. errors.EnumerateArray().Select(e => (
+                e.GetProperty("code").GetString()!, e.GetProperty("path").GetString()!, e.GetProperty("constraint").GetString()!))]
+            : [];
+
+    private static (int Exit, string Stdout, string Stderr) Invoke(params string[] args)
+    {
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var previousOut = Console.Out;
+        var previousError = Console.Error;
+
+        try
+        {
+            Console.SetOut(stdout);
+            Console.SetError(stderr);
+            return (Program.Main(args), stdout.ToString(), stderr.ToString());
+        }
+        finally
+        {
+            Console.SetOut(previousOut);
+            Console.SetError(previousError);
+        }
+    }
+}

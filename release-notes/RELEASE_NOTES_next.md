@@ -760,3 +760,9 @@ Carried forward from v26.1.0 until they change:
   with a bore or a slotted plate is one electrode. Ions pass through the hole, the solver
   resolves its wall as it does any face, and another electrode may sit inside it. Holes must
   be one of those three shapes; cross-section solves are unchanged. `docs/model-format.md`.
+
+- **Electrodes can be imported from STL (schema 0.22).** A 3-D electrode with
+  `"shape": "mesh"` reads a closed surface from an STL file beside the model, text or
+  binary. Name the file's unit with `fileUnit`; move the part with `offsetX/Y/Z`. The file
+  is recorded with each run, so `einzel verify` notices when the part changes. Curved parts
+  are as round as their export, so export them finely. No rotation, scaling or STEP yet.

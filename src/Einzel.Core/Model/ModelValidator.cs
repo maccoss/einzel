@@ -59,6 +59,42 @@ public static class ModelValidator
     {
         ArgumentNullException.ThrowIfNull(document);
 
+        // Where a file an electrode names is looked for. Held for the length of this call on
+        // the thread making it, so that it reaches the one place that reads such a file
+        // without passing through every function between here and there; a study validating
+        // on several threads has one on each.
+        var outer = meshDirectory;
+
+        meshDirectory = sourceDirectory;
+
+        try
+        {
+            return Check(document, overrides, sourceDirectory);
+        }
+        finally
+        {
+            meshDirectory = outer;
+        }
+    }
+
+    /// <summary>The folder a mesh electrode's file is resolved against, during a validation on this thread.</summary>
+    [ThreadStatic]
+    private static string? meshDirectory;
+
+    /// <summary>Surfaces already read, by file, unit and the file's own length and date.</summary>
+    /// <remarks>
+    /// A staged or swept model compiles its electrodes many times over, and a part of a
+    /// hundred thousand triangles should be read and indexed once. The length and the date
+    /// are in the key, so an edited file is read again.
+    /// </remarks>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, double, long, long), Geometry.TriangleMesh> Meshes = new();
+
+    /// <summary>Validates and compiles a document, the folder its files are in already set.</summary>
+    private static ModelValidation Check(
+        ModelDocument document,
+        IReadOnlyDictionary<string, Quantity>? overrides,
+        string? sourceDirectory)
+    {
         var errors = new List<EinzelError>();
 
         ValidateSchemaVersion(document, errors);
@@ -2499,6 +2535,152 @@ public static class ModelValidator
         }
     }
 
+    /// <summary>Compiles an electrode whose surface is read from an STL file.</summary>
+    /// <remarks>
+    /// Everything that can be wrong with such an electrode is refused here, by name and at the
+    /// property that is wrong, before a solve is asked to make sense of it: no file named, no
+    /// unit for it, a model with no folder to look in, a file that is not there or is not an
+    /// STL file, a surface with no triangles, and a surface that is not closed - which has no
+    /// inside, so nothing about it as a conductor is defined.
+    /// </remarks>
+    private static CompiledElectrode3D? CompileMesh(
+        Electrode3DDocument electrode,
+        CompiledElectrode3D common,
+        string name,
+        string path,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors)
+    {
+        if (string.IsNullOrWhiteSpace(electrode.File))
+        {
+            errors.Add(Missing($"{path}/file", $"mesh '{name}' needs the STL file its surface is in",
+                "give \"file\", a path relative to this model's own folder"));
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(electrode.FileUnit))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.UnitsRequired,
+                Path = $"{path}/fileUnit",
+                Constraint =
+                    $"mesh '{name}' must say what unit its file's coordinates are in: an STL file does not, "
+                    + "and a part read in the wrong one is a thousand times the wrong size",
+                Suggestion = "give \"fileUnit\", such as \"mm\" - what the program that wrote the file was set to",
+            });
+            return null;
+        }
+
+        var unit = TryQuantity(new QuantityValue(1.0, electrode.FileUnit), $"{path}/fileUnit", Dimension.LengthDimension, p, errors);
+
+        Quantity? Offset(QuantityValue? declared, string property) =>
+            declared is null
+                ? Quantity.Si(0.0, Dimension.LengthDimension)
+                : TryQuantity(declared, $"{path}/{property}", Dimension.LengthDimension, p, errors);
+
+        var offsetX = Offset(electrode.OffsetX, "offsetX");
+        var offsetY = Offset(electrode.OffsetY, "offsetY");
+        var offsetZ = Offset(electrode.OffsetZ, "offsetZ");
+
+        if (unit is null || offsetX is null || offsetY is null || offsetZ is null)
+        {
+            return null;
+        }
+
+        if (meshDirectory is null && !Path.IsPathRooted(electrode.File))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"{path}/file",
+                Constraint =
+                    $"mesh '{name}' names its file relative to the model's folder, and this model was not read from a file, "
+                    + "so there is no folder to look in",
+                Suggestion = "load the model from its file, or give the mesh's file as a full path",
+            });
+            return null;
+        }
+
+        var file = Path.GetFullPath(electrode.File, meshDirectory ?? Directory.GetCurrentDirectory());
+
+        Geometry.TriangleMesh mesh;
+
+        try
+        {
+            var info = new FileInfo(file);
+
+            if (!info.Exists)
+            {
+                throw new FileNotFoundException("there is no such file");
+            }
+
+            mesh = Meshes.GetOrAdd(
+                (file, unit.Value.SiValue, info.Length, info.LastWriteTimeUtc.Ticks),
+                key => Geometry.TriangleMesh.Read(key.Item1, key.Item2));
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.IoRefused,
+                Path = $"{path}/file",
+                Constraint = $"mesh '{name}' reads its surface from {file}, which could not be read: {failure.Message}",
+                Suggestion = "check the path, which is relative to the model's own folder, and that the file can be read",
+            });
+            return null;
+        }
+        catch (Exception failure) when (failure is FormatException or ArgumentException)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"{path}/file",
+                Constraint = $"mesh '{name}' reads its surface from {file}, which is not an STL file this build reads: {failure.Message}",
+                Suggestion = "export the part as STL, text or binary",
+            });
+            return null;
+        }
+
+        if (mesh.Triangles == 0)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = $"{path}/file",
+                Constraint = $"mesh '{name}' has no triangles: {file} holds no surface",
+                Suggestion = "export the part again and check the file is not empty",
+            });
+            return null;
+        }
+
+        if (mesh.OpenEdges > 0)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = $"{path}/file",
+                Constraint =
+                    $"mesh '{name}' is not a closed surface: {mesh.OpenEdges} of its edges are not shared by exactly two triangles, "
+                    + "so it has no inside, and a conductor is its inside",
+                Observed = new ObservedValue(mesh.OpenEdges, "edges"),
+                Suggestion =
+                    "export a solid body and not a sheet, and with the corners of neighboring triangles written as "
+                    + "the same numbers: most CAD programs do both when asked for a watertight or manifold STL",
+            });
+            return null;
+        }
+
+        return common with
+        {
+            Shape = Electrode3DShape.Mesh,
+            Mesh = mesh,
+            OffsetX = offsetX.Value.SiValue,
+            OffsetY = offsetY.Value.SiValue,
+            OffsetZ = offsetZ.Value.SiValue,
+        };
+    }
+
     /// <summary>The shapes a hole may be: the convex ones, whose stretch of a segment is one interval.</summary>
     private static readonly string[] HoleShapes = ["box", "sphere", "cylinder"];
 
@@ -3062,17 +3244,21 @@ public static class ModelValidator
                 };
             }
 
+            case "mesh":
+                return CompileMesh(electrode, common, name, path, p, errors);
+
             default:
                 errors.Add(new EinzelError
                 {
                     Code = ErrorCodes.SchemaInvalid,
                     Path = $"{path}/shape",
                     Constraint =
-                        "an electrode shape must be 'box', 'sphere', 'cylinder', 'prism' or 'revolve'",
+                        "an electrode shape must be 'box', 'sphere', 'cylinder', 'prism', 'revolve' or 'mesh'",
                     Observed = new ObservedValue(0.0, electrode.Shape ?? "(none)"),
                     Suggestion =
                         "a box is a plate or a housing, a cylinder is a rod or a tube, a sphere is a bead, "
-                        + "a prism is any outline given a length, a revolve is one given a turn",
+                        + "a prism is any outline given a length, a revolve is one given a turn, "
+                        + "a mesh is a part exported from CAD as an STL file",
                 });
 
                 return null;
@@ -3408,6 +3594,8 @@ public static class ModelValidator
             || a.Radius != b.Radius || a.Lower != b.Lower || a.Upper != b.Upper
             || a.TiltAxis != b.TiltAxis || a.TiltHalfTurns != b.TiltHalfTurns
             || a.FromHalfTurns != b.FromHalfTurns || a.ToHalfTurns != b.ToHalfTurns
+            || !ReferenceEquals(a.Mesh, b.Mesh)
+            || a.OffsetX != b.OffsetX || a.OffsetY != b.OffsetY || a.OffsetZ != b.OffsetZ
             || !a.Vertices.SequenceEqual(b.Vertices)
             || a.Holes.Count != b.Holes.Count)
         {

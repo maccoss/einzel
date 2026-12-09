@@ -6863,3 +6863,56 @@ Two findings from Stage 1 that bear on the spec:
   **Not done**: a hole that is not convex; `subtract` in a cross-section, where a hole in a
   plate is two rectangles or a polygon; and no shipped template or example uses one yet, so
   nothing published moves.
+
+- **An electrode may be a part read from an STL file (schema 0.22).** Geometry had to be
+  typed: five volume primitives and nothing else, recorded as a gap since the first review
+  and the first thing a SIMION user looks for. `"shape": "mesh"` on a `solved3d` electrode
+  names an STL file, text or binary, and the electrode is the solid its triangles enclose.
+
+  **Still only the two queries.** `TriangleMesh` answers a signed distance and a first
+  entry, as every typed shape does, and nothing downstream changed: the solver's cut cells,
+  an ion's strike, a density's absorber, the overlap check, a hole cut by `subtract` and the
+  drawing all work through them. The distance is the true distance to the nearest triangle,
+  found through a tree of boxes; the entry is the first triangle a segment crosses; inside
+  is a count of how many times a ray crosses the surface. Neither query allocates.
+
+  | check | result |
+  | --- | --- |
+  | signed distance of a box of twelve triangles against the box's own, 20,000 points | within 4.4e-16 |
+  | first entry of the same, 20,000 segments | within 1.1e-16 on the 8,182 that enter |
+  | a faceted sphere's distance against the sphere's, 8 / 16 / 32 bands | within 3.73e-2 / 9.55e-3 / 2.40e-3 of the radius: fourfold a halving, the sag of a chord, and never outside |
+  | the corpus's plate example with one plate read from a file | 0.9105714200943 us against 0.9105714200835 typed, 1.2e-11 |
+  | a solve round a faceted sphere against the true sphere, 100 V | within 1.96 / 0.35 / 0.10 V at 224 / 960 / 3,968 triangles, 0.2 s each |
+  | text and binary files of one box | the same surface |
+
+  **Three things the format decides.** The file's unit is required (`fileUnit`), because an
+  STL file has none and a part read in the wrong one is a thousand times the wrong size -
+  the same refusal a bare `{"energy": 4000}` gets. The surface must be closed, every edge
+  shared by exactly two triangles, because an open one has no inside; it is refused with
+  the number of open edges. And the file is one of the run's inputs: it is hashed into the
+  manifest, and `einzel verify` reports a result as drift once the part has changed.
+
+  **A ray through a corner counts wrong, so two are asked.** Inside is the parity of a
+  ray's crossings, and a ray that leaves through an edge or a corner meets several
+  triangles at one place. Two rays in directions no mesh is aligned with are asked, and a
+  third where they disagree. The first set of tests passed with one ray; a test that backs
+  points off from every corner, edge and face middle of a box along the first ray's own
+  direction fails with one and passes with the vote.
+
+  **Where the model's folder comes from.** A file is named relative to the model, and the
+  validator compiles electrodes five calls below where it is told the model's folder. It is
+  held for the length of a validation on the thread making it, not passed through every
+  function between. Parsed surfaces are kept by file, unit, length and date, since a staged
+  or swept model compiles its electrodes many times.
+
+  Nine mutations, each failing its test: no inside (4 tests), the unit ignored (1), open
+  edges not counted (1), one ray only (1), the offset ignored (2), an open surface accepted
+  (1), a stage moving a mesh not refused (1), the file not recorded (1).
+
+  **Also corrected**: `docs/coming-from-simion.md` still said there was no transparent
+  grid, no subtraction and no import, after the first two had shipped.
+
+  **Not done**: rotating or scaling a part; STEP or any other CAD format; a mesh in a
+  cross-section; the thinnest feature of a mesh, which is taken as its bounding box's
+  smallest half-extent and so is too generous for a thin limb of a large part; and a mesh's
+  memory is not in the solve's memory statement (72 bytes a triangle and its tree).
