@@ -325,6 +325,100 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>A plate with a slot written to end exactly on both of the plate's faces.</summary>
+    private static CompiledElectrode3D FlushSlot() =>
+        Box("plate", -4, -4, -0.5, 4, 4, 0.5, 100.0) with { Holes = [Box("slot", -1, -5, -0.5, 1, 5, 0.5)] };
+
+    /// <summary>
+    /// A segment right through a hole that ends on both faces meets nothing: not on the way
+    /// in, and not on the way out, where the hole's far end is the solid's own face.
+    /// </summary>
+    [Fact]
+    public void ASegmentThroughAFlushHoleMeetsNothingOnTheWayOut()
+    {
+        var cut = FlushSlot();
+
+        Assert.Null(cut.FirstEntry(0, 0, -0.75 * Mm, 0, 0, 0.75 * Mm, 1e-12));
+        Assert.Null(cut.FirstEntry(0.5 * Mm, 1 * Mm, -2 * Mm, 0.5 * Mm, 1 * Mm, 2 * Mm));
+
+        // A hole that stops inside the metal is still closed at its end: a blind slot half
+        // way through the plate is met at its floor, exactly.
+        var blind = Box("plate", -4, -4, -0.5, 4, 4, 0.5) with { Holes = [Box("slot", -1, -5, -1, 1, 5, 0)] };
+
+        Assert.Equal(0.5, blind.FirstEntry(0, 0, -0.75 * Mm, 0, 0, 0.75 * Mm, 1e-12)!.Value, 15);
+    }
+
+    /// <summary>
+    /// A point on the mouth of a flush hole is open and a point on its wall is metal, however
+    /// either rounds - so a row of mesh nodes on the plate's face is not a sheet across the hole.
+    /// </summary>
+    [Fact]
+    public void TheMouthOfAFlushHoleIsOpenAndItsWallIsMetal()
+    {
+        var cut = FlushSlot();
+        const double slack = 1e-12;
+
+        foreach (var nudge in new[] { -1e-15, 0.0, 1e-15 })
+        {
+            // On the plate's face, in the middle of the slot: the mouth.
+            Assert.False(cut.Contains(0, 0, (-0.5 * Mm) + nudge, slack));
+            Assert.False(cut.Contains(0.5 * Mm, 2 * Mm, (0.5 * Mm) + nudge, slack));
+
+            // On the slot's wall, half way through the plate: metal.
+            Assert.True(cut.Contains((1 * Mm) + nudge, 0, 0, slack));
+
+            // On the plate's face, clear of the slot: metal, as it always was.
+            Assert.True(cut.Contains(3 * Mm, 0, (-0.5 * Mm) + nudge, slack));
+        }
+
+        // And an arm lying in the face across the mouth meets the metal at the slot's edge.
+        Assert.Null(cut.FirstEntry(-0.5 * Mm, 0, -0.5 * Mm, 0.5 * Mm, 0, -0.5 * Mm, slack));
+        Assert.Equal(0.5, cut.FirstEntry(0, 0, -0.5 * Mm, 2 * Mm, 0, -0.5 * Mm, slack)!.Value, 9);
+    }
+
+    /// <summary>
+    /// The mesh of a plate with a flush slot is the mesh of the two plates the slot leaves,
+    /// with the plate's faces on planes of nodes: the case a sheet across the mouth would show in.
+    /// </summary>
+    [Fact]
+    public void AFlushSlotOnPlanesOfNodesMeshesAsTheTwoPlatesItLeaves()
+    {
+        // 16 intervals of 0.5 mm on z from -4 to 4, so z = -0.5 and 0.5 are node planes.
+        static Geometry3D Around(params CompiledElectrode3D[] electrodes) =>
+            new(-6 * Mm, -6 * Mm, -4 * Mm, 6 * Mm, 6 * Mm, 4 * Mm, 0.5 * Mm, electrodes);
+
+        var cut = Around(FlushSlot());
+        var pair = Around(TwoPlates(100.0));
+
+        var grid = GeometryBuilder3D.BuildGrid(cut);
+        var mask = GeometryBuilder3D.BuildMask(cut, grid);
+        var other = GeometryBuilder3D.BuildMask(pair, GeometryBuilder3D.BuildGrid(pair));
+
+        Assert.Equal(0.5 * Mm, grid.SpacingZ, 15);
+        Assert.Equal(other.FixedCount, mask.FixedCount);
+        Assert.True(SameOperator(mask, other), "the two meshes fix different nodes or cut an arm at a different fraction");
+        Assert.Equal(Boundary(other), Boundary(mask));
+    }
+
+    /// <summary>
+    /// The point a coarse level pins an electrode at is in its metal, with a hole through its
+    /// middle or without one.
+    /// </summary>
+    [Fact]
+    public void ThePointAnElectrodeIsPinnedAtIsMetal()
+    {
+        var bored = BoredDisc(100.0);
+        var (x, y, z) = bored.Centre;
+
+        output.WriteLine($"a bored disc is pinned at ({x / Mm:F3}, {y / Mm:F3}, {z / Mm:F3}) mm, {bored.SignedDistance(x, y, z) / Mm:F3} mm from its surface");
+
+        Assert.True(bored.SignedDistance(x, y, z) < 0.0);
+
+        // With no hole through the middle it is the middle, as it always was.
+        Assert.Equal((0.0, 0.0, 0.0), Cylinder("disc", 4, -0.5, 0.5).Centre);
+        Assert.Equal((0.0, 0.0, 0.0), (Cylinder("disc", 4, -0.5, 0.5) with { Holes = [Cylinder("off", 0.5, -1, 1, centreX: 3)] }).Centre);
+    }
+
     /// <summary>A hole smaller than its electrode is the electrode's smallest feature.</summary>
     [Fact]
     public void ASmallHoleIsTheSmallestFeature()

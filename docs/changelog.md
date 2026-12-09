@@ -6863,3 +6863,25 @@ Two findings from Stage 1 that bear on the spec:
   **Not done**: a hole that is not convex; `subtract` in a cross-section, where a hole in a
   plate is two rectangles or a polygon; and no shipped template or example uses one yet, so
   nothing published moves.
+
+  **From review, a hole that ends exactly on the face it opens through was half open.** The
+  first version allowed for a flush mouth on the way in and nowhere else, and two things
+  followed. A segment right through such a hole was a strike on the way out: after a hole
+  the solid was asked again from the hole's end itself, which is on the solid's own face,
+  and any point on a face is "met at once". It is asked from a hair past the end now, and
+  metal found at once from there is reported at the end exactly, so a blind hole's floor is
+  still where it is to the last bit. And the mesh closed the mouth: on that plane the
+  solid's distance and the hole's are both zero, zero counts as inside, and every node of
+  the plate's face over the hole was fixed as metal - a sheet across an aperture that ions
+  nevertheless flew through, since a strike is a change of sign and there was none. A point
+  on a surface is now given a side by rule: metal on the solid's face and on a hole's wall,
+  open where the two coincide, and an arm lying in the face is asked the same question. A
+  plate with a flush slot, its faces on planes of nodes, meshes to the two plates the slot
+  leaves, bit for bit; without the rule the two differ in fixed nodes. **Also from review**:
+  the point a coarse level pins an unresolved electrode at was its middle, which for an
+  aperture is in the hole, on the beam's axis. It is the deepest metal on a lattice over the
+  electrode's box when the middle is not metal (a disc bored through is pinned 0.5 mm inside
+  its metal, at (-2.67, -1.78, 0) mm), and the middle otherwise, as before. Four more
+  mutations, each failing its test. **Left as it is and said in the format page**: the
+  distance `einzel probe` prints near a cut electrode is a lower bound, not the distance to
+  the nearest metal.
