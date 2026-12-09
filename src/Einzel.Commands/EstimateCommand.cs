@@ -532,6 +532,27 @@ public static class EstimateCommand
     /// </summary>
     private const double DeclaredPilotSolveBudgetSeconds = PilotRepeatBudgetMs / 1000.0;
 
+    /// <summary>
+    /// Set within a test, through <see cref="DeclaredPilotSolveBudgetForTest"/>, to the budget a
+    /// declared-resolution pilot's solve is held to in place of the shipped one.
+    /// </summary>
+    private static readonly AsyncLocal<Budget?> ForcedDeclaredBudget = new();
+
+    /// <summary>A budget in seconds, boxed so a test seam can hold one or none.</summary>
+    /// <param name="Seconds">The budget.</param>
+    private sealed record Budget(double Seconds);
+
+    /// <summary>
+    /// Holds a declared-resolution pilot's solve to <paramref name="seconds"/> in the calling flow
+    /// until disposed. The solve's estimate is a rate measured on this machine at this moment, so
+    /// which side of the shipped second a small model falls on depends on how loaded the machine
+    /// is; a test of what either side says sets the budget and takes the machine out of it.
+    /// </summary>
+    /// <param name="seconds">The budget: infinity to always fly the pilot, zero never to.</param>
+    /// <returns>What restores the budget that was in force before, when disposed.</returns>
+    internal static IDisposable DeclaredPilotSolveBudgetForTest(double seconds) =>
+        Override(ForcedDeclaredBudget, new Budget(seconds));
+
     /// <summary>What solving every element at the declared mesh is estimated to cost, in seconds.</summary>
     /// <param name="model">The validated model.</param>
     /// <param name="planeSecondsPerMegaNode">The plane rate measured or documented above.</param>
@@ -1132,8 +1153,9 @@ public static class EstimateCommand
         if (!trajectory.Measured && calibrate && spans.TrajectorySeconds > 0.0)
         {
             var declaredSolve = DeclaredSolveSeconds(model, plans, planeRate.Item1, volumeRate.Item1);
+            var budget = ForcedDeclaredBudget.Value?.Seconds ?? DeclaredPilotSolveBudgetSeconds;
 
-            if (declaredSolve <= DeclaredPilotSolveBudgetSeconds)
+            if (declaredSolve <= budget)
             {
                 var declared = Pilots(model, spans, coarsening: 1.0);
 
@@ -1154,7 +1176,7 @@ public static class EstimateCommand
                         Inv,
                         $"NOT MEASURED at {PilotCoarsening:G2}x the cell size ({trajectory.How}), and not "
                         + $"flown at the declared resolution: its solve is estimated at {declaredSolve:G3} s, "
-                        + $"over the {DeclaredPilotSolveBudgetSeconds:G3} s an estimate spends on a pilot"),
+                        + $"over the {budget:G3} s an estimate spends on a pilot"),
                 };
             }
         }

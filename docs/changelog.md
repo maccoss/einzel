@@ -6834,3 +6834,16 @@ Two findings from Stage 1 that bear on the spec:
   what exists and what is still refused by name - an imported or solved B, a fringe, B with
   space charge or a density, a B that changes over a sequence - and that the amendment it said
   was owed when the work started has not been written.
+
+  **And the test that failed this change's first Linux run is no longer about the runner.**
+  `EstimateSpansTests.ADeclaredPilotIsNotCalledAFloor` asks what the estimate says when a
+  pilot is flown at the declared resolution, and that pilot is flown only where the declared
+  solve is estimated under a second - at a rate measured on the machine as the test runs. An
+  idle workstation puts the lens's solve well under; a loaded runner put it over once, the
+  pilot was not flown, and the test failed on a branch that does not touch that code. The
+  budget is now a test seam (`EstimateCommand.DeclaredPilotSolveBudgetForTest`): the test
+  sets it to infinity, and the same model with a budget of zero is the control, not flown and
+  reported unknown. With the seam ignored the control fails; with the shipped budget cut to a
+  nanosecond, as a machine a billion times slower would see it, the test still passes. The
+  Astral test beside it still uses the shipped second, since a machine fast enough to solve
+  that volume in under one is not the direction a loaded runner errs in.
