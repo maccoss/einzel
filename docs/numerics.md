@@ -854,9 +854,19 @@ Unlike a boundary in space this needs **no root-find at all**, because the time 
 known in advance. The integrator asks the field when it next switches and refuses
 to take a step past it, so it lands on the boundary exactly and the next step
 starts in the new state with the derivative recomputed there. `NextSwitchAfter`
-returns infinity for a continuously driven field, however fast: a sinusoid has no
-discontinuity, and a rectangular one is handled by the steps-per-cycle cap rather
-than by landing on every edge.
+returns infinity for a sinusoid or a Fourier series, however fast, since neither
+jumps. **A rectangular drive reports every edge**, two a cycle, and a step lands on
+each as it lands on a stage boundary, asking its last stages for the level ending
+there. Left to the steps-per-cycle cap, a step with an edge inside it was refused and
+retried shorter until one fell on one side: an ion in a uniform square-wave field,
+whose flight is a parabola between edges, took 14,086 accepted and 13,975 refused
+steps over 200 cycles and ended 2.2e-5 from the arithmetic; landing on the edges it
+takes 4,003, none refused, and ends 5e-14 from it. Two details carry that. A phase
+within 1e-9 of a cycle of an edge is on the edge, with whichever level was asked for,
+because a time handed back is the edge's to a rounding and not to the bit. And a
+step that would end a billionth of its own length short of a switch is stretched
+onto it: a twentieth of a period at a time from one edge ends a rounding short of
+the next, beside a jump it was not told of.
 
 ### Measured
 

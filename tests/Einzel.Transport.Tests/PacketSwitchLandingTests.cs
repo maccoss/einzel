@@ -241,4 +241,47 @@ public sealed class PacketSwitchLandingTests(ITestOutputHelper output)
 
         public double FieldFreeRunLength(in Vec3 position, in Vec3 direction) => inner.FieldFreeRunLength(position, direction);
     }
+    /// <summary>
+    /// A packet in a rectangular field lands on every edge, as a single ion does: no step is
+    /// refused and each member ends on the piecewise parabola.
+    /// </summary>
+    [Fact]
+    public void APacketLandsOnEveryEdgeOfARectangularDrive()
+    {
+        const double duty = 0.3;
+        const double period = 1e-6;
+        const int cycles = 50;
+
+        var field = OscillatingUniformField.Create(
+            new Vec3(1e3, 0.0, 0.0), Core.Units.Quantity.From(1.0, "MHz"), new RfWaveform.Rectangular(duty));
+        var launch = Enumerable.Range(0, 3)
+            .Select(k => new PhaseState(new Vec3(0.0, 1e-3 * k, 0.0), new Vec3(10.0 * k, 0.0, 0.0)))
+            .ToArray();
+
+        var result = PacketIntegrator.Fly(
+            launch, Ion, field, interaction: null, new IntegrationSettings { MaximumFlightTime = cycles * period }, Never);
+
+        var a = Ion.ChargeSi / Ion.MassSi * 1e3;
+        double x = 0.0, v = 0.0;
+
+        for (var n = 0; n < cycles; n++)
+        {
+            x += (v * duty * period) + (0.5 * a * duty * period * duty * period);
+            v += a * duty * period;
+            x += (v * (1 - duty) * period) - (0.5 * a * (1 - duty) * period * (1 - duty) * period);
+            v -= a * (1 - duty) * period;
+        }
+
+        output.WriteLine($"{result.Steps} steps, {result.RejectedSteps} refused; x = {result.Members[0].FinalState.Position.X:R} against {x:R}");
+
+        Assert.Equal(0, result.RejectedSteps);
+
+        for (var k = 0; k < launch.Length; k++)
+        {
+            var expected = x + (10.0 * k * cycles * period);
+
+            Assert.Equal(expected, result.Members[k].FinalState.Position.X, 1e-10 * Math.Abs(x));
+            Assert.Equal(v + (10.0 * k), result.Members[k].FinalState.Velocity.X, 1e-10 * a * period);
+        }
+    }
 }

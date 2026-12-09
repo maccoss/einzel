@@ -589,6 +589,11 @@ become a feature release without being renamed twice.
   too, since it would also collect the mirror image's strip. And an unbounded analytic field,
   such as a deflector filling all space, no longer makes the ions it carried read as having
   left the instrument.
+- **A square-wave (digital) RF drive is integrated at its edges.** The integrator now ends a
+  step on every edge of a rectangular drive instead of stepping across it. A 200-cycle flight
+  through a square-wave field took 14,000 refused steps and ended 2e-5 from the exact answer;
+  it now refuses none and ends 5e-14 from it. Results of models with a rectangular drive move
+  within their tolerance and are reported as stale by `einzel verify`; no shipped model has one.
 
 ## Breaking Changes
 

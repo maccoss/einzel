@@ -4358,18 +4358,18 @@ the UI and render threads.
    means deciding to publish. Until then the entry exists to stop a reader concluding from the
    phase table that the project is behind.
 
-13. **Rectangular drives as switches, and three smaller follow-ups from the sequence-boundary
-   reviews (PR #76).** A rectangular or digital drive jumps at every edge, and the trajectory
-   integrator steps across those edges as it used to step across a sequencer switch: the
-   step's error estimate reads the jump as error. Reporting a rectangular drive's edges through
-   `NextSwitchAfter`, so the integrator lands on them and asks the level ending there
-   (`RfWaveform.Before` already exists), is the fix - and it changes every digital-drive RF
-   result in the corpus, so it is its own change with its own re-measurement, not a review
-   fix. Also left from those reviews: the transmission and confinement figures (`Counted`,
-   `Confined` in `FiguresOfMerit`) still solve the field once per energy member, as the
-   resolving-power sweep did before it was hoisted; `QuantityValue.ToSi` checks a quantity is
-   finite before converting its unit, so a large finite value in a large unit (1e306 h) becomes
-   infinity everywhere a quantity is read, not only in a phase duration.
+13. ~~**Rectangular drives as switches, and the follow-ups from the sequence-boundary
+   reviews (PR #76).**~~ - **done.** A rectangular drive reports its edges through
+   `NextSwitchAfter` and both integrators land on them (200 cycles of a uniform square-wave
+   field: 13,975 refused steps and 2.2e-5 from the closed form before, none and 5e-14
+   after). No shipped template or example declares a rectangular drive, so no corpus number
+   moved; the published square-wave cut-off (0.710 to 0.715 against 0.712) and the 61.15
+   percent duty working point (0.2643) read the same to their printed digits. The two
+   follow-ups this item also listed were checked against the code and had been closed by
+   later changes without the item being updated: the transmission and confinement figures
+   solve their field once (the gas-streams work, `AGasSweepAssemblesItsFieldOnce`), and a
+   quantity is checked for being finite after its unit is converted as well as before (the
+   non-finite-value work).
 
 
 ### Done, and what each taught
