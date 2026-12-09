@@ -6822,4 +6822,5 @@ Two findings from Stage 1 that bear on the spec:
   failed ("vstest.console process failed to connect to testhost process after 90 seconds").
   The test step now passes `-m:2`, MSBuild's node count, and sets
   `VSTEST_CONNECTION_TIMEOUT` to 300. What it costs in wall clock is read off the pull
-  request's own runs and recorded there, not predicted here.
+  request's own runs and recorded there, not predicted here. The release workflow's test
+  gate ran the same solution-wide command and has the same two settings now (from review).
