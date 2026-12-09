@@ -43,25 +43,31 @@ public sealed class AbsorbingCells
         {
             // Both ends. Only the upper bound was checked, so -2 read as open and an
             // owner map built wrong in that direction would have produced a field
-            // with fewer absorbers than the geometry declared, silently. -1 is the
-            // one negative value that means anything here.
-            if (index < -1 || index >= names.Count)
+            // with fewer absorbers than the geometry declared, silently. -1 is an open
+            // node and -2 a screen; no other negative value means anything here.
+            if (index < Screen || index >= names.Count)
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(owner),
                     index,
                     $"an absorbing cell names surface {index}; "
                     + (names.Count == 0
-                        ? "no absorbers were given, so -1 for an open node is the only value "
-                            + "that means anything"
-                        : $"the only values that mean anything are -1 for an open node and "
-                            + $"0 to {names.Count - 1}"));
+                        ? "no absorbers were given, so the only values that mean anything are "
+                            + "-1 for an open node and -2 for a conductor that takes no ions"
+                        : $"the only values that mean anything are -1 for an open node, -2 for "
+                            + $"a conductor that takes no ions, and 0 to {names.Count - 1}"));
             }
         }
 
         _owner = owner;
         Names = names;
     }
+
+    /// <summary>
+    /// The owner of a node inside a conductor that holds its potential and takes no ions: an
+    /// ideal grid. It screens the density's own field as any conductor does, and absorbs nothing.
+    /// </summary>
+    public const int Screen = -2;
 
     /// <summary>What each absorber is called.</summary>
     public IReadOnlyList<string> Names { get; }
@@ -79,6 +85,14 @@ public sealed class AbsorbingCells
     /// <param name="index">The node, row-major.</param>
     /// <returns>True when it is.</returns>
     public bool Blocks(int index) => _owner.Length > 0 && _owner[index] >= 0;
+
+    /// <summary>
+    /// Whether a node is inside a conductor of either kind: one that absorbs, or a transparent
+    /// one. What the density's own potential is held at zero on.
+    /// </summary>
+    /// <param name="index">The node, row-major.</param>
+    /// <returns>True when it is.</returns>
+    public bool Screens(int index) => _owner.Length > 0 && _owner[index] != -1;
 
     /// <summary>Which absorber occupies a node.</summary>
     /// <param name="index">The node, row-major.</param>

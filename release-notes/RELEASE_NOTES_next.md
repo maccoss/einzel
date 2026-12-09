@@ -740,4 +740,7 @@ Carried forward from v26.1.0 until they change:
   ion trap templates use it for their second detector, so their transmission is now the
   scan-out through both slits: results from those templates read higher than before, by the
   ions that used to be listed as lost on `detectorLeft` or on a dynode.
-
+- **An electrode may be an ideal grid** (model schema 0.20): `"transparent": true` makes an
+  electrode hold its potential and stop nothing, for ion flights and for gas-phase density
+  runs. It models the fine mesh between two regions of different field; the fraction a real
+  mesh stops and the lensing at its openings are not included.

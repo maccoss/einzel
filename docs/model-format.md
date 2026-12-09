@@ -1,4 +1,4 @@
-# Model format, schema 0.19
+# Model format, schema 0.20
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -232,6 +232,27 @@ an ion, projected onto the plane along its normal - says so with
 `detector.arrivals-beyond-instrument`, which cannot be suppressed and names how many
 and how far. A model with no solved domain declares no walls and is not warned
 about.
+
+**An electrode may be a grid (schema 0.20).** `"transparent": true` on an electrode, in a
+cross-section or a volume, makes it an ideal grid: it holds its potential in the solve
+exactly as any conductor does, and no ion ends on it. A trajectory flies through it, a
+density is not absorbed by it, a source may sit inside it, and it is still drawn.
+
+```json
+{ "name": "grid", "shape": "rectangle", "transparent": true,
+  "minX": { "value": 10, "unit": "mm" }, "maxX": { "value": 10.5, "unit": "mm" },
+  "minY": { "value": -5, "unit": "mm" }, "maxY": { "value": 5, "unit": "mm" },
+  "potential": { "value": 0, "unit": "V" } }
+```
+
+This is the usual model of the fine mesh that divides two regions of different field -
+the grids of a time-of-flight source, the entrance of a reflectron. Give it a thickness of
+a cell or two: the field steps across it, and the interpolant needs a node inside to hold
+the two sides apart. **What it leaves out is everything a real mesh does to an ion**: the
+fraction it stops (multiply the transmission by the mesh's open area yourself) and the
+small lens at each opening, which scatters the beam by an angle of order the wire spacing
+times the field difference over the ion's energy. A transparent electrode cannot be named
+in `collectors`, since nothing ends on it.
 
 **Electrodes may be detectors too (schema 0.19).** An instrument can detect in more than one
 place - a linear ion trap ejects through a slit in each of two rods, onto a conversion
@@ -1371,7 +1392,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.19 all load, and a test reads a document at every version the
+Schema 0.1 through 0.20 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1382,8 +1403,8 @@ extrusion axis, 0.9 the polygon electrode, 0.10 parameter provenance, 0.11 an
 `axis` on the analytic RF quadrupole, 0.12 a `fringe` on a bounded element's
 region, 0.13 several ion species in one run, 0.14 the revolved
 outline, 0.15 the uniform magnetic field, 0.16 a `radius` on the detector, 0.17 a `rate`
-on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, and 0.19
-`collectors` on the detector. All
+on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 0.19
+`collectors` on the detector, and 0.20 `transparent` on an electrode. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,

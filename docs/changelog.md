@@ -6643,3 +6643,31 @@ Two findings from Stage 1 that bear on the spec:
   a loss; fixed, and untested, since a sequence with any diffusive phase refuses
   collectors and no other sequence takes that path.
 
+- **An electrode may be an ideal grid (schema 0.20).** Electrodes were solid with no way to
+  say otherwise, recorded as a gap since the rectilinear trap. `"transparent": true` on an
+  electrode, plane or volume, makes it hold its potential in the solve as any conductor does
+  and stop nothing: the solved field leaves it out of the conductors an ion can strike (a
+  driven or staged field asks the same list), the density solver leaves it out of its
+  absorbers, a source may start inside it, and it is still drawn. It cannot be named a
+  collector. Checked on the first stage of a time-of-flight source made one-dimensional with
+  mirror edges: plate at 1000 V, grounded grid 10 mm on, an ion released at rest 2 mm from
+  the plate and timed 15 mm past the grid arrives at **1.764215 us against
+  `sqrt(2dm/qE) + L/v` = 1.764233** (1.1e-5); the same grid solid is where the ion ends. In a
+  gas, a density drifting down a tube with a grid across it at the local potential is
+  collected at 9,820 of 10,000 through the grid and at 2e-47 with it solid, all 10,000 named
+  on `grid`. Mutation-checked: the strike list keeping transparent electrodes, the absorber
+  scan keeping them, and the source check refusing one each fail their own test. **Not
+  tested**: the volume path (the same filter, one line). **Not modelled**: the fraction a
+  real mesh stops and the lens at each opening; a grid of no thickness (give it a cell or
+  two).
+  **From review**: leaving a grid out of the absorbers also left it out of the metal the
+  density's own potential is held at zero on, so with mean-field space charge a grid stopped
+  screening the packet. Its nodes are kept as screens that absorb nothing
+  (`AbsorbingCells.Screen`): a 1e8-ion packet sitting on a grounded grid has its own
+  potential peak at 0.070 V, against 0.620 V with the grid five millimeters away, and loses
+  nothing to it. `"transparent": false` was being written onto every electrode of every
+  model a command rewrote, which changed `outline --set` output and the model hash for
+  models with no grid; the flag is written only where it is set. And a collector name that
+  covers a grid and solid electrodes collects on the solid ones, where it was refused; a
+  name covering only grids is still refused. Each has a test that fails with its fix
+  reverted.

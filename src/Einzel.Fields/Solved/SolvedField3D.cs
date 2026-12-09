@@ -30,7 +30,8 @@ public sealed class SolvedField3D : IElectrostaticField, IConductorBounded
 
         _grid = potential.Grid;
         _interpolant = new TricubicInterpolant(potential);
-        _conductors = conductors is null ? [] : [.. conductors];
+        // A transparent electrode - an ideal grid - holds its potential and stops nothing.
+        _conductors = conductors is null ? [] : [.. conductors.Where(e => !e.Transparent)];
     }
 
     /// <summary>The grid the potential was solved on.</summary>

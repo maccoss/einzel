@@ -2428,7 +2428,7 @@ public static class ModelValidator
 
             if (single is not null)
             {
-                into.Add(single);
+                into.Add(single with { Transparent = declared.Transparent });
             }
 
             return;
@@ -2490,7 +2490,7 @@ public static class ModelValidator
 
             if (copy is not null)
             {
-                into.Add(copy);
+                into.Add(copy with { Transparent = declared.Transparent });
             }
         }
     }
@@ -4000,7 +4000,7 @@ public static class ModelValidator
 
             if (single is not null)
             {
-                into.Add(single);
+                into.Add(single with { Transparent = declared.Transparent });
             }
 
             return;
@@ -4064,7 +4064,7 @@ public static class ModelValidator
 
             if (copy is not null)
             {
-                into.Add(copy);
+                into.Add(copy with { Transparent = declared.Transparent });
             }
         }
     }
@@ -4708,11 +4708,14 @@ public static class ModelValidator
         }
 
         var names = new List<string>();
+        var transparent = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var field in fields ?? [])
         {
             names.AddRange(field.Solve?.Electrodes.Select(e => e.Name) ?? []);
             names.AddRange(field.Solve3D?.Electrodes.Select(e => e.Name) ?? []);
+            transparent.UnionWith(field.Solve?.Electrodes.Where(e => e.Transparent).Select(e => e.Name) ?? []);
+            transparent.UnionWith(field.Solve3D?.Electrodes.Where(e => e.Transparent).Select(e => e.Name) ?? []);
         }
 
         for (var i = 0; i < declared.Count; i++)
@@ -4721,11 +4724,28 @@ public static class ModelValidator
 
             // Its own name, or the stem several electrodes share before a hyphen: "ring" for a
             // repeat's ring-0, ring-1, and "dynode" for dynode-1a, dynode-1b.
-            var matched = names
+            var named = names
                 .Where(n => string.Equals(n, name, StringComparison.Ordinal)
                     || (!string.IsNullOrEmpty(name)
                         && n.StartsWith(name + "-", StringComparison.Ordinal)))
                 .ToList();
+
+            // A transparent electrode stops nothing, so it collects nothing: a name that covers
+            // only such electrodes is refused, and one that covers solid ones too collects on those.
+            var matched = named.Where(n => !transparent.Contains(n)).ToList();
+
+            if (named.Count > 0 && matched.Count == 0)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"/detector/collectors/{i}",
+                    Constraint = $"'{named[0]}' is transparent, so no ion ends on it and it would collect nothing",
+                    Suggestion = "collect on a solid electrode behind the grid, or remove \"transparent\"",
+                });
+
+                continue;
+            }
 
             if (matched.Count == 0)
             {
@@ -5879,7 +5899,7 @@ public static class ModelValidator
         {
             foreach (var electrode in element.Solve?.Electrodes ?? [])
             {
-                if (!electrode.Contains(source.X, source.Y))
+                if (electrode.Transparent || !electrode.Contains(source.X, source.Y))
                 {
                     continue;
                 }
@@ -5903,7 +5923,7 @@ public static class ModelValidator
 
             foreach (var electrode in element.Solve3D?.Electrodes ?? [])
             {
-                if (!electrode.Contains(source.X, source.Y, source.Z))
+                if (electrode.Transparent || !electrode.Contains(source.X, source.Y, source.Z))
                 {
                     continue;
                 }
