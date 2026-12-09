@@ -760,3 +760,9 @@ Carried forward from v26.1.0 until they change:
   mobility), the middle mobility losing most, and neighboring peaks five percent apart in
   mobility are about 1.1 widths apart where they are 1.45 with no charge.
   `docs/device-templates.md`.
+
+- **A volume electrode may have holes (schema 0.21).** `subtract` on a `solved3d` electrode
+  lists boxes, spheres and cylinders cut out of it, so a plate with an aperture, a block
+  with a bore or a slotted plate is one electrode. Ions pass through the hole, the solver
+  resolves its wall as it does any face, and another electrode may sit inside it. Holes must
+  be one of those three shapes; cross-section solves are unchanged. `docs/model-format.md`.

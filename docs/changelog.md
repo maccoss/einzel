@@ -6874,3 +6874,74 @@ Two findings from Stage 1 that bear on the spec:
   nanosecond, as a machine a billion times slower would see it, the test still passes. The
   Astral test beside it still uses the shipped second, since a machine fast enough to solve
   that volume in under one is not the direction a loaded runner errs in.
+
+- **A shape may be cut out of a volume electrode (schema 0.21).** A plate with a hole in it
+  could not be written in a volume solve: a round plate with a round hole was a revolved
+  rectangle, a slot was four boxes, and a square plate with a round hole was nothing. Now
+  `subtract` on a `solved3d` electrode lists boxes, spheres and cylinders where it has no
+  metal.
+
+  **No new primitive, and no change outside the electrode itself.** Every consumer of a
+  volume electrode asks it two things, a signed distance and where a segment first enters
+  it, and nothing below the validator switches on its shape - so the solver's cut cells, an
+  ion's strike, a density's absorber, the overlap check and the drawing all see the hole
+  through those two. The distance is the larger of the solid's and each hole's negated:
+  exact in sign, and never more than the true distance (in the middle of a bore it reports
+  the cutting cylinder's own depth, 1.0 mm where the wall is 1.5 away). The entry walks the
+  segment: into the solid, and where that is inside a hole, on to the hole's far end and into
+  the solid again. That needs the interval a segment spends in each hole, which is closed
+  form for the convex shapes and is why a hole is one of those. With no hole both queries
+  take the code they always took, asserted on 2,000 segments.
+
+  | check | result |
+  | --- | --- |
+  | a slot through a plate against the two plates it leaves, 20,000 segments | met at the same fraction, 0 apart, on the 11,887 that meet metal |
+  | the same as meshes, 33 x 33 x 17 | the same 5,106 nodes fixed and 1,020 arms cut, potentials equal to the bit |
+  | a bore through a disc against a revolved rectangle, 20,000 segments | 0 apart on 11,376; the two solved fields 0 V apart |
+  | potential at the middle of the bore, disc at 100 V | 81.8 V |
+  | an ion released between two plates, detector behind the far one | ends on the plate at 5.0000 mm; with a 2 mm bore, reaches the detector at 9.0000 mm |
+  | a rod at another potential through a bore | validates; through solid metal, refused as sharing it |
+
+  **Two rules that had to be decided.** An arm lying in the plane of a hole's wall is in
+  the metal, however the wall rounds, which is the side a node on a face is given; so the
+  hole's interval is taken with the face slack turned round. And a hole written to stop
+  exactly on the face it opens through is open there: within a billionth of an arm of a
+  hole's mouth counts as in it. The advice in the format page is still to carry a hole past
+  the face.
+
+  **A small defect found on the way**: a stage may not move an electrode, and the comparison
+  that enforces it did not include how a box is turned or how far an outline is swept, so a
+  stage changing a tilt passed. It is one function now, holes included, and both are tested.
+
+  Ten mutations, each failing the test written for it: entry ignoring holes (5 tests),
+  the slack not turned round (2), no tolerance at a hole's end (1), distance ignoring holes
+  (4), size ignoring holes (1), stopping at a hole's far end without asking the solid (2),
+  stages not comparing holes (1) or a box's turn (1), a hole clear of its electrode not
+  refused (1), any shape allowed as a hole (1). Removing the hole-count comparison alone
+  fails nothing, since two compilations of one document have the same number of holes.
+
+  **Not done**: a hole that is not convex; `subtract` in a cross-section, where a hole in a
+  plate is two rectangles or a polygon; and no shipped template or example uses one yet, so
+  nothing published moves.
+
+  **From review, a hole that ends exactly on the face it opens through was half open.** The
+  first version allowed for a flush mouth on the way in and nowhere else, and two things
+  followed. A segment right through such a hole was a strike on the way out: after a hole
+  the solid was asked again from the hole's end itself, which is on the solid's own face,
+  and any point on a face is "met at once". It is asked from a hair past the end now, and
+  metal found at once from there is reported at the end exactly, so a blind hole's floor is
+  still where it is to the last bit. And the mesh closed the mouth: on that plane the
+  solid's distance and the hole's are both zero, zero counts as inside, and every node of
+  the plate's face over the hole was fixed as metal - a sheet across an aperture that ions
+  nevertheless flew through, since a strike is a change of sign and there was none. A point
+  on a surface is now given a side by rule: metal on the solid's face and on a hole's wall,
+  open where the two coincide, and an arm lying in the face is asked the same question. A
+  plate with a flush slot, its faces on planes of nodes, meshes to the two plates the slot
+  leaves, bit for bit; without the rule the two differ in fixed nodes. **Also from review**:
+  the point a coarse level pins an unresolved electrode at was its middle, which for an
+  aperture is in the hole, on the beam's axis. It is the deepest metal on a lattice over the
+  electrode's box when the middle is not metal (a disc bored through is pinned 0.5 mm inside
+  its metal, at (-2.67, -1.78, 0) mm), and the middle otherwise, as before. Four more
+  mutations, each failing its test. **Left as it is and said in the format page**: the
+  distance `einzel probe` prints near a cut electrode is a lower bound, not the distance to
+  the nearest metal.

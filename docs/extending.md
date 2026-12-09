@@ -40,7 +40,7 @@ integrator, or the transport core.
 | TIMS front end | `fringe` on a bounded element's region | attribute |
 | rectilinear trap | start at rest; parametric vector placement; a dimensionless zero | attributes |
 
-Three kinds, and that is the whole list. **Twenty-three device templates have cost nineteen
+Three kinds, and that is the whole list. **Twenty-three device templates have cost twenty
 schema versions, all purely additive.** Roughly half the templates needed nothing below the
 library at all.
 
@@ -210,6 +210,18 @@ closed-form torus at exactly the inscribed-polygon rate, 14.446 / 3.614 / 0.904 
 **And it owes a symmetry check the shape itself cannot fail.** A mirror-symmetric electrode
 must be cut symmetrically, which is a property of the *entry* code rather than of the distance,
 and the conductor mask stays symmetric whether or not it holds.
+
+**A shape may be cut out of a volume electrode, and that needed no new primitive.**
+`subtract` (schema 0.21) rests on the two queries above. The distance is the larger of the
+solid's and each hole's negated - exact in sign, never more than the true distance. The
+first entry walks the segment: into the solid, and if that is inside a hole, on to where
+the hole ends and into the solid again from there. That walk needs the *interval* a
+segment spends inside each hole, which a first entry alone does not give, so a hole is
+held to the convex primitives - box, sphere, cylinder - whose interval is closed form
+(`ConvexInterval`). **A primitive added later is cut by holes the day it has a signed
+distance and a first entry, and can be a hole only if it is convex and says its interval.**
+The slack is turned round for a hole: an arm in the plane of a hole's wall is in the metal,
+the side a node on a face is given.
 
 ### An attribute on an existing element
 
