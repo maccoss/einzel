@@ -7223,6 +7223,6 @@ Two findings from Stage 1 that bear on the spec:
   mutations each fail the first test, and two of them the second: no line written, the
   lines left out of the failure, the measured stage not named, processor time reported as
   none, grid arrays not counted, the silence not timed, and the age of a line written as
-  the time it was read. The 150 memory tests of both projects read what they did. No
+  the time it was read. The 150 memory, protocol and measurement tests of the two projects that measure pass. No
   engine code changed. **Not done**: a stack of the stuck thread, which a second thread
   of the same process cannot take; and nothing here would have prevented the stall.
