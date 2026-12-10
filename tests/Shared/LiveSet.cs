@@ -171,7 +171,11 @@ internal static class LiveSet
     /// more cannot lower it.
     /// </para>
     /// </remarks>
-    internal static void Checkpoint() => between?.Invoke();
+    internal static void Checkpoint()
+    {
+        LiveSigns.Step();
+        between?.Invoke();
+    }
 
     private static LivePeak Measure(Func<object> build, Followed followed, bool collectEveryArray)
     {
@@ -228,6 +232,11 @@ internal static class LiveSet
             // step over however many steps went unread. A grid array allocated on a worker,
             // which is what the burst is the backstop for, arrives between two occasions either way.
             Others();
+
+            if (array is not null)
+            {
+                LiveSigns.Array();
+            }
 
             // Room to follow it, made outside what is charged to the build: the thread's counter
             // is moved past what growing the storage allocated.
@@ -293,7 +302,9 @@ internal static class LiveSet
             unreported = Math.Max(unreported, since);
             bound = Math.Max(bound, Math.Min(previous + released + allocated - occupies, trackedPrevious + pending + silent));
 
+            LiveSigns.Collecting(true);
             GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: false);
+            LiveSigns.Collecting(false);
             collections++;
 
             // After the collection: whatever of another thread's is in the reading was allocated
@@ -533,4 +544,84 @@ internal static class ArraySize
 
         return overhead;
     }
+}
+
+/// <summary>
+/// How far the build on the measuring thread has got, kept where another thread can read it.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A measurement that stops answering says nothing by itself: on a Windows runner one case that
+/// takes fifteen seconds was stopped at its ten-minute limit, and the log held the line saying
+/// it had begun and no other. Whether it was the build or the reading round it that had stopped,
+/// whether it was using the processor or waiting, could not be told. These are the counts a
+/// second thread reads to say so (<c>MeasuringChild</c>'s reporter).
+/// </para>
+/// <para>
+/// Written by the measuring thread with interlocked and volatile writes to static fields, so
+/// that keeping them allocates nothing and is in no reading. A step is counted whether or not
+/// a measurement is running, so a build run unmeasured shows its steps too.
+/// </para>
+/// </remarks>
+internal static class LiveSigns
+{
+    private static long arrays;
+    private static long collections;
+    private static long steps;
+    private static long last = System.Diagnostics.Stopwatch.GetTimestamp();
+    private static int collecting;
+
+    /// <summary>Grid arrays the build has allocated under a measurement since <see cref="Reset"/>.</summary>
+    internal static long Arrays => Interlocked.Read(ref arrays);
+
+    /// <summary>Collections the measurement has forced since <see cref="Reset"/>.</summary>
+    internal static long Collections => Interlocked.Read(ref collections);
+
+    /// <summary>Steps the build has reported (<see cref="LiveSet.Checkpoint"/>) since <see cref="Reset"/>.</summary>
+    internal static long Steps => Interlocked.Read(ref steps);
+
+    /// <summary>Whether the measuring thread is inside a collection it forced.</summary>
+    internal static bool InCollection => Volatile.Read(ref collecting) != 0;
+
+    /// <summary>How long ago the measuring thread last allocated a grid array, reported a step, or began or ended a collection.</summary>
+    internal static TimeSpan Quiet =>
+        System.Diagnostics.Stopwatch.GetElapsedTime(Interlocked.Read(ref last));
+
+    /// <summary>Starts the counts again: a new case, or a new stage of one.</summary>
+    internal static void Reset()
+    {
+        Interlocked.Exchange(ref arrays, 0);
+        Interlocked.Exchange(ref collections, 0);
+        Interlocked.Exchange(ref steps, 0);
+        Volatile.Write(ref collecting, 0);
+        Sign();
+    }
+
+    /// <summary>A grid array allocated under a measurement.</summary>
+    internal static void Array()
+    {
+        Interlocked.Increment(ref arrays);
+        Sign();
+    }
+
+    /// <summary>A step the build reported.</summary>
+    internal static void Step()
+    {
+        Interlocked.Increment(ref steps);
+        Sign();
+    }
+
+    /// <summary>A forced collection beginning or ending.</summary>
+    internal static void Collecting(bool begins)
+    {
+        if (begins)
+        {
+            Interlocked.Increment(ref collections);
+        }
+
+        Volatile.Write(ref collecting, begins ? 1 : 0);
+        Sign();
+    }
+
+    private static void Sign() => Interlocked.Exchange(ref last, System.Diagnostics.Stopwatch.GetTimestamp());
 }
