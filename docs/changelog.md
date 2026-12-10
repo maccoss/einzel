@@ -7327,8 +7327,17 @@ Two findings from Stage 1 that bear on the spec:
   **Not done**: the plane's continuation still works cell by cell, and whether it steps at
   the end of a thin plate as the volume's first version did is not measured. The corner
   rule compares values, so a driven field's continuation is the sum of its channels' and
-  not exactly the continuation of the sum. `GridArraysTests.AnotherThreadsMemoryDoesNotMoveTheInterval`
-  failed twice in a full field-test run while other suites loaded the machine and passed
-  five times alone and in three full runs with the machine otherwise idle; it is not in
-  code this change touches.
+  not exactly the continuation of the sum.
+
+  **And a memory test failed because of what a thread keeps.**
+  `GridArraysTests.AnotherThreadsMemoryDoesNotMoveTheInterval` failed in three full
+  field-test runs and passed alone, and was first put down to load. It was this change: a
+  thread that reads a field beside a thin conductor keeps two megabytes of worked-out cells,
+  a pool thread retiring during a later measurement takes them with it, and the process
+  then read 15,685,552 bytes for a build that held 17,314,080. The measurement was right -
+  its interval was 17,314,080 to 17,314,968 - and the test's precondition was not: it
+  required the process's reading to be disturbed upward, where the property it tests is
+  that the interval holds whichever way the reading is off. It asks for a disturbance of
+  either sign now, and passed three full runs. What a thread keeps is not in the memory
+  statement, which its remarks say.
   `docs/numerics.md`, "The same in a volume, held by the node"; `docs/lessons.md`.
