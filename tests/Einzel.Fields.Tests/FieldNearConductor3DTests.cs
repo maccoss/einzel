@@ -289,6 +289,7 @@ public sealed class FieldNearConductor3DTests(ITestOutputHelper output)
     [InlineData(20.5, 0.5, 0.02, 50.72)]
     [InlineData(21.0, 2.0, 0.02, 51.0)]
     [InlineData(21.0, 6.0, 0.02, 51.0)]
+    [InlineData(21.0, 1.0, 0.02, 64.0)]
     public void TheFieldOnEachSideOfAThinPlateIsThatSidesOwn(
         double startCells, double thickCells, double nearest, double farCells)
     {
@@ -755,18 +756,41 @@ public sealed class FieldNearConductor3DTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A point inside an ideal grid is flown through, and reads the nodes as solved: the
-    /// grid's own potential, with no continuation of the field outside carried into it.
+    /// An ideal grid is flown through with no step in the potential at either face: inside it
+    /// the potential is the grid's own and there is no field, and outside it the field is the
+    /// gap's own right up to the face.
     /// </summary>
-    [Fact]
-    public void InsideAnIdealGridTheNodesAreReadAsSolved()
+    /// <remarks>
+    /// <para>
+    /// A grid between two gaps of different field, so the fields on its two faces differ, read
+    /// along a line through it in sixty-fourths of a cell. A step at a face is energy an ion
+    /// crossing it gains or loses with no force behind it, and the two faces' steps do not
+    /// cancel when their fields differ. Read from the nodes as solved, the inside of a grid
+    /// whose face lay half way between two planes of nodes stood 0.1875 of the gap's field
+    /// times a cell from the potential just outside it: 9.1 V on a 1000 V grid here.
+    /// </para>
+    /// <para>
+    /// The placements: faces at three tenths and six tenths of a cell, at a half, on planes of
+    /// nodes, a grid one cell thick on planes, one barely over a cell thick with a single
+    /// layer of nodes in it, and one three tenths of a cell thick between two planes. The
+    /// last holds no node and passes through its cells, which are read from the nodes as
+    /// solved on both sides of both faces: not the grid's potential, and no step.
+    /// </para>
+    /// </remarks>
+    [Theory]
+    [InlineData(20.3, 2.3)]
+    [InlineData(20.5, 2.0)]
+    [InlineData(20.0, 2.0)]
+    [InlineData(21.0, 1.0)]
+    [InlineData(20.7, 1.1)]
+    [InlineData(20.3, 0.3)]
+    public void ThroughAnIdealGridThePotentialHasNoStep(double startCells, double thickCells)
     {
         const double Cell = 0.000625;
+        const double Far = 0.0317;
 
-        // Its near face three tenths of the way into a cell, so that most of that cell is
-        // inside the grid: a cell with free corners, which outside the grid is continued.
-        const double Left = 20.3 * Cell;
-        const double Right = Left + (2.3 * Cell);
+        var left = startCells * Cell;
+        var right = left + (thickCells * Cell);
 
         CompiledElectrode3D Plate(string name, double from, double to, double potential, bool transparent = false) => new()
         {
@@ -781,7 +805,7 @@ public sealed class FieldNearConductor3DTests(ITestOutputHelper output)
 
         var geometry = new Geometry3D(
             0.0, 0.0, 0.0, 0.04, 0.005, 0.005, Cell,
-            [Plate("near", -0.001, 0.0, 0.0), Plate("grid", Left, Right, Applied, transparent: true), Plate("far", 0.0317, 0.045, 0.0)],
+            [Plate("near", -0.001, 0.0, 0.0), Plate("grid", left, right, Applied, transparent: true), Plate("far", Far, 0.045, 0.0)],
             1e-13)
         {
             Faces =
@@ -794,25 +818,172 @@ public sealed class FieldNearConductor3DTests(ITestOutputHelper output)
 
         var (field, _) = GeometryBuilder3D.Build(geometry);
 
-        // Outside it, a fiftieth of a cell from its face, the gap's own field.
-        var outside = field.ElectricFieldAt(new Vec3(Left - (0.02 * Cell), 0.0023, 0.0027));
+        double Potential(double x) => field.PotentialAt(new Vec3(x, 0.0023, 0.0027));
 
-        Assert.Equal(-Applied / Left, outside.X, Applied / Left * 1e-6);
+        var before = Applied / left;
+        var after = Applied / (Far - right);
+        var steepest = Math.Max(before, after);
 
-        // Inside it, the potential it holds, to the tenth of the gap's field times a cell
-        // that a cubic through the kink at the face is out by. The continuation of the gap's
-        // ramp would stand above it by the gap's field times the depth.
-        foreach (var depth in new[] { 0.5, 1.15, 2.0 })
+        // No two neighboring readings further apart than the steeper gap's field allows.
+        const double Stride = Cell / 64.0;
+
+        var worst = 0.0;
+        var last = Potential(left - (2.0 * Cell));
+
+        for (var x = left - (2.0 * Cell) + Stride; x <= right + (2.0 * Cell); x += Stride)
         {
-            var inside = new Vec3(Left + (depth * Cell), 0.0023, 0.0027);
-            var potential = field.PotentialAt(in inside);
-            var ramp = Applied / Left * depth * Cell;
+            var here = Potential(x);
 
-            output.WriteLine($"{depth,5:F2} cells into the grid: {potential:F4} V, where the gap's ramp carried on would read {Applied + ramp:F4}");
-
-            Assert.True(
-                Math.Abs(potential - Applied) < 0.1 * Applied / Left * Cell,
-                $"{depth} cells into the grid the potential is {potential:F4} V, {potential - Applied:F4} from the grid's own");
+            worst = Math.Max(worst, Math.Abs(here - last));
+            last = here;
         }
+
+        // And across each face itself, a nanometer either side.
+        var nearStep = Potential(left + 1e-9) - Potential(left - 1e-9);
+        var farStep = Potential(right - 1e-9) - Potential(right + 1e-9);
+
+        output.WriteLine(
+            $"a grid from {startCells} to {startCells + thickCells} cells: the potential steps by {nearStep:E2} V at its near face and {farStep:E2} V at its far one, "
+            + $"where the gaps' fields times a cell are {before * Cell:F1} and {after * Cell:F1} V; no two readings a sixty-fourth of a cell apart differ by more than {worst:F4} V");
+
+        Assert.True(worst < 1.5 * steepest * Stride, $"two readings a sixty-fourth of a cell apart differ by {worst:F4} V, where the field allows {steepest * Stride:F4}");
+        Assert.True(Math.Abs(nearStep) < 1e-5 * before * Cell, $"the potential steps by {nearStep:F4} V at the near face");
+        Assert.True(Math.Abs(farStep) < 1e-5 * after * Cell, $"the potential steps by {farStep:F4} V at the far face");
+
+        if (thickCells < 1.0)
+        {
+            return;
+        }
+
+        // Outside it, a fiftieth of a cell from each face, the gap's own field.
+        Assert.Equal(-before, field.ElectricFieldAt(new Vec3(left - (0.02 * Cell), 0.0023, 0.0027)).X, before * 1e-6);
+        Assert.Equal(after, field.ElectricFieldAt(new Vec3(right + (0.02 * Cell), 0.0023, 0.0027)).X, after * 1e-6);
+
+        // Inside it, the potential it holds and no field: not the gap's ramp carried on, and
+        // not a cubic through the kink at the face.
+        foreach (var depth in new[] { 0.02, 0.25, 0.5, 0.75, 0.98 })
+        {
+            var inside = new Vec3(left + (depth * thickCells * Cell), 0.0023, 0.0027);
+
+            Assert.Equal(Applied, field.PotentialAt(in inside), 1e-6);
+            Assert.True(field.ElectricFieldAt(in inside).Length < 1e-6 * steepest, $"a field of {field.ElectricFieldAt(in inside).Length:E2} V/m inside the grid");
+        }
+    }
+
+    /// <summary>
+    /// Where an ideal grid is thinner than a cell and passes between two planes of nodes, its
+    /// cells are read from the nodes as solved on both sides of its faces: not the grid's
+    /// potential, and no step. And where the field beside a grid is not uniform there is no
+    /// step at its faces either.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// One grid, 2.3 cells thick over the lower half of the gap and cut back to three tenths
+    /// of a cell over the upper half, so that it holds nodes - and so has a potential to be
+    /// read as - while its thin half passes through its cells. A cell a conductor passes
+    /// through has free corners on both sides and no one side to be continued from; what it
+    /// reads beside the grid is wrong, and said, and has to be the same inside the grid as
+    /// outside it. Read as the grid's own potential there, the inside would stand some ten
+    /// volts from the potential just outside.
+    /// </para>
+    /// <para>
+    /// The thick half is beside the corner where the grid is cut back, so the field at its
+    /// far face is not uniform and the interpolant does not read the grid's potential there
+    /// exactly: 0.19 V from it, three cells from the corner. Read as the grid's own potential
+    /// from the face inward, that was a step of 0.19 V; the inside is joined to what is read
+    /// outside over the first quarter of a cell, and there is none.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void WhereAGridPassesThroughItsCellsThereIsNoStepEither()
+    {
+        const double Cell = 0.000625;
+        const double Far = 0.0317;
+        const double Left = 20.3 * Cell;
+        const double Thin = 20.6 * Cell;
+        const double Right = 22.6 * Cell;
+
+        CompiledElectrode3D Plate(string name, double from, double to, double potential) => new()
+        {
+            Name = name,
+            Shape = Electrode3DShape.Box,
+            MinX = from, MaxX = to,
+            MinY = -0.001, MaxY = 0.006,
+            MinZ = -0.001, MaxZ = 0.006,
+            Potential = potential,
+        };
+
+        var grid = Plate("grid", Left, Right, Applied) with
+        {
+            Transparent = true,
+            Holes =
+            [
+                new CompiledElectrode3D
+                {
+                    Name = "cut back",
+                    Shape = Electrode3DShape.Box,
+                    MinX = Thin, MaxX = 23.0 * Cell,
+                    MinY = 0.0026, MaxY = 0.007,
+                    MinZ = -0.002, MaxZ = 0.007,
+                },
+            ],
+        };
+
+        var geometry = new Geometry3D(
+            0.0, 0.0, 0.0, 0.04, 0.005, 0.005, Cell,
+            [Plate("near", -0.001, 0.0, 0.0), grid, Plate("far", Far, 0.045, 0.0)],
+            1e-13)
+        {
+            Faces =
+            [
+                EdgeCondition.Dirichlet, EdgeCondition.Dirichlet,
+                EdgeCondition.Neumann, EdgeCondition.Neumann,
+                EdgeCondition.Neumann, EdgeCondition.Neumann,
+            ],
+        };
+
+        var (field, _) = GeometryBuilder3D.Build(geometry);
+
+        // The gap's field across the two nanometers between the readings, and no more: a
+        // hundred-thousandth of that field times a cell.
+        var allowed = 1e-5 * Applied / Left * Cell;
+
+        double Step(double face, double y) =>
+            field.PotentialAt(new Vec3(face + 1e-9, y, 0.0027)) - field.PotentialAt(new Vec3(face - 1e-9, y, 0.0027));
+
+        // The thick half, well below where it is cut back: the grid's own potential inside.
+        const double Thick = 0.0009;
+
+        Assert.True(Math.Abs(Step(Left, Thick)) < allowed, $"a step of {Step(Left, Thick):F4} V into the thick half");
+        Assert.True(Math.Abs(Step(Right, Thick)) < allowed, $"a step of {Step(Right, Thick):F4} V out of the thick half");
+        Assert.Equal(Applied, field.PotentialAt(new Vec3(0.5 * (Left + Right), Thick, 0.0027)), 1e-9);
+
+        // In the quarter of a cell where the inside is joined to the outside, the field is
+        // the slope of the potential read there: what an ion is pushed by is what it is
+        // charged for. A tenth of a cell inside the far face, where the potential outside is
+        // not quite the grid's and there is something to join.
+        var joined = new Vec3(Right - (0.1 * Cell), Thick, 0.0027);
+        var across = 1e-4 * Cell;
+
+        var slope = (field.PotentialAt(new Vec3(joined.X + across, Thick, 0.0027)) - field.PotentialAt(new Vec3(joined.X - across, Thick, 0.0027))) / (2.0 * across);
+        var pushed = field.ElectricFieldAt(in joined).X;
+
+        output.WriteLine($"a tenth of a cell inside the thick half's far face the field is {pushed:F1} V/m and the potential's slope {slope:F1} V/m");
+
+        Assert.True(Math.Abs(slope) > 50.0, $"nothing to join: the potential's slope there is {slope:F2} V/m");
+        Assert.Equal(-slope, pushed, Math.Abs(slope) * 1e-3);
+
+        // The thin half, well above it: the nodes as solved, on both sides of both faces.
+        const double Above = 0.0042;
+
+        var within = field.PotentialAt(new Vec3(0.5 * (Left + Thin), Above, 0.0027));
+
+        output.WriteLine(
+            $"through the thin half the potential steps by {Step(Left, Above):E2} V going in and {Step(Thin, Above):E2} V coming out, "
+            + $"and reads {within:F3} V inside a grid at {Applied:F0}");
+
+        Assert.True(Math.Abs(Step(Left, Above)) < allowed, $"a step of {Step(Left, Above):F4} V into the thin half");
+        Assert.True(Math.Abs(Step(Thin, Above)) < allowed, $"a step of {Step(Thin, Above):F4} V out of the thin half");
+        Assert.True(Math.Abs(within - Applied) > 1.0, $"the thin half reads {within:F4} V, the grid's own potential, where its cells are read as solved");
     }
 }

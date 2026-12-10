@@ -58,6 +58,45 @@ public sealed class TransparentGridTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
+    /// An ion through a grid arrives when the closed form says, wherever the grid's faces lie
+    /// in the mesh.
+    /// </summary>
+    /// <remarks>
+    /// The mesh's lines of nodes are a quarter of a millimeter apart. The first grid has its
+    /// faces on them; the rest do not. There the inside of the grid, read from the nodes as
+    /// solved, stood up to 0.19 of the field times a cell from the potential just outside it,
+    /// and the ion crossed that step with no force behind it: with its near face half way
+    /// between two lines it arrived 1.4e-3 early, where it now arrives within a few parts in
+    /// a billion. With the faces on the lines there was no step and the flight was 5.2e-6
+    /// early all the same: the cell inside the face was read as a cubic through the kink, at
+    /// first because the nodes were all that was read there, and then - with the grid's own
+    /// potential read inside - because the node the face was written on is a rounding below
+    /// it, and was asked exactly whether it was the grid's.
+    /// </remarks>
+    [Theory]
+    [InlineData(10.0)]
+    [InlineData(10.1)]
+    [InlineData(10.125)]
+    [InlineData(10.2)]
+    public void AnIonThroughAGridArrivesOnTimeWhereverItsFacesLie(double gridMm)
+    {
+        var field = 1000.0 / (gridMm * 1e-3);
+        var accelerating = Math.Sqrt(2.0 * ((gridMm * 1e-3) - 2e-3) * Mass / (Charge * field));
+        var drifting = (25e-3 - (gridMm * 1e-3)) / Math.Sqrt(2.0 * Charge * field * ((gridMm * 1e-3) - 2e-3) / Mass);
+        var expected = (accelerating + drifting) * 1e6;
+
+        var through = Run(Model(transparent: true, gridMm: gridMm));
+
+        Assert.Equal("StopConditionMet", through.GetProperty("outcome").GetString());
+
+        var measured = through.GetProperty("flightTime").GetProperty("value").GetDouble();
+
+        output.WriteLine($"a grid from {gridMm} mm: through it in {measured:F6} us against a closed form of {expected:F6} ({(measured / expected) - 1.0:E2})");
+
+        Assert.Equal(expected, measured, expected * 1e-7);
+    }
+
+    /// <summary>
     /// A source may start inside a transparent electrode: nothing is in its way there.
     /// </summary>
     [Fact]
@@ -234,14 +273,16 @@ public sealed class TransparentGridTests(ITestOutputHelper output) : IDisposable
             + FormattableString.Invariant($"\"potential\": {{ \"value\": {volts}, \"unit\": \"V\" }} }}");
     }
 
-    private string Model(bool transparent, double sourceMm = 2.0)
+    private string Model(bool transparent, double sourceMm = 2.0, double gridMm = 10.0)
     {
         if (!Directory.Exists(_root))
         {
             Assert.Equal(0, Invoke("init", _root).Exit);
         }
 
-        var path = Path.Combine(_root, "models", $"grid-{transparent}-{sourceMm}.json");
+        var grid = gridMm.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var gridEnd = (gridMm + 0.5).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var path = Path.Combine(_root, "models", $"grid-{transparent}-{sourceMm.ToString(System.Globalization.CultureInfo.InvariantCulture)}-{grid}.json");
 
         File.WriteAllText(path, $$"""
             {
@@ -264,7 +305,7 @@ public sealed class TransparentGridTests(ITestOutputHelper output) : IDisposable
                     "minY": { "value": -5, "unit": "mm" }, "maxY": { "value": 5, "unit": "mm" },
                     "potential": { "value": 1000, "unit": "V" } },
                   { "name": "grid", "shape": "rectangle", "transparent": {{(transparent ? "true" : "false")}},
-                    "minX": { "value": 10, "unit": "mm" }, "maxX": { "value": 10.5, "unit": "mm" },
+                    "minX": { "value": {{grid}}, "unit": "mm" }, "maxX": { "value": {{gridEnd}}, "unit": "mm" },
                     "minY": { "value": -5, "unit": "mm" }, "maxY": { "value": 5, "unit": "mm" },
                     "potential": { "value": 0, "unit": "V" } },
                   { "name": "back", "shape": "rectangle",

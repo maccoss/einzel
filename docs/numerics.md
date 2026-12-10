@@ -1233,6 +1233,14 @@ the domain. And a sharp corner has a singular field that no polynomial continues
 It costs 128 bytes for each cell beside a conductor, held with the field, and two bits a
 cell to find them. On the test rod that is 260 of 16,384 cells.
 
+**A mesh that cuts no link is continued too.** A model written in round numbers on a round
+mesh puts every face on a line of nodes; no stencil arm is cut, each simply ends on a
+surface node. The continuation was built only where some link was cut, so such a mesh got
+none, and the field a fiftieth of a cell from a plate was the cubic through the kink:
+-41,097 V/m against -76,190, 46 percent out. The volume had the same gap and it was found
+there first; in a cross-section the lines were already carried on from surface nodes, and
+all that was missing was not returning early.
+
 ### The same in a volume, held by the node
 
 **The same kink was in every volume field.** A sphere of 5 mm radius at 1000 V inside a
@@ -1325,7 +1333,7 @@ what a thread has kept, and reading allocates nothing, both asserted.
 What it does not do. A cell a conductor thinner than a cell passes through has corners on
 both sides and is read from the nodes as solved. The layer of cells against a face of the
 domain keeps the interpolant's own edge rule. Inside an ideal grid, which an ion flies
-through, the nodes are read as solved. Inside solid metal, within a cell of the surface,
+through, the potential is the grid's own (next section). Inside solid metal, within a cell of the surface,
 the interpolant reads the continuation and so goes on rising past what the electrode holds
 (133 V inside a 100 V sphere): no ion is there, `einzel probe` says so on such a row, and
 the potential surface draws what the electrode holds. And each basis pattern of a driven
@@ -1335,6 +1343,54 @@ of a sum is not exactly the sum of the continuations where a node sits on the li
 Every flight through a volume solve that passes within two cells of a conductor moves, so
 the solver-behavior version is 13. On the shipped volume templates almost nothing does:
 see `docs/changelog.md`.
+
+### Inside an ideal grid: the grid's own potential, joined to what is read outside
+
+A transparent electrode is flown through, so the potential inside it is read. Two ways of
+reading it were tried and both were wrong.
+
+- **The continuation** is the potential outside carried on into the metal: a ramp, where
+  an ion inside a grid should find none. In a cross-section it stood 0.26 V above a grid
+  two cells thick in 2 kV/m, ten times the thermal energy of an ion in gas.
+- **The nodes as solved** are a cubic through the kink at the face. That is continuous with
+  what is read outside only if the outside is read the same way, and beside metal it is
+  not: outside, the interpolant reads the continuation, which meets the grid's potential at
+  the face. With a face half way between two planes of nodes the inside stood **0.1875 of
+  the field times a cell** from the potential just outside it - 9.1 V on a 1000 V grid in
+  the test geometry - and an ion crossing the face gained or lost that with no force behind
+  it. Nothing at a face on a plane of nodes, which is where the grid tests had put theirs.
+
+The inside of a conductor is at the conductor's potential, so that is what is read: the
+potential of the node deepest inside the grid, and no field. **And the join is made
+exact.** What the interpolant reads on the face is the grid's potential only to its own
+error there - nothing in a uniform field, 0.19 V of 1000 three cells from a corner of the
+grid in the test - and left alone that error is a smaller step of the same kind. Within a
+quarter of a cell of the face the potential is the grid's plus the error at the nearest
+point of the face, faded smoothly to nothing with depth, and the field there is the slope
+of that potential. Only the error is faded, never the outside potential carried on.
+
+Measured in both dimensions, on a grid between two gaps of different field with its faces
+at six placements in the mesh: no step at either face beyond the field across the two
+nanometers between the readings, the gap's own field a fiftieth of a cell outside each
+face, and the grid's potential inside. End to end, an ion through a grid in a
+time-of-flight source arrives within **2e-9** of the closed form with the grid's near face
+on a line of nodes and 0.4, 0.5 and 0.8 of a cell past one, where it was 5.2e-6, 1.3e-3,
+1.4e-3 and 7.7e-4 early.
+
+**A face written on a line of nodes is a rounding from the node.** Which cells are wholly
+inside a grid is asked, in a cross-section, of the grid's own outline at the cell's four
+corners - and a mesh from -1 mm in quarter millimeters has its forty-fourth node at
+0.009999999999999998, not at the 0.01 the face was written at. The mask fixes that node as
+the grid's with a billionth of a cell to spare; asked exactly, the corner was outside, the
+cell was not wholly the grid's, and it was read from the nodes as solved. That was the
+5.2e-6 above, and it survived the rest of this fix until the corners were asked with the
+mask's own slack. The volume asks the mask's fixed nodes and never had the question.
+
+**Where it is not done.** A cell a grid thinner than a cell passes through reads the nodes
+as solved outside the grid, so it does inside too: wrong on both sides, and no step. So
+does a cell with a free corner and no continuation. And a grid that holds no node at all
+has no potential to be read as. Give a grid a cell or two of thickness, as the format page
+says.
 
 ## Galerkin coarsening, and the choice between two hierarchies
 

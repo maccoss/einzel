@@ -234,11 +234,10 @@ public sealed class ConductorExtension3D
 
         extension.Classify(mask, cuts);
 
-        if (extension.Nodes == 0 && extension.TwoSided == 0)
-        {
-            return null;
-        }
-
+        // No early way out here on finding no node to give a value and no free node with two
+        // sides: a plate one cell thick with both faces on planes of nodes has neither, and
+        // each of its two layers is on a surface from one side and inside the metal from the
+        // other - which is found while the values are given, and not before.
         extension.Fill(cuts);
         extension.MarkCells();
 
@@ -292,6 +291,66 @@ public sealed class ConductorExtension3D
                 {
                     cube[at++] = (_valued[node >> 6] & (1UL << (node & 63))) != 0 ? _values[Rank(node)] : values[node];
                 }
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Whether a cell keeps to one side of the metal in it: it is wholly in metal, or it reads
+    /// a continued stencil and no conductor thinner than a cell passes between two of its
+    /// corners.
+    /// </summary>
+    /// <param name="i">The cell's lowest node along x.</param>
+    /// <param name="j">The cell's lowest node along y.</param>
+    /// <param name="k">The cell's lowest node along z.</param>
+    /// <returns>
+    /// True where what the cell reads outside a conductor meets the conductor's own potential
+    /// at its surface, so that the inside of an ideal grid may be read as that potential with
+    /// no step at the face. False for a cell a thin conductor passes through and for a cell
+    /// with a free corner and no continuation, both of which read the nodes as solved on
+    /// either side of the surface.
+    /// </returns>
+    public bool KeepsToOneSide(int i, int j, int k)
+    {
+        var cell = _grid.Index(i, j, k);
+
+        if (!HasFreeCorner(cell))
+        {
+            return true;
+        }
+
+        if (!Has(_near, cell))
+        {
+            return false;
+        }
+
+        // A conductor between two free corners makes both of them nodes with two sides, so a
+        // cell that holds none has none between its corners.
+        if (_cuts is null || !Has(_sided, cell))
+        {
+            return true;
+        }
+
+        for (var corner = 0; corner < 8; corner++)
+        {
+            var node = cell + (corner & 1) + (((corner >> 1) & 1) * _strideY) + ((corner >> 2) * _strideZ);
+
+            if (Has(_fixed, node))
+            {
+                continue;
+            }
+
+            // The three edges of the cell that leave this corner upward: cut, with a free
+            // node at the far end.
+            var arms = _cuts.CutArmsAt(node);
+
+            if (((corner & 1) == 0 && (arms & 1) != 0 && !Has(_fixed, node + 1))
+                || ((corner & 2) == 0 && (arms & 4) != 0 && !Has(_fixed, node + _strideY))
+                || ((corner & 4) == 0 && (arms & 16) != 0 && !Has(_fixed, node + _strideZ)))
+            {
+                return false;
             }
         }
 

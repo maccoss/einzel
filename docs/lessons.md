@@ -6114,3 +6114,48 @@ is deleted.
 
 - **A surviving mutation is not always a missing test.** Before writing one, ask whether
   another piece of the code does the same job, and measure with each alone.
+
+## Two readings of one potential meet in a step unless they agree where they meet
+
+Inside an ideal grid the potential was read one way (the nodes as solved) and outside it
+another (the continuation beside metal). Each was a reasonable reading of its own region.
+At the face between them they differed by up to 0.19 of the field times a cell, 9 V on a
+1000 V grid, and an ion crossing the face took that as energy with no force behind it:
+1.4e-3 in a flight time whose closed form the same model now meets to 1e-9. It had been in
+the cross-section since the continuation was added there, and reached the volume by being
+copied.
+
+- **A hand-over is a claim that two functions are equal on a surface.** Check it on the
+  surface. The tests of each side were good - the right field outside, about the right
+  potential inside - and neither asked what happened between two readings a nanometer
+  apart.
+- **The grid tests had their faces on lines of nodes**, where every interpolant returns the
+  node's own value and any two readings agree. The continuation's tests had been moved off
+  the node planes and never met a face on one; these sat on them and never met a face off
+  one. A geometry test needs both placements, whichever is the awkward one this time.
+- **After removing a step, measure where the field is not uniform.** Reading the grid's
+  own potential inside removed the step to rounding in a uniform field and left 0.19 V
+  three cells from a corner, because the interpolant outside does not land on the grid's
+  potential exactly there. Joining the inside to what is read at the face, over a quarter
+  of a cell, removed that too. The first test geometry could not have shown it.
+- **A number that does not move across a fix meant to move it is not in the fix's path.**
+  The flight through a grid on lines of nodes read -5.24e-6 before the fix and -5.24e-6
+  after, to the digit, and passed its 5e-5 tolerance both times. The cell inside the face
+  was still read the old way, because a corner was asked exactly whether it was inside a
+  grid whose face it sits a rounding below. Read the number, not the verdict; and ask a
+  geometric question with the same slack the mesh was built with.
+
+## A count taken before the pass that finds the thing counts nothing
+
+The volume continuation returned early when it had counted no node to give a value and no
+free node with two sides. A plate exactly one cell thick with both faces on planes of nodes
+has neither: each of its two layers is on a surface from one side and inside the metal
+from the other, and that is found by the pass the early return came before. Alone in a
+box, such a plate got no continuation. In every test it had company - another plate off
+the planes - whose nodes made the count nonzero.
+
+- **An early return is a claim that nothing later could change the answer.** Here the
+  thing it tested for was partly found later. Either move the test after the pass or drop
+  it; the pass costs milliseconds.
+- **A test case's bystanders are part of the case.** The one-cell plate was in the suite,
+  and passed, because of the far plate beside it.

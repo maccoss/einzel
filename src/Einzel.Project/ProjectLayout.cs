@@ -188,7 +188,10 @@ public static class EngineBuild
     /// <para>
     /// 13: beside a conductor a solved volume's field is interpolated over the potential continued
     /// into the metal too, so every flight through a volume solve that passes within two cells of a
-    /// surface moves.
+    /// surface moves. With it: the inside of a transparent electrode is read as the electrode's own
+    /// potential, in cross-sections and volumes, so every flight through an ideal grid moves; and a
+    /// cross-section whose mesh cuts no link - every face on a line of nodes - is continued as any
+    /// other is, so its flights within two cells of a surface move.
     /// </para>
     /// </remarks>
     public const int SolverBehaviourVersion = 13;

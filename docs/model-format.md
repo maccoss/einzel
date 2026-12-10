@@ -296,7 +296,10 @@ density is not absorbed by it, a source may sit inside it, and it is still drawn
 This is the usual model of the fine mesh that divides two regions of different field -
 the grids of a time-of-flight source, the entrance of a reflectron. Give it a thickness of
 a cell or two: the field steps across it, and the interpolant needs a node inside to hold
-the two sides apart. **What it leaves out is everything a real mesh does to an ion**: the
+the two sides apart. Inside it an ion finds the grid's own potential and no field, with no
+step in potential at either face wherever the faces lie in the mesh; a grid thinner than a
+cell that holds no node is read as the nodes around it, which is not its potential.
+**What it leaves out is everything a real mesh does to an ion**: the
 fraction it stops (multiply the transmission by the mesh's open area yourself) and the
 small lens at each opening, which scatters the beam by an angle of order the wire spacing
 times the field difference over the ion's energy. A transparent electrode cannot be named

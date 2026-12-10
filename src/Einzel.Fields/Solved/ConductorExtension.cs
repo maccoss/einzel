@@ -94,19 +94,35 @@ public sealed class ConductorExtension
         return true;
     }
 
+    /// <summary>Whether a cell has a continued stencil.</summary>
+    /// <param name="i">The cell's lower-left node along x.</param>
+    /// <param name="j">The cell's lower-left node along y.</param>
+    /// <returns>
+    /// True where what the cell reads outside a conductor meets the conductor's own potential
+    /// at its surface. False for a cell clear of metal, one wholly in it, and one whose free
+    /// corners a conductor thinner than a cell passes between, which reads the nodes as solved.
+    /// </returns>
+    public bool Has(int i, int j)
+    {
+        var cell = (j * (_grid.CountX - 1)) + i;
+
+        return (_has[cell >> 6] & (1UL << (cell & 63))) != 0;
+    }
+
     /// <summary>Builds the continuation for a solved potential.</summary>
     /// <param name="potential">The solved node values.</param>
     /// <param name="mask">The mask it was solved with, which knows where the surfaces are.</param>
-    /// <returns>The continuation, or null where no free node has a cut link.</returns>
+    /// <returns>The continuation, or null where no cell with a free corner reads a node inside metal.</returns>
     public static ConductorExtension? Build(ScalarField2D potential, DirichletMask mask)
     {
         ArgumentNullException.ThrowIfNull(potential);
         ArgumentNullException.ThrowIfNull(mask);
 
-        if (mask.Cuts is not { HasCuts: true } cuts)
-        {
-            return null;
-        }
+        // A mesh may cut no link at all and still have surfaces: every face on a line of
+        // nodes, as a model written in round numbers on a round mesh has them. The lines are
+        // then continued from the surface nodes themselves, and there is nothing in the cut
+        // links to read.
+        var cuts = mask.Cuts ?? new CutLinks(potential.Grid);
 
         var grid = potential.Grid;
         var extension = new ConductorExtension(grid);

@@ -32,7 +32,10 @@ public sealed class SolvedField2D : IElectrostaticField, IConductorBounded
     private readonly bool _boundaryIsDiscontinuous;
     private readonly Core.Model.CompiledElectrode[] _conductors;
     private readonly Core.Model.CompiledElectrode[] _grids;
-    private readonly IFieldInterpolant? _withinGrids;
+    private readonly ConductorExtension? _continuation;
+
+    // What each ideal grid holds in this field, or not a number where no node is inside it.
+    private readonly double[] _held;
 
     /// <summary>Creates a field from a solved potential.</summary>
     /// <param name="potential">The solved potential, in volts.</param>
@@ -60,8 +63,10 @@ public sealed class SolvedField2D : IElectrostaticField, IConductorBounded
     /// The electrodes, as solid bodies an ion can strike. Omit for a field whose
     /// geometry is not meant to block anything, and every ion passes through.
     /// </param>
-    /// <param name="withinGrids">
-    /// The interpolant read at a point inside a transparent electrode, or null to read the same one everywhere.
+    /// <param name="continuation">
+    /// The continuation the interpolant reads beside conductors, where it has one: which says
+    /// in which cells the inside of a transparent electrode is read as the electrode's own
+    /// potential.
     /// </param>
     public SolvedField2D(
         ScalarField2D potential,
@@ -70,7 +75,7 @@ public sealed class SolvedField2D : IElectrostaticField, IConductorBounded
         bool allowDiscontinuousDerivatives = false,
         bool boundaryIsDiscontinuous = true,
         IReadOnlyList<Core.Model.CompiledElectrode>? conductors = null,
-        IFieldInterpolant? withinGrids = null)
+        ConductorExtension? continuation = null)
     {
         ArgumentNullException.ThrowIfNull(potential);
         ArgumentNullException.ThrowIfNull(interpolant);
@@ -96,28 +101,164 @@ public sealed class SolvedField2D : IElectrostaticField, IConductorBounded
             ? []
             : [.. conductors.Where(e => e.Shape != Core.Model.ElectrodeShape.EdgeProfile && !e.Transparent)];
 
-        // The inside of an ideal grid is flown through, and is read as the metal it is: from
-        // the nodes as solved, which hold the grid's potential there. The interpolant's
-        // continuation is the free side's potential carried on into the metal - right for
-        // a point outside, and a ramp where an ion inside a grid should find none (0.26 V
-        // on a grid two cells thick in 2 kV/m, ten times the thermal energy of an ion in gas).
-        _withinGrids = withinGrids;
-        _grids = conductors is null || withinGrids is null
+        // The inside of an ideal grid is flown through, and is the metal it is: at the
+        // potential the grid holds, with no field. See GridAround and Within.
+        _continuation = continuation;
+        _grids = conductors is null
             ? []
             : [.. conductors.Where(e => e.Shape != Core.Model.ElectrodeShape.EdgeProfile && e.Transparent)];
+        _held = [.. _grids.Select(grid => HeldBy(grid, potential))];
     }
 
-    private IFieldInterpolant InterpolantAt(in Vec3 position)
+    /// <summary>
+    /// How far inside an ideal grid's face its potential is still joined to what is read
+    /// outside, in cells of the finer spacing.
+    /// </summary>
+    private const double LayerCells = 0.25;
+
+    /// <summary>
+    /// The ideal grid a point is inside and read as the metal of, or a negative number where
+    /// it is inside none or is read as any other point is.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Outside a grid the interpolant reads the potential continued into the metal, which
+    /// meets the grid's potential at its surface. Inside, the continuation is the outside
+    /// potential carried on - a ramp where an ion inside a grid should find none (0.26 V on
+    /// a grid two cells thick in 2 kV/m, ten times the thermal energy of an ion in gas) - and
+    /// the nodes as solved are a cubic through the kink at the face: 0.19 of the field
+    /// outside times a cell away from the grid's potential at a face half way between two
+    /// lines of nodes, which an ion crossing the face gained or lost as a step in potential
+    /// with no force behind it. A conductor's inside is at the conductor's potential, so that
+    /// is what is read (<see cref="Within"/>).
+    /// </para>
+    /// <para>
+    /// Only in a cell that is wholly inside the grid or has a continued stencil. Any other -
+    /// a cell a grid thinner than a cell passes through, above all - reads the nodes as
+    /// solved outside the grid, and so it does inside: wrong beside the grid on both counts,
+    /// and continuous across its faces.
+    /// </para>
+    /// </remarks>
+    private int GridAround(in Vec3 position, out double depth)
     {
-        foreach (var grid in _grids)
+        for (var index = 0; index < _grids.Length; index++)
         {
-            if (grid.Contains(position.X, position.Y))
+            var grid = _grids[index];
+
+            depth = -grid.SignedDistance(position.X, position.Y);
+
+            if (depth < 0.0)
             {
-                return _withinGrids!;
+                continue;
+            }
+
+            if (double.IsNaN(_held[index]))
+            {
+                return -1;
+            }
+
+            var i = Math.Clamp((int)Math.Floor((position.X - _grid.OriginX) / _grid.SpacingX), 0, _grid.CountX - 2);
+            var j = Math.Clamp((int)Math.Floor((position.Y - _grid.OriginY) / _grid.SpacingY), 0, _grid.CountY - 2);
+
+            if (_continuation is not null && _continuation.Has(i, j))
+            {
+                return index;
+            }
+
+            // Wholly inside: all four corners the grid's, by the comparison the mask fixed
+            // them with. A face written on a line of nodes is a rounding from the node.
+            var slack = GeometryBuilder.FaceSlack(_grid);
+
+            return grid.Contains(_grid.X(i), _grid.Y(j), slack) && grid.Contains(_grid.X(i + 1), _grid.Y(j), slack)
+                && grid.Contains(_grid.X(i), _grid.Y(j + 1), slack) && grid.Contains(_grid.X(i + 1), _grid.Y(j + 1), slack)
+                ? index
+                : -1;
+        }
+
+        depth = 0.0;
+        return -1;
+    }
+
+    /// <summary>
+    /// The potential at a point inside an ideal grid: what the grid holds, joined over the
+    /// first quarter of a cell to what is read just outside its face.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// What the interpolant reads on the face is the grid's potential only to the
+    /// interpolant's own error there - nothing in a uniform field, and a fraction of a
+    /// percent of the field times a cell beside a corner of the grid. Read as the grid's
+    /// potential from the face inward, that error would be a step at the face: small, and
+    /// still energy an ion gains or loses with no force behind it. So within a quarter of a
+    /// cell of the face the potential is the grid's plus the error at the nearest point of
+    /// the face, faded smoothly to nothing with depth. At the face that is what is read
+    /// outside, exactly; a quarter of a cell in and deeper it is the grid's potential and no
+    /// field.
+    /// </para>
+    /// <para>
+    /// Only the error is faded, never the potential outside carried on, so nothing of the
+    /// field outside reaches into the grid. The function is defined a little outside the face
+    /// too, where the field's central differences read it.
+    /// </para>
+    /// </remarks>
+    private double Within(Core.Model.CompiledElectrode grid, double held, double x, double y)
+    {
+        var layer = LayerCells * _grid.MinimumSpacing;
+        var depth = -grid.SignedDistance(x, y);
+
+        if (depth >= layer)
+        {
+            return held;
+        }
+
+        // The way out of the metal, from the signed distance's own differences.
+        var reach = 1e-3 * layer;
+
+        var nx = grid.SignedDistance(x + reach, y) - grid.SignedDistance(x - reach, y);
+        var ny = grid.SignedDistance(x, y + reach) - grid.SignedDistance(x, y - reach);
+
+        var length = Math.Sqrt((nx * nx) + (ny * ny));
+
+        if (length == 0.0)
+        {
+            return held;
+        }
+
+        var along = depth / length;
+        var onTheFace = _interpolant.Value(x + (nx * along), y + (ny * along));
+
+        var deep = depth / layer;
+
+        return held + ((1.0 - (deep * deep * (3.0 - (2.0 * deep)))) * (onTheFace - held));
+    }
+
+    /// <summary>
+    /// What a grid holds in this field: the potential of the node deepest inside it, which
+    /// the solve fixed there. Not a number where the grid holds no node.
+    /// </summary>
+    private static double HeldBy(Core.Model.CompiledElectrode grid, ScalarField2D potential)
+    {
+        var mesh = potential.Grid;
+
+        // A node on the grid's face is the grid's too, to a rounding of where the face is.
+        var deepest = GeometryBuilder.FaceSlack(mesh);
+        var held = double.NaN;
+
+        for (var j = 0; j < mesh.CountY; j++)
+        {
+            for (var i = 0; i < mesh.CountX; i++)
+            {
+                var distance = grid.SignedDistance(mesh.X(i), mesh.Y(j));
+
+                if (distance < deepest || (double.IsNaN(held) && distance <= deepest))
+                {
+                    deepest = distance;
+                    held = potential[i, j];
+                }
             }
         }
 
-        return _interpolant;
+        return held;
     }
 
     /// <inheritdoc/>
@@ -172,17 +313,49 @@ public sealed class SolvedField2D : IElectrostaticField, IConductorBounded
             return Vec3.Zero;
         }
 
-        InterpolantAt(in position).Gradient(position.X, position.Y, out var dx, out var dy);
+        var around = GridAround(in position, out var depth);
+
+        if (around >= 0)
+        {
+            var layer = LayerCells * _grid.MinimumSpacing;
+
+            if (depth >= layer)
+            {
+                return Vec3.Zero;
+            }
+
+            // The gradient of what the potential reads there, by central differences: the
+            // force an ion feels in the layer is that of the potential it is charged for.
+            var grid = _grids[around];
+            var held = _held[around];
+            var step = 1e-2 * layer;
+
+            return new Vec3(
+                -(Within(grid, held, position.X + step, position.Y) - Within(grid, held, position.X - step, position.Y)) / (2.0 * step),
+                -(Within(grid, held, position.X, position.Y + step) - Within(grid, held, position.X, position.Y - step)) / (2.0 * step),
+                0.0);
+        }
+
+        _interpolant.Gradient(position.X, position.Y, out var dx, out var dy);
 
         // E = -grad(phi). No z component: the potential does not vary along z.
         return new Vec3(-dx, -dy, 0.0);
     }
 
     /// <inheritdoc/>
-    public double PotentialAt(in Vec3 position) =>
-        _grid.Contains(position.X, position.Y)
-            ? InterpolantAt(in position).Value(position.X, position.Y)
-            : _outsidePotential;
+    public double PotentialAt(in Vec3 position)
+    {
+        if (!_grid.Contains(position.X, position.Y))
+        {
+            return _outsidePotential;
+        }
+
+        var around = GridAround(in position, out _);
+
+        return around >= 0
+            ? Within(_grids[around], _held[around], position.X, position.Y)
+            : _interpolant.Value(position.X, position.Y);
+    }
 
     /// <inheritdoc/>
     public double FieldFreeRunLength(in Vec3 position, in Vec3 direction)

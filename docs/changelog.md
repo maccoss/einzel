@@ -7341,3 +7341,113 @@ Two findings from Stage 1 that bear on the spec:
   either sign now, and passed three full runs. What a thread keeps is not in the memory
   statement, which its remarks say.
   `docs/numerics.md`, "The same in a volume, held by the node"; `docs/lessons.md`.
+
+  **A review of the pull request found a step at an ideal grid's faces, and fixing it found
+  the same step in cross-sections, where it had shipped.** Inside a transparent electrode
+  the volume field read the nodes as solved - copied from the cross-section's rule - while
+  outside it read the continuation. Each is a reasonable reading of its own region and they
+  differ where they meet: measured on a grid between two gaps of different field, the
+  potential just inside a face stood **0.1875 of the gap's field times a cell** from the
+  potential just outside it when the face lay half way between two planes of nodes (9.1 V
+  and 6.6 V at the two faces of a 1000 V grid), 0.09 to 0.18 at other placements, and
+  nothing with the face on a plane of nodes. An ion crossing the face takes that as energy
+  with no force behind it, and the two faces do not cancel when their fields differ. The
+  same numbers to the digit in a cross-section, on `main` since the plane's continuation
+  (#116): through `einzel run`, an ion through the grid of a time-of-flight source arrived
+  **1.30e-3, 1.37e-3 and 7.7e-4 early** with the grid's near face 0.4, 0.5 and 0.8 of a cell
+  past a line of nodes. Both grid tests, the plane's and the volume's, had their faces on
+  lines of nodes.
+
+  The inside of a conductor is at the conductor's potential, so that is what is read now,
+  in both dimensions: the potential of the node deepest inside the grid, and no field. That
+  took the steps to rounding in a uniform field - and left **0.19 V of 1000** at the far
+  face of a grid three cells from a corner of it, found by a test built to exercise
+  something else: where the field beside a grid is not uniform the interpolant outside
+  does not land on the grid's potential exactly, and its error there is a smaller step of
+  the same kind. So the join is made exact. Within a quarter of a cell of a face the
+  potential is the grid's plus the interpolant's error at the nearest point of the face,
+  faded smoothly to nothing with depth, and the field there is the slope of that potential
+  by central differences. Only the error is faded, never the outside potential carried on,
+  so nothing of the field outside reaches into the grid: the 0.26 V ramp that reading the
+  continuation inside once put in front of a density does not come back.
+
+  | a grid's near face, in cells past a line of nodes | flight against the closed form, before | after |
+  | --- | --- | --- |
+  | 0 (on the line) | -5.2e-6 | 1.7e-9 |
+  | 0.4 | -1.30e-3 | 2.5e-11 |
+  | 0.5 | -1.37e-3 | 1.1e-9 |
+  | 0.8 | -7.7e-4 | 1.1e-9 |
+
+  **Where it is not done, and why that is the continuous choice.** A cell a grid thinner
+  than a cell passes through reads the nodes as solved outside the grid, so it reads them
+  inside too: 990 V in a 1000 V grid three tenths of a cell thick, wrong on both sides of
+  both faces, and no step. Reading the grid's potential there would put ten volts of step
+  at each face. A grid that holds no node has no potential to be read as. Which cells keep
+  to one side is asked of the continuation: `ConductorExtension3D.KeepsToOneSide` (a cell
+  wholly in metal, or one with a continued stencil and no cut arm between two of its free
+  corners) and `ConductorExtension.Has` in the plane, whose cells already keep the plain
+  stencil where their free corners are not joined.
+
+  **The second finding: a plate one cell thick, alone, got no continuation.** The volume
+  continuation returned early when it had counted no node to give a value and no free node
+  with two sides. A plate exactly one cell thick with both faces on planes of nodes has
+  neither - each of its two layers is on a surface from one side and inside the metal from
+  the other - and that is found by the pass the early return came before. The suite had
+  that plate, with a far plate off the planes beside it whose nodes made the count nonzero.
+  The early return is gone; with the plate alone between the domain's grounded faces the
+  field a fiftieth of a cell from it is the gap's own to a part in a million.
+
+  **And a third, found by looking for something else: a cross-section that cuts no link
+  got no continuation either.** The flight through a grid on the lines of nodes stayed
+  5.2e-6 from its closed form where the grids off the lines had gone to 1e-9. That model
+  is written in round numbers on a round mesh, so every face is on a line of nodes and no
+  stencil arm is cut - and the plane's continuation was built only where some link was
+  cut. The volume had this gap and it was fixed earlier in this change; the plane's was
+  assumed fine because its lines are carried on from surface nodes, which they are, once
+  it is built at all. The field a fiftieth of a cell from a plate on the lines was -41,097
+  V/m against -76,190, **46 percent out**, in every cross-section model with no face
+  between lines. One line: an empty set of cut links in place of an early return. Every
+  line the 251 device-template tests print is the same as before it, timings apart, and
+  the example corpus passes: no shipped template was such a mesh. Whether any example
+  moved inside its tolerance was not measured.
+
+  **It was not what held the flight at 5.2e-6, which did not move.** A number that stays
+  the same to three figures across a fix meant to move it is saying the fix is not in its
+  path. The cell just inside the grid's face was still being read as a cubic through the
+  kink: whether a cell is wholly inside a grid was asked of the grid's outline at the
+  cell's corners, exactly, and that mesh's forty-fourth node is at 0.009999999999999998
+  where the face was written at 0.01. The mask had fixed the node as the grid's with a
+  billionth of a cell to spare; the question had none. With the mask's slack the flight is
+  1.7e-9 from the closed form. The field test of a face on a line of nodes had passed
+  throughout, on a mesh from zero whose nodes are exact, and the flight test's tolerance
+  of 5e-5 had let 5.2e-6 through; it is 1e-7 now, and
+  `AGridWrittenOnALineOfNodesIsTheGridsFromThatLineOn` uses the mesh that rounds. The
+  volume asks the mask's own fixed nodes and never had the question. The density test's
+  figure moves with all this: 9,992 of 10,000 ions through the grid where it was 9,835.
+
+  **The Linux failure was a test of the runner.** `SayingWhereACaseHasGotToMovesNoReading`
+  (from #128) asserted that what a second thread allocated between two readings, while
+  writing a line every five milliseconds, stayed under a quarter of what the memory
+  verdicts allow. That is a line's cost times how many lines fit between two readings,
+  which is how slow the machine is: 1,792 bytes on a workstation that wrote 21 lines
+  through the measurement, 17,024 on a runner that wrote 211, over the 16,384 allowed, with
+  every reading of the build the same to the byte. It asserts the cost of a line now - 449
+  to 451 bytes here in three runs and 445 on the runner's own numbers, against 4,096 - and
+  a line comes once in thirty seconds as shipped.
+
+  `ThroughAnIdealGridThePotentialHasNoStep` (six placements) and
+  `WhereAGridPassesThroughItsCellsThereIsNoStepEither` in `FieldNearConductor3DTests` and
+  `FieldNearConductorTests`; `AFaceOnALineOfNodesIsContinuedFrom` (five) in the latter; a
+  ninth plate in the volume's thin-plate test; `AnIonThroughAGridArrivesOnTimeWhereverItsFacesLie`
+  (four, to 1e-7) in `TransparentGridTests`. **Seventeen mutations, each failing a test**
+  (the seventeenth is the corners asked exactly again, which fails the rounding test), eight a
+  dimension where both have the code: a grid never read as its own potential (six tests
+  fail), the inside not joined to the outside (the corner test), no field where it is
+  joined (the same), the outside potential faded in place of its error at the face (five),
+  a cell a thin grid passes through read as the grid (one), only a cell wholly in metal
+  read as the grid (three), a cell wholly in metal read from the nodes (five), and in the
+  volume the early return put back (the lone plate), in the plane the early return for a
+  mesh that cuts no link (four).
+  `docs/numerics.md`, "Inside an ideal grid"; `docs/lessons.md`, "Two readings of one
+  potential meet in a step unless they agree where they meet" and "A count taken before the
+  pass that finds the thing counts nothing".

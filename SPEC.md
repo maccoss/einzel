@@ -3143,7 +3143,26 @@ published numbers.
   is 13. **Left as they were, in both**: a cell a sub-cell conductor passes through, and the
   cells against a face of the domain. **And the interpolant now reads past what an electrode
   holds inside its metal**, within a cell of the surface, where no ion is: `einzel probe`
-  says so on such a row.
+  says so on such a row. **Three more from review of that change, in both dimensions where
+  they applied.** (1) Inside an ideal grid the nodes were read as solved while the field
+  outside was read from the continuation, and the two differed at the face by up to 0.1875
+  of the field times a cell - 9.1 V on a 1000 V grid, an energy step with no force behind
+  it, and 1.4e-3 in a flight time through a time-of-flight grid (in cross-sections since
+  the plane's fix, and carried into the volume). The inside of a grid is now the grid's own
+  potential with no field, joined over a quarter of a cell to what is read at the face, so
+  there is no step: `ThroughAnIdealGridThePotentialHasNoStep` and
+  `WhereAGridPassesThroughItsCellsThereIsNoStepEither` in both field test classes, and
+  `AnIonThroughAGridArrivesOnTimeWhereverItsFacesLie` end to end (1e-9 of the closed form,
+  with the faces on lines of nodes too - where the node a face is written on is a rounding
+  from it, and has to be asked with the mask's own slack whether it is the grid's:
+  `AGridWrittenOnALineOfNodesIsTheGridsFromThatLineOn`).
+  (2) A volume whose only metal is a plate one cell thick with both faces on planes of
+  nodes got no continuation, by an early return taken before the pass that finds such
+  nodes. (3) A cross-section whose mesh cuts no link at all - every face on a line of
+  nodes - got none either, 46 percent out a fiftieth of a cell from a plate
+  (`AFaceOnALineOfNodesIsContinuedFrom`). **Still left**: a grid thinner than a cell that
+  holds no node, and any cell a grid passes through, read the nodes as solved on both sides
+  of the face - wrong beside the grid, and continuous.
 - ~~**The CLI accepts any unknown `--flag`** (confirmed): `--vtuu` runs with defaults and exits
   0. The model format refuses an unknown key for exactly this reason (Amendment 14).~~ **Done,
   2026-12-06.** Every verb and sub-verb refuses an unknown, doubled or valueless flag, a switch
@@ -3508,10 +3527,12 @@ that collect (`detector.collectors`, schema 0.19), for trajectory runs; a second
 and collectors in a density run, are not. And the ideal grid: `"transparent": true` on an
 electrode (schema 0.20) holds its potential and stops nothing, for trajectories and for a
 density, in a cross-section and a volume. Evidence, `TransparentGridTests`: an ion
-accelerated to a grid and drifting past it arrives at 1.764215 us against a closed form of
-1.764233 (1e-5), and ends on the same grid when it is solid; a density drifts through one
-(9,820 of 10,000 collected) and is taken whole by a solid one. The volume path has no test
-of its own. **Subtraction, for volume electrodes (2026-12-09, schema 0.21)**: `subtract` on a
+accelerated to a grid and drifting past it arrives at 1.764233 us against a closed form of
+1.764233 (1.7e-9; 1e-5 until the inside of a grid was read as the grid's own potential,
+2026-12-10), wherever the grid's faces lie in the mesh, and ends on the same grid when it
+is solid; a density drifts through one (9,992 of 10,000 collected) and is taken whole by a
+solid one. The volume path is tested at the field (`FieldNearConductor3DTests`) and has no
+flight of its own. **Subtraction, for volume electrodes (2026-12-09, schema 0.21)**: `subtract` on a
 `solved3d` electrode cuts boxes, spheres and cylinders out of it, so a plate with a hole is
 one electrode. Evidence, `ElectrodeHoleTests` and `ElectrodeSubtractTests`: a slot through a
 plate is met where the two plates it leaves are, along 20,000 segments, and meshes to the

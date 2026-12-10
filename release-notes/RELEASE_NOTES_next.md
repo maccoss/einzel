@@ -803,3 +803,19 @@ Carried forward from v26.1.0 until they change:
   stale in `einzel verify`; flights that stay two cells clear do not move.
   The shipped 3-D templates barely do. A finished 3-D field keeps a few bytes more per
   mesh node, which `einzel estimate` now counts. `docs/numerics.md`.
+
+- **Ions cross a transparent grid without gaining or losing energy at its faces.** Inside a
+  `"transparent": true` electrode an ion now finds the grid's own potential and no field.
+  Before, unless the grid's faces happened to lie on lines of mesh nodes, the potential
+  stepped at each face by up to 0.19 of the field outside times a mesh cell - 9 V on a
+  1000 V grid in one test - and an ion crossing it took that as energy: a flight through a
+  time-of-flight source's grid arrived 1.4e-3 early where it now agrees with the closed
+  form to a part in a billion. Cross-sections and volumes both. Results for models with a
+  transparent grid will change. Give a grid at least a cell of thickness: one thinner than
+  a cell that holds no mesh node is still read as the nodes around it.
+
+- **Cross-section models written in round numbers get the near-electrode correction.** If
+  every electrode face of a 2-D solve lay exactly on a line of mesh nodes, the field within
+  a cell of the electrodes was left uncorrected (46 percent out a fiftieth of a cell from a
+  plate). It is corrected now, as it already was when any face lay between lines. Results
+  for such models change where ions pass within two cells of an electrode.
