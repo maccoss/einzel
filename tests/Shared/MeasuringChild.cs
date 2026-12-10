@@ -87,6 +87,12 @@ internal sealed record ChildHost(string Command, Func<string, double, MeasuredCa
 /// <param name="Case">How long a case may take, from the line that says it began.</param>
 internal sealed record ChildBudget(TimeSpan Startup, Func<string, TimeSpan> Case)
 {
+    /// <summary>
+    /// How often the child says where a case has got to, once the case has run that long:
+    /// thirty seconds, so that a case that finishes in less says nothing at all.
+    /// </summary>
+    internal TimeSpan Says { get; init; } = TimeSpan.FromSeconds(30);
+
     /// <summary>Three minutes to start, ten for any one case.</summary>
     internal static ChildBudget Default { get; } = new(TimeSpan.FromMinutes(3), _ => TimeSpan.FromMinutes(10));
 }
@@ -115,6 +121,21 @@ internal sealed record ChildBudget(TimeSpan Startup, Func<string, TimeSpan> Case
 /// <c>BEGIN</c> line, and a <c>CASE</c> line once the case is built, measured and the tier
 /// checked again; <c>END</c> after the last. On its error stream it marks where each case begins
 /// and ends, so that anything else written there belongs to the case it was written in.
+/// </para>
+/// <para>
+/// <b>And where a long case has got to.</b> A case still running after thirty seconds
+/// (<see cref="ChildBudget.Says"/>) has an <c>AT</c> line written for it then and every thirty
+/// seconds after, by a second thread: whether it is being built unmeasured or measured, how long
+/// it has run and how much processor time it has used, how many steps, grid arrays and forced
+/// collections the stage has seen, and how long the measuring thread has been silent
+/// (<see cref="LiveSigns"/>). A case stopped for running out of time fails with the last of
+/// those lines and the processor time the child had used. Before this, a case that takes
+/// fifteen seconds was stopped at ten minutes on a Windows runner and nothing could be said of
+/// why: the engine's run or the measurement round it, working or waiting. A second thread,
+/// because a line written by the measuring thread would be allocated by it and so be in the
+/// reading; what another thread allocates is counted apart (<see cref="LiveSet"/>). If every
+/// thread of the child has stopped, as inside a collection, the lines stop too, and the time
+/// printed beside the last one says so.
 /// </para>
 /// <para>
 /// <b>A failure belongs to whatever caused it.</b> A case that throws, writes to the error
@@ -147,6 +168,12 @@ internal static class MeasuringChild
 
     /// <summary>The prefix of the line saying the child is not in the tier it was asked for.</summary>
     internal const string RefusedLine = "REFUSED ";
+
+    /// <summary>The prefix of a line saying where a case still running has got to.</summary>
+    internal const string AtLine = "AT ";
+
+    /// <summary>The variable telling the child how often to say where a case has got to, in milliseconds.</summary>
+    internal const string SaysEveryVariable = "EINZEL_MEASURING_SAYS_EVERY_MS";
 
     /// <summary>The line the child writes once it has finished every case.</summary>
     internal const string EndLine = "END";
@@ -443,12 +470,18 @@ internal static class MeasuringChild
             return 2;
         }
 
+        Whereabouts.Report(SaysEvery());
+
         foreach (var item in cases)
         {
             Console.WriteLine(BeginLine + item);
             Console.Error.WriteLine(ErrorBegin + item);
 
+            Whereabouts.Begin(item);
+
             var result = Case(host, item);
+
+            Whereabouts.End();
 
             Console.Error.WriteLine(ErrorEnd + item);
 
@@ -482,6 +515,14 @@ internal static class MeasuringChild
 
             var measured = TestCase(kind, size) ?? host.Cases(kind, size);
 
+            // The stages a long case names itself by (Whereabouts): set before each, with their
+            // texts made here, outside any measurement.
+            var again = Enumerable.Range(2, Math.Max(0, times - 1))
+                .Select(time => string.Create(CultureInfo.InvariantCulture, $"{Whereabouts.Measuring} again, {time} of {times}"))
+                .ToArray();
+
+            Whereabouts.Stage(Whereabouts.Unmeasured);
+
             measured.Build();
 
             // A build measured more than once is read at every grid array, so that the most of
@@ -498,18 +539,21 @@ internal static class MeasuringChild
 
             _ = LiveSet.Peak(WarmMeasurement, every, measured.Capacity);
 
+            Whereabouts.Stage(Whereabouts.Measuring);
+
             var peak = LiveSet.Peak(measured.Build, every, measured.Capacity);
             var facts = measured.Facts?.Invoke() ?? [];
-            var again = new List<LivePeak>();
+            var more = new List<LivePeak>();
 
             // Again, in this process, with nothing reset between: what a run leaves behind
             // that the next one adds to shows as readings that do not agree.
-            for (var more = 1; more < times; more++)
+            foreach (var stage in again)
             {
-                again.Add(LiveSet.Peak(measured.Build, every, measured.Capacity));
+                Whereabouts.Stage(stage);
+                more.Add(LiveSet.Peak(measured.Build, every, measured.Capacity));
             }
 
-            return new CaseResult(item, new MeasuredBuild(peak, facts, times > 1 ? again : null), null);
+            return new CaseResult(item, new MeasuredBuild(peak, facts, times > 1 ? more : null), null);
         }
         catch (Exception failed)
         {
@@ -546,6 +590,14 @@ internal static class MeasuringChild
             Thread.Sleep(TimeSpan.FromSeconds(size));
             return new object();
         }),
+        "test-spin" => new(() =>
+        {
+            while (true)
+            {
+                Thread.SpinWait(1000);
+            }
+        }),
+        "test-hang-measured" => HangsMeasured((int)size),
         "test-stderr" => new(() =>
         {
             Console.Error.WriteLine("a complaint from inside the build");
@@ -553,6 +605,132 @@ internal static class MeasuringChild
         }),
         _ => null,
     };
+
+    /// <summary>A build that returns at once unmeasured and, measured, allocates some grid arrays and then never returns.</summary>
+    private static MeasuredCase HangsMeasured(int arrays)
+    {
+        var built = 0;
+
+        return new(() =>
+        {
+            if (built++ == 0)
+            {
+                return new object();
+            }
+
+            var kept = new double[arrays][];
+
+            for (var index = 0; index < arrays; index++)
+            {
+                kept[index] = Einzel.Core.Numerics.GridArrays.New<double>(64);
+            }
+
+            Thread.Sleep(Timeout.Infinite);
+
+            return kept;
+        });
+    }
+
+    /// <summary>How often this child is to say where a case has got to.</summary>
+    private static TimeSpan SaysEvery() =>
+        long.TryParse(
+            Environment.GetEnvironmentVariable(SaysEveryVariable), NumberStyles.None, CultureInfo.InvariantCulture, out var milliseconds)
+        && milliseconds > 0
+            ? TimeSpan.FromMilliseconds(milliseconds)
+            : ChildBudget.Default.Says;
+
+    /// <summary>Where the case being built has got to, said on the output by a second thread.</summary>
+    /// <remarks>
+    /// The measuring thread only writes fields here, and the texts it names a stage by are made
+    /// before the stage begins, so nothing of this is allocated inside a measurement by the
+    /// thread being measured.
+    /// </remarks>
+    private static class Whereabouts
+    {
+        /// <summary>The stage in which a case is built once with nothing watching.</summary>
+        internal const string Unmeasured = "building it once unmeasured";
+
+        /// <summary>The stage in which a case is built under the measurement.</summary>
+        internal const string Measuring = "measuring it";
+
+        private static string? item;
+        private static string stage = Unmeasured;
+        private static long began;
+        private static long processorAtBegin;
+
+        /// <summary>A case begins.</summary>
+        internal static void Begin(string name)
+        {
+            Interlocked.Exchange(ref began, Stopwatch.GetTimestamp());
+            Interlocked.Exchange(ref processorAtBegin, Environment.CpuUsage.TotalTime.Ticks);
+            Stage(Unmeasured);
+            Volatile.Write(ref item, name);
+        }
+
+        /// <summary>A stage of the case begins, and its counts start again.</summary>
+        internal static void Stage(string name)
+        {
+            Volatile.Write(ref stage, name);
+            LiveSigns.Reset();
+        }
+
+        /// <summary>The case is over.</summary>
+        internal static void End() => Volatile.Write(ref item, null);
+
+        /// <summary>Starts the thread that says, every so often, where a case that has run that long has got to.</summary>
+        internal static void Report(TimeSpan every)
+        {
+            // Once before any case, on the thread that will say it, discarded: what formatting a
+            // first line allocates and keeps - this thread's share of the buffer pool among it -
+            // is then in every baseline and in no case's count of other threads' bytes.
+            using var warmed = new ManualResetEventSlim();
+
+            Begin("nothing");
+
+            new Thread(() =>
+            {
+                _ = Line();
+                warmed.Set();
+
+                while (true)
+                {
+                    Thread.Sleep(every);
+
+                    if (Stopwatch.GetElapsedTime(Interlocked.Read(ref began)) >= every && Line() is { } line)
+                    {
+                        Console.WriteLine(line);
+                    }
+                }
+            })
+            {
+                IsBackground = true,
+                Name = "says where a case has got to",
+            }.Start();
+
+            warmed.Wait();
+            End();
+        }
+
+        private static string? Line()
+        {
+            if (Volatile.Read(ref item) is not { } name)
+            {
+                return null;
+            }
+
+            var elapsed = Stopwatch.GetElapsedTime(Interlocked.Read(ref began));
+            var processor = Environment.CpuUsage.TotalTime - TimeSpan.FromTicks(Interlocked.Read(ref processorAtBegin));
+
+            var collecting = LiveSigns.InCollection ? ", going into a collection it forced" : "";
+
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"{AtLine}{name}: {Volatile.Read(ref stage)}, {elapsed.TotalSeconds:0.0} s into the case with "
+                + $"{processor.TotalSeconds:0.00} s of processor time used in it; this stage has seen {LiveSigns.Steps} steps, "
+                + $"{LiveSigns.Arrays} grid arrays and {LiveSigns.Collections} forced collections; the measuring thread last "
+                + $"gave a sign {LiveSigns.Quiet.TotalSeconds:0.0} s ago{collecting}");
+        }
+    }
 
     /// <summary>Runs this test assembly's entry point as a child process and returns what it printed.</summary>
     /// <param name="arguments">The entry point's arguments.</param>
@@ -595,6 +773,9 @@ internal static class MeasuringChild
         // What a process needs to start, and then the tier and the collector pinned.
         Controlled(start.Environment, tier);
 
+        start.Environment[SaysEveryVariable] =
+            Math.Max(1L, (long)budget.Says.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
+
         using var child = new Process { StartInfo = start };
 
         var gate = new object();
@@ -604,6 +785,9 @@ internal static class MeasuringChild
         var deadline = budget.Startup;
         var allowed = budget.Startup;
         string? building = null;
+
+        // Where the case being built last said it had got to, and when this process read it.
+        var said = new List<(TimeSpan At, string Text)>();
 
         child.OutputDataReceived += (_, received) =>
         {
@@ -618,8 +802,13 @@ internal static class MeasuringChild
 
                 // A case's time starts when this process reads that it began, and the time
                 // between cases when it reads that one was reported.
-                if (line.StartsWith(BeginLine, StringComparison.Ordinal))
+                if (line.StartsWith(AtLine, StringComparison.Ordinal))
                 {
+                    said.Add((clock.Elapsed, line[AtLine.Length..].Trim()));
+                }
+                else if (line.StartsWith(BeginLine, StringComparison.Ordinal))
+                {
+                    said.Clear();
                     building = line[BeginLine.Length..].Trim();
                     allowed = budget.Case(building);
                     deadline = clock.Elapsed + allowed;
@@ -681,9 +870,10 @@ internal static class MeasuringChild
                     continue;
                 }
 
-                problem = building is null
+                problem = (building is null
                     ? $"the measuring child started no case in {Seconds(allowed)} and was stopped."
-                    : $"{building} did not finish in {Seconds(allowed)}, so the measuring child was stopped.";
+                    : $"{building} did not finish in {Seconds(allowed)}, so the measuring child was stopped.")
+                    + HowFar(child, clock.Elapsed, building is null ? null : said, budget.Says);
             }
 
             child.Kill(entireProcessTree: true);
@@ -698,6 +888,47 @@ internal static class MeasuringChild
         {
             return new ChildExit(problem is null ? child.ExitCode : -1, [.. lines], [.. errors], problem);
         }
+    }
+
+    /// <summary>What is known of a child about to be stopped: the processor time it used, and where its case last said it was.</summary>
+    /// <param name="child">The child, still running.</param>
+    /// <param name="now">How long it has run.</param>
+    /// <param name="said">What the case said of itself and when, or null between cases.</param>
+    /// <param name="every">How often a case says.</param>
+    private static string HowFar(Process child, TimeSpan now, List<(TimeSpan At, string Text)>? said, TimeSpan every)
+    {
+        var text = new System.Text.StringBuilder();
+
+        try
+        {
+            text.Append(string.Create(CultureInfo.InvariantCulture, $" The child had used {Seconds(child.TotalProcessorTime)} of processor time in the {Seconds(now)} since it was started."));
+        }
+        catch (Exception unread) when (unread is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        {
+            // Gone already, or not readable here: said without it.
+        }
+
+        if (said is null)
+        {
+            return text.ToString();
+        }
+
+        if (said.Count == 0)
+        {
+            return text.Append(string.Create(CultureInfo.InvariantCulture, $" The case said nothing of where it had got to, which it does every {Seconds(every)} once it has run that long: it was stopped sooner than that, or every thread of the child had stopped.")).ToString();
+        }
+
+        text.Append(string.Create(CultureInfo.InvariantCulture, $" Where the case said it had got to, every {Seconds(every)}, last first:"));
+
+        // The last few, with how long before the stop each was read: counts that stand still
+        // from one to the next are a case not moving, and a last line much older than the
+        // interval is a child none of whose threads was running.
+        foreach (var (at, line) in Enumerable.Reverse(said).Take(4))
+        {
+            text.Append(string.Create(CultureInfo.InvariantCulture, $"{Environment.NewLine}  {Seconds(now - at)} before it was stopped: {line}"));
+        }
+
+        return text.ToString();
     }
 
     private static string Seconds(TimeSpan time) =>

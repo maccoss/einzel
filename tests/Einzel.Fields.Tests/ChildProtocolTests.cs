@@ -209,6 +209,139 @@ public sealed class ChildProtocolTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A case stopped for running out of time says where it had got to: which stage it was in,
+    /// how much processor time it had used, and what the stage had seen.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// On a Windows runner a case that takes fifteen seconds was stopped at its ten-minute limit
+    /// and the failure said only that it had not finished. The two things that would have
+    /// separated the causes are what these three stuck builds differ in: whether the build was
+    /// being run unmeasured or under the measurement, and whether it was using the processor.
+    /// </para>
+    /// <para>
+    /// The first sleeps for ever the first time it is built, so it is stopped in the unmeasured
+    /// stage having used almost no processor time. The second spins there, so it has used
+    /// processor time the first has not - compared with each other rather than with a figure,
+    /// since how much of a loaded runner's core a child gets is not this test's to say. The
+    /// third returns at once unmeasured and, measured, allocates three grid arrays and then
+    /// sleeps: it is stopped in the measured stage, which has seen exactly three.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void ACaseOutOfTimeSaysWhereItHadGotTo()
+    {
+        string[] cases = ["test-hang=1", "test-spin=1", "test-hang-measured=3"];
+
+        var budget = new ChildBudget(ChildBudget.Default.Startup, _ => TimeSpan.FromSeconds(3))
+        {
+            Says = TimeSpan.FromMilliseconds(250),
+        };
+
+        var run = MeasuringChild.Measure(MemoryCases.Host, JitTier.Optimized, cases, budget);
+
+        output.WriteLine(run.Text);
+
+        Assert.Null(run.Failure);
+
+        string Stopped(string key)
+        {
+            var message = Assert.Throws<FailException>(() => MeasuredCases.Find(run, "optimized", output, key)).Message;
+
+            output.WriteLine(message);
+
+            Assert.Contains($"{key} did not finish in 3 s", message, StringComparison.Ordinal);
+            Assert.Contains("of processor time in the", message, StringComparison.Ordinal);
+            Assert.Contains("before it was stopped: " + key, message, StringComparison.Ordinal);
+
+            return message;
+        }
+
+        // The last line each wrote, which is the first one listed.
+        static string Last(string message) => message
+            .Split('\n')
+            .First(line => line.Contains("before it was stopped: ", StringComparison.Ordinal));
+
+        static double Number(string line, string pattern) => double.Parse(
+            System.Text.RegularExpressions.Regex.Match(line, pattern).Groups[1].Value,
+            System.Globalization.CultureInfo.InvariantCulture);
+
+        static double Processor(string line) => Number(line, @"with ([0-9.]+) s of processor time used in it");
+
+        var slept = Last(Stopped("test-hang=1"));
+        var spun = Last(Stopped("test-spin=1"));
+        var measured = Last(Stopped("test-hang-measured=3"));
+
+        Assert.Contains("building it once unmeasured", slept, StringComparison.Ordinal);
+        Assert.Contains("building it once unmeasured", spun, StringComparison.Ordinal);
+        Assert.Contains("0 grid arrays", slept, StringComparison.Ordinal);
+
+        // Sleeping uses none; spinning for three seconds uses some, on however busy a core.
+        Assert.True(Processor(slept) < 0.25, slept);
+        Assert.True(Processor(spun) > Processor(slept) + 0.25, spun);
+
+        Assert.Contains(": measuring it,", measured, StringComparison.Ordinal);
+        Assert.Contains("seen 0 steps, 3 grid arrays", measured, StringComparison.Ordinal);
+        Assert.True(Processor(measured) < 0.25, measured);
+
+        // And nothing since: the last sign the measuring thread gave was its third array, most
+        // of the three seconds before the last line was written.
+        Assert.True(Number(measured, @"gave a sign ([0-9.]+) s ago") > 1.0, measured);
+
+        // Read not long before the stop, since it says every quarter second.
+        Assert.True(Number(measured, @"([0-9.]+) s before it was stopped") < 1.5, measured);
+    }
+
+    /// <summary>
+    /// Saying where a case has got to moves no reading, and a case that finishes inside the
+    /// interval says nothing.
+    /// </summary>
+    /// <remarks>
+    /// The same solve measured twice in children of their own: once told to say every thirty
+    /// seconds, which it never reaches, and once every five milliseconds, so that lines are
+    /// written all through its measurement by the second thread. The most of the build's own
+    /// grid arrays alive at once is the same to the byte, the build is the build's alone by
+    /// the same verdicts the memory tests use, and what the second thread allocated between
+    /// two readings is far inside what those verdicts allow.
+    /// </remarks>
+    [Fact]
+    public void SayingWhereACaseHasGotToMovesNoReading()
+    {
+        const string Solve = "rods=0.00005";
+
+        MeasuredBuild Measured(TimeSpan says)
+        {
+            var run = MeasuringChild.Measure(
+                MemoryCases.Host, JitTier.Optimized, [Solve], ChildBudget.Default with { Says = says });
+
+            output.WriteLine(run.Text);
+
+            Assert.Null(run.Failure);
+
+            var build = MeasuredCases.Find(run, "optimized", output, Solve);
+
+            // Those written while the build was under the measurement, which are the ones that
+            // could move a reading.
+            var lines = run.Text.Split('\n').Count(line =>
+                line.StartsWith(MeasuringChild.AtLine, StringComparison.Ordinal)
+                && line.Contains(": measuring it,", StringComparison.Ordinal));
+
+            output.WriteLine($"{lines} lines saying where it had got to while it was measured");
+
+            Assert.True(says > TimeSpan.FromSeconds(1) ? lines == 0 : lines >= 3, $"{lines} lines saying where it had got to");
+
+            return build;
+        }
+
+        var quiet = Measured(ChildBudget.Default.Says);
+        var talking = Measured(TimeSpan.FromMilliseconds(5));
+
+        Assert.Equal(quiet.Peak.Tracked, talking.Peak.Tracked);
+        Assert.Equal(quiet.Peak.Readings, talking.Peak.Readings);
+        Assert.True(talking.Peak.ForeignBurst < LiveVerdict.MostForeignBurst / 4, $"{talking.Peak.ForeignBurst} bytes");
+    }
+
+    /// <summary>
     /// A real case that writes to the error stream fails alone, with what it wrote, and the same
     /// child goes on to measure the case after it.
     /// </summary>

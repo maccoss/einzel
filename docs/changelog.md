@@ -7184,3 +7184,45 @@ Two findings from Stage 1 that bear on the spec:
   metal's own potential at a corner, and the nodes as solved inside a grid an ion flies
   through. It is the next piece of numerical work. SPEC.md, R0 list; `docs/numerics.md`,
   "The field beside a conductor".
+
+- **A memory case that runs out of time says where it had got to.** Main's Windows run for
+  the mirror-cap merge failed on one case of `DiffusiveMemoryTests`: two mobilities with
+  their own charge at 256 intervals, which takes 13 to 17 seconds on that runner, was
+  stopped at its ten-minute limit. The same commit had passed as a pull request and the
+  merges before and after it passed. **The cause is not found**, and what was ruled out is
+  short: the runner was not frozen (other tests kept finishing through those ten minutes);
+  a measurement forced to collect at every one of its 8,066 readings, the most it can do,
+  takes 29 seconds here against 13, so no slow path of the measurement reaches ten
+  minutes; and forty repeats of the case on a workstation took 15 or 16 seconds each. The
+  log held the line saying the case had begun and nothing else, so it could not be said
+  whether the engine's run or the measurement around it had stopped, or whether it was
+  working or waiting.
+
+  So a case still running after thirty seconds now has a line written for it then and
+  every thirty seconds after: whether it is being built unmeasured or under the
+  measurement, how long it has run, how much processor time it has used, how many steps,
+  grid arrays and forced collections that stage has seen, how long ago the measuring
+  thread last did any of those, and whether it was going into a collection. A case stopped
+  for running out of time fails with the last four of those lines, each with how long
+  before the stop it was read, and with the processor time the whole child had used. The
+  lines are written by a second thread from counters the measuring thread keeps in static
+  fields (`LiveSigns`), because a line written by the measuring thread would be allocated
+  by it and so be in the reading. If every thread of the child has stopped, as inside a
+  collection, the lines stop too, and the age of the last one says so. A case that
+  finishes inside thirty seconds, which on CI is all but the ramped bores, writes nothing.
+
+  `ChildProtocolTests.ACaseOutOfTimeSaysWhereItHadGotTo` stops three stuck builds: one
+  asleep the first time it is built (unmeasured stage, 0.02 s of processor time), one
+  spinning there (3.02 s of 3), and one that returns at once unmeasured and, measured,
+  allocates three grid arrays and sleeps (measured stage, exactly three arrays, silent
+  since). `SayingWhereACaseHasGotToMovesNoReading` measures one solve told to say every
+  thirty seconds and again every five milliseconds: 21 lines were written during its
+  measurement, and the least, the bound and the build's own arrays alive came out the same
+  to the byte (37,266,192, 37,270,184 and 37,266,192), with 1,792 bytes the most another
+  thread allocated between two readings against the 65,536 the verdict allows. Seven
+  mutations each fail the first test, and two of them the second: no line written, the
+  lines left out of the failure, the measured stage not named, processor time reported as
+  none, grid arrays not counted, the silence not timed, and the age of a line written as
+  the time it was read. The 150 memory, protocol and measurement tests of the two projects that measure pass. No
+  engine code changed. **Not done**: a stack of the stuck thread, which a second thread
+  of the same process cannot take; and nothing here would have prevented the stall.
