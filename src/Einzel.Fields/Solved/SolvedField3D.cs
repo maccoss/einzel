@@ -14,8 +14,10 @@ namespace Einzel.Fields.Solved;
 public sealed class SolvedField3D : IElectrostaticField, IConductorBounded
 {
     private readonly TricubicInterpolant _interpolant;
+    private readonly TricubicInterpolant _withinGrids;
     private readonly Grid3D _grid;
     private readonly CompiledElectrode3D[] _conductors;
+    private readonly CompiledElectrode3D[] _grids;
 
     /// <summary>Wraps a solved potential.</summary>
     /// <param name="potential">The nodal potentials.</param>
@@ -23,15 +25,46 @@ public sealed class SolvedField3D : IElectrostaticField, IConductorBounded
     /// The electrodes, as solid bodies an ion can strike. Omit for a geometry not
     /// meant to block anything.
     /// </param>
+    /// <param name="continuation">
+    /// The potential continued into the conductors beside each cell
+    /// (<see cref="ConductorExtension3D"/>), or null to read the nodes alone.
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="potential"/> is null.</exception>
-    public SolvedField3D(ScalarField3D potential, IReadOnlyList<CompiledElectrode3D>? conductors = null)
+    public SolvedField3D(
+        ScalarField3D potential,
+        IReadOnlyList<CompiledElectrode3D>? conductors = null,
+        ConductorExtension3D? continuation = null)
     {
         ArgumentNullException.ThrowIfNull(potential);
 
         _grid = potential.Grid;
-        _interpolant = new TricubicInterpolant(potential);
+        _interpolant = new TricubicInterpolant(potential, continuation);
         // A transparent electrode - an ideal grid - holds its potential and stops nothing.
         _conductors = conductors is null ? [] : [.. conductors.Where(e => !e.Transparent)];
+
+        // The inside of an ideal grid is flown through, and is read as the metal it is: from
+        // the nodes as solved, which hold the grid's potential there. The continuation is the
+        // free side's potential carried on into the metal - right for a point outside, and a
+        // ramp where an ion inside a grid should find none. See SolvedField2D.
+        _withinGrids = continuation is null ? _interpolant : new TricubicInterpolant(potential);
+        _grids = conductors is null || continuation is null ? [] : [.. conductors.Where(e => e.Transparent)];
+        Continuation = continuation;
+    }
+
+    /// <summary>The continuation this field reads beside its conductors, where it has one.</summary>
+    public ConductorExtension3D? Continuation { get; private init; }
+
+    private TricubicInterpolant InterpolantAt(in Vec3 position)
+    {
+        foreach (var grid in _grids)
+        {
+            if (grid.Contains(position.X, position.Y, position.Z))
+            {
+                return _withinGrids;
+            }
+        }
+
+        return _interpolant;
     }
 
     /// <summary>The grid the potential was solved on.</summary>
@@ -64,7 +97,7 @@ public sealed class SolvedField3D : IElectrostaticField, IConductorBounded
             return Vec3.Zero;
         }
 
-        _interpolant.Gradient(position.X, position.Y, position.Z, out var gx, out var gy, out var gz);
+        InterpolantAt(in position).Gradient(position.X, position.Y, position.Z, out var gx, out var gy, out var gz);
 
         return new Vec3(-gx, -gy, -gz);
     }
@@ -78,7 +111,7 @@ public sealed class SolvedField3D : IElectrostaticField, IConductorBounded
     /// </remarks>
     public double PotentialAt(in Vec3 position) =>
         _grid.Contains(position.X, position.Y, position.Z)
-            ? _interpolant.Value(position.X, position.Y, position.Z)
+            ? InterpolantAt(in position).Value(position.X, position.Y, position.Z)
             : 0.0;
 
     /// <inheritdoc/>

@@ -907,8 +907,9 @@ tilts and the axisymmetric mapping are all honoured and the assembly's warnings 
   `probe.field-at-instant` warning. Reading such a field through the static interface instead would answer
   at t = 0 without saying so, the defect `docs/lessons.md` records under "time-free interface".
 - **Each row says what kind of point it is.** `status` is `ok`; `inside-conductor` (with the conductor's
-  name and the signed distance in `conductorDistanceMm`: the potential there is the electrode's and the
-  field is the interpolant's, not a physical field); `outside-domain` (outside the domain of every element -
+  name and the signed distance in `conductorDistanceMm`: the potential and the field there are the
+  interpolant's, which within a cell or two of a surface is the field outside carried on into the
+  metal - not what the electrode holds, and not a physical field); `outside-domain` (outside the domain of every element -
   a solve's box together with its mirror image when it declares `reflectAboutX`, a tilted cross-section
   checked in its own unrotated frame, a bounded analytic element's region - so the value is what the field
   returns there, which is not a solved value and need not be zero; this wins over `inside-conductor`,
@@ -2006,6 +2007,14 @@ integers. Removing that took it to **344.7**, and a temporary still held the pre
 cut links, because a method run once executes as first-tier JIT code, which keeps every
 temporary reachable until its slot is reused. A loop body with a frame of its own took it to
 **248.7**. Both are in `docs/lessons.md`.
+
+**A volume channel also keeps its continuation beside metal**, which the interpolant reads
+in place of the nodes inside conductors (`docs/numerics.md`): under a byte a node of
+bookkeeping, eight bytes for each node inside the metal that a cell with a free corner reads,
+and the solve's cut links where a conductor is thin enough for a node to have two sides. The
+statement bills 8.7 bytes a node for it, so a volume channel before the last is billed 16.7
+where a plane channel is billed 8; the shipped volume templates keep 1.8 to 6.6
+(`CutArmAllowanceTests`, by enumeration), and two slabs in a box keep 1.2.
 
 **Elements are built in document order and each keeps its potentials**, so the model's peak is
 the largest of what every earlier element retains plus what the next one holds while solving.

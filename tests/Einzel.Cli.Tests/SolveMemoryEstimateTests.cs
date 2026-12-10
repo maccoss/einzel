@@ -83,7 +83,8 @@ public sealed class SolveMemoryEstimateTests(ITestOutputHelper output) : IDispos
     }
 
     /// <summary>
-    /// Two basis channels: one working set, and one kept potential for the channel solved first.
+    /// Two basis channels: one working set, and what the channel solved first keeps - its
+    /// potential and its continuation beside metal.
     /// </summary>
     [Fact]
     public void ADrivenVolumeSolveIsBilledItsChannels()
@@ -98,7 +99,7 @@ public sealed class SolveMemoryEstimateTests(ITestOutputHelper output) : IDispos
         output.WriteLine($"{element.NodeCount:N0} nodes, {element.MemoryMiB:F1} MiB, {perNode:F1} B/node");
 
         Assert.Equal(
-            GalerkinOn(element.Nodes) + SolveMemoryModel.RetainedPerChannel,
+            GalerkinOn(element.Nodes) + SolveMemoryModel.VolumeRetainedPerChannel,
             perNode,
             6);
         Assert.Contains("2 basis channels", outcome.Basis, StringComparison.Ordinal);

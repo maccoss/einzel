@@ -7226,3 +7226,109 @@ Two findings from Stage 1 that bear on the spec:
   the time it was read. The 150 memory, protocol and measurement tests of the two projects that measure pass. No
   engine code changed. **Not done**: a stack of the stuck thread, which a second thread
   of the same process cannot take; and nothing here would have prevented the stall.
+
+- **The 3-D field beside a conductor converges, and each point inside the metal has one value.**
+  #127 measured the volume interpolant wrong by tens of percent within a cell and a half of
+  metal at every mesh, and recorded why the plane's fix could not be ported: a continued
+  stencil for every cell beside metal is 73 to 244 bytes a node on the shipped volume
+  templates. `ConductorExtension3D` gives each node inside the metal one value instead - the
+  potential outside carried on to it along the grid lines through it - and the tricubic
+  interpolant reads its sixty-four nodes as solved or as given. Worst error of the field
+  over 2,000 directions round a sphere in a concentric cavity, whose field is exact:
+
+  | from the surface | 32 / 64 / 128 intervals, before | after |
+  | --- | --- | --- |
+  | 0.1 cell | 56.6 / 55.9 / 55.4 % | 6.4 / 2.3 / 0.71 % |
+  | 0.5 cell | 23.5 / 24.7 / 25.3 % | 4.7 / 1.1 / 0.32 % |
+  | 1 cell | 16.4 / 14.3 / 13.1 % | 3.5 / 0.94 / 0.29 % |
+  | 4 cells | 2.1 / 0.77 / 0.22 % | 2.1 / 0.77 / 0.22 % |
+
+  **It keeps 1.8 to 6.6 bytes a node on the shipped volume templates**, eight for each node
+  given a value and under one of bookkeeping, billed at 8.7 by the memory statement
+  (`SolveMemoryModel.VolumeRetainedPerChannel`; `CutArmAllowanceTests` measures every
+  template against it). A read beside metal costs what a read anywhere does.
+
+  **Three designs, and the first two were wrong in ways worth keeping.**
+  - *Per cell, as the plane does it.* Accurate, and discontinuous: at the rim of a plate under
+    a cell thick, the cell under the plate and the cell beside the rim gave a shared node
+    different values, and the potential stepped by 0.195 of the field times a cell across
+    the face between them. A stricter rule for which side a cell is on moved the step and
+    put the field beside the sphere 41 to 55 percent out. Round a rim the two sides are one
+    space, so no such rule can be continuous.
+  - *Per node.* One value a node is read alike by every cell, so there is nothing to step:
+    at most 5e-7 of the field and 2e-7 of a cell's worth of potential across a cell face
+    beside a sphere, a cube, a rod's end, a thick plate and a thin plate's rim, which is the
+    resolution of the measurement. A node that really has two values - inside a plate a cell
+    or two thick, across one thinner than a cell, on the surface for one side and behind it
+    for the other - is found by asking whether the free nodes its lines start from are
+    joined through free space within two nodes of it, and a cell reads it from the side its
+    own corners are joined to. Exact to a part in a million on both sides of plates 0.3, 0.5,
+    1, 1.3, 2 and 6 cells thick.
+  - *Per node, with a face on a plane of nodes as a surface.* Every test geometry had been
+    put off the node planes on purpose, so the case a model in round numbers produces was
+    untested, and there the field a fiftieth of a cell from a plate was 46 percent out
+    (-41,097 V/m against -76,190): an arm that ends on a surface cuts no link, and lines
+    started from cut links only. Noticed because a memory test read a second channel at
+    exactly 8.00 bytes a node - no continuation at all. Then a mesh that cuts no link
+    anywhere was still given none, caught on writing that down as a fact about the fix.
+    Cross-sections do not have this gap: the plane's carry pass reads surface nodes.
+
+  **Two constants differ from the plane's, both by measurement.** A surface nearer than a
+  quarter of a cell to its last free node leaves that node out (a half in the plane; a
+  quarter is better at every mesh, a tenth no better again). And a node whose lines disagree
+  by more than a fifth of what they depart from the metal keeps the metal's potential (a
+  half in the plane): at a half the interpolant stood 1.9 percent above a rod's potential
+  beside the rim of its end and 1.1 beside a cube's edges; at a fifth 0.05 and 0.15; at a
+  tenth, nodes beside a sphere eight cells in radius are taken for corners and the field
+  there is 36 percent out.
+
+  **One pass was deleted because a mutation survived.** Removing the pass that filled deeper
+  nodes from their neighbors failed nothing. Measured with both passes, either, and neither:
+  0.712 / 0.713 / 0.844 / 18.2 percent a tenth of a cell out at 128 intervals. The pass
+  after it, the mean of the lines that reach a node soonest carried on straight, has the
+  same cancellation over the three axes, so the neighbors pass is gone and what is left is
+  tested.
+
+  **What moved in the shipped models: almost nothing**, compared test by test against
+  `main` over all 246 device-template tests. The C-trap's driven focus at phase zero, 16.01
+  to 16.17 mm (so the drive moves the focus 1.25x and the phase 1.26x, where it read 1.26
+  and 1.25), its driven arrival spread 339.97 to 339.95 ns, and where the segmented
+  quadrupole loses its ion above cut-off, z = 38.7 to 38.9 mm. Every Astral, linear-ion-trap
+  and plate figure printed is the same: their ions stay more than two cells from metal. The
+  solver-behaviour version goes to 13 all the same.
+
+  **Stated limits.** A cell a sub-cell conductor passes through has corners on both sides
+  and is read as solved; the cells against a domain face keep the interpolant's edge rule;
+  inside an ideal grid the nodes are read as solved, as in the plane. Inside solid metal,
+  within a cell of the surface, the interpolant now reads the continuation - 133 V in a
+  100 V sphere - where it used to read the electrode: no ion is there, the
+  `probe.inside-conductor` warning and its documentation now say so, and the test that
+  asserted a one-percent overshoot outside the surface asserts none. On the Astral at its
+  shipped 4 mm cell 29 percent of nodes have two sides, since its stripes are thinner than
+  a cell; cells that hold one are worked out on first read (about 3 microseconds) and kept
+  4,096 to a thread. By the geometry, and not measured, none of them is where the beam
+  flies: it is mid-gap, more than two nodes from a stripe.
+
+  `FieldNearConductor3DTests`, twenty-two cases: the convergence table with its far-field
+  control, continuity across cell faces on the sphere and on five bodies with a bound on
+  how far the interpolant may stand above what is applied, eight plates, a driven volume
+  held to the static one and to the exact field, cells clear of metal unchanged to the bit,
+  the answer independent of what a thread has kept, no allocation on reading, and an ideal
+  grid. **Twenty mutations, each failing a test**: no continuation from the static or the
+  driven builder, no soonest-lines rule, deeper nodes left at the metal's potential, no
+  joined check, the corner line at a half and off, the near-surface line at a half,
+  unweighted lines, the continuation read inside a grid, a kept cell found without its key
+  or keyed without its field, two-sided cells read as one-sided, a side taken as the node's
+  own, a free node across a thin conductor not found, values kept one node from free space
+  only, a face on a node plane not a surface (three ways), and no continuation for a mesh
+  that cuts no link. Two tests had to be strengthened first: the ideal-grid test asked only
+  in cells with no free corner, and no plate was thinner than a cell.
+
+  **Not done**: the plane's continuation still works cell by cell, and whether it steps at
+  the end of a thin plate as the volume's first version did is not measured. The corner
+  rule compares values, so a driven field's continuation is the sum of its channels' and
+  not exactly the continuation of the sum. `GridArraysTests.AnotherThreadsMemoryDoesNotMoveTheInterval`
+  failed twice in a full field-test run while other suites loaded the machine and passed
+  five times alone and in three full runs with the machine otherwise idle; it is not in
+  code this change touches.
+  `docs/numerics.md`, "The same in a volume, held by the node"; `docs/lessons.md`.

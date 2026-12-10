@@ -376,7 +376,7 @@ An ion tracked through the whole structure arrives 0.26 mm off axis after 54 µs
 | --- | --- | --- |
 | 300 V | 0.367 | through |
 | 700 V | 0.855 | through |
-| 745 V | 0.910 | lost on `mainYMinus` at z = 38.7 mm |
+| 745 V | 0.910 | lost on `mainYMinus` at z = 38.9 mm |
 
 **The cut-off brackets the ideal Mathieu boundary of q = 0.90804** - on round rods,
 cut into three sections, with gaps and end fringes, at 8.5 cells across r0.
@@ -413,7 +413,7 @@ the request rather than by the grid.
 
 **Mid-section: converged.** 0.014% across a genuine transverse refinement and 0.000%
 under axial refinement, which is what the transmission boundary above rests on - the
-ion is lost at z = 38.7 mm, in the middle of a 24 mm section, nowhere near a join.
+ion is lost at z = 38.9 mm, in the middle of a 24 mm section, nowhere near a join.
 
 **Segment gap: not converged, and still moving at the finest mesh tested.** 2.4% then
 1.4%. At 1 mm the gap is one to two cells across, and a point probe in a steep axial
@@ -2619,7 +2619,7 @@ magnitude less well**:
 | | convergence | focus at |
 | --- | --- | --- |
 | drive off | **45.9x** | 20.22 mm |
-| drive on, phase 0.00 | 2.6x | 16.01 mm |
+| drive on, phase 0.00 | 2.6x | 16.17 mm |
 | drive on, phase 0.25 | 4.1x | 12.79 mm |
 | drive on, phase 0.50 | 3.3x | 12.88 mm |
 | drive on, phase 0.75 | 2.8x | 13.60 mm |
@@ -2629,14 +2629,14 @@ it.** On the beaded rods the drive moved the focal distance 3.14x while a whole 
 phase moved it 1.10x, and the reading was that the packet is steered by the cycle average —
 the pseudopotential — with the phase washing out over the seventeen RF periods the ion
 crosses. On swept hyperbolic rods the two are the same size: the drive shifts the focus
-**1.26x** and the phase spreads it **1.25x**. An effect equal to the effect of the drive
+**1.25x** and the phase spreads it **1.26x**. An effect equal to the effect of the drive
 itself is not the residue of one partial cycle, so the instantaneous field is doing as much
 as its average and **no single number describes a driven ejection**.
 
 Sweeping it at all is what makes either reading possible. One ejection with the drive running
 is a single sample of something periodic, and this project has already recorded what comes of
 quoting one: an isolation-efficiency curve whose shape reversed at an amplitude nobody had
-swept. Quoted at phase zero alone, this would have read as a modest 1.26x shift with the
+swept. Quoted at phase zero alone, this would have read as a modest 1.25x shift with the
 mechanism unchanged.
 
 ### C-trap to orbital analyser: the handover, since the composition is not possible
@@ -2661,7 +2661,7 @@ parameter.
 | --- | --- | --- | --- |
 | analyser axial period | 3.1983 us | — | — |
 | ejected, drive off | **38.90 ns** | 1.22% | **0.9996** |
-| ejected, drive on | 339.97 ns | 10.63% | 0.9628 |
+| ejected, drive on | 339.95 ns | 10.63% | 0.9628 |
 
 Coherence is the modulus of the mean of `exp(i omega t)` over the packet — the amplitude
 of the image current the ions actually induce, 1 for a packet that arrived together and 0

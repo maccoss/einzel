@@ -182,8 +182,16 @@ public static class EngineBuild
     /// continued into the metal, not over the flat values inside it, so every flight that passes
     /// within two cells of a surface moves - by tens of percent of the local field on a coarse mesh.
     /// </para>
+    /// <para>
+    /// 12: a rectangular drive's edges are landed on, so a flight through one takes different steps.
+    /// </para>
+    /// <para>
+    /// 13: beside a conductor a solved volume's field is interpolated over the potential continued
+    /// into the metal too, so every flight through a volume solve that passes within two cells of a
+    /// surface moves.
+    /// </para>
     /// </remarks>
-    public const int SolverBehaviourVersion = 12;
+    public const int SolverBehaviourVersion = 13;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

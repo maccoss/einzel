@@ -3122,23 +3122,28 @@ published numbers.
   side (`ConductorExtension`): 6.2 / 1.5 / 0.39 percent a tenth of a cell from the surface,
   second order, exact on both sides of a thin plate, and bit-identical more than two cells
   from metal (`FieldNearConductorTests`, `docs/numerics.md`). The solver-behaviour version
-  is 11. **Open: the volume interpolant has the same kink and is not changed. It is now
-  measured** (`FieldNearConductor3DTests`): a sphere inside a concentric spherical cavity,
+  is 11. **The volume interpolant had the same kink, measured 2026-12-09 and fixed
+  2026-12-10** (`ConductorExtension3D`). On a sphere inside a concentric spherical cavity,
   where the field is exactly radial and goes as one over the radius squared, at 32 / 64 /
-  128 intervals. A tenth of a cell from the surface the field is wrong by up to 56.6 / 55.9
-  / 55.4 percent, half a cell out 23.5 / 24.7 / 25.3, one cell out 16.4 / 14.3 / 13.1, a
-  cell and a half out 3.6 / 3.5 / 3.8; two cells out it is 3.0 / 0.88 / 0.37 and four cells
-  out 2.1 / 0.77 / 0.22. So the band is a cell and a half wide at every mesh, as it was in
-  the plane, and an ion that passes within it in a volume model - through an aperture, a
-  slot, between trap rods - is pushed by a field tens of percent off. The test asserts the
-  defect is there and fails on the day it is fixed. What the fix has to settle that the
-  plane's did not is where to keep it: a continued stencil is 64 values, half a kilobyte a
-  cell, and on the shipped volume templates 21 to 65 percent of the cells have metal or a
-  cut arm in their stencil (counted once, not held by a test): stored for every such cell as
-  the plane's is, that is 73 to 244 bytes a node - 261 MiB on the Astral's 1.1 M nodes,
-  where the field it serves is 9 MiB and the solve's own peak is about 150 bytes a node. So
-  it has to be worked out as an ion reaches a cell, or held far more compactly. Cells a sub-cell conductor passes through,
-  and cells on the domain's edge, are left as they were in both.
+  128 intervals: a tenth of a cell from the surface the field was wrong by up to 56.6 /
+  55.9 / 55.4 percent and is 6.4 / 2.3 / 0.71; one cell out it was 16.4 / 14.3 / 13.1 and is
+  3.5 / 0.94 / 0.29. It could not be the plane's fix with a third axis - a continued stencil
+  for every cell beside metal is 73 to 244 bytes a node on the shipped volume templates,
+  261 MiB on the Astral - so each node inside the metal is given one value, read by every
+  cell alike: 1.8 to 6.6 bytes a node kept, billed at 8.7 by the memory statement. That is
+  also what makes it smooth: worked out per cell, the potential stepped by a fifth of the
+  field times a cell at a thin plate's rim; now the field steps by at most 5e-7 of itself
+  across a cell face beside a sphere, a cube, a rod's end and a plate's rim. A node with
+  two sides (inside a plate a cell or two thick, or across one thinner than a cell) is read
+  by each cell from its own side, exact to a part in a million on both sides of plates 0.3
+  to 2 cells thick; a face lying exactly on a plane of nodes, which cuts no link, is carried
+  on from the node (46 percent out a fiftieth of a cell from such a face before that was
+  added). Evidence: `FieldNearConductor3DTests` (twenty-two cases) and
+  `CutArmAllowanceTests`; twenty mutations each fail a test. The solver-behaviour version
+  is 13. **Left as they were, in both**: a cell a sub-cell conductor passes through, and the
+  cells against a face of the domain. **And the interpolant now reads past what an electrode
+  holds inside its metal**, within a cell of the surface, where no ion is: `einzel probe`
+  says so on such a row.
 - ~~**The CLI accepts any unknown `--flag`** (confirmed): `--vtuu` runs with defaults and exits
   0. The model format refuses an unknown key for exactly this reason (Amendment 14).~~ **Done,
   2026-12-06.** Every verb and sub-verb refuses an unknown, doubled or valueless flag, a switch

@@ -27,6 +27,7 @@ namespace Einzel.Fields.Solved;
 public sealed class TricubicInterpolant
 {
     private readonly ScalarField3D _field;
+    private readonly ConductorExtension3D? _extension;
 
     /// <summary>Wraps a field.</summary>
     /// <param name="field">The nodal values.</param>
@@ -35,6 +36,21 @@ public sealed class TricubicInterpolant
     {
         ArgumentNullException.ThrowIfNull(field);
         _field = field;
+    }
+
+    /// <summary>
+    /// Wraps a field, reading the potential's smooth continuation into the conductors beside
+    /// each cell where there is one.
+    /// </summary>
+    /// <param name="field">The solved potential.</param>
+    /// <param name="extension">
+    /// The continuation (<see cref="ConductorExtension3D"/>), or null to read the nodes alone.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="field"/> is null.</exception>
+    public TricubicInterpolant(ScalarField3D field, ConductorExtension3D? extension)
+        : this(field)
+    {
+        _extension = extension;
     }
 
     /// <summary>Whether this interpolant may be used on a trajectory path (ACC-3).</summary>
@@ -50,7 +66,12 @@ public sealed class TricubicInterpolant
         Locate(x, y, z, out var i, out var j, out var k, out var tx, out var ty, out var tz);
 
         Span<double> cube = stackalloc double[64];
-        Gather(i, j, k, cube);
+
+        // Beside a conductor the stencil is the potential continued from this cell's side.
+        if (_extension is null || !_extension.TryGet(i, j, k, cube))
+        {
+            Gather(i, j, k, cube);
+        }
 
         return Contract(cube, tx, ty, tz, derivative: -1);
     }
@@ -73,7 +94,12 @@ public sealed class TricubicInterpolant
         Locate(x, y, z, out var i, out var j, out var k, out var tx, out var ty, out var tz);
 
         Span<double> cube = stackalloc double[64];
-        Gather(i, j, k, cube);
+
+        // Beside a conductor the stencil is the potential continued from this cell's side.
+        if (_extension is null || !_extension.TryGet(i, j, k, cube))
+        {
+            Gather(i, j, k, cube);
+        }
 
         var grid = _field.Grid;
 

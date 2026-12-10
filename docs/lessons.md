@@ -6063,3 +6063,54 @@ repetition read a coarse level fewer; a ramped run's count of other threads' byt
 - **The first use of a measurement is part of the first measurement.** Whatever the measuring
   code allocates and keeps the first time it runs is in that reading and in no baseline before
   it - 32 bytes on one machine, 152 on another. Run it once on nothing first.
+
+## A value that depends on who is asking cannot be continuous where the askers meet
+
+The volume continuation beside a conductor was first worked out cell by cell, as the plane's
+is: each cell decided which side of a thin plate it was on and read the plate's nodes as that
+side's field carried on. Under the plate and above it that is right. At the rim the two sides
+are one space, a cell under the plate and the cell beside the rim share a node, and the two
+gave it different values: the potential stepped by a fifth of the field times a cell across
+the face between them. A stricter rule for a cell's side moved the step and made the field
+beside a sphere 41 to 55 percent wrong. No rule would have worked. The values now belong to
+the nodes, and where a node really has two values, which one a cell reads is decided by a
+question about the node's own neighborhood, which every cell reading it answers alike.
+
+- **Ask what the quantity is a property of.** A potential is a property of a place. Stored
+  per reader, it is continuous only if every pair of readers that meet agree, and round a rim
+  that is a question about topology, not about care.
+- **A continuity test needs the geometry where sides meet.** The sphere and the infinite
+  plate both passed. The step was at a rim, an edge and a rod's end, which a test of
+  accuracy does not visit.
+
+## Test geometry put carefully off the mesh never met a face on it
+
+Every geometry in the continuation's tests had been moved off the planes of nodes, because
+a face on a node plane is the awkward case the mesh warnings are about. So the one case a
+model written in round numbers on a round mesh produces - a face exactly on a plane - was
+tested by nothing, and there the field a fiftieth of a cell from a plate was 46 percent out:
+no link is cut where an arm ends on a surface, and the lines were started from cut links
+only. It was found by a memory test, not a field test: a second channel cost exactly a
+potential and nothing for its continuation, because its slabs were on node planes and had
+none.
+
+- **Avoiding the special case in a test is choosing not to test it.** For anything that
+  reads cut links, the cases are a surface between nodes, a surface on a node, and a
+  conductor with no node in it.
+- **A number that is too clean is a finding.** 8.00 bytes where 8 plus something was
+  expected meant the something was absent. And the first fix left it absent for that very
+  geometry: a mesh that cuts no link at all was still taken to have no surfaces. The same
+  number was still 8.00 and was not read again; it was caught on writing down, as a fact
+  about the fix, that such a geometry keeps no continuation.
+
+## Two steps that pass each other's mutation are one step
+
+Removing the pass that filled deeper metal nodes from their neighbors failed nothing.
+Neither did the tests of the pass after it, taken alone, with the first in place. Measured
+four ways - both, either, neither - the worst error was the same to three figures with
+either one and several times larger with neither: the second pass, averaging over the lines
+that reach a node soonest, has the same cancellation the first was written for. The first
+is deleted.
+
+- **A surviving mutation is not always a missing test.** Before writing one, ask whether
+  another piece of the code does the same job, and measure with each alone.

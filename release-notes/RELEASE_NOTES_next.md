@@ -792,3 +792,14 @@ Carried forward from v26.1.0 until they change:
   binary. Name the file's unit with `fileUnit`; move the part with `offsetX/Y/Z`. The file
   is recorded with each run, so `einzel verify` notices when the part changes. Curved parts
   are as round as their export, so export them finely. No rotation, scaling or STEP yet.
+
+- **The field close to an electrode is now accurate in 3-D solves too.** Within about a cell
+  and a half of an electrode surface the interpolated field of a volume solve was wrong by
+  tens of percent whatever the mesh; it now converges (0.7 percent a tenth of a cell from a
+  curved surface at 128 intervals, where it was 55). This covers curved surfaces, faces
+  between mesh planes and faces exactly on them, both sides of thin plates, and RF and
+  sequenced solves. Results for ions that pass within two cells of metal in a 3-D model -
+  through apertures and slots, between trap rods - will change, and stored results read as
+  stale in `einzel verify`; flights that stay two cells clear do not move.
+  The shipped 3-D templates barely do. A finished 3-D field keeps a few bytes more per
+  mesh node, which `einzel estimate` now counts. `docs/numerics.md`.

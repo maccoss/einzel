@@ -1675,8 +1675,8 @@ Some probed points lie inside a conductor.
 
 - **Severity:** Qualified
 - **Raised by:** `probe`
-- **When:** At least one sample has status `inside-conductor`; the message gives the count. The potential there is the electrode's and the field is the interpolant's, which is not a physical field inside metal.
-- **What to do:** Read those rows as the electrode's potential only; move the point or line into the vacuum if a field is wanted.
+- **When:** At least one sample has status `inside-conductor`; the message gives the count. The potential and the field there are the interpolant's, which within a cell or two of a surface is the field outside carried on into the metal: not what the electrode holds, and not a physical field inside metal.
+- **What to do:** Take what the electrode holds from the model, not from those rows; move the point or line into the vacuum if a field is wanted.
 - **Source:** `Einzel.Commands/ProbeCommand.cs:704`
 
 ### probe.outside-domain
