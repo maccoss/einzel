@@ -191,7 +191,8 @@ public static class GeometryBuilder3D
             : SolveMemoryModel.VolumeRediscretizedPeakOn(
                 grid, PoissonSolver3D.RediscretizedLevels(grid, smallest, interior));
 
-        return SolveMemoryModel.For(grid.NodeCount, Math.Max(1, channels), working, galerkin);
+        return SolveMemoryModel.For(
+            grid.NodeCount, Math.Max(1, channels), working, galerkin, SolveMemoryModel.VolumeRetainedPerChannel);
     }
 
     /// <summary>Builds the Dirichlet mask on the finest grid.</summary>
@@ -470,7 +471,7 @@ public static class GeometryBuilder3D
 
         // Added to what the solver said of its own result, never in place of it.
         return (
-            new SolvedField3D(potential, geometry.Electrodes),
+            new SolvedField3D(potential, geometry.Electrodes, ConductorExtension3D.Build(potential, mask)),
             report with
             {
                 Warnings = [.. MeshWarnings(geometry, grid, mask), .. report.Warnings],
@@ -981,7 +982,7 @@ public static class GeometryBuilder3D
             // Reflected per channel rather than once over the composition, matching the
             // plane path: superposition is linear either way, and mirroring each basis
             // field keeps the drive weights attached to the thing they weight.
-            var basis = new SolvedField3D(solves[index].Potential, geometry.Electrodes);
+            var basis = new SolvedField3D(solves[index].Potential, geometry.Electrodes, solves[index].Continuation);
 
             // Every channel is the same metal, so the first one's declared half says where it is.
             metal ??= basis;
@@ -1104,6 +1105,16 @@ public static class GeometryBuilder3D
         /// <see cref="GeometryBuilder.ChannelSolve.Holding"/> gives.
         /// </remarks>
         public IReadOnlyList<double> Holding { get; init; } = [];
+
+        /// <summary>
+        /// The potential continued into the conductors beside each cell, for a field made
+        /// from this solve to read; null where no surface lies between nodes.
+        /// </summary>
+        /// <remarks>
+        /// It keeps the solve's cut links and two bits a node, which is what is left of the
+        /// mask once the solve is over: see <see cref="ConductorExtension3D"/>.
+        /// </remarks>
+        public ConductorExtension3D? Continuation { get; init; }
     }
 
     /// <summary>Solves a geometry channel by channel, and hands back the diagnostics.</summary>
@@ -1136,6 +1147,7 @@ public static class GeometryBuilder3D
                     })
                 {
                     Holding = [.. geometry.Electrodes.Select(e => e.Potential)],
+                    Continuation = ConductorExtension3D.Build(potential, mask),
                 },
             ];
         }
@@ -1306,6 +1318,7 @@ public static class GeometryBuilder3D
         return new ChannelSolve(index, mask.FixedCount, mask.Cuts?.CutCount ?? 0, potential, report)
         {
             Holding = [.. geometry.Electrodes.Select(Weight)],
+            Continuation = ConductorExtension3D.Build(potential, mask),
         };
     }
 

@@ -282,7 +282,7 @@ public sealed class SegmentedQuadrupoleStudy(ITestOutputHelper output)
         // passed while still printing "a hundredth of a per cent", and this page's
         // documentation quotes that line.
         // The mid-section is converged, and that is what the transmission boundary
-        // below rests on - the ion is lost at z = 38.7 mm, in the middle of a 24 mm
+        // below rests on - the ion is lost at z = 38.9 mm, in the middle of a 24 mm
         // section, nowhere near a join.
         Assert.True(
             worstMid < 5e-3,

@@ -276,6 +276,11 @@ public sealed class SolveMemoryTests(MeasuredBuilds builds, ITestOutputHelper ou
             + $"the second costs {least:F2} to {extra:F2} "
             + $"(predicted {(planTwo.PeakBytes - planOne.PeakBytes) / planOne.Nodes:F1})");
 
+        // The channel solved first keeps its potential and its continuation beside metal. These
+        // slabs' faces lie on planes of nodes and nothing of them is thin, so the continuation
+        // is its bookkeeping and a few nodes behind each face: 1.2 bytes a node, 9.2 with the
+        // potential, where the statement allows 16.7 for a geometry that is mostly surface.
+        //
         // A kept mask is the conductor mask's 9 bytes a node and its cut links' 2 - an index
         // of 1.5 and these slabs' cut arms - so 11 on top of the potential's 8, and the bound
         // sits between. It was 30 while a kept mask was 105. Kept cut links alone are 2 now,

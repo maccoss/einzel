@@ -1534,9 +1534,10 @@ public static class ProbeCommand
         {
             yield return new ValidityWarning(
                 "probe.inside-conductor",
-                $"{inside} of {samples.Count} point(s) are inside a conductor: the potential there is "
-                + "the electrode's and the field is the interpolant's, which is not a physical field "
-                + "inside metal",
+                $"{inside} of {samples.Count} point(s) are inside a conductor: the potential and the "
+                + "field there are the interpolant's, which within a cell or two of a surface is the "
+                + "field outside carried on into the metal - not what the electrode holds, and not a "
+                + "physical field inside metal",
                 WarningSeverity.Qualified);
         }
 

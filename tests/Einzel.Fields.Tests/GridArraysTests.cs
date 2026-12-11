@@ -518,9 +518,15 @@ public sealed class GridArraysTests(ITestOutputHelper output)
 
         output.WriteLine($"truth {truth:N0} B, {kept.Count} blocks kept: {SolveMemoryTests.Describe(peak, 1)}");
 
-        // The thread did disturb the process's reading: otherwise this tests nothing.
+        // The thread did disturb the process's reading: otherwise this tests nothing. Off the
+        // truth by more than a block, and either way: high by the blocks the thread kept, or
+        // low where the test host let go of more than that during the build. It does, since a
+        // thread that has read a volume field beside a thin conductor keeps two megabytes of
+        // worked-out cells (ConductorExtension3D), and a pool thread retiring between the
+        // baseline and a reading takes them with it: the process then read 15,685,552 bytes
+        // for a build that held 17,314,080, with the interval below still right to 888 bytes.
         Assert.True(peak.Foreign > 64 * 1024, $"the other thread allocated only {peak.Foreign:N0} bytes");
-        Assert.True(peak.Held > truth + (32 * 1024), $"the process read {peak.Held:N0}, not disturbed");
+        Assert.True(Math.Abs(peak.Held - truth) > 32 * 1024, $"the process read {peak.Held:N0}, not disturbed");
 
         // And the interval holds the truth, a few kilobytes wide - the arrays' headers, the
         // field and grid objects, and what the build allocated outside GridArrays. The least is

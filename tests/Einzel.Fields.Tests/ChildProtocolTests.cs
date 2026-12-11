@@ -300,16 +300,25 @@ public sealed class ChildProtocolTests(ITestOutputHelper output)
     /// The same solve measured twice in children of their own: once told to say every thirty
     /// seconds, which it never reaches, and once every five milliseconds, so that lines are
     /// written all through its measurement by the second thread. The most of the build's own
-    /// grid arrays alive at once is the same to the byte, the build is the build's alone by
-    /// the same verdicts the memory tests use, and what the second thread allocated between
-    /// two readings is far inside what those verdicts allow.
+    /// grid arrays alive at once is the same to the byte, and what the second thread allocated
+    /// for each line it wrote is a small part of what the memory tests' verdicts allow another
+    /// thread between two readings - where at the shipped interval a line comes once in
+    /// thirty seconds.
+    /// <para>
+    /// A line's cost, and not what was allocated between two readings in this test: that is
+    /// the line's cost times how many lines fit between two readings at five milliseconds a
+    /// line, which is how slow the machine is. A workstation wrote 21 lines through the
+    /// measurement and read 1,792 bytes between two readings; a loaded Linux runner wrote 211
+    /// and read 17,024, over a limit of 16,384 this test once set there, with every reading
+    /// of the build the same to the byte.
+    /// </para>
     /// </remarks>
     [Fact]
     public void SayingWhereACaseHasGotToMovesNoReading()
     {
         const string Solve = "rods=0.00005";
 
-        MeasuredBuild Measured(TimeSpan says)
+        (MeasuredBuild Build, int Lines) Measured(TimeSpan says)
         {
             var run = MeasuringChild.Measure(
                 MemoryCases.Host, JitTier.Optimized, [Solve], ChildBudget.Default with { Says = says });
@@ -330,15 +339,22 @@ public sealed class ChildProtocolTests(ITestOutputHelper output)
 
             Assert.True(says > TimeSpan.FromSeconds(1) ? lines == 0 : lines >= 3, $"{lines} lines saying where it had got to");
 
-            return build;
+            return (build, lines);
         }
 
-        var quiet = Measured(ChildBudget.Default.Says);
-        var talking = Measured(TimeSpan.FromMilliseconds(5));
+        var (quiet, _) = Measured(ChildBudget.Default.Says);
+        var (talking, lines) = Measured(TimeSpan.FromMilliseconds(5));
 
         Assert.Equal(quiet.Peak.Tracked, talking.Peak.Tracked);
         Assert.Equal(quiet.Peak.Readings, talking.Peak.Readings);
-        Assert.True(talking.Peak.ForeignBurst < LiveVerdict.MostForeignBurst / 4, $"{talking.Peak.ForeignBurst} bytes");
+
+        // What other threads allocated over the whole measurement, less what they did with
+        // nothing said, for each line said.
+        var aLine = (talking.Peak.Foreign - quiet.Peak.Foreign) / (double)lines;
+
+        output.WriteLine($"{aLine:F0} bytes a line; {talking.Peak.ForeignBurst} bytes the most between two readings");
+
+        Assert.True(aLine < LiveVerdict.MostForeignBurst / 16.0, $"{aLine:F0} bytes a line");
     }
 
     /// <summary>

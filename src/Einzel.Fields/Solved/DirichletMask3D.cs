@@ -258,6 +258,29 @@ public sealed class CutLinks3D
     /// </remarks>
     public int CutArms(int i, int j, int k) => _arms[Grid.Index(i, j, k)];
 
+    /// <summary>Which of a node's arms are cut, by the node's index in the grid.</summary>
+    /// <param name="node">The node's index, as <see cref="Grid3D.Index"/> gives it.</param>
+    internal int CutArmsAt(int node) => _arms[node];
+
+    /// <summary>Reads one cut arm by the node's index in the grid.</summary>
+    /// <param name="node">The node's index, as <see cref="Grid3D.Index"/> gives it.</param>
+    /// <param name="arm">Which arm, as <c>(int)</c> of an <see cref="Arm3D"/>.</param>
+    /// <param name="potential">The potential at the cut, when there is one; zero when there is not.</param>
+    /// <returns>The fraction of a cell to the surface; one when the arm is not cut.</returns>
+    internal double FractionAt(int node, int arm, out double potential)
+    {
+        if ((_arms[node] & (1 << arm)) == 0)
+        {
+            potential = 0.0;
+            return 1.0;
+        }
+
+        var slot = Slot(node, arm);
+
+        potential = _potential[slot];
+        return _fraction[slot];
+    }
+
     /// <summary>Reads one arm.</summary>
     /// <param name="i">Node index along x.</param>
     /// <param name="j">Node index along y.</param>
@@ -445,6 +468,10 @@ public sealed class DirichletMask3D : IReusableMask
     /// <param name="k">Node index along z.</param>
     /// <returns><see langword="true"/> when fixed.</returns>
     public bool IsFixed(int i, int j, int k) => _fixed[Grid.Index(i, j, k)];
+
+    /// <summary>Whether a node holds a fixed potential, by its index in the grid.</summary>
+    /// <param name="node">The node's index, as <see cref="Grid3D.Index"/> gives it.</param>
+    internal bool IsFixedAt(int node) => _fixed[node];
 
     /// <summary>The potential a fixed node holds.</summary>
     /// <param name="i">Node index along x.</param>

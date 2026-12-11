@@ -1228,52 +1228,169 @@ Five decisions worth knowing.
 
 What it does not do. A cell whose free corners are not joined by uncut edges (a conductor
 thinner than a cell passes through it) is left as it was, and so is a cell on the edge of
-the domain. **The volume interpolant is not changed**: a tricubic stencil is 64 nodes and a
-continued copy per near-surface cell would be half a kilobyte each, which on a volume mesh
-is too much to hold that way. And a sharp corner has a singular field that no polynomial
-continues.
-
-**The same kink is in every volume field, measured.** A sphere of 5 mm radius at 1000 V
-inside a grounded block with a concentric 16 mm spherical cavity cut out of it has a field
-that is exactly radial, `V / (1/a - 1/b) / r^2`, with nothing approximated. Worst relative
-error of the interpolated field over 2,000 directions (`FieldNearConductor3DTests`):
-
-| from the inner sphere | 32 intervals | 64 | 128 |
-| --- | --- | --- | --- |
-| 0.1 cell | 56.6 % | 55.9 % | 55.4 % |
-| 0.25 cell | 42.5 % | 42.4 % | 42.1 % |
-| 0.5 cell | 23.5 % | 24.7 % | 25.3 % |
-| 1 cell | 16.4 % | 14.3 % | 13.1 % |
-| 1.5 cells | 3.6 % | 3.5 % | 3.8 % |
-| 2 cells | 3.0 % | 0.88 % | 0.37 % |
-| 4 cells | 2.1 % | 0.77 % | 0.22 % |
-
-The same picture as the plane's before its fix: a band a cell and a half wide in which the
-error does not fall with the mesh, and convergence outside it. Refining a volume model
-narrows the band and leaves the error inside it alone, so a flight that passes within a cell
-or two of metal - an aperture's rim, a slot's wall, the gap between trap rods - does not
-converge the way the rest of the model does. The test asserts the band is there and fails
-on the day it is fixed, to be replaced then by the bound the fix reaches.
-
-Why it is not the plane's fix with a third axis. The plane holds a continued stencil for
-every cell beside metal. Counted on the shipped volume templates, the cells with a free
-corner and metal or a cut arm somewhere in their sixty-four-node stencil are:
-
-| template (solve) | nodes | cells beside metal | held at 512 bytes a cell |
-| --- | --- | --- | --- |
-| `astral-3d` | 1,122,833 | 64.6 % | 244 bytes a node, 261 MiB |
-| `linear-ion-trap-3d` (trap) | 1,085,825 | 44.6 % | 186 bytes a node, 193 MiB |
-| `linear-ion-trap-3d` (each detector) | 1,081,665 | 20.9 % | 73 bytes a node, 76 MiB |
-| `c-trap` | 139,425 | 41.8 % | 144 bytes a node, 19 MiB |
-| `segmented-quadrupole` | 545,025 | 38.1 % | 150 bytes a node, 78 MiB |
-
-Counted once by a throwaway probe; no test holds these. The field such a table would serve
-is eight bytes a node, and the solve that made it peaks near 150, so holding it for every
-cell would make the kept field several times larger than the solve. A volume version has to
-work a cell's continuation out when an ion reaches it, or hold it far more compactly.
+the domain. And a sharp corner has a singular field that no polynomial continues.
 
 It costs 128 bytes for each cell beside a conductor, held with the field, and two bits a
 cell to find them. On the test rod that is 260 of 16,384 cells.
+
+**A mesh that cuts no link is continued too.** A model written in round numbers on a round
+mesh puts every face on a line of nodes; no stencil arm is cut, each simply ends on a
+surface node. The continuation was built only where some link was cut, so such a mesh got
+none, and the field a fiftieth of a cell from a plate was the cubic through the kink:
+-41,097 V/m against -76,190, 46 percent out. The volume had the same gap and it was found
+there first; in a cross-section the lines were already carried on from surface nodes, and
+all that was missing was not returning early.
+
+### The same in a volume, held by the node
+
+**The same kink was in every volume field.** A sphere of 5 mm radius at 1000 V inside a
+grounded block with a concentric 16 mm spherical cavity cut out of it has a field that is
+exactly radial, `V / (1/a - 1/b) / r^2`, with nothing approximated. Worst relative error of
+the interpolated field over 2,000 directions (`FieldNearConductor3DTests`), read from the
+nodes alone and then with the continuation:
+
+| from the inner sphere | 32, before | 64, before | 128, before | 32, after | 64, after | 128, after |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.1 cell | 56.6 % | 55.9 % | 55.4 % | 6.4 % | 2.3 % | 0.71 % |
+| 0.25 cell | 42.5 % | 42.4 % | 42.1 % | 5.7 % | 1.5 % | 0.49 % |
+| 0.5 cell | 23.5 % | 24.7 % | 25.3 % | 4.7 % | 1.1 % | 0.32 % |
+| 1 cell | 16.4 % | 14.3 % | 13.1 % | 3.5 % | 0.94 % | 0.29 % |
+| 1.5 cells | 3.6 % | 3.5 % | 3.8 % | 1.8 % | 0.74 % | 0.25 % |
+| 2 cells | 3.0 % | 0.88 % | 0.37 % | 3.0 % | 0.88 % | 0.22 % |
+| 4 cells | 2.1 % | 0.77 % | 0.22 % | 2.1 % | 0.77 % | 0.22 % |
+
+Before, a band a cell and a half wide in which the error did not fall with the mesh; after,
+the error a tenth of a cell from the surface is within a factor of about three of the error
+four cells away at every mesh, and falls with it. The sphere is four cells in radius at 32
+intervals, which is as coarse as a curved electrode is ever meshed.
+
+**It is not the plane's fix with a third axis** (`ConductorExtension3D`). The plane holds a
+continued stencil for every cell beside metal. A tricubic stencil is 64 nodes, and on the
+shipped volume templates 21 to 65 percent of cells have metal or a cut arm in theirs:
+stored that way it is 73 to 244 bytes a node, 261 MiB on the Astral at its shipped cell,
+whose solved field is 9 MiB. So the volume gives **each node inside the metal one value**,
+the potential outside carried on to where the node is, and a cell reads its sixty-four
+nodes as they are or as they were given. What is kept is eight bytes for each such node and
+under a byte a node of bookkeeping: 1.8 to 6.6 bytes a node on the shipped templates
+(`CutArmAllowanceTests` measures every one against the 8.7 the memory statement bills).
+
+One value a node is also what makes it smooth, and that was found by getting it wrong. A
+first version worked each cell's stencil out for that cell, as the plane does. At the rim
+of a plate under a cell thick the cell under the plate and the cell beside the rim disagreed
+about a node they share, and the potential stepped by 0.195 of the field times a cell across
+the face between them: energy an ion crossing there gains or loses for nothing. No rule for
+"which side is this cell on" can be continuous round a rim, because round a rim the two
+sides are one space. A value that belongs to the node is read the same by every cell, so
+the interpolant is as smooth across a cell face beside metal as anywhere: the field steps by
+at most 5e-7 of itself and the potential by 2e-7 of a cell's worth - the resolution of the
+measurement - beside a sphere, a cube, a rod's end, a thick plate and a thin plate's rim.
+
+How a node gets its value.
+
+- **The parabolas.** Along each grid line through the node, back through the metal to the
+  first free node: the polynomial through that node, the one behind it and the surface
+  point its cut link records, carried on. A node takes the lines that reach it soonest and
+  no others, weighed by one over the square of how far each is carried.
+- **A face on a plane of nodes is a surface at the node.** No link is cut there: the arm
+  ends on a fixed node, which holds the surface's potential. The line is carried on from it
+  as from a cut a whole cell along. This was missed at first because every test geometry
+  had been put off the node planes on purpose; a plate written in round numbers on a round
+  mesh then read -41,097 V/m a fiftieth of a cell from its face against an exact -76,190.
+  A mesh on which every face lies on a plane cuts no link anywhere and still has surfaces;
+  a continuation is built for it all the same.
+- **The lines carried further.** A node no parabola reaches within two nodes - behind a
+  surface across the grid's diagonal - takes the same lines carried on straight, and their
+  mean. Left at the metal's potential such nodes put the field a tenth of a cell from the
+  sphere out by 14 percent at 64 intervals and 18 at 128.
+- **A corner keeps the metal's potential**, as in the plane, but the line is drawn at a
+  fifth and not a half: at a half the interpolant stood 1.9 percent above a rod's potential
+  beside the rim of its end, at a fifth 0.05. At a tenth, nodes beside a sphere eight cells
+  in radius are taken for corners and the field there is 36 percent out.
+- **A surface near a node leaves that node out below a quarter of a cell**, where the plane
+  says a half: measured on the sphere, a quarter is better at every mesh and a tenth no
+  better again.
+
+**A node can have two sides.** A node inside a plate a cell or two thick is reached by
+lines from both faces, and the field on one face is no part of the field on the other.
+Whether a node is such a node is a question about the node, not about who is asking: are
+the free nodes its lines start from joined to one another through free space within two
+nodes of it. Round the edge of a plate they are, and the node has one value. Through a
+plate they are not, and a cell reads that node as continued from the free nodes joined,
+within two nodes of the node, to the cell's own corners. Two cells an ion can pass between
+share a free corner, so they are joined to the same ones and read the same value. The same
+holds for a free node across a conductor thinner than a cell, and for a node that is on the
+surface for one side and behind it for the other. Checked on three plates where the field is
+exactly uniform in each gap and different in the two, with the middle plate 0.3 to 2 cells
+thick and its faces on node planes, between them, or one of each: the field a fiftieth of
+a cell from either face is that gap's own to a part in a million (the plate that holds no
+node at all is asked from the next cell on, for the reason below).
+
+A cell holding such a node is worked out when it is first asked for (about 3 microseconds)
+and kept by the thread that asked, 4,096 cells a thread; every other cell beside metal is
+read straight from the table at the cost of an ordinary read. The answer does not depend on
+what a thread has kept, and reading allocates nothing, both asserted.
+
+What it does not do. A cell a conductor thinner than a cell passes through has corners on
+both sides and is read from the nodes as solved. The layer of cells against a face of the
+domain keeps the interpolant's own edge rule. Inside an ideal grid, which an ion flies
+through, the potential is the grid's own (next section). Inside solid metal, within a cell of the surface,
+the interpolant reads the continuation and so goes on rising past what the electrode holds
+(133 V inside a 100 V sphere): no ion is there, `einzel probe` says so on such a row, and
+the potential surface draws what the electrode holds. And each basis pattern of a driven
+volume carries its own continuation; the corner rule compares values, so the continuation
+of a sum is not exactly the sum of the continuations where a node sits on the line.
+
+Every flight through a volume solve that passes within two cells of a conductor moves, so
+the solver-behavior version is 13. On the shipped volume templates almost nothing does:
+see `docs/changelog.md`.
+
+### Inside an ideal grid: the grid's own potential, joined to what is read outside
+
+A transparent electrode is flown through, so the potential inside it is read. Two ways of
+reading it were tried and both were wrong.
+
+- **The continuation** is the potential outside carried on into the metal: a ramp, where
+  an ion inside a grid should find none. In a cross-section it stood 0.26 V above a grid
+  two cells thick in 2 kV/m, ten times the thermal energy of an ion in gas.
+- **The nodes as solved** are a cubic through the kink at the face. That is continuous with
+  what is read outside only if the outside is read the same way, and beside metal it is
+  not: outside, the interpolant reads the continuation, which meets the grid's potential at
+  the face. With a face half way between two planes of nodes the inside stood **0.1875 of
+  the field times a cell** from the potential just outside it - 9.1 V on a 1000 V grid in
+  the test geometry - and an ion crossing the face gained or lost that with no force behind
+  it. Nothing at a face on a plane of nodes, which is where the grid tests had put theirs.
+
+The inside of a conductor is at the conductor's potential, so that is what is read: the
+potential of the node deepest inside the grid, and no field. **And the join is made
+exact.** What the interpolant reads on the face is the grid's potential only to its own
+error there - nothing in a uniform field, 0.19 V of 1000 three cells from a corner of the
+grid in the test - and left alone that error is a smaller step of the same kind. Within a
+quarter of a cell of the face the potential is the grid's plus the error at the nearest
+point of the face, faded smoothly to nothing with depth, and the field there is the slope
+of that potential. Only the error is faded, never the outside potential carried on.
+
+Measured in both dimensions, on a grid between two gaps of different field with its faces
+at six placements in the mesh: no step at either face beyond the field across the two
+nanometers between the readings, the gap's own field a fiftieth of a cell outside each
+face, and the grid's potential inside. End to end, an ion through a grid in a
+time-of-flight source arrives within **2e-9** of the closed form with the grid's near face
+on a line of nodes and 0.4, 0.5 and 0.8 of a cell past one, where it was 5.2e-6, 1.3e-3,
+1.4e-3 and 7.7e-4 early.
+
+**A face written on a line of nodes is a rounding from the node.** Which cells are wholly
+inside a grid is asked, in a cross-section, of the grid's own outline at the cell's four
+corners - and a mesh from -1 mm in quarter millimeters has its forty-fourth node at
+0.009999999999999998, not at the 0.01 the face was written at. The mask fixes that node as
+the grid's with a billionth of a cell to spare; asked exactly, the corner was outside, the
+cell was not wholly the grid's, and it was read from the nodes as solved. That was the
+5.2e-6 above, and it survived the rest of this fix until the corners were asked with the
+mask's own slack. The volume asks the mask's fixed nodes and never had the question.
+
+**Where it is not done.** A cell a grid thinner than a cell passes through reads the nodes
+as solved outside the grid, so it does inside too: wrong on both sides, and no step. So
+does a cell with a free corner and no continuation. And a grid that holds no node at all
+has no potential to be read as. Give a grid a cell or two of thickness, as the format page
+says.
 
 ## Galerkin coarsening, and the choice between two hierarchies
 

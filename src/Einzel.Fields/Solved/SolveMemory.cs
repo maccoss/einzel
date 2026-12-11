@@ -355,6 +355,37 @@ public static class SolveMemoryModel
     /// </remarks>
     public const double RetainedPerChannel = sizeof(double);
 
+    /// <summary>
+    /// The nodes inside the metal a volume channel's continuation gives a value, for each node
+    /// of the grid, that the statement bills for.
+    /// </summary>
+    /// <remarks>
+    /// They are the metal nodes within two of a free one, so like the cut arms they follow the
+    /// conductors' surfaces and cannot be known without rasterizing. The densest shipped
+    /// template is the linear ion trap's trap solve; <c>CutArmAllowanceTests</c> measures every
+    /// one against this, by enumeration.
+    /// </remarks>
+    public const double VolumeContinuedNodesPerNode = 0.3;
+
+    /// <summary>
+    /// What a volume channel's continuation beside metal keeps
+    /// (<see cref="ConductorExtension3D"/>), in bytes a node: its bookkeeping, eight bytes for
+    /// each node given a value, and the solve's cut links, which it keeps where any conductor
+    /// is thin enough for a node to have two sides.
+    /// </summary>
+    public const double VolumeContinuation =
+        ConductorExtension3D.BytesPerNode + (VolumeContinuedNodesPerNode * sizeof(double)) + VolumeCutLinks;
+
+    /// <summary>
+    /// What a finished volume field keeps per channel: its solved potential and its
+    /// continuation beside metal.
+    /// </summary>
+    /// <remarks>
+    /// <b>Not billed: what a thread keeps</b> of the cells it has worked out beside a thin
+    /// conductor, two megabytes for each thread that has read such a field, whatever the mesh.
+    /// </remarks>
+    public const double VolumeRetainedPerChannel = RetainedPerChannel + VolumeContinuation;
+
     /// <summary>What a build holds at its peak, given one channel's working set.</summary>
     /// <param name="nodes">Nodes on the finest grid.</param>
     /// <param name="channels">How many basis solves the build makes.</param>
@@ -365,7 +396,17 @@ public static class SolveMemoryModel
     /// Channels are solved one at a time and each keeps only its potential, so the peak is one
     /// working set plus the potentials of every channel solved before it.
     /// </remarks>
-    public static SolveMemory For(long nodes, int channels, double workingPerNode, bool galerkin)
+    public static SolveMemory For(long nodes, int channels, double workingPerNode, bool galerkin) =>
+        For(nodes, channels, workingPerNode, galerkin, RetainedPerChannel);
+
+    /// <summary>What a build holds at its peak, given one channel's working set and what each keeps.</summary>
+    /// <param name="nodes">Nodes on the finest grid.</param>
+    /// <param name="channels">How many basis solves the build makes.</param>
+    /// <param name="workingPerNode">One channel's working set, in bytes a node.</param>
+    /// <param name="galerkin">Whether that working set is the Galerkin one.</param>
+    /// <param name="retainedPerNode">What a finished channel keeps, in bytes a node.</param>
+    /// <returns>The statement.</returns>
+    public static SolveMemory For(long nodes, int channels, double workingPerNode, bool galerkin, double retainedPerNode)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(nodes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(channels);
@@ -374,7 +415,7 @@ public static class SolveMemoryModel
             nodes,
             channels,
             galerkin,
-            nodes * (workingPerNode + (RetainedPerChannel * (channels - 1))),
-            nodes * RetainedPerChannel * channels);
+            nodes * (workingPerNode + (retainedPerNode * (channels - 1))),
+            nodes * retainedPerNode * channels);
     }
 }

@@ -255,25 +255,38 @@ public sealed class Geometry3DTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void TheInterpolantOvershootsALittleAtAConductorSurface()
+    public void OutsideAConductorTheInterpolantStaysWithinWhatItHolds()
     {
-        // Stated and bounded rather than discovered later. A cubic through the step
-        // from vacuum to a charged surface overshoots; it is a property of the
-        // interpolant, it is about a per cent here, and it happens just outside the
-        // metal where an ion is about to be absorbed anyway.
+        // Read from the nodes alone, a cubic through the step from vacuum to a charged surface
+        // overshot by about a percent just outside the metal. Beside a conductor the
+        // interpolant now reads the potential continued into the metal (ConductorExtension3D),
+        // which has no step to overshoot: outside the sphere it stays under what the sphere
+        // holds. Inside, in the cells the surface passes through, it reads that continuation -
+        // the outside potential carried on, which goes on rising - and not the metal's own.
         var (field, _) = GeometryBuilder3D.Build(Sphere(0.003, 0.012, 24));
 
-        var peak = 0.0;
+        var outside = 0.0;
+        var inside = 0.0;
 
-        for (var s = -30; s <= 30; s++)
+        for (var s = -3000; s <= 3000; s++)
         {
-            var point = new Vec3(0.0004 * s, 0.0, 0.0);
-            peak = Math.Max(peak, field.PotentialAt(in point));
+            var point = new Vec3(0.000004 * s, 0.0, 0.0);
+            var potential = field.PotentialAt(in point);
+
+            if (Math.Abs(point.X) >= 0.003)
+            {
+                outside = Math.Max(outside, potential);
+            }
+            else
+            {
+                inside = Math.Max(inside, potential);
+            }
         }
 
-        output.WriteLine($"peak interpolated potential {peak:F3} V against {Applied:F0} applied");
+        output.WriteLine($"highest interpolated potential {outside:F3} V outside the sphere and {inside:F3} V inside it, against {Applied:F0} applied");
 
-        Assert.InRange(peak, Applied, Applied * 1.05);
+        Assert.InRange(outside, Applied * 0.98, Applied * 1.002);
+        Assert.True(inside > Applied * 1.05, $"inside the surface's cells the interpolant reads {inside:F3} V: the continuation is not in use");
     }
 
     [Fact]
