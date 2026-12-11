@@ -24,7 +24,14 @@ public sealed record MirrorPairFlight(
     double DriftDistanceMetres,
     int Reflections,
     double EnergyDrift,
-    TrajectoryOutcome Outcome = TrajectoryOutcome.StopConditionMet);
+    TrajectoryOutcome Outcome = TrajectoryOutcome.StopConditionMet)
+{
+    /// <summary>
+    /// What the mirror's solve said of itself (see <see cref="PlanarMirror.Warnings"/>): empty
+    /// for a mirror that converged with nothing found.
+    /// </summary>
+    public IReadOnlyList<Einzel.Core.Results.ValidityWarning> Warnings { get; init; } = [];
+}
 
 /// <summary>
 /// Two planar mirrors facing each other, with an ion oscillating between them
@@ -97,6 +104,12 @@ public sealed class MirrorPair
     public IElectrostaticField Field => _field;
 
     /// <summary>
+    /// What the mirror's solve said of itself; every <see cref="Fly"/> carries these, and
+    /// <see cref="Period"/>, which returns a bare number, does not, so read them here.
+    /// </summary>
+    public IReadOnlyList<Einzel.Core.Results.ValidityWarning> Warnings => Mirror.Warnings;
+
+    /// <summary>
     /// The cap-to-cap distance that puts a mirror pair at its first-order energy
     /// focus, given a turning depth.
     /// </summary>
@@ -153,7 +166,15 @@ public sealed class MirrorPair
         Quantity kineticEnergy,
         Quantity inclination,
         int oscillations,
-        IntegrationSettings? settings = null)
+        IntegrationSettings? settings = null) =>
+        Flown(species, kineticEnergy, inclination, oscillations, settings) with { Warnings = Mirror.Warnings };
+
+    private MirrorPairFlight Flown(
+        IonSpecies species,
+        Quantity kineticEnergy,
+        Quantity inclination,
+        int oscillations,
+        IntegrationSettings? settings)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(oscillations);
 
