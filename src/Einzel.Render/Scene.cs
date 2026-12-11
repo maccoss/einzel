@@ -45,7 +45,19 @@ public sealed record ScenePath(
     IReadOnlyList<PagePoint> Points,
     bool Closed,
     PathStyle Style,
-    string Layer = "geometry");
+    string Layer = "geometry")
+{
+    /// <summary>
+    /// Further closed outlines of the same shape, painted with the first by the even-odd
+    /// rule: one that lies inside the first is a hole in it. Empty for a plain path.
+    /// </summary>
+    /// <remarks>
+    /// What a conductor with a bore through it needs. Its section is two outlines, the
+    /// block's and the bore's, and filled one after the other the second paints the bore
+    /// solid. As one shape the bore is unpainted, and what is drawn under it shows.
+    /// </remarks>
+    public IReadOnlyList<IReadOnlyList<PagePoint>> Rings { get; init; } = [];
+}
 
 /// <summary>Where a text run sits relative to its anchor point.</summary>
 public enum TextAnchor

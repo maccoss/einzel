@@ -2418,11 +2418,9 @@ public static class ModelValidator
                 return false;
             }
 
-            var moved = a.Shape != b.Shape
-                || a.MinX != b.MinX || a.MaxX != b.MaxX
-                || a.MinY != b.MinY || a.MaxY != b.MaxY
-                || a.CentreX != b.CentreX || a.CentreY != b.CentreY || a.Radius != b.Radius
-                || !a.Vertices.SequenceEqual(b.Vertices);
+            // Its holes too: a stage that moved or resized a bore would change the metal as
+            // surely as one that moved the electrode.
+            var moved = !SamePlace(a, b);
 
             if (moved)
             {
@@ -4440,9 +4438,9 @@ public static class ModelValidator
         {
             var single = CompileElectrode(declared, name, path, drives, p, errors);
 
-            if (single is not null)
+            if (single is not null && WithPlaneHoles(single, declared, path, p, errors) is { } cut)
             {
-                into.Add(single with { Transparent = declared.Transparent });
+                into.Add(cut with { Transparent = declared.Transparent });
             }
 
             return;
@@ -4504,11 +4502,180 @@ public static class ModelValidator
                 scoped,
                 errors);
 
-            if (copy is not null)
+            if (copy is not null
+                && WithPlaneHoles(
+                    copy,
+                    declared,
+                    $"{path}/repeat/{k.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+                    scoped,
+                    errors) is { } cut)
             {
-                into.Add(copy with { Transparent = declared.Transparent });
+                into.Add(cut with { Transparent = declared.Transparent });
             }
         }
+    }
+
+    /// <summary>The shapes a hole in a cross-section electrode may be.</summary>
+    private static readonly string[] PlaneHoleShapes = ["rectangle", "disc"];
+
+    /// <summary>Compiles the shapes cut out of a cross-section electrode and attaches them.</summary>
+    /// <returns>The electrode with its holes, or null when a hole was refused.</returns>
+    /// <remarks>
+    /// The cross-section's half of the volume electrode's holes, held to the same things: a
+    /// hole is compiled as the electrode of the same shape would be, so its bounds and radius
+    /// are checked by the code that checks an electrode's; it is one of the convex shapes;
+    /// it has an inside, which a rectangle of no width does not; and it reaches the electrode
+    /// it is cut from, since a hole clear of its electrode cuts nothing and is a slip in a
+    /// placement far more often than an intention.
+    /// </remarks>
+    private static CompiledElectrode? WithPlaneHoles(
+        CompiledElectrode electrode,
+        ElectrodeDocument declared,
+        string path,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors)
+    {
+        if (declared.Subtract is not { Count: > 0 } subtract)
+        {
+            return electrode;
+        }
+
+        if (electrode.Shape == ElectrodeShape.EdgeProfile)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"{path}/subtract",
+                Constraint =
+                    $"'{electrode.Name}' is an edge profile, which is the edge of its solve and has no "
+                    + "metal to cut a shape out of",
+                Suggestion = "remove 'subtract', or write the conductor as a rectangle, a disc or a polygon",
+            });
+
+            return null;
+        }
+
+        var holes = new List<CompiledElectrode>(subtract.Count);
+        var bounds = PlaneBounds(electrode);
+        var refused = false;
+
+        for (var i = 0; i < subtract.Count; i++)
+        {
+            var hole = subtract[i];
+            var at = $"{path}/subtract/{i.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+
+            if (hole.Shape is null || !PlaneHoleShapes.Contains(hole.Shape, StringComparer.Ordinal))
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{at}/shape",
+                    Constraint =
+                        $"a shape cut out of electrode '{electrode.Name}' is a rectangle or a disc, "
+                        + $"and this one is {(hole.Shape is null ? "not given" : $"'{hole.Shape}'")}",
+                    Suggestion =
+                        "use \"rectangle\" or \"disc\"; a cut-out of another outline that opens on a face "
+                        + "is written into the electrode's own polygon",
+                });
+
+                refused = true;
+                continue;
+            }
+
+            var compiled = CompileElectrode(
+                new ElectrodeDocument
+                {
+                    Shape = hole.Shape,
+                    MinX = hole.MinX, MinY = hole.MinY, MaxX = hole.MaxX, MaxY = hole.MaxY,
+                    CentreX = hole.CentreX, CentreY = hole.CentreY, Radius = hole.Radius,
+                    Potential = new QuantityValue(0.0, "V"),
+                },
+                $"{electrode.Name} hole {i.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+                at,
+                [],
+                p,
+                errors);
+
+            if (compiled is null)
+            {
+                refused = true;
+                continue;
+            }
+
+            var cut = PlaneBounds(compiled);
+
+            // A rectangle of no width is a line, which as an electrode is a thin plate and as
+            // a hole is nothing.
+            if (cut.MaxX <= cut.MinX || cut.MaxY <= cut.MinY)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = at,
+                    Constraint =
+                        $"this shape is cut out of electrode '{electrode.Name}' and has no inside: "
+                        + "it is no wider than a line, so it cuts nothing",
+                    Observed = new ObservedValue(
+                        Math.Min(cut.MaxX - cut.MinX, cut.MaxY - cut.MinY), "m"),
+                    Suggestion = "give the hole a width and a height, or remove it",
+                });
+
+                refused = true;
+                continue;
+            }
+
+            if (cut.MinX > bounds.MaxX || cut.MaxX < bounds.MinX
+                || cut.MinY > bounds.MaxY || cut.MaxY < bounds.MinY)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = at,
+                    Constraint =
+                        $"this shape is cut out of electrode '{electrode.Name}' and does not reach it: "
+                        + "the two do not overlap along at least one axis, so it cuts nothing",
+                    Suggestion = "check the hole's placement against the electrode's, or remove it",
+                });
+
+                refused = true;
+                continue;
+            }
+
+            holes.Add(compiled);
+        }
+
+        return refused ? null : electrode with { Holes = holes };
+    }
+
+    /// <summary>The box round a cross-section electrode that has an inside.</summary>
+    private static (double MinX, double MinY, double MaxX, double MaxY) PlaneBounds(CompiledElectrode electrode) =>
+        electrode.Shape == ElectrodeShape.Disc
+            ? (electrode.CentreX - electrode.Radius, electrode.CentreY - electrode.Radius,
+                electrode.CentreX + electrode.Radius, electrode.CentreY + electrode.Radius)
+            : (electrode.MinX, electrode.MinY, electrode.MaxX, electrode.MaxY);
+
+    /// <summary>Whether two compiled cross-section shapes are the same shape in the same place.</summary>
+    private static bool SamePlace(CompiledElectrode a, CompiledElectrode b)
+    {
+        if (a.Shape != b.Shape
+            || a.MinX != b.MinX || a.MaxX != b.MaxX
+            || a.MinY != b.MinY || a.MaxY != b.MaxY
+            || a.CentreX != b.CentreX || a.CentreY != b.CentreY || a.Radius != b.Radius
+            || !a.Vertices.SequenceEqual(b.Vertices)
+            || a.Holes.Count != b.Holes.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < a.Holes.Count; i++)
+        {
+            if (!SamePlace(a.Holes[i], b.Holes[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>What an electrode is called: its own name, or one made from its position.</summary>

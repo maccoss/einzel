@@ -7686,3 +7686,85 @@ Two findings from Stage 1 that bear on the spec:
   sequenced trajectory leg's naming of a miss, which no model reaches since a sequence that
   steps a density refuses `planes`. No shipped model declares a further plane, so no
   published number moves and the solver-behaviour version stays at 14.
+
+- **A shape may be cut out of a cross-section electrode (schema 0.25), and doing it found
+  the volume's holes losing their rims.** `subtract` on a `solved2d` electrode lists
+  rectangles and discs where it has no metal. The volume got this in schema 0.21 and the
+  cross-section was left out as low value: a slot that opens on a face is two rectangles or
+  a polygon. What an outline cannot write is a hole with metal all round it - a block with a
+  bore, a housing round a rod set - since a polygon is one closed line.
+
+  **The volume's design, a dimension down.** The electrode's two queries answer for the cut
+  shape - the distance is the larger of the solid's and each hole's negated, the first entry
+  walks into the solid, across any hole it is in, and into the solid again - so the cut
+  cells, an ion's strike, a density's absorber and the 3-D drawing see a hole with no code of
+  their own. Three places decide things by shape and needed telling: the raster of a
+  rectangle and a disc (which keep their own arithmetic for the solid and ask only whether a
+  node is in a hole), the plane's overlap check (exact pair tests on the declared shapes,
+  which a rod through a bore fails; with holes it goes on to look for a point strictly inside
+  both), and the stage check that an electrode has not moved.
+
+  | check | result |
+  | --- | --- |
+  | a rod at 100 V in a bored grounded block, against `V ln(b/r) / ln(b/a)`, 1,800 points | 3.24e-2 / 8.34e-3 / 2.10e-3 V at 64 / 128 / 256 intervals: fourfold a halving |
+  | a slot through a plate against the two plates it leaves, 20,000 segments | the same points metal; 13,239 segments meet metal, at the same fraction to the bit |
+  | the two meshed, faces between lines of nodes | the same operator and boundary values, bit for bit |
+  | the two meshed, faces on lines of nodes, slot through and slot flush | the same 322 nodes fixed, node for node |
+  | a disc less a disc | 293 nodes free in the bore, 868 fixed in the wall, 100.000000 V inside the ring |
+  | the corpus's slit as one slotted plate | 1,363 of 2,000 arrive and 637 are lost, as with two jaws; with no slot, none arrive |
+  | a rod through a bore, a rod that just fits one, a rod through the metal, a rod beside a bore | allowed, allowed, refused, refused |
+  | three repeated plates, slots aligned and stepped by the index | through all three; onto the second, at 4.000 mm |
+  | a square written as a polygon, with a bore, against the rectangle | the same nodes fixed, 523 free in the bore, fields 0 V apart |
+  | a groove in an axisymmetric tube against the three rings it leaves | the same operator to the bit; 99.767622 V in the groove both ways |
+
+  **The rim of a mouth is not the mouth, and the volume had it wrong.** A slot written to
+  end exactly on the faces it opens through is open across its mouth by a rule the volume
+  work added: a point on the hole's surface and on the solid's at once is the hole's. That
+  is also true of the *rim*, where the slot's wall meets the face - and there the plate goes
+  on along the face beyond the wall, so the point is an edge of the metal. Both were being
+  called open. It shows only when the slot's walls and the plate's faces all lie on lines
+  of nodes, which the volume's tests never had together: its flush-slot test put the faces
+  on planes of nodes and the walls between them. With both on planes, the cut plate fixes
+  4,740 nodes and the two plates 4,812; in the plane, four corner nodes of 322. A point on
+  both surfaces is now asked whether any of a ring of points round it, a millionth of the
+  hole's size away, is in the solid and clear of the hole (`MetalBeside`); the mouth has
+  none and the rim has. Fixed in both dimensions; no shipped template or example declares
+  a hole, so nothing published moves. A user's volume model with such a hole meshes
+  differently, so the solver-behaviour version goes to 15.
+
+  **A vector section painted a bore solid.** A section fills each outline it traces, and a
+  bored block has two. An outline inside another of the same conductor is now a ring in
+  that conductor's path, painted by the even-odd rule in SVG and PDF (`ScenePath.Rings`),
+  so the bore is a hole and what is in it shows. This was already wrong for a volume
+  electrode with a hole cut across its axis, and for a revolved ring.
+
+  **Comparing two meshes to the bit asked too much on lines of nodes.** An arm that ends
+  on a fixed node is the same arm whether it is recorded as cut there at a fraction of
+  0.9999999999999998 or not recorded at all, and which of those a rounding gives differs
+  between a slot's far wall and a plate's near face. The on-lines cases compare node by
+  node and arm by arm with a billionth of an arm allowed; the between-lines case is still
+  bit for bit.
+
+  **Twenty-eight deliberate breaks, twenty-seven failing a test.** In the electrode: the
+  distance ignoring holes, no node in a hole, the rim open and the mouth metal (in each
+  dimension), the entry ignoring holes, the slack not turned round for a hole, no
+  allowance at a hole's end, the solid asked again from the hole's end itself, an arm along
+  a hole's edge never asked, the size ignoring holes. In the validator: a hole in an edge
+  profile, any shape as a hole, a hole with no inside, a hole clear of its electrode, a
+  stage moving a hole, and a single or a repeated electrode losing its holes. In the mesh:
+  a rectangle or a disc rastered over its holes. In the overlap check: holes ignored, and
+  holed electrodes never overlapping. In the drawing: the bore as a second block, the SVG
+  without its rule or without its ring, the PDF painted by the ordinary operator. **Two
+  passed at first** - the slack not turned round, and the arm along an edge never asked -
+  because the mesh never asks either question in a way that shows: an arm along a wall
+  inside the plate runs between two fixed nodes and is not an arm, and one across a flush
+  mouth that wrongly meets metal at once is discarded as a rounding. A test asks both
+  directly now (`ASegmentAlongAHolesWallIsInTheMetal`). **The one that still passes**
+  makes touching count as shared metal in the overlap search, by a ten-thousandth of the
+  shared box: the search asks at the middles of its cells, which are never that near a
+  surface two conductors share, so the margin it removes is not what keeps a rod that
+  just fits its bore allowed. The margin stays, and is not claimed to be tested.
+
+  **Not done**: a hole that is not convex; a hole in an edge profile, which is refused.
+  **Not checked**: a density run through a cut electrode (the absorber asks the electrode
+  the same question the mesh does, and no test runs one).

@@ -215,6 +215,75 @@ public static class ElectrodeOverlap
     /// legitimate geometry, which is worse than one that sometimes misses.
     /// </remarks>
     private static bool Intersects(CompiledElectrode a, CompiledElectrode b) =>
+        SolidsIntersect(a, b) && ((a.Holes.Count == 0 && b.Holes.Count == 0) || SharesMetal(a, b));
+
+    /// <summary>How many points a side the search for shared metal asks.</summary>
+    private const int WitnessSteps = 96;
+
+    /// <summary>
+    /// Whether two electrodes whose declared shapes overlap still share metal once their
+    /// holes are cut: a rod through a bore overlaps the block as declared and none of its
+    /// metal.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>A search for a point strictly inside both, and not a proof that there is none</b>,
+    /// which is the volume check's answer to the same question and for the same reason: this
+    /// guard may miss an overlap and must never refuse a geometry that has none. A point
+    /// inside both is a proof; finding none is "no violation found".
+    /// </para>
+    /// <para>
+    /// Asked on a lattice over the box the two share, which is as small as the smaller of
+    /// them, so a thin rod in a wide block is searched at the rod's own scale. Shared metal
+    /// thinner than a ninety-sixth of that box can be missed. "Strictly inside" is by a
+    /// billionth of the box, so a rod that just fits its bore, wall to wall, shares nothing.
+    /// </para>
+    /// </remarks>
+    private static bool SharesMetal(CompiledElectrode a, CompiledElectrode b)
+    {
+        var (aMinX, aMinY, aMaxX, aMaxY) = Box(a);
+        var (bMinX, bMinY, bMaxX, bMaxY) = Box(b);
+
+        var minX = Math.Max(aMinX, bMinX);
+        var minY = Math.Max(aMinY, bMinY);
+        var maxX = Math.Min(aMaxX, bMaxX);
+        var maxY = Math.Min(aMaxY, bMaxY);
+
+        if (maxX < minX || maxY < minY)
+        {
+            return false;
+        }
+
+        var tolerance = 1e-9 * Math.Max(Math.Max(maxX - minX, maxY - minY), double.Epsilon);
+
+        // Cell middles, so no probe lies on the box's own edge, where a face often is.
+        for (var j = 0; j < WitnessSteps; j++)
+        {
+            var y = minY + ((j + 0.5) * (maxY - minY) / WitnessSteps);
+
+            for (var i = 0; i < WitnessSteps; i++)
+            {
+                var x = minX + ((i + 0.5) * (maxX - minX) / WitnessSteps);
+
+                if (a.SignedDistance(x, y) < -tolerance && b.SignedDistance(x, y) < -tolerance)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The box round a shape that has an inside.</summary>
+    private static (double MinX, double MinY, double MaxX, double MaxY) Box(CompiledElectrode electrode) =>
+        electrode.Shape == ElectrodeShape.Disc
+            ? (electrode.CentreX - electrode.Radius, electrode.CentreY - electrode.Radius,
+                electrode.CentreX + electrode.Radius, electrode.CentreY + electrode.Radius)
+            : (electrode.MinX, electrode.MinY, electrode.MaxX, electrode.MaxY);
+
+    /// <summary>Whether the two shapes as declared, their holes not yet cut, overlap.</summary>
+    private static bool SolidsIntersect(CompiledElectrode a, CompiledElectrode b) =>
         (a.Shape, b.Shape) switch
         {
             (ElectrodeShape.Disc, ElectrodeShape.Disc) => DiscDisc(a, b),
@@ -237,7 +306,7 @@ public static class ElectrodeOverlap
     /// polygon than its radius. Tangency is allowed, as for two discs.
     /// </summary>
     private static bool PolygonDisc(CompiledElectrode polygon, CompiledElectrode disc) =>
-        polygon.SignedDistance(disc.CentreX, disc.CentreY) < disc.Radius * (1.0 - 1e-12);
+        polygon.SolidDistance(disc.CentreX, disc.CentreY) < disc.Radius * (1.0 - 1e-12);
 
     /// <summary>
     /// Whether two polygons share interior: an edge of one crosses an edge of the

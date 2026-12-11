@@ -198,8 +198,13 @@ public static class EngineBuild
     /// value, where it kept a stencil for each cell, so every flight through a cross-section that
     /// passes within two cells of a surface moves.
     /// </para>
+    /// <para>
+    /// 15: a volume electrode with a hole cut out of it keeps the nodes along the hole's rim where the
+    /// hole's walls and the electrode's faces both lie on planes of mesh nodes; they were left free,
+    /// so such a model's mesh, and every flight through its field, moves.
+    /// </para>
     /// </remarks>
-    public const int SolverBehaviourVersion = 14;
+    public const int SolverBehaviourVersion = 15;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

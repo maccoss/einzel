@@ -1,4 +1,4 @@
-# Model format, schema 0.24
+# Model format, schema 0.25
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -277,9 +277,34 @@ another potential shares no metal with the plate; and in a drawing.
   for how far the solver coarsens.
 - Under a `repeat`, a hole's placement may use the repeat's index.
 
-**Not in a cross-section.** A `solved2d` electrode takes no `subtract`: there a hole in a
-plate is two rectangles or a polygon, and an aperture in an axisymmetric solve is a
-rectangle that starts off the axis.
+**And a cross-section electrode may (schema 0.25).** `subtract` on a `solved2d` electrode
+lists rectangles and discs where it has no metal. A slot that opens on a face could always
+be written - two rectangles, or a polygon - but an outline is one closed line and cannot
+go round a hole: a block with a bore through it, a housing round a rod set, a shield round
+a beam. Those are a rectangle less a disc.
+
+```json
+{ "name": "housing", "shape": "rectangle",
+  "minX": { "value": -8, "unit": "mm" }, "maxX": { "value": 8, "unit": "mm" },
+  "minY": { "value": -8, "unit": "mm" }, "maxY": { "value": 8, "unit": "mm" },
+  "potential": { "value": 0, "unit": "V" },
+  "subtract": [
+    { "shape": "disc",
+      "centreX": { "value": 0, "unit": "mm" }, "centreY": { "value": 0, "unit": "mm" },
+      "radius": { "value": 5, "unit": "mm" } } ] }
+```
+
+Everything the volume's list says holds here, with these differences:
+
+- **A hole is a `rectangle` or a `disc`.** A `rectangle`, a `disc` or a `polygon` may be
+  cut; an `edgeProfile` may not, since it is the edge of its solve and has no metal.
+- A rectangle of no width cuts nothing and is refused, though as an electrode it is a thin
+  plate.
+- **In an axisymmetric solve a hole is turned round the axis with its electrode**, so a
+  rectangle cut from a rectangle is a groove round a tube, and an aperture on the axis is
+  still simplest as a rectangle that starts off the axis.
+- In a vector section a hole with metal all round it is drawn as a hole: the conductor is
+  one shape painted by the even-odd rule, and what is in the bore shows through.
 
 **An electrode may be a grid (schema 0.20).** `"transparent": true` on an electrode, in a
 cross-section or a volume, makes it an ideal grid: it holds its potential in the solve
@@ -1546,7 +1571,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.24 all load, and a test reads a document at every version the
+Schema 0.1 through 0.25 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1560,7 +1585,8 @@ outline, 0.15 the uniform magnetic field, 0.16 a `radius` on the detector, 0.17 
 on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 0.19
 `collectors` on the detector, 0.20 `transparent` on an electrode, 0.21 `subtract` on a
 volume electrode, 0.22 the `mesh` electrode read from an STL file, 0.23 `scale` and
-`rotate` on a mesh, and 0.24 further detector `planes`. All
+`rotate` on a mesh, 0.24 further detector `planes`, and 0.25 `subtract` on a
+cross-section electrode. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,

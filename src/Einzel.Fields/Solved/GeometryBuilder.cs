@@ -169,7 +169,7 @@ public static class GeometryBuilder
                     break;
 
                 case ElectrodeShape.Disc:
-                    RasteriseDisc(mask, grid, electrode, potential);
+                    RasteriseDisc(mask, grid, electrode, potential, slack);
                     break;
 
                 case ElectrodeShape.Polygon:
@@ -888,7 +888,27 @@ public static class GeometryBuilder
         var (i0, i1) = NodesWithin(electrode.MinX, electrode.MaxX, slack, grid.OriginX, grid.SpacingX, grid.CountX);
         var (j0, j1) = NodesWithin(electrode.MinY, electrode.MaxY, slack, grid.OriginY, grid.SpacingY, grid.CountY);
 
-        mask.FixRectangle(i0, j0, i1, j1, potential);
+        if (electrode.Holes.Count == 0)
+        {
+            mask.FixRectangle(i0, j0, i1, j1, potential);
+            return;
+        }
+
+        // With holes, the same rows and columns, less the nodes a hole has taken: the
+        // rectangle's own range is still decided by the arithmetic above, and only whether a
+        // node of it is in a hole is asked of the electrode.
+        for (var j = Math.Max(j0, 0); j <= Math.Min(j1, grid.CountY - 1); j++)
+        {
+            var y = grid.Y(j);
+
+            for (var i = Math.Max(i0, 0); i <= Math.Min(i1, grid.CountX - 1); i++)
+            {
+                if (!electrode.InHole(grid.X(i), y, slack))
+                {
+                    mask.Fix(i, j, potential);
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -952,7 +972,7 @@ public static class GeometryBuilder
     }
 
     private static void RasteriseDisc(
-        DirichletMask mask, Grid2D grid, CompiledElectrode electrode, double potential)
+        DirichletMask mask, Grid2D grid, CompiledElectrode electrode, double potential, double slack)
     {
         var radiusSquared = electrode.Radius * electrode.Radius;
 
@@ -971,7 +991,7 @@ public static class GeometryBuilder
             {
                 var dx = grid.X(i) - electrode.CentreX;
 
-                if ((dx * dx) + (dy * dy) <= radiusSquared)
+                if ((dx * dx) + (dy * dy) <= radiusSquared && !electrode.InHole(grid.X(i), grid.Y(j), slack))
                 {
                     mask.Fix(i, j, potential);
                 }
