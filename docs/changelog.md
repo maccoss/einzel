@@ -7618,3 +7618,20 @@ Two findings from Stage 1 that bear on the spec:
   validator, at the parameter and at each copy's potential. **Not done**: a mirror image
   or a stretch along one axis (export those as their own parts), a turn about a point
   other than the file's origin (export with that point at the origin), and STEP.
+
+- **A memory-protocol test asked the scheduler for three lines and a Windows runner gave
+  none.** `ChildProtocolTests.SayingWhereACaseHasGotToMovesNoReading` measures one solve
+  with a second thread writing a progress line every five milliseconds, and shows the
+  readings are the same to the byte as with nothing said. It required at least three lines
+  to have been written while the build was under the measurement. On the Windows run of an
+  unrelated pull request the second thread wrote eighteen lines through the 0.6 s the case
+  was built unmeasured and none through its measurement, and the test failed on its own
+  precondition: "0 lines saying where it had got to". The readings in that run were the
+  quiet run's to the byte. How many lines land inside a measured stage of about a tenth of
+  a second is the machine's - a timer that ticks every fifteen milliseconds, one core for
+  the child, and the measuring thread using it - so the count was a test of the runner.
+  The test needs one line to be about anything, takes a run with none again (it tested
+  nothing, which is not failing), and fails after four such runs saying so. A workstation
+  reads 16 lines at 452 bytes a line. Checked by keeping the second thread quiet during
+  the measurement: three retakes, then the failure by name. **Not established**: why that
+  run had none where the same runner's earlier runs had at least three.

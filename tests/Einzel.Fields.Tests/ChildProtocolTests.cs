@@ -312,6 +312,12 @@ public sealed class ChildProtocolTests(ITestOutputHelper output)
     /// and read 17,024, over a limit of 16,384 this test once set there, with every reading
     /// of the build the same to the byte.
     /// </para>
+    /// <para>
+    /// How many lines are written is the machine's too, in the other direction: a Windows
+    /// runner wrote eighteen through the 0.6 s the case was built unmeasured and none through
+    /// its measurement, where this test once asked for three. One is enough to be about
+    /// something, and a run with none is measured again.
+    /// </para>
     /// </remarks>
     [Fact]
     public void SayingWhereACaseHasGotToMovesNoReading()
@@ -337,13 +343,29 @@ public sealed class ChildProtocolTests(ITestOutputHelper output)
 
             output.WriteLine($"{lines} lines saying where it had got to while it was measured");
 
-            Assert.True(says > TimeSpan.FromSeconds(1) ? lines == 0 : lines >= 3, $"{lines} lines saying where it had got to");
-
             return (build, lines);
         }
 
-        var (quiet, _) = Measured(ChildBudget.Default.Says);
+        var (quiet, none) = Measured(ChildBudget.Default.Says);
+
+        Assert.True(none == 0, $"{none} lines from a case that finished inside thirty seconds");
+
+        // A line has to be written while the build is under the measurement, or the run says
+        // nothing about what a line does to one. Whether one is, is the scheduler's: the
+        // measured stage of this solve is about a tenth of a second, the second thread sleeps
+        // on a timer that ticks every fifteen milliseconds where nothing has asked for finer,
+        // and the child has one core, which the measuring thread is using. So a run in which
+        // none was written is taken again - it tested nothing, which is not the same as
+        // failing - and four in a row with none is a failure that says so.
         var (talking, lines) = Measured(TimeSpan.FromMilliseconds(5));
+
+        for (var again = 1; lines == 0 && again < 4; again++)
+        {
+            output.WriteLine("no line was written while the build was measured: measured again");
+            (talking, lines) = Measured(TimeSpan.FromMilliseconds(5));
+        }
+
+        Assert.True(lines >= 1, "no line saying where the case had got to was written during its measurement, in four tries");
 
         Assert.Equal(quiet.Peak.Tracked, talking.Peak.Tracked);
         Assert.Equal(quiet.Peak.Readings, talking.Peak.Readings);
