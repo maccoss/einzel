@@ -36,7 +36,7 @@ Two things to know first.
 | PE view, contours | `einzel render surface` (PNG), `render section` (SVG/PDF), `render still` (PNG), the shell's viewport | The PE surface is headless and static (named views, coordinate planes); not yet in the window |
 | Trajectory quality (T.Qual) | Adaptive Dormand-Prince 5(4), tolerance ladder, energy drift | Tolerance-controlled, with the interval reported |
 | Simplex optimiser, batch mode | Study files: `scan`, `sweep`, `boundary`, `optimise` (Nelder-Mead, CMA-ES) | Every verb is batch; studies are declarative files |
-| STL / CAD import | A `mesh` electrode reads an STL file (3-D) | A closed surface, with a unit and an offset; no rotation or scaling, no STEP |
+| STL / CAD import | A `mesh` electrode reads an STL file (3-D) | A closed surface, with a unit, a scale, turns about the axes and an offset; no STEP |
 
 ## Potential arrays and Refine
 
@@ -117,8 +117,8 @@ everything that depends on it moves; a scan or optimiser can vary it.
 
 What Einzel does not have: **no general CSG** (no intersection, no subtraction of an
 arbitrary solid, and none at all in 2-D; a union is simply electrodes at one potential
-overlapping), **no STEP or other CAD format** than STL, no rotating or scaling an imported
-part, and no graphical geometry editor.
+overlapping), **no STEP or other CAD format** than STL, and no graphical geometry editor. An imported part can be scaled, turned and
+moved; a solved element cannot.
 Two conductors that overlap at different potentials are refused at validation. See
 [Model format](model-format.md) and [Extending](extending.md).
 

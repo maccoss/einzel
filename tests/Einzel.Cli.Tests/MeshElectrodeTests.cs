@@ -8,7 +8,7 @@ using Xunit.Abstractions;
 namespace Einzel.Cli.Tests;
 
 /// <summary>
-/// An electrode read from an STL file (<c>"shape": "mesh"</c>, schema 0.22), through the command line.
+/// An electrode read from an STL file (<c>"shape": "mesh"</c>, schema 0.22; scaled and turned, 0.23), through the command line.
 /// </summary>
 /// <remarks>
 /// The model is the corpus's two square plates, with one of them taken away and put back as
@@ -91,7 +91,7 @@ public sealed class MeshElectrodeTests(ITestOutputHelper output) : IDisposable
 
         var model = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
 
-        model["schemaVersion"] = "0.22";
+        model["schemaVersion"] = "0.23";
 
         var electrodes = model["fields"]![0]!["solve3d"]!["electrodes"]!.AsArray();
         var typed = electrodes.Select(e => e!.AsObject()).Single(e => (string?)e["name"] == "upper");
@@ -218,6 +218,8 @@ public sealed class MeshElectrodeTests(ITestOutputHelper output) : IDisposable
     [InlineData("offsetZ")]
     [InlineData("file")]
     [InlineData("fileUnit")]
+    [InlineData("scale")]
+    [InlineData("rotate")]
     public void AMeshKeyOnATypedShapeIsRefused(string key)
     {
         var errors = Errors(Validate(Plates((model, _) =>
@@ -230,6 +232,8 @@ public sealed class MeshElectrodeTests(ITestOutputHelper output) : IDisposable
             {
                 "offsetZ" => new JsonObject { ["value"] = 1.0, ["unit"] = "mm" },
                 "file" => "parts/upper.stl",
+                "scale" => new JsonObject { ["value"] = 2.0, ["unit"] = "1" },
+                "rotate" => new JsonArray(new JsonObject { ["about"] = "z", ["halfTurns"] = new JsonObject { ["value"] = 0.5, ["unit"] = "1" } }),
                 _ => "mm",
             };
         })));
@@ -364,6 +368,208 @@ public sealed class MeshElectrodeTests(ITestOutputHelper output) : IDisposable
 
         Assert.Contains(errors, e => e.Constraint.Contains("'shifted'", StringComparison.Ordinal)
             && e.Constraint.Contains("upper", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The plate written at half its size with its thickness along x, and made the plate
+    /// again by a scale of two and a quarter turn about y, each from a parameter: it flies
+    /// as the plate typed.
+    /// </summary>
+    [Fact]
+    public void APlateWrittenSmallerAndAnotherWayUpFliesAsThePlateTyped()
+    {
+        if (!Directory.Exists(_root))
+        {
+            Assert.Equal(0, Invoke("init", _root).Exit);
+        }
+
+        var typedPath = Path.Combine(_root, "models", "typed-turned.json");
+
+        Assert.Equal(0, Invoke("new", typedPath, "--from-example", "parallel-plate-gap-3d").Exit);
+
+        // 20 mm square and half a millimeter thick, the thickness along x.
+        var path = Plates(
+            (model, mesh) =>
+            {
+                model["parameters"]!["partScale"] = new JsonObject { ["value"] = 2.0, ["unit"] = "1" };
+                model["parameters"]!["quarter"] = new JsonObject { ["value"] = 0.5, ["unit"] = "1" };
+
+                mesh["scale"] = new JsonObject { ["expression"] = "partScale", ["unit"] = "1" };
+                mesh["rotate"] = new JsonArray(
+                    new JsonObject { ["about"] = "y", ["halfTurns"] = new JsonObject { ["expression"] = "quarter", ["unit"] = "1" } });
+            },
+            stl: BoxStl(-0.25, -10, -10, 0.25, 10, 10));
+
+        var typed = Run(typedPath).GetProperty("flightTime").GetProperty("value").GetDouble();
+        var read = Run(path).GetProperty("flightTime").GetProperty("value").GetDouble();
+
+        output.WriteLine($"plate typed: {typed:R} us; plate read at half size on its edge, scaled and turned: {read:R} us ({(read - typed) / typed:E2})");
+
+        Assert.InRange(typed, 0.9105, 0.9106);
+        Assert.True(Math.Abs(read - typed) <= 1e-9 * typed, $"{read:R} against {typed:R}");
+
+        // Without the turn the plate stands on its edge across the beam, and the model is another one.
+        var unturned = Plates(
+            (_, mesh) => mesh["scale"] = new JsonObject { ["value"] = 2.0, ["unit"] = "1" },
+            stl: BoxStl(-0.25, -10, -10, 0.25, 10, 10));
+
+        var (_, stdout, _) = Invoke("run", unturned, "--json", "--progress", "0", "--project", _root);
+
+        Assert.DoesNotContain(read.ToString("R", CultureInfo.InvariantCulture), stdout, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// One file is four rods under a repeat: each copy turned a quarter turn further than the
+    /// last by an expression over the repeat's index, with the potentials alternating.
+    /// </summary>
+    /// <remarks>
+    /// The rod's file has it beside the z axis along x. Asked where each rod is, the model
+    /// answers with the copy by name; and between them the field is a quadrupole's, zero on
+    /// the diagonal and of one sign toward each pair.
+    /// </remarks>
+    [Fact]
+    public void OneFileIsFourRodsUnderARepeat()
+    {
+        var path = Plates(
+            (model, mesh) =>
+            {
+                var electrodes = model["fields"]![0]!["solve3d"]!["electrodes"]!.AsArray();
+
+                foreach (var other in electrodes.Where(e => !ReferenceEquals(e, mesh)).ToList())
+                {
+                    electrodes.Remove(other);
+                }
+
+                mesh["name"] = "rod";
+                mesh.Remove("offsetZ");
+                mesh["repeat"] = new JsonObject { ["count"] = new JsonObject { ["value"] = 4, ["unit"] = "1" }, ["index"] = "k" };
+                mesh["rotate"] = new JsonArray(
+                    new JsonObject { ["about"] = "z", ["halfTurns"] = new JsonObject { ["expression"] = "k / 2", ["unit"] = "1" } });
+                model["parameters"]!["rodVolts"] = new JsonObject { ["value"] = 100.0, ["unit"] = "V" };
+                mesh["potential"] = new JsonObject { ["expression"] = "rodVolts * (1 - 2 * mod(k, 2))", ["unit"] = "V" };
+            },
+            stl: BoxStl(2.25, -0.75, -4, 3.75, 0.75, 4));
+
+        JsonElement At(string point)
+        {
+            var (exit, stdout, stderr) = Invoke("probe", path, "--at-mm", point, "--json");
+
+            Assert.True(exit == 0 && stdout.TrimStart().StartsWith('{'), $"exit {exit}: {stdout}{stderr}");
+
+            return JsonDocument.Parse(stdout).RootElement.GetProperty("samples")[0].Clone();
+        }
+
+        foreach (var (point, rod) in new[] { ("3,0,0", "rod-0"), ("0,3,0", "rod-1"), ("-3,0,0", "rod-2"), ("0,-3,0", "rod-3") })
+        {
+            var sample = At(point);
+
+            Assert.Equal("inside-conductor", sample.GetProperty("status").GetString());
+            Assert.Equal(rod, sample.GetProperty("conductor").GetString());
+        }
+
+        var towardPlus = At("1,0,0").GetProperty("potentialV").GetDouble();
+        var towardMinus = At("0,1,0").GetProperty("potentialV").GetDouble();
+        var diagonal = At("1,1,0").GetProperty("potentialV").GetDouble();
+
+        output.WriteLine($"toward a +100 V rod {towardPlus:F3} V, toward a -100 V rod {towardMinus:F3} V, on the diagonal {diagonal:E2} V");
+
+        Assert.True(towardPlus > 5.0, $"{towardPlus:F3} V");
+        Assert.Equal(-towardPlus, towardMinus, 6);
+        Assert.True(Math.Abs(diagonal) < 1e-6, $"{diagonal:E2} V");
+    }
+
+    /// <summary>A scale is a number above zero: zero is no part and a negative one is a mirror image.</summary>
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(-1.0)]
+    public void AScaleThatIsNotAboveZeroIsRefused(double scale)
+    {
+        var errors = Errors(Validate(Plates((_, mesh) => mesh["scale"] = new JsonObject { ["value"] = scale, ["unit"] = "1" })));
+
+        Assert.Contains(errors, e => e.Code == "VALUE_OUT_OF_BOUNDS" && e.Path.EndsWith("/electrodes/1/scale", StringComparison.Ordinal));
+    }
+
+    /// <summary>A scale is a plain number, not a length.</summary>
+    [Fact]
+    public void AScaleWithAUnitIsRefused()
+    {
+        var errors = Errors(Validate(Plates((_, mesh) => mesh["scale"] = new JsonObject { ["value"] = 2.0, ["unit"] = "mm" })));
+
+        Assert.Contains(errors, e => e.Path.EndsWith("/electrodes/1/scale", StringComparison.Ordinal));
+    }
+
+    /// <summary>A turn names a coordinate axis and says how far, and is refused at whichever it lacks.</summary>
+    [Theory]
+    [InlineData("w", true, "/rotate/0/about")]
+    [InlineData(null, true, "/rotate/0/about")]
+    [InlineData("z", false, "/rotate/0/halfTurns")]
+    public void ATurnThatDoesNotSayWhatItIsIsRefused(string? about, bool howFar, string at)
+    {
+        var errors = Errors(Validate(Plates((_, mesh) =>
+        {
+            var turn = new JsonObject();
+
+            if (about is not null)
+            {
+                turn["about"] = about;
+            }
+
+            if (howFar)
+            {
+                turn["halfTurns"] = new JsonObject { ["value"] = 0.5, ["unit"] = "1" };
+            }
+
+            mesh["rotate"] = new JsonArray(turn);
+        })));
+
+        Assert.Contains(errors, e => e.Path.EndsWith("/electrodes/1" + at, StringComparison.Ordinal));
+    }
+
+    /// <summary>A stage may not turn or resize a part, as it may not move one.</summary>
+    [Theory]
+    [InlineData("rotate")]
+    [InlineData("scale")]
+    public void AStageThatTurnsOrResizesAMeshIsRefused(string what)
+    {
+        var errors = Errors(Validate(Plates((model, mesh) =>
+        {
+            model["parameters"]!["knob"] = new JsonObject { ["value"] = 1.0, ["unit"] = "1" };
+
+            if (what == "rotate")
+            {
+                mesh["rotate"] = new JsonArray(
+                    new JsonObject { ["about"] = "z", ["halfTurns"] = new JsonObject { ["expression"] = "knob", ["unit"] = "1" } });
+            }
+            else
+            {
+                mesh["scale"] = new JsonObject { ["expression"] = "knob", ["unit"] = "1" };
+            }
+
+            model["fields"]![0]!["solve3d"]!["stages"] = new JsonArray(
+                new JsonObject { ["name"] = "hold", ["duration"] = new JsonObject { ["value"] = 1.0, ["unit"] = "us" } },
+                new JsonObject
+                {
+                    ["name"] = "changed",
+                    ["duration"] = new JsonObject { ["value"] = 1.0, ["unit"] = "us" },
+                    ["set"] = new JsonObject { ["knob"] = new JsonObject { ["value"] = 1.25, ["unit"] = "1" } },
+                });
+        })));
+
+        Assert.Contains(errors, e => e.Constraint.Contains("'changed'", StringComparison.Ordinal)
+            && e.Constraint.Contains("upper", StringComparison.Ordinal));
+    }
+
+    /// <summary>The schema an agent reads carries the scale and the turns, with what each means.</summary>
+    [Fact]
+    public void TheSchemaCarriesTheScaleAndTheTurns()
+    {
+        var (exit, stdout, _) = Invoke("schema");
+
+        Assert.Equal(0, exit);
+        Assert.Contains("\"rotate\"", stdout, StringComparison.Ordinal);
+        Assert.Contains("\"halfTurns\"", stdout, StringComparison.Ordinal);
+        Assert.Contains("\"about\"", stdout, StringComparison.Ordinal);
+        Assert.Contains("how many times its file", stdout, StringComparison.Ordinal);
     }
 
     private JsonElement Run(string path)
