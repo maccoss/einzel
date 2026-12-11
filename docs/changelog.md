@@ -1473,7 +1473,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   against the quasi-static 32 V, 30.6 V at 128 ms — so `V/(β Δt)` collapses as `V(t_peak)`
   while the width in time barely moves. **At Ridgeway's gas profile R doubles** (21.6 at
   8 ms, 37.2 at 32 ms - **both 256-interval numbers; the 8 ms one is 24 per cent below its
-  mesh-converged value and the 32 ms one has no ladder under it at all**), the profile
+  mesh-converged value and the 32 ms one had no ladder under it until the last entry of this list**), the profile
   authored as imported velocity and pressure fields from
   the register's own numbers, the parking point moving to 24.92 mm against 25.2 predicted
   by hand from the local gas speed and the `1/n` mobility. The gap to Hernandez's 100-250
@@ -7618,3 +7618,29 @@ Two findings from Stage 1 that bear on the spec:
   validator, at the parameter and at each copy's potential. **Not done**: a mirror image
   or a stretch along one axis (export those as their own parts), a turn about a point
   other than the file's origin (export with that point at the origin), and STEP.
+
+- **The TIMS analyzer's 32 ms rung is refined, and the scan-rate sweep bends.** The mesh
+  study on the published gas profile had ladders at 8 and 128 ms and none between, so the
+  middle of the sweep stood as a coarse-mesh number. Run at 512 axial intervals on main's
+  build (17,614 steps, 6.1 hours, a 13 ms window at the same 3.125 V/ms, every ion
+  collected): **R = 38.80 against 37.34 at 256**, a mesh factor of 1.039 between the 8 ms
+  rung's 1.169 and the 128 ms rung's 1.008, extrapolating to about 39.7. The same build
+  reproduces the recorded 256-interval rungs to 0.1 per cent (21.93 against 21.906 at
+  8 ms, 37.34 against 37.306 at 32 ms), so rungs from the two builds are comparable to
+  that.
+
+  | exponent of R against ramp time | 8 to 32 ms | 32 to 128 ms | 8 to 128 ms |
+  | --- | --- | --- | --- |
+  | 256 intervals | 0.384 | 0.227 | 0.306 |
+  | 512 intervals | 0.300 | 0.205 | 0.252 |
+  | extrapolated | 0.24 | 0.19 | 0.215 |
+
+  **The 0.215 recorded for the whole sweep was an average of two slopes.** Refined, the
+  fast half is on the law's 0.250 and the slow half is flatter than it; the coarse
+  per-doubling ratios, 1.305 then 1.171, had read as a sweep closing on the law's 1.189
+  from above, and refined they are 1.18 then 1.14. **Why the slow half is flat is not
+  established**; a ceiling from the parked packet's own width, which does not depend on
+  the ramp, is a candidate and was not tested. The extrapolated row rests on two-rung
+  ladders at 32 and 128 ms with an assumed order. No code changed and no test holds
+  these: they are hand-run studies, as the other rungs are. `docs/device-templates.md`,
+  "The mesh is not the same at both ends of the ramp".
