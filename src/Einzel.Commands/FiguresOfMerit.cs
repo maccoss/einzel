@@ -1084,7 +1084,8 @@ public static class FiguresOfMerit
 
             events.Add(new IonEvent(
                 index, missed ? DetectorTally.MissedOutcome : result.Outcome.ToString(),
-                result.StruckSurface, result.FlightTimeSeconds) { Position = result.FinalState.Position });
+                tally.SurfaceOf(result.Outcome, result.FinalState.Position, result.StruckSurface),
+                result.FlightTimeSeconds) { Position = result.FinalState.Position });
 
             ForwardCollisions(sampler, report);
 
@@ -1112,7 +1113,7 @@ public static class FiguresOfMerit
                 arrivals.Add(result.FlightTimeSeconds);
                 arrived.Add(result.FinalState);
 
-                if (result.Outcome == TrajectoryOutcome.StopConditionMet)
+                if (tally.IsAtOwnPlane(result.Outcome, result.FinalState.Position))
                 {
                     atPlane.Add(result.FinalState);
                 }
@@ -1127,7 +1128,7 @@ public static class FiguresOfMerit
             {
                 // Reached the plane and missed a detector that declares its radius: past
                 // the detector, so it is neither an arrival nor still in flight.
-                TrajectoryOutcome.StopConditionMet => DetectorTally.MissedChannel,
+                TrajectoryOutcome.StopConditionMet => tally.MissedChannelAt(result.FinalState.Position),
                 TrajectoryOutcome.StruckElectrode => result.StruckSurface ?? "an electrode",
                 TrajectoryOutcome.MaximumFlightTimeReached => "still in flight at the time limit",
                 TrajectoryOutcome.MaximumStepsExceeded => "step limit reached",
@@ -1319,7 +1320,8 @@ public static class FiguresOfMerit
 
             events.Add(new IonEvent(
                 events.Count, missed ? DetectorTally.MissedOutcome : member.Outcome.ToString(),
-                member.StruckSurface, member.FlightTimeSeconds) { Position = member.FinalState.Position });
+                tally.SurfaceOf(member.Outcome, member.FinalState.Position, member.StruckSurface),
+                member.FlightTimeSeconds) { Position = member.FinalState.Position });
 
             if (!member.Outcome.Completed())
             {
@@ -1331,7 +1333,7 @@ public static class FiguresOfMerit
                 arrivals.Add(member.FlightTimeSeconds);
                 arrived.Add(member.FinalState);
 
-                if (member.Outcome == TrajectoryOutcome.StopConditionMet)
+                if (tally.IsAtOwnPlane(member.Outcome, member.FinalState.Position))
                 {
                     atPlane.Add(member.FinalState);
                 }
@@ -1343,7 +1345,7 @@ public static class FiguresOfMerit
             // reads the same whether or not the ions pushed on each other.
             var channel = member.Outcome switch
             {
-                TrajectoryOutcome.StopConditionMet => DetectorTally.MissedChannel,
+                TrajectoryOutcome.StopConditionMet => tally.MissedChannelAt(member.FinalState.Position),
                 TrajectoryOutcome.StruckElectrode => member.StruckSurface ?? "an electrode",
                 TrajectoryOutcome.MaximumFlightTimeReached => "still in flight at the time limit",
                 TrajectoryOutcome.MaximumStepsExceeded => "step limit reached",
@@ -2610,11 +2612,7 @@ public static class FiguresOfMerit
 
         var launch = LaunchAt(model, energyOffset);
 
-        var detectorPoint = model.DetectorPoint;
-        var detectorNormal = model.DetectorNormal;
-
-        TrajectoryStopFunction detector =
-            (in PhaseState state) => Vec3.Dot(state.Position - detectorPoint, detectorNormal);
+        var detector = DetectorSurface.Of(model);
 
         var settings = new IntegrationSettings
         {

@@ -61,9 +61,13 @@ internal sealed class DetectorTally
     /// <summary>The code of the note that a single flown ion missed a declared detector.</summary>
     public const string MissedCode = "detector.missed";
 
+    /// <summary>The code of the note that a single flown ion arrived at a further detector plane.</summary>
+    public const string FurtherPlaneCode = "detector.arrived-at-further-plane";
+
     private readonly CompiledModel _model;
     private readonly (Vec3 Min, Vec3 Max)? _box;
     private readonly Dictionary<string, int> _atCollectors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _atFurtherPlanes = new(StringComparer.Ordinal);
 
     /// <summary>Starts a tally for one model.</summary>
     /// <param name="model">The validated model.</param>
@@ -73,14 +77,22 @@ internal sealed class DetectorTally
         _model = model;
 
         // Only an unbounded plane needs the shadow: a declared radius is the extent.
-        _box = model.DetectorRadiusSi is null ? InstrumentBox(model) : null;
+        _box = model.DetectorRadiusSi is null || model.FurtherDetectorPlanes.Any(plane => plane.RadiusSi is null)
+            ? InstrumentBox(model)
+            : null;
     }
 
     /// <summary>Crossings of the plane that counted as arrivals.</summary>
     public int Arrived { get; private set; }
 
-    /// <summary>The arrivals that crossed the detector plane, as against striking a collector.</summary>
+    /// <summary>
+    /// The arrivals that crossed the detector's own plane, as against striking a collector or
+    /// crossing a further plane.
+    /// </summary>
     public int AtPlane { get; private set; }
+
+    /// <summary>How many arrivals each further detector plane took, by name.</summary>
+    public IReadOnlyDictionary<string, int> AtFurtherPlanes => _atFurtherPlanes;
 
     /// <summary>How many arrivals each collecting electrode took, by name.</summary>
     public IReadOnlyDictionary<string, int> AtCollectors => _atCollectors;
@@ -139,9 +151,25 @@ internal sealed class DetectorTally
         }
 
         Arrived++;
-        AtPlane++;
 
-        if (_box is { } box && OutsideShadow(position, _model.DetectorNormal, box.Min, box.Max))
+        // Which plane: the detector's own, or a further one. Each is unbounded or not on its
+        // own account, and the shadow is cast along the normal of the plane crossed.
+        var further = _model.DetectorPlaneAt(position);
+
+        if (further is null)
+        {
+            AtPlane++;
+        }
+        else
+        {
+            _atFurtherPlanes[further.Name] = _atFurtherPlanes.GetValueOrDefault(further.Name) + 1;
+        }
+
+        var unbounded = further is null ? _model.DetectorRadiusSi is null : further.RadiusSi is null;
+
+        if (unbounded
+            && _box is { } box
+            && OutsideShadow(position, further?.Normal ?? _model.DetectorNormal, box.Min, box.Max))
         {
             Beyond++;
             FarthestM = Math.Max(FarthestM, _model.DetectorOffset(position));
@@ -151,20 +179,52 @@ internal sealed class DetectorTally
     }
 
     /// <summary>The name the detector plane goes by in an itemization of arrivals.</summary>
-    public const string PlaneChannel = "the detector plane";
+    public const string PlaneChannel = CompiledModel.DetectorPlaneName;
 
     /// <summary>
-    /// Where the arrivals arrived - the plane and each collector that took any, largest first -
-    /// or empty where the model declares no collector.
+    /// Whether an arrival crossed the detector's own plane, as against a further plane or a
+    /// collector: the packet whose emittance and arrival energy a run reports.
+    /// </summary>
+    /// <param name="outcome">How the integration ended.</param>
+    /// <param name="position">Where it ended.</param>
+    /// <returns>True for a crossing of the plane the detector always has.</returns>
+    public bool IsAtOwnPlane(TrajectoryOutcome outcome, Vec3 position) =>
+        outcome == TrajectoryOutcome.StopConditionMet && _model.DetectorPlaneAt(position) is null;
+
+    /// <summary>
+    /// The surface a flight ended on, for a per-ion ledger: the electrode it struck, or the
+    /// further detector plane it crossed, or nothing for the detector's own plane.
+    /// </summary>
+    /// <param name="outcome">How the integration ended.</param>
+    /// <param name="position">Where it ended.</param>
+    /// <param name="struck">The surface the integrator reports it struck, where it struck one.</param>
+    /// <returns>A name, or null.</returns>
+    public string? SurfaceOf(TrajectoryOutcome outcome, Vec3 position, string? struck) =>
+        struck ?? (outcome == TrajectoryOutcome.StopConditionMet ? _model.DetectorPlaneAt(position)?.Name : null);
+
+    /// <summary>
+    /// The loss channel a crossing outside a plane's declared radius is itemized under:
+    /// <see cref="MissedChannel"/> for the detector's own plane, and <c>missed</c> followed by
+    /// the plane's name for a further one.
+    /// </summary>
+    /// <param name="position">Where the ion crossed a detector plane.</param>
+    /// <returns>The channel's name.</returns>
+    public string MissedChannelAt(Vec3 position) =>
+        _model.DetectorPlaneAt(position) is { } further ? "missed " + further.Name : MissedChannel;
+
+    /// <summary>
+    /// Where the arrivals arrived - each plane and each collector that took any, largest
+    /// first - or empty where the model declares no collector and no further plane.
     /// </summary>
     public IReadOnlyList<LossChannel> ArrivedAt()
     {
-        if (_model.Collectors.Count == 0)
+        if (_model.Collectors.Count == 0 && _model.FurtherDetectorPlanes.Count == 0)
         {
             return [];
         }
 
         var channels = _atCollectors.Select(pair => new LossChannel(pair.Key, pair.Value)).ToList();
+        channels.AddRange(_atFurtherPlanes.Select(pair => new LossChannel(pair.Key, pair.Value)));
 
         if (AtPlane > 0)
         {
@@ -198,14 +258,18 @@ internal sealed class DetectorTally
             ? null
             : new ValidityWarning(
                 BeyondCode,
-                $"{Beyond} of {Arrived} counted arrival(s) crossed the detector plane outside the "
-                + "shadow of every solved domain, up to "
+                $"{Beyond} of {Arrived} counted arrival(s) crossed "
+                + (_model.FurtherDetectorPlanes.Count == 0 ? "the detector plane" : "a detector plane")
+                + " outside the shadow of every solved domain, up to "
                 + $"{(FarthestM * 1e3).ToString("G4", System.Globalization.CultureInfo.InvariantCulture)} mm "
-                + "from the detector point. Nothing the model solves lies upstream of where they "
+                + (_model.FurtherDetectorPlanes.Count == 0 ? "from the detector point" : "from that plane's point")
+                + ". Nothing the model solves lies upstream of where they "
                 + "landed: they left the solved geometry through its side, or spread wider than it "
                 + "after its exit. They count as arrived, and every figure taken from the arrivals "
                 + "includes them, because the detector declares no extent and a plane has no edge. "
-                + "Declare /detector/radius to itemize them as a loss instead",
+                + (_model.FurtherDetectorPlanes.Count == 0
+                    ? "Declare /detector/radius to itemize them as a loss instead"
+                    : "Declare a radius for each detector plane to itemize them as a loss instead"),
                 WarningSeverity.Qualified);
 
     /// <summary>
@@ -230,9 +294,29 @@ internal sealed class DetectorTally
     {
         var tally = new DetectorTally(model);
 
+        var further = outcome == TrajectoryOutcome.StopConditionMet ? model.DetectorPlaneAt(position) : null;
+
         if (tally.Counts(outcome, position))
         {
-            return (false, tally.Warning() is { } beyond ? [beyond] : []);
+            var earned = new List<ValidityWarning>(2);
+
+            if (tally.Warning() is { } beyond)
+            {
+                earned.Add(beyond);
+            }
+
+            // One ion, and the time printed for it is the time to wherever it ended. Said,
+            // because a reader of a flight time takes it to be to the detector's own plane.
+            if (further is not null)
+            {
+                earned.Add(new ValidityWarning(
+                    FurtherPlaneCode,
+                    $"the ion arrived at detector plane '{further.Name}', not at the detector's own "
+                    + "plane: the flight time reported is the time to that plane",
+                    WarningSeverity.Qualified));
+            }
+
+            return (false, earned);
         }
 
         if (tally.Missed == 0)
@@ -246,10 +330,11 @@ internal sealed class DetectorTally
         [
             new ValidityWarning(
                 MissedCode,
-                "the ion crossed the detector plane "
+                (further is null ? "the ion crossed the detector plane " : $"the ion crossed detector plane '{further.Name}' ")
                 + $"{(tally.FarthestM * 1e3).ToString("G4", invariant)} mm "
-                + "from the detector point, outside the declared radius of "
-                + $"{(model.DetectorRadiusSi!.Value * 1e3).ToString("G4", invariant)} mm. "
+                + (further is null ? "from the detector point" : "from its point")
+                + ", outside the declared radius of "
+                + $"{((further?.RadiusSi ?? model.DetectorRadiusSi)!.Value * 1e3).ToString("G4", invariant)} mm. "
                 + "It did not arrive: the flight time reported is the time to the plane, and "
                 + "the outcome is " + MissedOutcome,
                 WarningSeverity.Qualified),
@@ -370,6 +455,11 @@ internal sealed class DetectorTally
         var source = model.SourcePosition;
         var detector = model.DetectorPoint;
         Cover(source.X, detector.X, source.Y, detector.Y, source.Z, detector.Z);
+
+        foreach (var further in model.FurtherDetectorPlanes)
+        {
+            Cover(source.X, further.Point.X, source.Y, further.Point.Y, source.Z, further.Point.Z);
+        }
 
         if (openX)
         {

@@ -2440,10 +2440,7 @@ public static class RunCommand
         var launch = new PhaseState(
             model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
 
-        var detectorPoint = model.DetectorPoint;
-        var detectorNormal = model.DetectorNormal;
-        TrajectoryStopFunction detector =
-            (in PhaseState state) => Vec3.Dot(state.Position - detectorPoint, detectorNormal);
+        var detector = DetectorSurface.Of(model);
 
         var settings = new IntegrationSettings
         {

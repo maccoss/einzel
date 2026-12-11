@@ -315,10 +315,7 @@ public static class SequencedRun
         // from the population that survived.
         var perTrajectory = Population(model) / Math.Max(model.Cloud.Ions, 1);
 
-        var detectorPoint = model.DetectorPoint;
-        var detectorNormal = model.DetectorNormal;
-        TrajectoryStopFunction detector =
-            (in PhaseState state) => Vec3.Dot(state.Position - detectorPoint, detectorNormal);
+        var detector = DetectorSurface.Of(model);
 
         // The packet, in whichever description the current phase uses. Exactly one of
         // these is live at a time - that is what a transport mode *is* - and the
@@ -915,7 +912,8 @@ public static class SequencedRun
                 // Reached the plane outside the detector's declared radius: past the
                 // detector, so it leaves the packet, and it is a named loss.
                 case TrajectoryOutcome.StopConditionMet:
-                    lost[DetectorTally.MissedChannel] = lost.GetValueOrDefault(DetectorTally.MissedChannel) + 1;
+                    var missed = tally.MissedChannelAt(flight.FinalState.Position);
+                    lost[missed] = lost.GetValueOrDefault(missed) + 1;
                     break;
 
                 default:

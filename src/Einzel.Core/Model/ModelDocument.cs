@@ -193,7 +193,7 @@ public static class ModelSchema
     /// <remarks>
     /// 0.3 adds the source cloud, 0.5 the mutual Coulomb force, 0.6 the model-level
     /// sequence, 0.8 a tilt on a cross-section's extrusion axis, 0.9 the polygon
-    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence, 0.19 electrodes that collect, 0.20 a transparent electrode, 0.21 a shape cut out of a volume electrode, 0.22 an electrode read from an STL file, 0.23 that part's scale and turns. All additive, so every
+    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence, 0.19 electrodes that collect, 0.20 a transparent electrode, 0.21 a shape cut out of a volume electrode, 0.22 an electrode read from an STL file, 0.23 that part's scale and turns, 0.24 further detector planes. All additive, so every
     /// earlier document still reads - but a document whose ions push on each other
     /// genuinely is not a 0.4 document, and saying so is cheaper than an older build
     /// reading it, ignoring the field it does not know, and reporting a different flight
@@ -201,7 +201,7 @@ public static class ModelSchema
     /// case in a sharper form: an older build would solve the untilted cross-section and
     /// report a converging analyser as a parallel one.
     /// </remarks>
-    public const string CurrentVersion = "0.23";
+    public const string CurrentVersion = "0.24";
 
     /// <summary>Versions this build can read.</summary>
     /// <remarks>
@@ -211,7 +211,7 @@ public static class ModelSchema
     /// </remarks>
     public static IReadOnlyList<string> SupportedVersions { get; } =
         ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12",
-         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23"];
+         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24"];
 }
 
 /// <summary>The ion being tracked.</summary>
@@ -735,6 +735,53 @@ public sealed record DetectorDocument
     /// </para>
     /// </remarks>
     public IReadOnlyList<string>? Collectors { get; init; }
+
+    /// <summary>
+    /// Optional: further detector planes, each with a name. An ion that crosses one of them
+    /// before it crosses the plane above has arrived there.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// For an instrument that detects in more than one place and has no electrode standing
+    /// where a detector is: two detectors facing each other across a trap, or a plane behind
+    /// the source that counts the ions sent back. The flight ends at whichever plane the ion
+    /// reaches first. The source must start on the positive side of every one.
+    /// </para>
+    /// <para>
+    /// An arrival at a further plane counts as an arrival at a collecting electrode does: in
+    /// the transmission, the arrival-time peak and everything taken from it, and the run
+    /// reports how many arrived at each plane by name. The emittance, its orientation and
+    /// the mean arrival energy are of the packet crossing the plane above alone. Trajectory
+    /// runs only.
+    /// </para>
+    /// </remarks>
+    public IReadOnlyList<DetectorPlaneDocument>? Planes { get; init; }
+}
+
+/// <summary>A further detector plane, beside the one a detector always has.</summary>
+public sealed record DetectorPlaneDocument
+{
+    /// <summary>
+    /// The plane's name: what its arrivals, and the ions that miss its radius, are reported
+    /// under. Required, and different from every other plane's and every electrode's.
+    /// </summary>
+    public string? Name { get; init; }
+
+    /// <summary>A point on the plane.</summary>
+    public VectorValue? PlanePoint { get; init; }
+
+    /// <summary>
+    /// The plane normal, pointing back toward the flight volume. The flight ends when the
+    /// ion crosses from the positive side to the negative side.
+    /// </summary>
+    public DirectionValue? Normal { get; init; }
+
+    /// <summary>
+    /// Optional: the radius of this detector, a disc in the plane centered on its plane
+    /// point. Absent means the whole plane collects. A crossing outside it ends the flight
+    /// and is the loss <c>missed</c> followed by the plane's name.
+    /// </summary>
+    public QuantityValue? Radius { get; init; }
 }
 
 /// <summary>Transport mode and its settings.</summary>
