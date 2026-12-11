@@ -141,6 +141,21 @@ public static class ModeComparison
             });
         }
 
+        // The same of a further detector plane: the trajectory side ends a flight on it and the
+        // diffusive side collects on one face of its grid, so the two would count different ions.
+        if (model.FurtherDetectorPlanes.Count > 0)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.RegimeInvalid,
+                Path = "/detector/planes",
+                Constraint = "einzel compare runs the model in the diffusive mode as well as the "
+                    + "trajectory mode, and a density run collects on one detector plane only",
+                Suggestion = "compare a copy of the model without \"planes\", so both modes "
+                    + "count arrivals at the detector plane",
+            });
+        }
+
         // The comparison is of two transit times, and a beam has none.
         DiffusionRun.RefuseTransitOfABeam(model, "einzel compare");
 
@@ -308,11 +323,7 @@ public static class ModeComparison
     {
         var species = IonSpecies.FromModel(model);
 
-        var detectorPoint = model.DetectorPoint;
-        var detectorNormal = model.DetectorNormal;
-
-        TrajectoryStopFunction detector =
-            (in PhaseState state) => Vec3.Dot(state.Position - detectorPoint, detectorNormal);
+        var detector = DetectorSurface.Of(model);
 
         var settings = new IntegrationSettings
         {

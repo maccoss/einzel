@@ -2059,8 +2059,8 @@ the outer radius strikes `outerStop`
 (`AnIonLeavingTheSolveDomainIsItemisedWhicheverWayItGoes`). Neither fixes a node or cuts a link
 - one lies in the grounded edge and the other outside the mesh - so the zero-hole field is
 unchanged to the bit, which the comparison above includes. A second detector plane or an outcome
-for leaving the modelled region would be the general answer, a LIB-1 signal recorded rather than
-built.
+for leaving the modelled region would be the general answer; the first exists since schema 0.24
+(`detector.planes`) and this template has not been moved onto it.
 
 #### What the holes and the stretch do to the field
 

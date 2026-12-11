@@ -23,7 +23,7 @@ public sealed record LossChannel(string Surface, int Ions);
 /// </summary>
 /// <param name="Ion">The ion's index in the cloud, from zero.</param>
 /// <param name="Outcome">The integrator's outcome name: <c>StopConditionMet</c> for an arrival, <c>MissedDetector</c> for a crossing of the plane outside the detector's declared radius, <c>StruckElectrode</c>, <c>MaximumFlightTimeReached</c>, and so on.</param>
-/// <param name="Surface">The electrode struck, by the name the model author wrote; null unless the outcome is a strike.</param>
+/// <param name="Surface">The electrode struck, or the further detector plane crossed, by the name the model author wrote; null for an arrival at the detector's own plane and for an ion that ended on no surface.</param>
 /// <param name="TimeSeconds">When the flight ended, in seconds from launch.</param>
 /// <remarks>
 /// Kept per ion rather than summarised because a mass scan is read off exactly this: an

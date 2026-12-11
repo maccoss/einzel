@@ -294,10 +294,7 @@ public static class ViewportCommand
 
         var species = IonSpecies.FromModel(model);
 
-        var detectorPoint = model.DetectorPoint;
-        var detectorNormal = model.DetectorNormal;
-        TrajectoryStopFunction detector =
-            (in PhaseState state) => Vec3.Dot(state.Position - detectorPoint, detectorNormal);
+        var detector = DetectorSurface.Of(model);
 
         var settings = new IntegrationSettings
         {
@@ -1877,7 +1874,8 @@ public static class ViewportCommand
                 0.5 * species.MassSi * sample.Velocity.LengthSquared / ElementaryCharge);
         }
 
-        return new TrajectoryPath(points, energies, Fate(flown.Result, arrived));
+        return new TrajectoryPath(
+            points, energies, Fate(flown.Result, arrived, tally.MissedChannelAt(flown.Result.FinalState.Position)));
     }
 
     /// <summary>Points a drawn path may carry, per sample asked for.</summary>
@@ -1888,11 +1886,11 @@ public static class ViewportCommand
     /// §16 asks for bundles coloured by fate, and "struck rodYPlus" is a thing to move
     /// while "lost" is not - which is ACC-5's argument applied to a picture.
     /// </remarks>
-    private static string Fate(TrajectoryResult result, bool arrived) => result.Outcome switch
+    private static string Fate(TrajectoryResult result, bool arrived, string missed) => result.Outcome switch
     {
         // A strike on an electrode the model collects on is an arrival too.
         TrajectoryOutcome.StopConditionMet or TrajectoryOutcome.StruckElectrode when arrived => "arrived",
-        TrajectoryOutcome.StopConditionMet => DetectorTally.MissedChannel,
+        TrajectoryOutcome.StopConditionMet => missed,
         TrajectoryOutcome.StruckElectrode => result.StruckSurface ?? "an electrode",
         _ => result.Outcome.ToString(),
     };

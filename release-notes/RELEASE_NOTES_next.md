@@ -838,3 +838,11 @@ Carried forward from v26.1.0 until they change:
   varies, and with `repeat` one file can be used several times - four rods from one rod.
   Parts turned by quarter turns keep their flat faces exactly where they were written.
   Every electrode made from one file shares one copy of it in memory. `docs/model-format.md`.
+
+- **A detector can have more than one plane (schema 0.24).** `detector.planes` lists further
+  detector planes, each with a `name`, a `planePoint`, a `normal` and optionally a `radius`.
+  A flight ends at whichever plane the ion reaches first, the run reports how many ions
+  arrived at each (`arrivedAt`), and an ion outside a plane's radius is the loss
+  `missed <name>`. Use it for two detectors facing each other, or to count ions sent back
+  toward the source. Trajectory runs only; the emittance reported is still of the ions
+  crossing the detector's own plane. `docs/model-format.md`.

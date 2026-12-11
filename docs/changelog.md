@@ -7635,3 +7635,71 @@ Two findings from Stage 1 that bear on the spec:
   reads 16 lines at 452 bytes a line. Checked by keeping the second thread quiet during
   the measurement: three retakes, then the failure by name. **Not established**: why that
   run had none where the same runner's earlier runs had at least three.
+
+- **A detector may have further planes (schema 0.24).** A model had one detector plane.
+  Electrodes that collect (schema 0.19) covered an instrument whose detectors are metal the
+  model already has; a second *plane* was left as not done, and the Paul trap's write-up
+  records wanting one. `detector.planes` lists further planes, each with a `name`, a
+  `planePoint`, a `normal` and optionally a `radius`, and a flight ends at whichever plane
+  the ion reaches first.
+
+  **One number still ends a flight.** The stop surface is the least of the signed distances
+  to the planes (`CompiledModel.DetectorSignedDistance`): continuous, positive while the ion
+  is on the flight side of every plane, and along a straight line not positive over one
+  interval only, so a bisection on its sign finds the first crossing. The single-ion
+  integrator bisects on the sign and needed no change. With no further plane the function
+  is exactly the expression every flight used, so no earlier flight moves by a bit.
+
+  **Ten sites each wrote that expression out by hand** - run, preview, figures of merit, the
+  sequenced leg, the mode comparison, the regime profile, the estimate's pilot, the viewport
+  and both renderers. Any one left with its own copy would fly through a further plane and
+  say nothing, which is this project's most repeated defect (a capability wired into N-1 of
+  N paths). They all ask `DetectorSurface.Of(model)` now, and a test reads the sources and
+  fails if a file outside six named ones reads the detector's normal.
+
+  **The packet integrator did need a change, found by asking what it does with the value.**
+  It lands a member by a straight-line estimate between a step's two ends, exact for one
+  plane. The least of two distances bends where the nearer plane changes inside the step, so
+  the estimate lands short of the plane crossed and
+  the plane ended on can then be taken for the other. Where a landing is left clearly on the flight
+  side (more than 1e-9 of the surface's change over the step) the crossing is now bisected
+  for along the same chord. One plane never takes that branch: its landing is on the plane
+  to a rounding, and a test counts the stop surface's evaluations to show nothing more is
+  asked (615 for 41 members over 7 steps, two a member a step and one at each landing).
+
+  | check, in exactly zero field | result |
+  | --- | --- |
+  | 1,500 thermal ions from a point source to an end plane 40 mm on, a side plane 3 mm off the axis | the 378 whose line ends above 3 mm end on the side plane, each at the fraction h / y of its line: place within 3.5e-16 of the length, time within 2.2e-16 |
+  | the other 1,122 | the same flight to the bit as with no further plane |
+  | a 6 mm radius on the side plane | 62 of its 378 crossings arrive, 316 are the loss `missed side`, and no crossing moves |
+  | 41 packet members fanned past a corner between two planes, 7 steps for 50 mm | each on the plane its line reaches first, time within 2.4e-16 |
+  | 120 macroparticles pushing on each other | every one ends on one of the two planes exactly, 74 and 46 |
+  | one ion at 45 degrees to the side plane against one along the axis | times in the ratio of the paths, 0.10606601717798214 both ways |
+  | an unbounded further plane behind a 10 mm tall solved domain | 382 of 2,000 counted beyond the instrument's shadow, the ledger's own count |
+
+  An arrival at a further plane counts as one at a collector does: in the transmission, the
+  peak and everything taken from it, with `arrivedAt` naming each plane. The emittance, its
+  orientation and the mean arrival energy are of the packet crossing the detector's own
+  plane. A single ion that ends on a further plane reports the time to that plane and says
+  so (`detector.arrived-at-further-plane`); a mesh estimate whose coarser mesh sends the ion
+  to a different plane is declined. Refused: a plane with no name or a blank one, a name
+  another plane or an electrode has, a source behind or on a further plane, a radius that is
+  not a positive length, a stage that resizes one, and `planes` wherever a density is
+  stepped or in `einzel compare`.
+
+  `DetectorPlanesTests` (24 cases) and `PacketSeveralPlanesTests` (2). **Thirty-two
+  mutations, each failing a test.** Four did not compile as first written (the analyzer
+  wants a method that stops reading its instance made static, and the compiler will not let
+  a nameless plane through at all), so those four had tested nothing until they were
+  rewritten; one needed a new case, a name of one space. **Got wrong on the way**: the
+  single-ion test first compared a flight time with `h root 2 / v` from constants typed into
+  the test and was 7e-10 out, which is the constants; it compares two flights of the same
+  speed now, and their ratio is the ratio of the paths to the last digit. And the rewording
+  of the stage refusal broke an existing test that quotes it, caught on the next run.
+
+  **Not done**: a further plane in a density run; drawing the planes in the viewport or a
+  section; moving the Paul trap's `entranceStop` and `outerStop` onto planes. **Not
+  tested**: the mesh estimate's refusal when two meshes disagree about the plane, and the
+  sequenced trajectory leg's naming of a miss, which no model reaches since a sequence that
+  steps a density refuses `planes`. No shipped model declares a further plane, so no
+  published number moves and the solver-behaviour version stays at 14.

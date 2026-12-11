@@ -102,6 +102,11 @@ public static class PacketIntegrator
     /// </summary>
     private const double ParallelStageSeconds = 150e-6;
 
+    // How far on the flight side of the stop surface a straight-line landing may be left, as
+    // a fraction of the surface's change over the step, before the crossing is looked for
+    // again. A landing on one plane is on it to a rounding, sixteen digits; this is nine.
+    private const double LandingSlack = 1e-9;
+
     /// <summary>Flies a packet, with the ions pushing on each other.</summary>
     /// <param name="launch">Starting state of each macroparticle.</param>
     /// <param name="species">The ion's mass and charge.</param>
@@ -406,11 +411,49 @@ public static class PacketIntegrator
                 if (before > 0.0 && after <= 0.0)
                 {
                     var fraction = before / (before - after);
+                    var landed = Interpolate(state[k], trial[k], fraction);
+
+                    // Exact for one plane: its distance is linear along the chord. A detector
+                    // of several planes stops on the least of their distances, which bends
+                    // where the nearest plane changes within the step, and the straight-line
+                    // estimate then lands short of the plane crossed. Asked, and where the
+                    // landing is still clearly on the flight side the crossing is bisected
+                    // for along the same chord. One plane never takes this branch - its
+                    // landing is on the plane to a rounding - so its numbers are unchanged.
+                    if (fraction < 1.0 && stopWhenNegative(in landed) > LandingSlack * (before - after))
+                    {
+                        var low = fraction;
+                        var high = 1.0;
+
+                        for (var halving = 0; halving < 64; halving++)
+                        {
+                            var middle = 0.5 * (low + high);
+
+                            if (middle <= low || middle >= high)
+                            {
+                                break;
+                            }
+
+                            var probe = Interpolate(state[k], trial[k], middle);
+
+                            if (stopWhenNegative(in probe) <= 0.0)
+                            {
+                                high = middle;
+                            }
+                            else
+                            {
+                                low = middle;
+                            }
+                        }
+
+                        fraction = high;
+                        landed = Interpolate(state[k], trial[k], fraction);
+                    }
 
                     active[k] = false;
                     outcome[k] = TrajectoryOutcome.StopConditionMet;
                     flightTime[k] = fraction >= 1.0 ? stepEnd : time + (fraction * step);
-                    state[k] = Interpolate(state[k], trial[k], fraction);
+                    state[k] = landed;
                     continue;
                 }
 

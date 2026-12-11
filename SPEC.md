@@ -2569,7 +2569,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-two schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-three schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -3331,7 +3331,7 @@ published numbers.
   none warned (the changelog entry has the selection). **Not surveyed** on that build:
   `astral-3d`, `compact-astral-3d`, `linear-ion-trap-3d`, `pnnl-ion-funnel` and the three TIMS
   templates.
-  The format still carries one detector.
+  The format carried one detector plane until schema 0.24 (`detector.planes`, R3 below).
 - **Landing on a member's surface is still a sign test patched case by case** (reported,
   2026-11-24, by the forty-second review of the `render surface` branch; not fixed). A member
   finite only inside a box reads +infinity outside it, and the integrator recovers an inner
@@ -3550,8 +3550,19 @@ that this was started**, which the entry itself said was owed; that is still to 
 union and subtraction of primitives, placing and rotating a solved element the way a SIMION
 workbench places an array, an ideal transparent grid as an electrode kind, and more than one
 detector. **Two of the five are built (2026-12-08).** More than one detector, as electrodes
-that collect (`detector.collectors`, schema 0.19), for trajectory runs; a second *plane*,
-and collectors in a density run, are not. And the ideal grid: `"transparent": true` on an
+that collect (`detector.collectors`, schema 0.19) and as further planes (`detector.planes`,
+schema 0.24, 2026-12-10), for trajectory runs; neither in a density run. A flight ends at
+whichever plane the ion reaches first, through one stop surface every flight asks for
+(`DetectorSurface.Of`; a source scan holds every flight to it); each plane has a name and
+may have a radius; arrivals are itemized by plane and a miss is `missed <name>`. Evidence,
+`DetectorPlanesTests` (24 cases) and `PacketSeveralPlanesTests`: in zero field, of 1,500
+thermal ions from a point source the 378 whose straight line ends above a side plane end on
+it, each where and when its line says to a part in 10^15, and the other 1,122 fly to the
+bit as with no further plane; a space-charge packet's members land on the plane crossed
+first (the packet integrator's straight-line landing is bisected where the nearest plane
+changes inside a step, and with one plane asks nothing more). **Not done**: a further plane
+in a density run or in `einzel compare`; drawing the planes; a mesh estimate that sends the
+ion to a different plane on the coarser mesh is declined, by a check no test exercises. And the ideal grid: `"transparent": true` on an
 electrode (schema 0.20) holds its potential and stops nothing, for trajectories and for a
 density, in a cross-section and a volume. Evidence, `TransparentGridTests`: an ion
 accelerated to a grid and drifting past it arrives at 1.764233 us against a closed form of
