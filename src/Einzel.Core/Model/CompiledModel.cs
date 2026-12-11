@@ -76,16 +76,86 @@ public sealed record CompiledModel
     /// </summary>
     public double? DetectorRadiusSi { get; init; }
 
+    /// <summary>The name the detector's own plane goes by wherever arrivals are itemized.</summary>
+    public const string DetectorPlaneName = "the detector plane";
+
     /// <summary>
-    /// How far a point is from <see cref="DetectorPoint"/>, measured in the detector
+    /// Further detector planes, beside the one <see cref="DetectorPoint"/> and
+    /// <see cref="DetectorNormal"/> declare. Empty where the document declares none.
+    /// </summary>
+    public IReadOnlyList<CompiledDetectorPlane> FurtherDetectorPlanes { get; init; } = [];
+
+    /// <summary>
+    /// The surface that ends a flight, as one number: positive while the ion is on the
+    /// flight side of every detector plane, and zero or below once it has crossed one.
+    /// </summary>
+    /// <param name="position">A position, in meters.</param>
+    /// <returns>
+    /// The least of the signed distances to the detector planes, each measured along its
+    /// own normal. With no further plane this is exactly the signed distance to the one
+    /// plane, the expression every flight used before there could be more.
+    /// </returns>
+    /// <remarks>
+    /// The least of several is still one continuous function whose sign changes where the
+    /// ion first crosses any plane, which is all an integrator that bisects on the sign
+    /// needs. Along a straight line each distance is linear, so the set where the least is
+    /// not positive is one interval: there is one first crossing and a bisection finds it.
+    /// </remarks>
+    public double DetectorSignedDistance(Vec3 position)
+    {
+        var least = Vec3.Dot(position - DetectorPoint, DetectorNormal);
+
+        foreach (var plane in FurtherDetectorPlanes)
+        {
+            least = Math.Min(least, Vec3.Dot(position - plane.Point, plane.Normal));
+        }
+
+        return least;
+    }
+
+    /// <summary>
+    /// Which detector plane a flight that stopped at a position stopped on.
+    /// </summary>
+    /// <param name="position">Where the flight ended on <see cref="DetectorSignedDistance"/>.</param>
+    /// <returns>
+    /// The further plane the position lies on, or null for the plane the detector always
+    /// has. Where the position lies on two at once the one declared first is given, the
+    /// detector's own plane before any further one.
+    /// </returns>
+    /// <remarks>
+    /// A flight ends where the least signed distance reaches zero, so the plane it ended
+    /// on is the one whose distance is least there: every other plane is still ahead.
+    /// </remarks>
+    public CompiledDetectorPlane? DetectorPlaneAt(Vec3 position)
+    {
+        var least = Vec3.Dot(position - DetectorPoint, DetectorNormal);
+        CompiledDetectorPlane? at = null;
+
+        foreach (var plane in FurtherDetectorPlanes)
+        {
+            var distance = Vec3.Dot(position - plane.Point, plane.Normal);
+
+            if (distance < least)
+            {
+                least = distance;
+                at = plane;
+            }
+        }
+
+        return at;
+    }
+
+    /// <summary>
+    /// How far a point is from the point of the detector plane it lies on, measured in that
     /// plane, in meters.
     /// </summary>
-    /// <param name="position">A position, normally where an ion crossed the plane.</param>
+    /// <param name="position">A position, normally where an ion crossed a detector plane.</param>
     /// <returns>The length of the offset with its component along the normal removed.</returns>
     public double DetectorOffset(Vec3 position)
     {
-        var offset = position - DetectorPoint;
-        var normal = DetectorNormal;
+        var plane = DetectorPlaneAt(position);
+        var offset = position - (plane?.Point ?? DetectorPoint);
+        var normal = plane?.Normal ?? DetectorNormal;
         var squared = normal.LengthSquared;
 
         if (squared > 0.0)
@@ -97,18 +167,21 @@ public sealed record CompiledModel
     }
 
     /// <summary>
-    /// Whether an ion that crossed the detector plane at a position landed on the
-    /// detector. Always true where no radius is declared.
+    /// Whether an ion that crossed a detector plane at a position landed on that plane's
+    /// detector. Always true where the plane declares no radius.
     /// </summary>
     /// <param name="position">Where the ion crossed the plane.</param>
-    /// <returns>False only when a radius is declared and the crossing lies outside it.</returns>
+    /// <returns>False only when the plane declares a radius and the crossing lies outside it.</returns>
     /// <remarks>
     /// The one place the question is answered, so that every consumer that counts
     /// arrivals - a run, a figure of merit, a sequenced leg, a comparison - counts the
     /// same ions.
     /// </remarks>
-    public bool IsOnDetector(Vec3 position) =>
-        DetectorRadiusSi is not { } radius || DetectorOffset(position) <= radius;
+    public bool IsOnDetector(Vec3 position)
+    {
+        var radius = DetectorPlaneAt(position) is { } plane ? plane.RadiusSi : DetectorRadiusSi;
+        return radius is not { } limit || DetectorOffset(position) <= limit;
+    }
 
     /// <summary>
     /// The names of the electrodes that are detectors too: an ion that strikes one has arrived.
@@ -800,3 +873,10 @@ public sealed record CompiledDensityStep(string Scheme, double Gain)
     /// <summary>Whether the implicit scheme was asked for.</summary>
     public bool IsImplicit => string.Equals(Scheme, "implicit", StringComparison.Ordinal);
 }
+
+/// <summary>A further detector plane, validated and in SI.</summary>
+/// <param name="Name">The name its arrivals and misses are reported under.</param>
+/// <param name="Point">A point on the plane, in meters.</param>
+/// <param name="Normal">The plane normal, pointing back into the flight volume.</param>
+/// <param name="RadiusSi">The detector's radius about the point, in meters, or null where the whole plane collects.</param>
+public sealed record CompiledDetectorPlane(string Name, Vec3 Point, Vec3 Normal, double? RadiusSi);
