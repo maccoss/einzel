@@ -846,3 +846,17 @@ Carried forward from v26.1.0 until they change:
   `missed <name>`. Use it for two detectors facing each other, or to count ions sent back
   toward the source. Trajectory runs only; the emittance reported is still of the ions
   crossing the detector's own plane. `docs/model-format.md`.
+
+- **A 3-D field solve that picked the wrong coarsening no longer gives up.** The 3-D solver
+  chooses between two ways of building its coarse levels before it starts. For some
+  geometries with mirror (Neumann) faces - a bar running through a thin slab was the one
+  found - the cheaper choice stalls, and the solve stopped after a few cycles and reported
+  that it had not converged. It now carries on with the other choice and converges. Solves
+  that converged before are unchanged to the last bit. A solve that switched uses more
+  memory than `einzel estimate` predicted.
+
+- **Known, not fixed: the 3-D interpolated potential reads a few percent above an
+  electrode's voltage right beside its edges.** Within about a tenth of a mesh cell of the
+  surface and a cell of an edge, a dense scan reads 4 percent above the applied voltage
+  beside a cube's edges and 10 percent beside a post where it meets a grounded wall (2-D
+  models: 0.2 percent). An ion there is about to strike the electrode. `docs/numerics.md`.

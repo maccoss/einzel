@@ -7741,3 +7741,80 @@ Two findings from Stage 1 that bear on the spec:
   ceiling ignored. **Not done**: no command reaches either class (they are library types the
   mirror studies and tests use), so nothing prints these; `MirrorPair.Period` still returns a
   number alone.
+
+- **The 3-D interpolated potential stands percents above a conductor beside its edges, and
+  a 3-D solve given the wrong coarse levels no longer gives up.** Two questions were left
+  unmeasured by the near-conductor work: whether the volume's interpolant overshoots where a
+  conductor meets a grounded wall, as the plane's did before its settings were changed, and
+  beside the corner at a rod's end. Both measured, on a scan of five points a cell each way
+  in free space more than a cell from every wall.
+
+  | 1000 V body in a grounded box | 32 intervals | 64 |
+  | --- | --- | --- |
+  | cube, faces between planes of nodes | 1041.6 V | 1042.1 V |
+  | cube, faces on planes of nodes | 1033.1 V | 1024.1 V |
+  | rod on end | 1041.0 V | 1017.9 V |
+  | square post standing on a grounded wall | 1083.6 V | 1046.9 V |
+  | round post standing on a grounded wall | 1100.8 V | 1112.7 V |
+  | a square in a plane | - | 1002.0 V |
+
+  **So the claim on record was a sparse sample.** The volume's test that the interpolant
+  does not stand above what is applied reads half a percent, and the write-up said 0.05
+  percent beside a rod's rim: three lines a cell, no nearer the surface than a twentieth of
+  a cell. Every reading above is within a tenth of a cell of the surface and about a cell of
+  an edge or the wall, where an ion is about to strike. The plain interpolant reads three
+  percent low at the same points (973.7 V at the cube's worst), so the continuation changed
+  the sign of the error beside an edge and not its size. **Not fixed.** The plane's two
+  rules were tried in the volume: judging a corner from every line a node is offered took
+  the rod to 1019.4 and 1008.7 V and left the cube at 1032.9 and 1037.2, and put the field
+  a tenth of a cell from a sphere four cells in radius 87 percent out where it is 6.4; the
+  plane's half-cell rule for a surface near a node, added to that, put the sphere at 64
+  intervals 27 percent out. A looser threshold for the later lines keeps the sphere and
+  gains little. `VolumeOvershootTests` (ten cases) holds each volume reading between a floor
+  and a ceiling, so it fails on the day this is repaired as on the day it gets worse, and
+  holds the plane's square under half a percent. Nothing in the engine changed for this and
+  no number moves.
+
+  **The solver defect was found by the comparison.** To see whether the volume and the
+  plane read a square alike, the plane's square was solved as a prism in a volume: a bar
+  through a slab eight cells thick whose two large faces are mirrors. With its faces on
+  planes of nodes the two agree to the digit (1004.955 V). With them between planes the
+  volume solve **stopped after four cycles at 45 percent of its first residual** and
+  reported that it had not converged, at 8, 16 and 32 cells of slab. The 3-D solver has two
+  hierarchies and picks from the geometry before it solves; this bar is thick and its
+  bottom is small, so it gets the hierarchy rebuilt from the geometry, and on that the
+  residual stalls. The hierarchy formed from the fine operator takes ten cycles. With two of
+  the bar's faces on planes of nodes it did not stall and ran out its 200 cycles at 2.0e-7.
+
+  | z faces | body | rebuilt from the geometry | from the fine operator |
+  | --- | --- | --- | --- |
+  | mirrors | bar through the slab | stalls, 4 cycles, 0.455 | 10 cycles |
+  | mirrors | box inside the slab | stalls, 4 cycles, 0.293 | 13 cycles |
+  | mirrors | bar, x faces on planes | 200 cycles, 2.0e-7 | 9 cycles |
+  | mirrors | bar, y faces on planes | 92 cycles | 9 cycles |
+  | grounded | the same four | 19 to 30 cycles | 7 to 9 cycles |
+
+  Mirror faces are what it takes, and a thin slab: in a cubic box a cube, a rod and a
+  sphere converge on the rebuilt hierarchy with any faces mirrored, slowly (a cube at 64
+  intervals with four mirror faces, 178 cycles against 12).
+
+  **A solve left to choose that fails on the first hierarchy now finishes on the other**,
+  from where it stopped, with a cycle budget of its own: the bar converges in 15 cycles (4
+  and 11), and its field is 6.5e-6 V of 1000 from the one solved on the fine operator's
+  hierarchy alone. `SolveReport.SwitchedHierarchy` says so. A solve that converges on its
+  first hierarchy is the solve it was, to the bit (asserted on a cube: same cycles, every
+  node equal), so the solver-behaviour version stays at 14; a caller that names a hierarchy
+  gets that one. With the bar converged its dense scan reads 1010.6 V, where the stalled
+  field read 1072.5.
+
+  `HierarchyFallbackTests`, five cases: the stall at two slab thicknesses, the solve that
+  runs out of cycles (203 in all), the untouched control, and the builder's route.
+  **Six mutations, five failing a test**: no fallback, a fallback for a caller that named
+  its hierarchy, no cycle budget for the second hierarchy, the switch not reported, and a
+  switch forced on a solve that had converged. **The survivor**: not clearing the count of
+  stalled cycles at the switch - the second hierarchy's first cycle improves the residual in
+  every case here, which clears it anyway.
+  **Not established**: why mirror faces stall the rebuilt hierarchy. **Stated**: a solve
+  that switched held the larger hierarchy's memory, about three times what `einzel estimate`
+  said; and the rebuilt hierarchy is slow wherever faces are mirrors, which a better pick
+  would avoid and this does not.

@@ -73,6 +73,17 @@ public sealed record SolveReport(
     /// </remarks>
     public bool Galerkin { get; init; }
 
+    /// <summary>
+    /// Whether a volume solve began on the hierarchy rebuilt from the geometry, failed on it,
+    /// and finished on the one built from the fine operator.
+    /// </summary>
+    /// <remarks>
+    /// The cycle count is of both together. A solve that switched held the larger hierarchy's
+    /// memory, which is more than an estimate made from the geometry says: the estimate asks
+    /// which hierarchy the solver will pick, and cannot know that the pick will fail.
+    /// </remarks>
+    public bool SwitchedHierarchy { get; init; }
+
     /// <summary>What the geometry builder found wrong with the mesh before solving it.</summary>
     /// <remarks>
     /// <para>
