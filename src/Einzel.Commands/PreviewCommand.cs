@@ -108,11 +108,7 @@ public static class PreviewCommand
         var species = IonSpecies.FromModel(model);
         var launch = new PhaseState(model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
 
-        var detectorPoint = model.DetectorPoint;
-        var detectorNormal = model.DetectorNormal;
-
-        TrajectoryStopFunction detector =
-            (in PhaseState state) => Vec3.Dot(state.Position - detectorPoint, detectorNormal);
+        var detector = DetectorSurface.Of(model);
 
         // Never tighter than the model asked for: a model that wanted something
         // looser than the preview floor should get what it wanted, and a preview
