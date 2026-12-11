@@ -147,9 +147,12 @@ public sealed class IonFunnelStudy(ITestOutputHelper output)
         Assert.Equal("ring-0", electrodes[0].Name);
         Assert.Equal("ring-23", electrodes[^1].Name);
 
-        // Placed by the index.
-        Assert.Equal(0.0, electrodes[0].MinX, 12);
+        // Placed by the index. The first ring is carried one cell past the grounded entrance
+        // wall it would otherwise end exactly on, so its nodes on that wall are inside it by
+        // any arithmetic; every ring after it starts on its pitch.
+        Assert.Equal(-model.Fields[0].Solve!.CellSize, electrodes[0].MinX, 12);
         Assert.Equal(pitch, electrodes[1].MinX, 12);
+        Assert.Equal(2.0 * pitch, electrodes[2].MinX, 12);
 
         // Tapered by it, from the entrance aperture to the exit one.
         Assert.Equal(entrance, electrodes[0].MinY, 12);

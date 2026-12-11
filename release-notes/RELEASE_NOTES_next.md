@@ -838,3 +838,11 @@ Carried forward from v26.1.0 until they change:
   varies, and with `repeat` one file can be used several times - four rods from one rod.
   Parts turned by quarter turns keep their flat faces exactly where they were written.
   Every electrode made from one file shares one copy of it in memory. `docs/model-format.md`.
+
+- **Four templates no longer print a mesh warning on every run.** `kingdon-trap`,
+  `tims-analyzer`, `tims-front-end` and `tims-tandem` carried `mesh.node-on-shared-face`
+  because an electrode ended exactly on the grounded wall of its solve. Their electrodes now
+  run one cell past the wall, as the warning advises. Every solved field is identical to the
+  last bit, so no result changes. The funnels and the traveling-wave guide were changed the
+  same way and are down to three or four flagged nodes from as many as 234. The einzel lens
+  is unchanged: the first tutorial teaches this fix on it.

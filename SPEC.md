@@ -231,8 +231,10 @@ the mirror has an end cap**: the documents write the cap and the edge as one exp
 shipped arithmetic lands on the side with a cap, but 1e-7 of the extent outside the edge the cap
 is not in the solve, the potential ten cells in moves by 45 percent of the applied, and
 transmission goes from 1 to 0. Nothing in the templates was changed by that amendment. **The two
-mirrors' caps are edge profiles now**, bit-identical and unwarned; `SharedFaceCorpusTests` pins
-the fifteen that remain, and their fix is item 11 of *What to do next*.
+mirrors' caps are edge profiles now**, bit-identical and unwarned. **Seven more templates and
+five examples carry their electrodes a cell past the wall now** (2026-12-11), also bit-identical:
+four are cleared and eleven elements remain pinned in `SharedFaceCorpusTests`, seven of them
+with three or four nodes where they had 59 to 234. Item 11 of *What to do next* has what is left.
 
 **Two traps in measuring it, both general.** Moving the domain face itself moved the mesh: the
 ion funnel's radius is exactly 64 cells, and growing it by anything made it 128, which the first
@@ -4362,11 +4364,35 @@ the UI and render threads.
      Checked bit-identical through `einzel run --json` on both templates before and after:
      every number equal (27.96764383083119 and 21.995140970242524 us), the two
      `mesh.node-on-shared-face` warnings on each run gone. Fifteen pinned elements remain.
-   - **Then the ring stacks, the lens and the Paul trap**: carry the conductor past the wall so
-     every node on it is inside by any arithmetic. Bit-identical where no side face crosses the
-     wall on a line of nodes (the lens, the TIMS stacks); the funnels and the traveling-wave guide
-     have three or four ring corners that do, and clearing those moves geometry by a fraction of a
-     cell and their numbers with it - a change for its own review.
+   - ~~**Then the ring stacks, the lens and the Paul trap**: carry the conductor past the wall so
+     every node on it is inside by any arithmetic.~~ **Done for the ring stacks and the Kingdon
+     trap, 2026-12-11.** `kingdon-trap`, `tims-analyzer`, `tims-front-end`, `tims-tandem`,
+     `ion-funnel`, `pnnl-ion-funnel` and `travelling-wave-guide`, and the five examples built on
+     the funnel and the guide, write each electrode that ended on a grounded wall as running one
+     cell past it (`outerRadius + cellSize`; the funnel's first ring also starts a cell before
+     the entrance wall). The solve is the one it was: every node of every channel's potential
+     equal to the bit against the same geometry cut back flush, and the same cycle counts
+     (`SharedFaceCorpusTests.CarriedPastTheWallTheSolveIsTheOneItWas`, seven templates, 16,705
+     to 528,900 node values each). The Kingdon trap and the three TIMS templates no longer
+     carry `mesh.node-on-shared-face` (the TIMS front end and the tandem tunnel still carry
+     `mesh.face-beside-node-plane`, which is another matter). **Eleven elements remain.**
+     - *The funnels and the traveling-wave guide, three or four nodes each* (from 59 to 234):
+       where a ring's side face crosses the wall on a line of nodes. Clearing those moves
+       geometry by a fraction of a cell and their numbers with it - a change for its own
+       review. **Or a decision about the check**: such a node is one more node of a face lying
+       on a line of nodes, which the face slack already gives to the conductor at every other
+       node of that line without a warning; the check could pass over a face that *crosses* a
+       grounded wall (the conductor on both sides of the wall there) and keep flagging one
+       that lies *in* it. `GroundedFaceNodeTests.AFaceCrossingTheEdgeOnALineOfNodesIsACoinToo`
+       asserts the opposite on purpose, so this is a choice to make and not a fix to slip in.
+     - *The einzel lens, 148*: left as it is on purpose. The first tutorial's first warning is
+       this one, on this template, and it teaches the reader to clear it by carrying the
+       center tube past the wall (`TutorialFirstLensTests` requires the warning before the edit
+       and none after). Clearing it in the template would take the lesson away.
+     - *The Paul trap and its two examples, 35 each*: the ring is an outline, and moving its
+       outer vertices up changes the rounding along its side edges: 6,281 of 8,385 node values
+       move by at most 1.7e-15 of a volt per volt. Harmless, and not the same solve to the
+       bit, which a test of the trap's field holds it to; left for a change that re-pins it.
    - **The single-conductor coin**: a face on a node plane makes the arms lying in that plane cut
      or graze on the last bit. Measure how common it is (the funnel's first and last rings have
      it; round-number geometry on round-number meshes will often), then decide whether it wants a

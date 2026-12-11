@@ -7618,3 +7618,46 @@ Two findings from Stage 1 that bear on the spec:
   validator, at the parameter and at each copy's potential. **Not done**: a mirror image
   or a stretch along one axis (export those as their own parts), a turn about a point
   other than the file's origin (export with that point at the origin), and STEP.
+
+- **Seven templates carry their electrodes past the grounded wall, and four of them stop
+  warning.** Fifteen shipped solved elements had an electrode ending exactly on a grounded
+  face of its solve, so every run of them carried `mesh.node-on-shared-face`: measured
+  harmless, pinned in a test, and recorded as item 11's next step. The warning's own advice
+  is to carry the conductor past the wall, and that is what was done: in `kingdon-trap`,
+  `tims-analyzer`, `tims-front-end`, `tims-tandem`, `ion-funnel`, `pnnl-ion-funnel` and
+  `travelling-wave-guide`, and in the five examples built on the funnel and the guide, each
+  such face is written one cell past the wall (`outerRadius + cellSize`, `-cellSize`,
+  `length + cellSize`), and the funnel's first ring starts a cell before the entrance wall
+  (`ring * ringPitch - cellSize * max(0, 1 - ring)`).
+
+  **The same solve to the bit.** Within the face slack a node on a flush face was already
+  the conductor's, so carrying the conductor past it changes which side of a rule the node
+  is on and not what it holds. Checked two ways: exported fields compared value by value
+  before and after, and `CarriedPastTheWallTheSolveIsTheOneItWas`, which cuts each
+  template's electrodes back to the solve's bounds and solves both: no node of any channel
+  differs, on 16,705 (Kingdon) to 528,900 (tandem TIMS, four channels) values, with the
+  same cycle counts.
+
+  | | nodes on a wall, flush | carried past |
+  | --- | --- | --- |
+  | `kingdon-trap` | 2 | 0 |
+  | `tims-analyzer` | 373 | 0 |
+  | `tims-front-end` | 105 | 0 |
+  | `tims-tandem` | 187 | 0 |
+  | `ion-funnel` | 78 | 4 |
+  | `pnnl-ion-funnel` | 234 | 3 |
+  | `travelling-wave-guide` | 178 | 3 |
+
+  **Eleven elements are still pinned.** The funnels and the guide keep three or four nodes
+  where a ring's side face crosses the wall on a line of nodes; clearing those means moving
+  geometry and re-measuring, or deciding that the check should pass over a face that crosses
+  a wall, which an existing test asserts the opposite of on purpose. **The einzel lens was
+  edited and put back**: the first tutorial's first warning is this one on this template,
+  and its test requires the warning before the reader's edit and none after. **The Paul
+  trap is not bit-identical**: its ring is an outline, and with its outer vertices moved up
+  6,281 of 8,385 node values move by at most 1.7e-15 of a volt per volt - rounding along the
+  side edges - which a test of the trap's field would refuse.
+
+  **Got wrong on the way**: the first edit script wrote `0 - (cellSize)` for a face at zero,
+  which the validator refuses (a plain zero less a length); it writes `-cellSize`. And the
+  lens was carried past with the rest before the tutorial was read.

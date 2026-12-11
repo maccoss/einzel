@@ -131,9 +131,13 @@ the last bit of the arithmetic (`mesh.node-on-shared-face`; `docs/numerics.md`, 
 grounded face of the domain is a third conductor"). A ring whose outer face *is* the
 outer wall does exactly that; one whose outer radius runs past the wall does not, as
 long as no face that crosses the wall does so on a line of nodes. A conductor meant
-to *be* the edge - a cap lying in it - is an edge profile. Fifteen shipped solved
-elements break this rule and are measured harmless; the two mirrors' end caps broke
-it harmfully and are edge profiles now (below).
+to *be* the edge - a cap lying in it - is an edge profile. The ring stacks and the
+Kingdon trap follow the rule now: each electrode that reaches a grounded wall is written
+as running one cell past it (`outerRadius + cellSize`), which is the same solve to the
+bit. Eleven shipped solved elements still break it and are measured harmless - three or
+four ring corners each on the funnels and the traveling-wave guide, the einzel lens
+(left for the tutorial, which teaches the fix on it) and the Paul trap; the two mirrors'
+end caps broke it harmfully and are edge profiles now (below).
 
 **Write the description for someone who has never seen the platform.** There are
 no forum posts and no decades of example files to fall back on. Say what the
