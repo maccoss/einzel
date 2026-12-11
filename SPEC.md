@@ -3620,6 +3620,34 @@ two single-threaded loops above.
 
 **R6. Space charge that knows about the electrodes.** PIC solves in an earthed box round the
 packet: no image charge on a conductor, no continuous-beam mode.
+**What is being left out is now measured (2026-12-11), and in the linear ion trap it is
+small.** One Poisson solve on the trap's own cross-section mesh, every electrode earthed and
+a line packet's charge as the source, gives the packet's field with its images; at the middle
+of a round packet its own field is nothing, so what is read there is the images' alone. The
+reading is held to a closed form first - a line charge between two earthed planes, whose
+images sum to a cotangent - to 1.2e-4 and 3.7e-5 at an eighth and a quarter of the gap, and to
+nothing half way. In `linear-ion-trap`, as a fraction of the packet's own largest field:
+
+| packet's middle, from the axis | image field, per pC/m | of a 0.25 mm packet's own | of a 0.5 mm packet's own |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | 0 |
+| 0.45 mm | 0.205 V/m | 0.63 % | 1.26 % |
+| 1.0 mm | 0.518 V/m | 1.60 % | 3.19 % |
+| 2.0 mm | 1.494 V/m | 4.61 % | 9.21 % |
+| 3.0 mm | 3.772 V/m | 11.6 % | 23.2 % |
+| 4.0 mm (0.75 mm from the rod) | 11.34 V/m | 34.9 % | 67 % |
+
+The image field does not depend on the packet's width (the two widths agree to five figures
+out to 3 mm), so against the packet's own field it goes as the width: a cloud cooled to
+50 um feels a third of a percent of its own field from its images a millimeter off the axis.
+Four rods with gaps between them draw 0.62 of what an earthed pipe of the same radius would
+at 1 mm, and nearly all of it by 3 mm. So for a cooled cloud near the axis the images are a
+percent-level correction to a self-field whose effect on the scan was itself measured as
+nothing (`docs/changelog.md`, the Kohn-theorem entry); they matter in the last two
+millimeters before a rod, where an ion is already being ejected, and for a cloud that fills
+the trap. That ranks building them into the packet integrators below the other R items.
+Evidence: `ImageChargeStudy` (four cases). **Not measured**: a point-like packet in a volume,
+where the images are weaker still; a time-of-flight packet between plates.
 
 **R7. Sources, recording, and control in flight.** One Gaussian cloud per model, no time of
 birth, no mixed masses in a trajectory run, no recording at declared planes, and no per-step

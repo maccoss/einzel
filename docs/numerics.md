@@ -2130,3 +2130,57 @@ motion is exactly decoupled from the radial coordinate. A designed invariance is
 blindness — the quantity an instrument is built to make independent of everything else is
 the one least able to tell you the rest is right. What caught it was `E = -grad U` and
 energy conservation, the two checks that span the components.
+
+## Image charges: what the flown space-charge methods leave out, measured
+
+The direct sum is a packet in free space, and particle-in-cell solves in an earthed box of
+its own that travels with the packet. Neither has the electrodes in it, so neither has the
+charge a packet draws onto the metal beside it. (The mean-field method for a density does:
+its Poisson solve is on the instrument's mesh, and the conductors screen it exactly.)
+
+**How it is read.** One Poisson solve on the instrument's own mesh, every electrode earthed,
+with the packet's charge as the source: the packet's field with its images in it. At the
+middle of a round packet the packet's own field is nothing by symmetry - and a central
+difference of an even function is nothing exactly - so the field read at the middle node is
+the images' alone, with no free-space field to subtract.
+
+**Held to a closed form.** A line charge between two earthed planes a distance `H` apart has
+images of alternating sign at `-d + 2nH` and `d + 2nH`. The second family cancels in pairs
+and the first sums to `-(lambda / 4 epsilon0 H) cot(pi d / H)`, toward the nearer plane; as
+`H` grows that is the one image of a single plane. In a box eight times as wide as it is
+tall, on a quarter-millimeter cell, with a packet a millimeter across:
+
+| height `d` of 40 mm | measured | the cotangent | apart |
+| --- | --- | --- | --- |
+| 5 mm | -1.70436 V/m | -1.70415 | 1.2e-4 |
+| 10 mm | -0.705907 V/m | -0.705881 | 3.7e-5 |
+| 20 mm | 0.00000 V/m | 0 | nothing, to the figures printed |
+
+**In the linear ion trap's cross-section**, a line packet moved from the axis toward an x
+rod, per picocoulomb a meter:
+
+| from the axis | image field | of a 0.25 mm packet's own largest field | an earthed pipe of 4.75 mm |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | 0 |
+| 0.45 mm | 0.205 V/m | 0.63 % | 0.358 V/m |
+| 1.0 mm | 0.518 V/m | 1.60 % | 0.835 V/m |
+| 2.0 mm | 1.494 V/m | 4.61 % | 1.942 V/m |
+| 3.0 mm | 3.772 V/m | 11.6 % | 3.994 V/m |
+| 4.0 mm | 11.34 V/m | 34.9 % | 11.08 V/m |
+
+A packet twice as wide reads the same image field to five figures out to 3 mm: the images
+are far from the packet and see its charge and not its shape. So the fraction goes as the
+packet's width - a round Gaussian line's own largest field is `0.4513 lambda / (2 pi
+epsilon0 sigma)`, at 1.585 sigma from its middle - and a cloud cooled to 50 um a millimeter
+off the axis feels a third of a percent of its own field from its images. The rods are not a
+pipe: with the gaps between them they draw 0.62 of a pipe's image field at a millimeter and
+almost all of it near a rod.
+
+**So it is a small term where the trap's cloud lives**, and a large one in the last two
+millimeters before a rod, where an ion is on its way out. Nothing was built on this:
+`ImageChargeStudy` holds the measurement.
+
+**Found on the way**: the engine carries two values of the vacuum permittivity,
+8.8541878128e-12 (the collision models) and 8.8541878188e-12 (the density's self-field) -
+two CODATA adjustments, seven parts in a billion apart. Not a number anything here resolves,
+and one constant too many.
