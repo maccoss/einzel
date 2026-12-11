@@ -7618,3 +7618,41 @@ Two findings from Stage 1 that bear on the spec:
   validator, at the parameter and at each copy's potential. **Not done**: a mirror image
   or a stretch along one axis (export those as their own parts), a turn about a point
   other than the file's origin (export with that point at the origin), and STEP.
+
+- **A solved mirror and a basis field set say what their solves said.** The last two places
+  recorded as keeping a solver's report where nothing reads it: `PlanarMirror`, which the
+  mirror-pair studies fly through, and `BasisFieldSet`. Each stored the report on a property,
+  so a mirror pair's period measured through a mirror that had stopped short of its
+  tolerance, or a voltage set summed from basis fields that had, read exactly like one that
+  had not. Recorded as open by the maximum-principle work and again by the sensitivity-field
+  fix.
+
+  `SolveReport.Findings(what)` turns a report into warnings a result can carry: whatever the
+  solver found (a potential outside what was applied), and `field.not-converged`, a validity
+  violation worded as a run words it, when the solve stopped short; every message opens with
+  which solve it was. `PlanarMirror.Warnings` is that list, `MirrorPair.Warnings` passes it
+  on, and every `MirrorPairFlight` carries it, whether or not the ion came back.
+  `BasisFieldSet.Warnings` says each code once, from the first electrode whose solve earned
+  it, naming that electrode. `MirrorPair.Period` returns a bare number and
+  `BasisFieldSet.Superpose` a bare potential, so for those the list is read from the object.
+  No solve changed: the same solver calls with the same arguments, and the mirror-pair and
+  solver tests pass unchanged.
+
+  **The obvious test did not test anything, twice.** Asking for a tolerance of 1e-17, and
+  then 1e-30, was meant to make a solve that cannot converge. Both converged: on these
+  boundary-only geometries the residual goes to exactly zero (after 23 cycles for the test
+  mirror, 67 for two plates), which no tolerance is below. So both helpers take the cycle
+  ceiling the solver already had - `maximumCycles`, 400 and 200 by default, what they used
+  before - and the tests stop a solve early with it: six cycles leaves the mirror at a
+  relative residual of 3.95e-9, two leave the plates at 2.0e-2.
+
+  `UnreadSolveReportTests`, six cases: a clean mirror and a clean basis set say nothing; a
+  mirror stopped early says `field.not-converged` on itself, the pair, a flight that returns
+  and one that does not; a node moved outside the applied range is carried and named for the
+  mirror, and for the second electrode's solve alone names the second electrode; two basis
+  solves stopped early say so once. **Eight mutations, each failing a test**: the convergence
+  not asked, the solver's findings dropped, the mirror saying nothing, the flight not
+  carrying, the basis set saying every solve, the wrong electrode named, and either cycle
+  ceiling ignored. **Not done**: no command reaches either class (they are library types the
+  mirror studies and tests use), so nothing prints these; `MirrorPair.Period` still returns a
+  number alone.

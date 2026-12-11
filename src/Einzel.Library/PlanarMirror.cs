@@ -138,6 +138,17 @@ public sealed class PlanarMirror
     public SolveReport Report { get; }
 
     /// <summary>
+    /// What the solve said of itself, as warnings: anything the solver found, and
+    /// <c>field.not-converged</c> when it stopped short of its tolerance.
+    /// </summary>
+    /// <remarks>
+    /// A <see cref="MirrorPair"/> built on this mirror carries these onto every flight, so a
+    /// period measured through a mirror that did not converge does not read like one measured
+    /// through a mirror that did.
+    /// </remarks>
+    public IReadOnlyList<Einzel.Core.Results.ValidityWarning> Warnings => Report.Findings("the mirror's solve");
+
+    /// <summary>
     /// Builds and solves a mirror occupying x in [-depth, fieldFreeRun], entered
     /// from positive x and reflecting back that way.
     /// </summary>
@@ -149,6 +160,10 @@ public sealed class PlanarMirror
     /// </param>
     /// <param name="cellsPerGap">Grid cells across the board gap; sets resolution.</param>
     /// <param name="tolerance">Relative residual for the solve.</param>
+    /// <param name="maximumCycles">
+    /// Ceiling on V-cycles. A solve stopped by it has not converged, and the mirror's
+    /// <see cref="Warnings"/> say so.
+    /// </param>
     /// <returns>The solved mirror.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="profile"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A dimension is not positive.</exception>
@@ -157,7 +172,8 @@ public sealed class PlanarMirror
         double boardGap,
         double fieldFreeRun,
         int cellsPerGap = 32,
-        double tolerance = 1e-12)
+        double tolerance = 1e-12,
+        int maximumCycles = 400)
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(boardGap);
@@ -198,7 +214,7 @@ public sealed class PlanarMirror
         // that it is gridless.
         mask.RightEdge = EdgeCondition.Neumann;
 
-        var (potential, report) = PoissonSolver2D.Solve(mask, tolerance, maximumCycles: 400);
+        var (potential, report) = PoissonSolver2D.Solve(mask, tolerance, maximumCycles);
 
         return new PlanarMirror(profile, boardGap, fieldFreeRun, potential, report);
     }

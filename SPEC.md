@@ -2980,10 +2980,12 @@ published numbers.
   channel's report, silent at 1e-11 - a hundredth of the shipped allowance; controls on a
   static lens and on the second channel of the driven funnel; the lens loosened to 1e-1, 1e-2
   and 1e-3 silent at the shipped allowance, with a kilovolt node as its control). Mutation-checked: see
-  `docs/changelog.md`. **Not done:** `SensitivityFields` and `PlanarMirror.Build` call the
-  solver themselves and still discard or do not surface its report, and `BasisFieldSet` keeps
-  its reports without anything reading their warnings; the mean-field and particle-in-cell
-  solves have a source and are rightly outside it. No published number moves and none needs
+  `docs/changelog.md`. **Since done:** `SensitivityFields` returns its
+  solves' warnings, and `PlanarMirror` and `BasisFieldSet` each have a `Warnings` list made
+  from their reports (`SolveReport.Findings`: the solver's own findings, and
+  `field.not-converged` for a solve that stopped short), which a `MirrorPair` puts on every
+  flight (`UnreadSolveReportTests`, six cases, each mutation-checked). The mean-field and
+  particle-in-cell solves have a source and are rightly outside it. No published number moves and none needs
   re-measuring: the check reads a solved field and changes none.
   **Found by it, and not a defect any document reaches:** a hand-built 17-node mask with
   every face a mirror and two 2x2x2-node cubes at 1000 and 1010 V, handed to
