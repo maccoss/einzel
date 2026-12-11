@@ -2590,6 +2590,72 @@ public static class ModelValidator
             return null;
         }
 
+        var scale = 1.0;
+
+        if (electrode.Scale is not null)
+        {
+            var declared = TryQuantity(electrode.Scale, $"{path}/scale", Dimension.Dimensionless, p, errors);
+
+            if (declared is null)
+            {
+                return null;
+            }
+
+            // Not above zero covers a NaN too. Zero is no part at all, and a negative scale
+            // is a mirror image, which is another part and is exported as one.
+            if (!(declared.Value.SiValue > 0.0) || double.IsInfinity(declared.Value.SiValue))
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = $"{path}/scale",
+                    Constraint = $"mesh '{name}' is scaled by a number above zero: how many times its file's size it is",
+                    Observed = new ObservedValue(declared.Value.SiValue, ""),
+                    Suggestion = "give a scale above zero, or leave it out for the part at its file's size",
+                });
+                return null;
+            }
+
+            scale = declared.Value.SiValue;
+        }
+
+        var turn = Geometry.Rotation3.Identity;
+
+        for (var n = 0; n < (electrode.Rotate?.Count ?? 0); n++)
+        {
+            var step = electrode.Rotate![n];
+
+            var about = step.About switch
+            {
+                "x" => 0,
+                "y" => 1,
+                "z" => 2,
+                _ => -1,
+            };
+
+            if (about < 0)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{path}/rotate/{n}/about",
+                    Constraint = $"mesh '{name}' is turned about a coordinate axis: 'x', 'y' or 'z'",
+                    Observed = new ObservedValue(0.0, step.About ?? "(none)"),
+                    Suggestion = "give \"about\": \"x\", \"y\" or \"z\"; a turn about any other line is two or three of these in a row",
+                });
+                return null;
+            }
+
+            var halfTurns = TryQuantity(step.HalfTurns, $"{path}/rotate/{n}/halfTurns", Dimension.Dimensionless, p, errors);
+
+            if (halfTurns is null)
+            {
+                return null;
+            }
+
+            turn = turn.Then(Geometry.Rotation3.About(about, halfTurns.Value.SiValue));
+        }
+
         if (meshDirectory is null && !Path.IsPathRooted(electrode.File))
         {
             errors.Add(new EinzelError
@@ -2687,6 +2753,8 @@ public static class ModelValidator
         {
             Shape = Electrode3DShape.Mesh,
             Mesh = mesh,
+            Scale = scale,
+            Turn = turn,
             OffsetX = offsetX.Value.SiValue,
             OffsetY = offsetY.Value.SiValue,
             OffsetZ = offsetZ.Value.SiValue,
@@ -2833,6 +2901,8 @@ public static class ModelValidator
                 : electrode.OffsetX is not null ? "offsetX"
                 : electrode.OffsetY is not null ? "offsetY"
                 : electrode.OffsetZ is not null ? "offsetZ"
+                : electrode.Scale is not null ? "scale"
+                : electrode.Rotate is not null ? "rotate"
                 : null;
 
             if (stray is not null)
@@ -3290,7 +3360,7 @@ public static class ModelValidator
                         Path = $"{path}/{(electrode.TiltHalfTurns is not null ? "tiltHalfTurns" : "tiltAxis")}",
                         Constraint = $"'{name}' is a mesh and only a box may be tilted",
                         Observed = new ObservedValue(0.0, "mesh"),
-                        Suggestion = "export the part from CAD in the orientation it has in the instrument; a mesh is placed by its offsets and not turned",
+                        Suggestion = "turn a mesh with \"rotate\", a list of turns about the coordinate axes, and not with a box's tilt",
                     });
                     return null;
                 }
@@ -3646,6 +3716,7 @@ public static class ModelValidator
             || a.FromHalfTurns != b.FromHalfTurns || a.ToHalfTurns != b.ToHalfTurns
             || !ReferenceEquals(a.Mesh, b.Mesh)
             || a.OffsetX != b.OffsetX || a.OffsetY != b.OffsetY || a.OffsetZ != b.OffsetZ
+            || a.Scale != b.Scale || a.Turn != b.Turn
             || !a.Vertices.SequenceEqual(b.Vertices)
             || a.Holes.Count != b.Holes.Count)
         {

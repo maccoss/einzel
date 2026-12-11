@@ -1,4 +1,4 @@
-# Model format, schema 0.22
+# Model format, schema 0.23
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -532,13 +532,23 @@ Use it when the geometry genuinely varies along all three axes. A device that is
 cross-section extruded, or a half-plane rotated, is enormously cheaper and more
 accurate as `solved2d` with the matching symmetry.
 
-### A mesh: a part read from an STL file (schema 0.22)
+### A mesh: a part read from an STL file (schema 0.22; scaled and turned, 0.23)
 
 ```json
 { "name": "repeller", "shape": "mesh",
   "file": "parts/repeller.stl", "fileUnit": "mm",
   "offsetZ": { "expression": "-gap / 2", "unit": "mm" },
   "potential": { "value": 500, "unit": "V" } }
+```
+
+And one file used four times, each rod the last one turned a quarter turn further:
+
+```json
+{ "name": "rod", "shape": "mesh",
+  "file": "parts/rod.stl", "fileUnit": "mm",
+  "repeat": { "count": { "value": 4, "unit": "1" }, "index": "k" },
+  "rotate": [ { "about": "z", "halfTurns": { "expression": "k / 2", "unit": "1" } } ],
+  "potential": { "expression": "rodVolts * (1 - 2 * mod(k, 2))", "unit": "V" } }
 ```
 
 The electrode is the solid a closed surface of triangles encloses. It is asked the same
@@ -552,14 +562,28 @@ and an outline in a drawing, with nothing special-cased anywhere.
   meters when it was drawn in millimeters is a thousand times too large - plausible-looking
   and wrong, which is the mistake `{"energy": 4000}` is refused for.
 - **`offsetX`, `offsetY`, `offsetZ`** move the part from where its file puts it. They are
-  expressions like any placement, so a part can follow a parameter. There is no rotation
-  and no scaling: export the part the way round it sits.
+  expressions like any placement, so a part can follow a parameter.
+- **`scale`** is how many times its file's size the part is: a plain number above zero,
+  the same in every direction, about the file's origin. A mirror image or a part stretched
+  one way is another part, and is exported as one.
+- **`rotate`** is a list of turns about the file's origin, each `about` one of `x`, `y`
+  and `z` by a number of `halfTurns`, applied in the order written. Half turns, as every
+  angle here: 0.5 is a right angle, positive counterclockwise seen looking back along the
+  axis toward the origin, the sense a box's `tiltHalfTurns` has. A part turned by quarter
+  turns keeps its flat faces exactly on the planes they were written on. The order
+  matters: a quarter turn about x and then one about z is not the two the other way round.
+- **The order is scale, then turn, then move**, all about the file's own origin, so the
+  offsets say where that origin ends up. To turn a part about some other point, export it
+  with that point at the origin.
+- **Every electrode made from one file shares one surface.** The triangles are never
+  moved: a point asked about is taken back into the file's frame. So the four rods above
+  are read, held and searched once.
 - **The surface must be closed**: every edge shared by exactly two triangles. A surface
   with a gap has no inside, and a conductor is its inside, so it is refused with the number
   of open edges. Export a solid body, not a sheet.
 - **The file is one of the run's inputs.** Its contents are hashed into the run's manifest
   beside the model, and `einzel verify` reports a result as drift when the file has changed.
-- `subtract` cuts holes in it as in any electrode. A stage may not move it.
+- `subtract` cuts holes in it as in any electrode. A stage may not move, turn or resize it.
 
 **It is exact for the triangles and no rounder than they are.** A cylinder exported as
 sixty flat facets is a sixty-sided prism here, and a finer solve converges on the prism. A
@@ -1480,7 +1504,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.22 all load, and a test reads a document at every version the
+Schema 0.1 through 0.23 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1493,7 +1517,8 @@ region, 0.13 several ion species in one run, 0.14 the revolved
 outline, 0.15 the uniform magnetic field, 0.16 a `radius` on the detector, 0.17 a `rate`
 on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 0.19
 `collectors` on the detector, 0.20 `transparent` on an electrode, 0.21 `subtract` on a
-volume electrode, and 0.22 the `mesh` electrode read from an STL file. All
+volume electrode, 0.22 the `mesh` electrode read from an STL file, and 0.23 `scale` and
+`rotate` on a mesh. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,
