@@ -6067,7 +6067,7 @@ repetition read a coarse level fewer; a ramped run's count of other threads' byt
 ## A value that depends on who is asking cannot be continuous where the askers meet
 
 The volume continuation beside a conductor was first worked out cell by cell, as the plane's
-is: each cell decided which side of a thin plate it was on and read the plate's nodes as that
+then was: each cell decided which side of a thin plate it was on and read the plate's nodes as that
 side's field carried on. Under the plate and above it that is right. At the rim the two sides
 are one space, a cell under the plate and the cell beside the rim share a node, and the two
 gave it different values: the potential stepped by a fifth of the field times a cell across
@@ -6082,6 +6082,23 @@ question about the node's own neighborhood, which every cell reading it answers 
 - **A continuity test needs the geometry where sides meet.** The sphere and the infinite
   plate both passed. The step was at a rim, an edge and a rod's end, which a test of
   accuracy does not visit.
+- **A fault found in one of two sibling implementations is to be measured in the other, not
+  noted.** The plane's continuation was the design the volume's first version copied. When
+  that version stepped and was rewritten, the plane was written down as "whether it steps
+  is not measured". It did: 5.5 V beside a 1000 V plate, five cells from the end of any
+  plate under three cells thick, in every cross-section for three weeks. Its own continuity
+  test was a round rod, which has no rim. Measuring took one test and ten minutes.
+- **A constant measured on a smooth body has not been measured at a singular one.** Brought
+  to the plane, the volume's rule for when a surface is too near a node to use (a quarter
+  of a cell, chosen on a sphere) made the interpolant read 513 V beside a 500 V tube where
+  the tube meets a grounded wall: the rule's price is that it multiplies the solve's own
+  error, and beside a step in the potential that error is not small. The plane keeps a
+  half.
+- **A rule's question and its answer may want different inputs.** A node inside the metal
+  takes its value from the lines that reach it soonest. Whether it is at a corner was asked
+  of those same lines, so a node one in from one face and two in from the other had one
+  line and no disagreement to find. The question is asked of every line now and the value
+  still taken from the soonest.
 
 ## Test geometry put carefully off the mesh never met a face on it
 

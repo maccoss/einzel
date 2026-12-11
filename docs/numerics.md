@@ -1172,11 +1172,11 @@ field over 720 rays, worst case, at a set distance from the surface in cells.
 
 | cells from the surface | 64 intervals, before | 256, before | 64, after | 128, after | 256, after |
 | --- | --- | --- | --- | --- | --- |
-| 0.10 | 54 % | 55 % | 6.2 % | 1.5 % | 0.39 % |
-| 0.25 | 41 % | 41 % | 4.2 % | 1.4 % | 0.38 % |
-| 0.50 | 23 % | 25 % | 1.1 % | 0.82 % | 0.25 % |
-| 1.00 | 13 % | 12 % | 1.1 % | 0.24 % | 0.05 % |
-| 1.50 | 2.8 % | 3.8 % | 0.29 % | 0.10 % | 0.04 % |
+| 0.10 | 54 % | 55 % | 1.1 % | 0.30 % | 0.16 % |
+| 0.25 | 41 % | 41 % | 0.56 % | 0.25 % | 0.12 % |
+| 0.50 | 23 % | 25 % | 0.45 % | 0.17 % | 0.08 % |
+| 1.00 | 13 % | 12 % | 0.35 % | 0.10 % | 0.03 % |
+| 1.50 | 2.8 % | 3.8 % | 0.28 % | 0.10 % | 0.04 % |
 | 2.00 | 0.32 % | 0.30 % | 0.27 % | 0.08 % | 0.03 % |
 | 4.00 | 0.24 % | 0.02 % | 0.24 % | 0.07 % | 0.02 % |
 
@@ -1185,61 +1185,82 @@ property of the kink, so refining shrank the band it occupied and left its size 
 ion passing within a cell and a half of a curved electrode met a field wrong by tens of
 percent at every mesh. That is where slits, apertures and trap rods put ions.
 
-**The fix is in what the interpolant reads, not in the solve** (`ConductorExtension`). For
-each cell with a free corner and metal in its stencil, the stencil's metal nodes are replaced
-by the smooth continuation of the potential from the cell's own side of the surface: along
-each grid line, the polynomial through the free nodes and the surface point the cut link
-records (its distance and its potential), carried on into the metal. A node reached along
-two lines takes the mean. After it the error falls fourfold for each halving of the cell,
-at every distance.
+**The fix is in what the interpolant reads, not in the solve** (`ConductorExtension`). Each
+node inside the metal, within two nodes of free space, is given the potential outside
+carried on to where it is: along each grid line through it, the polynomial through the free
+nodes and the surface point the cut link records (its distance and its potential). A node
+reached along two lines takes them weighed by how far each is carried. Over the rays taken
+together the error then falls by twelve for two halvings of the cell. At the worst of them
+it falls by seven and stops near a tenth of a percent: those are the four rays where the
+rod's surface runs along a line of nodes, its radius being a whole number of cells.
 
-Five decisions worth knowing.
+Decisions worth knowing.
 
-- **Per cell, not per node.** A node inside a thin plate has a different continuation for
-  each face, and which is wanted depends on where the question is asked from. Checked on a
-  plate 1.3 cells thick between two grounded plates at different distances, where the field
-  is exactly uniform in each gap and different in the two: a fiftieth of a cell from either
-  face the field is that gap's own, to every printed digit. Free nodes on the far side of
-  the plate are replaced as well, since the field there is no part of the field here.
+- **One value a node, read alike by every cell - and this was first done cell by cell,
+  which stepped.** A node inside a thin plate has a different continuation for each face,
+  and the first design kept a whole stencil for each cell so that each could have its own
+  side's. Which nodes were on a cell's side was settled inside a window of ten nodes round
+  the cell. Beside a plate a few cells thick, five cells from its end, one cell's window
+  reached round the end and its neighbor's did not; the first read the nodes across the
+  plate as they were solved and the second continued them, and **the potential stepped
+  between the two by up to 0.055 of the nominal field times a cell, 5.5 V beside a 1000 V
+  plate**. That is energy an ion crossing that face gains for nothing, at a place with no
+  feature in it, and it was in every cross-section with a plate thinner than about three
+  cells from the day the continuation went in. The first three-dimensional version had the
+  same fault and was rewritten for it; this is that design brought back to the plane. A
+  node that really has two sides - inside a plate a cell or two thick, across one thinner
+  than a cell, on the surface for one side and behind it for the other - is found by asking
+  whether the free nodes its lines start from are joined through free space within two
+  nodes of it, and a cell reads it from the side its own corners are joined to. That is
+  settled round the node, so two cells that share a free corner agree. Measured across
+  every cell face within three cells of plates 0.3 to 2.3 cells thick and of a square, on
+  and off the lines of nodes: the potential steps by nothing the measurement resolves
+  (3e-7 of a cell's worth, the two readings being 2e-7 of a cell apart).
+- **Exact on both sides of a thin plate.** On a plate 1.3 cells thick between two grounded
+  plates at different distances, where the field is exactly uniform in each gap and
+  different in the two: a fiftieth of a cell from either face the field is that gap's own,
+  to every printed digit.
 - **A surface close to a node leaves that node out.** With the surface at a fraction `theta`
   of a cell past the last free node, a polynomial through both amplifies the solve's own
-  error by `1/theta`; below a half, the node is dropped and the next one back used.
-- **A cell clear of every conductor has no entry** and is read from the nodes exactly as
-  before, so a flight that stays more than two cells from metal is unchanged to the bit
-  (asserted on 3,000 points).
-
-- **Neighboring cells agree, so the field has no step where they meet.** Each cell's stencil
-  is its own copy, and the first version worked each copy out inside the stencil alone: a
-  line reaching a metal node from just outside one cell's stencil counted for its neighbor
-  and not for it, the two held different values for the node they share, and the field
-  stepped at the face between them by 5.9 / 1.1 / 0.4 percent of itself at 64 / 128 / 256
-  intervals - the potential by a thousandth of a cell's worth, an energy error at every face
-  an ion crossed beside metal. The continuation is now worked out over the stencil and four
-  nodes beyond it on every side, which puts every line and every carry that reaches the
-  stencil inside both cells' windows, and only the stencil is kept. The step is gone to the
-  resolution of the measurement (1e-8), and the accuracy table above is unchanged by it.
+  error by about `2/theta`; below a half, the node is dropped and the next one back used.
+  The volume draws that line at a quarter, and the plane was tried there: on the rod a
+  quarter is better by an eighth of the RMS error a tenth of a cell out and no better at
+  the worst ray. But beside the end of a tube that runs out to a grounded wall, where the
+  potential steps at the corner and the solve's own error is large, a quarter multiplied
+  it: the interpolant read 513 V beside a 500 V tube at twelve cells to the bore's radius
+  and 504 V at twenty-four, and 500 V on both at a half. Whether the volume overshoots the
+  same way where a conductor meets a grounded face has not been measured.
+- **A cell clear of every conductor is read from the nodes exactly as before**, so a flight
+  that stays more than two cells from metal is unchanged to the bit (asserted on 3,000
+  points).
 - **A corner keeps the metal's own potential.** At a corner of the metal the row's
   continuation and the column's disagree by as much as either departs from the metal, and
   their mean belongs to neither face: on the einzel lens it made the interpolant read
   506.6 V and -7.2 V on the bore's surface beside the tubes' ends, where the range is 0 to
-  500. A metal node whose two continuations differ by more than half of what the further one
-  departs from the metal's potential keeps that potential, as every metal node did before.
-  The lens surface then reads 0 to 500 to a rounding.
+  500. A metal node whose continuations differ by more than a fifth of what the further one
+  departs from the metal's potential keeps that potential. The question is asked of every
+  line a node is offered, and the value taken from the soonest: asked of the soonest alone,
+  a node one in from one face of a corner and two in from the other had a single line with
+  nothing to disagree with, and the lens read 500.9 V beside a tube's end.
+- **A face on a line of nodes is a surface at the node**, and a mesh that cuts no link at
+  all is continued like any other. A model written in round numbers on a round mesh puts
+  every face on a line of nodes; the continuation was once built only where some link was
+  cut, so such a mesh got none, and the field a fiftieth of a cell from a plate was the
+  cubic through the kink: -41,097 V/m against -76,190, 46 percent out.
 
-What it does not do. A cell whose free corners are not joined by uncut edges (a conductor
-thinner than a cell passes through it) is left as it was, and so is a cell on the edge of
-the domain. And a sharp corner has a singular field that no polynomial continues.
+What it does not do. In the last cell against a grounded wall that a conductor runs out to,
+the potential steps at a point and the interpolant rings: 28 V below the wall's zero beside
+a 500 V tube, as before any continuation. A cell a conductor thinner than a cell passes through has free corners
+on both sides and is read from the nodes as solved: the potential has no step at its faces,
+and the field has a kink there, half the nominal field beside a plate three tenths of a
+cell thick. A cell on the edge of the domain keeps the interpolant's edge rule. And a sharp
+corner has a singular field that no polynomial continues.
 
-It costs 128 bytes for each cell beside a conductor, held with the field, and two bits a
-cell to find them. On the test rod that is 260 of 16,384 cells.
-
-**A mesh that cuts no link is continued too.** A model written in round numbers on a round
-mesh puts every face on a line of nodes; no stencil arm is cut, each simply ends on a
-surface node. The continuation was built only where some link was cut, so such a mesh got
-none, and the field a fiftieth of a cell from a plate was the cubic through the kink:
--41,097 V/m against -76,190, 46 percent out. The volume had the same gap and it was found
-there first; in a cross-section the lines were already carried on from surface nodes, and
-all that was missing was not returning early.
+It keeps under a byte a node of bookkeeping, eight bytes for each node given a value, and
+the cut links packed where some node has two sides. A cell that holds a node with two sides
+is worked out when first asked for and kept by the thread that asked, 4,096 cells a thread;
+the answer does not depend on what a thread has kept, and reading allocates nothing, both
+asserted.
 
 ### The same in a volume, held by the node
 
@@ -1264,8 +1285,8 @@ the error a tenth of a cell from the surface is within a factor of about three o
 four cells away at every mesh, and falls with it. The sphere is four cells in radius at 32
 intervals, which is as coarse as a curved electrode is ever meshed.
 
-**It is not the plane's fix with a third axis** (`ConductorExtension3D`). The plane holds a
-continued stencil for every cell beside metal. A tricubic stencil is 64 nodes, and on the
+**It is not the plane's first fix with a third axis** (`ConductorExtension3D`). The plane
+then held a continued stencil for every cell beside metal. A tricubic stencil is 64 nodes, and on the
 shipped volume templates 21 to 65 percent of cells have metal or a cut arm in theirs:
 stored that way it is 73 to 244 bytes a node, 261 MiB on the Astral at its shipped cell,
 whose solved field is 9 MiB. So the volume gives **each node inside the metal one value**,
@@ -1275,7 +1296,7 @@ under a byte a node of bookkeeping: 1.8 to 6.6 bytes a node on the shipped templ
 (`CutArmAllowanceTests` measures every one against the 8.7 the memory statement bills).
 
 One value a node is also what makes it smooth, and that was found by getting it wrong. A
-first version worked each cell's stencil out for that cell, as the plane does. At the rim
+first version worked each cell's stencil out for that cell, as the plane then did. At the rim
 of a plate under a cell thick the cell under the plate and the cell beside the rim disagreed
 about a node they share, and the potential stepped by 0.195 of the field times a cell across
 the face between them: energy an ion crossing there gains or loses for nothing. No rule for
@@ -1284,6 +1305,8 @@ sides are one space. A value that belongs to the node is read the same by every 
 the interpolant is as smooth across a cell face beside metal as anywhere: the field steps by
 at most 5e-7 of itself and the potential by 2e-7 of a cell's worth - the resolution of the
 measurement - beside a sphere, a cube, a rod's end, a thick plate and a thin plate's rim.
+The plane turned out to step in the same way, five cells from the end of any thin plate, and
+was rewritten to this design afterwards (above).
 
 How a node gets its value.
 
@@ -1302,12 +1325,12 @@ How a node gets its value.
   surface across the grid's diagonal - takes the same lines carried on straight, and their
   mean. Left at the metal's potential such nodes put the field a tenth of a cell from the
   sphere out by 14 percent at 64 intervals and 18 at 128.
-- **A corner keeps the metal's potential**, as in the plane, but the line is drawn at a
-  fifth and not a half: at a half the interpolant stood 1.9 percent above a rod's potential
+- **A corner keeps the metal's potential**, with the line drawn at a fifth where the plane
+  first drew it at a half: at a half the interpolant stood 1.9 percent above a rod's potential
   beside the rim of its end, at a fifth 0.05. At a tenth, nodes beside a sphere eight cells
   in radius are taken for corners and the field there is 36 percent out.
 - **A surface near a node leaves that node out below a quarter of a cell**, where the plane
-  says a half: measured on the sphere, a quarter is better at every mesh and a tenth no
+  first said a half: measured on the sphere, a quarter is better at every mesh and a tenth no
   better again.
 
 **A node can have two sides.** A node inside a plate a cell or two thick is reached by

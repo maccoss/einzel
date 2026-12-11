@@ -242,21 +242,47 @@ public sealed class FieldNearConductorTests(ITestOutputHelper output)
 
         // Read from the nodes alone, the field within a cell of the surface was wrong by 12 to
         // 55 percent at every one of these meshes. Continued into the metal it is good to a
-        // percent on the finest, at every distance.
+        // quarter of a percent on the finest, at every distance.
         for (var d = 0; d < DistancesInCells.Length; d++)
         {
             Assert.True(
-                tables[^1].Errors[d].Worst < 0.01,
+                tables[^1].Errors[d].Worst < 0.0025,
                 $"{DistancesInCells[d]} cells from the surface the field is off by {tables[^1].Errors[d].Worst:P2} on the finest mesh");
         }
 
-        // And it converges there: halving the cell twice takes the error a tenth of a cell
-        // from the surface down by more than eight, where a kink left it where it was.
+        // On the coarsest, eight cells to the rod's radius, it is within six thousandths from
+        // half a cell out, and over the rays taken together within 0.6 percent a tenth of a
+        // cell out. Lines weighed alike whatever distance they are carried miss both.
+        var nearestCoarse = Array.IndexOf(DistancesInCells, 0.1);
+
+        Assert.True(
+            tables[0].Errors[nearestCoarse].Rms < 0.006,
+            $"a tenth of a cell from the surface the field is off by {tables[0].Errors[nearestCoarse].Rms:P2} rms on the coarsest mesh");
+
+        for (var d = 0; d < DistancesInCells.Length; d++)
+        {
+            if (DistancesInCells[d] >= 0.5)
+            {
+                Assert.True(
+                    tables[0].Errors[d].Worst < 0.006,
+                    $"{DistancesInCells[d]} cells from the surface the field is off by {tables[0].Errors[d].Worst:P2} on the coarsest mesh");
+            }
+        }
+
+        // And it converges there, where a kink left it where it was: halving the cell twice
+        // takes the error a tenth of a cell from the surface down by more than eight over
+        // the rays taken together, and by more than five at the worst of them. The worst
+        // are the four where the rod's surface runs along a line of nodes - its radius is a
+        // whole number of cells - and there the error stops falling at a tenth of a percent.
         var nearest = Array.IndexOf(DistancesInCells, 0.1);
 
         Assert.True(
-            tables[0].Errors[nearest].Worst / tables[^1].Errors[nearest].Worst > 8.0,
+            tables[0].Errors[nearest].Rms / tables[^1].Errors[nearest].Rms > 8.0,
             "the error beside the surface does not fall with the mesh");
+
+        Assert.True(
+            tables[0].Errors[nearest].Worst / tables[^1].Errors[nearest].Worst > 5.0,
+            "the worst error beside the surface does not fall with the mesh");
     }
 
     /// <summary>
@@ -268,7 +294,7 @@ public sealed class FieldNearConductorTests(ITestOutputHelper output)
     /// The sharp check, since a ramp is reproduced exactly by the solve and by any polynomial
     /// continuation of it: the field a fiftieth of a cell from either face of the thin plate
     /// has to be the gap's own. A node inside the plate has a different continuation for
-    /// each face, which is why the continuation is kept per cell.
+    /// each face: it is a node with two sides, and a cell reads it from its own.
     /// </remarks>
     [Fact]
     public void TheFieldOnEachSideOfAThinPlateIsThatSidesOwn()
@@ -676,5 +702,420 @@ public sealed class FieldNearConductorTests(ITestOutputHelper output)
 
         // And the gap's own field up to the face.
         Assert.Equal(gap, field.ElectricFieldAt(new Einzel.Core.Geometry.Vec3(Face - (0.02 * Cell), 0.0003, 0.0)).X, gap * 1e-6);
+    }
+
+    /// <summary>
+    /// Beside a plate, round its ends and round a square the potential has no step from one
+    /// cell to the next, and the interpolant does not stand above what the metal holds.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// One conductor at a potential, alone in a grounded box, and every face between two
+    /// cells within three cells of it crossed at three places. A step in the potential there
+    /// is energy an ion gains or loses for nothing.
+    /// </para>
+    /// <para>
+    /// The continuation was first worked out cell by cell, each cell deciding within a window
+    /// of ten nodes which nodes were on its side of the metal. Beside a plate up to a few
+    /// cells thick, five cells from its end, one cell's window reached round the end and its
+    /// neighbor's did not: the first took the nodes across the plate as its own side's and
+    /// the second continued them, and the potential stepped between the two by up to **0.055
+    /// of the nominal field times a cell** - 5.5 V beside a 1000 V plate - with the field
+    /// jumping by 0.2 to 0.4 of nominal. No test had a plate with an end. Each node inside
+    /// the metal now has one value, and where it has two sides which one a cell reads is
+    /// settled within two nodes of the node, the same for both cells.
+    /// </para>
+    /// <para>
+    /// The plates three tenths and half a cell thick hold no node. The cells they pass
+    /// through are read from the nodes as solved, and the cells beside those are continued,
+    /// so the field has a kink between them; the potential has no step there either, and
+    /// the field is not asserted for those two.
+    /// </para>
+    /// </remarks>
+    [Theory]
+    [InlineData("a plate 0.3 cells thick", 20.3, 0.3, 14.4, 12.2)]
+    [InlineData("a plate 0.5 cells thick", 20.3, 0.5, 14.4, 12.2)]
+    [InlineData("a plate 1.3 cells thick", 20.3, 1.3, 14.4, 12.2)]
+    [InlineData("a plate 2.3 cells thick", 20.3, 2.3, 14.4, 12.2)]
+    [InlineData("a plate one cell thick on lines of nodes", 20.0, 1.0, 14.0, 12.0)]
+    [InlineData("a plate two cells thick on lines of nodes", 20.0, 2.0, 14.0, 12.0)]
+    [InlineData("a square", 20.3, 9.4, 14.4, 9.4)]
+    [InlineData("a square on lines of nodes", 20.0, 10.0, 14.0, 10.0)]
+    public void BesideAPlateAndRoundItsEndsThePotentialHasNoStep(
+        string what, double startX, double wide, double startY, double tall)
+    {
+        const double Cell = 0.000625;
+
+        var body = new CompiledElectrode
+        {
+            Name = "body", Shape = ElectrodeShape.Rectangle,
+            MinX = startX * Cell, MaxX = (startX + wide) * Cell,
+            MinY = startY * Cell, MaxY = (startY + tall) * Cell,
+            Potential = Applied,
+        };
+
+        var solve = new CompiledSolvedField
+        {
+            MinX = 0.0, MinY = 0.0, MaxX = 0.04, MaxY = 0.04, CellSize = Cell, Tolerance = 1e-12, Electrodes = [body],
+        };
+
+        var grid = GeometryBuilder.BuildGrid(solve);
+        var field = GeometryBuilder.Build(solve).Field;
+        var h = grid.SpacingX;
+
+        // Two points 2e-7 of a cell apart, against the field ten cells of free space would
+        // hold between the body and earth.
+        var apart = 1e-7 * h;
+        var nominal = Applied / (10.0 * h);
+
+        var jump = 0.0;
+        var lift = 0.0;
+        var highest = 0.0;
+
+        void Across(double x, double y, bool vertical)
+        {
+            var before = new Einzel.Core.Geometry.Vec3(vertical ? x - apart : x, vertical ? y : y - apart, 0.0);
+            var after = new Einzel.Core.Geometry.Vec3(vertical ? x + apart : x, vertical ? y : y + apart, 0.0);
+
+            var distance = body.SignedDistance(x, y);
+
+            if (distance < 0.02 * h || distance > 3.0 * h
+                || body.SignedDistance(before.X, before.Y) <= 0.0 || body.SignedDistance(after.X, after.Y) <= 0.0)
+            {
+                return;
+            }
+
+            jump = Math.Max(jump, (field.ElectricFieldAt(in after) - field.ElectricFieldAt(in before)).Length / nominal);
+            lift = Math.Max(lift, Math.Abs(field.PotentialAt(in after) - field.PotentialAt(in before)) / (nominal * h));
+            highest = Math.Max(highest, Math.Max(field.PotentialAt(in after), field.PotentialAt(in before)));
+        }
+
+        for (var i = 2; i < grid.CountX - 2; i++)
+        {
+            for (var j = 2; j < grid.CountY - 2; j++)
+            {
+                foreach (var along in new[] { 0.13, 0.5, 0.87 })
+                {
+                    Across(grid.X(i), grid.Y(j) + (along * h), vertical: true);
+                    Across(grid.X(i) + (along * h), grid.Y(j), vertical: false);
+                }
+            }
+        }
+
+        output.WriteLine($"{what}: the potential steps by at most {lift:E2} of a cell's worth and the field by {jump:E2} of nominal; highest {highest:F2} V");
+
+        Assert.True(lift < 1e-6, $"beside {what} the potential steps by {lift:E2} of a cell's worth across a cell face");
+        Assert.True(highest < Applied * 1.005, $"beside {what} the interpolant reads {highest:F2} V, above the {Applied:F0} applied");
+
+        if (wide >= 1.0)
+        {
+            Assert.True(jump < 1e-5, $"beside {what} the field steps by {jump:E2} of nominal across a cell face");
+        }
+    }
+
+    /// <summary>One plate at the applied potential, alone in a grounded box, off the lines of nodes.</summary>
+    private static (CompiledSolvedField Solve, CompiledElectrode Plate) ThinPlate(double cell, double thickCells)
+    {
+        var plate = new CompiledElectrode
+        {
+            Name = "plate", Shape = ElectrodeShape.Rectangle,
+            MinX = 0.0127, MaxX = 0.0127 + (thickCells * cell),
+            MinY = 0.0031, MaxY = 0.0371,
+            Potential = Applied,
+        };
+
+        var solve = new CompiledSolvedField
+        {
+            MinX = 0.0, MinY = 0.0, MaxX = 0.04, MaxY = 0.04, CellSize = cell, Tolerance = 1e-9, Electrodes = [plate],
+        };
+
+        return (solve, plate);
+    }
+
+    /// <summary>
+    /// A cell that holds a node with two sides has its stencil worked out when it is first
+    /// asked for and kept by the thread that asked: the answer is the same the first time and
+    /// the second, on one thread and on many, and after the thread has kept more cells than it
+    /// has room for.
+    /// </summary>
+    [Fact]
+    public void TheAnswerDoesNotDependOnWhatAThreadHasKept()
+    {
+        // A thread keeps 4096 cells. A plate 870 cells long and under two thick has more
+        // beside it than that.
+        const double Cell = 0.04 / 1024.0;
+
+        var (solve, plate) = ThinPlate(Cell, 1.3);
+        var grid = GeometryBuilder.BuildGrid(solve);
+        var mask = GeometryBuilder.BuildMask(solve, grid);
+        var field = GeometryBuilder.Build(solve).Field;
+
+        var (potential, _) = PoissonSolver2D.Solve(
+            mask, solve.Tolerance, maximumCycles: 400, coarsen: c => GeometryBuilder.BuildMask(solve, c));
+
+        var continuation = ConductorExtension.Build(potential, mask);
+
+        Assert.NotNull(continuation);
+        Assert.True(
+            continuation.SidedCells > 4096,
+            $"only {continuation.SidedCells} cells take their own side, which a thread keeps all of");
+
+        var random = new Random(5);
+        var points = new List<Einzel.Core.Geometry.Vec3>();
+
+        while (points.Count < 60000)
+        {
+            var at = new Einzel.Core.Geometry.Vec3(
+                0.0127 + (((8.0 * random.NextDouble()) - 3.0) * Cell), 0.002 + (0.036 * random.NextDouble()), 0.0);
+
+            var distance = plate.SignedDistance(at.X, at.Y);
+
+            if (distance > 0.01 * Cell && distance < 2.0 * Cell)
+            {
+                points.Add(at);
+            }
+        }
+
+        Einzel.Core.Geometry.Vec3[] Read(bool backwards)
+        {
+            var read = new Einzel.Core.Geometry.Vec3[points.Count];
+
+            for (var n = 0; n < read.Length; n++)
+            {
+                var at = backwards ? read.Length - 1 - n : n;
+                var point = points[at];
+
+                read[at] = field.ElectricFieldAt(in point);
+            }
+
+            return read;
+        }
+
+        var first = Read(backwards: false);
+        var again = Read(backwards: true);
+
+        Assert.Equal(first, again);
+
+        // On threads that have kept nothing, in the other order, all at once.
+        var others = new Einzel.Core.Geometry.Vec3[8][];
+        var threads = Enumerable.Range(0, others.Length)
+            .Select(index => new Thread(() => others[index] = Read(backwards: index % 2 == 0)))
+            .ToArray();
+
+        foreach (var thread in threads)
+        {
+            thread.Start();
+        }
+
+        foreach (var thread in threads)
+        {
+            thread.Join();
+        }
+
+        foreach (var other in others)
+        {
+            Assert.Equal(first, other);
+        }
+    }
+
+    /// <summary>
+    /// Reading the field beside a conductor allocates nothing once a thread has what it
+    /// keeps, beside a round rod and beside a thin plate, whose cells are worked out as they
+    /// are asked for (CMP-1).
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReadingBesideAConductorAllocatesNothing(bool thinPlate)
+    {
+        const double Cell = 0.04 / 512.0;
+
+        var (plateSolve, plate) = ThinPlate(Cell, 1.3);
+        var solve = thinPlate ? plateSolve : Coaxial(Cell);
+        var field = GeometryBuilder.Build(solve).Field;
+
+        var random = new Random(3);
+        var points = new List<Einzel.Core.Geometry.Vec3>();
+
+        // Beside the plate, more points than a thread keeps cells for, so that cells are
+        // worked out afresh.
+        while (points.Count < 8000)
+        {
+            var at = thinPlate
+                ? new Einzel.Core.Geometry.Vec3(0.0127 + (((8.0 * random.NextDouble()) - 3.0) * Cell), 0.002 + (0.036 * random.NextDouble()), 0.0)
+                : new Einzel.Core.Geometry.Vec3(((2.0 * random.NextDouble()) - 1.0) * 0.006, ((2.0 * random.NextDouble()) - 1.0) * 0.006, 0.0);
+
+            var distance = thinPlate
+                ? plate.SignedDistance(at.X, at.Y)
+                : Math.Sqrt((at.X * at.X) + (at.Y * at.Y)) - InnerRadius;
+
+            if (distance > 0.01 * Cell && distance < 1.5 * Cell)
+            {
+                points.Add(at);
+            }
+        }
+
+        long Window()
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+
+            foreach (var point in points)
+            {
+                var at = point;
+
+                field.ElectricFieldAt(in at);
+                field.PotentialAt(in at);
+            }
+
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        // The first window makes what the thread keeps; the floor of the rest is the
+        // property, since the runtime charges one-off work to whichever window it lands in.
+        Window();
+
+        var least = long.MaxValue;
+
+        for (var window = 0; window < 5; window++)
+        {
+            least = Math.Min(least, Window());
+        }
+
+        Assert.Equal(0, least);
+    }
+
+    /// <summary>
+    /// Beside the end of a tube the interpolant stays within what is applied: at the corner
+    /// where the end meets the bore, and at the corner where it meets the grounded wall the
+    /// tube runs out to.
+    /// </summary>
+    /// <remarks>
+    /// Three coaxial tubes, the middle one at 500 V, as an einzel lens is drawn. At a corner of
+    /// the metal the line carried on along the axis and the line carried on across it are the
+    /// continuations of two different faces, and a node given their mean made the interpolant
+    /// read 502.5 V and -0.9 V in free space beside the bore's corners. Where a tube meets the
+    /// wall the potential itself steps, the solve's error beside the corner is large, and a
+    /// line put through a free node a quarter of a cell from the surface multiplied it: 513 V
+    /// at twelve cells to the bore's radius.
+    /// </remarks>
+    [Theory]
+    [InlineData(12.0)]
+    [InlineData(24.0)]
+    public void BesideATubesEndTheInterpolantStaysWithinWhatIsApplied(double cellsPerBoreRadius)
+    {
+        const double Bore = 0.005;
+        const double Wall = 0.012;
+        const double Centre = 500.0;
+
+        static CompiledElectrode Tube(string name, double from, double to, double potential) => new()
+        {
+            Name = name, Shape = ElectrodeShape.Rectangle,
+            MinX = from, MaxX = to, MinY = Bore, MaxY = Wall,
+            Potential = potential,
+        };
+
+        var solve = new CompiledSolvedField
+        {
+            MinX = 0.0, MinY = 0.0, MaxX = 0.1, MaxY = Wall,
+            CellSize = Bore / cellsPerBoreRadius,
+            Symmetry = SolveSymmetry.Cylindrical,
+            BottomEdge = BoundaryKind.Neumann,
+            Tolerance = 1e-10,
+            Electrodes = [Tube("entrance", 0.0, 0.030, 0.0), Tube("centre", 0.036, 0.060, Centre), Tube("exit", 0.066, 0.1, 0.0)],
+        };
+
+        var grid = GeometryBuilder.BuildGrid(solve);
+        var field = GeometryBuilder.Build(solve).Field;
+
+        var lowest = double.MaxValue;
+        var highest = double.MinValue;
+
+        // Seven points a cell each way, over the bore and both gaps, wherever there is no
+        // metal, to within a cell of the wall. In the last cell the potential steps from the
+        // tube's to the wall's at a point, and no interpolant follows that: it reads 28 V
+        // below the wall there, as it did before any continuation.
+        for (var x = 0.02; x < 0.08; x += grid.SpacingX / 7.0)
+        {
+            for (var y = grid.SpacingY / 9.0; y < Wall - grid.SpacingY; y += grid.SpacingY / 7.0)
+            {
+                var inMetal = false;
+
+                foreach (var electrode in solve.Electrodes)
+                {
+                    inMetal |= electrode.SignedDistance(x, y) <= 0.0;
+                }
+
+                if (inMetal)
+                {
+                    continue;
+                }
+
+                var potential = field.PotentialAt(new Einzel.Core.Geometry.Vec3(x, y, 0.0));
+
+                lowest = Math.Min(lowest, potential);
+                highest = Math.Max(highest, potential);
+            }
+        }
+
+        output.WriteLine($"{grid.CountX} by {grid.CountY} nodes: free space reads {lowest:F4} to {highest:F4} V between tubes at 0 and {Centre:F0} V");
+
+        Assert.True(lowest > -1e-4 * Centre, $"the interpolant reads {lowest:F3} V, below everything applied");
+        Assert.True(highest < (1.0 + 1e-4) * Centre, $"the interpolant reads {highest:F3} V, above everything applied");
+    }
+
+    /// <summary>
+    /// A driven cross-section's field is continued too: each basis pattern carries its own
+    /// continuation, so the driven field at its peak is the static field of the same volts.
+    /// </summary>
+    /// <remarks>
+    /// The driven and the staged builds go through another route than the static one, and a
+    /// route that left the continuation behind would fly a quadrupole's ions through the old
+    /// field while every static test here passed. Read from the nodes alone the two fields
+    /// would still agree with each other, so the driven one is also held to the exact field.
+    /// </remarks>
+    [Fact]
+    public void ADrivenCrossSectionIsContinuedAsAStaticOneIs()
+    {
+        const int Intervals = 128;
+
+        var h = 2.0 * OuterHalfWidth / Intervals;
+        var statik = Coaxial(h);
+
+        var driven = statik with
+        {
+            Electrodes =
+            [
+                statik.Electrodes[0] with { Potential = 0.0, Taps = [new CompiledTap(0, Applied, 0.0)] },
+                .. statik.Electrodes.Skip(1),
+            ],
+            Drives = [new CompiledDrive(1.0e6, DriveWaveform.Sinusoid, 0.5)],
+        };
+
+        var still = GeometryBuilder.Build(statik).Field;
+        var moving = (ITimeVaryingField)GeometryBuilder.Build(driven).Field;
+
+        var a = Applied / Math.Log(InnerRadius / OuterHalfWidth);
+        var radius = InnerRadius + (0.1 * h);
+        var exact = Math.Abs(a) / radius;
+
+        var apart = 0.0;
+        var wrong = 0.0;
+
+        for (var ray = 0; ray < 720; ray++)
+        {
+            var angle = 2.0 * Math.PI * (ray + 0.37) / 720.0;
+            var outward = new Einzel.Core.Geometry.Vec3(Math.Cos(angle), Math.Sin(angle), 0.0);
+            var at = outward * radius;
+
+            var peak = moving.ElectricFieldAt(in at, 0.0);
+
+            apart = Math.Max(apart, (peak - still.ElectricFieldAt(in at)).Length / exact);
+            wrong = Math.Max(wrong, (peak - (outward * exact)).Length / exact);
+        }
+
+        output.WriteLine($"a tenth of a cell from the rod the driven field at its peak is {apart:E2} from the static one and {100.0 * wrong:F2} % from exact");
+
+        Assert.True(apart < 1e-6, $"the driven field is {apart:E2} of itself from the static one");
+        Assert.True(wrong < 0.006, $"the driven field is {100.0 * wrong:F2} % from exact a tenth of a cell from the surface");
     }
 }
