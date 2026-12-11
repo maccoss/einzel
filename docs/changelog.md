@@ -7562,3 +7562,59 @@ Two findings from Stage 1 that bear on the spec:
   corner rule, and equal weights - and each got the test named above.
   `docs/numerics.md`, "The field beside a conductor"; `docs/lessons.md`, "A value that
   depends on who is asking cannot be continuous where the askers meet".
+
+- **A part read from an STL file can be scaled and turned (schema 0.23).** The mesh shape
+  took a unit and an offset and nothing else, recorded as "no rotation, scaling or STEP":
+  a part had to be exported the way round it sits, at the size it is, once for each place
+  it is used. `scale` is a number above zero, the same in every direction; `rotate` is a
+  list of turns about the coordinate axes in half turns, applied in the order written;
+  then the offsets move it. All are expressions, so a part's size or angle is a parameter
+  a study can vary, and under `repeat` one file is used several times.
+
+  **A change to the point asked about, not to the part.** A point is taken back by the
+  offset, back through the turn and down by the scale, and the surface is asked in its
+  file's own frame - how a tilted box is a box. A turn is rigid, so the distance is the
+  file-frame distance times the scale; the map is affine, so a fraction along a segment is
+  the same in both frames; a slack is a length, and is divided by the scale. The triangles
+  are never moved, which is the reason for doing it this way and not by turning the
+  corners when the model is read: every electrode made from one file shares one surface
+  and one search tree, and a study sweeping an angle rebuilds nothing. The one query that
+  is not a change of frame is the box round the part, worked out from the turned corners
+  and kept by the turn (a box round the turned box would be up to the part's own size too
+  large for a thin plate tipped a little).
+
+  **Half turns, so a quarter turn is exact.** `Rotation3` is built from `CosPi` and
+  `SinPi`, whose values at quarter turns are exactly 0 and 1, so a part turned a quarter or
+  a half turn has its flat faces exactly on the planes they were written on. The sense is
+  a box's `tiltHalfTurns`, held by a test against the tilted box about each axis.
+
+  | check | result |
+  | --- | --- |
+  | a part scaled by two, turned a quarter turn about z and moved, against the typed box, 20,000 points and segments | distance within 1.8e-15, entry within 1.7e-15, bounds and middle equal exactly |
+  | a part tipped 0.137, -0.31 and 0.42 of a half turn about x, y and z, against the typed box tilted the same | distance within 2.7e-15, entry within 3.2e-15, bounds to 1e-12 |
+  | with no scale and no turn | the surface asked at the point less the offset, to the bit, 2,000 points and segments |
+  | four rods from one file, turned by quarter turns, against the four typed | solved potentials within 3.3e-8 V where the field reaches 78.9 V; one surface shared by the four |
+  | the corpus's plate, written at half size on its edge, scaled by two and turned a quarter turn about y from parameters | 0.9105714201143789 us, the digits of the plate read flat at full size; 1.7e-11 from the plate typed |
+  | one rod file under `repeat` with `"halfTurns": "k / 2"`, through `einzel probe` | each rod found by name where it should be; 18.431 V toward a +100 V rod, -18.431 V toward a -100 V one, 1.6e-8 V on the diagonal |
+
+  Refused: a scale that is not above zero or carries a unit, a turn about anything but
+  `x`, `y` or `z` or with no angle, `scale` or `rotate` on a typed shape, a box's tilt on a
+  mesh (which now points at `rotate`), and a stage that turns or resizes a part.
+  `einzel schema` carries both by reflection.
+
+  `MeshPlacementTests` (eight cases), `MeshElectrodeSolveTests` (one new) and
+  `MeshElectrodeTests` (thirteen new cases); the full suite is 3,500 tests, all passing.
+  **Seventeen mutations, each failing a test**:
+  the point not brought down by the scale, the distance not grown by it, the slack not
+  scaled, the point turned the wrong way, turns composed in the other order, a turn about
+  y in the other sense, the box taken unturned, the middle not turned, the thinnest extent
+  without the scale, a kept box found whatever the turn, a stage allowed to turn or resize
+  a part, a scale of nothing accepted, the validator dropping the turn or the scale, either
+  key accepted on a typed shape, and a turn about no axis taken as one about z.
+
+  **Got wrong on the way**: the tests first wrote a plain number's unit as `""` where the
+  format wants `"1"`, and the first potential for the repeated rods, `100 * (1 - 2 *
+  mod(k, 2))`, is a plain number where a potential is wanted - both refused by the
+  validator, at the parameter and at each copy's potential. **Not done**: a mirror image
+  or a stretch along one axis (export those as their own parts), a turn about a point
+  other than the file's origin (export with that point at the origin), and STEP.

@@ -114,6 +114,70 @@ public sealed class TriangleMesh
     /// <summary>Upper z bound, in meters.</summary>
     public double MaxZ { get; }
 
+    // The boxes of the surface turned, by the turn: asked for by every query that culls
+    // on an electrode's box, and a walk over every corner to work out.
+    private readonly Dictionary<Rotation3, (double, double, double, double, double, double)> _turned = [];
+
+    /// <summary>How many turns' boxes a mesh keeps before it forgets them all and starts again.</summary>
+    private const int TurnsKept = 64;
+
+    /// <summary>
+    /// The smallest box round the surface after every corner is turned about the origin, in
+    /// meters.
+    /// </summary>
+    /// <remarks>
+    /// Worked out from the corners and not from the unturned box's eight: a box round a
+    /// turned box is larger than the surface needs, by up to its own size for a thin plate
+    /// tipped a little. Kept by the turn, since a part is asked for its box many times and
+    /// turned in few ways; a study that sweeps an angle fills the store and empties it.
+    /// </remarks>
+    /// <param name="turn">The rotation the surface is put through.</param>
+    /// <returns>Lower x, y and z, then upper x, y and z.</returns>
+    public (double MinX, double MinY, double MinZ, double MaxX, double MaxY, double MaxZ) BoundsTurned(in Rotation3 turn)
+    {
+        if (turn.IsIdentity)
+        {
+            return (MinX, MinY, MinZ, MaxX, MaxY, MaxZ);
+        }
+
+        lock (_turned)
+        {
+            if (_turned.TryGetValue(turn, out var kept))
+            {
+                return kept;
+            }
+        }
+
+        double minX = double.PositiveInfinity, minY = double.PositiveInfinity, minZ = double.PositiveInfinity;
+        double maxX = double.NegativeInfinity, maxY = double.NegativeInfinity, maxZ = double.NegativeInfinity;
+
+        for (var corner = 0; corner < _corners.Length; corner += 3)
+        {
+            var (x, y, z) = turn.Apply(_corners[corner], _corners[corner + 1], _corners[corner + 2]);
+
+            minX = Math.Min(minX, x);
+            minY = Math.Min(minY, y);
+            minZ = Math.Min(minZ, z);
+            maxX = Math.Max(maxX, x);
+            maxY = Math.Max(maxY, y);
+            maxZ = Math.Max(maxZ, z);
+        }
+
+        var box = (minX, minY, minZ, maxX, maxY, maxZ);
+
+        lock (_turned)
+        {
+            if (_turned.Count >= TurnsKept)
+            {
+                _turned.Clear();
+            }
+
+            _turned[turn] = box;
+        }
+
+        return box;
+    }
+
     /// <summary>Makes a mesh from triangles given as nine numbers each, in meters.</summary>
     /// <param name="corners">Three corners a triangle, x y z each.</param>
     /// <returns>The mesh.</returns>

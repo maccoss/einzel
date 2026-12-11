@@ -114,6 +114,21 @@ public sealed record SolvedField3DDocument
     public string? UpperZEdge { get; init; }
 }
 
+/// <summary>One turn of a part read from a file, about a coordinate axis (schema 0.23).</summary>
+/// <remarks>
+/// In half turns, as every angle in the format is: 0.5 is a right angle, and a part turned
+/// by quarter turns keeps its flat faces exactly on the planes they were written on.
+/// Counterclockwise seen looking back along the axis toward the origin.
+/// </remarks>
+public sealed record TurnDocument
+{
+    /// <summary>The axis turned about: <c>x</c>, <c>y</c> or <c>z</c>.</summary>
+    public string? About { get; init; }
+
+    /// <summary>How far, in half turns: a plain number, positive counterclockwise.</summary>
+    public QuantityValue? HalfTurns { get; init; }
+}
+
 /// <summary>
 /// A shape cut out of a volume electrode: where it is, the electrode has no metal.
 /// </summary>
@@ -313,6 +328,29 @@ public sealed record Electrode3DDocument : ITappedElectrode
     /// <summary>For a <c>mesh</c>: how far to move the part along z. Zero when absent.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public QuantityValue? OffsetZ { get; init; }
+
+    /// <summary>
+    /// For a <c>mesh</c>: how many times its file's size the part is, about the file's
+    /// origin (schema 0.23). A plain number above zero; one when absent.
+    /// </summary>
+    /// <remarks>
+    /// Applied first, before <see cref="Rotate"/> and the offsets. The same in every
+    /// direction: a part stretched along one axis is another part, and is exported as one.
+    /// </remarks>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public QuantityValue? Scale { get; init; }
+
+    /// <summary>
+    /// For a <c>mesh</c>: turns of the part about the file's origin, each about one
+    /// coordinate axis, applied in the order written (schema 0.23). None when absent.
+    /// </summary>
+    /// <remarks>
+    /// After <see cref="Scale"/> and before the offsets, so the offsets say where the file's
+    /// origin ends up. The order matters: a quarter turn about x and then one about z is not
+    /// the same as the two the other way round.
+    /// </remarks>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<TurnDocument>? Rotate { get; init; }
 
     /// <summary>
     /// Prism or revolve: the outline's vertices, in order, in the outline's own plane. Runs

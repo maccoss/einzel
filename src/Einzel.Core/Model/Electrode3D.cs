@@ -99,11 +99,56 @@ public sealed record CompiledElectrode3D
 
     /// <summary>The surface of a <see cref="Electrode3DShape.Mesh"/> electrode, in meters, as its file has it.</summary>
     /// <remarks>
-    /// Shared between every compilation of the same file: where the electrode sits is
-    /// <see cref="OffsetX"/>, <see cref="OffsetY"/> and <see cref="OffsetZ"/>, applied to the
-    /// point asked about and not to the triangles.
+    /// Shared between every compilation of the same file, and between every electrode made
+    /// from it: how large the part is, how it is turned and where it sits are
+    /// <see cref="Scale"/>, <see cref="Turn"/> and <see cref="OffsetX"/>, <see cref="OffsetY"/>
+    /// and <see cref="OffsetZ"/>, applied to the point asked about and not to the triangles.
+    /// Four rods from one file are one surface and one search tree.
     /// </remarks>
     public Geometry.TriangleMesh? Mesh { get; init; }
+
+    /// <summary>
+    /// How many times its file's size a mesh is, about the file's origin, before it is turned
+    /// and moved. One leaves it as its file has it.
+    /// </summary>
+    public double Scale { get; init; } = 1.0;
+
+    /// <summary>
+    /// How a mesh is turned about its file's origin, after it is scaled and before it is
+    /// moved. The identity leaves it as its file has it.
+    /// </summary>
+    public Geometry.Rotation3 Turn { get; init; } = Geometry.Rotation3.Identity;
+
+    /// <summary>Whether a mesh is scaled or turned at all, and its queries go through <see cref="ToFile"/>.</summary>
+    private bool IsPlaced => Scale != 1.0 || !Turn.IsIdentity;
+
+    /// <summary>
+    /// Takes a point into the file's own frame: back by the offset, back through the turn,
+    /// and down by the scale.
+    /// </summary>
+    /// <remarks>
+    /// The whole of what turning and scaling a part costs, as a tilt costs a box: a turn is
+    /// rigid, so a distance measured in the file's frame is the distance in the world but for
+    /// the scale, and the whole map is affine, so a fraction along a segment is the same
+    /// fraction in both. The triangles are never moved, which is what lets one surface serve
+    /// every electrode made from its file. With no turn and no scale the point is only moved
+    /// back by the offset, exactly as it was before either existed.
+    /// </remarks>
+    private (double X, double Y, double Z) ToFile(double x, double y, double z)
+    {
+        x -= OffsetX;
+        y -= OffsetY;
+        z -= OffsetZ;
+
+        if (!IsPlaced)
+        {
+            return (x, y, z);
+        }
+
+        var (tx, ty, tz) = Turn.Undo(x, y, z);
+
+        return (tx / Scale, ty / Scale, tz / Scale);
+    }
 
     /// <summary>How far a mesh is moved along x from where its file puts it, in meters.</summary>
     public double OffsetX { get; init; }
@@ -345,7 +390,9 @@ public sealed record CompiledElectrode3D
         // The smallest half-extent of the surface's box, which is right for a plate or a rod
         // and too generous for a thin limb of a large part: a mesh does not say what its
         // thinnest feature is, and finding it is a search this does not make.
-        Electrode3DShape.Mesh => 0.5 * Math.Min(
+        // Of the box in the file's own frame, whichever way the part is turned: the box round
+        // a thin plate tipped a little is far thicker than the plate.
+        Electrode3DShape.Mesh => 0.5 * Scale * Math.Min(
             Surface.MaxX - Surface.MinX,
             Math.Min(Surface.MaxY - Surface.MinY, Surface.MaxZ - Surface.MinZ)),
 
@@ -429,13 +476,42 @@ public sealed record CompiledElectrode3D
 
         Electrode3DShape.Revolve => RevolveCenter(),
 
-        Electrode3DShape.Mesh => (
-            OffsetX + (0.5 * (Surface.MinX + Surface.MaxX)),
-            OffsetY + (0.5 * (Surface.MinY + Surface.MaxY)),
-            OffsetZ + (0.5 * (Surface.MinZ + Surface.MaxZ))),
+        Electrode3DShape.Mesh => MeshCentre(),
 
         _ => throw Unhandled(),
     };
+
+    /// <summary>The middle of a mesh's box in its file's frame, put where the part is.</summary>
+    private (double X, double Y, double Z) MeshCentre()
+    {
+        var x = 0.5 * (Surface.MinX + Surface.MaxX);
+        var y = 0.5 * (Surface.MinY + Surface.MaxY);
+        var z = 0.5 * (Surface.MinZ + Surface.MaxZ);
+
+        if (IsPlaced)
+        {
+            (x, y, z) = Turn.Apply(Scale * x, Scale * y, Scale * z);
+        }
+
+        return (OffsetX + x, OffsetY + y, OffsetZ + z);
+    }
+
+    /// <summary>The smallest box round a mesh as it is scaled, turned and moved.</summary>
+    private (double MinX, double MinY, double MinZ, double MaxX, double MaxY, double MaxZ) MeshBounds()
+    {
+        if (!IsPlaced)
+        {
+            return (
+                OffsetX + Surface.MinX, OffsetY + Surface.MinY, OffsetZ + Surface.MinZ,
+                OffsetX + Surface.MaxX, OffsetY + Surface.MaxY, OffsetZ + Surface.MaxZ);
+        }
+
+        var box = Surface.BoundsTurned(Turn);
+
+        return (
+            OffsetX + (Scale * box.MinX), OffsetY + (Scale * box.MinY), OffsetZ + (Scale * box.MinZ),
+            OffsetX + (Scale * box.MaxX), OffsetY + (Scale * box.MaxY), OffsetZ + (Scale * box.MaxZ));
+    }
 
     /// <summary>The smallest box containing this electrode, in metres.</summary>
     /// <remarks>
@@ -464,9 +540,7 @@ public sealed record CompiledElectrode3D
 
         Electrode3DShape.Prism => PrismBounds(),
         Electrode3DShape.Revolve => RevolveBounds(),
-        Electrode3DShape.Mesh => (
-            OffsetX + Surface.MinX, OffsetY + Surface.MinY, OffsetZ + Surface.MinZ,
-            OffsetX + Surface.MaxX, OffsetY + Surface.MaxY, OffsetZ + Surface.MaxZ),
+        Electrode3DShape.Mesh => MeshBounds(),
         Electrode3DShape.Cylinder => Axis switch
         {
             CylinderAxis.X => (
@@ -708,7 +782,11 @@ public sealed record CompiledElectrode3D
                 return RevolveDistance(x, y, z);
 
             case Electrode3DShape.Mesh:
-                return Surface.SignedDistance(x - OffsetX, y - OffsetY, z - OffsetZ);
+            {
+                var (fx, fy, fz) = ToFile(x, y, z);
+
+                return Scale * Surface.SignedDistance(fx, fy, fz);
+            }
 
             default:
                 throw Unhandled();
@@ -975,9 +1053,14 @@ public sealed record CompiledElectrode3D
                 return RevolveEntry(fromX, fromY, fromZ, toX, toY, toZ, slack);
 
             case Electrode3DShape.Mesh:
-                return Surface.FirstEntry(
-                    fromX - OffsetX, fromY - OffsetY, fromZ - OffsetZ,
-                    toX - OffsetX, toY - OffsetY, toZ - OffsetZ, slack);
+            {
+                // The fraction along the segment is the same in the file's frame; the slack
+                // is a length, and is a smaller one there by the scale.
+                var (fx, fy, fz) = ToFile(fromX, fromY, fromZ);
+                var (tx, ty, tz) = ToFile(toX, toY, toZ);
+
+                return Surface.FirstEntry(fx, fy, fz, tx, ty, tz, slack / Scale);
+            }
 
             default:
                 throw Unhandled();

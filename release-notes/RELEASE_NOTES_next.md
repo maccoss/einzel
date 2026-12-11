@@ -791,7 +791,7 @@ Carried forward from v26.1.0 until they change:
   `"shape": "mesh"` reads a closed surface from an STL file beside the model, text or
   binary. Name the file's unit with `fileUnit`; move the part with `offsetX/Y/Z`. The file
   is recorded with each run, so `einzel verify` notices when the part changes. Curved parts
-  are as round as their export, so export them finely. No rotation, scaling or STEP yet.
+  are as round as their export, so export them finely. No STEP yet.
 
 - **The field close to an electrode is now accurate in 3-D solves too.** Within about a cell
   and a half of an electrode surface the interpolated field of a volume solve was wrong by
@@ -830,3 +830,11 @@ Carried forward from v26.1.0 until they change:
   round rod at 64 / 128 / 256 intervals, where it was 6.2 / 1.5 / 0.39). Results for 2-D
   models whose ions pass within two cells of an electrode will change, and stored results
   read as stale in `einzel verify`. `docs/numerics.md`.
+
+- **An imported STL part can be scaled and turned (schema 0.23).** A `mesh` electrode takes
+  `"scale"`, a number above zero, and `"rotate"`, a list of turns about the x, y and z axes
+  in half turns (0.5 is a right angle), applied in the order written; then the offsets move
+  it. Each may be an expression, so a part's size or angle can be a parameter a scan
+  varies, and with `repeat` one file can be used several times - four rods from one rod.
+  Parts turned by quarter turns keep their flat faces exactly where they were written.
+  Every electrode made from one file shares one copy of it in memory. `docs/model-format.md`.

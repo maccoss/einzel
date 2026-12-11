@@ -2569,7 +2569,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-one schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-two schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -3574,8 +3574,18 @@ and `MeshElectrodeSolveTests`: a box of twelve triangles has the box's signed di
 4e-16 and its entry to 1e-16 over 20,000 points and segments; a plate read from a file flies
 the corpus's plate example to 1.2e-11 of the plate typed; a faceted sphere converges on the
 sphere at the rate of its facets, in distance (fourfold a halving) and in solved field (1.96 /
-0.35 / 0.10 V of 100). **Not done**: a hole that is not convex, `subtract` in a cross-section,
-rotating or scaling an imported part, STEP or any CAD format but STL, a mesh in a
+0.35 / 0.10 V of 100). **A part can be scaled and turned (2026-12-10, schema 0.23)**: `scale`,
+a number above zero, and `rotate`, a list of turns about the coordinate axes in half turns,
+applied in order, each an expression; then the offsets. The point asked about is taken into
+the file's frame and the triangles are never moved, so every electrode made from one file
+shares one surface. Evidence, `MeshPlacementTests`, `MeshElectrodeSolveTests` and
+`MeshElectrodeTests`: a part scaled by two, turned a quarter turn and moved has the
+distance and entry of the typed box it becomes to 3e-15 over 20,000 points and segments,
+and its bounds exactly; a part tipped about each axis is the typed box tilted by the same
+angle; four rods from one file turned by quarter turns solve to within 3e-8 V of the four
+typed; a plate written at half size on its edge, scaled and turned from parameters, flies
+the corpus's plate example as the plate typed does. **Not done**: a hole that is not convex, `subtract` in a cross-section,
+a mirror image or a stretch along one axis, STEP or any CAD format but STL, a mesh in a
 cross-section, and placing a solved element. RND-13 and RND-15 are about Gmsh's MSH format
 and a boundary-element mesher and are still not built; an STL surface is not a volume mesh.
 

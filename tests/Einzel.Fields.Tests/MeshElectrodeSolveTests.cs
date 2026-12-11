@@ -109,4 +109,103 @@ public sealed class MeshElectrodeSolveTests(ITestOutputHelper output)
         Assert.True(apart[1] < apart[0] / 2.0, $"{apart[1]:F4} against {apart[0]:F4}");
         Assert.True(apart[2] < apart[1] / 2.0, $"{apart[2]:F4} against {apart[1]:F4}");
     }
+
+    /// <summary>The twelve triangles of an axis-aligned box.</summary>
+    private static double[] Box(double x0, double y0, double z0, double x1, double y1, double z1)
+    {
+        double[][] p =
+        [
+            [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+            [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+        ];
+
+        int[][] faces =
+        [
+            [0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7],
+            [0, 1, 5], [0, 5, 4], [2, 3, 7], [2, 7, 6],
+            [1, 2, 6], [1, 6, 5], [3, 0, 4], [3, 4, 7],
+        ];
+
+        return [.. faces.SelectMany(f => f.SelectMany(i => p[i]))];
+    }
+
+    /// <summary>
+    /// One file, four rods: a rod read from a file and turned by quarter turns about the axis
+    /// solves to the field of the four rods typed, and the four share one surface.
+    /// </summary>
+    /// <remarks>
+    /// The use a turn is for. The rod's file has it beside the axis along x; each further rod
+    /// is the same file turned a quarter turn more, and the potentials alternate, so the
+    /// field between them is a quadrupole's. A quarter turn is exact, so the turned rods'
+    /// faces are where the typed boxes' are and the two solves agree to rounding.
+    /// </remarks>
+    [Fact]
+    public void FourRodsFromOneFileTurnedSolveAsTheFourRodsTyped()
+    {
+        // A rod 1.5 mm square and 8 mm long, its near face 2.25 mm from the z axis.
+        var rod = TriangleMesh.FromTriangles(Box(2.25 * Mm, -0.75 * Mm, -4 * Mm, 3.75 * Mm, 0.75 * Mm, 4 * Mm));
+
+        var read = new List<CompiledElectrode3D>();
+        var typed = new List<CompiledElectrode3D>();
+
+        for (var quarter = 0; quarter < 4; quarter++)
+        {
+            var volts = quarter % 2 == 0 ? 100.0 : -100.0;
+
+            read.Add(new CompiledElectrode3D
+            {
+                Name = $"read-{quarter}", Shape = Electrode3DShape.Mesh, Mesh = rod,
+                Turn = Rotation3.About(2, 0.5 * quarter), Potential = volts,
+            });
+
+            var (x0, y0, x1, y1) = quarter switch
+            {
+                0 => (2.25, -0.75, 3.75, 0.75),
+                1 => (-0.75, 2.25, 0.75, 3.75),
+                2 => (-3.75, -0.75, -2.25, 0.75),
+                _ => (-0.75, -3.75, 0.75, -2.25),
+            };
+
+            typed.Add(new CompiledElectrode3D
+            {
+                Name = $"typed-{quarter}", Shape = Electrode3DShape.Box,
+                MinX = x0 * Mm, MaxX = x1 * Mm, MinY = y0 * Mm, MaxY = y1 * Mm, MinZ = -4 * Mm, MaxZ = 4 * Mm,
+                Potential = volts,
+            });
+
+            Assert.Equal(typed[^1].Bounds, read[^1].Bounds);
+        }
+
+        Assert.All(read, electrode => Assert.Same(rod, electrode.Mesh));
+
+        Geometry3D Around(IReadOnlyList<CompiledElectrode3D> electrodes) =>
+            new(-6 * Mm, -6 * Mm, -6 * Mm, 6 * Mm, 6 * Mm, 6 * Mm, 0.4 * Mm, electrodes);
+
+        var (fromFile, report) = GeometryBuilder3D.Build(Around(read));
+        var (fromBoxes, _) = GeometryBuilder3D.Build(Around(typed));
+
+        Assert.True(report.Converged);
+
+        var random = new Random(9);
+        var apart = 0.0;
+        var largest = 0.0;
+
+        for (var n = 0; n < 2_000; n++)
+        {
+            var at = new Vec3(((random.NextDouble() * 4) - 2) * Mm, ((random.NextDouble() * 4) - 2) * Mm, ((random.NextDouble() * 6) - 3) * Mm);
+            var exact = fromBoxes.PotentialAt(at);
+
+            apart = Math.Max(apart, Math.Abs(fromFile.PotentialAt(at) - exact));
+            largest = Math.Max(largest, Math.Abs(exact));
+        }
+
+        output.WriteLine($"four rods from one file, turned: within {apart:E2} V of the four typed, where the field reaches {largest:F1} V");
+
+        // A quadrupole between the rods and not nothing: the control for the comparison.
+        Assert.True(largest > 20.0, $"{largest:F2} V");
+        Assert.True(apart < 1e-6, $"{apart:E2} V");
+
+        // And on the diagonal, where a quadrupole of alternating rods is at zero.
+        Assert.True(Math.Abs(fromFile.PotentialAt(new Vec3(1 * Mm, 1 * Mm, 0.0))) < 1e-6);
+    }
 }

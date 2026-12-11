@@ -40,7 +40,7 @@ integrator, or the transport core.
 | TIMS front end | `fringe` on a bounded element's region | attribute |
 | rectilinear trap | start at rest; parametric vector placement; a dimensionless zero | attributes |
 
-Three kinds, and that is the whole list. **Twenty-three device templates have cost twenty-one
+Three kinds, and that is the whole list. **Twenty-three device templates have cost twenty-two
 schema versions, all purely additive.** Roughly half the templates needed nothing below the
 library at all.
 
@@ -220,6 +220,15 @@ the closed forms have: the inside is decided by two rays and a third where they 
 since a ray through an edge meets two triangles at one place; and an arm lying in the plane
 of a flat face meets the solid at the neighboring triangle's edge, to a tolerance on its
 barycentric coordinates, not by a comparison of two coordinates.
+
+**Scaling and turning a part is a change to the point asked about, not to the part**
+(schema 0.23). A point is taken back by the offset, back through the turn and down by the
+scale into the file's own frame, and the surface is asked there: a turn is rigid, so the
+distance is the file-frame distance times the scale, and the map is affine, so a fraction
+along a segment is the same fraction in both frames. It is how a tilted box is a box. The
+triangles are never moved, so every electrode made from one file shares one surface and
+one search tree. The one query that is not a change of frame is the box round the part,
+which is worked out from the turned corners and kept by the turn.
 
 **A shape may be cut out of a volume electrode, and that needed no new primitive.**
 `subtract` (schema 0.21) rests on the two queries above. The distance is the larger of the
