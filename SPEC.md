@@ -3184,12 +3184,38 @@ published numbers.
   fail a test. The solver-behaviour version is 14. **Stated**: the rule that a node takes
   the lines reaching it soonest is the volume's, worth about a tenth of the RMS error
   beside the rod in the plane, and no plane test holds it; the line for a surface too near
-  a node is a half in the plane and a quarter in the volume, and whether the volume
+  a node is a half in the plane and a quarter in the volume; whether the volume
   overshoots where a conductor meets a grounded face, as the plane did at a quarter (513 V
-  beside a 500 V tube), is not measured; a cell a plate thinner than a cell passes through
+  beside a 500 V tube), **has since been measured: it does** (next entry); a cell a plate thinner than a cell passes through
   is read as solved, with no step in the potential and a kink of half the nominal field;
   and at the four points where the rod's surface runs along a line of nodes the error
   stops falling near a tenth of a percent.
+- **The volume interpolant stands percents above a conductor beside its edges, and a tenth
+  above it where it meets a grounded wall (measured 2026-12-11, open).** The two questions
+  the last entries left unmeasured. Scanned five points a cell each way, in free space more
+  than a cell from every wall: 1041.6 and 1042.1 V beside the edges of a 1000 V cube at 32
+  and 64 intervals, 1041.0 and 1017.9 beside a rod's end, 1100.8 and 1112.7 beside a round
+  post 1.3 cells from the grounded wall it stands on; a square in a plane reads 1002.0. All
+  within a tenth of a cell of the surface and about a cell of an edge, where the plain
+  interpolant reads three percent low. The earlier "0.05 percent beside a rod's rim" was
+  three sample lines a cell. Two of the plane's rules were tried in the volume and break
+  the sphere (87 and 27 percent out); neither is kept. Evidence: `VolumeOvershootTests`,
+  ten cases, each volume reading held between a floor and a ceiling so the test fails when
+  it is repaired. No shipped number moves: nothing in the engine changed for this.
+  `docs/numerics.md`, "What a dense scan finds beside an edge".
+- ~~**A volume solve given the wrong coarse levels gave up unconverged** (found 2026-12-11
+  measuring the above).~~ **Fixed the same day.** A bar through a slab with mirror faces is
+  given the hierarchy rebuilt from the geometry, on which the residual stalls: 45 percent
+  of the first residual after four cycles, reported as not converged, where the hierarchy
+  formed from the fine operator takes ten. A solve left to choose that stalls or runs out
+  of cycles now finishes on the other hierarchy (`SolveReport.SwitchedHierarchy`); one that
+  converges is unchanged to the bit, so the solver-behaviour version stays at 14. Evidence:
+  `HierarchyFallbackTests` (five cases: the stall at two thicknesses with the two fields
+  1.4e-5 V of 1000 apart, the solve that runs out of cycles, the untouched control, and the
+  builder's route). **Open**: why mirror faces stall the rebuilt hierarchy; a switched
+  solve holds more memory than `einzel estimate` stated; and the rebuilt hierarchy is slow
+  wherever faces are mirrors (a cube with four: 178 cycles against 12), which a better pick
+  would avoid.
 - ~~**The CLI accepts any unknown `--flag`** (confirmed): `--vtuu` runs with defaults and exits
   0. The model format refuses an unknown key for exactly this reason (Amendment 14).~~ **Done,
   2026-12-06.** Every verb and sub-verb refuses an unknown, doubled or valueless flag, a switch

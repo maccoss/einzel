@@ -473,6 +473,11 @@ public sealed class FieldNearConductor3DTests(ITestOutputHelper output)
     /// belongs to neither face, and with such nodes left at the mean the interpolant stood
     /// 1.9 percent above the rod's potential beside the rim of its end.
     /// </para>
+    /// <para>
+    /// This samples three lines a cell and no nearer the surface than a twentieth of a cell,
+    /// and its half a percent is a bound on those lines. A denser scan reads four percent
+    /// beside a cube's edges: <c>VolumeOvershootTests</c> holds that measurement.
+    /// </para>
     /// </remarks>
     [Theory]
     [InlineData("cube")]
