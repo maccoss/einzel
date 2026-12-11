@@ -21,10 +21,11 @@ namespace Einzel.Fields.Solved;
 /// polynomial through the free nodes and the surface point the cut link records. That value
 /// belongs to the node and not to the cell asking, so two cells that share the node read the
 /// same number, and the interpolant is as smooth across the face between them as it is
-/// anywhere. The plane's continuation is worked out cell by cell; worked out that way in a
-/// volume, the potential stepped by a fifth of the field times a cell at the rim of a thin
-/// plate, where a cell under the plate and the cell beside it disagreed about which side a
-/// node belonged to. A step in the potential is energy an ion gains for nothing.
+/// anywhere. The plane's continuation was first worked out cell by cell; worked out that way
+/// in a volume, the potential stepped by a fifth of the field times a cell at the rim of a
+/// thin plate, where a cell under the plate and the cell beside it disagreed about which side
+/// a node belonged to. A step in the potential is energy an ion gains for nothing. The plane
+/// had the same step, and is held by the node now too.
 /// </para>
 /// <para>
 /// <b>Where a node has two sides it has a value for each, and a cell takes its own.</b> A
@@ -48,10 +49,9 @@ namespace Einzel.Fields.Solved;
 /// <para>
 /// <b>What it keeps.</b> Eight bytes for each node given a value, under a byte a node of
 /// bookkeeping, and - only where some node has two sides - the solve's own cut links, from
-/// which a side's value is worked out when a cell first asks. The plane keeps sixteen values
-/// for every cell beside metal; sixty-four for every such cell of a volume would be 73 to 244
-/// bytes a node on the shipped volume templates, 261 MiB on the Astral at its shipped cell,
-/// whose solved field is 9 MiB.
+/// which a side's value is worked out when a cell first asks. A stencil kept for every cell
+/// beside metal, sixty-four values each, would be 73 to 244 bytes a node on the shipped volume
+/// templates, 261 MiB on the Astral at its shipped cell, whose solved field is 9 MiB.
 /// </para>
 /// <para>
 /// <b>What it leaves alone</b>: a cell whose stencil reaches off the grid (the layer of cells
@@ -89,8 +89,8 @@ public sealed class ConductorExtension3D
     /// <remarks>
     /// Nearer than this the node and the surface point are nearly one point, a polynomial
     /// through both multiplies the solve's own error there by about two over the fraction,
-    /// and the node is left out for the next one back. The plane's continuation draws the
-    /// line at a half. Measured here on a sphere against its closed form, a quarter is
+    /// and the node is left out for the next one back. The plane's continuation first drew
+    /// the line at a half. Measured here on a sphere against its closed form, a quarter is
     /// better at every mesh - the polynomial through the nearer nodes is carried a shorter
     /// way - at a solve tolerance of 1e-6 as at 1e-11, and a tenth is no better again.
     /// </remarks>
@@ -111,7 +111,7 @@ public sealed class ConductorExtension3D
     /// taken to be at a corner and keeps the metal's potential.
     /// </summary>
     /// <remarks>
-    /// The plane's continuation draws this at a half. Measured here, a half leaves the
+    /// The plane's continuation first drew this at a half. Measured here, a half leaves the
     /// interpolant 1.9 percent above the applied potential beside the rim of a rod's end and
     /// 1.1 beside a cube's edges, and a fifth leaves 0.05 and 0.15. Lines disagree beside a
     /// smooth surface too, by its curvature: a tenth takes nodes beside a sphere eight cells

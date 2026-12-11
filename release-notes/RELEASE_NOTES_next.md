@@ -820,6 +820,17 @@ Carried forward from v26.1.0 until they change:
   plate). It is corrected now, as it already was when any face lay between lines. Results
   for such models change where ions pass within two cells of an electrode.
 
+- **No more energy steps beside thin electrodes in cross-section models.** In a 2-D solve
+  the potential an ion reads could jump across a mesh-cell boundary a few cells from the end
+  of any electrode under about three cells thick - ring stacks, slit jaws, thin plates - by
+  up to 0.055 of the local field times a cell (5.5 V beside a 1000 V plate in one test). An
+  ion crossing there gained or lost that energy for nothing. The near-electrode correction
+  now works as the 3-D one does and the step is gone. The field beside curved electrodes is
+  also more accurate at every mesh (1.1 / 0.30 / 0.16 percent a tenth of a cell from a
+  round rod at 64 / 128 / 256 intervals, where it was 6.2 / 1.5 / 0.39). Results for 2-D
+  models whose ions pass within two cells of an electrode will change, and stored results
+  read as stale in `einzel verify`. `docs/numerics.md`.
+
 - **An imported STL part can be scaled and turned (schema 0.23).** A `mesh` electrode takes
   `"scale"`, a number above zero, and `"rotate"`, a list of turns about the x, y and z axes
   in half turns (0.5 is a right angle), applied in the order written; then the offsets move
