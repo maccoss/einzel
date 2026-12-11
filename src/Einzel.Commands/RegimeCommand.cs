@@ -341,11 +341,7 @@ public static class RegimeCommand
     {
         var species = IonSpecies.FromModel(model);
 
-        var detectorPoint = model.DetectorPoint;
-        var detectorNormal = model.DetectorNormal;
-
-        TrajectoryStopFunction detector =
-            (in PhaseState state) => Vec3.Dot(state.Position - detectorPoint, detectorNormal);
+        var detector = DetectorSurface.Of(model);
 
         var settings = new IntegrationSettings
         {

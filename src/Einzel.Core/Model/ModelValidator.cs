@@ -184,7 +184,7 @@ public static class ModelValidator
 
         if (detector?.Radius is { } detectorRadius)
         {
-            DetectorRadiusHeld(document.Detector!, detectorRadius, timeline, errors);
+            DetectorRadiusHeld(document.Detector!.Radius, "/detector/radius", detectorRadius, timeline, errors);
         }
 
         // Every mode this run uses, not only the model's own. A phase may name a
@@ -199,6 +199,7 @@ public static class ModelValidator
         // configuration it has.
         var modes = Modes(document, timeline);
         var collectors = ValidateCollectors(document.Detector, fields, modes, errors);
+        var furtherPlanes = ValidateFurtherPlanes(document.Detector, fields, modes, timeline, p, errors);
         var transport = ValidateTransport(document.Transport, p, modes, errors);
 
         ValidateMagneticTransport(document.Fields, modes, transport, errors);
@@ -245,6 +246,7 @@ public static class ModelValidator
             DetectorNormal = detector.Value.Normal,
             DetectorRadiusSi = detector.Value.Radius,
             Collectors = collectors,
+            FurtherDetectorPlanes = furtherPlanes,
             TransportMode = transport.Mode,
 
             // A phase that names no mode keeps the model's, which is the same rule its
@@ -5069,42 +5071,167 @@ public static class ModelValidator
         var point = TryVector(detector.PlanePoint, "/detector/planePoint", Dimension.LengthDimension, p, errors);
         var normal = TryDirection(detector.Normal, "/detector/normal", errors, p);
 
+        var radiusValid = TryDetectorRadius(detector.Radius, "/detector/radius", p, errors, out var radius);
+
+        return point is null || normal is null || !radiusValid ? null : (point.Value, normal.Value, radius);
+    }
+
+    /// <summary>
+    /// Reads a detector's optional radius: absent is no radius, and anything but a positive,
+    /// finite length is refused.
+    /// </summary>
+    /// <returns>False when a radius was written and is not usable.</returns>
+    private static bool TryDetectorRadius(
+        QuantityValue? declared,
+        string path,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors,
+        out double? radius)
+    {
         // Optional, and absent is not zero: no radius means the whole plane collects, which
         // is what every document before 0.16 said by saying nothing.
-        double? radius = null;
-        var radiusValid = true;
+        radius = null;
 
-        if (detector.Radius is not null)
+        if (declared is null)
         {
-            var value = TryQuantity(detector.Radius, "/detector/radius", Dimension.LengthDimension, p, errors);
+            return true;
+        }
 
-            if (value is null)
+        var value = TryQuantity(declared, path, Dimension.LengthDimension, p, errors);
+
+        if (value is null)
+        {
+            return false;
+        }
+
+        if (!(value.Value.SiValue > 0.0) || double.IsInfinity(value.Value.SiValue))
+        {
+            // Written so that NaN is refused too: every comparison with it is false.
+            errors.Add(new EinzelError
             {
-                radiusValid = false;
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = path,
+                Constraint = "a detector's radius must be a positive, finite length; a detector "
+                    + "of no size collects nothing",
+                Observed = new ObservedValue(value.Value.SiValue, "m"),
+                Suggestion = "give the radius of the collecting disc about planePoint, or omit "
+                    + "\"radius\" for a plane that collects everywhere",
+            });
+
+            return false;
+        }
+
+        radius = value.Value.SiValue;
+        return true;
+    }
+
+    /// <summary>
+    /// The further detector planes a detector declares, validated.
+    /// </summary>
+    /// <remarks>
+    /// A plane needs a name, because its arrivals and the ions that miss its radius are
+    /// reported under one, and the name must be nobody else's: not another plane's, not an
+    /// electrode's (a loss on that electrode would be itemized under the same words), and
+    /// not the words the detector's own plane goes by. Refused where the run steps a density
+    /// in any phase, as collecting electrodes are and for the same reason: a density has one
+    /// collecting face. A radius is held for the whole run, as the detector's own is.
+    /// </remarks>
+    private static List<CompiledDetectorPlane> ValidateFurtherPlanes(
+        DetectorDocument? detector,
+        IReadOnlyList<CompiledField>? fields,
+        IReadOnlyCollection<string> modes,
+        IReadOnlyList<PhaseSurface> timeline,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors)
+    {
+        if (detector?.Planes is not { Count: > 0 } declared)
+        {
+            return [];
+        }
+
+        if (modes.Contains("diffusion"))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/detector/planes",
+                Constraint = "further detector planes are counted where trajectories are flown; this "
+                    + "run steps a density in at least one phase, which collects on one face of its grid",
+                Suggestion = "remove \"planes\" and read what each edge of the density grid took from "
+                    + "the run's losses, or fly the model as trajectories",
+            });
+
+            return [];
+        }
+
+        var electrodes = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var field in fields ?? [])
+        {
+            electrodes.UnionWith(field.Solve?.Electrodes.Select(e => e.Name) ?? []);
+            electrodes.UnionWith(field.Solve3D?.Electrodes.Select(e => e.Name) ?? []);
+        }
+
+        var planes = new List<CompiledDetectorPlane>(declared.Count);
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+
+        for (var i = 0; i < declared.Count; i++)
+        {
+            var path = $"/detector/planes/{i}";
+            var plane = declared[i];
+            var before = errors.Count;
+
+            if (plane is null)
+            {
+                errors.Add(Missing(path, "a further detector plane must be an object",
+                    "give it a \"name\", a \"planePoint\" and a \"normal\""));
+                continue;
             }
-            else if (!(value.Value.SiValue > 0.0) || double.IsInfinity(value.Value.SiValue))
+
+            var name = plane.Name;
+
+            if (string.IsNullOrWhiteSpace(name))
             {
-                // Written so that NaN is refused too: every comparison with it is false.
+                errors.Add(Missing($"{path}/name",
+                    "a further detector plane must have a name: its arrivals are reported under it",
+                    "add a \"name\", such as \"detectorLeft\""));
+            }
+            else if (string.Equals(name, CompiledModel.DetectorPlaneName, StringComparison.Ordinal)
+                || !taken.Add(name)
+                || electrodes.Contains(name))
+            {
                 errors.Add(new EinzelError
                 {
-                    Code = ErrorCodes.ValueOutOfBounds,
-                    Path = "/detector/radius",
-                    Constraint = "a detector's radius must be a positive, finite length; a detector "
-                        + "of no size collects nothing",
-                    Observed = new ObservedValue(value.Value.SiValue, "m"),
-                    Suggestion = "give the radius of the collecting disc about planePoint, or omit "
-                        + "\"radius\" for a plane that collects everywhere",
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{path}/name",
+                    Constraint = string.Equals(name, CompiledModel.DetectorPlaneName, StringComparison.Ordinal)
+                        ? $"'{name}' is what the detector's own plane is reported as, so arrivals at the two "
+                            + "could not be told apart"
+                        : electrodes.Contains(name)
+                            ? $"'{name}' is also the name of an electrode, so an arrival at the plane and a "
+                                + "loss on the electrode would be reported under the same words"
+                            : $"'{name}' is the name of an earlier detector plane, so arrivals at the two "
+                                + "could not be told apart",
+                    Suggestion = "give this plane a name of its own",
                 });
-
-                radiusValid = false;
             }
-            else
+
+            var point = TryVector(plane.PlanePoint, $"{path}/planePoint", Dimension.LengthDimension, p, errors);
+            var normal = TryDirection(plane.Normal, $"{path}/normal", errors, p);
+            var radiusValid = TryDetectorRadius(plane.Radius, $"{path}/radius", p, errors, out var radius);
+
+            if (radiusValid && radius is { } held)
             {
-                radius = value.Value.SiValue;
+                DetectorRadiusHeld(plane.Radius, $"{path}/radius", held, timeline, errors);
+            }
+
+            if (errors.Count == before && point is not null && normal is not null)
+            {
+                planes.Add(new CompiledDetectorPlane(name!, point.Value, normal.Value, radius));
             }
         }
 
-        return point is null || normal is null || !radiusValid ? null : (point.Value, normal.Value, radius);
+        return planes;
     }
 
     /// <summary>
@@ -5224,7 +5351,8 @@ public static class ModelValidator
     /// ends of a ramp are asked, since a ramp may only reach a different radius at its end.
     /// </remarks>
     private static void DetectorRadiusHeld(
-        DetectorDocument detector,
+        QuantityValue? declared,
+        string radiusPath,
         double baseline,
         IReadOnlyList<PhaseSurface> timeline,
         List<EinzelError> errors)
@@ -5242,7 +5370,7 @@ public static class ModelValidator
                 // itself, and a phase surface that does not resolve has been reported by the
                 // timeline.
                 var ignored = new List<EinzelError>();
-                var staged = TryQuantity(detector.Radius, "/detector/radius", Dimension.LengthDimension, surface, ignored);
+                var staged = TryQuantity(declared, radiusPath, Dimension.LengthDimension, surface, ignored);
 
                 if (staged is null || staged.Value.SiValue.Equals(baseline))
                 {
@@ -5253,12 +5381,13 @@ public static class ModelValidator
                 {
                     Code = ErrorCodes.SchemaInvalid,
                     Path = phase.Path,
-                    Constraint = $"stage '{phase.Name}' sets a parameter that changes the detector's radius, "
+                    Constraint = $"stage '{phase.Name}' sets a parameter that changes the detector's radius"
+                        + (radiusPath == "/detector/radius" ? ", " : $" at {radiusPath}, ")
                         + $"from {baseline.ToString("G6", System.Globalization.CultureInfo.InvariantCulture)} m to "
                         + $"{staged.Value.SiValue.ToString("G6", System.Globalization.CultureInfo.InvariantCulture)} m, and the radius is held for the "
                         + "whole run: a stage may change what the instrument holds, not the size of its parts",
                     Observed = new ObservedValue(staged.Value.SiValue, "m"),
-                    Suggestion = "keep the parameters /detector/radius is written over out of every stage, or "
+                    Suggestion = $"keep the parameters {radiusPath} is written over out of every stage, or "
                         + "write the radius as a literal",
                 });
 
@@ -6404,6 +6533,28 @@ public static class ModelValidator
                 Observed = new ObservedValue(signedDistance, "m"),
                 Suggestion = "reverse /detector/normal, or move the source to the other side of the plane",
             });
+        }
+
+        // The same of every further plane, and strictly: a flight ends where the least of the
+        // signed distances reaches zero, so a source on or behind a further plane would be at
+        // that detector before it moved, or could never reach the others.
+        for (var i = 0; i < model.FurtherDetectorPlanes.Count; i++)
+        {
+            var plane = model.FurtherDetectorPlanes[i];
+            var distance = Vec3.Dot(model.SourcePosition - plane.Point, plane.Normal);
+
+            if (!(distance > 0.0))
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = "/source/position",
+                    Constraint = $"the source must start on the positive side of detector plane '{plane.Name}', "
+                        + "and not on it",
+                    Observed = new ObservedValue(distance, "m"),
+                    Suggestion = $"reverse /detector/planes/{i}/normal, or move the source or the plane",
+                });
+            }
         }
 
         if (Vec3.Dot(model.SourceDirection, model.DetectorNormal) > 0.0 && signedDistance >= 0.0)

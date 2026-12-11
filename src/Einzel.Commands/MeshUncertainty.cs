@@ -490,6 +490,20 @@ public static class MeshUncertainty
                 + "it arrives at all and no difference in arrival time exists");
         }
 
+        // A model may have more than one detector plane, and a time to one is not a time to
+        // another: two meshes that send the ion to different planes have no arrival time in
+        // common to difference.
+        if (!ReferenceEquals(
+            model.DetectorPlaneAt(finest.FinalState.Position),
+            model.DetectorPlaneAt(companion.FinalState.Position)))
+        {
+            return Without(
+                model,
+                "through a solve at twice the cell size the same ion arrived at a different "
+                + "detector plane, so the two meshes disagree about where it arrives and no "
+                + "difference in arrival time exists");
+        }
+
         // Reaching the detector says the companion flight ended where it should, not that it
         // was integrated soundly: the integrator records its energy drift and still reports
         // StopConditionMet past the budget. The ladder checks this for every rung; a flight
