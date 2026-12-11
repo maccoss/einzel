@@ -193,8 +193,13 @@ public static class EngineBuild
     /// cross-section whose mesh cuts no link - every face on a line of nodes - is continued as any
     /// other is, so its flights within two cells of a surface move.
     /// </para>
+    /// <para>
+    /// 14: a cross-section's continuation beside a conductor gives each node inside the metal one
+    /// value, where it kept a stencil for each cell, so every flight through a cross-section that
+    /// passes within two cells of a surface moves.
+    /// </para>
     /// </remarks>
-    public const int SolverBehaviourVersion = 13;
+    public const int SolverBehaviourVersion = 14;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

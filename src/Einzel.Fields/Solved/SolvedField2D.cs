@@ -133,8 +133,9 @@ public sealed class SolvedField2D : IElectrostaticField, IConductorBounded
     /// is what is read (<see cref="Within"/>).
     /// </para>
     /// <para>
-    /// Only in a cell that is wholly inside the grid or has a continued stencil. Any other -
-    /// a cell a grid thinner than a cell passes through, above all - reads the nodes as
+    /// Only in a cell that keeps to one side of the metal in it
+    /// (<see cref="ConductorExtension.KeepsToOneSide"/>). A cell a grid thinner than a cell
+    /// passes through, or one with a free corner and no continuation, reads the nodes as
     /// solved outside the grid, and so it does inside: wrong beside the grid on both counts,
     /// and continuous across its faces.
     /// </para>
@@ -160,13 +161,16 @@ public sealed class SolvedField2D : IElectrostaticField, IConductorBounded
             var i = Math.Clamp((int)Math.Floor((position.X - _grid.OriginX) / _grid.SpacingX), 0, _grid.CountX - 2);
             var j = Math.Clamp((int)Math.Floor((position.Y - _grid.OriginY) / _grid.SpacingY), 0, _grid.CountY - 2);
 
-            if (_continuation is not null && _continuation.Has(i, j))
+            // The continuation knows which cells keep to one side of the metal in them: one
+            // wholly in metal, or one continued with no thin conductor between its corners.
+            if (_continuation is not null)
             {
-                return index;
+                return _continuation.KeepsToOneSide(i, j) ? index : -1;
             }
 
-            // Wholly inside: all four corners the grid's, by the comparison the mask fixed
-            // them with. A face written on a line of nodes is a rounding from the node.
+            // With no continuation at all, wholly inside: all four corners the grid's, by the
+            // comparison the mask fixed them with. A face written on a line of nodes is a
+            // rounding from the node.
             var slack = GeometryBuilder.FaceSlack(_grid);
 
             return grid.Contains(_grid.X(i), _grid.Y(j), slack) && grid.Contains(_grid.X(i + 1), _grid.Y(j), slack)

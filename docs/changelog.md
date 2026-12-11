@@ -7451,3 +7451,114 @@ Two findings from Stage 1 that bear on the spec:
   `docs/numerics.md`, "Inside an ideal grid"; `docs/lessons.md`, "Two readings of one
   potential meet in a step unless they agree where they meet" and "A count taken before the
   pass that finds the thing counts nothing".
+
+- **The plane's field beside a thin conductor stepped, as the volume's first version had; it
+  is held by the node now too.** The volume work above ended "the plane's continuation still
+  works cell by cell, and whether it steps at the end of a thin plate as the volume's first
+  version did is not measured". Measured, on plates between 0.3 and 2.3 cells thick and a
+  square, in a grounded box, comparing the potential read on either side of every cell face
+  within three cells of the metal:
+
+  | body | potential step, of nominal field times a cell, before | after |
+  | --- | --- | --- |
+  | plate 0.3 cells thick | 5.5e-2 | 2.9e-7 |
+  | plate 0.5 | 5.2e-2 | 3.0e-7 |
+  | plate 1.3 | 1.7e-2 | 2.7e-7 |
+  | plate 2.3 | 4.2e-2 | 2.6e-7 |
+  | plate one cell thick, on lines of nodes | 4.9e-2 | 3.3e-7 |
+  | plate two cells thick, on lines of nodes | 3.2e-3 | 3.0e-7 |
+  | square | 2.8e-7 | 2.8e-7 |
+
+  So **5.5 V beside a 1000 V plate**, with the field stepping by 0.2 to 0.4 of nominal at the
+  same faces, in every cross-section with a plate under about three cells thick since the
+  plane's continuation went in (#116): ring stacks, slit jaws, a mirror's thin electrodes.
+  The steps were not at the plate. They were five cells from its end: each cell worked out
+  its own stencil inside a window of ten nodes, a cell whose window reached round the end
+  took the nodes across the plate as its own side's and its neighbor continued them. The
+  square shows no step because nothing is across it. The after column is the resolution of
+  the measurement, the two readings being 2e-7 of a cell apart.
+
+  **`ConductorExtension` is now the volume's design in the plane**: each node inside the
+  metal within two nodes of free space has one value, the potential outside carried on to
+  it along the grid lines through it; a node with two sides (inside a plate a cell or two
+  thick, across one thinner than a cell, on a surface for one side and behind it for the
+  other) is found by asking whether the free nodes its lines start from are joined through
+  free space within two nodes of it, and a cell reads it from the side its own corners are
+  joined to, worked out on first read and kept by the thread; a face on a line of nodes is
+  a surface at the node. It keeps eight bytes for each node given a value where it kept
+  128 for each cell beside metal, and the cut links packed where some node has two sides.
+
+  **The rod is more accurate at every mesh**, worst over 720 rays at 64 / 128 / 256
+  intervals: a tenth of a cell out 1.1 / 0.30 / 0.16 percent where it was 6.2 / 1.5 / 0.39,
+  one cell out 0.35 / 0.10 / 0.03 where it was 1.1 / 0.24 / 0.05; two cells out and
+  beyond, unchanged. Over the rays together a tenth of a cell out, 0.55 / 0.15 / 0.046
+  percent. The worst rays are the four where the rod's surface runs along a line of nodes,
+  its radius being a whole number of cells, and there the error stops falling near a tenth
+  of a percent: stated, not fixed.
+
+  **Two of the volume's constants were tried in the plane and one was not kept.**
+  - *The surface too near a node.* The volume leaves a free node out of its line when the
+    surface is within a quarter of a cell of it; the plane had said a half. On the rod a
+    quarter is better by an eighth of the RMS error a tenth of a cell out and no better at
+    the worst ray. Then a scan of the potential in the free space of a three-tube lens read
+    **513 V beside the 500 V tube** at twelve cells to the bore's radius and 504 V at
+    twenty-four, a cell and a half from the grounded wall the tube runs out to. The
+    potential steps at that corner, the solve's error beside it is large, and a line
+    through a node 0.4 of a cell from the surface multiplies it fivefold. At a half both
+    meshes read 500.0 V. The plane keeps a half. The per-cell version on `main` read 502.9
+    and 505.5 V there, so the new test fails on `main` as well. Whether the volume
+    overshoots the same way where a conductor meets a grounded face is not measured.
+  - *The corner.* A node whose lines disagree by more than a fifth of what they depart
+    from the metal keeps the metal's potential (a half before, in the plane). The first
+    port still read 500.9 V beside the lens tube's end at the bore, at any threshold: the
+    question was asked only of the lines that reach a node soonest, and a node one in from
+    one face of a corner and two in from the other has one such line. It is asked of every
+    line a node is offered now, and the value is still taken from the soonest: 499.994 V.
+    The volume asks the soonest only; whether it has the same half volt beside a rod's end
+    is not measured either.
+
+  **What moved in the shipped models: the third or fourth figure.** Compared line by line
+  with the full run before the change: the rectilinear trap's width-alone arrival spread
+  12.21 to 12.24 ns and its total 241.28 to 241.23; the TIMS front end's survival with the
+  funnel RF off 65.138 to 65.162 percent; the linear ion trap's scan-out at 32 cells 63.7
+  to 64.0 percent (80.0 at 128 and 61.0 for parallel walls, unchanged); Paul trap exit
+  radii in the third figure (1.312 to 1.319 mm the largest); the tandem TIMS capacity
+  table in the fourth; the lens section's contour range -38.4 to -31.9 V at its low end.
+  The largest is a test's coarse TIMS scan, whose resolving power reads 0.852 where it
+  read 0.866. The first-lens tutorial's quoted output is unchanged, which its test holds.
+  The solver-behaviour version goes to 14.
+
+  **Stated limits.** A cell a plate thinner than a cell passes through has free corners on
+  both sides and is read from the nodes as solved: no step in the potential, and a kink in
+  the field of half the nominal beside a plate 0.3 or 0.5 of a cell thick. In the last
+  cell against a grounded wall a conductor runs out to, the interpolant rings (28 V below
+  zero beside the 500 V tube), as before any continuation. Inside solid metal within a
+  cell of the surface the interpolant now reads the continuation, as the volume's does and
+  as `probe.inside-conductor` says.
+
+  `FieldNearConductorTests`, thirty-one cases, fourteen of them new:
+  `BesideAPlateAndRoundItsEndsThePotentialHasNoStep` (the eight bodies above, potential and
+  field), `BesideATubesEndTheInterpolantStaysWithinWhatIsApplied` (two meshes),
+  `ADrivenCrossSectionIsContinuedAsAStaticOneIs` (the driven rod at its peak is the static
+  one to 1.6e-11 and 0.30 percent from exact - nothing held a driven cross-section's
+  continuation before, and handing its channels none failed no test),
+  `TheAnswerDoesNotDependOnWhatAThreadHasKept` (60,000 reads beside a plate with more
+  two-sided cells than a thread keeps, forwards, backwards and on eight threads) and
+  `ReadingBesideAConductorAllocatesNothing`; the rod test gained bounds on its coarsest
+  mesh. Full suite 3,590 tests, all passing.
+
+  **Twenty-six mutations, twenty-five failing a test.** No continuation from the static or
+  the driven builder; a corner asked of the soonest lines only, the corner line at a half,
+  and the corner rule off; the near-surface line at a quarter; lines weighed alike; deeper
+  nodes left at the metal's potential; no joined check; a kept cell found without its key
+  or keyed without its field; two-sided cells read as one-sided; a side taken as the node's
+  own; a free node across a thin conductor not found; values kept one node from free space
+  only; a face on a line of nodes not a surface (three ways); no continuation for a mesh
+  that cuts no link; the early return put back; a packed cut link found without the cuts
+  before it (two ways); and the three ways a grid's cell can be misread. **The survivor is
+  the rule that a node takes only the lines reaching it soonest**: in the plane it is worth
+  about a tenth of the RMS error beside the rod, the volume has a test that holds it, and
+  the plane has none. Three of these survived the first run - the driven builder, the
+  corner rule, and equal weights - and each got the test named above.
+  `docs/numerics.md`, "The field beside a conductor"; `docs/lessons.md`, "A value that
+  depends on who is asking cannot be continuous where the askers meet".

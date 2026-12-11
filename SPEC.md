@@ -3162,7 +3162,34 @@ published numbers.
   nodes - got none either, 46 percent out a fiftieth of a cell from a plate
   (`AFaceOnALineOfNodesIsContinuedFrom`). **Still left**: a grid thinner than a cell that
   holds no node, and any cell a grid passes through, read the nodes as solved on both sides
-  of the face - wrong beside the grid, and continuous.
+  of the face - wrong beside the grid, and continuous. **And the plane's continuation
+  stepped as the volume's first version had, measured and fixed 2026-12-10.** It kept a
+  stencil for each cell and settled which nodes were on a cell's side inside a window round
+  the cell; five cells from the end of a plate under three cells thick one cell's window
+  reached round the end and its neighbor's did not, and the potential stepped between them
+  by up to 0.055 of the nominal field times a cell (5.5 V beside a 1000 V plate; the field
+  by 0.2 to 0.4 of nominal), on `main` since the plane's fix. `ConductorExtension` is now
+  the volume's design in the plane - one value for each node inside the metal, a node with
+  two sides read by each cell from its own, the cut links kept packed where one exists.
+  Across every cell face within three cells of plates 0.3 to 2.3 cells thick and of a
+  square, on and off the lines of nodes, the potential steps by nothing the measurement
+  resolves (3e-7 of a cell's worth). The rod reads 1.1 / 0.30 / 0.16 percent a tenth of a
+  cell out at 64 / 128 / 256 intervals where it read 6.2 / 1.5 / 0.39, and beside a lens
+  tube's end the interpolant stays within 0 to 500 V to within a cell of the wall, where
+  the per-cell version read 502.9 and 505.5 V. Evidence: `FieldNearConductorTests`
+  (thirty-one cases: `BesideAPlateAndRoundItsEndsThePotentialHasNoStep`,
+  `BesideATubesEndTheInterpolantStaysWithinWhatIsApplied`,
+  `ADrivenCrossSectionIsContinuedAsAStaticOneIs`, and that the answer does not depend on
+  what a thread has kept and that reading allocates nothing); twenty-five mutations each
+  fail a test. The solver-behaviour version is 14. **Stated**: the rule that a node takes
+  the lines reaching it soonest is the volume's, worth about a tenth of the RMS error
+  beside the rod in the plane, and no plane test holds it; the line for a surface too near
+  a node is a half in the plane and a quarter in the volume, and whether the volume
+  overshoots where a conductor meets a grounded face, as the plane did at a quarter (513 V
+  beside a 500 V tube), is not measured; a cell a plate thinner than a cell passes through
+  is read as solved, with no step in the potential and a kink of half the nominal field;
+  and at the four points where the rod's surface runs along a line of nodes the error
+  stops falling near a tenth of a percent.
 - ~~**The CLI accepts any unknown `--flag`** (confirmed): `--vtuu` runs with defaults and exits
   0. The model format refuses an unknown key for exactly this reason (Amendment 14).~~ **Done,
   2026-12-06.** Every verb and sub-verb refuses an unknown, doubled or valueless flag, a switch

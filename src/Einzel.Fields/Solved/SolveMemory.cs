@@ -346,11 +346,12 @@ public static class SolveMemoryModel
     /// The interpolants reference the potential rather than tabulating coefficients, so a
     /// channel costs one double a node once it is built. Measured at 8.0 on every template.
     /// <para>
-    /// <b>Not billed: a plane channel's continuation beside metal</b> (<see cref="ConductorExtension"/>),
-    /// sixteen doubles for each cell with metal in its stencil. Those cells follow the
-    /// conductors' outlines, so their share falls as the mesh refines: 1.6 percent of cells on
-    /// two plates at 128 intervals, two bytes a node. A geometry that is mostly surface - a
-    /// stack of thin rings on a coarse mesh - keeps more, and this statement runs under by it.
+    /// <b>Not billed: a plane channel's continuation beside metal</b> (<see cref="ConductorExtension"/>):
+    /// under a byte a node of bookkeeping, eight bytes for each node inside the metal within
+    /// two nodes of free space, and the cut links packed where some node has two sides. The
+    /// nodes given a value follow the conductors' outlines, so their share falls as the mesh
+    /// refines. A geometry that is mostly surface - a stack of thin rings on a coarse mesh -
+    /// keeps more, and this statement runs under by it.
     /// </para>
     /// </remarks>
     public const double RetainedPerChannel = sizeof(double);

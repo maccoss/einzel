@@ -89,8 +89,10 @@ public sealed class BicubicInterpolant : IFieldInterpolant
 
         Span<double> column = stackalloc double[4];
 
-        // Beside a conductor the stencil is the potential continued from this cell's side.
-        if (_extension is not null && _extension.TryGet(i, j, out var continued))
+        // Beside a conductor the stencil is the potential continued into the metal.
+        Span<double> continued = stackalloc double[ConductorExtension.Stencil];
+
+        if (_extension is not null && _extension.TryGet(i, j, continued))
         {
             for (var n = 0; n < 4; n++)
             {
@@ -117,7 +119,9 @@ public sealed class BicubicInterpolant : IFieldInterpolant
         Span<double> column = stackalloc double[4];
         Span<double> columnDerivative = stackalloc double[4];
 
-        if (_extension is not null && _extension.TryGet(i, j, out var continued))
+        Span<double> continued = stackalloc double[ConductorExtension.Stencil];
+
+        if (_extension is not null && _extension.TryGet(i, j, continued))
         {
             for (var n = 0; n < 4; n++)
             {
