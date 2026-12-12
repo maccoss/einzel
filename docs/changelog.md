@@ -8678,8 +8678,8 @@ Two findings from Stage 1 that bear on the spec:
   VTK ImageData (`.vti`) file of three components a node on a regular grid, ASCII (the
   subset the gas import reads), with a **required** `fileUnit` (`T`, `mT`, `uT`, `G`, `kG`:
   the pressure field's argument, since gauss read as tesla is a field ten thousand times too
-  strong that still looks like one), an optional `array` and an optional `offset`. 0.30 and
-  not 0.29, which another open change has taken; this build refuses 0.29 until that lands.
+  strong that still looks like one), an optional `array` and an optional `offset`. 0.30, since
+  0.29 is the STEP file's, which merged first.
 
   **Read by the validator and held by the compiled model, which is not where the gas import
   reads.** A gas field is resolved by each consumer, in `Einzel.Io`, and each consumer that
