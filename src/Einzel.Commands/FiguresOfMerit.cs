@@ -330,6 +330,7 @@ public static class FiguresOfMerit
         ArgumentNullException.ThrowIfNull(model);
 
         _ = Describe(name);
+        OneIon(model);
 
         // GRD-2 on the envelope itself, not only on the caller's sink. A measured figure is a
         // GRD-1 envelope with room for its warnings, so what its own flight earned - a cloud the
@@ -556,7 +557,7 @@ public static class FiguresOfMerit
     {
         var info = Describe(name);
 
-        return info.Name switch
+        Func<CompiledModel, double?> evaluate = info.Name switch
         {
             "flightTime" => model => Single(model, report)?.FlightTimeSeconds,
             "energyDrift" => model => Single(model, report)?.MaximumRelativeEnergyDrift,
@@ -594,6 +595,28 @@ public static class FiguresOfMerit
                 Suggestion = "this is a defect in einzel; please report it",
             }),
         };
+
+        return model =>
+        {
+            OneIon(model);
+            return evaluate(model);
+        };
+    }
+
+    /// <summary>Refuses a model that flies several species: a figure of merit is of one ion.</summary>
+    /// <remarks>
+    /// Asked before a figure is evaluated, and not left to wherever the figure first needs its
+    /// ion: some return nothing before they reach one (a figure of a cloud, on a model with no
+    /// cloud) and one catches a refusal as "no figure", and either would read as a model whose
+    /// figure could not be computed where it is one whose figure is of several ions. The
+    /// refusal itself is <see cref="IonSpecies.FromModel"/>'s, so it is worded in one place.
+    /// </remarks>
+    private static void OneIon(CompiledModel model)
+    {
+        if (model.IsFlownMixture)
+        {
+            _ = IonSpecies.FromModel(model);
+        }
     }
 
     /// <summary>

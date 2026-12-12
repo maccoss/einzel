@@ -25,7 +25,7 @@ Two things to know first.
 | `.GEM` files, Modify | Electrodes declared as primitives with parametric expressions, or read from an STL file | Subtraction of boxes, spheres and cylinders in 3-D only; no drawing; no STEP |
 | Workbench (`.IOB`), array instances | A list of field elements, superposed in one coordinate frame | No placing, rotating or scaling a solved array |
 | Symmetry and mirroring | `cylindrical` or planar 2-D, full 3-D, Neumann edges, `reflectAboutX` | Similar coverage |
-| `.FLY2` / `.ION` particle definitions | The `ion` and `source` blocks, with an optional `cloud` | One source and one ion species per trajectory run |
+| `.FLY2` / `.ION` particle definitions | The `ion` and `source` blocks, with an optional `cloud` | One source; several `species` are each flown alone |
 | Fly'm | `einzel run` | Answers carry an interval, warnings and a manifest |
 | Data recording | `results/*.json`, `--json`, `.vtu`, `.vti`, `.csv`; `record.planes` for crossings of a plane | Fixed outputs and declared planes rather than user-chosen events |
 | User programs (Lua), time-varying voltages | Declared drives, sequences and ramps; Python extensions for whole-run objectives | No per-step user code, by design |
@@ -166,9 +166,10 @@ What differs:
   0.24) and electrodes that collect, and a flight ends at whichever it reaches first.
   Electrodes also stop ions and every loss is named by electrode.
   There is no list of separate particle groups.
-- **One ion species per trajectory run.** To compare masses, make `massToCharge` an
-  expression over a parameter and scan it. Several `species` at once exist only in
-  the diffusive density mode.
+- **Several masses are several `species`, each flown alone.** A trajectory run of a model
+  with a `species` list flies each one through the same field and reports each (schema
+  0.28). They do not repel one another; ions that do are a density run with a mean field,
+  or one species with `direct` or `pic` space charge.
 - **The distributions are fixed kinds, not a list you write.** Positions and energy
   are Gaussian, thermal velocities are Maxwellian at the declared temperature, and
   `divergence` fills a cone uniformly in solid angle. There is no arithmetic or

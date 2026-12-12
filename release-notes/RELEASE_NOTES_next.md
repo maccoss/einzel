@@ -906,3 +906,10 @@ Carried forward from v26.1.0 until they change:
   phase and a sequence further along, so a window of one RF period samples a beam over
   every phase. Reported times include the birth. Trajectory runs only; not with space
   charge or a magnetic field. `docs/model-format.md`.
+
+- **Several masses in one trajectory run (schema 0.28).** A model that flies trajectories
+  may list `species` in place of `ion`. `einzel run` solves the field once, flies each
+  species through it and reports each one's flight time, cloud figures and plane crossings
+  under its name: a time-of-flight spectrum from one model. The species do not repel one
+  another. Other commands that fly a single ion (preview, pictures, studies) refuse such a
+  model and say so. `docs/model-format.md`.

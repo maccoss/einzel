@@ -3980,6 +3980,57 @@ public static class Program
     private static void WriteRun(RunOutcome run)
     {
         var invariant = CultureInfo.InvariantCulture;
+
+        // Several species flown as trajectories: each is a single-ion run and is printed as
+        // one, under its name. The run as a whole has no flight time to print above them.
+        if (run.Flown is { } flown)
+        {
+            foreach (var member in flown)
+            {
+                var sign = member.ChargeNumber > 0 ? "+" : string.Empty;
+                var count = member.Population is { } population
+                    ? string.Create(invariant, $", {population:G6} ions")
+                    : string.Empty;
+
+                Console.Out.WriteLine(string.Create(
+                    invariant,
+                    $"species       {member.Name}: m/z {member.MassToChargeDa:G9}, charge {sign}{member.ChargeNumber}{count}"));
+
+                WriteRun(new RunOutcome
+                {
+                    Manifest = run.Manifest,
+                    FlightTime = member.FlightTime,
+                    Outcome = member.Outcome,
+                    Completed = member.Completed,
+                    FinalPositionMm = member.FinalPositionMm,
+                    MaximumRelativeEnergyDrift = member.MaximumRelativeEnergyDrift,
+                    Regime = member.Regime,
+                    AcceptedSteps = member.AcceptedSteps,
+                    AnalyticDriftDistanceM = member.AnalyticDriftDistanceM,
+                    Artifacts = [],
+                    HasFlightTime = true,
+                    Ensemble = member.Ensemble,
+                    Recorded = member.Recorded,
+                });
+            }
+
+            // What is about the run and not about one species of it; each species' own
+            // warnings were printed with it.
+            foreach (var warning in run.FlightTime.Warnings.Where(w => w.Code.StartsWith("mixture.", StringComparison.Ordinal)))
+            {
+                var stream = warning.Suppressible ? Console.Out : Console.Error;
+                stream.WriteLine($"  [{warning.Severity}] {warning.Code}: {warning.Message}");
+            }
+
+            Console.Out.WriteLine();
+
+            foreach (var artifact in run.Artifacts)
+            {
+                Console.Out.WriteLine($"wrote {artifact}");
+            }
+
+            return;
+        }
         var flight = run.FlightTime;
         var halfWidth = (flight.Uncertainty.Upper - flight.Uncertainty.Lower) / 2.0;
 
