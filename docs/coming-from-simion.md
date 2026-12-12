@@ -22,7 +22,7 @@ Two things to know first.
 | --- | --- | --- |
 | Potential array (`.PA`), Refine | A `solved2d` or `solved3d` field element; `einzel solve` | Multigrid with cut-cell boundaries; solved on every run from the declared geometry |
 | `.PA#` / `.PA0` and Fast Adjust | Basis superposition, inside a run | Used for RF, sequences and ramps; no stored array reused across runs |
-| `.GEM` files, Modify | Electrodes declared as primitives with parametric expressions, or read from an STL file | Subtraction of boxes, spheres and cylinders in 3-D only; no drawing; no STEP |
+| `.GEM` files, Modify | Electrodes declared as primitives with parametric expressions, or read from an STL or STEP file | Subtraction of boxes, spheres and cylinders in 3-D only; no drawing; no assemblies |
 | Workbench (`.IOB`), array instances | A list of field elements, superposed in one coordinate frame | No placing, rotating or scaling a solved array |
 | Symmetry and mirroring | `cylindrical` or planar 2-D, full 3-D, Neumann edges, `reflectAboutX` | Similar coverage |
 | `.FLY2` / `.ION` particle definitions | The `ion` and `source` blocks, with an optional `cloud` | One source; several `species` are each flown alone |
@@ -31,12 +31,12 @@ Two things to know first.
 | User programs (Lua), time-varying voltages | Declared drives, sequences and ramps; Python extensions for whole-run objectives | No per-step user code, by design |
 | HS1, SDS, drag | `hardSphere` and `langevin` collisions; a drift-diffusion density mode | No simple drag term; a separate transport mode above about 1e-2 mbar |
 | Charge repulsion (beam, Coulomb, factor), Poisson space charge | `direct` pairwise sum or `pic` for a packet; `meanField` for a density | No continuous-beam mode; no image charges in the electrodes |
-| Magnetic arrays | A `uniformMagnetic` field element, optionally bounded to a hard-edge box | Uniform B only, single-ion trajectories only: no magnetic potential arrays, no imported B maps, no fringe fields |
+| Magnetic arrays | A `uniformMagnetic` field element, optionally bounded to a hard-edge box, or an `importedMagnetic` element reading B from a file of samples | Single-ion trajectories only: no magnetic potential arrays (B is declared or imported, never solved here), no declared fringe |
 | Dielectrics | None | Conductors in vacuum or gas only |
 | PE view, contours | `einzel render surface` (PNG), `render section` (SVG/PDF), `render still` (PNG), the shell's viewport | The PE surface is headless and static (named views, coordinate planes); not yet in the window |
 | Trajectory quality (T.Qual) | Adaptive Dormand-Prince 5(4), tolerance ladder, energy drift | Tolerance-controlled, with the interval reported |
 | Simplex optimiser, batch mode | Study files: `scan`, `sweep`, `boundary`, `optimise` (Nelder-Mead, CMA-ES) | Every verb is batch; studies are declarative files |
-| STL / CAD import | A `mesh` electrode reads an STL file (3-D) | A closed surface, with a unit, a scale, turns about the axes and an offset; no STEP |
+| STL / CAD import | A `mesh` electrode reads an STL or a STEP file (3-D) | A closed solid, with a scale, turns about the axes and an offset; STEP faces on planes, cylinders, cones, spheres, tori and B-spline surfaces; no assemblies, no IGES |
 
 ## Potential arrays and Refine
 
@@ -103,7 +103,7 @@ Einzel electrodes are primitives declared in the model file:
   piecewise-linearly along it, for printed-circuit mirrors).
 - **3-D:** `box` (optionally tilted), `sphere`, `cylinder`, `prism` (a polygon
   extruded along an axis), `revolve` (a polygon swept round an axis) and `mesh` (a part
-  read from an STL file).
+  read from an STL or STEP file).
 - **`subtract`** on an electrode cuts shapes out of it: boxes, spheres and cylinders
   from a 3-D electrode, rectangles and discs from a 2-D one. A plate with an aperture, a
   block with a bore.
@@ -118,7 +118,7 @@ everything that depends on it moves; a scan or optimiser can vary it.
 
 What Einzel does not have: **no general CSG** (no intersection, and no subtraction of an
 arbitrary solid; a union is simply electrodes at one potential
-overlapping), **no STEP or other CAD format** than STL, and no graphical geometry editor. An imported part can be scaled, turned and
+overlapping), **no CAD format but STL and STEP**, no assemblies, and no graphical geometry editor. An imported part can be scaled, turned and
 moved; a solved element cannot.
 Two conductors that overlap at different potentials are refused at validation. See
 [Model format](model-format.md) and [Extending](extending.md).
@@ -300,18 +300,23 @@ the error that neglecting it implies. See
 
 ## Magnetic arrays and dielectrics
 
-Einzel has **uniform magnetic fields and nothing more**. A `uniformMagnetic` field
-element declares a flux density B in tesla or gauss, everywhere or inside a
-hard-edge box, and single-ion trajectory integration applies `q v x B`. That is
-enough for cyclotron and Penning-cell motion, E x B drift, a Wien filter (a
-`uniform` electric element crossed with a magnetic one) and a hard-edge sector
-magnet; the corpus examples `cyclotron`, `wien-filter` and `magnetic-sector-180`
-are each checked against a closed form.
+Einzel has **two magnetic field elements: a uniform one and one read from a file**. A
+`uniformMagnetic` field element declares a flux density B in tesla or gauss,
+everywhere or inside a hard-edge box, and single-ion trajectory integration applies
+`q v x B`. That is enough for cyclotron and Penning-cell motion, E x B drift, a Wien
+filter (a `uniform` electric element crossed with a magnetic one) and a hard-edge
+sector magnet; the corpus examples `cyclotron`, `wien-filter` and
+`magnetic-sector-180` are each checked against a closed form. An `importedMagnetic`
+element reads B from a VTK ImageData file of samples on a regular grid, in a unit the
+document must state, and interpolates between them with continuous first derivatives:
+that is how a real magnet's fringe gets in, from the magnet's own field solver or a
+measured map (`magnetic-sector-imported`).
 
 What SIMION's magnetic arrays do and Einzel does not: there is **no magnetic
-potential array** (no solved B from pole pieces), **no imported B map**, **no
-fringe field** (the box edge is a sharp cut-off), **no time-varying B**, no
-permeable materials, and no relativistic motion. A magnetic field is refused, by
+potential array** (no B solved here from pole pieces: a map is imported), **no
+declared fringe** (a declared magnet's box, and the edge of an imported map, is a sharp
+cut-off; an imported map carries whatever fringe its samples hold), **no
+time-varying B**, no permeable materials, and no relativistic motion. A magnetic field is refused, by
 name, with space charge, with the diffusive mode and by `einzel compare`, rather
 than silently ignored. See [Magnetic fields](magnetic-fields.md).
 
@@ -369,11 +374,14 @@ cost of a study before you run it. See [Optimisation](optimisation.md).
 
 ## STL and CAD import
 
-A 3-D electrode may be `"shape": "mesh"`, read from an STL file (text or binary) that
-sits beside the model. The surface must be closed, the file's unit must be named, and the
-part can be moved by an offset but not turned or scaled. The file is hashed into each
-run's manifest, so a result is tied to the version of the part it was made from. STEP,
-IGES and other CAD formats are not read: export STL from the CAD program. See
+A 3-D electrode may be `"shape": "mesh"`, read from an STL file (text or binary) or a
+STEP file (AP203, AP214, AP242) that sits beside the model. The part can be scaled, turned
+about the axes and moved. An STL file's unit must be named; a STEP file's own is used. A
+STEP solid is cut into triangles to a chord tolerance you can set (`chordTolerance`); its
+faces may lie on planes, cylinders, cones, spheres, tori and B-spline surfaces, and
+anything else - a surface of revolution or extrusion, an assembly - is refused by name, in
+which case export STL. The file is hashed into each run's manifest, so a result is tied to
+the version of the part it was made from. IGES is not read. See
 [Model format](model-format.md).
 
 ## What Einzel has that SIMION does not

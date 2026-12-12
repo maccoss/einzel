@@ -500,6 +500,10 @@ internal sealed class DetectorTally
                 Off(field.FluxDensity.X) || Off(field.FluxDensity.Z),
                 Off(field.FluxDensity.X) || Off(field.FluxDensity.Y)),
 
+            // A map's box is its region, which is covered as a box before this is asked; a map
+            // with none, which the validator never makes, could push along any axis.
+            CompiledFieldKind.ImportedMagnetic => (true, true, true),
+
             // Transverse to its own axis.
             CompiledFieldKind.IdealQuadrupoleRf => (
                 field.Axis != CylinderAxis.X, field.Axis != CylinderAxis.Y, field.Axis != CylinderAxis.Z),
