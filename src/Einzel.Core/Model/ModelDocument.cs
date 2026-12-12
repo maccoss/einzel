@@ -211,7 +211,7 @@ public static class ModelSchema
     /// case in a sharper form: an older build would solve the untilted cross-section and
     /// report a converging analyser as a parallel one.
     /// </remarks>
-    public const string CurrentVersion = "0.28";
+    public const string CurrentVersion = "0.30";
 
     /// <summary>Versions this build can read.</summary>
     /// <remarks>
@@ -221,7 +221,7 @@ public static class ModelSchema
     /// </remarks>
     public static IReadOnlyList<string> SupportedVersions { get; } =
         ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12",
-         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28"];
+         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28", "0.30"];
 }
 
 /// <summary>The ion being tracked.</summary>
@@ -538,7 +538,7 @@ public sealed record FieldDocument
     /// <summary>
     /// One of <c>fieldFree</c>, <c>uniform</c>, <c>halfSpaceUniform</c>,
     /// <c>idealQuadrupoleRf</c>, <c>quadroLogarithmic</c>, <c>uniformMagnetic</c>,
-    /// <c>solved2d</c> or <c>solved3d</c>.
+    /// <c>importedMagnetic</c>, <c>solved2d</c> or <c>solved3d</c>.
     /// </summary>
     public string? Type { get; init; }
 
@@ -577,6 +577,49 @@ public sealed record FieldDocument
     /// </para>
     /// </remarks>
     public VectorValue? FluxDensity { get; init; }
+
+    /// <summary>
+    /// Imported magnetic only: the VTK ImageData (<c>.vti</c>) file holding the flux density,
+    /// relative to the model document's own folder.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A three-component array on a regular grid, with an ASCII payload: the subset of the
+    /// format this engine writes and the gas-field import reads. The file's <c>Origin</c> and
+    /// <c>Spacing</c> are read as metres. The field is interpolated with continuous first
+    /// derivatives between the samples, and is exactly zero outside the file's box: that
+    /// edge is a jump in B unless the samples have fallen to zero on the box's faces, and a
+    /// run says how large the samples there are.
+    /// </para>
+    /// <para>
+    /// The file is one of the run's inputs. Its hash is recorded in the run's manifest, and
+    /// <c>einzel verify</c> reports a result as drift once the file has changed.
+    /// </para>
+    /// </remarks>
+    public string? File { get; init; }
+
+    /// <summary>
+    /// Imported magnetic only, and required: the unit the file's samples are in - <c>T</c>,
+    /// <c>mT</c>, <c>uT</c>, <c>G</c> or <c>kG</c>.
+    /// </summary>
+    /// <remarks>
+    /// A VTK file carries no unit, and a map in gauss read as tesla is a field ten thousand
+    /// times too strong that looks like a field. So the document says, for the reason a bare
+    /// <c>{"energy": 4000}</c> is refused.
+    /// </remarks>
+    public string? FileUnit { get; init; }
+
+    /// <summary>
+    /// Imported magnetic only: which array of the file to read. Absent means the first one in
+    /// the file, which must then have three components.
+    /// </summary>
+    public string? Array { get; init; }
+
+    /// <summary>
+    /// Imported magnetic only: where the file's origin is put, a length vector. Absent means
+    /// the file's coordinates are the model's.
+    /// </summary>
+    public VectorValue? Offset { get; init; }
 
     /// <summary>Half-space only: a point on the boundary plane.</summary>
     public VectorValue? PlanePoint { get; init; }

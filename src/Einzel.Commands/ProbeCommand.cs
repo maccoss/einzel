@@ -481,7 +481,7 @@ public sealed class FieldProbe
         {
             var element = _model.Fields[index];
 
-            if (element.Kind is CompiledFieldKind.FieldFree or CompiledFieldKind.UniformMagnetic)
+            if (element.Kind is CompiledFieldKind.FieldFree || element.IsMagnetic)
             {
                 continue;
             }

@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "0.30",
+  "name": "magnetic-sector-imported",
+  "description": "Closed form: t = 15 mm / v + pi m / (|q| B), the 180 degree sector of magnetic-sector-180 with the magnet read from a file. magnetic-sector-imported.flux.vti holds a flux density of 500 along z at each of 3 x 5 x 3 nodes over the box 0 to 500 mm in x, -500 to 500 mm in y and -50 to 50 mm in z (the file's Origin and Spacing are metres), and fileUnit says those numbers are millitesla. B is interpolated between the samples and is exactly zero outside the file's box, so the box's face at x = 0 is the magnet's hard edge. An m/z 100 cation accelerated through 1 kV starts 5 mm in front of it going +x, turns through a semicircle of radius m v / (|q| B) = 91.057 mm and drifts 10 mm back to the detector at x = -10 mm. Samples of a uniform field interpolate to that field exactly, so the expectation is the declared magnet's and is arithmetic this engine had no part in. The run says the field has not fallen to zero on the box's faces (field.imported-magnet-edge), which here is the point.",
+  "ion": {
+    "massToCharge": {
+      "value": 100.0,
+      "unit": "Da"
+    },
+    "chargeNumber": 1
+  },
+  "source": {
+    "position": {
+      "value": [
+        -5.0,
+        0.0,
+        0.0
+      ],
+      "unit": "mm"
+    },
+    "direction": {
+      "value": [
+        1,
+        0,
+        0
+      ]
+    },
+    "accelerationPotential": {
+      "value": 1000.0,
+      "unit": "V"
+    }
+  },
+  "fields": [
+    {
+      "type": "importedMagnetic",
+      "file": "magnetic-sector-imported.flux.vti",
+      "fileUnit": "mT"
+    }
+  ],
+  "detector": {
+    "planePoint": {
+      "value": [
+        -10.0,
+        0.0,
+        0.0
+      ],
+      "unit": "mm"
+    },
+    "normal": {
+      "value": [
+        1,
+        0,
+        0
+      ]
+    }
+  },
+  "transport": {
+    "maximumFlightTime": {
+      "value": 50.0,
+      "unit": "us"
+    },
+    "relativeTolerance": 1e-11
+  }
+}

@@ -447,7 +447,21 @@ public enum CompiledFieldKind
     UniformMagnetic,
 
     /// <summary>
-    /// The same, in three dimensions, for a device with no symmetry to exploit.
+    /// A magnetic flux density read from a file of samples on a regular grid, zero outside
+    /// the file's box.
+    /// </summary>
+    /// <remarks>
+    /// What a magnet's own field solver or a Hall-probe map produces. Like
+    /// <see cref="UniformMagnetic"/> it adds no electric field and no potential, only
+    /// single-ion trajectory integration honours it, and every other transport path refuses
+    /// a model that declares one. Ask <see cref="CompiledField.IsMagnetic"/> where the
+    /// question is "is this a magnet", so that a third magnetic kind is covered the day it is
+    /// added.
+    /// </remarks>
+    ImportedMagnetic,
+
+    /// <summary>
+    /// The same as <see cref="Solved2D"/>, in three dimensions, for a device with no symmetry to exploit.
     /// </summary>
     Solved3D,
 }
@@ -742,6 +756,34 @@ public sealed record CompiledField
 
     /// <summary>Uniform magnetic only: the flux density B, in tesla.</summary>
     public Vec3 FluxDensity { get; init; }
+
+    /// <summary>Imported magnetic only: the sampled flux density, in the file's own frame.</summary>
+    public ImportedFluxDensity? ImportedFlux { get; init; }
+
+    /// <summary>Imported magnetic only: where the file's origin is put, in metres.</summary>
+    public Vec3 ImportedOffset { get; init; }
+
+    /// <summary>
+    /// Whether this element is a magnetic field: one that adds a <c>q v x B</c> force and no
+    /// electric field.
+    /// </summary>
+    /// <remarks>
+    /// The one question every refusal and every special case for a magnet asks. While there
+    /// was one magnetic kind each asked for it by name, and a second kind would have been
+    /// flown as though absent by every site that was not found and widened.
+    /// </remarks>
+    public bool IsMagnetic => Kind is CompiledFieldKind.UniformMagnetic or CompiledFieldKind.ImportedMagnetic;
+
+    /// <summary>
+    /// Whether this element can turn an ion: a magnet whose flux density is not zero
+    /// everywhere.
+    /// </summary>
+    public bool TurnsAnIon => Kind switch
+    {
+        CompiledFieldKind.UniformMagnetic => FluxDensity.LengthSquared > 0.0,
+        CompiledFieldKind.ImportedMagnetic => ImportedFlux is { PeakTesla: > 0.0 },
+        _ => false,
+    };
 
     /// <summary>Half-space only: a point on the boundary plane, in metres.</summary>
     public Vec3 PlanePoint { get; init; }
