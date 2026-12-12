@@ -8461,6 +8461,15 @@ Two findings from Stage 1 that bear on the spec:
   it fails with the message built from the lines read before the stop, and passes now. The
   22 protocol tests pass. No engine code changed.
 
+- **SPEC Amendment 59: magnetic fields are in the platform, and r06 does not mention them.**
+  Owed since the uniform magnetic field shipped (PR #71, schema 0.15) and said to be owed
+  in SPEC's own R2 entry. The amendment records that r06 names no magnetic field anywhere,
+  what was built and that it cost nothing below the library an electric device had not
+  already cost, the closed forms it is held to, what is refused by name and why, and what
+  an imported or solved B, a fringe, `v x B` under space charge and relativistic motion
+  would each need. It recommends r06 say that the field an ion moves in is electric and
+  magnetic and that its rules for one apply to both. No code changed.
+
 - **The bundle a picture draws is flown on every processor too.** The viewport, `einzel
   render still` and `einzel export --mesh` fly a model's whole declared cloud to draw it -
   2,000 ions for the rectilinear trap, each flown twice, once to learn its length and once
