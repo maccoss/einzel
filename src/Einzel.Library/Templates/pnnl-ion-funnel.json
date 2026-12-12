@@ -129,6 +129,11 @@
       "maximum": 1,
       "description": "Requested cell size for the field solve. Four cells per pitch; the cut-cell boundaries carry the half-millimetre plates."
     },
+    "meshShift": {
+      "expression": "-cellSize / 10",
+      "unit": "mm",
+      "description": "How far the field solve's mesh is moved along the axis, a tenth of a cell toward the inlet. A plate's side face that lands on a column of mesh nodes meets the grounded outer wall at a node, and whether that node is the plate's or the wall's is then decided by a rule and not by the geometry, which every run reports as mesh.node-on-shared-face. Moved a tenth of a cell, no plate face lies on a column at this pitch, thickness and cell size. Negative, so the density grid, which starts at domainMinX, stays inside the solve. Change the pitch, the thickness or the cell size and check that einzel solve still reports no mesh warning."
+    },
     "ringCount": {
       "expression": "constantRings + taperRings",
       "unit": "1",
@@ -293,11 +298,11 @@
           "waveform": "sinusoid"
         },
         "minX": {
-          "expression": "domainMinX",
+          "expression": "domainMinX + meshShift",
           "unit": "mm"
         },
         "maxX": {
-          "expression": "domainMaxX",
+          "expression": "domainMaxX + meshShift",
           "unit": "mm"
         },
         "minY": {

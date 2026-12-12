@@ -207,17 +207,26 @@ The device whose absence of gas hurt most. An ion entering 6 mm off axis:
 
 | pressure | outcome | exit radius | radial speed | collisions |
 | --- | --- | --- | --- | --- |
-| vacuum | arrived | 1.588 mm | 864.6 m/s | – |
-| 1e-3 mbar | arrived | 1.588 mm | 864.6 m/s | **0** |
-| 1e-2 mbar | struck a ring | 1.560 mm | 1014.4 m/s | 7 |
-| 1e-1 mbar | still in flight | **0.138 mm** | **166.9 m/s** | 1449 |
+| vacuum | arrived | 2.446 mm | 2390.5 m/s | – |
+| 1e-3 mbar | arrived | 2.446 mm | 2390.5 m/s | **0** |
+| 1e-2 mbar | struck a ring | 1.916 mm | 350.2 m/s | 7 |
+| 1e-1 mbar | still in flight | **0.135 mm** | **166.8 m/s** | 1449 |
 
 Each gas row is one ion on one random stream, so it is a realization: on the stream a
 single ion drew from before `MemberRandom` the last two rows read 1.933 mm, 870.8 m/s, 4
 and 0.423 mm, 255.7 m/s, 1455.
 
-**The damping is real and visible** — 864.6 m/s of radial speed becomes 166.9, and
-1.59 mm of exit radius becomes 0.14. That is a funnel doing what a funnel is for,
+**The vacuum row is one ion on one mesh, and it is not mesh-converged.** Before the funnel's
+mesh was moved a tenth of a cell off its ring faces (`meshShift`) it read 1.588 mm and
+864.6 m/s, and the 1e-2 mbar row 1.560 mm and 1015.3 m/s. Moving the mesh by 0, 0.05, 0.1,
+0.2 and 0.3 of a cell (along the axis, with the top edge moved in by the same) puts the same ion's exit radius at 1.59, 2.41, 2.45, 0.02
+and 0.66 mm, and its flight time between 27.4 and 28.8 us: the ion arrives at every one, and
+where in its RF bounce it crosses the exit plane is set by the last few rings' field to
+better than this mesh holds it. The 1e-1 mbar row, where the gas has damped the bounce, moved
+in the third figure.
+
+**The damping is real and visible** — 2390.5 m/s of radial speed becomes 166.8, and
+2.45 mm of exit radius becomes 0.14. That is a funnel doing what a funnel is for,
 and none of it existed before there was a gas.
 
 Two awkward things it also shows. At 1e-3 mbar an ion crosses this funnel in a few

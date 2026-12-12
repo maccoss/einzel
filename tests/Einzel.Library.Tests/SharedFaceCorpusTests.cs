@@ -40,12 +40,22 @@ namespace Einzel.Library.Tests;
 /// <b>Seven more templates and five examples carry their electrodes a cell past the wall</b>,
 /// which is what the warning advises and is the same solve to the bit
 /// (<see cref="CarriedPastTheWallTheSolveIsTheOneItWas"/>): the Kingdon trap and the three TIMS
-/// templates are cleared by it, and the funnels and the traveling-wave guide are left with
+/// templates are cleared by it. The funnels and the traveling-wave guide were left with
 /// three or four nodes each, where a ring's side face crosses the wall on a line of nodes.
-/// Those cannot be cleared without moving geometry, and moving it would move published
-/// numbers. Two are left as they were on purpose: the einzel lens, whose warning the first
-/// tutorial teaches a reader to clear, and the Paul trap, whose ring is an outline and solves
-/// 1.7e-15 V of a volt differently with its outer face moved. So the list is pinned, and any
+/// </para>
+/// <para>
+/// <b>Those are cleared by moving the mesh a tenth of a cell</b> (<c>meshShift</c> in each
+/// document, as <c>astral-3d</c> has <c>meshShiftZ</c>), which is a different solve and moved
+/// their numbers; the changelog has what moved.
+/// <see cref="WithItsMeshShiftRemovedARingStackTrips"/> is the control: with the shift taken
+/// out, each trips on exactly the nodes it did.
+/// The two Paul trap examples, whose ring is a rectangle, carry it a cell past the wall and
+/// solve and fly as they did, to the bit. Two are left as they were on purpose: the einzel
+/// lens, whose warning the first tutorial teaches a reader to clear, and the Paul trap
+/// template, whose ring is an outline: carried past the wall it trips on nothing and solves
+/// 1.7e-15 V of a volt differently, which is enough to move every edge its holed variants
+/// publish within their own scatter (the two-hole edge bisected at 758.59 to 758.79 V reads
+/// 757.62 to 757.81), and most of those were measured by hand. So the list is pinned, and any
 /// change to it - a new trip, or one gone - fails until somebody measures it.
 /// </para>
 /// </remarks>
@@ -58,28 +68,24 @@ public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposabl
     private static readonly Dictionary<string, int> AgainstTheGroundedWall = new(StringComparer.Ordinal)
     {
         ["template einzel-lens, field 0"] = 148,
-        ["template ion-funnel, field 0"] = 4,
         ["template paul-trap, field 0"] = 35,
-        ["template pnnl-ion-funnel, field 0"] = 3,
-        ["template travelling-wave-guide, field 0"] = 3,
-        ["example ion-funnel-no-rf, field 0"] = 3,
-        ["example ion-funnel-rf, field 0"] = 4,
-        ["example paul-trap-ejected, field 0"] = 35,
-        ["example paul-trap-held, field 0"] = 35,
-        ["example travelling-wave-capture, field 0"] = 3,
-        ["example travelling-wave-guide, field 0"] = 3,
     };
 
     /// <summary>The templates whose electrodes are carried past a grounded wall, and what each tripped flush with it.</summary>
+    /// <remarks>
+    /// The three ring stacks are counted on their shifted mesh, where no side face lies on a
+    /// column of nodes: flush they trip on two or three nodes fewer than they did before the
+    /// shift, and carried past on none.
+    /// </remarks>
     public static TheoryData<string, int, int> CarriedPast => new()
     {
         { "kingdon-trap", 2, 0 },
         { "tims-analyzer", 373, 0 },
         { "tims-front-end", 105, 0 },
         { "tims-tandem", 187, 0 },
-        { "ion-funnel", 78, 4 },
-        { "pnnl-ion-funnel", 234, 3 },
-        { "travelling-wave-guide", 178, 3 },
+        { "ion-funnel", 76, 0 },
+        { "pnnl-ion-funnel", 233, 0 },
+        { "travelling-wave-guide", 175, 0 },
     };
 
     /// <summary>
@@ -312,6 +318,54 @@ public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposabl
 
         Assert.Equal(1.0, inside);
         Assert.Equal(0.0, outside);
+    }
+
+    /// <summary>
+    /// The control for the three ring stacks: with <c>meshShift</c> set to nothing, each has a
+    /// ring's side face on a column of nodes where it crosses the grounded outer wall - and the
+    /// funnel its first ring's inner face on a row where it crosses the entrance wall - and
+    /// trips on exactly those nodes. As shipped, none.
+    /// </summary>
+    /// <remarks>
+    /// The counts are arithmetic on the documents. A mesh rounds its interval count up to a
+    /// power of two, so the funnel's columns are 52 mm / 256 apart and land on a ring face
+    /// (every 2 mm, and 0.5 mm after) at 6.5, 26 and 32.5 mm; the guide's are 28 mm / 512
+    /// apart and land on a face at 7, 14 and 21 mm; the PNNL funnel's are 114 mm / 512 apart
+    /// from -2 mm and land at 26.5, 55 and 83.5 mm. The funnel's fourth is (0, 12) mm, and
+    /// the funnel with its drive off has three because its first ring then holds nothing.
+    /// </remarks>
+    [Theory]
+    [InlineData("template", "ion-funnel", 4)]
+    [InlineData("template", "pnnl-ion-funnel", 3)]
+    [InlineData("template", "travelling-wave-guide", 3)]
+    [InlineData("example", "ion-funnel-rf", 4)]
+    [InlineData("example", "ion-funnel-no-rf", 3)]
+    [InlineData("example", "travelling-wave-guide", 3)]
+    [InlineData("example", "travelling-wave-capture", 3)]
+    public void WithItsMeshShiftRemovedARingStackTrips(string kind, string name, int unshifted)
+    {
+        var document = ModelJson.Parse(kind == "template" ? DeviceTemplates.Read(name) : ExampleModels.Read(name));
+
+        static int Trips(ModelDocument d)
+        {
+            var validation = ModelValidator.Validate(d);
+            Assert.True(validation.IsValid, validation.IsValid ? string.Empty : validation.Errors[0].Constraint);
+
+            var solve = validation.Model!.Fields.Single(f => f.Solve is not null).Solve!;
+
+            return GeometryBuilder.NodesOnSharedFaces(solve, GeometryBuilder.BuildGrid(solve))?.BoundaryNodes ?? 0;
+        }
+
+        var parameters = new Dictionary<string, ParameterDocument>(document.Parameters!, StringComparer.Ordinal);
+        Assert.NotNull(parameters["meshShift"].Expression);
+        parameters["meshShift"] = parameters["meshShift"] with { Expression = "0 * cellSize" };
+
+        var (shipped, without) = (Trips(document), Trips(document with { Parameters = parameters }));
+
+        output.WriteLine($"{kind} {name}: {shipped} nodes on a grounded wall as shipped, {without} with the mesh shift removed");
+
+        Assert.Equal(0, shipped);
+        Assert.Equal(unshifted, without);
     }
 
     [Fact]
