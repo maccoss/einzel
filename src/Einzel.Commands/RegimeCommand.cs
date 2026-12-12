@@ -102,14 +102,47 @@ public static class RegimeCommand
     /// <summary>Walks a model's path and reports the regime at each step.</summary>
     /// <param name="modelPath">The model.</param>
     /// <param name="samples">How many points along the path.</param>
+    /// <param name="announce">
+    /// Told what the walk is doing as it does it - that it is solving the field, that it is
+    /// flying the path, that the path is flown - or null. A walk is the length of a run, and
+    /// the solve is the longest silent stretch of one.
+    /// </param>
+    /// <param name="stopping">
+    /// Watched for a request to give up. See the remarks for where it is heard.
+    /// </param>
     /// <returns>The profile.</returns>
     /// <exception cref="ArgumentException"><paramref name="modelPath"/> is blank.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Fewer than two samples.</exception>
     /// <exception cref="EinzelException">The model does not validate.</exception>
-    public static RegimeProfile Execute(string modelPath, int samples = 128)
+    /// <exception cref="OperationCanceledException">
+    /// <paramref name="stopping"/> was canceled and heard before the profile was complete.
+    /// </exception>
+    /// <remarks>
+    /// <para>
+    /// <b>Stopping is cooperative, and heard in three places.</b> Before anything is read;
+    /// once the field is solved, before the path is flown; and at every step of the flights
+    /// that find the path. The field solve is not interruptible part way, so a stop
+    /// asked for during it is heard when it ends. What follows the flights is arithmetic on
+    /// a recorded path - a few hundred points, milliseconds - and is not interrupted: by then
+    /// the profile is all but made, and it is returned.
+    /// </para>
+    /// <para>
+    /// A walk writes nothing, so a stopped one leaves nothing behind.
+    /// </para>
+    /// </remarks>
+    public static RegimeProfile Execute(
+        string modelPath,
+        int samples = 128,
+        Action<string>? announce = null,
+        CancellationToken stopping = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentOutOfRangeException.ThrowIfLessThan(samples, 2);
+
+        // Checked here and not left to whoever started the thread: a token handed only to
+        // Task.Run decides whether the work begins and is never looked at again once it has.
+        // Before the model is read, so a walk already stopped does nothing at all.
+        stopping.ThrowIfCancellationRequested();
 
         var absolute = Path.GetFullPath(modelPath);
         var validation = ModelValidator.Validate(
@@ -123,7 +156,17 @@ public static class RegimeCommand
         var model = validation.Model!;
         var warnings = new List<ValidityWarning>();
 
+        // THE SOLVE IS THE LONGEST SILENT STRETCH, as it is of a run, so it is announced
+        // before it starts and its end is announced with how long it took.
+        announce?.Invoke(
+            "  solving the field, which for a large geometry is the longest single step of a walk");
+
+        var solving = System.Diagnostics.Stopwatch.StartNew();
         var (field, built) = FieldAssembly.BuildReported(model);
+
+        announce?.Invoke(string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"  the field is solved in {solving.Elapsed.TotalSeconds:F1} s"));
 
         warnings.AddRange(built);
 
@@ -169,7 +212,21 @@ public static class RegimeCommand
             return new RegimeProfile(absolute, model.TransportMode, 0.0, [], [], warnings);
         }
 
-        var path = Flown(model, field, gas, samples, warnings);
+        // Between the solve and the flight: the first place a stop asked for while the field
+        // was being solved can be heard. Asked before the flight is announced, so nobody is
+        // told of a flight that was never begun.
+        stopping.ThrowIfCancellationRequested();
+
+        announce?.Invoke("  flying the path through the gas");
+
+        // The flights ask at every step, through the detector's own stop function - see
+        // Stoppable - and their first act is to evaluate it, so a stop asked for from here
+        // on is heard before the first step is taken.
+        var path = Flown(model, field, gas, samples, warnings, stopping);
+
+        announce?.Invoke(string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"  the path is flown: {path.Count} points to read the regime at"));
 
         if (path.Count == 0)
         {
@@ -337,11 +394,16 @@ public static class RegimeCommand
     /// </para>
     /// </remarks>
     private static IReadOnlyList<TrajectorySample> Flown(
-        CompiledModel model, IElectrostaticField field, BackgroundGas gas, int samples, List<ValidityWarning> warnings)
+        CompiledModel model,
+        IElectrostaticField field,
+        BackgroundGas gas,
+        int samples,
+        List<ValidityWarning> warnings,
+        CancellationToken stopping)
     {
         var species = IonSpecies.FromModel(model);
 
-        var detector = DetectorSurface.Of(model);
+        var detector = Stoppable(DetectorSurface.Of(model), stopping);
 
         var settings = new IntegrationSettings
         {
@@ -393,4 +455,39 @@ public static class RegimeCommand
 
         return RecordedFlight.Thin(recorded, ceiling);
     }
+
+    /// <summary>
+    /// The detector's stop function, asking first whether anybody still wants the flight.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The one question the integrator asks its caller at every step.</b> A flight takes no
+    /// token and reports to nobody, but it evaluates its stop function as each step ends to
+    /// see whether the ion has reached the detector - so that is where a walk in flight can
+    /// be told to give up, for the reason a watched run is told where its transport asks
+    /// whether a frame is wanted. The flight is where a walk spends its time once the field
+    /// is solved: in a gas the integrator stops at every collision.
+    /// </para>
+    /// <para>
+    /// Thrown rather than answered. Answering "arrived" would end the flight with a path that
+    /// stops short and a profile reported along it as though it were the flight - the defect
+    /// this command has already had once, from an undersized recorder. The exception abandons
+    /// the flight whole; the integrator keeps no state outside the call, so there is nothing
+    /// to put back.
+    /// </para>
+    /// <para>
+    /// The detector itself where there is no token to hear, so a walk nobody can stop is the
+    /// walk it was, to the bit.
+    /// </para>
+    /// </remarks>
+    private static TrajectoryStopFunction Stoppable(
+        TrajectoryStopFunction detector, CancellationToken stopping) =>
+        stopping.CanBeCanceled
+            ? (in PhaseState state) =>
+            {
+                stopping.ThrowIfCancellationRequested();
+
+                return detector(in state);
+            }
+            : detector;
 }

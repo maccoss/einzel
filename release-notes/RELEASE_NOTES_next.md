@@ -900,6 +900,12 @@ Carried forward from v26.1.0 until they change:
   two stages, or when ions pass a point. Recording does not change the run's other numbers.
   Trajectory runs without space charge only. `docs/model-format.md`.
 
+- **Stop works for results and the regime view.** The window's Stop button now stops a
+  results run and a regime walk as well as a watched run. A stop takes effect at the next
+  point the run reports, between two figures of merit, or at the next step of a regime
+  walk's flight; a field solve in progress finishes first. A run stopped before it finished
+  stores nothing; one stopped while its figures were being measured keeps its stored result.
+
 - **A source can launch over a time window (schema 0.27).** `birthWindow` on a source
   `cloud` (for example `{ "value": 1.0, "unit": "us" }`) gives each ion a time of birth
   drawn evenly between zero and the window. An ion born later meets an RF drive at a later

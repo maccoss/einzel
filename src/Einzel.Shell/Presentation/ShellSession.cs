@@ -550,20 +550,79 @@ public sealed class ShellSession
         return ResultsCommand.Execute(path, preview);
     }
 
+    /// <summary>
+    /// How often, in wall-clock seconds, a run started from the results view reports where it
+    /// has got to - which for a run that steps a density is how often it can be stopped.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>A density run hears a stop where it reports and nowhere else</b>, so this is the
+    /// longest a person waits between pressing Stop and such a run ending, give or take the
+    /// step in progress. Short enough to feel like an answer; long enough that the checkpoint
+    /// each report writes is not most of what the run does.
+    /// </para>
+    /// <para>
+    /// The same run <c>einzel run</c> does - which reports, and writes its checkpoint, every
+    /// thirty seconds unless told otherwise - at a cadence suited to somebody watching a
+    /// button. The cadence changes no answer: which steps report is set by the wall clock,
+    /// and nothing reported reaches the solve.
+    /// </para>
+    /// </remarks>
+    public const double RunReportSeconds = 2.0;
+
     /// <summary>Runs the model and reports its figures, without holding the caller's thread.</summary>
     /// <param name="preview">Whether to use the preview tier.</param>
+    /// <param name="doing">
+    /// Told what the run is doing as it does it - solving, stepping, which figure it is
+    /// measuring - or null. Called on a background thread, so a caller binding to it marshals.
+    /// </param>
+    /// <param name="stopping">
+    /// Watched for a request to give up. A stopped request ends in
+    /// <see cref="ResultsStoppedException"/>, which says whether the run itself had finished.
+    /// </param>
     /// <returns>The figures, grouped.</returns>
     /// <remarks>
+    /// <para>
     /// A run is the length of the physics - seconds on a cross-section, minutes on a volume -
     /// and a window that ran it on its own thread stopped answering for that long. The journal
     /// is reconciled and the command recorded on the caller's thread, as
     /// <see cref="ViewportAsync"/> does, and only the command runs in the background.
+    /// </para>
+    /// <para>
+    /// <b>The token goes to the command, not to <see cref="Task.Run(Action)"/>.</b> Handed
+    /// only to the task it would decide whether the work starts and never be looked at again,
+    /// which is the defect a watched run had. The command checks it before it reads anything,
+    /// so a request already stopped does no work either way, and what the caller catches is
+    /// the command's own exception, which says whether a run was stored.
+    /// </para>
+    /// <para>
+    /// <b>A run that steps a density now reports as it goes</b>, every
+    /// <see cref="RunReportSeconds"/>, because its reports are the only places it can be told
+    /// to stop. With that comes what <c>einzel run</c> has always written while it works: a
+    /// checkpoint beside where the result will go, removed when the run finishes and left
+    /// when it does not - by a stop as by a closed window - saying in its own words that the
+    /// run did not finish.
+    /// </para>
+    /// <para>
+    /// <b>Stopping is cooperative</b>: heard where the run reports and between figures of
+    /// merit, not part way through a field solve, a flight or a figure. See
+    /// <see cref="ResultsCommand.Execute"/> for exactly where, and for what a stop leaves on
+    /// disk - nothing new, or one finished run, never part of one.
+    /// </para>
+    /// <para>
+    /// Nothing is journalled for the stop, as nothing is for a stopped watch: the line
+    /// recorded is the run that was started, which is the command that would repeat it.
+    /// </para>
     /// </remarks>
-    public Task<ResultsOutcome> ResultsAsync(bool preview = false)
+    public Task<ResultsOutcome> ResultsAsync(
+        bool preview = false,
+        Action<string>? doing = null,
+        CancellationToken stopping = default)
     {
         var path = StartResults(preview);
+        var progress = new RunProgress(RunReportSeconds, doing);
 
-        return Task.Run(() => ResultsCommand.Execute(path, preview));
+        return Task.Run(() => ResultsCommand.Execute(path, preview, progress: progress, stopping: stopping));
     }
 
     private string StartResults(bool preview)
@@ -596,13 +655,28 @@ public sealed class ShellSession
     }
 
     /// <summary>Reads REG-2's numbers along the path, without holding the caller's thread.</summary>
+    /// <param name="doing">
+    /// Told what the walk is doing as it does it - solving, flying - or null. Called on a
+    /// background thread, so a caller binding to it marshals.
+    /// </param>
+    /// <param name="stopping">
+    /// Watched for a request to give up. A stopped walk ends in
+    /// <see cref="OperationCanceledException"/> and leaves nothing behind.
+    /// </param>
     /// <returns>The profile.</returns>
-    /// <remarks>It flies the model, so it is the length of a run; see <see cref="ResultsAsync"/>.</remarks>
-    public Task<RegimeProfile> RegimeAsync()
+    /// <remarks>
+    /// It flies the model, so it is the length of a run; see <see cref="ResultsAsync"/>, and
+    /// for why the token goes to the command rather than to the task. A stop is heard once
+    /// the field is solved and at every step of the flight; a walk writes nothing, so nothing
+    /// is left behind.
+    /// </remarks>
+    public Task<RegimeProfile> RegimeAsync(
+        Action<string>? doing = null,
+        CancellationToken stopping = default)
     {
         var path = StartRegime();
 
-        return Task.Run(() => RegimeCommand.Execute(path));
+        return Task.Run(() => RegimeCommand.Execute(path, announce: doing, stopping: stopping));
     }
 
     private string StartRegime()

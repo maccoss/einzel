@@ -147,11 +147,6 @@ public sealed class ShellUsabilityTests(ITestOutputHelper output) : IDisposable
                 {
                     Assert.Null(gate.TryBegin(second));
                 }
-
-                // Only a watch can be stopped: the others go through command objects that
-                // take no cancellation, and a Stop that appeared to work would be worse.
-                Assert.Equal(first == HeavyRun.Watch, gate.CanStop);
-                Assert.Equal(first == HeavyRun.Watch, gate.Stop());
             }
 
             Assert.False(gate.Busy);
@@ -163,6 +158,127 @@ public sealed class ShellUsabilityTests(ITestOutputHelper output) : IDisposable
         Assert.True(watch.Stopping.IsCancellationRequested);
         watch.Dispose();
         Assert.Null(gate.TryBegin(HeavyRun.Results));
+    }
+
+    /// <summary>
+    /// Whichever long run holds the gate can be asked to stop, once, and is told what Stop is
+    /// waiting for - which is not the same for the three of them.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The gate used to offer Stop for a watch alone, because a full run and a regime walk
+    /// went through command objects that took no token: a button that appeared to stop them
+    /// and did not would have been worse than none. They take one now, so the window's Stop -
+    /// enabled on <see cref="RunGate.CanStop"/> - is live for all three.
+    /// </para>
+    /// <para>
+    /// <b>The line is per run because the wait is.</b> A watch is heard at its next step; a
+    /// full run where it next reports or between two figures of merit; a walk at its flight's
+    /// next step. One sentence for all three would promise two of them the wrong wait.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void EveryLongRunCanBeStoppedAndSaysWhatStopIsWaitingFor()
+    {
+        var gate = new RunGate();
+        var said = new Dictionary<HeavyRun, string>();
+
+        foreach (var run in Enum.GetValues<HeavyRun>())
+        {
+            using var lease = gate.TryBegin(run)!;
+
+            Assert.True(gate.CanStop, $"{run} offers no Stop");
+            Assert.Null(gate.StoppingStatus);
+
+            Assert.True(gate.Stop(), $"{run} was not stopped");
+
+            Assert.True(lease.Stopping.IsCancellationRequested, $"{run}'s token was not canceled");
+            Assert.True(gate.StopRequested);
+            Assert.False(gate.CanStop, $"a stopped {run} still offers Stop");
+            Assert.False(gate.Stop(), $"{run} was stopped twice");
+
+            said[run] = Assert.IsType<string>(gate.StoppingStatus);
+
+            Assert.False(lease.Ended);
+            lease.Dispose();
+            Assert.True(lease.Ended);
+
+            // The line belongs to the run that was stopped, and goes with it.
+            Assert.Null(gate.StoppingStatus);
+        }
+
+        foreach (var (run, line) in said)
+        {
+            output.WriteLine($"{run}: {line}");
+        }
+
+        Assert.Equal(said.Count, said.Values.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(said.Values, line => Assert.StartsWith("stopping", line, StringComparison.Ordinal));
+        Assert.Contains("figures of merit", said[HeavyRun.Results], StringComparison.Ordinal);
+        Assert.Contains("walk", said[HeavyRun.Regime], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A run that steps a density, started the way the results panel starts it, reports as it
+    /// steps - which is the only place such a run can be told to stop.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The session asks for the reports; nothing else would.</b> A density run takes no
+    /// token and is told to stop through the listener it reports to, and it reports while it
+    /// steps only if it was asked for progress at an interval. Started without one it says
+    /// "solving", "solved" and nothing more until it ends, so a Stop pressed during a
+    /// twenty-minute elution would be heard twenty minutes later. What is asserted is that a
+    /// report of the stepping arrives at all: the first comes at the first step whatever the
+    /// interval, so this does not wait on a clock.
+    /// </para>
+    /// <para>
+    /// The run is then asked to stop, and must not get as far as measuring a figure. Which
+    /// side of its own end the stop is heard on depends on how fast the machine steps - this
+    /// tube is a few hundred steps, and the next report is two seconds of wall clock away -
+    /// so whether the run had stored its result is printed and not asserted.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public async Task ADensityRunFromTheResultsPanelReportsAsItStepsSoItCanBeStopped()
+    {
+        var model = Write("stepped.json", DriftTube);
+        var session = new ShellSession(model, Tester);
+        var results = new ResultsViewModel(session);
+
+        using var stopping = new CancellationTokenSource();
+
+        var stepping = 0;
+        var measuring = 0;
+
+        var reported = await results.RefreshAsync(
+            preview: false,
+            doing: line =>
+            {
+                if (line.Contains(" steps", StringComparison.Ordinal))
+                {
+                    Interlocked.Increment(ref stepping);
+                    stopping.Cancel();
+                }
+
+                // Reached only by a run that never reported its stepping. Stopped here all the
+                // same, so that failure is quick: the figures of this model are flown through
+                // a millibar of gas.
+                if (line.Contains("measuring", StringComparison.Ordinal))
+                {
+                    Interlocked.Increment(ref measuring);
+                    stopping.Cancel();
+                }
+            },
+            stopping: stopping.Token);
+
+        output.WriteLine($"{stepping} report(s) of the stepping; {results.Status}");
+
+        Assert.True(stepping > 0, "the run never reported its stepping, so it could not have been stopped while it stepped");
+        Assert.False(reported);
+        Assert.True(results.Stopped);
+        Assert.Equal(0, measuring);
+        Assert.Empty(results.Rows);
     }
 
     /// <summary>
