@@ -953,3 +953,12 @@ Carried forward from v26.1.0 until they change:
   segmented quadrupole 2.3 s to 1.2 s, the 3-D linear ion trap 25 s to 17 s). The solved
   field is identical to the last digit. On a single-processor machine a solve is 4 to 17
   percent slower than before.
+
+- **An electrode can be read from a STEP file (schema 0.29).** A 3-D `mesh` electrode's
+  `file` may be a STEP file from a CAD program as well as an STL file. The file's own unit
+  is used, so `fileUnit` is not needed. Faces on planes, cylinders, cones, spheres, tori and
+  B-spline surfaces are read (turned and milled parts, and free-form faces such as a
+  hyperbolic rod's); a surface of revolution or extrusion, or an assembly, is refused by
+  name, in which case export STL. `chordTolerance` sets how closely curved faces are
+  followed. Checked against parts written by SolidCraft; other CAD programs have not been
+  tried. `docs/model-format.md`.

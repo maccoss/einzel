@@ -586,6 +586,18 @@ public sealed class ParticleInCellTests(ITestOutputHelper output)
 
         var ratios = new List<(int N, double Ratio)>();
 
+        // Each method once unmeasured first. The first use of either pays for compiling it and
+        // for whatever else the process does once, and that fell on the smallest packet: on a
+        // loaded runner the direct sum read 3.4 s at 250 members and 0.064 s at 500, which
+        // made the ratio fall where it rises.
+        var warm = Ball(250, 0.5e-3, seed: 5);
+
+        Widen(
+            new CoulombInteraction(1.0e6, 250, Elementary, 500.0 * Dalton, CoulombInteraction.SpacingSoftening(0.5e-3, 250)),
+            warm,
+            5.0e-7);
+        Widen(new ParticleInCell(1.0e6, 250, Elementary, 500.0 * Dalton, nodes: 32), warm, 5.0e-7);
+
         foreach (var n in new[] { 250, 500, 1000, 2000 })
         {
             var start = Ball(n, 0.5e-3, seed: 5);
