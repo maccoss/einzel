@@ -56,11 +56,20 @@ internal static class MemoryVerdict
     /// readings the bound calls for, whose choice other threads move.
     /// </para>
     /// <para>
-    /// <b>And the least is the same every time, exactly.</b> The measurement is run once on
-    /// nothing before the first build is measured, so what its own first use keeps is in every
-    /// baseline. Without that the first reading was 32 bytes over the rest here and 152 on a
-    /// Linux runner, inside a 56-byte interval here and outside it there - so agreement to
-    /// within the interval's width passed locally what failed on CI.
+    /// <b>And the least is the same every time, to within what other threads allocated.</b>
+    /// The measurement is run once on nothing before the first build is measured, so what its
+    /// own first use keeps is in every baseline. Without that the first reading was 32 bytes
+    /// over the rest here and 152 on a Linux runner.
+    /// </para>
+    /// <para>
+    /// Exactly was too much to ask of it. The least is the larger of the build's own arrays and
+    /// the process's reading less what other threads had allocated by then, and only the first
+    /// is the build's alone. On a Linux runner the third of four sphere solves read 1,624,832
+    /// bytes where the other three read their arrays' 1,624,424 - 408 bytes, in the one run
+    /// where other threads had allocated 27,216 bytes and not 21,504 - with the arrays, the
+    /// bound and everything the build's own thread allocated the same in all four. So two
+    /// repetitions may differ by what other threads allocated in either, which on a quiet
+    /// machine is a few hundred bytes, and the arrays are still held to the byte.
     /// </para>
     /// </remarks>
     internal static void Repeatable(string what, IReadOnlyList<LivePeak> runs)
@@ -79,10 +88,14 @@ internal static class MemoryVerdict
                 $"{what}: run {run + 1} held {runs[run].Tracked:N0} bytes of grid arrays at its most and the first "
                 + $"{runs[0].Tracked:N0}: repetitions of one build held different arrays");
 
+            // The least is the build's own arrays or, where it is larger, the process's reading
+            // less what other threads had allocated by then - and that half is theirs to move.
+            var others = Math.Max(runs[run].Foreign, runs[0].Foreign);
+
             Assert.True(
-                runs[run].Least == runs[0].Least,
-                $"{what}: run {run + 1} read at least {runs[run].Least:N0} bytes and the first {runs[0].Least:N0}: "
-                + "repetitions of one build read differently");
+                Math.Abs(runs[run].Least - runs[0].Least) <= others,
+                $"{what}: run {run + 1} read at least {runs[run].Least:N0} bytes and the first {runs[0].Least:N0}, "
+                + $"further apart than the {others:N0} bytes other threads allocated in either: repetitions of one build read differently");
         }
     }
 

@@ -8069,3 +8069,48 @@ Two findings from Stage 1 that bear on the spec:
   ladders at 32 and 128 ms with an assumed order. No code changed and no test holds
   these: they are hand-run studies, as the other rungs are. `docs/device-templates.md`,
   "The mesh is not the same at both ends of the ramp".
+
+- **Main failed four of six runs on three memory tests, none of them about the change merged.**
+  Six pull requests merged in an afternoon, each green on its own run, and main's run after
+  four of them failed: two memory cases stopped at their ten-minute limit on Windows
+  (`bore-ramped=256`, `bore-charged=128*4`), a stopped case with no line saying where it had
+  got to on Windows (`ACaseOutOfTimeSaysWhereItHadGotTo`), and a repeated solve reading 408
+  bytes apart on Linux (`ARepeatedSolveLeavesNothingBehind`).
+
+  **The stalled cases were not stuck, which the lines added for this say.** One had used 17 s
+  of processor time in its first 518 s - four steps in thirty seconds - and then ran at its
+  ordinary rate for the last minute, 186 steps in thirty seconds with a forced collection at
+  each. The other had used 21.9 s in 600. Counts that move slowly and a measuring thread that
+  "last gave a sign 0.0 s ago" are a child being given almost no processor, not one waiting
+  on itself. **Why is not established.** A measuring child is pinned to one core so that its
+  parallel loops do not load the runner, and a pinned process cannot move to an idle core as
+  the test hosts' threads can; but two attempts to reproduce it here did not: with 64 busy
+  processes on sixteen cores a spinning child got 2.89 s of 2.9, and confined to four cores
+  with 100 busy processes on the same four it got 1.80 of 2.9.
+
+  **Two changes, one a mitigation and one so that the next time says why.** On Windows a
+  measuring child now runs at above-normal priority, ahead of the test hosts for its one
+  core: under that four-core load it gets **2.98 s of 3.0 where it got 1.80 of 2.9**. That
+  is what priority buys where other processes are the cause, and nothing here shows they
+  were. So a child stopped for running out of time now also says, from outside it, what its
+  threads were doing (running, ready, or waiting and for what) and which other programs used
+  the most processor time while it ran - the two things that tell a child waiting for a core
+  from one waiting for something else. Raising a priority on Linux needs a privilege a test
+  run does not have, and no Linux run has stalled.
+
+  **The Linux failure was a rule asking other threads to be still.** A repeated build's
+  least reading is the larger of its own arrays still alive and the process's reading less
+  what other threads had allocated by then, and the rule held it equal across repetitions to
+  the byte. On the runner three of four sphere solves read their arrays' 1,624,424 bytes and
+  the third read 1,624,832, in the one run where other threads had allocated 27,216 bytes
+  and not 21,504 - with the arrays, the bound and everything the build's own thread
+  allocated identical in all four. Two repetitions may now differ by what other threads
+  allocated in either, a few hundred bytes on a quiet machine; the build's own arrays are
+  still held to the byte and nothing may be left alive after a run. How 408 bytes of another
+  thread's came to be in the reading and not in the count taken off it is not established.
+
+  `ACaseOutOfTimeSaysWhereItHadGotTo` asserts the new lines and, on Windows, the priority;
+  `RepetitionsMayDifferByWhatOtherThreadsAllocated` holds the rule to the runner's own
+  numbers and to each way it must still fail. Four mutations, each failing its test: the
+  priority not raised, the machine not reported, the least held exactly again, and the least
+  not compared at all. No engine code changed.
