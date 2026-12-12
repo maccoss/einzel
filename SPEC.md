@@ -3745,6 +3745,26 @@ it says so (`field.reused`), a combination by cancellation is refused and solved
 the redraw uses it - results, the regime view, a watched run and every command line solve.
 Still every redraw: validation, mesh extraction for the picture, and the flights; and the
 two single-threaded loops above.
+**Where a held-solve redraw's time goes, measured (2026-12-12), and it is not the meshes.**
+With the solves held, a redraw of the shipped templates on an i9-9900K takes 0.07 s (einzel
+lens), 0.4 s (segmented quadrupole), 0.6 to 0.8 s (C-trap), 4.0 s (Astral) and 6.3 s (3-D
+linear ion trap). Split into its stages on the three volume models:
+
+| | reusing the held field | the drawn flight | the picture's meshes |
+| --- | --- | --- | --- |
+| `c-trap` | 0.52 s | 0.18 s | 0.08 s |
+| `astral-3d` | 1.38 s | 2.65 s | 0.15 s |
+| `linear-ion-trap-3d` | 5.05 s | 0.70 s | 0.59 s |
+
+So a cache of the picture's meshes, which was the next step planned here, would take at
+most a tenth off the slow cases. **The reuse itself is the cost on the trap**: a held
+solution is recognized by rebuilding the conductor mask of every channel and comparing it,
+and the mask is one to one and a half seconds a channel there. Recognizing an unmoved
+geometry from its description, before any mask is built, is what would remove it; that is
+not built. **On the Astral it is the one drawn path**, flown twice (once to learn its
+length, once to record it) through twenty-four oscillations. Measured once, by timing the
+three stages of `ViewportCommand.Execute` on a second and third call inside one
+`HeldSolves`; no test holds these numbers.
 
 **R6. Space charge that knows about the electrodes.** PIC solves in an earthed box round the
 packet: no image charge on a conductor, no continuous-beam mode.
