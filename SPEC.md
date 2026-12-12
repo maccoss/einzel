@@ -3529,7 +3529,10 @@ the top-level help omitting `render still`, and `einzel new` onto an existing fi
 - **Warning codes have no registry.** Twelve error codes live in `ErrorCodes`; about 120
   warning codes are string literals at their construction sites, in two spellings
   (`ENSEMBLE_SMALL` beside `ensemble.small-sample`). `docs/warning-codes.md` is hand-compiled
-  for that reason and will drift until a code table exists for a test to count.
+  for that reason. **It does not drift** (corrected 2026-12-12; this line said it would):
+  `DocumentationWarningCodeTests` reads the code literals out of `src/` and holds the page to
+  them both ways, so a code with no entry fails and an entry for a code no longer in the
+  source fails. What is still missing is only the table itself, and the two spellings.
 - ~~**Results and regime cannot be stopped from the window**, because their command objects take
   no token and call back at no point; the window's Stop is for a watch only.~~ **Built
   (2026-12-12).** `ResultsCommand.Execute` and `RegimeCommand.Execute` take a cancellation
