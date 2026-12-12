@@ -891,3 +891,7 @@ Carried forward from v26.1.0 until they change:
   model written in round numbers. The rim nodes were treated as part of the opening, so
   the hole was meshed slightly too wide. Results for such models change, so the
   solver-behaviour version goes to 15 and `einzel verify` flags results stored by earlier builds.
+- **Fixed: a cross-section looked at straight along its axis showed no electrodes.** In
+  the window's side view and `einzel render still --view side`, a 2-D model's plates and
+  rods are now drawn as their outlines, in each electrode's own color. From other
+  directions the open ends of those electrodes now have an edge.
