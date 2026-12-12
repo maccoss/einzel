@@ -7818,3 +7818,46 @@ Two findings from Stage 1 that bear on the spec:
   that switched held the larger hierarchy's memory, about three times what `einzel estimate`
   said; and the rebuilt hierarchy is slow wherever faces are mirrors, which a better pick
   would avoid and this does not.
+
+- **Image charges, measured before building them: a percent of a cooled packet's own field
+  in the linear ion trap.** The two space-charge methods that fly trajectories leave the
+  electrodes out - the direct sum is a packet in free space, particle-in-cell an earthed box
+  that travels with it - so neither has the charge a packet draws onto the metal beside it.
+  It has stood on the list as missing. What it would add was not known.
+
+  **Read with one Poisson solve.** The trap's own cross-section mesh, every electrode
+  earthed, a line packet's charge as the source: that is the packet's field with its images.
+  At the middle of a round packet the packet's own field is nothing by symmetry, so the
+  field at that node is the images' alone and nothing has to be subtracted. Held first to a
+  closed form the engine has no part in - a line charge between two earthed planes, whose
+  images sum to `-(lambda / 4 epsilon0 H) cot(pi d / H)` - to **1.2e-4 and 3.7e-5** at an
+  eighth and a quarter of the gap, and to nothing half way.
+
+  | packet's middle, from the axis | image field, per pC/m | of a 0.25 mm packet's own largest field |
+  | --- | --- | --- |
+  | 0 | 0 | 0 |
+  | 0.45 mm | 0.205 V/m | 0.63 % |
+  | 1.0 mm | 0.518 V/m | 1.60 % |
+  | 2.0 mm | 1.494 V/m | 4.61 % |
+  | 3.0 mm | 3.772 V/m | 11.6 % |
+  | 4.0 mm, 0.75 mm from the rod | 11.34 V/m | 34.9 % |
+
+  A packet twice as wide reads the same image field to five figures, so the fraction goes
+  as the width: a cloud cooled to 50 um feels a third of a percent a millimeter off the
+  axis. Four rods with gaps draw 0.62 of what an earthed pipe of the rods' radius would at a
+  millimeter (0.518 against 0.835 V/m) and nearly all of it close to a rod (11.34 against
+  11.08).
+
+  **What it changes is the ranking.** The space-charge shift of the trap's scan was already
+  measured as nothing the scan resolves, for a reason with a theorem behind it; the images
+  are a percent of that self-field where the cloud lives. They are large only in the last
+  two millimeters before a rod, where an ion is being ejected, or for a cloud that fills
+  the trap. So image charges in the packet integrators go below the other open items, and
+  nothing was built. `ImageChargeStudy`, four cases; the trap case asserts what must hold
+  whatever the size - nothing on the axis, outward and growing toward the rod, the same
+  for two packet widths - and that it is between half a percent and six a millimeter out.
+  With the solver made to ignore its charge source three of the four fail; the fourth is
+  the packet half way between the planes, where the answer is nothing either way.
+  **Not measured**: a point-like packet in a volume, where images fall faster, and a
+  time-of-flight packet between plates. **Found on the way**: two values of the vacuum
+  permittivity in the engine, seven parts in a billion apart.
