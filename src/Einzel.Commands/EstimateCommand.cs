@@ -1239,6 +1239,15 @@ public static class EstimateCommand
                 firstPlane is null ? string.Empty : "Plane solves: " + planeRate.Item2 + ".",
                 firstVolume is null ? string.Empty : "Volume solves: " + volumeRate.Item2 + ".",
                 trajectory.How.Length > 0 ? "Trajectory: " + trajectory.How + "." : string.Empty,
+
+                // The figure is of one processor, which is the direction that cannot
+                // under-bill: how far several divide it depends on the machine's real cores
+                // and on what else is running, and nothing here measures either.
+                members >= FiguresOfMerit.FewestIonsAcrossCores
+                    ? string.Create(
+                        Inv,
+                        $"Cloud: the {members} flights are billed as one processor would make them; the run makes them on every processor, so its wall clock is below the trajectory share by up to the number of cores.")
+                    : string.Empty,
             }.Where(part => part.Length > 0));
 
         for (var index = 0; index < model.Fields.Count; index++)
