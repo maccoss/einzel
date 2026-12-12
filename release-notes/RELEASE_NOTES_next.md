@@ -905,3 +905,8 @@ Carried forward from v26.1.0 until they change:
   point the run reports, between two figures of merit, or at the next step of a regime
   walk's flight; a field solve in progress finishes first. A run stopped before it finished
   stores nothing; one stopped while its figures were being measured keeps its stored result.
+
+- **Fixed: a cross-section looked at straight along its axis showed no electrodes.** In
+  the window's side view and `einzel render still --view side`, a 2-D model's plates and
+  rods are now drawn as their outlines, in each electrode's own color. From other
+  directions the open ends of those electrodes now have an edge.

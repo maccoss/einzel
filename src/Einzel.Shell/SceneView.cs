@@ -186,12 +186,14 @@ public sealed class SceneView : OpenGlControlBase
     /// <remarks>
     /// <para>
     /// <b>Iso by default, and a cross-section is why.</b> Both zero looks straight down the
-    /// extrusion axis, which for a translational solve is the one direction that shows
-    /// nothing: the conductors are deliberately <em>uncapped</em> prisms, because a
+    /// extrusion axis, which for a translational solve is the one direction that shows no
+    /// face: the conductors are deliberately <em>uncapped</em> prisms, because a
     /// cross-section says the geometry repeats along z and capping it would draw an end the
-    /// model does not have. Looking down that axis there are no faces to light, so the
-    /// conductors disappear and only the trajectories are left - measured, on the linear ion
-    /// trap, where the section view drew 300 flights and none of the 11 electrodes.
+    /// model does not have. Looking down that axis there are no faces to light, and what is
+    /// left of each conductor is the outline of its two ends, which the composition draws as
+    /// lines (<see cref="ViewportPicture.Rims"/>). Before it did, the conductors disappeared
+    /// and only the trajectories were left - measured, on the linear ion trap, where the
+    /// section view drew 300 flights and none of the 11 electrodes.
     /// </para>
     /// <para>
     /// <b>The frame is fitted to what the new view sees and keeps what a watch has grown
