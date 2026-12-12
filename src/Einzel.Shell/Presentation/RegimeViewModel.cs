@@ -123,6 +123,11 @@ public sealed class RegimeViewModel : INotifyPropertyChanged
 {
     private readonly ShellSession _session;
     private string _status = "not yet inspected";
+    private bool _stopped;
+
+    // What the rows on show are, in the words used when they were filled in, or null while
+    // there are none - so a stopped walk can say what is still being shown.
+    private string? _shown;
 
     /// <summary>Opens the inspector over a session.</summary>
     /// <param name="session">The session, which owns the model.</param>
@@ -146,6 +151,20 @@ public sealed class RegimeViewModel : INotifyPropertyChanged
     /// <summary>What applies to the profile as a whole (GRD-2).</summary>
     public ObservableCollection<string> Warnings { get; } = [];
 
+    /// <summary>
+    /// Whether the last walk was stopped before it had a profile, so the rows are whatever
+    /// they were before it.
+    /// </summary>
+    public bool Stopped
+    {
+        get => _stopped;
+        private set
+        {
+            _stopped = value;
+            Changed(nameof(Stopped));
+        }
+    }
+
     /// <summary>What the inspector is showing.</summary>
     public string Status
     {
@@ -161,6 +180,9 @@ public sealed class RegimeViewModel : INotifyPropertyChanged
     /// <returns>Whether there was a path to walk.</returns>
     public bool Refresh()
     {
+        // Of this walk, from the moment it starts; see RefreshAsync.
+        Stopped = false;
+
         try
         {
             return Show(_session.Regime());
@@ -172,20 +194,52 @@ public sealed class RegimeViewModel : INotifyPropertyChanged
     }
 
     /// <summary>Walks the path in the background and reads the regime when it is done.</summary>
+    /// <param name="doing">
+    /// Told what the walk is doing as it does it, or null. Called on a background thread, so a
+    /// window showing it marshals.
+    /// </param>
+    /// <param name="stopping">
+    /// Canceled to stop the walk - by the window's Stop, through the gate that admitted it.
+    /// </param>
     /// <returns>Whether there was a path to walk.</returns>
     /// <remarks>
+    /// <para>
     /// The lists are filled on the caller's thread once the walk returns, so a window awaiting
     /// this on its UI thread never has a collection changed under it from another.
+    /// </para>
+    /// <para>
+    /// <b>A stopped walk changes nothing that is shown.</b> There is no such thing as part of
+    /// a profile - a path that ends where the walk was stopped would be reported as though it
+    /// were the flight - so the rows stay what they were and <see cref="Status"/> says so.
+    /// </para>
     /// </remarks>
-    public async Task<bool> RefreshAsync()
+    public async Task<bool> RefreshAsync(
+        Action<string>? doing = null, CancellationToken stopping = default)
     {
+        // Of this walk, from the moment it starts, and nowhere else: a walk that shows a
+        // profile, one that is refused and one that fails in a way nothing here catches have
+        // all, equally, not been stopped - and the last of those passes through no other code
+        // of this class, so resetting it where a profile is shown would leave that walk
+        // wearing the previous one's stop.
+        Stopped = false;
+
         try
         {
-            return Show(await _session.RegimeAsync().ConfigureAwait(true));
+            return Show(await _session.RegimeAsync(doing, stopping).ConfigureAwait(true));
         }
         catch (EinzelException refusal)
         {
             return Refused(refusal);
+        }
+        catch (OperationCanceledException)
+        {
+            Stopped = true;
+
+            Status = "stopped - the path was not walked to its end" + (_shown is { } before
+                ? "; still showing the earlier profile (" + before + ")"
+                : "; no profile is shown");
+
+            return false;
         }
     }
 
@@ -194,6 +248,7 @@ public sealed class RegimeViewModel : INotifyPropertyChanged
         Samples.Clear();
         Excursions.Clear();
         Warnings.Clear();
+        _shown = null;
 
         Status = refusal.Error.Constraint
             + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
@@ -225,6 +280,8 @@ public sealed class RegimeViewModel : INotifyPropertyChanged
         }
 
         Status = Describe(profile);
+
+        _shown = Status;
 
         return profile.Samples.Count > 0;
     }

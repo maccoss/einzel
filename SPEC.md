@@ -159,6 +159,59 @@ Einzel. **That, rather than a date, is the trigger.**
 
 ## Amendments to the specification
 
+### 59 - Magnetic fields are in the platform, and r06 does not mention them
+
+**§1, §9, §11, LIB-1.** r06 names no magnetic field anywhere: no sector, no Wien filter, no
+cyclotron motion, and its field interface is electrostatic throughout. §1's device table is
+einzel lenses, quadrupoles, funnels, guides, traps, accelerators, reflectrons and MR-TOFs,
+every one electric. That was a scope the document never argued for; it reads as the first
+customer's instrument, which has no magnet, standing in for the platform. An ion-optics
+platform offered as a replacement for SIMION meets magnets at once - a sector, a Wien
+filter, an electron source in a solenoid, an ICR cell - and the 2026-11-14 review recorded
+their absence as R2.
+
+**A first step was built on 2026-11-15 (PR #71, schema 0.15) and this amendment was owed
+from that day.** What exists: a declared uniform flux density (`uniformMagnetic`, in `T`,
+`mT`, `uT`, `G` or `kG`), optionally bounded to a box with a hard edge; several add; and
+the `v x B` force in single-ion trajectory integration, in the one function every stage,
+landing bisection and conductor landing goes through. **It cost nothing below the library
+that an electric device had not already cost**, which is LIB-1's own test passed by a kind
+of field r06 did not anticipate: an interface (`IMagneticField`, separate from
+`IElectrostaticField` so code that does not know of B cannot be handed one to ignore), an
+attribute-sized element in the model format, and three rules in the integrator that are
+about B and nothing else - the analytic drift ends where B begins, a step spans at most a
+twentieth of a cyclotron turn where the ion is, and B is read on the side of a magnet's
+face the step started on. A model with no magnetic element is handed the field object it
+always was.
+
+**The evidence is closed forms** (`docs/magnetic-fields.md`): a quarter turn's radius
+`m v / (|q| B)` to 1e-9 at two energies and its time `pi m / (2 |q| B)`; an E x B drift of
+exactly E/B for two masses and both charge signs; a Wien filter straight at `v = E/B` and
+deflected by the closed-form amount off it; a 180 degree hard-edge sector's exit position
+and time; and three corpus examples (`cyclotron`, `wien-filter`, `magnetic-sector-180`) in
+the release gate at 1e-14 to 1e-15.
+
+**Recommend r06 say that the field an ion moves in is electric and magnetic, and that the
+rules it gives for an electric field apply to both**: units explicit (a flux density in
+V/m is a units error), a declared element in the model format, a refusal by name wherever
+a transport path cannot apply it, and regime validity computed and not assumed. And that
+§1's table is of first devices, not of scope.
+
+**Refused by name today, each because the path would otherwise run without B and say
+nothing**: space charge `direct` or `pic` (the packet integrator has no `v x B`), any phase
+that steps a density (no magnetized mobility), a sequence phase that changes the flux
+density (no time-varying B), a `fringe` on a magnet's region (B scaled by a ramp has a curl
+no magnet in vacuum makes), a `birthWindow` beside a magnet, and `einzel compare`.
+
+**Not built, and what each would need**: a B map imported from a file (an
+`IMagneticField` over an interpolant, with the import rules the gas fields already follow:
+ASCII VTK ImageData, a required unit, the overhang reported); a solved magnetic scalar
+potential from pole pieces; a fringe that is divergence- and curl-free; `v x B` in the
+packet integrator; relativistic motion, which for an electron in a magnet is the first
+place this engine's Newtonian transport would be visibly wrong; and an outline for the
+magnet in a picture. None is asked for by r06, so none has a requirement tag; they are
+listed under R2.
+
 ### 58 - An interval is of something, and GRD-1 does not say of what
 
 **GRD-1, ACC-3.** GRD-1 asks that every result carry an "uncertainty or confidence interval,
@@ -2575,7 +2628,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-four schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-seven schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -2597,7 +2650,7 @@ in a table.
 | `PERF-1` | Nominal field solve, all basis solutions < 30 min Cached. Symmetry reduction makes this reachable for a 200-ring funnel | **Met** | A 96-ring travelling-wave guide reduces to two basis solves; a 48-ring funnel to two. Well inside 30 minutes. |
 | `PERF-2` | Single ion, cached fields < 100 ms Interactive tuning must feel live | **Met, measured** | **5.6 ms in process against the 100 ms budget**, cheapest of seven on an i9-9900K. Measured in process because that is what the budget is about - the shell drives the same command objects there, and "interactive tuning must feel live" is a statement about that path. Through the executable the same run costs 266-286 ms, of which roughly 230 is a self-contained build starting its own runtime, which is PERF-8's separate budget. `PerformanceBudgetTests` reports the number and asserts at ten times it, because a wall-clock bound is a statement about a machine (Amendment 27) and the useful assertion is the one that catches an order-of-magnitude regression without measuring the runner. |
 | `PERF-3` | Preview tier, any model < 10 s | **Met** | 9 ms on the shipped reflectron against a 10 s budget. |
-| `PERF-4` | 10 4 -ion ensemble, Class S < 5 min CPU, embarrassingly parallel | **Met, measured** | **1.9 to 2.7 s against the 300 s budget** for 10,000 ions with a thermal, spatial and energy spread through the shipped reflectron - two orders inside. Asserted at the budget itself rather than at ten times it, there being no need for headroom at that margin. |
+| `PERF-4` | 10 4 -ion ensemble, Class S < 5 min CPU, embarrassingly parallel | **Met, measured** | **1.9 to 2.7 s against the 300 s budget** for 10,000 ions with a thermal, spatial and energy spread through the shipped reflectron - two orders inside. Asserted at the budget itself rather than at ten times it, there being no need for headroom at that margin. **And a cloud is now flown on every processor (2026-12-12)**, which the requirement's own "embarrassingly parallel" anticipated and the loop did not do: 4,000 ions through the solved einzel lens take 5.9 s where they took 38.1 on a 16-thread i9-9900K, with the result the serial flight's to the byte (`CloudAcrossCoresTests`: the same cloud on 1, 3, 16 and 64 threads, in gas, with birth times, with recorded planes, through a solved field). The viewport's bundle is flown the same way (a still of the rectilinear trap's 2,000 ions: 2.3 s where it took 5; `ThePicturesBundleIsTheOneThreadBundle`). Not done: a space-charge packet's members and the no-cloud energy sweeps are still flown as they were, and `einzel estimate` still bills a cloud at one processor and says so. |
 | `PERF-5` | Quadrupole stability scan, 500 x 10^3 < 2 h GPU-bound; why ILGPU is in the stack | **Met, on the CPU** | **2,809 s - 46.8 minutes against the two-hour budget** - for 500 amplitudes by 1,000 ions, 500,000 trajectories through one solved field, on an i9-9900K at 16-way parallelism and sharing the machine with a test suite for the first third of it. `einzel estimate` predicted 77 minutes, so the gate is conservative by 1.6x here. **This run is the expensive end of the requirement**: the amplitude range (100-600 V, q = 0.12 to 0.73) lies entirely inside the stable region, so every ion flew the full length; a scan that crosses the cut-off loses half its ions early and costs less. So the timing is a cost measurement rather than a physics one, and the margin is a floor. **The requirement's own claim that this is GPU-bound is withdrawn** - see Amendment 39, where the fair CPU baseline puts this machine's GPU at 1.4x in double precision. |
 | `PERF-6` | Tolerance sweep, 10 3 geometries × 10 3 ions < 8 h Only reachable via §10 sensitivity fields | Partial | The superposition side is measured - 500 linearised draws at 25 ms against 142 ms for one solve. The full 10^3 x 10^3 campaign has not been run. |
 | `PERF-7` | Extension round trip, sandboxed < 50 ms Sets the granularity floor for | **Unverified** | **Not separable from process start, which is not this platform's to control.** Launching the interpreter and doing nothing costs 45.0, 49.6, 53.9, 58.2, 40, 51 and 63 ms across seven runs on one machine; the budget straddles that spread, so asserting it measures CPython's start cost rather than anything here. On a shared build agent a bare launch takes **seconds**, and the old assertion passed and failed on the same commit in two runs minutes apart. What is measured and asserted instead is the platform's own share: a round trip costs **1.08x to 1.52x** a bare launch, and on one run came in *below* it - the marshalling is under the noise floor of process start. The absolute number is reported on every run. See Amendment 27. |
@@ -3529,9 +3582,21 @@ the top-level help omitting `render still`, and `einzel new` onto an existing fi
 - **Warning codes have no registry.** Twelve error codes live in `ErrorCodes`; about 120
   warning codes are string literals at their construction sites, in two spellings
   (`ENSEMBLE_SMALL` beside `ensemble.small-sample`). `docs/warning-codes.md` is hand-compiled
-  for that reason and will drift until a code table exists for a test to count.
-- **Results and regime cannot be stopped from the window**, because their command objects take
-  no token and call back at no point; the window's Stop is for a watch only.
+  for that reason. **It does not drift** (corrected 2026-12-12; this line said it would):
+  `DocumentationWarningCodeTests` reads the code literals out of `src/` and holds the page to
+  them both ways, so a code with no entry fails and an entry for a code no longer in the
+  source fails. What is still missing is only the table itself, and the two spellings.
+- ~~**Results and regime cannot be stopped from the window**, because their command objects take
+  no token and call back at no point; the window's Stop is for a watch only.~~ **Built
+  (2026-12-12).** `ResultsCommand.Execute` and `RegimeCommand.Execute` take a cancellation
+  token, and the window's Stop works for all three long runs. Stopping is cooperative: a
+  results run hears it where the run reports (before and after a field solve, at each
+  progress report of a density run) and between figures of merit; a regime walk at each
+  step of its flight. A stop before the run's write leaves no new manifest or result; one
+  among the figures leaves the finished run's pair whole. Evidence:
+  `StoppedResultsAndRegimeTests`, and `PanelTests` and `ShellUsabilityTests` for the window's
+  half. **Not stoppable part way**: a field solve, one figure of merit, a trajectory run's
+  convergence study or cloud, a preview.
 
 **R1. Somebody else can install it and get through a first hour.** **The documents are
 written and held by tests, on Windows (2026-12-05); what is left is a published release, the
@@ -3578,8 +3643,9 @@ edge, and the v x B force in single-ion flight: the `magnetic-sector-180` exampl
 landed on at their shared face. **Still open**: an imported B, a solved magnetic potential, a
 fringe (a linear ramp of B has a curl no magnet makes, so it is refused, not approximated), B
 with space charge or in the diffusive mode, and a B that changes over a sequence - each
-refused by name today. r06 does not ask for magnetic fields at all, and **no amendment records
-that this was started**, which the entry itself said was owed; that is still to write.
+refused by name today. r06 does not ask for magnetic fields at all; **Amendment 59 records
+that this was started** and what it recommends r06 say (written 2026-12-12, owed since
+PR #71).
 
 **R3. Geometry that does not have to be typed.** STL or CAD import (RND-13/15 are Not built),
 union and subtraction of primitives, placing and rotating a solved element the way a SIMION
@@ -3657,10 +3723,12 @@ surface~~ - `einzel render surface`, on the CLI only so far (on the linear ion t
 axial well off the data, about 3.85 V deep at the end sections' middles, `docs/rendering.md`).
 The viewport and stills now name a driven field's instant. **Still open**: a cutting plane and a
 color map of the field in the window, the surface view in the window, and picking an electrode for
-its name and potential. **Found 2026-12-11 and open**: a cross-section looked at straight along z
-(`render still --view side` on `rectilinear-trap`) shows no metal at all - its conductors are
-prisms with no end caps, and seen end-on an uncapped wall has no area. An outline along each
-prism's rim would show it.
+its name and potential. ~~A cross-section looked at straight along z showed no metal at all~~ - found
+2026-12-11 (`render still --view side` on `rectilinear-trap`: its conductors are prisms with no
+end caps, and an uncapped wall seen end-on has no area) and fixed the next day: each prism's
+outline at both ends of its drawn depth is drawn as a line in the conductor's own color,
+darkened, so end-on an electrode is its outline (`ViewportRimTests`; not looked at in a live
+window).
 
 **R5. Interactive speed.** Every edit re-validates, re-solves, re-extracts and re-flies, where
 basis superposition makes a voltage change a re-weighting; the smoother is single-threaded
@@ -3679,6 +3747,26 @@ it says so (`field.reused`), a combination by cancellation is refused and solved
 the redraw uses it - results, the regime view, a watched run and every command line solve.
 Still every redraw: validation, mesh extraction for the picture, and the flights; and the
 two single-threaded loops above.
+**Where a held-solve redraw's time goes, measured (2026-12-12), and it is not the meshes.**
+With the solves held, a redraw of the shipped templates on an i9-9900K takes 0.07 s (einzel
+lens), 0.4 s (segmented quadrupole), 0.6 to 0.8 s (C-trap), 4.0 s (Astral) and 6.3 s (3-D
+linear ion trap). Split into its stages on the three volume models:
+
+| | reusing the held field | the drawn flight | the picture's meshes |
+| --- | --- | --- | --- |
+| `c-trap` | 0.52 s | 0.18 s | 0.08 s |
+| `astral-3d` | 1.38 s | 2.65 s | 0.15 s |
+| `linear-ion-trap-3d` | 5.05 s | 0.70 s | 0.59 s |
+
+So a cache of the picture's meshes, which was the next step planned here, would take at
+most a tenth off the slow cases. **The reuse itself is the cost on the trap**: a held
+solution is recognized by rebuilding the conductor mask of every channel and comparing it,
+and the mask is one to one and a half seconds a channel there. Recognizing an unmoved
+geometry from its description, before any mask is built, is what would remove it; that is
+not built. **On the Astral it is the one drawn path**, flown twice (once to learn its
+length, once to record it) through twenty-four oscillations. Measured once, by timing the
+three stages of `ViewportCommand.Execute` on a second and third call inside one
+`HeldSolves`; no test holds these numbers.
 
 **R6. Space charge that knows about the electrodes.** PIC solves in an earthed box round the
 packet: no image charge on a conductor, no continuous-beam mode.
@@ -3711,10 +3799,42 @@ the trap. That ranks building them into the packet integrators below the other R
 Evidence: `ImageChargeStudy` (four cases). **Not measured**: a point-like packet in a volume,
 where the images are weaker still; a time-of-flight packet between plates.
 
-**R7. Sources, recording, and control in flight.** One Gaussian cloud per model, no time of
-birth, no mixed masses in a trajectory run, no recording at declared planes, and no per-step
+**R7. Sources, recording, and control in flight.** One Gaussian cloud per model, ~~no time of
+birth~~, ~~no mixed masses in a trajectory run~~, ~~no recording at declared planes~~, and no per-step
 hook - invariant 3 forbids one for extensions on purpose, so what feedback-controlled voltages
 would need is a design question rather than a missing feature.
+**Mixed masses in a trajectory run are built (2026-12-12, schema 0.28).** A model whose
+run steps no density may declare `species`; `einzel run` solves the field once and flies
+each as the single-ion run of that ion, reported under `flown`. Evidence,
+`TrajectoryMixtureTests` (13): flight times of m/z 100, 400 and 225 (doubly charged) in the
+ratios 1 : 2 : 1.5 to 12 figures in no field and to 9 from rest through a uniform field; a
+species' flight time, 60-ion cloud and crossings file identical to the run of that ion
+alone. Every single-ion consumer refuses such a model by name. **Not done**: species that
+act on one another as trajectories; pictures, a preview and figures of merit of a mixture;
+one combined spectrum file; the mesh companion is solved once a species.
+**A time of birth is built (2026-12-12, schema 0.27).** `source.cloud.birthWindow` gives
+each ion a birth drawn evenly over a window; it is flown through the instrument shifted by
+its birth and its times are reported on the instrument's clock. Evidence, `BirthWindowTests`
+(9): 1,200 field-free ions each late by its own birth to 1e-9 us and ending at the same
+place to the bit; ions born during and after a hold arriving at the two closed-form times
+to 1e-8 us; an ion born into a 1 MHz drive within 1e-9 m of one born at zero into the drive
+advanced by that phase. **Not done**: any pulse shape but an even one; a window with space
+charge, a magnetic field or a density (refused by name); the single reported ion, the
+focusing figures and the preview are born at zero.
+**Recording at planes is built (2026-12-12, schema 0.26).** A model declares `record.planes`
+and every ion is recorded each time it crosses one, in either direction, without being
+stopped: time, place, velocity and kinetic energy, as rows of
+`results/<model>.crossings.csv` and as a per-plane, per-direction summary in the result. The
+step length that ends on a plane is found by the bisection a detector is landed on with, and
+the step itself is taken whole, so **a recorded flight is the unrecorded one to the last
+bit** - asserted in every transport test and, through `einzel run`, on the whole result
+document. Evidence, `PlaneCrossingTests` (8) and `RecordAtPlanesTests` (10): a uniform
+field's crossing times to a part in 10^9; half the energy at half an ideal mirror's depth,
+in and out; 21 crossings between two mirrors a half period apart; 1,500 thermal ions each
+at half the place and half the time of where it ended, to 10^-15 mm. **Not done**: recording
+with space charge (the shared step) or in a run that steps a density, both refused by name;
+a plane moved by a sequence phase, which is compiled once and not refused; drawing the
+planes; a record in a study's figures.
 
 What the review found sound and said not to disturb: the cut-cell stencils (the cylindrical
 operator was re-derived by hand), Galerkin coarsening judged on the fine residual, ghost-node

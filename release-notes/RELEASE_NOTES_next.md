@@ -891,3 +891,46 @@ Carried forward from v26.1.0 until they change:
   model written in round numbers. The rim nodes were treated as part of the opening, so
   the hole was meshed slightly too wide. Results for such models change, so the
   solver-behaviour version goes to 15 and `einzel verify` flags results stored by earlier builds.
+
+- **Record ions at planes they fly through (schema 0.26).** `record.planes` in a model lists
+  planes, each with a `name`, a `planePoint` and a `normal`. Every ion is recorded each time
+  it crosses one, in either direction, and flies on. A run writes each crossing to
+  `results/<model>.crossings.csv` (time, position, velocity, kinetic energy) and reports a
+  summary for each plane. Use it for the size of a packet at an aperture, the energy between
+  two stages, or when ions pass a point. Recording does not change the run's other numbers.
+  Trajectory runs without space charge only. `docs/model-format.md`.
+
+- **Stop works for results and the regime view.** The window's Stop button now stops a
+  results run and a regime walk as well as a watched run. A stop takes effect at the next
+  point the run reports, between two figures of merit, or at the next step of a regime
+  walk's flight; a field solve in progress finishes first. A run stopped before it finished
+  stores nothing; one stopped while its figures were being measured keeps its stored result.
+
+- **Fixed: a cross-section looked at straight along its axis showed no electrodes.** In
+  the window's side view and `einzel render still --view side`, a 2-D model's plates and
+  rods are now drawn as their outlines, in each electrode's own color. From other
+  directions the open ends of those electrodes now have an edge.
+
+- **A source can launch over a time window (schema 0.27).** `birthWindow` on a source
+  `cloud` (for example `{ "value": 1.0, "unit": "us" }`) gives each ion a time of birth
+  drawn evenly between zero and the window. An ion born later meets an RF drive at a later
+  phase and a sequence further along, so a window of one RF period samples a beam over
+  every phase. Reported times include the birth. Trajectory runs only; not with space
+  charge or a magnetic field. `docs/model-format.md`.
+
+- **Several masses in one trajectory run (schema 0.28).** A model that flies trajectories
+  may list `species` in place of `ion`. `einzel run` solves the field once, flies each
+  species through it and reports each one's flight time, cloud figures and plane crossings
+  under its name: a time-of-flight spectrum from one model. The species do not repel one
+  another. Other commands that fly a single ion (preview, pictures, studies) refuse such a
+  model and say so. `docs/model-format.md`.
+
+- **A cloud of ions is flown on every processor.** A run of a model with a `cloud` (no space
+  charge) now flies its ions on all cores: 4,000 ions through the einzel lens take 6 s where
+  they took 38 s on an 8-core machine. Results are identical to before, to the last digit.
+  `einzel estimate` still quotes the one-processor time for a cloud and says so.
+
+- **Pictures of a model with a cloud are drawn faster.** The window, `einzel render still`
+  and `einzel export --mesh` fly every ion of a declared cloud to draw it, and now do so on
+  all cores: a still of the rectilinear trap (2,000 ions) takes 2.3 s where it took 5 s.
+  The picture is unchanged.

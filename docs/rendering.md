@@ -66,7 +66,7 @@ merely slow:
 
 | The solve says | The conductor is | Because |
 | --- | --- | --- |
-| a cross-section | an **uncapped prism** | the geometry repeats along z, so the electrode extends past anything drawn - capping it would draw an end the model does not have. Where it stops is a drawing convention and the caller says so (GRD-12) |
+| a cross-section | an **uncapped prism**, with the outline of each open end as a line | the geometry repeats along z, so the electrode extends past anything drawn - capping it would draw an end the model does not have. Where it stops is a drawing convention and the caller says so (GRD-12). The outline at each end is what is seen of it along z ("A cross-section seen along z", below) |
 | an axisymmetric half-plane | a **solid of revolution** | SYM-1: the half-plane is a geometry that repeats all the way round, so a rectangle there is a tube in space |
 | a volume | a **surface extraction** | nothing is claimed, so nothing may be assumed |
 
@@ -760,6 +760,54 @@ Stops are green where the detector counted the ion, red where it ended on someth
 does not, and amber where the flight ran out of time or steps. The camera frames the source
 and detector marks with the rest of the picture. `docs/shell.md`, "The marks were lost with
 the Windows shell".
+
+### A cross-section seen along z is drawn as its outlines
+
+A cross-section's conductors are prisms with no end caps, and seen exactly along z a wall
+with no cap has no projected area: `--view side` of the rectilinear trap drew two thousand
+flights, the field, and no metal at all. **Each conductor now carries the outline of its two
+open ends** (`ConductorSurface.RimsMm`), and the composition draws them as a line layer,
+`rims` (`ViewportPicture.Rims`), so the window and a still have the same ones. Along z the
+electrodes are there as their outlines; from any other side an open end reads as open, with
+an edge. **Lines and not caps**: the model still has no ends, and where the prism stops is
+still the convention `render.extruded-depth` says it is.
+
+- **The outline is the one the walls were extruded from**: the conductor as its solve holds
+  it (`HeldConductor`), so a rim has a segment on a grounded edge of the domain where the
+  solve ends the conductor, is left open against a mirror, and is closed where the traced
+  run is closed. Every rim point is a vertex of the prism it ends, at one of the two depths
+  the prism is drawn between.
+- **A reflected solve has the rims of both halves**, mirrored as the meshes are.
+- **A printed board gets a rim too.** It is a sheet on the edge of its solve, and a sheet
+  seen along z is a line, so its two end edges are all there is of it from there: each piece
+  of a board has its own stretch of the edge at both depths, in that piece's color, and a
+  mirror's ramp reads as a ramp along its edge. Without them the planar mirror pair, whose
+  three electrodes are all boards, would still be empty end-on.
+- **A solid of revolution and a surface extracted from a volume are closed and have none.**
+  A still of a model with no cross-section is the same bytes as before: checked on the
+  einzel lens (iso, side, and iso seen through) and the C-trap (iso, side) at 480 by 320.
+- **In the conductor's own color, darkened to 0.45 of it (`RimShade`), and not in the ink of
+  the marks.** End-on the rim is all that is drawn of an electrode, so it has to say which
+  one it is - the trap's back plate at a kilovolt and its four earthed plates are two colors
+  there, a quadrupole's two rod pairs red and blue - and an outline in ink beside a
+  detector's tile in ink would be two rectangles with nothing to tell them apart. **0.45
+  because of the light**: a face square to x, y or z is drawn at 0.48, 0.66 or 0.83 of its
+  color and a line at 0.83, so the rim comes out at 0.375, under the darkest of those faces.
+  At 0.6, which was tried first, it came out at 0.50, and the rim of a plate whose walls
+  face along x could not be told from the plate: in the angled view of the trap, 157 of 224
+  points along the rims facing the camera were already within six levels of the rim's color
+  with no rim drawn, and none are at 0.45.
+- **Drawn before the conductors, into depth, with no depth bias.** A rim lies on the edge of
+  its own wall and the depth test is strict, so drawn first the line keeps every sample where
+  the wall is no nearer than it. A bias would do as much for a still and nothing for the
+  window, which does not read one. Opaque whatever the conductors' opacity.
+
+`ViewportRimTests`: each trap plate's rim is its declared rectangle at both depths, closed,
+within a tracing step of the electrode's own signed distance; a still along z has each
+outline where the rectangle projects, in that plate's rim color, where the same composition
+rasterized without the layer is bare ground; and in the angled view 223 of 224 points along
+the rims of the ends facing the camera are drawn, so a rim is not lost to the wall whose
+edge it lies on (69 of 224 if the layer does not write depth).
 
 ### A ruler in the corner, true in every view
 

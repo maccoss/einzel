@@ -93,6 +93,13 @@ internal sealed record ChildBudget(TimeSpan Startup, Func<string, TimeSpan> Case
     /// </summary>
     internal TimeSpan Says { get; init; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// For a test alone: how long this process waits before reading the first line a case
+    /// writes of where it has got to, to stand in for a test host that a busy machine keeps
+    /// from reading. Nothing by default.
+    /// </summary>
+    internal TimeSpan ReadsLate { get; init; }
+
     /// <summary>Three minutes to start, ten for any one case.</summary>
     internal static ChildBudget Default { get; } = new(TimeSpan.FromMinutes(3), _ => TimeSpan.FromMinutes(10));
 }
@@ -788,12 +795,20 @@ internal static class MeasuringChild
 
         // Where the case being built last said it had got to, and when this process read it.
         var said = new List<(TimeSpan At, string Text)>();
+        var late = budget.ReadsLate > TimeSpan.Zero;
 
         child.OutputDataReceived += (_, received) =>
         {
             if (received.Data is not { } line || line.Trim().Length == 0)
             {
                 return;
+            }
+
+            // A test's stand-in for a reader kept from reading: once, at the first such line.
+            if (late && line.StartsWith(AtLine, StringComparison.Ordinal))
+            {
+                late = false;
+                Thread.Sleep(budget.ReadsLate);
             }
 
             lock (gate)
@@ -880,6 +895,11 @@ internal static class MeasuringChild
 
         string? problem = null;
 
+        // What a stopped child's failure says, in the three parts it is known in: what is
+        // read of the child while it still runs, where its case said it had got to, and what
+        // the rest of the machine was doing.
+        (string Head, string Used, string Meanwhile, TimeSpan At, string? Case)? stopped = null;
+
         while (!child.WaitForExit(50))
         {
             lock (gate)
@@ -889,11 +909,14 @@ internal static class MeasuringChild
                     continue;
                 }
 
-                problem = (building is null
-                    ? $"the measuring child started no case in {Seconds(allowed)} and was stopped."
-                    : $"{building} did not finish in {Seconds(allowed)}, so the measuring child was stopped.")
-                    + HowFar(child, clock.Elapsed, building is null ? null : said, budget.Says)
-                    + Machine.Meanwhile(child, before);
+                stopped = (
+                    building is null
+                        ? $"the measuring child started no case in {Seconds(allowed)} and was stopped."
+                        : $"{building} did not finish in {Seconds(allowed)}, so the measuring child was stopped.",
+                    Used(child, clock.Elapsed),
+                    Machine.Meanwhile(child, before),
+                    clock.Elapsed,
+                    building);
             }
 
             child.Kill(entireProcessTree: true);
@@ -904,29 +927,55 @@ internal static class MeasuringChild
         // stopped child had written before is all here, and says how far it got.
         child.WaitForExit();
 
+        // WHERE THE CASE HAD GOT TO IS READ AFTER THE STREAMS ARE, NOT WHEN THE CHILD IS STOPPED.
+        // The child runs ahead of this process for its core, and a child that spins there can
+        // keep this process from reading what it wrote for seconds: on a loaded Windows runner
+        // a case stopped at three seconds had written eleven lines of where it was and this
+        // process had read none of them, so its failure said the case had said nothing. Every
+        // line the child wrote before it was stopped is here once its streams have ended.
+        if (stopped is { } how)
+        {
+            lock (gate)
+            {
+                // Only what the stopped case said: a line of a later one, read afterwards, would
+                // mean the child had gone on and this process had not yet read that it had.
+                var ofIt = how.Case is null
+                    ? null
+                    : said.Where(one => one.Text.StartsWith(how.Case + ":", StringComparison.Ordinal)).ToList();
+
+                problem = how.Head + how.Used + HowFar(how.At, ofIt, budget.Says) + how.Meanwhile;
+            }
+        }
+
         lock (gate)
         {
             return new ChildExit(problem is null ? child.ExitCode : -1, [.. lines], [.. errors], problem);
         }
     }
 
-    /// <summary>What is known of a child about to be stopped: the processor time it used, and where its case last said it was.</summary>
+    /// <summary>The processor time a child about to be stopped has used, read while it still runs.</summary>
     /// <param name="child">The child, still running.</param>
     /// <param name="now">How long it has run.</param>
-    /// <param name="said">What the case said of itself and when, or null between cases.</param>
-    /// <param name="every">How often a case says.</param>
-    private static string HowFar(Process child, TimeSpan now, List<(TimeSpan At, string Text)>? said, TimeSpan every)
+    private static string Used(Process child, TimeSpan now)
     {
-        var text = new System.Text.StringBuilder();
-
         try
         {
-            text.Append(string.Create(CultureInfo.InvariantCulture, $" The child had used {Seconds(child.TotalProcessorTime)} of processor time in the {Seconds(now)} since it was started."));
+            return string.Create(CultureInfo.InvariantCulture, $" The child had used {Seconds(child.TotalProcessorTime)} of processor time in the {Seconds(now)} since it was started.");
         }
         catch (Exception unread) when (unread is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
         {
             // Gone already, or not readable here: said without it.
+            return string.Empty;
         }
+    }
+
+    /// <summary>Where a stopped child's case last said it was, from everything it wrote before it was stopped.</summary>
+    /// <param name="now">How long the child had run when it was stopped.</param>
+    /// <param name="said">What the case said of itself and when this process read it, or null between cases.</param>
+    /// <param name="every">How often a case says.</param>
+    private static string HowFar(TimeSpan now, List<(TimeSpan At, string Text)>? said, TimeSpan every)
+    {
+        var text = new System.Text.StringBuilder();
 
         if (said is null)
         {
@@ -943,9 +992,15 @@ internal static class MeasuringChild
         // The last few, with how long before the stop each was read: counts that stand still
         // from one to the next are a case not moving, and a last line much older than the
         // interval is a child none of whose threads was running.
+        //
+        // A line read only after the stop was written before it - a stopped child writes
+        // nothing - and says so: this process was that far behind in reading, which is itself
+        // a sign of a machine with no processor to spare.
         foreach (var (at, line) in Enumerable.Reverse(said).Take(4))
         {
-            text.Append(string.Create(CultureInfo.InvariantCulture, $"{Environment.NewLine}  {Seconds(now - at)} before it was stopped: {line}"));
+            text.Append(at <= now
+                ? string.Create(CultureInfo.InvariantCulture, $"{Environment.NewLine}  read {Seconds(now - at)} before it was stopped: {line}")
+                : string.Create(CultureInfo.InvariantCulture, $"{Environment.NewLine}  read {Seconds(at - now)} after it was stopped: {line}"));
         }
 
         return text.ToString();

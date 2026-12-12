@@ -201,6 +201,7 @@ public static class ModelValidator
         var collectors = ValidateCollectors(document.Detector, fields, modes, errors);
         var furtherPlanes = ValidateFurtherPlanes(document.Detector, fields, modes, timeline, p, errors);
         var transport = ValidateTransport(document.Transport, p, modes, errors);
+        var recordingPlanes = ValidateRecording(document.Record, document.Transport, modes, p, errors);
 
         ValidateMagneticTransport(document.Fields, modes, transport, errors);
 
@@ -247,6 +248,7 @@ public static class ModelValidator
             DetectorRadiusSi = detector.Value.Radius,
             Collectors = collectors,
             FurtherDetectorPlanes = furtherPlanes,
+            RecordingPlanes = recordingPlanes,
             TransportMode = transport.Mode,
 
             // A phase that names no mode keeps the model's, which is the same rule its
@@ -268,6 +270,8 @@ public static class ModelValidator
 
         ValidateGeometryConsistency(model, errors);
         ValidateBeam(model, errors);
+        ValidateBirth(model, modes, errors);
+        ValidateFlownMixture(model, errors);
 
         return errors.Count > 0 ? new ModelValidation(null, errors) : new ModelValidation(model, errors);
     }
@@ -319,6 +323,97 @@ public static class ModelValidator
                 Suggestion = "declare a \"rate\" on each species that arrives as a beam, and remove this one",
             });
         }
+    }
+
+    /// <summary>
+    /// A time of birth is an ion's own clock, so it needs a run that flies every ion alone.
+    /// </summary>
+    /// <remarks>
+    /// Refused rather than ignored where it cannot act, each at the key: a density has no ion
+    /// to be born late (a beam there is a <c>rate</c>); a packet under space charge advances
+    /// on one shared clock; the wrapper that puts an ion on its own clock carries an electric
+    /// field and would drop a magnet; and an ion born at or after the flight-time limit is
+    /// never flown.
+    /// </remarks>
+    private static void ValidateBirth(CompiledModel model, HashSet<string> modes, List<EinzelError> errors)
+    {
+        var window = model.Cloud.BirthWindowSeconds;
+
+        if (!(window > 0.0))
+        {
+            return;
+        }
+
+        const string Path = "/source/cloud/birthWindow";
+
+        void Refuse(string code, string constraint, string suggestion) =>
+            errors.Add(new EinzelError
+            {
+                Code = code,
+                Path = Path,
+                Constraint = constraint,
+                Observed = new ObservedValue(window * 1e6, "us"),
+                Suggestion = suggestion,
+            });
+
+        if (modes.Contains("diffusion"))
+        {
+            Refuse(
+                ErrorCodes.SchemaInvalid,
+                "a time of birth belongs to an ion flown along its own path, and this run steps a "
+                + "density (as its transport mode or in a sequence phase), which has no ion to be born late",
+                "in a density run ions that keep arriving are a \"rate\" on the cloud; or fly the "
+                + "model with \"mode\": \"trajectory\" in every phase");
+        }
+
+        if (model.ModelsSpaceCharge)
+        {
+            Refuse(
+                ErrorCodes.SchemaInvalid,
+                $"spaceCharge '{model.SpaceChargeMode}' flies the packet together on one clock, and "
+                + "ions born at different times are not all there to push on each other",
+                "set \"spaceCharge\": \"none\", or remove the birth window");
+        }
+
+        if (model.Fields.Any(field => field.Kind == CompiledFieldKind.UniformMagnetic))
+        {
+            Refuse(
+                ErrorCodes.RegimeInvalid,
+                "a time of birth is not applied in a model with a magnetic field: an ion is put on "
+                + "its own clock by a wrapper that carries the electric field alone",
+                "remove the birth window, or the magnetic element");
+        }
+
+        if (double.IsFinite(model.MaximumFlightTimeSi) && window >= model.MaximumFlightTimeSi)
+        {
+            Refuse(
+                ErrorCodes.ValueOutOfBounds,
+                "the birth window must end before the flight-time limit, which is on the same "
+                + $"clock ({model.MaximumFlightTimeSi * 1e6:G6} us): an ion born at the limit is never flown",
+                "shorten the window or raise \"maximumFlightTime\"");
+        }
+    }
+
+    /// <summary>What several species flown as trajectories cannot be combined with.</summary>
+    /// <remarks>
+    /// Each species is flown alone through the one field, so nothing that makes ions act on
+    /// one another can be honored: the space-charge packet carries one mass.
+    /// </remarks>
+    private static void ValidateFlownMixture(CompiledModel model, List<EinzelError> errors)
+    {
+        if (!model.IsFlownMixture || !model.ModelsSpaceCharge)
+        {
+            return;
+        }
+
+        errors.Add(new EinzelError
+        {
+            Code = ErrorCodes.SchemaInvalid,
+            Path = "/transport/spaceCharge",
+            Constraint = $"spaceCharge '{model.SpaceChargeMode}' flies one packet of one mass, and this "
+                + "model flies several species, each alone",
+            Suggestion = "set \"spaceCharge\": \"none\", or model one ion with \"ion\"",
+        });
     }
 
     private static void ValidateSchemaVersion(ModelDocument document, List<EinzelError> errors)
@@ -627,7 +722,11 @@ public static class ModelValidator
         var divergence = Optional(
             cloud.Divergence, "/source/cloud/divergence", Dimension.Dimensionless, p, errors);
 
-        if (temperature is null || transverse is null || longitudinal is null || divergence is null || rate is null)
+        var birth = Optional(
+            cloud.BirthWindow, "/source/cloud/birthWindow", Dimension.TimeDimension, p, errors);
+
+        if (temperature is null || transverse is null || longitudinal is null || divergence is null || rate is null
+            || birth is null)
         {
             return null;
         }
@@ -658,6 +757,7 @@ public static class ModelValidator
             (longitudinal.Value, "/source/cloud/longitudinalSpread"),
             (rate.Value, "/source/cloud/rate"),
             (divergence.Value, "/source/cloud/divergence"),
+            (birth.Value, "/source/cloud/birthWindow"),
         })
         {
             if (value < 0.0)
@@ -699,6 +799,7 @@ public static class ModelValidator
             TransverseSpreadM = transverse.Value,
             LongitudinalSpreadM = longitudinal.Value,
             RateIonsPerSecond = rate.Value,
+            BirthWindowSeconds = birth.Value,
             EnergyFractionSpread = cloud.EnergyFractionSpread,
             DivergenceRadians = divergence.Value,
         };
@@ -5401,6 +5502,104 @@ public static class ModelValidator
         return planes;
     }
 
+    /// <summary>The planes a run records its ions at, compiled.</summary>
+    /// <remarks>
+    /// Refused where no single ion is flown along its own path: a run that steps a density in
+    /// any phase has no crossings to record, and a packet whose ions push on each other is
+    /// advanced on one shared step, which cannot be cut to end on a plane each member reaches
+    /// at its own instant. Refused, and not ignored: a document that asks for a recording and
+    /// gets a result with none in it would read as a beam that never reached the plane.
+    /// </remarks>
+    private static List<CompiledRecordingPlane> ValidateRecording(
+        RecordDocument? record,
+        TransportDocument? transport,
+        IReadOnlyCollection<string> modes,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors)
+    {
+        if (record?.Planes is not { Count: > 0 } declared)
+        {
+            return [];
+        }
+
+        if (modes.Contains("diffusion"))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/record/planes",
+                Constraint = "ions are recorded at a plane where trajectories are flown; this run steps a "
+                    + "density in at least one phase, and a density has no ion to record crossing anything",
+                Suggestion = "remove \"record\", or fly the model as trajectories; a density's shape at an "
+                    + "instant is drawn by 'einzel render section --at-us'",
+            });
+
+            return [];
+        }
+
+        if (transport?.SpaceCharge is "direct" or "pic")
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/record/planes",
+                Constraint = $"with \"spaceCharge\": \"{transport.SpaceCharge}\" the packet advances on one shared "
+                    + "step, which cannot be cut to end on a plane each ion reaches at its own instant",
+                Suggestion = "remove \"record\", or set \"spaceCharge\" to \"none\" to record the ions flown "
+                    + "one at a time",
+            });
+
+            return [];
+        }
+
+        var planes = new List<CompiledRecordingPlane>(declared.Count);
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+
+        for (var i = 0; i < declared.Count; i++)
+        {
+            var path = $"/record/planes/{i}";
+            var plane = declared[i];
+            var before = errors.Count;
+
+            if (plane is null)
+            {
+                errors.Add(Missing(path, "a recording plane must be an object",
+                    "give it a \"name\", a \"planePoint\" and a \"normal\""));
+                continue;
+            }
+
+            var name = plane.Name;
+
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                errors.Add(Missing($"{path}/name",
+                    "a recording plane must have a name: its crossings are reported under it",
+                    "add a \"name\", such as \"slitExit\""));
+            }
+            else if (!taken.Add(name))
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{path}/name",
+                    Constraint = $"'{name}' is the name of an earlier recording plane, so crossings of the two "
+                        + "could not be told apart",
+                    Suggestion = "give this plane a name of its own",
+                });
+            }
+
+            var point = TryVector(plane.PlanePoint, $"{path}/planePoint", Dimension.LengthDimension, p, errors);
+            var normal = TryDirection(plane.Normal, $"{path}/normal", errors, p);
+
+            if (errors.Count == before && point is not null && normal is not null)
+            {
+                planes.Add(new CompiledRecordingPlane(name!, point.Value, normal.Value));
+            }
+        }
+
+        return planes;
+    }
+
     /// <summary>
     /// The electrodes a detector names as collectors, expanded to the names ions are reported
     /// against.
@@ -6096,23 +6295,10 @@ public static class ModelValidator
             return [];
         }
 
-        // A density per species is what a mixture is stepped as, and there is no trajectory
-        // equivalent in this build: the packet integrator flies one species at a time. Refused
-        // by name rather than run as the first population, which would separate nothing and
-        // look exactly like a result.
-        if (!modes.Contains("diffusion"))
-        {
-            errors.Add(new EinzelError
-            {
-                Code = ErrorCodes.SchemaInvalid,
-                Path = "/species",
-                Constraint = "several ion populations are stepped as several densities, which is the "
-                    + "diffusive mode; this run has no diffusive phase",
-                Suggestion = "set \"transport\": { \"mode\": \"diffusion\" }, or give the sequence a "
-                    + "diffusive phase, or model one ion at a time with \"ion\"",
-            });
-            return [];
-        }
+        // A run that steps no density flies each species as trajectories through the one
+        // field (schema 0.28): the masses do not act on one another there, so it is the
+        // single-ion run made once a species. What such a run cannot use is refused below.
+        var flown = !modes.Contains("diffusion");
 
         // The cloud's spatial spread still shapes every species' seed - that is geometry, and one
         // source really does emit them all from one place. Its POPULATION is the singular form of
@@ -6142,16 +6328,16 @@ public static class ModelValidator
         var phaseModes = timeline
             .Select(phase => phase.Mode ?? document.Transport?.Mode ?? "trajectory");
 
-        if (phaseModes.Any(mode => !string.Equals(mode, "diffusion", StringComparison.Ordinal)))
+        if (!flown && phaseModes.Any(mode => !string.Equals(mode, "diffusion", StringComparison.Ordinal)))
         {
             errors.Add(new EinzelError
             {
                 Code = ErrorCodes.SchemaInvalid,
                 Path = "/species",
-                Constraint = "several ion populations are stepped as densities in every phase; this "
-                    + "timeline has a phase that flies trajectories",
-                Suggestion = "set every phase's mode to \"diffusion\", or run that sequence with a "
-                    + "single \"ion\"",
+                Constraint = "several ion populations are stepped as densities in every phase or flown "
+                    + "as trajectories in every phase; this timeline has phases of both kinds",
+                Suggestion = "set every phase's mode to \"diffusion\", or every phase's to "
+                    + "\"trajectory\", or run that sequence with a single \"ion\"",
             });
             return [];
         }
@@ -6264,6 +6450,50 @@ public static class ModelValidator
                     Observed = new ObservedValue(rate.Value, "1/s"),
                     Suggestion = "omit it for a packet alone",
                 });
+                continue;
+            }
+
+            // Flown as trajectories, a species is the cloud's ion count of them: a beam is a
+            // density's, and a population is only how many real ions each trajectory stands
+            // for, which may be left unsaid.
+            if (flown)
+            {
+                if (rate.Value > 0.0)
+                {
+                    errors.Add(new EinzelError
+                    {
+                        Code = ErrorCodes.SchemaInvalid,
+                        Path = $"{at}/rate",
+                        Constraint = "a beam of a species is ions added to a density as it is stepped, "
+                            + "and this run flies trajectories in every phase",
+                        Observed = new ObservedValue(rate.Value, "1/s"),
+                        Suggestion = "remove the rate; a source that launches over a time is "
+                            + "\"birthWindow\" on the cloud",
+                    });
+                    continue;
+                }
+
+                if (member.Population < 0.0)
+                {
+                    errors.Add(new EinzelError
+                    {
+                        Code = ErrorCodes.ValueOutOfBounds,
+                        Path = $"{at}/population",
+                        Constraint = "a population cannot be negative",
+                        Observed = new ObservedValue(member.Population, "1"),
+                        Suggestion = "omit it, or say how many ions of this species there are",
+                    });
+                    continue;
+                }
+
+                // A mobility is not needed to fly an ion; one that is declared is still checked.
+                compiled.Add(new CompiledSpecies(
+                    member.Name,
+                    massToCharge.Value.SiValue * Math.Abs(member.ChargeNumber),
+                    Quantity.From(member.ChargeNumber, "e").SiValue,
+                    ValidateMobility(member.Mobility, $"{at}/mobility", gas, p, errors),
+                    member.Population,
+                    0.0));
                 continue;
             }
 

@@ -124,6 +124,21 @@ public static class ModeComparison
             });
         }
 
+        // A time of birth is an ion's own clock, which the trajectory side would apply and a
+        // density has no ion to apply to: the two would be timing different things.
+        if (model.Cloud.BirthWindowSeconds > 0.0)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.RegimeInvalid,
+                Path = "/source/cloud/birthWindow",
+                Constraint = "einzel compare runs the model in the diffusive mode as well as the "
+                    + "trajectory mode, and a density run has no ion to be born late",
+                Suggestion = "compare a copy of the model without \"birthWindow\", so both modes "
+                    + "start the packet at once",
+            });
+        }
+
         // An electrode that collects is an arrival to the trajectory side and a named loss to
         // the diffusive side, which does not know of collectors. The two would be counting
         // different ions, and the difference would read as the modes disagreeing.
@@ -342,8 +357,9 @@ public static class ModeComparison
 
         for (var i = 0; i < cloud.Length; i++)
         {
+            // Born at zero: a model with a birth window is refused before it gets here.
             var result = DeclaredFlight.Fly(
-                model, gas, species, field, settings, detector, in cloud[i], i, null, out _);
+                model, gas, species, field, settings, detector, in cloud[i], i, 0.0, null, out _);
 
             if (tally.Counts(result.Outcome, result.FinalState.Position, result.StruckSurface))
             {

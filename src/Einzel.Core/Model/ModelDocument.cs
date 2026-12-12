@@ -99,6 +99,16 @@ public sealed record ModelDocument
     /// <summary>The surface that ends the flight.</summary>
     public DetectorDocument? Detector { get; init; }
 
+    /// <summary>
+    /// Optional: where ions are recorded as they pass, without being stopped (schema 0.26).
+    /// </summary>
+    /// <remarks>
+    /// A detector ends a flight, so it says what an ion was doing in one place. <c>record</c>
+    /// is for everywhere else: how wide the packet is at an aperture, what energy it has
+    /// between two stages, when it passes a gate. Trajectory runs only.
+    /// </remarks>
+    public RecordDocument? Record { get; init; }
+
     /// <summary>Transport mode and its settings.</summary>
     public TransportDocument? Transport { get; init; }
 
@@ -201,7 +211,7 @@ public static class ModelSchema
     /// case in a sharper form: an older build would solve the untilted cross-section and
     /// report a converging analyser as a parallel one.
     /// </remarks>
-    public const string CurrentVersion = "0.25";
+    public const string CurrentVersion = "0.28";
 
     /// <summary>Versions this build can read.</summary>
     /// <remarks>
@@ -211,7 +221,7 @@ public static class ModelSchema
     /// </remarks>
     public static IReadOnlyList<string> SupportedVersions { get; } =
         ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12",
-         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25"];
+         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28"];
 }
 
 /// <summary>The ion being tracked.</summary>
@@ -380,6 +390,33 @@ public sealed record CloudDocument
 
     /// <summary>Gaussian width of the cloud along the direction of travel.</summary>
     public QuantityValue? LongitudinalSpread { get; init; }
+
+    /// <summary>
+    /// How long the source goes on launching: each ion of the cloud is born at a time drawn
+    /// evenly between zero and this, on the instrument's clock. Absent or zero for a cloud
+    /// born all at once.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// What SIMION calls time of birth. An ion born later meets the instrument later: a
+    /// driven field at another phase, a sequence further along. So a beam entering a
+    /// quadrupole is sampled over every phase of its drive by a window of one period, and a
+    /// gate left open for a microsecond is a window of a microsecond. In a field that does
+    /// not change, an ion's birth only adds to when it arrives.
+    /// </para>
+    /// <para>
+    /// Every time a run reports is on the instrument's clock, so an arrival time includes
+    /// the ion's birth and the arrival-time peak is as wide as the window makes it. Drawn
+    /// evenly and not as a Gaussian, because a gate has edges. The one ion a flight time is
+    /// reported for is born at zero.
+    /// </para>
+    /// <para>
+    /// Refused where ions are not flown one at a time on their own clocks: a run that steps
+    /// a density in any phase (a beam there is a <c>rate</c>), space charge, and a model with
+    /// a magnetic field.
+    /// </para>
+    /// </remarks>
+    public QuantityValue? BirthWindow { get; init; }
 
     /// <summary>
     /// Gaussian width of the acceleration energy, as a fraction of nominal.
@@ -756,6 +793,45 @@ public sealed record DetectorDocument
     /// </para>
     /// </remarks>
     public IReadOnlyList<DetectorPlaneDocument>? Planes { get; init; }
+}
+
+/// <summary>What a run records about its ions in flight, beside where each one ended.</summary>
+public sealed record RecordDocument
+{
+    /// <summary>
+    /// Planes an ion is recorded at each time it crosses one, in either direction: the time,
+    /// where on the plane, its velocity and its kinetic energy. The flight goes on.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Each crossing is landed on exactly, as a detector is, so a recorded state has the
+    /// integrator's own accuracy. A run writes every crossing to
+    /// <c>results/&lt;model&gt;.crossings.csv</c> and reports, for each plane, how many ions
+    /// crossed it and the mean and spread of where and when.
+    /// </para>
+    /// <para>
+    /// Landing costs about fifty steps a crossing. That is nothing for a beam through a few
+    /// planes; an ion that oscillates through a plane is recorded for its first hundred
+    /// thousand crossings and the run says where it stopped recording.
+    /// </para>
+    /// </remarks>
+    public IReadOnlyList<RecordPlaneDocument>? Planes { get; init; }
+}
+
+/// <summary>A plane ions are recorded at as they cross it.</summary>
+public sealed record RecordPlaneDocument
+{
+    /// <summary>The plane's name: what its crossings are reported under. Required, and different from every other recording plane's.</summary>
+    public string? Name { get; init; }
+
+    /// <summary>A point on the plane.</summary>
+    public VectorValue? PlanePoint { get; init; }
+
+    /// <summary>
+    /// The plane's normal. A crossing along it is reported with direction +1 and one against
+    /// it with -1; both are recorded.
+    /// </summary>
+    public DirectionValue? Normal { get; init; }
 }
 
 /// <summary>A further detector plane, beside the one a detector always has.</summary>

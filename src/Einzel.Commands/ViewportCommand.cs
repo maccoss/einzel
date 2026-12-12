@@ -68,7 +68,34 @@ public sealed record ConductorSurface(
     double DriveAmplitudeVolts,
     IReadOnlyList<double> VerticesMm,
     IReadOnlyList<double> Normals,
-    IReadOnlyList<int> Triangles);
+    IReadOnlyList<int> Triangles)
+{
+    /// <summary>
+    /// The edges of the surface's open ends, each as consecutive x, y, z triples in
+    /// millimeters; empty where the surface has no open end.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>A cross-section's conductor is drawn as a prism with no ends</b>, because the solve
+    /// says the geometry repeats along z and a cap would draw an end the model does not have.
+    /// Seen straight along z such a prism has no projected area at all, so the picture showed
+    /// no metal; its outline at each end of the drawn depth is what is left to see there.
+    /// These are those outlines: the same traced runs the prism was extruded from, at the two
+    /// depths it is drawn between, a closed run closed by repeating its first point. A printed
+    /// board, which is a sheet, has the two ends of each of its pieces.
+    /// </para>
+    /// <para>
+    /// <b>Lines, and not caps.</b> An edge says where the drawing stops without claiming the
+    /// metal does. A solid of revolution and a surface extracted from a volume are closed and
+    /// have none.
+    /// </para>
+    /// <para>
+    /// Every point is a vertex of the surface itself, so a camera that frames
+    /// <see cref="VerticesMm"/> has framed these.
+    /// </para>
+    /// </remarks>
+    public IReadOnlyList<IReadOnlyList<double>> RimsMm { get; init; } = [];
+}
 
 /// <summary>Where a flight begins and where it is caught.</summary>
 /// <param name="SourceMm">The launch point, as x, y, z in millimetres.</param>
@@ -370,10 +397,65 @@ public static class ViewportCommand
         // as run does, when an unbounded plane counted it beyond the instrument's shadow.
         var tally = new DetectorTally(model);
 
+        // Each member born when the run's member of that index is, so a drawn ion meets a
+        // driven field or a sequence as the reported one does.
+        // THE FLIGHTS, ACROSS CORES, as a run's cloud is flown (`FiguresOfMerit.FlyCloud`):
+        // each member's flight is its own - launch, collision stream, birth - through a field
+        // that is only read, so they are handed to every processor and kept by member. What
+        // is said about them - the paths in their order, the tally, the warnings and how
+        // many paths each was on - is made below on this thread in member order, so the
+        // bundle is the one-thread bundle to the bit.
+        // Scouted at the model's own cadence to learn how long the flight is, then flown
+        // again at a cadence chosen from that. Drawing at the model's cadence is what gave
+        // an einzel lens a three-segment curve through a focusing element - it is chosen
+        // for VTU, not for a picture.
+        //
+        // Both flights go through the declared gas on this member's stream, and the second
+        // recorder has room for every collision the first one counted: every collision
+        // forces a point, so a ceiling chosen for a smooth path fills part way along a
+        // collisional one and the rest of the flight is dropped - a path ending short of
+        // where the ion went. The pair of flights is RecordedFlight's, shared with the
+        // section, the animation and the regime inspector, which each had a copy.
+        var pointsAPath = PointsPerSample * samplesPerPath;
+        var flown = new RecordedFlight?[cloud.Length];
+        var failures = new System.Runtime.ExceptionServices.ExceptionDispatchInfo?[cloud.Length];
+
+        void FlyOne(int member)
+        {
+            try
+            {
+                flown[member] = DeclaredFlight.Record(
+                    model, gas, species, field, settings, detector, in cloud[member], member,
+                    IonCloud.BirthTime(model.Cloud, member), samplesPerPath, pointsAPath);
+            }
+            catch (Exception failure)
+            {
+                // Kept, not thrown from the pool, so the first member's failure is the one
+                // thrown and as itself, which is what a flight on one thread meets.
+                failures[member] = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure);
+            }
+        }
+
+        var threads = FiguresOfMerit.CloudThreads(cloud.Length);
+
+        if (threads > 1)
+        {
+            Parallel.For(0, cloud.Length, new ParallelOptions { MaxDegreeOfParallelism = threads }, FlyOne);
+        }
+        else
+        {
+            for (var member = 0; member < cloud.Length; member++)
+            {
+                FlyOne(member);
+                failures[member]?.Throw();
+            }
+        }
+
+        Array.Find(failures, failure => failure is not null)?.Throw();
+
         for (var member = 0; member < cloud.Length; member++)
         {
-            if (Fly(model, gas, member, cloud[member], species, field, settings, detector,
-                    samplesPerPath, ref thinned, flightWarnings, tally) is { } path)
+            if (PathOf(flown[member]!, species, pointsAPath, ref thinned, flightWarnings, tally) is { } path)
             {
                 paths.Add(path);
             }
@@ -1328,13 +1410,13 @@ public static class ViewportCommand
                     // from its declaration instead: a sheet lying on the domain edge.
                     if (electrode.Shape == ElectrodeShape.EdgeProfile)
                     {
-                        foreach (var (mesh, potential) in Board(electrode, plane, nearZ, farZ))
+                        foreach (var (mesh, potential, edges) in Board(electrode, plane, nearZ, farZ))
                         {
                             Cover(potential);
                             Cover(potential + electrode.DriveAmplitude);
                             Cover(potential - electrode.DriveAmplitude);
 
-                            drawn.Add(new Drawn(electrode.Name, potential, electrode.DriveAmplitude, mesh));
+                            drawn.Add(new Drawn(electrode.Name, potential, electrode.DriveAmplitude, mesh, edges));
                         }
 
                         continue;
@@ -1344,13 +1426,15 @@ public static class ViewportCommand
                     Cover(electrode.Potential + electrode.DriveAmplitude);
                     Cover(electrode.Potential - electrode.DriveAmplitude);
 
-                    var solid = plane.Symmetry == SolveSymmetry.Cylindrical
-                        ? Revolved(electrode, plane)
+                    // A solid of revolution is closed and has no rim; a prism has one at each
+                    // end of the depth it is drawn over.
+                    var (solid, rims) = plane.Symmetry == SolveSymmetry.Cylindrical
+                        ? (Revolved(electrode, plane), NoRims)
                         : Extruded(electrode, plane, nearZ, farZ);
 
                     if (solid.TriangleCount > 0)
                     {
-                        drawn.Add(new Drawn(electrode.Name, electrode.Potential, electrode.DriveAmplitude, solid));
+                        drawn.Add(new Drawn(electrode.Name, electrode.Potential, electrode.DriveAmplitude, solid, rims));
                     }
                 }
 
@@ -1390,9 +1474,11 @@ public static class ViewportCommand
                         around.MaxX + padX, around.MaxY + padY, around.MaxZ + padZ,
                         VolumeCells);
 
+                    // Extracted whole from the electrode's own signed distance: a closed
+                    // surface, so there is no open end to edge.
                     if (mesh.TriangleCount > 0)
                     {
-                        drawn.Add(new Drawn(electrode.Name, electrode.Potential, electrode.DriveAmplitude, mesh));
+                        drawn.Add(new Drawn(electrode.Name, electrode.Potential, electrode.DriveAmplitude, mesh, NoRims));
                     }
                 }
 
@@ -1452,7 +1538,18 @@ public static class ViewportCommand
     }
 
     /// <summary>One conductor surface on its way out, before the reflection is taken.</summary>
-    private sealed record Drawn(string Name, double Potential, double Amplitude, SurfaceMesh Mesh);
+    /// <param name="Name">The electrode's declared name.</param>
+    /// <param name="Potential">What this surface holds, in volts.</param>
+    /// <param name="Amplitude">Its drive amplitude, in volts.</param>
+    /// <param name="Mesh">The surface, in meters.</param>
+    /// <param name="Rims">
+    /// The edges of its open ends, each as x, y, z triples in meters; none for a closed surface.
+    /// </param>
+    private sealed record Drawn(
+        string Name, double Potential, double Amplitude, SurfaceMesh Mesh, IReadOnlyList<double[]> Rims);
+
+    /// <summary>What a closed surface has for rims.</summary>
+    private static readonly IReadOnlyList<double[]> NoRims = [];
 
     /// <summary>Adds an element's surfaces, and their mirror image if the solve declares one.</summary>
     /// <remarks>
@@ -1475,7 +1572,7 @@ public static class ViewportCommand
     {
         foreach (var d in drawn)
         {
-            surfaces.Add(Surface(d.Name, d.Potential, d.Amplitude, d.Mesh));
+            surfaces.Add(Surface(d.Name, d.Potential, d.Amplitude, d.Mesh, d.Rims));
         }
 
         if (reflectAboutX is not { } plane)
@@ -1483,10 +1580,28 @@ public static class ViewportCommand
             return;
         }
 
+        // The image's rims with its mesh: a mirrored prism is open at the same two depths.
         foreach (var d in drawn)
         {
-            surfaces.Add(Surface(d.Name, d.Potential, d.Amplitude, Mirrored(d.Mesh, plane)));
+            surfaces.Add(Surface(
+                d.Name, d.Potential, d.Amplitude, Mirrored(d.Mesh, plane), [.. d.Rims.Select(rim => Mirrored(rim, plane))]));
         }
+    }
+
+    /// <summary>A polyline reflected about the plane <c>x = plane</c>.</summary>
+    /// <param name="points">Consecutive x, y, z triples, in meters.</param>
+    /// <param name="plane">Where the mirror plane crosses the x axis, in meters.</param>
+    /// <returns>The image, by the same <c>x -> 2p - x</c> the mesh is mirrored with.</returns>
+    private static double[] Mirrored(double[] points, double plane)
+    {
+        var image = (double[])points.Clone();
+
+        for (var i = 0; i + 2 < image.Length; i += 3)
+        {
+            image[i] = (2.0 * plane) - points[i];
+        }
+
+        return image;
     }
 
     /// <summary>A mesh reflected about the plane <c>x = plane</c>.</summary>
@@ -1550,7 +1665,7 @@ public static class ViewportCommand
     /// reader is looking at it from.
     /// </para>
     /// </remarks>
-    private static IEnumerable<(SurfaceMesh Mesh, double Potential)> Board(
+    private static IEnumerable<(SurfaceMesh Mesh, double Potential, IReadOnlyList<double[]> Rims)> Board(
         CompiledElectrode electrode, CompiledSolvedField plane, double nearZ, double farZ)
     {
         var alongX = electrode.Edge is GridEdge.Top or GridEdge.Bottom;
@@ -1624,25 +1739,83 @@ public static class ViewportCommand
                     ? Surfaces.Orient(raw, (x, y, z) => distance(x, Math.Sqrt((y * y) + (z * z))), OrientStepMetres)
                     : Surfaces.Orient(raw, (x, y, _) => distance(x, y), OrientStepMetres);
 
-                yield return (mesh, electrode.ProfileAt(0.5 * (a + b)));
+                // A sheet seen along z is a line, so its two end edges are all there is of
+                // it from there: each piece's own stretch of the edge, at both depths, which
+                // carries the piece's potential as the piece does. Revolved, a board closes
+                // on itself and has no end.
+                IReadOnlyList<double[]> rims = cylindrical ? NoRims : Rims(line, closed: false, nearZ, farZ);
+
+                yield return (mesh, electrode.ProfileAt(0.5 * (a + b)), rims);
             }
         }
     }
 
-    /// <summary>A cross-section's conductor, drawn as the prism the solve says it is.</summary>
+    /// <summary>
+    /// A cross-section's conductor, drawn as the prism the solve says it is, and the outline
+    /// of the prism's two open ends.
+    /// </summary>
     /// <remarks>
     /// Oriented by the same distance it was traced from: for a conductor ended against the
     /// domain edge only that distance points outward through the face on the edge, while the
     /// electrode's own may point back into the metal there.
     /// </remarks>
-    private static SurfaceMesh Extruded(
+    private static (SurfaceMesh Mesh, IReadOnlyList<double[]> Rims) Extruded(
         CompiledElectrode electrode, CompiledSolvedField plane, double nearZ, double farZ)
     {
         var (runs, distance) = Trace(electrode, plane);
 
         var mesh = Join(runs.Select(run => Surfaces.Extrude(run, nearZ, farZ)));
 
-        return Surfaces.Orient(mesh, (x, y, _) => distance(x, y), OrientStepMetres);
+        // The rims are the runs the walls were extruded from, so an end's edge is the
+        // conductor as the solve holds it and lies on the wall it ends.
+        var rims = new List<double[]>(2 * runs.Count);
+
+        foreach (var run in runs)
+        {
+            rims.AddRange(Rims(run.Points, run.Closed, nearZ, farZ));
+        }
+
+        return (Surfaces.Orient(mesh, (x, y, _) => distance(x, y), OrientStepMetres), rims);
+    }
+
+    /// <summary>An outline in the section plane as the edge of a prism's two ends.</summary>
+    /// <param name="outline">The outline, as (x, y) in meters.</param>
+    /// <param name="closed">
+    /// Whether it closes on itself. Asked of the run and never inferred from a repeated first
+    /// point, which <see cref="Contours"/> does not emit.
+    /// </param>
+    /// <param name="nearZ">One end of the drawn depth, in meters.</param>
+    /// <param name="farZ">The other.</param>
+    /// <returns>
+    /// Two polylines of x, y, z triples, the near end's first; none for an outline with no
+    /// segment in it.
+    /// </returns>
+    private static double[][] Rims(
+        IReadOnlyList<(double X, double Y)> outline, bool closed, double nearZ, double farZ)
+    {
+        if (outline.Count < 2)
+        {
+            return [];
+        }
+
+        // A closed outline's last point is its first again, so the line drawn is closed.
+        var count = closed ? outline.Count + 1 : outline.Count;
+
+        double[] At(double z)
+        {
+            var rim = new double[3 * count];
+
+            for (var p = 0; p < count; p++)
+            {
+                var (x, y) = outline[p % outline.Count];
+
+                (rim[3 * p], rim[(3 * p) + 1], rim[(3 * p) + 2]) = (x, y, z);
+            }
+
+            return rim;
+        }
+
+        return [At(nearZ), At(farZ)];
     }
 
     /// <summary>An axisymmetric conductor, drawn as the solid of revolution it is.</summary>
@@ -1861,45 +2034,27 @@ public static class ViewportCommand
 
     /// <summary>A mesh in metres, as a conductor in millimetres.</summary>
     private static ConductorSurface Surface(
-        string name, double potential, double amplitude, SurfaceMesh mesh) =>
+        string name, double potential, double amplitude, SurfaceMesh mesh, IReadOnlyList<double[]> rims) =>
         new(name,
             potential,
             amplitude,
             [.. mesh.Vertices.Select(v => v * 1e3)],
             mesh.Normals,
-            mesh.Triangles);
+            mesh.Triangles)
+        {
+            // Scaled exactly as the vertices are, so a rim's points are the mesh's own.
+            RimsMm = [.. rims.Select(rim => (IReadOnlyList<double>)[.. rim.Select(v => v * 1e3)])],
+        };
 
     /// <summary>Flies one ion and returns its path, sampled for display.</summary>
-    private static TrajectoryPath? Fly(
-        CompiledModel model,
-        Transport.Collisions.BackgroundGas gas,
-        int member,
-        PhaseState launch,
+    private static TrajectoryPath? PathOf(
+        RecordedFlight flown,
         IonSpecies species,
-        IElectrostaticField field,
-        IntegrationSettings settings,
-        TrajectoryStopFunction detector,
-        int samples,
+        int ceiling,
         ref int thinned,
         Dictionary<string, (ValidityWarning Warning, int Paths)> flightWarnings,
         DetectorTally tally)
     {
-        // Scouted at the model's own cadence to learn how long the flight is, then flown
-        // again at a cadence chosen from that. Drawing at the model's cadence is what gave
-        // an einzel lens a three-segment curve through a focusing element - it is chosen
-        // for VTU, not for a picture.
-        //
-        // Both flights go through the declared gas on this member's stream, and the second
-        // recorder has room for every collision the first one counted: every collision
-        // forces a point, so a ceiling chosen for a smooth path fills part way along a
-        // collisional one and the rest of the flight is dropped - a path ending short of
-        // where the ion went. The pair of flights is RecordedFlight's, shared with the
-        // section, the animation and the regime inspector, which each had a copy.
-        var ceiling = PointsPerSample * samples;
-
-        var flown = DeclaredFlight.Record(
-            model, gas, species, field, settings, detector, in launch, member, samples, ceiling);
-
         // Asked of every flight, drawn or not, so the tally counts what the bundle flew.
         var arrived = tally.Counts(flown.Result.Outcome, flown.Result.FinalState.Position, flown.Result.StruckSurface);
 

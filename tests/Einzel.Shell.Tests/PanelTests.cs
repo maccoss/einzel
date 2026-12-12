@@ -120,6 +120,325 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(session.Actions, a => a.Command == $"einzel run {session.Journal.ModelPath}");
     }
 
+    /// <summary>The manifests and results stored under the project.</summary>
+    private string[] Stored()
+    {
+        var results = Path.Combine(_root, "results");
+
+        return Directory.Exists(results)
+            ? [.. Directory.EnumerateFiles(results, "*.manifest.json"),
+               .. Directory.EnumerateFiles(results, "*.result.json")]
+            : [];
+    }
+
+    /// <summary>
+    /// Stop, pressed while the results panel runs, ends the run, leaves the panel showing
+    /// what it showed before, and says so - and the panel runs again afterwards.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Stopped the way the window stops it</b>: through the gate that admitted the run,
+    /// whose token the view model was handed, from inside the run - on the line saying the
+    /// field is being solved. The token reaching only the start of the task would let the run
+    /// finish, fill the panel with a full run's figures and store a manifest; none of that
+    /// may have happened.
+    /// </para>
+    /// <para>
+    /// <b>What was shown before is a preview</b>, so that "left as it was" has something to
+    /// be wrong about: the rows are the very objects the preview put there, the taint that
+    /// marks them as a preview is still up, and the status names them. Some of a run's
+    /// figures under a line saying "stopped" would be a table nobody could tell from a whole
+    /// one.
+    /// </para>
+    /// <para>
+    /// Nothing is journalled for the stop, as nothing is for a stopped watch: the one line
+    /// added is the run that was started.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public async Task AStoppedResultsRunLeavesWhatWasShownAndSaysSo()
+    {
+        var session = Open("single-stage-reflectron");
+        var results = new ResultsViewModel(session);
+
+        await results.RefreshAsync(preview: true);
+
+        var rows = results.Rows.ToList();
+        var warnings = results.Warnings.ToList();
+        var shown = results.Status;
+        var actions = session.Actions.Count;
+
+        Assert.NotEmpty(rows);
+        Assert.True(results.Tainted);
+
+        using var gate = new RunGate();
+        using var lease = gate.TryBegin(HeavyRun.Results)!;
+
+        Assert.True(gate.CanStop);
+
+        var heard = new List<string>();
+
+        var reported = await results.RefreshAsync(
+            preview: false,
+            doing: line =>
+            {
+                heard.Add(line.Trim());
+
+                if (line.Contains("solving the field", StringComparison.Ordinal))
+                {
+                    Assert.True(gate.Stop());
+                }
+            },
+            stopping: lease.Stopping);
+
+        output.WriteLine(results.Status);
+        output.WriteLine("heard: " + string.Join(" | ", heard));
+
+        Assert.False(reported);
+        Assert.True(results.Stopped);
+        Assert.False(results.RunStoredBeforeStop);
+
+        // The run was stopped, not finished and then called stopped.
+        Assert.Single(heard);
+        Assert.Empty(Stored());
+
+        // What was shown is still shown: the same rows, the same warnings, the same taint.
+        Assert.Equal(rows.Count, results.Rows.Count);
+        Assert.All(rows.Zip(results.Rows), pair => Assert.Same(pair.First, pair.Second));
+        Assert.Equal(warnings, results.Warnings);
+        Assert.True(results.Tainted);
+
+        Assert.StartsWith("stopped", results.Status, StringComparison.Ordinal);
+        Assert.Contains("stored no result", results.Status, StringComparison.Ordinal);
+        Assert.Contains(shown, results.Status, StringComparison.Ordinal);
+
+        // One action: the run that was started. The stop is not a command.
+        Assert.Equal(actions + 1, session.Actions.Count);
+        Assert.Equal($"einzel run {session.Journal.ModelPath}", session.Actions[^1].Command);
+
+        lease.Dispose();
+
+        // And it works again.
+        Assert.True(await results.RefreshAsync(preview: false));
+        Assert.False(results.Stopped);
+        Assert.False(results.Tainted);
+        Assert.Contains(results.Rows.OfType<FigureRow>(), f => f.Name == "flightTime" && f.Present);
+        Assert.Equal(2, Stored().Length);
+    }
+
+    /// <summary>
+    /// A stop that arrives after the run itself has finished leaves that run stored, and the
+    /// panel says a result is in the project that it is not showing.
+    /// </summary>
+    /// <remarks>
+    /// A full results request is a run and then the figures measured after it. The run stores
+    /// its manifest and result as its own last act; the figures are stored nowhere. Stopped
+    /// among the figures, "stopped" alone would hide a result that is now in the project - so
+    /// the view model says which stop it was, and the window re-reads the project tab on it.
+    /// </remarks>
+    [Fact]
+    public async Task AResultsRunStoppedAmongItsFiguresSaysItsRunIsStored()
+    {
+        var session = Open("single-stage-reflectron");
+        var results = new ResultsViewModel(session);
+
+        using var stopping = new CancellationTokenSource();
+
+        var begun = 0;
+
+        var reported = await results.RefreshAsync(
+            preview: false,
+            doing: line =>
+            {
+                if (line.Contains("measuring", StringComparison.Ordinal) && Interlocked.Increment(ref begun) == 2)
+                {
+                    stopping.Cancel();
+                }
+            },
+            stopping: stopping.Token);
+
+        output.WriteLine(results.Status);
+
+        Assert.False(reported);
+        Assert.True(results.Stopped);
+        Assert.True(results.RunStoredBeforeStop);
+        Assert.Equal(2, begun);
+
+        Assert.Empty(results.Rows);
+        Assert.Contains("is stored", results.Status, StringComparison.Ordinal);
+        Assert.Contains("no figures are shown", results.Status, StringComparison.Ordinal);
+        Assert.Equal(2, Stored().Length);
+
+        // It is a statement about that stop, and does not outlive it: the next run, which is
+        // not stopped, is not one whose result is in the project unseen.
+        Assert.True(await results.RefreshAsync(preview: false));
+        Assert.False(results.Stopped);
+        Assert.False(results.RunStoredBeforeStop);
+    }
+
+    /// <summary>
+    /// Stop, pressed while the regime panel walks, ends the walk in flight and leaves the
+    /// profile that was shown before.
+    /// </summary>
+    /// <remarks>
+    /// Asked for on the line that announces the flight, after which the walk asks nowhere but
+    /// inside the flight - so a token that did not reach the flight would let the walk finish
+    /// and replace the rows.
+    /// </remarks>
+    [Fact]
+    public async Task AStoppedRegimeWalkLeavesWhatWasShownAndSaysSo()
+    {
+        var session = Open("gas-flow-carry");
+        var regime = new RegimeViewModel(session);
+
+        Assert.True(await regime.RefreshAsync());
+
+        var samples = regime.Samples.ToList();
+        var shown = regime.Status;
+
+        using var gate = new RunGate();
+        using var lease = gate.TryBegin(HeavyRun.Regime)!;
+
+        var heard = new List<string>();
+
+        var walked = await regime.RefreshAsync(
+            doing: line =>
+            {
+                heard.Add(line.Trim());
+
+                if (line.Contains("flying the path", StringComparison.Ordinal))
+                {
+                    Assert.True(gate.Stop());
+                }
+            },
+            stopping: lease.Stopping);
+
+        output.WriteLine(regime.Status);
+
+        Assert.False(walked);
+        Assert.True(regime.Stopped);
+        Assert.DoesNotContain(heard, l => l.Contains("is flown", StringComparison.Ordinal));
+
+        Assert.Equal(samples.Count, regime.Samples.Count);
+        Assert.All(samples.Zip(regime.Samples), pair => Assert.Same(pair.First, pair.Second));
+
+        Assert.StartsWith("stopped", regime.Status, StringComparison.Ordinal);
+        Assert.Contains(shown, regime.Status, StringComparison.Ordinal);
+
+        lease.Dispose();
+
+        Assert.True(await regime.RefreshAsync());
+        Assert.False(regime.Stopped);
+        Assert.Equal(shown, regime.Status);
+    }
+
+    /// <summary>
+    /// A stopped run says "still showing the earlier figures" only while there are some: after
+    /// a refusal has emptied the panel, it says nothing is shown.
+    /// </summary>
+    /// <remarks>
+    /// The line names what is on show by remembering it, and a refusal clears the rows. A
+    /// memory the refusal did not clear would have the panel claim figures it had just taken
+    /// down - of a model that was refused.
+    /// </remarks>
+    [Fact]
+    public async Task AStopAfterARefusalDoesNotClaimFiguresThatAreNoLongerShown()
+    {
+        var session = Open("single-stage-reflectron");
+        var tree = new ModelTreeViewModel(session);
+        var results = new ResultsViewModel(session);
+        var regime = new RegimeViewModel(session);
+
+        // Something on show in both panels.
+        await results.RefreshAsync(preview: true);
+        await regime.RefreshAsync();
+
+        Assert.NotEmpty(results.Rows);
+
+        // A refusal empties them.
+        Assert.Equal(
+            ParameterEdit.Applied,
+            tree.Commit(tree.Parameters.Single(p => p.Name == "turningDepth"), "500"));
+
+        Assert.False(await results.RefreshAsync(preview: false));
+        Assert.False(await regime.RefreshAsync());
+        Assert.Empty(results.Rows);
+
+        // The model is put right, and the next run is stopped before it starts.
+        Assert.True(tree.Undo());
+
+        using var stopping = new CancellationTokenSource();
+        stopping.Cancel();
+
+        Assert.False(await results.RefreshAsync(preview: false, stopping: stopping.Token));
+        Assert.False(await regime.RefreshAsync(stopping: stopping.Token));
+
+        output.WriteLine(results.Status);
+        output.WriteLine(regime.Status);
+
+        Assert.True(results.Stopped);
+        Assert.True(regime.Stopped);
+        Assert.Contains("no figures are shown", results.Status, StringComparison.Ordinal);
+        Assert.Contains("no profile is shown", regime.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("still showing", results.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("still showing", regime.Status, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// "Stopped" is about the last refresh and no earlier one: a refresh that fails in a way
+    /// the view model does not handle is not left wearing the previous refresh's stop.
+    /// </summary>
+    /// <remarks>
+    /// The window reads <see cref="ResultsViewModel.Stopped"/> after the refresh whatever
+    /// became of it, to decide what its status lines say. The failure here is a listener that
+    /// throws, which is neither a refusal nor a stop and so reaches the caller as it is.
+    /// </remarks>
+    [Fact]
+    public async Task StoppedIsAboutTheLastRefreshAndNoEarlierOne()
+    {
+        var session = Open("single-stage-reflectron");
+        var results = new ResultsViewModel(session);
+        var regime = new RegimeViewModel(session);
+
+        using var stopping = new CancellationTokenSource();
+        stopping.Cancel();
+
+        Assert.False(await results.RefreshAsync(preview: false, stopping: stopping.Token));
+        Assert.False(await regime.RefreshAsync(stopping: stopping.Token));
+        Assert.True(results.Stopped);
+        Assert.True(regime.Stopped);
+
+        static void Failing(string line) => throw new InvalidOperationException("the listener failed");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => results.RefreshAsync(preview: false, Failing));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => regime.RefreshAsync(Failing));
+
+        Assert.False(results.Stopped);
+        Assert.False(regime.Stopped);
+
+        // And the refresh that holds the caller's thread, which cannot be stopped, does not
+        // go on saying the one before it was.
+        Assert.False(await results.RefreshAsync(preview: false, stopping: stopping.Token));
+        Assert.False(await regime.RefreshAsync(stopping: stopping.Token));
+        Assert.True(results.Stopped);
+        Assert.True(regime.Stopped);
+
+        results.Refresh(preview: true);
+        regime.Refresh();
+
+        Assert.False(results.Stopped);
+        Assert.False(regime.Stopped);
+
+        // A stopped preview says it is the preview that was not made - it stores nothing, so
+        // "stored no result" would be true of it and beside the point - and the preview
+        // already on show is still marked as one.
+        Assert.False(await results.RefreshAsync(preview: true, stopping: stopping.Token));
+        Assert.True(results.Stopped);
+        Assert.Contains("the preview was not made", results.Status, StringComparison.Ordinal);
+        Assert.Contains("PREVIEW", results.Status, StringComparison.Ordinal);
+        Assert.True(results.Tainted);
+    }
+
     /// <summary>A model's state is coloured by what it calls for, and "not run" by nothing.</summary>
     /// <remarks>
     /// The window colours the state word by these, so a fresh project, where every model is

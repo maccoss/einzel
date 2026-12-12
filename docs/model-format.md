@@ -1,4 +1,4 @@
-# Model format, schema 0.25
+# Model format, schema 0.28
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -410,14 +410,87 @@ nominal ion that ends on a further plane reports the time to that plane and says
 - A stage may not resize a further plane's radius, as it may not the detector's own.
 - **Trajectory runs only**: a run that steps a density in any phase refuses `planes`, and
   so does `einzel compare`.
-- The planes are not drawn by the viewport or a section; a path that ends on one is
-  labelled `arrived`.
+- The planes are drawn by the viewport and in stills, and not in a vector section; a path
+  that ends on one is labelled `arrived`.
 
 Checked in exactly zero field, where a point source sends each ion along a straight line:
 of 1,500 thermal ions flying to an end plane 40 mm on, the 378 whose line ends above a side
 plane 3 mm off the axis end on that plane instead, each at the fraction of its line that
 geometry gives, in place and time to a part in 10^15; the other 1,122 fly to the bit as
 they did.
+
+**Ions may be recorded at planes they fly through (schema 0.26).** A detector ends a
+flight, so it says what an ion was doing in one place. `record` is for everywhere else:
+how wide the packet is at an aperture, what energy it has between two stages, when it
+passes a gate.
+
+```json
+"record": {
+  "planes": [
+    { "name": "slitExit",
+      "planePoint": { "value": [12, 0, 0], "unit": "mm" },
+      "normal":     { "value": [1, 0, 0] } },
+    { "name": "halfDepth",
+      "planePoint": { "expression": ["turningDepth / 2", "0", "0"], "unit": "mm" },
+      "normal":     { "value": [1, 0, 0] } }
+  ]
+}
+```
+
+Each plane has a `name`, a `planePoint` and a `normal`. Every ion is recorded each time it
+crosses a plane, in either direction, and flies on: an ion through a mirror crosses a plane
+in front of it twice, and both crossings are kept, the first with direction `+1` (along
+the normal) and the second with `-1`.
+
+A run writes every crossing as a row of `results/<model>.crossings.csv`:
+
+| column | |
+| --- | --- |
+| `plane` | the plane's name |
+| `ion` | the ion's index in the cloud, from 0; 0 for a model with no cloud |
+| `crossing` | which of that ion's crossings of that plane, from 1 |
+| `direction` | `1` along the normal, `-1` against it |
+| `time_us` | when, from launch |
+| `x_mm`, `y_mm`, `z_mm` | where on the plane |
+| `vx_m_per_s`, `vy_m_per_s`, `vz_m_per_s` | its velocity there |
+| `kinetic_energy_eV` | its kinetic energy there |
+
+and the result carries `recorded`: for each plane the number of crossings and of ions, and
+for each direction separately the mean and spread of the time, the place and the energy.
+The two directions are kept apart because an ion on its way into a mirror and the same ion
+on its way out are two populations at two times, and one mean over both describes neither.
+A plane nothing crossed is listed with a count of zero, which is the answer to "does the
+beam get this far". A spread is absent where there is one crossing, not zero.
+
+- **A crossing is found on real steps.** The step length that ends on the plane is found
+  by the same bisection a detector is landed on with, so a recorded state has the
+  integrator's own accuracy. In a field-free run it is arithmetic.
+- **Recording does not change the run.** The step that crosses a plane is taken whole, as
+  it would have been, so the flight time, the arrivals and every figure are the same to
+  the last digit whether or not the model declares a plane, and a study's figures do not
+  pay for the record.
+- It costs about fifty steps a crossing. An ion that oscillates through a plane is
+  recorded for its first 100,000 crossings, and the result's `truncatedIons` says how many
+  ions reached that.
+- With a cloud, every ion is recorded. With none, the one ion the flight time is reported
+  from is.
+- A name is required and must differ from every other recording plane's. It may be the
+  name of a detector plane or an electrode: nothing else is reported under it.
+- **Trajectory runs flown one ion at a time only.** Refused where a run steps a density in
+  any phase, which has no ion to record, and with `spaceCharge` `direct` or `pic`, where
+  the packet advances on one shared step.
+- A plane is where its expression puts it at the declared parameter values, for the whole
+  run: a sequence phase that changes a parameter the plane is written over does not move
+  it, and is not refused.
+- The planes are not drawn.
+
+Checked against closed forms: an ion in a uniform field crosses three planes at
+`(-v + sqrt(v^2 + 2 a x)) / a` to a part in 10^9, on the plane to 10^-13 m; an ion in an
+ideal mirror is recorded at half the mirror's depth with half its energy, 2000.000000 eV of
+4000, going in and coming out; an ion between two mirrors crosses the middle 21 times, a
+half period apart to a part in 10^7 after twenty turn-rounds; and of 1,500 thermal ions
+from a point, each crosses a plane half way at half the place and half the time it ends
+at, to 10^-15 mm.
 
 ### The source cloud
 
@@ -452,6 +525,7 @@ why resolving powers here have carried the caveat "energy aberration only".
 | `energyFractionSpread` | Gaussian width of the acceleration energy. Supply ripple, not temperature |
 | `rate` | Ions arriving per second as a continuous beam, with its unit (`1/s`), in a diffusive run. The packet is what is there at the start; this is what keeps coming |
 | `divergence` | Half-angle of the cone the beam fills, with its unit (`deg`, `mrad`). Directions are drawn uniformly in solid angle inside it: what an aperture or an upstream optic left behind |
+| `birthWindow` | How long the source goes on launching, with its unit (`us`, `ns`). Each ion is born at a time drawn evenly between zero and this (schema 0.27) |
 
 Every spread defaults to zero, so a model that says nothing about a cloud launches
 exactly what it launched before. That is not only backward compatibility: a spread
@@ -477,6 +551,37 @@ together and they add (a warm source behind an aperture). The unit is required: 
 angle is dimensionless in SI, so `20` and `20 deg` differ by a factor of 57. Energy
 spread is separate again, because supply ripple varies the energy without varying the
 direction.
+
+**`birthWindow` is a time of birth (schema 0.27).** Without it every ion of a cloud starts
+at t = 0. With it each ion is born at its own time, drawn evenly between zero and the
+window, and meets the instrument as it is then: a driven field at the phase it has reached,
+a sequence as far along as it is. A window of one RF period samples a beam entering a
+quadrupole over every phase of its drive; a gate open for a microsecond is a window of a
+microsecond. In a field that does not change with time, a birth only adds to when the ion
+arrives.
+
+```json
+"cloud": { "ions": 2000, "seed": 1, "birthWindow": { "value": 1.0, "unit": "us" } }
+```
+
+- **Every time a run reports is on the instrument's clock.** An arrival time, a row of the
+  per-ion ledger and a crossing of a `record` plane all include the ion's birth, so the
+  arrival-time peak is as wide as the window makes it. `maximumFlightTime` is on the same
+  clock: an ion born late has what is left of it.
+- **Drawn evenly, not as a Gaussian**, because a gate has edges and a beam met at every
+  phase of a drive is met at each equally.
+- **A window moves no ion's launch.** Births are drawn from the seed and each ion's own
+  index, on a stream of their own, so adding a window leaves every ion launched where and
+  how it was, and raising `ions` leaves the birth of every ion already there alone.
+- **The one ion a flight time is reported for is born at zero**, as is the ion `einzel
+  preview` and the regime profile fly. The viewport draws each ion born when the run's ion
+  of that index is.
+
+Refused, each at `/source/cloud/birthWindow`: a run that steps a density in any phase (a
+beam there is a `rate`), space charge `direct` or `pic` (the packet advances on one shared
+clock), a model with a magnetic field (the wrapper that puts an ion on its own clock
+carries the electric field alone), a window that does not end before `maximumFlightTime`,
+and `einzel compare`.
 
 **A packet may start at rest.** `accelerationPotential` of zero used to be a
 validation error - "or the ion never moves" - which is true of a beam and false of
@@ -1571,7 +1676,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.25 all load, and a test reads a document at every version the
+Schema 0.1 through 0.28 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1585,8 +1690,9 @@ outline, 0.15 the uniform magnetic field, 0.16 a `radius` on the detector, 0.17 
 on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 0.19
 `collectors` on the detector, 0.20 `transparent` on an electrode, 0.21 `subtract` on a
 volume electrode, 0.22 the `mesh` electrode read from an STL file, 0.23 `scale` and
-`rotate` on a mesh, 0.24 further detector `planes`, and 0.25 `subtract` on a
-cross-section electrode. All
+`rotate` on a mesh, 0.24 further detector `planes`, 0.25 `subtract` on a
+cross-section electrode, 0.26 `record` planes, 0.27 a `birthWindow` on the source
+cloud, and 0.28 `species` in a run that flies trajectories. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,
@@ -1827,8 +1933,7 @@ there.
 | `transport.mobility` and `species` | how "the" ion moves, when there is no "the" ion |
 | `source.cloud.population` and species populations | how many ions there are, twice |
 | a `species` list of one | that is an ion, and the document should say so |
-| `species` on a trajectory-only run | no mode in this build steps several trajectory species |
-| `species` with a sequence phase that flies trajectories | several populations are not converted to trajectories and back |
+| `species` with phases of both kinds in one sequence | several populations are not converted between densities and trajectories |
 | `source.cloud.rate` and `species` | one rate does not say which population arrives; each species takes its own |
 
 None of these has a reading under which one is a default for the other, so none is merged —
@@ -1837,6 +1942,48 @@ the same rule that refuses a geometry declaring both `drive` and `drives`.
 The cloud's spatial spreads still shape every species' seed. That is geometry rather than
 identity, and one source really does emit them all from one place; only its `population`
 is refused, because that is the singular form of what each species now declares.
+
+### Several species flown as trajectories (schema 0.28)
+
+Where no phase of the run steps a density, `species` is a list of ions to fly: a
+time-of-flight spectrum of several masses from one model.
+
+```json
+"species": [
+  { "name": "M+H",  "massToCharge": { "value": 1244.0, "unit": "Da" }, "chargeNumber": 1 },
+  { "name": "M+2H", "massToCharge": { "value": 622.5,  "unit": "Da" }, "chargeNumber": 2, "population": 3000 }
+]
+```
+
+**Each species is the single-ion run of that ion.** The field is solved once, since nothing
+in it depends on the ion, and each species is then flown as a model with that `ion` would
+be: its own flight time with a convergence study, its own cloud of `cloud.ions`
+trajectories where the source declares a cloud, its own record at `record` planes. A test
+holds a species of a mixture to the run of that ion alone, to the last bit of its cloud and
+the last byte of its crossings file. The result lists them under `flown`, in the order
+declared; the run as a whole has no flight time. Files a species writes carry its name:
+`results/<model>.<species>.crossings.csv`, or `species<N>` where the name is not usable as
+a file name.
+
+**They do not act on one another**, and the run says so (`mixture.flown-apart`). Each
+species draws the same launch positions, velocities at its own mass, and births from the
+one seed. A mixture whose populations push on each other is a density run with
+`"spaceCharge": "meanField"`.
+
+What differs from a mixture stepped as densities:
+
+| | stepped as densities | flown as trajectories |
+| --- | --- | --- |
+| `mobility` | required, declared or derived from the gas | not needed; checked if declared |
+| `population` | required | optional; reported, and not used by the flight |
+| `rate` | a beam of that species | refused: a beam is a density's |
+| `spaceCharge` | `meanField` | `direct` and `pic` refused: the packet has one mass |
+
+**Only `einzel run` flies each species.** `estimate` bills each, and `report`, `verify` and
+the terminal list each. Every command that flies one ion - `preview`, the pictures, the
+regime profile, a figure of merit in `test` or a study - refuses such a model at
+`/species`, naming `einzel run`, where flying the first species would have looked like an
+answer.
 
 ### What a mixture run reports
 

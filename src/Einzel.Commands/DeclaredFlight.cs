@@ -81,14 +81,29 @@ internal static class DeclaredFlight
     /// <param name="detector">The stop function.</param>
     /// <param name="launch">Where and how fast the member starts.</param>
     /// <param name="member">Its index in the declared cloud; zero for a single ion.</param>
+    /// <param name="bornSeconds">
+    /// When the member is born, on the instrument's clock: its entry of
+    /// <see cref="IonCloud.BirthTime"/>, or zero for a single ion or a cloud with no birth window.
+    /// </param>
     /// <param name="recorder">Where the path is recorded, or null.</param>
     /// <param name="sampler">The stream the flight used, for its counts; null in vacuum.</param>
-    /// <returns>How the flight ended.</returns>
+    /// <param name="crossings">Planes to record the ion at as it crosses them, or null. Recording does not change the flight.</param>
+    /// <returns>
+    /// How the flight ended, with its time on the instrument's clock: the member's birth and
+    /// its flight together.
+    /// </returns>
     /// <remarks>
+    /// <para>
     /// There is no overload without the gas. That is the point: the integrator's own
     /// <c>collisions</c> parameter defaults to none, so the shortest call to it is a
     /// vacuum flight whatever the model says, and a consumer that reaches the integrator
     /// through here cannot leave the gas out by leaving an argument out.
+    /// </para>
+    /// <para>
+    /// Nor one without the birth, for the same reason: a consumer that flew a cloud's members
+    /// all from zero would fly a model with a birth window as though it had none, and say
+    /// nothing.
+    /// </para>
     /// </remarks>
     internal static TrajectoryResult Fly(
         CompiledModel model,
@@ -99,13 +114,55 @@ internal static class DeclaredFlight
         TrajectoryStopFunction detector,
         in PhaseState launch,
         int member,
+        double bornSeconds,
         TrajectoryRecorder? recorder,
-        out CollisionSampler? sampler)
+        out CollisionSampler? sampler,
+        PlaneCrossings? crossings = null)
     {
         sampler = Collisions(model, gas, species, member);
 
-        return TrajectoryIntegrator.Integrate(
-            launch, species, field, settings, detector, recorder, sampler);
+        var (met, limits) = Born(field, settings, bornSeconds);
+
+        var result = TrajectoryIntegrator.Integrate(
+            launch, species, met, limits, detector, recorder, sampler, crossings);
+
+        // Adding zero would leave the time as it is; not adding it leaves the result the
+        // same object, so a cloud with no window is flown exactly as it always was.
+        return bornSeconds > 0.0
+            ? result with { FlightTimeSeconds = bornSeconds + result.FlightTimeSeconds }
+            : result;
+    }
+
+    /// <summary>The instrument as an ion born at a given time meets it.</summary>
+    /// <param name="field">The assembled field, on the instrument's clock.</param>
+    /// <param name="settings">The integration settings, whose flight-time limit is on that clock.</param>
+    /// <param name="bornSeconds">When the ion is born, on the instrument's clock.</param>
+    /// <returns>
+    /// The field and settings for a flight whose own clock starts at the ion's birth; the
+    /// same two objects for an ion born at zero.
+    /// </returns>
+    /// <remarks>
+    /// The integrator starts every flight at zero. An ion born later is flown through the
+    /// instrument shifted by its birth - a driven field at the phase it has then, a sequence
+    /// as far along as it is then - by the wrapper a sequence leg is flown with. A field that
+    /// does not change with time is the same field whenever it is met and is not wrapped.
+    /// The flight-time limit is on the instrument's clock, so the ion has what is left of it.
+    /// </remarks>
+    internal static (IElectrostaticField Field, IntegrationSettings Settings) Born(
+        IElectrostaticField field, IntegrationSettings settings, double bornSeconds)
+    {
+        if (!(bornSeconds > 0.0))
+        {
+            return (field, settings);
+        }
+
+        var met = field is ITimeVaryingField varying ? new TimeShiftedField(varying, bornSeconds) : field;
+
+        var limits = double.IsFinite(settings.MaximumFlightTime)
+            ? settings with { MaximumFlightTime = settings.MaximumFlightTime - bornSeconds }
+            : settings;
+
+        return (met, limits);
     }
 
     /// <summary>
@@ -120,6 +177,7 @@ internal static class DeclaredFlight
     /// <param name="detector">The stop function.</param>
     /// <param name="launch">Where and how fast the member starts.</param>
     /// <param name="member">Its index in the declared cloud; zero for a single ion.</param>
+    /// <param name="bornSeconds">When the member is born, on the instrument's clock; see <see cref="Fly"/>.</param>
     /// <param name="samples">How many points the flight's length is divided into.</param>
     /// <param name="ceiling">How many points the path may hold before collisions are counted.</param>
     /// <returns>The flight, scouted and recorded; see <see cref="RecordedFlight"/>.</returns>
@@ -132,11 +190,16 @@ internal static class DeclaredFlight
         TrajectoryStopFunction detector,
         in PhaseState launch,
         int member,
+        double bornSeconds,
         int samples,
-        int ceiling) =>
-        RecordedFlight.Fly(
-            in launch, species, field, settings, detector, model.SampleIntervalSi, samples, ceiling,
+        int ceiling)
+    {
+        var (met, limits) = Born(field, settings, bornSeconds);
+
+        return RecordedFlight.Fly(
+            in launch, species, met, limits, detector, model.SampleIntervalSi, samples, ceiling,
             stream: () => Collisions(model, gas, species, member));
+    }
 
     /// <summary>REG-2's verdict on the flight a picture or a preview is about to show.</summary>
     /// <param name="model">The compiled model.</param>

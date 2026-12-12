@@ -222,7 +222,6 @@ public sealed class MixtureSurfaceTests(ITestOutputHelper output) : IDisposable
     [InlineData("mobility", "/transport/mobility", "a mobility per species")]
     [InlineData("cloudPopulation", "/source/cloud/population", "declared per species")]
     [InlineData("one", "/species", "two or more populations")]
-    [InlineData("trajectory", "/species", "diffusive mode")]
     public void SayingItTwiceIsRefused(string how, string path, string expected)
     {
         var model = how switch
@@ -296,7 +295,7 @@ public sealed class MixtureSurfaceTests(ITestOutputHelper output) : IDisposable
 
         Assert.NotEqual(0, exit);
         Assert.Contains("/species", stderr, StringComparison.Ordinal);
-        Assert.Contains("a phase that flies trajectories", stderr, StringComparison.Ordinal);
+        Assert.Contains("phases of both kinds", stderr, StringComparison.Ordinal);
     }
 
     /// <summary>

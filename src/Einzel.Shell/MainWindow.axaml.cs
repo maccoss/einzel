@@ -177,9 +177,23 @@ public sealed partial class MainWindow : Window, IDisposable
         _watch.Click += (_, _) => _ = WatchAsync();
         _stop.Click += (_, _) =>
         {
-            if (_gate.Stop())
+            // One Stop for whichever long run holds the gate. What it promises differs by
+            // run, and the gate says which; a run in a panel says it on the panel's own line
+            // as well, which is the one beside the figures somebody is waiting for.
+            if (_gate.Stop() && _gate.StoppingStatus is { } stopping)
             {
-                _status.Text = _gate.StoppingStatus;
+                _status.Text = stopping;
+
+                switch (_gate.Running)
+                {
+                    case HeavyRun.Results:
+                        Text("ResultsStatus", stopping);
+                        break;
+
+                    case HeavyRun.Regime:
+                        Text("RegimeStatus", stopping);
+                        break;
+                }
             }
         };
         _undo.Click += (_, _) => Undo();
@@ -723,9 +737,11 @@ public sealed partial class MainWindow : Window, IDisposable
 
     /// <inheritdoc />
     /// <remarks>
-    /// <b>A watch outliving its window would keep stepping a transport nobody can see</b>, and
-    /// on a driven diffusive model that is hours of a core. A full run or a regime walk cannot
-    /// be told to stop; its worker is a background thread, so the process does not wait for it.
+    /// <b>A run outliving its window would keep stepping a transport nobody can see</b>, and
+    /// on a driven diffusive model that is hours of a core. A watch, a full run and a regime
+    /// walk are each told to stop, and end where they next hear it; a field solve in progress
+    /// is not interrupted, but its worker is a background thread, so the process does not wait
+    /// for it.
     /// </remarks>
     protected override void OnClosed(EventArgs e)
     {
@@ -734,7 +750,7 @@ public sealed partial class MainWindow : Window, IDisposable
         base.OnClosed(e);
     }
 
-    /// <summary>Stops a watch that is still running, and admits no further run.</summary>
+    /// <summary>Stops whichever long run is still going, and admits no further run.</summary>
     public void Dispose() => _gate.Dispose();
 
     /// <summary>Enables what may be pressed now, and nothing else.</summary>
@@ -806,6 +822,13 @@ public sealed partial class MainWindow : Window, IDisposable
     /// this model has just changed from "not run" or "stale" to "current", and a project tab
     /// still saying otherwise would be describing the folder before the run.
     /// </para>
+    /// <para>
+    /// <b>Stop ends it, cooperatively</b>: the gate's token goes to the view model and from
+    /// there to the command, which hears it where the run reports and between figures. What
+    /// the panel showed before stays, and the line says it was stopped. What the run is doing
+    /// is shown as it does it, so somebody deciding whether to press Stop can see whether it
+    /// is part way through a solve that will not be interrupted.
+    /// </para>
     /// </remarks>
     private async Task ResultsAsync(bool preview)
     {
@@ -816,8 +839,6 @@ public sealed partial class MainWindow : Window, IDisposable
 
         var taint = this.FindControl<Border>("ResultsTaint")!;
 
-        // Not stoppable: the command object takes no cancellation, so the gate offers no Stop
-        // for it rather than a button that would appear to work.
         using var lease = _gate.TryBegin(HeavyRun.Results);
 
         if (lease is null)
@@ -829,11 +850,30 @@ public sealed partial class MainWindow : Window, IDisposable
 
         try
         {
-            var refreshing = _results.RefreshAsync(preview);
+            var refreshing = _results.RefreshAsync(
+                preview, Doing("ResultsStatus", preview ? "previewing" : "running", lease), lease.Stopping);
 
             _tree?.RefreshHistory();
 
             await refreshing.ConfigureAwait(true);
+
+            if (_results.Stopped)
+            {
+                // What is shown is what was shown, so it is no more current than it was: an
+                // edit made since still dates it, and this line replaces the one that said so.
+                Text("ResultsStatus", _results.Status
+                    + (!_resultsShown && _results.Rows.Count > 0 ? Dated : string.Empty));
+                _status.Text = _results.Status;
+
+                // A run that had finished before the stop was heard stored its result, and
+                // the project tab should not go on describing the folder before it.
+                if (_results.RunStoredBeforeStop)
+                {
+                    _read.Remove("Project");
+                }
+
+                return;
+            }
 
             Text("ResultsStatus", _results.Status);
             _resultsShown = true;
@@ -852,13 +892,35 @@ public sealed partial class MainWindow : Window, IDisposable
             // GRD-5's taint, where it cannot be missed rather than in a line somebody may have
             // scrolled past.
             taint.IsVisible = _results.Tainted;
+            HeardTooLate(_results.Stopped);
             lease.Dispose();
             ReadIfUnread();
         }
     }
 
+    /// <summary>
+    /// Takes down the line saying a stop is on its way, where the run ended without hearing it.
+    /// </summary>
+    /// <param name="stopped">Whether the run did end by being stopped.</param>
+    /// <remarks>
+    /// Stop is heard between pieces of work, so one pressed during the last piece arrives
+    /// after there is anything left to stop: the run ends as it would have and its panel says
+    /// what it found. The line under the viewport would go on saying "stopping" for good.
+    /// Called before the lease is given back, while the gate still knows a stop was asked for.
+    /// </remarks>
+    private void HeardTooLate(bool stopped)
+    {
+        if (_gate.StopRequested && !stopped)
+        {
+            _status.Text = "the run ended before the stop could be heard - its panel says what it found";
+        }
+    }
+
     /// <summary>Walks the path and reads the regime at each step.</summary>
-    /// <remarks>It flies the model, so it runs in the background for the reason a run does.</remarks>
+    /// <remarks>
+    /// It flies the model, so it runs in the background for the reason a run does, and Stop
+    /// ends it as it ends a run: the profile shown before stays, and the line says so.
+    /// </remarks>
     private async Task RegimeAsync()
     {
         if (_regime is null || _session is null)
@@ -877,11 +939,21 @@ public sealed partial class MainWindow : Window, IDisposable
 
         try
         {
-            var refreshing = _regime.RefreshAsync();
+            var refreshing = _regime.RefreshAsync(
+                Doing("RegimeStatus", "walking the path", lease), lease.Stopping);
 
             _tree?.RefreshHistory();
 
             await refreshing.ConfigureAwait(true);
+
+            if (_regime.Stopped)
+            {
+                Text("RegimeStatus", _regime.Status
+                    + (!_regimeShown && _regime.Samples.Count > 0 ? Dated : string.Empty));
+                _status.Text = _regime.Status;
+
+                return;
+            }
 
             Text("RegimeStatus", _regime.Status);
             _regimeShown = true;
@@ -892,9 +964,32 @@ public sealed partial class MainWindow : Window, IDisposable
         }
         finally
         {
+            HeardTooLate(_regime.Stopped);
             lease.Dispose();
         }
     }
+
+    /// <summary>
+    /// Shows what a run in a panel says it is doing, on that panel's status line.
+    /// </summary>
+    /// <param name="status">The panel's status line.</param>
+    /// <param name="verb">What the panel is doing, to lead the line with.</param>
+    /// <param name="lease">The run, so a line arriving after it has ended is dropped.</param>
+    /// <returns>A listener the run may call from its own thread.</returns>
+    /// <remarks>
+    /// Posted to this thread, and dropped once the run has ended or been asked to stop: a
+    /// line queued behind the run's own ending would otherwise overwrite the result's status
+    /// with "measuring the last figure", and one arriving after Stop would overwrite the line
+    /// saying what Stop is waiting for.
+    /// </remarks>
+    private Action<string> Doing(string status, string verb, RunLease lease) =>
+        line => Dispatcher.UIThread.Post(() =>
+        {
+            if (!lease.Ended && !_gate.StopRequested)
+            {
+                Text(status, verb + " · " + line.Trim());
+            }
+        });
 
     /// <summary>Reads one of the cheap panels: the timeline, the project or the extensions.</summary>
     /// <param name="panel">The tab's header.</param>
@@ -953,6 +1048,10 @@ public sealed partial class MainWindow : Window, IDisposable
         }
     }
 
+    /// <summary>What a panel's line gains when its figures are of the model before an edit.</summary>
+    private const string Dated = " - the model has been edited since, so these are of the model "
+        + "before the edit; run again for the one in the tree";
+
     /// <summary>Forgets the panels an edit can change, and re-reads the one on screen.</summary>
     /// <remarks>
     /// Results and the regime are not re-run - each is the length of a run - so what they show
@@ -965,9 +1064,6 @@ public sealed partial class MainWindow : Window, IDisposable
         _read.Remove("Sequence");
         _read.Remove("Project");
         ReadIfUnread();
-
-        const string Dated = " - the model has been edited since, so these are of the model "
-            + "before the edit; run again for the one in the tree";
 
         if (_resultsShown && _results is not null)
         {

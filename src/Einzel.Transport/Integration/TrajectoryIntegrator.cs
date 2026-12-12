@@ -70,6 +70,11 @@ public static class TrajectoryIntegrator
     /// it is a flight in vacuum, and the arithmetic of a vacuum flight is unchanged
     /// to the last bit by this parameter existing.
     /// </param>
+    /// <param name="crossings">
+    /// Optional planes to record the ion at as it passes through them; see
+    /// <see cref="PlaneCrossings"/>. Recording changes nothing about the flight: with or without
+    /// it, the steps, the end state and the flight time are the same to the last bit.
+    /// </param>
     /// <returns>The trajectory outcome.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="field"/> or <paramref name="settings"/> is null.</exception>
     /// <exception cref="ArgumentException">The run is unbounded: no stop condition and no flight-time ceiling.</exception>
@@ -80,7 +85,8 @@ public static class TrajectoryIntegrator
         IntegrationSettings settings,
         TrajectoryStopFunction? stopWhenNegative = null,
         TrajectoryRecorder? recorder = null,
-        Collisions.CollisionSampler? collisions = null)
+        Collisions.CollisionSampler? collisions = null,
+        PlaneCrossings? crossings = null)
     {
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(settings);
@@ -318,6 +324,9 @@ public static class TrajectoryIntegrator
         // it a hair past, never stop at all.
         var armed = stopWhenNegative is null || stopWhenNegative(in state) > 0.0;
 
+        // Which side of each recording plane the flight starts on.
+        crossings?.Settle(in state);
+
         while (accepted < settings.MaximumSteps)
         {
             if (!armed && stopWhenNegative!(in state) > 0.0)
@@ -330,7 +339,7 @@ public static class TrajectoryIntegrator
             if (settings.UseAnalyticDrift
                 && TryAnalyticDrift(
                     ref state, ref time, field, settings, activeStop,
-                    recorder, collisions, ref analyticDistance, out var stoppedOnDrift))
+                    recorder, collisions, crossings, ref analyticDistance, out var stoppedOnDrift))
             {
                 members?.Forget();
                 derivative = DormandPrince54.Derivative(in state, field, chargeToMass, time.Total);
@@ -557,6 +566,14 @@ public static class TrajectoryIntegrator
                 in state, in derivative, in candidate, step, field, chargeToMass, time.Total,
                 conductorSurface, ref fieldEvaluations);
 
+            // Where this step crosses a recording plane, found now and kept only if the step
+            // that is finally taken reaches that far. The step itself is not cut.
+            var stepStart = time.Total;
+
+            FindCrossings(
+                in state, in derivative, in candidate, step, field, chargeToMass, stepStart, crossings,
+                ref fieldEvaluations);
+
             // Ordered ahead of the detector because an ion that hits metal on the
             // way to a detector did not reach it. Behind the field boundary,
             // because an electrode cannot be on the far side of a discontinuity
@@ -577,6 +594,7 @@ public static class TrajectoryIntegrator
                 state = absorbed;
                 accepted++;
                 recorder?.Offer(time.Total, in state, force: true);
+                crossings?.Commit(stepStart, conductorStep, time.Total, in state);
 
                 var impact = state.Position;
                 struckSurface = conductors!.ConductorAt(in impact);
@@ -599,6 +617,7 @@ public static class TrajectoryIntegrator
                 state = landed;
                 accepted++;
                 recorder?.Offer(time.Total, in state, force: true);
+                crossings?.Commit(stepStart, stopStep, time.Total, in state);
                 TrackEnergyDrift(
                     in state, species, field, initialEnergy, energyScale, ref maximumEnergyDrift, ref fieldEvaluations);
                 outcome = TrajectoryOutcome.StopConditionMet;
@@ -626,6 +645,7 @@ public static class TrajectoryIntegrator
                 state = onBoundary;
                 accepted++;
                 recorder?.Offer(time.Total, in state, force: true);
+                crossings?.Commit(stepStart, boundaryStep, time.Total, in state);
                 TrackEnergyDrift(
                     in state, species, field, initialEnergy, energyScale, ref maximumEnergyDrift, ref fieldEvaluations);
 
@@ -654,6 +674,7 @@ public static class TrajectoryIntegrator
             derivative = candidateDerivative;
             accepted++;
             recorder?.Offer(time.Total, in state, force: false);
+            crossings?.Commit(stepStart, step, time.Total, in state);
 
             TrackEnergyDrift(
                 in state, species, field, initialEnergy, energyScale, ref maximumEnergyDrift, ref fieldEvaluations);
@@ -1176,6 +1197,68 @@ public static class TrajectoryIntegrator
             ref fieldEvaluations);
     }
 
+    // A recording plane, for a landing: on the side the step started while the measure is positive.
+    private readonly struct Waypoint(PlaneCrossings crossings, int plane) : ILandingSurface
+    {
+        public int Side(in PhaseState state)
+        {
+            var value = crossings.Measure(plane, in state);
+            return value == 0.0 ? 0 : value > 0.0 ? 1 : -1;
+        }
+    }
+
+    /// <summary>
+    /// Finds where the step from <paramref name="state"/> to <paramref name="candidate"/> crosses
+    /// each recording plane, and offers each crossing to the recorder to keep or not.
+    /// </summary>
+    /// <remarks>
+    /// The same bisection on real Runge-Kutta steps a detector is landed on with, so the state
+    /// offered is a step of the integrator's own from the step's start and carries its accuracy.
+    /// The flight does not take that step: it goes on as it would have.
+    /// </remarks>
+    private static void FindCrossings(
+        in PhaseState state,
+        in PhaseDerivative derivative,
+        in PhaseState candidate,
+        double step,
+        IElectrostaticField field,
+        double chargeToMass,
+        double timeSeconds,
+        PlaneCrossings? crossings,
+        ref long fieldEvaluations)
+    {
+        if (crossings is null)
+        {
+            return;
+        }
+
+        crossings.Begin();
+
+        if (!crossings.Recording)
+        {
+            return;
+        }
+
+        for (var i = 0; i < crossings.Count; i++)
+        {
+            if (!(crossings.Measure(i, in state) > 0.0) || crossings.Measure(i, in candidate) > 0.0)
+            {
+                continue;
+            }
+
+            var at = LandingStep(
+                in state, in derivative, step, field, chargeToMass, new Waypoint(crossings, i), timeSeconds,
+                ref fieldEvaluations);
+
+            DormandPrince54.Step(
+                in state, in derivative, at, field, chargeToMass,
+                out var onPlane, out _, out _, out _, timeSeconds);
+            fieldEvaluations += DormandPrince54.Evaluations(field);
+
+            crossings.Offer(i, at, in onPlane);
+        }
+    }
+
     /// <summary>
     /// Finds the step size at which a surface function crosses zero, by bisection
     /// on real Runge-Kutta steps.
@@ -1347,6 +1430,7 @@ public static class TrajectoryIntegrator
         TrajectoryStopFunction? stopWhenNegative,
         TrajectoryRecorder? recorder,
         Collisions.CollisionSampler? collisions,
+        PlaneCrossings? crossings,
         ref double analyticDistance,
         out bool stopped)
     {
@@ -1420,6 +1504,10 @@ public static class TrajectoryIntegrator
             }
         }
 
+        // Where a straight line meets a plane is arithmetic: every recording plane this run
+        // reaches is recorded where it is met, and the run is not cut.
+        crossings?.RecordAlong(in state, in direction, run, speed, time.Total);
+
         // Both ends of a straight segment, so a figure keeps its endpoints even
         // when the whole drift is a single advance.
         recorder?.Offer(time.Total, in state, force: true);
@@ -1429,6 +1517,8 @@ public static class TrajectoryIntegrator
         analyticDistance += run;
 
         recorder?.Offer(time.Total, in state, force: true);
+        crossings?.Commit(time.Total, 0.0, time.Total, in state);
+
         return true;
     }
 

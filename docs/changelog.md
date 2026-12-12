@@ -8114,3 +8114,381 @@ Two findings from Stage 1 that bear on the spec:
   numbers and to each way it must still fail. Four mutations, each failing its test: the
   priority not raised, the machine not reported, the least held exactly again, and the least
   not compared at all. No engine code changed.
+
+- **Ions are recorded at declared planes as they fly through (schema 0.26).** A detector ends
+  a flight, so a run could say what an ion was doing in one place: where it stopped. The
+  question asked of a beamline is as often about the middle of it - how wide the packet is at
+  an aperture, what energy it has between two stages, when it passes a gate - and the first
+  review's list of what a SIMION user reaches for had "no recording at declared planes" on
+  it. `record.planes` lists planes by `name`, `planePoint` and `normal`; every ion is
+  recorded each time it crosses one, in either direction, and flies on. A run writes every
+  crossing to `results/<model>.crossings.csv` (plane, ion, which crossing, direction, time,
+  position, velocity, kinetic energy), the manifest vouches for the file, and the result
+  carries a summary for each plane - one direction at a time, because an ion on its way into
+  a mirror and the same ion on its way out are two populations at two times.
+
+  **A crossing is found on real steps, and the flight is not cut to it.** Where an accepted
+  step crosses a plane, the step length that ends on the plane is found by the bisection on
+  real Runge-Kutta steps a detector is landed on with, so the recorded state is a step of
+  the integrator's own; in a field-free run it is where a straight line meets a plane. The
+  step that crossed is then taken whole, as it would have been.
+
+  **The first version cut the step, and was changed before it was wired to anything.**
+  Landing the flight on each plane is the obvious way to get an exact state and it moves the
+  step sequence, so every figure of a model that declared a plane would have moved within
+  its tolerance - and a study's figures, which have no use for the record, would either pay
+  for the landings or fly a different flight from the run's. `einzel run` and `einzel test`
+  have disagreed twice in this project, each time because one flight was reached two ways.
+  With the step taken whole, **a recorded flight is the unrecorded one to the last bit**:
+  asserted on the outcome, flight time, end state, step counts, energy drift and analytic
+  drift distance in every transport test, and through `einzel run` on the whole result
+  document, with a cloud and without.
+
+  | check | result |
+  | --- | --- |
+  | uniform field, three planes, against `(-v + sqrt(v^2 + 2 a x)) / a` | times to a part in 10^9; on the plane to 4e-19 m |
+  | ideal mirror: a plane in the drift and one 0.3 of the depth in | four crossings, in and out, at the closed-form times and speeds |
+  | half an ideal mirror's depth | 2000.000000 eV of 4000, going in and coming out |
+  | between two mirrors, the middle plane | 21 crossings a half period apart, the worst 1.4e-8 of a half period after twenty turn-rounds |
+  | an ideal RF quadrupole, the plane y = 0 | 8 crossings in 60 us, each on the plane to 1e-13 m, alternating direction |
+  | 1,500 thermal ions from a point, a plane half way | each at half the place and half the time it ended at, to 9e-16 mm and 7e-15 us |
+  | the same cloud, a plane 0.6 mm to one side | crossed by the 675 ions whose lines end above it, counted from the run's own ledger |
+  | a plane lying in the detector, the ion launched from it | nothing at launch; the arrival recorded once, in the state the flight ended in |
+  | a tilted detector and the same plane written through another point with another normal, 300 ions, stepped and on a straight run | every arrival recorded once, on the plane to 1e-13 m, at the flight's own end time to 1e-12 |
+  | a plane a micrometer behind the detector | not crossed, stepped or on a straight run |
+
+  **Refused where no ion is flown along its own path**: a run that steps a density in any
+  phase, and `spaceCharge` `direct` or `pic`, where the packet advances on one shared step.
+  A record that was accepted and came back empty would read as a beam that never reached the
+  plane. An ion that oscillates through a plane is recorded for its first 100,000 crossings
+  and the result says how many ions reached that.
+
+  **Twenty-two deliberate breaks, each failing a test, and two of them did not at first.**
+  Keeping a crossing whatever length of step was finally taken, and not looking at where a
+  step ended, both passed every test: no test had a plane beyond a surface the flight
+  stopped on, or a plane lying in one written differently from it. Both have a test now.
+  The second showed something on the way: a rounding allowance added for a plane lying in
+  the detector was itself untested, and 40,000 ions onto a tilted detector written two ways
+  were each recorded without it, so it was taken out again and the exact rule kept, with
+  that count beside it as a measurement and not a proof. The others: no crossing offered,
+  the side not changed or never learned, the direction reversed, the time taken at the
+  step's start, the state taken at the step's end, a plane recorded twice over one step,
+  nothing recorded along a straight run or planes past its end recorded, the capacity never
+  reached; and through the command line a cloud's ions not taken, the single ion not
+  recorded, the table left out of the artifacts, either refusal removed, a repeated name
+  accepted, both directions summed as one, every crossing numbered one, and a spread
+  written as zero for one crossing.
+
+  `PlaneCrossingTests` (transport, twelve cases) and `RecordAtPlanesTests` (through the
+  command line, ten). **Not done**: a record in a density run or under space charge
+  (refused), a surface that is not a plane, recording at an electrode's face by name, and
+  drawing the planes in a picture.
+
+- **Stop works on a results run and a regime walk.** The window's Stop was the watch's
+  alone: a full results run and a regime walk are as long as a run and went through command
+  objects that took no token, so `RunGate.CanStop` said false for them rather than offer a
+  button that did nothing. `ResultsCommand.Execute` and `RegimeCommand.Execute` now take a
+  cancellation token, and stopping is cooperative, heard only inside those two files.
+
+  **A run takes a listener and no token, so the token is asked where the run reports.** The
+  results command wraps the progress listener it hands to `RunCommand`: before and after
+  each field solve, and at every progress report of a run that steps a density (the session
+  asks for one every two seconds, which is what makes a density run stoppable while it
+  steps). Then before each figure of merit, each now announced. A regime walk is asked
+  before anything is read, once the field is solved, and at every step of its flight,
+  through the detector's stop function, which the integrator evaluates each step; with no
+  token to hear, the detector is the one it was and the walk is the same to the bit.
+
+  **What a stop leaves is one of two things, and the exception says which.** A run writes
+  its manifest and result together as its last act and reports nothing after, so a stop
+  heard before that leaves nothing new (a density run leaves its checkpoint, as an
+  interrupted `einzel run` does); a stop heard among the figures leaves that finished run's
+  pair, whole. `ResultsStoppedException.RunStored` distinguishes them. A stopped panel keeps
+  the rows, warnings and taint it showed before and its status says it was stopped; the
+  status between Stop and the end says what each kind of run is waiting for. Nothing is
+  journalled for a stop, as for a stopped watch.
+
+  `StoppedResultsAndRegimeTests` (command layer) and additions to `PanelTests` and
+  `ShellUsabilityTests`. Written by a helper session and reviewed: the tests were run again
+  and three breaks repeated, each failing its tests - the regime flight never asked (2
+  fail), the results listener never asked (6), and the gate offering Stop for a watch only
+  (3). **Not stoppable part way**: a field solve, one figure of merit, a trajectory run's
+  convergence study or cloud, and a preview once started.
+
+- **A cross-section seen along z is drawn as its electrodes' outlines.** Found while adding
+  the source and detector marks and left open: `einzel render still --view side` on
+  `rectilinear-trap` drew 2,000 flights, the field and no plates. A cross-section's
+  conductors are prisms along z with no ends, because the solve says the geometry repeats
+  along z and a cap would draw an end the model does not have; seen straight along z a wall
+  with no cap has no area. That is the view the model is written in.
+
+  **The outline of each open end, as a line, and not a cap.** `ConductorSurface.RimsMm`
+  carries the edge of each end: the same traced outline the walls were extruded from, at
+  the two depths the prism is drawn between, mirrored with the mesh for a reflected solve.
+  `ViewportPicture.Rims` draws them as a layer of the composed picture, so the window and
+  a still draw the same lines and the window decides nothing. A printed board, which is a
+  sheet, gets the two end edges of each of its pieces; without that the planar mirror
+  pair, whose electrodes are all boards now, would still be empty end-on. A solid of
+  revolution and a surface extracted from a volume are closed and have none.
+
+  **In the conductor's own color, at 0.45 of it.** End-on the outline is all that is drawn
+  of an electrode, so it has to say which one: the quadrupole's rod pairs are red and
+  blue, the trap's back plate maroon beside gray plates. In the ink the marks use, a
+  plate's outline beside an unbounded detector's tile would be two rectangles with nothing
+  to tell them apart. **0.45 and not the 0.6 tried first**: under the picture's light a
+  face square to x is drawn at 0.48 of its color and a line at 0.83 of its own, so at 0.6
+  an outline lands at 0.50 - measured in the angled view, 157 of 224 points on the
+  camera-facing outlines were within six levels of the wall behind them. At 0.45, none.
+
+  **Drawn before the conductors, into depth.** An outline lies on the edge of its own
+  wall and the depth test is strict, so drawn first it keeps every tie: 223 of 224 sampled
+  points on the camera-facing outlines are drawn in the angled view, and 69 if the layer
+  does not write depth.
+
+  | check | result |
+  | --- | --- |
+  | the trap's five plates | two closed outlines each, at the ends of the plate's own depth, within 0.011 mm of the electrode's surface (a 0.05 mm tracing step), bounding box the declared rectangle |
+  | a still along z, at nine points on the plates' faces | the plate's outline color, 0 levels off; pure white there with the layer left out |
+  | the einzel lens written as a cross-section with a mirror edge | the outline is open at the mirror and closed elsewhere, with a face along the grounded edge |
+  | the planar mirror pair | 82 pieces, 164 edges; the image's are the declared half's reflected, piece for piece |
+  | `einzel-lens` and `c-trap` stills, three views | the same PNG bytes as before the change |
+
+  `ViewportRimTests`, eight cases. **Fifteen deliberate breaks, each failing a test**: the
+  layer left out, one outline in place of two, outlines traced from the declared shape and
+  not as the solve holds it, a revolved or a volume surface given one, the image's not
+  mirrored, a closed outline left open, drawn in ink, no board edges, listed after the
+  conductors, drawn at full color, both at the near depth, following the conductors'
+  opacity, 0.6 for the shade, and the layer not writing depth. Listing the layer after the
+  conductors is caught by the order assertion alone: at the end facing the camera the wall
+  recedes, so the line wins there either way.
+
+  **Not done**: looked at in a live window (the window draws layers as listed, lines
+  before meshes, and no shell code changed); a tilted cross-section; a watched density run
+  with outlines. The highest equipotential hugs a conductor at the extreme potential and
+  still shows beside an outline in places; that is the field layer.
+
+- **A source may launch over a time window (schema 0.27).** Every ion of a cloud started at
+  t = 0, recorded as a gap since the first review ("no time of birth"). `birthWindow` on the
+  source cloud is how long the source goes on launching: each ion is born at a time drawn
+  evenly between zero and the window and meets the instrument as it is then - a driven field
+  at the phase it has reached, a sequence as far along as it is. A window of one RF period
+  samples a beam over every phase of its drive; a gate open for a microsecond is a window of
+  a microsecond.
+
+  **The integrator did not change.** It starts every flight at zero, so an ion born later is
+  flown through the instrument shifted by its birth, with the wrapper a sequence leg is
+  already flown with (`TimeShiftedField`), and given what is left of the flight-time limit;
+  a field that does not change with time is not wrapped. Its time is then put back on the
+  instrument's clock, so an arrival time, a row of the per-ion ledger and a crossing of a
+  `record` plane all include the birth. `DeclaredFlight.Fly` and `Record` take the birth as
+  a required argument, for the reason they take the gas as one: a consumer that could leave
+  it out would fly a model with a window as though it had none and say nothing. With no
+  window the field, the settings and the result are the objects they were, so no earlier
+  flight moves.
+
+  **Births are drawn on a stream of their own for each ion** (`IonCloud.BirthTime`, from
+  the seed and the ion's index), not from the stream the cloud's states are drawn from in
+  sequence. One more draw an ion there would have moved every state of every cloud ever
+  declared. So a window added to a model leaves each ion launched where and how it was, and
+  raising the ion count leaves the birth of every ion already there alone. Both asserted.
+
+  | check | result |
+  | --- | --- |
+  | 1,200 thermal ions in no field, 3 us window | each arrives later than with no window by its own birth, to 1e-9 us, and ends at the same place to the bit; births have the mean and spread of an even draw within four standard errors |
+  | 300 ions at rest, a 20 kV/m push switched on after a 2 us hold, 5 us window | born during the hold: arrive at hold + `sqrt(2dm/qE)`; born after it: at birth + the same traverse; worst 1e-8 us, both kinds present |
+  | an ion born 0.137 to 7.3 us into a 1 MHz quadrupole drive | within 1e-9 m of an ion born at zero into the drive written that many cycles on, and at least 1e-5 m from the ion born at zero into the drive as written |
+  | a recording plane half way down a field-free tube | each crossing half way in time between that ion's birth and its arrival, to 1e-9 us |
+  | the viewport's bundle | each drawn ion ends where the run's ion of that index ends |
+
+  Refused at `/source/cloud/birthWindow`, since each would otherwise be a window that
+  validates and does nothing: a run that steps a density in any phase (a beam there is a
+  `rate`), space charge `direct` or `pic` (the packet advances on one shared clock), a model
+  with a magnetic field (the wrapper carries the electric field alone), a window that does
+  not end before `maximumFlightTime`, a negative window, and `einzel compare`.
+
+  `BirthWindowTests`, nine cases. **Fourteen deliberate breaks, each failing a test**: the
+  field not shifted, the limit not shortened, the birth not added to the time, the cloud
+  flown from zero, a crossing left on the flight's clock, the viewport's ions born at zero,
+  each of the six refusals removed, every ion given one birth, and the validator dropping
+  the window.
+
+  **The first version kept the births in an array an ion long, and a source scan refused
+  it on CI** (`GridArraySourceTests`, which wants every array of bare numbers sized at run
+  time shown to be small, and caps its list of exceptions on purpose). A birth is now asked
+  an ion at a time, of the seed, the index and the window alone: no array, and nothing for
+  the ion count to move. I had run the transport and command-line tests locally and not the
+  field tests, where that scan lives.
+
+  **Not done**: a pulse shape other than even (no Gaussian, no list of birth times); a
+  window with a magnet, space charge or a density; the focusing and secular-frequency
+  figures, the one ion a flight time is reported for, `einzel preview` and the regime
+  profile each fly an ion born at zero; and a gas flight's collision stream starts at the
+  ion's birth, not at the instrument's zero, which for a uniform gas is the same thing. No
+  shipped model declares a window, so no published number moves and the solver-behaviour
+  version stays at 15.
+
+- **Several masses in one trajectory run (schema 0.28).** A model could declare `species`
+  only where a density is stepped; a trajectory run flew one ion, recorded in the first
+  review as "no mixed masses in a trajectory run", so a time-of-flight spectrum of three
+  masses was three models. Where no phase steps a density, `species` is now a list of ions
+  to fly.
+
+  **Each species is the single-ion run, made by the single-ion code.** The tail of
+  `RunCommand.Execute` - convergence study, mesh estimate, regime, cloud, recorded planes -
+  moved unchanged into one function, `Flown`, and a mixture calls it once a species on
+  `CompiledModel.ForSpecies(i)`, a copy of the model with that species as its only ion. The
+  field is solved once. So a species of a mixture is not a second implementation of a run
+  that could drift from the first: a test holds its flight time, its 60-ion thermal cloud
+  with a birth window, and its crossings file to the run of that ion alone, bit for bit and
+  byte for byte. The result lists the species under `flown`; the run has no flight time of
+  its own (`HasFlightTime` false, the required member that exists for this), and carries
+  `mixture.flown-apart`, since the species do not act on one another.
+
+  **The risk was every other command, and the guard is in one place.** A mixture's compiled
+  mass and charge are its first species', which was harmless while a mixture could only be
+  stepped as densities. Once a trajectory model may be a mixture, every consumer that flies
+  "the" ion - preview, the viewport, stills, sections, the regime profile, the comparison,
+  every figure of merit - would fly the first species and report it as the model's.
+  `IonSpecies.FromModel`, where each of them gets its ion, refuses a flown mixture by name
+  (`REGIME_INVALID` at `/species`, pointing at `einzel run`), so a consumer added later is
+  refused without being remembered. **That was not enough, found by a test failing**: the
+  figure registry returns nothing before it reaches an ion for a cloud figure on a model
+  with no cloud, and one figure catches a refusal as "no figure". Both would read as a
+  figure that could not be computed. `FiguresOfMerit.Measure` and `Evaluator` now ask at
+  their entry.
+
+  | check | result |
+  | --- | --- |
+  | m/z 100, 400 and 225 (2+) at 10 V per charge across 40 mm of no field | flight times in the ratios 2 and 1.5 to 12 figures: the square roots of the mass-to-charge ratios, with no physical constant in the test |
+  | the same from rest across 20 mm of 20 kV/m | the same ratios to 9 figures |
+  | a species against the run of that ion alone | flight time equal to the bit; cloud and recorded summary the same document; crossings file the same bytes, 60 rows |
+  | a species named `M+H/2` | reported under that name, filed as `species1` |
+  | `preview`, `render still`, `render section`, a figure of merit | refused at `/species`, naming `einzel run` |
+  | `estimate`, `report`, the terminal | each species billed and listed |
+
+  Different from a mixture stepped as densities, and each refused or relaxed by name: a
+  mobility is not needed, a population is optional and only reported, a `rate` on a species
+  is refused, and `direct` or `pic` space charge is refused since that packet has one mass.
+  A sequence with phases of both kinds is still refused for a mixture.
+
+  `TrajectoryMixtureTests`, thirteen cases. **Eighteen deliberate breaks, each failing a
+  test** (the eighteenth is the results view running before it refuses): every species flown with the first one's mass or charge; the single-ion guard
+  removed, and the figure registry's; species files sharing a name, always named by place,
+  or named raw; a rate, a negative population or space charge accepted; the estimate
+  billing one species; the report or the terminal omitting them; the population not
+  reported; the run claiming a flight time; the note dropped; mass-to-charge reported
+  without the charge. Two older tests asserted the refusal this lifts and were updated.
+
+  **Not done**: species that push on one another as trajectories; a picture, a preview or
+  a figure of merit of a mixture (refused); one combined spectrum file across species; and
+  the mesh companion is solved once a species where once would do. The shell's results
+  view refuses such a model before it runs it, so nothing is stored behind the refusal. No existing model is
+  affected: the single-ion path is the same code in a function, and the solver-behaviour
+  version stays at 15.
+
+- **A cloud's ions are flown on every processor.** `FiguresOfMerit.FlyCloud` flew ion 1 to
+  its end before launching ion 2, on one thread, though each ion is flown alone: its own
+  launch, its own collision stream, its own birth, its own record of planes, through a field
+  that is only read. PERF-4 calls the ensemble "embarrassingly parallel" and the loop was
+  not.
+
+  **Flown across cores, said in order.** The flights go to `Parallel.For` and keep their
+  results by ion index; everything said about them afterwards - arrivals, the loss table,
+  recorded crossings, each warning a caller hears - is assembled on the calling thread in
+  the order of the ions, by the code that assembled it before. So the cloud is the serial
+  cloud to the bit whatever the thread count, and a caller's warning sink is never called
+  from a pool thread. A flight that throws is kept and the first ion's failure is the one
+  thrown, as itself and not as an aggregate, which is what a serial flight meets. Clouds
+  under sixteen ions stay on the calling thread.
+
+  **Checked before building, that a field can be read from several threads**: no field or
+  collision class holds unguarded instance state (the interpolants' kept cells are per
+  thread already, and the leg's switch window is read and written atomically), and each
+  ion born late gets its own time-shifted wrapper.
+
+  | 4,000 ions, `einzel run`, i9-9900K (8 cores, 16 threads) | one thread | every processor | result |
+  | --- | --- | --- | --- |
+  | einzel lens, thermal cloud | 38.1, 38.2 s | 5.9, 7.1 s | ensemble document identical, 579 kB |
+  | rectilinear trap, 2,000 ions (solve included) | 4.77 s | 2.1 s | identical |
+  | thermalisation, 240 ions in gas | 0.36 s | 0.33 s | identical |
+
+  `CloudAcrossCoresTests`, ten cases: the same cloud on 1, 3, 16 and 64 threads for five
+  models (96 ions with 1,556 collisions; 80 born over a period into an RF quadrupole; 160
+  with two recorded planes, 320 crossings; 64 through the solved einzel lens, with its
+  warning heard once; 200 through the slit, 65 lost on named jaws), every event, arrival,
+  loss, count, crossing and warning compared exactly; that several threads do fly when
+  allowed and one does when not; and that of three failing ions the first's exception is
+  thrown, on 1, 3 and 16 threads, with a later ion made to fail sooner. **Six deliberate
+  breaks, four failing a test**: the thread count ignored, small clouds sent to the pool,
+  results assembled in the order flights finish, failures thrown from the pool, and the
+  last failure reported in place of the first. **Two pass, and are said**: a pool used
+  with one thread allowed, which is the same flight, and one plane record shared by every
+  ion - a race, which a test of equal outputs sees only when the threads happen to
+  interleave, and did not in the runs made.
+
+  **One test of mine tested nothing at first**: it made a flight fail by a launch that is
+  not a number, and that is refused when the cloud is drawn, before any flight. A test hook
+  (`BeforeFlightForTest`) now makes a chosen ion's flight fail.
+
+  **Not done**: the viewport's bundle, the no-cloud energy sweeps and a space-charge
+  packet's members are flown as before; `einzel estimate` bills a cloud as one processor
+  would fly it and says so in its basis, since how far cores divide it depends on the
+  machine; nested inside a parallel study the flights share the pool with the study's
+  evaluations, which was not measured. No number moves, so the solver-behaviour version
+  stays at 15.
+
+- **A stopped memory helper's failure reads what the helper wrote, not what had been read by
+  then.** Main failed on Windows after an unrelated merge (#145) on
+  `ChildProtocolTests.ACaseOutOfTimeSaysWhereItHadGotTo`, the test #141 added: the case that
+  spins was stopped at three seconds having written eleven lines of where it had got to, and
+  its failure said "the case said nothing of where it had got to". The lines were in the
+  child's output; the test host had not read them yet. #141 runs the helper ahead of the test
+  hosts for its one core, and a helper that spins there can keep a host thread waiting for
+  that core from running for seconds on a loaded four-core runner. That is the likeliest
+  cause and it was not reproduced here; what the log shows is only that the lines existed
+  and were unread at the stop.
+
+  The message was built at the moment the child was stopped, from the lines read so far. It
+  is now built after the child's streams have been read to their ends, which is everything
+  the child wrote before it was stopped, since a stopped child writes nothing. What must be
+  read from a live child (its processor time, its threads, who else had the processor) is
+  still read before the stop. A line read after the stop says so - "read 1.2 s after it was
+  stopped" - since a host that far behind is itself a sign of a machine with nothing to
+  spare; and only the stopped case's own lines are listed.
+
+  `AStoppedCaseReadLateStillSaysWhereItHadGotTo` makes the host late on purpose (a test-only
+  `ChildBudget.ReadsLate` of four seconds against a two-second case) and requires the lines:
+  it fails with the message built from the lines read before the stop, and passes now. The
+  22 protocol tests pass. No engine code changed.
+
+- **SPEC Amendment 59: magnetic fields are in the platform, and r06 does not mention them.**
+  Owed since the uniform magnetic field shipped (PR #71, schema 0.15) and said to be owed
+  in SPEC's own R2 entry. The amendment records that r06 names no magnetic field anywhere,
+  what was built and that it cost nothing below the library an electric device had not
+  already cost, the closed forms it is held to, what is refused by name and why, and what
+  an imported or solved B, a fringe, `v x B` under space charge and relativistic motion
+  would each need. It recommends r06 say that the field an ion moves in is electric and
+  magnetic and that its rules for one apply to both. No code changed.
+
+- **The bundle a picture draws is flown on every processor too.** The viewport, `einzel
+  render still` and `einzel export --mesh` fly a model's whole declared cloud to draw it -
+  2,000 ions for the rectilinear trap, each flown twice, once to learn its length and once
+  to record it - and did so one ion after another on every redraw. The flights now go to
+  every processor, as a run's cloud does since the entry above, and by the same rule: each
+  member's flight is kept by its index, and the paths, the tally of arrivals, the stop
+  marks and the warnings with how many paths each was on are assembled on the calling
+  thread in member order. So the picture is the one-thread picture.
+
+  | `einzel render still`, solve and rasterizing included, i9-9900K | before | after |
+  | --- | --- | --- |
+  | rectilinear trap, 2,000 ions | 4.7 to 5.3 s | 2.3 s |
+  | einzel lens, 400 thermal ions | 5.1 s | 2.1 to 2.3 s |
+
+  `CloudAcrossCoresTests.ThePicturesBundleIsTheOneThreadBundle`: for the five models of
+  that class (gas, births into an RF drive, recorded planes, the solved lens, the slit) the
+  whole viewport outcome as a document is the same on 1, 3, 16 and 64 threads, with more
+  than sixteen paths that do not all end alike. Assembling the paths in the order flights
+  finish fails all five. The 332 viewport, still and detector tests and the 71 shell tests
+  pass. **Not tested**: which failure is thrown when several members' flights fail (the
+  code is the cloud loop's, which is tested there). **Not done**: the one drawn path of a
+  model with no cloud is still flown twice, which is most of an Astral redraw.

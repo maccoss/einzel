@@ -25,9 +25,9 @@ Two things to know first.
 | `.GEM` files, Modify | Electrodes declared as primitives with parametric expressions, or read from an STL file | Subtraction of boxes, spheres and cylinders in 3-D only; no drawing; no STEP |
 | Workbench (`.IOB`), array instances | A list of field elements, superposed in one coordinate frame | No placing, rotating or scaling a solved array |
 | Symmetry and mirroring | `cylindrical` or planar 2-D, full 3-D, Neumann edges, `reflectAboutX` | Similar coverage |
-| `.FLY2` / `.ION` particle definitions | The `ion` and `source` blocks, with an optional `cloud` | One source and one ion species per trajectory run |
+| `.FLY2` / `.ION` particle definitions | The `ion` and `source` blocks, with an optional `cloud` | One source; several `species` are each flown alone |
 | Fly'm | `einzel run` | Answers carry an interval, warnings and a manifest |
-| Data recording | `results/*.json`, `--json`, `.vtu`, `.vti`, `.csv` | Fixed outputs rather than user-chosen events |
+| Data recording | `results/*.json`, `--json`, `.vtu`, `.vti`, `.csv`; `record.planes` for crossings of a plane | Fixed outputs and declared planes rather than user-chosen events |
 | User programs (Lua), time-varying voltages | Declared drives, sequences and ramps; Python extensions for whole-run objectives | No per-step user code, by design |
 | HS1, SDS, drag | `hardSphere` and `langevin` collisions; a drift-diffusion density mode | No simple drag term; a separate transport mode above about 1e-2 mbar |
 | Charge repulsion (beam, Coulomb, factor), Poisson space charge | `direct` pairwise sum or `pic` for a packet; `meanField` for a density | No continuous-beam mode; no image charges in the electrodes |
@@ -166,14 +166,17 @@ What differs:
   0.24) and electrodes that collect, and a flight ends at whichever it reaches first.
   Electrodes also stop ions and every loss is named by electrode.
   There is no list of separate particle groups.
-- **One ion species per trajectory run.** To compare masses, make `massToCharge` an
-  expression over a parameter and scan it. Several `species` at once exist only in
-  the diffusive density mode.
+- **Several masses are several `species`, each flown alone.** A trajectory run of a model
+  with a `species` list flies each one through the same field and reports each (schema
+  0.28). They do not repel one another; ions that do are a density run with a mean field,
+  or one species with `direct` or `pic` space charge.
 - **The distributions are fixed kinds, not a list you write.** Positions and energy
   are Gaussian, thermal velocities are Maxwellian at the declared temperature, and
   `divergence` fills a cone uniformly in solid angle. There is no arithmetic or
   random sequence per coordinate as a `.FLY2` has, no particle list read from a
-  file, **no time of birth** (every ion starts at t = 0) and no per-particle color.
+  file and no per-particle color. A time of birth is one kind too: `birthWindow` on the
+  cloud draws each ion's birth evenly over a window (schema 0.27); there is no list of
+  birth times and no Gaussian pulse.
 
 ## Fly'm
 
@@ -212,11 +215,16 @@ Einzel writes a fixed set of outputs (see [CLI](cli.md#files-a-run-writes)):
   its cadence.
 - `einzel export`: the solved field as VTK ImageData (`.vti`).
 - Diffusive runs: the density as `.vti` and the arrival profile as `.csv`.
+- `record.planes` in the model: every ion's time, position, velocity and kinetic energy
+  each time it crosses a declared plane, as `results/<name>.crossings.csv`, with a
+  per-plane summary in the result. This is SIMION's recording at a plane crossing. The ion
+  flies on, and the record does not change the flight. See
+  [Model format](model-format.md).
 
-What differs: you cannot add your own recording events or quantities, and there is
-**no recording at a plane or at a crossing** other than the detector's planes and the
-electrode surfaces: a further detector plane ends the flight there, so it cannot record an
-ion that is to fly on. If you need something not written, it has to come from those files.
+What differs: you cannot add your own recording events or quantities beyond those planes -
+there is no recording at a time marker, at a velocity reversal or at an electrode other
+than where an ion ends. If you need something not written, it has to come from those
+files.
 
 To read the potential or the field at a point, which in SIMION is the cursor readout,
 use `einzel probe models/x.json --at-mm x,y,z`, or `--line-mm ... --to-mm ...` for a
