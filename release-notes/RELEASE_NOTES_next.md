@@ -868,3 +868,12 @@ Carried forward from v26.1.0 until they change:
   last bit, so no result changes. The funnels and the traveling-wave guide were changed the
   same way and are down to three or four flagged nodes from as many as 234. The einzel lens
   is unchanged: the first tutorial teaches this fix on it.
+
+- **Pictures show where a flight starts, where it is detected, and how each ion ended.** The
+  3-D viewport and `einzel render still` now mark the source (a cross, with an arrow along
+  the launch direction), every detector plane, and the point each drawn ion stopped. A
+  detector plane with a declared `radius` is drawn as a circle of that radius; one without
+  is drawn as a square tile, which is a marker and not a size. Stop marks are green for ions
+  the detector counted, red for ions lost on an electrode or outside a detector's radius,
+  and amber for flights that ran out of time. The camera now frames the detector as well as
+  the instrument.

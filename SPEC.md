@@ -417,7 +417,11 @@ listener the run asks at every step rather than only `Task.Run`; the legend from
 `ViewportPicture.Scales` in the command layer, since the potential ramp's ends are symmetric
 about earth rather than the observed range. The lesson is the comparison rather than the two
 features: **a list drawn up from a requirements document does not cover what a window grew
-that no requirement asked for.**
+that no requirement asked for.** **And it was wrong a third time**, found a month later on going
+to draw a detector's planes: the WPF viewport marked the source, the detector and where each ion
+stopped, colored by its fate, and the window that replaced it drew none of them while the command
+layer went on computing all three. They are lines in the composed picture now
+(`ViewportPicture.EndMarks`, `StopMarks`), drawn by the window and by `render still` alike.
 
 **The deletion is 3,575 lines**, 2,819 of them the window and 756 its tests. What it leaves:
 one shell, no `net10.0-windows` target anywhere in the solution, no skipped test project, and
@@ -3352,8 +3356,9 @@ published numbers.
   escapees). **Open:** a phase moving the detector's plane point or normal is not refused
   (the same compiled-once defect, pre-existing; no shipped model does it); an `ext:` objective's
   built-in figures are evaluated with no warning sink, so their warnings never reach the study's
-  ledger (pre-existing). **Not
-  done:** the viewport and stills do not draw the disc; the einzel-lens
+  ledger (pre-existing). **Since
+  done:** the viewport and stills draw the disc, as the circle of its radius, and every further
+  plane (`DetectorPlanesTests`, the drawn cases). **Not done:** the einzel-lens
   template declares no radius and the other rows of `docs/gallery-einzel-lens.md` were **not
   re-measured** (they remain the hand cut at 3 mm); no shipped template or example was given a
   radius, so no published number moved. **Surveyed** through `einzel run` on the final
@@ -3590,8 +3595,9 @@ thermal ions from a point source the 378 whose straight line ends above a side p
 it, each where and when its line says to a part in 10^15, and the other 1,122 fly to the
 bit as with no further plane; a space-charge packet's members land on the plane crossed
 first (the packet integrator's straight-line landing is bisected where the nearest plane
-changes inside a step, and with one plane asks nothing more). **Not done**: a further plane
-in a density run or in `einzel compare`; drawing the planes; a mesh estimate that sends the
+changes inside a step, and with one plane asks nothing more). **Since done**: the planes are drawn in the
+viewport and in stills. **Not done**: a further plane
+in a density run or in `einzel compare`; drawing the planes in a vector section; a mesh estimate that sends the
 ion to a different plane on the coarser mesh is declined, by a check no test exercises. And the ideal grid: `"transparent": true` on an
 electrode (schema 0.20) holds its potential and stops nothing, for trajectories and for a
 density, in a cross-section and a volume. Evidence, `TransparentGridTests`: an ion
@@ -3639,7 +3645,10 @@ surface~~ - `einzel render surface`, on the CLI only so far (on the linear ion t
 axial well off the data, about 3.85 V deep at the end sections' middles, `docs/rendering.md`).
 The viewport and stills now name a driven field's instant. **Still open**: a cutting plane and a
 color map of the field in the window, the surface view in the window, and picking an electrode for
-its name and potential.
+its name and potential. **Found 2026-12-11 and open**: a cross-section looked at straight along z
+(`render still --view side` on `rectilinear-trap`) shows no metal at all - its conductors are
+prisms with no end caps, and seen end-on an uncapped wall has no area. An outline along each
+prism's rim would show it.
 
 **R5. Interactive speed.** Every edit re-validates, re-solves, re-extracts and re-flies, where
 basis superposition makes a voltage change a re-weighting; the smoother is single-threaded

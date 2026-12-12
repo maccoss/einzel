@@ -7904,3 +7904,60 @@ Two findings from Stage 1 that bear on the spec:
   **Got wrong on the way**: the first edit script wrote `0 - (cellSize)` for a face at zero,
   which the validator refuses (a plain zero less a length); it writes `-cellSize`. And the
   lens was carried past with the rest before the tutorial was read.
+
+- **Pictures mark the source, every detector plane, and where each ion stopped.** The item
+  was "draw the detector's planes", left as not done by the detector-radius change and again
+  by the further-planes change. Going to do it found more missing than the planes: the
+  cross-platform window and `einzel render still` drew **no** mark for the source, the
+  detector or a flight's end. The first, Windows-only window drew all three;
+  `ViewportCommand` still computed `FlightEnds` and each path's fate for them; and when that
+  window was deleted nothing took them over. A third loss of the same kind as the Stop button
+  and the color legend, and missed the same way - not a required view, no test.
+
+  **Lines in the composed picture, made in the command layer** (`ViewportPicture.EndMarks`,
+  `StopMarks`), so the window and a still draw the same ones and the window decides nothing:
+  - the source: a cross a span each way along the three axes, and an arrow four spans long
+    the way the nominal ion leaves;
+  - each plane of the detector: **a declared radius as the circle of that radius**, about the
+    plane's point, in the plane, in 72 sides; a plane with no radius as a square tile with a
+    cross through its point, a convention (GRD-12) drawn unlike a radius on purpose;
+  - each flight's end: a small cross, green where the detector counted it, red where it
+    ended on something that does not, amber where the integrator stopped it first.
+
+  **Which of the three endings is decided from the outcome, not the name.** Each path
+  carries a `PathEnd` set where its fate is named; reading "arrived" back out of the fate
+  string would be a proxy that an electrode called `arrived` breaks. The camera's frame is
+  fitted to the source and detector marks as it is to everything drawn: a 200 mm disc behind
+  a beam 15 mm wide is framed 200 mm high, where the beam alone is framed 15.
+
+  | check | result |
+  | --- | --- |
+  | a 6 mm and a 2 mm radius, on two planes | each circle's 72 points on its radius and in its plane to 1e-12, closed exactly, equal chords of `2 r sin(pi/72)`, one whole turn |
+  | a plane facing along no axis, normal (-0.48, -0.6, -0.64) | its circle in its plane to 1e-12 |
+  | no radius | one closed square, three spans a half-side, and a cross through the point; no circle |
+  | one plane, two planes, one of each kind | one tile; two tiles; one tile and one circle |
+  | the source, launched along (0.6, 0.8, 0) | the shaft ends four spans along it; two barbs meet at the tip |
+  | counted, missed and out-of-time flights | three arms at each path's last point, in the color of its ending |
+  | a still of a 60 mm disc | dark pixels at sixteen points round the circle, where the camera's own matrix puts them |
+
+  **Three tests of mine did not test, and the deliberate breaks said so.** The still test first
+  used a 6 mm disc, and with the marks taken out of the picture it still passed: a thermal
+  beam lands all over a disc that size, so every pixel on the circle was already dark with
+  paths. It uses a disc four times the beam's width now. And the tilted-plane test failed in
+  every break, the unbroken one included - its normal faced away from the source, which the
+  validator refuses - so for one run it was reporting nothing. And taking the stop marks out of
+  the picture failed nothing, because every test asked the function that makes them and none
+  asked the picture; one does now. Sixteen breaks in all, each failing a test once those
+  three were right: a radius drawn as a tile, further planes not
+  drawn, either plane's radius dropped on the way to the picture, the marks left out of the
+  picture, the camera ignoring them, the arrow or the tile at the wrong size, the plane's two
+  directions not squared to its normal, the circle at nine tenths of its radius, the source's
+  cross short an arm; and for the stops, every one drawn as arrived, an unfinished flight
+  drawn as lost, the ending never recorded, a missed plane recorded as arrived, and the
+  stops left out of the picture.
+
+  **Found and not fixed**: a cross-section seen straight along z shows no metal - `--view
+  side` on the rectilinear trap, on this build and the one before. Its conductors are prisms
+  with no end caps, and a wall with no cap seen end-on has no area. **Not done**: the planes
+  in a vector section (`render section`); a legend row saying what the three stop colors
+  mean; marks for a density's collecting face that differ from a trajectory's plane.

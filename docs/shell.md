@@ -867,6 +867,42 @@ detector is an unbounded plane; the sizes are chosen to be visible — a fortiet
 instrument's extent, computed where the extent is already known — and a reader must not take
 the quad's edges for the detector's extent.
 
+### The marks were lost with the Windows shell, and are lines in the shared picture now
+
+The section above describes the first window, on WPF. **The window that replaced it drew none
+of the three**, and neither did `einzel render still`: `ViewportCommand` went on computing
+`FlightEnds` and every path's fate, and nothing drew them. That is the third thing the
+deletion lost after the Stop button and the color legend, missed for the same reason - none
+is a required view and none had a test - and found only on going to draw a detector's planes.
+
+They are made in the command layer now (`ViewportPicture.EndMarks` and `StopMarks`), as
+lines in the composed picture, so the window and a still draw the same ones:
+
+- **The source**: a cross along the three axes, a span each way, and an arrow four spans
+  long the way the nominal ion leaves.
+- **Every plane of the detector**, the further ones (schema 0.24) as the first. **A declared
+  radius is a dimension and is drawn as one**: a circle of that radius about the plane's
+  point, in the plane, in 72 sides. A plane with no radius has no edge, so it gets a square
+  tile three spans a half-side with a cross through its point - a convention (GRD-12), and
+  drawn differently from a radius so that neither is taken for the other.
+- **Where each flight stopped**: a small cross at the path's last point, green where the
+  detector counted it, red where it ended on something that does not (an electrode, a plane
+  outside its radius), amber where the integrator stopped it first. Which of the three is
+  decided from the flight's own outcome (`PathEnd` on each path), not read back out of the
+  fate's name, since a surface may be called anything.
+
+The camera's frame is fitted to the source and detector marks with everything else drawn,
+because a detector's disc can be the widest thing in the picture; the stop marks sit on
+points the frame already holds. Lines and not the solid marker and translucent quad of the
+first window: a line layer needs nothing new of either renderer, and a translucent quad
+across a beam hides where the beam lands.
+
+**What it showed on the way, recorded and not fixed**: a cross-section looked at straight
+along z - `--view side` on the rectilinear trap - shows no metal at all, on this build and on
+the one before it. A cross-section's conductors are drawn as prisms with no end caps, since
+the model has no ends, and seen exactly end-on a wall with no cap has no area. The stop
+marks outline the plates the ions struck, which is how it was noticed.
+
 ## The extension manager, and the half of LIC-2 a command could not satisfy
 
 **LIC-2 has two halves and only one of them is the engine's.** An extension carries a
