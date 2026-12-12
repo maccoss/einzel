@@ -201,6 +201,7 @@ public static class ModelValidator
         var collectors = ValidateCollectors(document.Detector, fields, modes, errors);
         var furtherPlanes = ValidateFurtherPlanes(document.Detector, fields, modes, timeline, p, errors);
         var transport = ValidateTransport(document.Transport, p, modes, errors);
+        var recordingPlanes = ValidateRecording(document.Record, document.Transport, modes, p, errors);
 
         ValidateMagneticTransport(document.Fields, modes, transport, errors);
 
@@ -247,6 +248,7 @@ public static class ModelValidator
             DetectorRadiusSi = detector.Value.Radius,
             Collectors = collectors,
             FurtherDetectorPlanes = furtherPlanes,
+            RecordingPlanes = recordingPlanes,
             TransportMode = transport.Mode,
 
             // A phase that names no mode keeps the model's, which is the same rule its
@@ -5395,6 +5397,104 @@ public static class ModelValidator
             if (errors.Count == before && point is not null && normal is not null)
             {
                 planes.Add(new CompiledDetectorPlane(name!, point.Value, normal.Value, radius));
+            }
+        }
+
+        return planes;
+    }
+
+    /// <summary>The planes a run records its ions at, compiled.</summary>
+    /// <remarks>
+    /// Refused where no single ion is flown along its own path: a run that steps a density in
+    /// any phase has no crossings to record, and a packet whose ions push on each other is
+    /// advanced on one shared step, which cannot be cut to end on a plane each member reaches
+    /// at its own instant. Refused, and not ignored: a document that asks for a recording and
+    /// gets a result with none in it would read as a beam that never reached the plane.
+    /// </remarks>
+    private static List<CompiledRecordingPlane> ValidateRecording(
+        RecordDocument? record,
+        TransportDocument? transport,
+        IReadOnlyCollection<string> modes,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors)
+    {
+        if (record?.Planes is not { Count: > 0 } declared)
+        {
+            return [];
+        }
+
+        if (modes.Contains("diffusion"))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/record/planes",
+                Constraint = "ions are recorded at a plane where trajectories are flown; this run steps a "
+                    + "density in at least one phase, and a density has no ion to record crossing anything",
+                Suggestion = "remove \"record\", or fly the model as trajectories; a density's shape at an "
+                    + "instant is drawn by 'einzel render section --at-us'",
+            });
+
+            return [];
+        }
+
+        if (transport?.SpaceCharge is "direct" or "pic")
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/record/planes",
+                Constraint = $"with \"spaceCharge\": \"{transport.SpaceCharge}\" the packet advances on one shared "
+                    + "step, which cannot be cut to end on a plane each ion reaches at its own instant",
+                Suggestion = "remove \"record\", or set \"spaceCharge\" to \"none\" to record the ions flown "
+                    + "one at a time",
+            });
+
+            return [];
+        }
+
+        var planes = new List<CompiledRecordingPlane>(declared.Count);
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+
+        for (var i = 0; i < declared.Count; i++)
+        {
+            var path = $"/record/planes/{i}";
+            var plane = declared[i];
+            var before = errors.Count;
+
+            if (plane is null)
+            {
+                errors.Add(Missing(path, "a recording plane must be an object",
+                    "give it a \"name\", a \"planePoint\" and a \"normal\""));
+                continue;
+            }
+
+            var name = plane.Name;
+
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                errors.Add(Missing($"{path}/name",
+                    "a recording plane must have a name: its crossings are reported under it",
+                    "add a \"name\", such as \"slitExit\""));
+            }
+            else if (!taken.Add(name))
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{path}/name",
+                    Constraint = $"'{name}' is the name of an earlier recording plane, so crossings of the two "
+                        + "could not be told apart",
+                    Suggestion = "give this plane a name of its own",
+                });
+            }
+
+            var point = TryVector(plane.PlanePoint, $"{path}/planePoint", Dimension.LengthDimension, p, errors);
+            var normal = TryDirection(plane.Normal, $"{path}/normal", errors, p);
+
+            if (errors.Count == before && point is not null && normal is not null)
+            {
+                planes.Add(new CompiledRecordingPlane(name!, point.Value, normal.Value));
             }
         }
 

@@ -891,3 +891,11 @@ Carried forward from v26.1.0 until they change:
   model written in round numbers. The rim nodes were treated as part of the opening, so
   the hole was meshed slightly too wide. Results for such models change, so the
   solver-behaviour version goes to 15 and `einzel verify` flags results stored by earlier builds.
+
+- **Record ions at planes they fly through (schema 0.26).** `record.planes` in a model lists
+  planes, each with a `name`, a `planePoint` and a `normal`. Every ion is recorded each time
+  it crosses one, in either direction, and flies on. A run writes each crossing to
+  `results/<model>.crossings.csv` (time, position, velocity, kinetic energy) and reports a
+  summary for each plane. Use it for the size of a packet at an aperture, the energy between
+  two stages, or when ions pass a point. Recording does not change the run's other numbers.
+  Trajectory runs without space charge only. `docs/model-format.md`.
