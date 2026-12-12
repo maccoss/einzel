@@ -8786,8 +8786,7 @@ Two findings from Stage 1 that bear on the spec:
   several models. Each entry of `species` may now carry a `source`, the same object the
   model's is, `cloud` included, which stands in place of the model's for that species. A
   species with none starts from the model's. Two species may have the same mass-to-charge
-  and different sources, which is how two clouds of one ion are written. 0.29 and 0.30 are
-  taken by other open branches, so this build's list of versions goes from 0.28 to 0.31.
+  and different sources, which is how two clouds of one ion are written.
 
   **Still one implementation of a run, and of every check of a source.** A compiled species
   carries its source where it declares one, and `CompiledModel.ForSpecies` hands back a
@@ -8850,9 +8849,4 @@ Two findings from Stage 1 that bear on the spec:
   need "a" source potential use the model's, or the first species' where the model has
   none: the bounded-region step warning's fraction of the beam potential, and `render
   surface`'s flatness threshold. No shipped template or example declares a species source,
-  so no published number moves and the solver-behavior version stays at 15. **To reconcile
-  when 0.29 and 0.30 merge**: `SupportedVersions` and `CurrentVersion` in
-  `ModelDocument.cs`, the count of schema versions in `docs/extending.md` and in SPEC's
-  LIB-1 row (twenty-eight here, tied by a test to the list's length less one), the
-  versioning paragraph of `docs/model-format.md`, and the version in its title and in
-  `docs/README.md`.
+  so no published number moves and the solver-behavior version stays at 15.
