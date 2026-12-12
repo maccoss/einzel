@@ -89,7 +89,7 @@ public static class ModelValidator
     /// a length and a date can both survive a re-export, and the manifest hashes the bytes. One
     /// entry a file and unit, so a part edited fifty times in a long session holds one surface.
     /// </remarks>
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string File, double Unit), (string Hash, Geometry.TriangleMesh Mesh)> Meshes = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string File, double Unit, double Tolerance), (string Hash, Geometry.TriangleMesh Mesh)> Meshes = new();
 
     /// <summary>Validates and compiles a document, the folder its files are in already set.</summary>
     private static ModelValidation Check(
@@ -2656,26 +2656,61 @@ public static class ModelValidator
     {
         if (string.IsNullOrWhiteSpace(electrode.File))
         {
-            errors.Add(Missing($"{path}/file", $"mesh '{name}' needs the STL file its surface is in",
+            errors.Add(Missing($"{path}/file", $"mesh '{name}' needs the STL or STEP file its surface is in",
                 "give \"file\", a path relative to this model's own folder"));
             return null;
         }
 
-        if (string.IsNullOrWhiteSpace(electrode.FileUnit))
+        EinzelError UnitRequired(string why) => new()
         {
-            errors.Add(new EinzelError
-            {
-                Code = ErrorCodes.UnitsRequired,
-                Path = $"{path}/fileUnit",
-                Constraint =
-                    $"mesh '{name}' must say what unit its file's coordinates are in: an STL file does not, "
-                    + "and a part read in the wrong one is a thousand times the wrong size",
-                Suggestion = "give \"fileUnit\", such as \"mm\" - what the program that wrote the file was set to",
-            });
+            Code = ErrorCodes.UnitsRequired,
+            Path = $"{path}/fileUnit",
+            Constraint =
+                $"mesh '{name}' must say what unit its file's coordinates are in: {why}, "
+                + "and a part read in the wrong one is a thousand times the wrong size",
+            Suggestion = "give \"fileUnit\", such as \"mm\" - what the program that wrote the file was set to",
+        };
+
+        // A STEP file says its own unit, so only a file that is not named as one must be
+        // given a unit before it is opened. What a file is is settled by its contents below.
+        var namedStep = Path.GetExtension(electrode.File).ToUpperInvariant() is ".STEP" or ".STP" or ".P21";
+
+        if (string.IsNullOrWhiteSpace(electrode.FileUnit) && !namedStep)
+        {
+            errors.Add(UnitRequired("an STL file does not"));
             return null;
         }
 
-        var unit = TryQuantity(new QuantityValue(1.0, electrode.FileUnit), $"{path}/fileUnit", Dimension.LengthDimension, p, errors);
+        Quantity? unit = string.IsNullOrWhiteSpace(electrode.FileUnit)
+            ? Quantity.Si(0.0, Dimension.LengthDimension)
+            : TryQuantity(new QuantityValue(1.0, electrode.FileUnit), $"{path}/fileUnit", Dimension.LengthDimension, p, errors);
+
+        var chord = 0.0;
+
+        if (electrode.ChordTolerance is not null)
+        {
+            var declared = TryQuantity(electrode.ChordTolerance, $"{path}/chordTolerance", Dimension.LengthDimension, p, errors);
+
+            if (declared is null)
+            {
+                return null;
+            }
+
+            if (!(declared.Value.SiValue > 0.0) || double.IsInfinity(declared.Value.SiValue))
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = $"{path}/chordTolerance",
+                    Constraint = $"mesh '{name}' is cut into triangles standing no further than a length above zero from its curved faces",
+                    Observed = new ObservedValue(declared.Value.SiValue, "m"),
+                    Suggestion = "give a chord tolerance above zero, or leave it out for a two-thousandth of the part's size",
+                });
+                return null;
+            }
+
+            chord = declared.Value.SiValue;
+        }
 
         Quantity? Offset(QuantityValue? declared, string property) =>
             declared is null
@@ -2776,6 +2811,7 @@ public static class ModelValidator
         var file = Path.GetFullPath(Path.Combine(meshDirectory ?? string.Empty, electrode.File));
 
         Geometry.TriangleMesh mesh;
+        var isStep = false;
 
         try
         {
@@ -2786,11 +2822,40 @@ public static class ModelValidator
 
             var bytes = File.ReadAllBytes(file);
             var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
-            var key = (file, unit.Value.SiValue);
+            var key = (file, unit.Value.SiValue, chord);
+            isStep = Geometry.StepReader.Looks(bytes);
+
+            if (!isStep && unit.Value.SiValue == 0.0)
+            {
+                errors.Add(UnitRequired("it is named as a STEP file and is not one, and an STL file does not say"));
+                return null;
+            }
+
+            if (!isStep && electrode.ChordTolerance is not null)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{path}/chordTolerance",
+                    Constraint =
+                        $"mesh '{name}' reads an STL file, whose triangles are already made, so a chord tolerance would change nothing",
+                    Suggestion = "remove it, and export the STL file more finely if the part is not round enough",
+                });
+                return null;
+            }
 
             if (Meshes.TryGetValue(key, out var held) && held.Hash == hash)
             {
                 mesh = held.Mesh;
+            }
+            else if (isStep)
+            {
+                var part = Geometry.StepReader.Read(
+                    bytes,
+                    unit.Value.SiValue == 0.0 ? null : unit.Value.SiValue,
+                    chord == 0.0 ? null : chord);
+                mesh = Geometry.TriangleMesh.FromTriangles(part.Corners);
+                Meshes[key] = (hash, mesh);
             }
             else
             {
@@ -2809,14 +2874,23 @@ public static class ModelValidator
             });
             return null;
         }
+        catch (Geometry.StepUnitException)
+        {
+            errors.Add(UnitRequired("this STEP file does not say"));
+            return null;
+        }
         catch (Exception failure) when (failure is FormatException or ArgumentException)
         {
             errors.Add(new EinzelError
             {
                 Code = ErrorCodes.SchemaInvalid,
                 Path = $"{path}/file",
-                Constraint = $"mesh '{name}' reads its surface from {file}, which is not an STL file this build reads: {failure.Message}",
-                Suggestion = "export the part as STL, text or binary",
+                Constraint = isStep
+                    ? $"mesh '{name}' reads its part from {file}, a STEP file this build could not read as a solid: {failure.Message}"
+                    : $"mesh '{name}' reads its surface from {file}, which is not an STL file this build reads: {failure.Message}",
+                Suggestion = isStep
+                    ? "export the part as STL, text or binary, which every CAD program writes and which holds any shape"
+                    : "export the part as STL, text or binary, or as STEP",
             });
             return null;
         }
@@ -2843,8 +2917,9 @@ public static class ModelValidator
                     $"mesh '{name}' is not a closed surface: {mesh.OpenEdges} of its edges are not shared by exactly two triangles, "
                     + "so it has no inside, and a conductor is its inside",
                 Observed = new ObservedValue(mesh.OpenEdges, "edges"),
-                Suggestion =
-                    "export a solid body and not a sheet, and with the corners of neighboring triangles written as "
+                Suggestion = isStep
+                    ? "export a solid body and not a sheet or a set of surfaces; if it is a solid, export it as STL instead"
+                    : "export a solid body and not a sheet, and with the corners of neighboring triangles written as "
                     + "the same numbers: most CAD programs do both when asked for a watertight or manifold STL",
             });
             return null;
@@ -3003,6 +3078,7 @@ public static class ModelValidator
                 : electrode.OffsetY is not null ? "offsetY"
                 : electrode.OffsetZ is not null ? "offsetZ"
                 : electrode.Scale is not null ? "scale"
+                : electrode.ChordTolerance is not null ? "chordTolerance"
                 : electrode.Rotate is not null ? "rotate"
                 : null;
 
