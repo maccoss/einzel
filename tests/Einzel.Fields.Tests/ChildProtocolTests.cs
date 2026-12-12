@@ -252,7 +252,7 @@ public sealed class ChildProtocolTests(ITestOutputHelper output)
 
             Assert.Contains($"{key} did not finish in 3 s", message, StringComparison.Ordinal);
             Assert.Contains("of processor time in the", message, StringComparison.Ordinal);
-            Assert.Contains("before it was stopped: " + key, message, StringComparison.Ordinal);
+            Assert.Contains("it was stopped: " + key, message, StringComparison.Ordinal);
 
             // And what was known from outside it: what its threads were doing, and who else
             // used the processor - the two things that tell a child waiting for something from
@@ -272,7 +272,7 @@ public sealed class ChildProtocolTests(ITestOutputHelper output)
         // The last line each wrote, which is the first one listed.
         static string Last(string message) => message
             .Split('\n')
-            .First(line => line.Contains("before it was stopped: ", StringComparison.Ordinal));
+            .First(line => line.Contains(" it was stopped: ", StringComparison.Ordinal));
 
         static double Number(string line, string pattern) => double.Parse(
             System.Text.RegularExpressions.Regex.Match(line, pattern).Groups[1].Value,
@@ -300,8 +300,41 @@ public sealed class ChildProtocolTests(ITestOutputHelper output)
         // of the three seconds before the last line was written.
         Assert.True(Number(measured, @"gave a sign ([0-9.]+) s ago") > 1.0, measured);
 
-        // Read not long before the stop, since it says every quarter second.
-        Assert.True(Number(measured, @"([0-9.]+) s before it was stopped") < 1.5, measured);
+        // Read not long before the stop, since it says every quarter second - or, where this
+        // process was behind in reading, after it: either way the line is the child's last.
+        Assert.Matches(@"read [0-9.]+ s (before|after) it was stopped", measured);
+        Assert.True(Number(measured, @"([0-9.]+) s into the case") > 2.0, measured);
+    }
+
+    /// <summary>
+    /// A test host kept from reading a stopped child's lines until after the stop still says
+    /// where the case had got to: the lines were written before the stop and are read once
+    /// the child's streams end.
+    /// </summary>
+    /// <remarks>
+    /// On a loaded Windows runner a child spinning on its core, ahead of the test host for
+    /// it, was stopped at three seconds having written eleven such lines, of which the host
+    /// had read none: the failure said the case had said nothing. The host here is made late
+    /// on purpose, by longer than the case is allowed.
+    /// </remarks>
+    [Fact]
+    public void AStoppedCaseReadLateStillSaysWhereItHadGotTo()
+    {
+        var budget = new ChildBudget(ChildBudget.Default.Startup, _ => TimeSpan.FromSeconds(2))
+        {
+            Says = TimeSpan.FromMilliseconds(250),
+            ReadsLate = TimeSpan.FromSeconds(4),
+        };
+
+        var run = MeasuringChild.Measure(MemoryCases.Host, JitTier.Optimized, ["test-spin=1"], budget);
+
+        var message = Assert.Throws<FailException>(() => MeasuredCases.Find(run, "optimized", output, "test-spin=1")).Message;
+
+        output.WriteLine(message);
+
+        Assert.Contains("test-spin=1 did not finish in 2 s", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("said nothing of where it had got to", message, StringComparison.Ordinal);
+        Assert.Matches(@"read [0-9.]+ s after it was stopped: test-spin=1: building it once unmeasured", message);
     }
 
     /// <summary>

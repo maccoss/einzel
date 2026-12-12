@@ -8436,3 +8436,27 @@ Two findings from Stage 1 that bear on the spec:
   machine; nested inside a parallel study the flights share the pool with the study's
   evaluations, which was not measured. No number moves, so the solver-behaviour version
   stays at 15.
+
+- **A stopped memory helper's failure reads what the helper wrote, not what had been read by
+  then.** Main failed on Windows after an unrelated merge (#145) on
+  `ChildProtocolTests.ACaseOutOfTimeSaysWhereItHadGotTo`, the test #141 added: the case that
+  spins was stopped at three seconds having written eleven lines of where it had got to, and
+  its failure said "the case said nothing of where it had got to". The lines were in the
+  child's output; the test host had not read them yet. #141 runs the helper ahead of the test
+  hosts for its one core, and a helper that spins there can keep a host thread waiting for
+  that core from running for seconds on a loaded four-core runner. That is the likeliest
+  cause and it was not reproduced here; what the log shows is only that the lines existed
+  and were unread at the stop.
+
+  The message was built at the moment the child was stopped, from the lines read so far. It
+  is now built after the child's streams have been read to their ends, which is everything
+  the child wrote before it was stopped, since a stopped child writes nothing. What must be
+  read from a live child (its processor time, its threads, who else had the processor) is
+  still read before the stop. A line read after the stop says so - "read 1.2 s after it was
+  stopped" - since a host that far behind is itself a sign of a machine with nothing to
+  spare; and only the stopped case's own lines are listed.
+
+  `AStoppedCaseReadLateStillSaysWhereItHadGotTo` makes the host late on purpose (a test-only
+  `ChildBudget.ReadsLate` of four seconds against a two-second case) and requires the lines:
+  it fails with the message built from the lines read before the stop, and passes now. The
+  22 protocol tests pass. No engine code changed.
