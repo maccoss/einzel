@@ -159,6 +159,59 @@ Einzel. **That, rather than a date, is the trigger.**
 
 ## Amendments to the specification
 
+### 59 - Magnetic fields are in the platform, and r06 does not mention them
+
+**§1, §9, §11, LIB-1.** r06 names no magnetic field anywhere: no sector, no Wien filter, no
+cyclotron motion, and its field interface is electrostatic throughout. §1's device table is
+einzel lenses, quadrupoles, funnels, guides, traps, accelerators, reflectrons and MR-TOFs,
+every one electric. That was a scope the document never argued for; it reads as the first
+customer's instrument, which has no magnet, standing in for the platform. An ion-optics
+platform offered as a replacement for SIMION meets magnets at once - a sector, a Wien
+filter, an electron source in a solenoid, an ICR cell - and the 2026-11-14 review recorded
+their absence as R2.
+
+**A first step was built on 2026-11-15 (PR #71, schema 0.15) and this amendment was owed
+from that day.** What exists: a declared uniform flux density (`uniformMagnetic`, in `T`,
+`mT`, `uT`, `G` or `kG`), optionally bounded to a box with a hard edge; several add; and
+the `v x B` force in single-ion trajectory integration, in the one function every stage,
+landing bisection and conductor landing goes through. **It cost nothing below the library
+that an electric device had not already cost**, which is LIB-1's own test passed by a kind
+of field r06 did not anticipate: an interface (`IMagneticField`, separate from
+`IElectrostaticField` so code that does not know of B cannot be handed one to ignore), an
+attribute-sized element in the model format, and three rules in the integrator that are
+about B and nothing else - the analytic drift ends where B begins, a step spans at most a
+twentieth of a cyclotron turn where the ion is, and B is read on the side of a magnet's
+face the step started on. A model with no magnetic element is handed the field object it
+always was.
+
+**The evidence is closed forms** (`docs/magnetic-fields.md`): a quarter turn's radius
+`m v / (|q| B)` to 1e-9 at two energies and its time `pi m / (2 |q| B)`; an E x B drift of
+exactly E/B for two masses and both charge signs; a Wien filter straight at `v = E/B` and
+deflected by the closed-form amount off it; a 180 degree hard-edge sector's exit position
+and time; and three corpus examples (`cyclotron`, `wien-filter`, `magnetic-sector-180`) in
+the release gate at 1e-14 to 1e-15.
+
+**Recommend r06 say that the field an ion moves in is electric and magnetic, and that the
+rules it gives for an electric field apply to both**: units explicit (a flux density in
+V/m is a units error), a declared element in the model format, a refusal by name wherever
+a transport path cannot apply it, and regime validity computed and not assumed. And that
+§1's table is of first devices, not of scope.
+
+**Refused by name today, each because the path would otherwise run without B and say
+nothing**: space charge `direct` or `pic` (the packet integrator has no `v x B`), any phase
+that steps a density (no magnetized mobility), a sequence phase that changes the flux
+density (no time-varying B), a `fringe` on a magnet's region (B scaled by a ramp has a curl
+no magnet in vacuum makes), a `birthWindow` beside a magnet, and `einzel compare`.
+
+**Not built, and what each would need**: a B map imported from a file (an
+`IMagneticField` over an interpolant, with the import rules the gas fields already follow:
+ASCII VTK ImageData, a required unit, the overhang reported); a solved magnetic scalar
+potential from pole pieces; a fringe that is divergence- and curl-free; `v x B` in the
+packet integrator; relativistic motion, which for an electron in a magnet is the first
+place this engine's Newtonian transport would be visibly wrong; and an outline for the
+magnet in a picture. None is asked for by r06, so none has a requirement tag; they are
+listed under R2.
+
 ### 58 - An interval is of something, and GRD-1 does not say of what
 
 **GRD-1, ACC-3.** GRD-1 asks that every result carry an "uncertainty or confidence interval,
@@ -3590,8 +3643,9 @@ edge, and the v x B force in single-ion flight: the `magnetic-sector-180` exampl
 landed on at their shared face. **Still open**: an imported B, a solved magnetic potential, a
 fringe (a linear ramp of B has a curl no magnet makes, so it is refused, not approximated), B
 with space charge or in the diffusive mode, and a B that changes over a sequence - each
-refused by name today. r06 does not ask for magnetic fields at all, and **no amendment records
-that this was started**, which the entry itself said was owed; that is still to write.
+refused by name today. r06 does not ask for magnetic fields at all; **Amendment 59 records
+that this was started** and what it recommends r06 say (written 2026-12-12, owed since
+PR #71).
 
 **R3. Geometry that does not have to be typed.** STL or CAD import (RND-13/15 are Not built),
 union and subtraction of primitives, placing and rotating a solved element the way a SIMION
@@ -3693,6 +3747,26 @@ it says so (`field.reused`), a combination by cancellation is refused and solved
 the redraw uses it - results, the regime view, a watched run and every command line solve.
 Still every redraw: validation, mesh extraction for the picture, and the flights; and the
 two single-threaded loops above.
+**Where a held-solve redraw's time goes, measured (2026-12-12), and it is not the meshes.**
+With the solves held, a redraw of the shipped templates on an i9-9900K takes 0.07 s (einzel
+lens), 0.4 s (segmented quadrupole), 0.6 to 0.8 s (C-trap), 4.0 s (Astral) and 6.3 s (3-D
+linear ion trap). Split into its stages on the three volume models:
+
+| | reusing the held field | the drawn flight | the picture's meshes |
+| --- | --- | --- | --- |
+| `c-trap` | 0.52 s | 0.18 s | 0.08 s |
+| `astral-3d` | 1.38 s | 2.65 s | 0.15 s |
+| `linear-ion-trap-3d` | 5.05 s | 0.70 s | 0.59 s |
+
+So a cache of the picture's meshes, which was the next step planned here, would take at
+most a tenth off the slow cases. **The reuse itself is the cost on the trap**: a held
+solution is recognized by rebuilding the conductor mask of every channel and comparing it,
+and the mask is one to one and a half seconds a channel there. Recognizing an unmoved
+geometry from its description, before any mask is built, is what would remove it; that is
+not built. **On the Astral it is the one drawn path**, flown twice (once to learn its
+length, once to record it) through twenty-four oscillations. Measured once, by timing the
+three stages of `ViewportCommand.Execute` on a second and third call inside one
+`HeldSolves`; no test holds these numbers.
 
 **R6. Space charge that knows about the electrodes.** PIC solves in an earthed box round the
 packet: no image charge on a conductor, no continuous-beam mode.
