@@ -88,10 +88,10 @@
             "name": "ring",
             "shape": "rectangle",
             "repeat": { "count": { "expression": "ringCount" }, "index": "ring" },
-            "minX": { "expression": "ring * ringPitch", "unit": "mm" },
+            "minX": { "expression": "ring * ringPitch - cellSize * max(0, 1 - ring)", "unit": "mm" },
             "maxX": { "expression": "ring * ringPitch + ringThickness", "unit": "mm" },
             "minY": { "expression": "entranceRadius - ring * taper", "unit": "mm" },
-            "maxY": { "expression": "outerRadius", "unit": "mm" },
+            "maxY": { "expression": "outerRadius + cellSize", "unit": "mm" },
             "potential": { "expression": "-dcGradient * ring / (ringCount - 1)", "unit": "V" },
             "driveAmplitude": { "expression": "rfAmplitude * (1 - 2 * mod(ring, 2))", "unit": "V" }
           }

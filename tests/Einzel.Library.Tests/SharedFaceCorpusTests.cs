@@ -34,10 +34,19 @@ namespace Einzel.Library.Tests;
 /// way leaves every figure of fifteen of them bit-identical, and every potential more than three
 /// cells from the wall; for the two mirrors it decided whether the cap was in the solve at all.
 /// <b>The two mirrors are cleared</b>: their cap is written as an edge profile, which is the
-/// same solve to the bit and has no face to round. The other fifteen are not: the funnels' ring
-/// corners that cross the wall on a line of nodes cannot be cleared without moving geometry,
-/// and moving it would move published numbers. So the list of fifteen is pinned, and any change
-/// to it - a new trip, or one gone - fails until somebody measures it.
+/// same solve to the bit and has no face to round.
+/// </para>
+/// <para>
+/// <b>Seven more templates and five examples carry their electrodes a cell past the wall</b>,
+/// which is what the warning advises and is the same solve to the bit
+/// (<see cref="CarriedPastTheWallTheSolveIsTheOneItWas"/>): the Kingdon trap and the three TIMS
+/// templates are cleared by it, and the funnels and the traveling-wave guide are left with
+/// three or four nodes each, where a ring's side face crosses the wall on a line of nodes.
+/// Those cannot be cleared without moving geometry, and moving it would move published
+/// numbers. Two are left as they were on purpose: the einzel lens, whose warning the first
+/// tutorial teaches a reader to clear, and the Paul trap, whose ring is an outline and solves
+/// 1.7e-15 V of a volt differently with its outer face moved. So the list is pinned, and any
+/// change to it - a new trip, or one gone - fails until somebody measures it.
 /// </para>
 /// </remarks>
 public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposable
@@ -49,21 +58,104 @@ public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposabl
     private static readonly Dictionary<string, int> AgainstTheGroundedWall = new(StringComparer.Ordinal)
     {
         ["template einzel-lens, field 0"] = 148,
-        ["template ion-funnel, field 0"] = 78,
-        ["template kingdon-trap, field 0"] = 2,
+        ["template ion-funnel, field 0"] = 4,
         ["template paul-trap, field 0"] = 35,
-        ["template pnnl-ion-funnel, field 0"] = 234,
-        ["template tims-analyzer, field 0"] = 373,
-        ["template tims-front-end, field 0"] = 105,
-        ["template tims-tandem, field 0"] = 187,
-        ["template travelling-wave-guide, field 0"] = 178,
-        ["example ion-funnel-no-rf, field 0"] = 59,
-        ["example ion-funnel-rf, field 0"] = 78,
+        ["template pnnl-ion-funnel, field 0"] = 3,
+        ["template travelling-wave-guide, field 0"] = 3,
+        ["example ion-funnel-no-rf, field 0"] = 3,
+        ["example ion-funnel-rf, field 0"] = 4,
         ["example paul-trap-ejected, field 0"] = 35,
         ["example paul-trap-held, field 0"] = 35,
-        ["example travelling-wave-capture, field 0"] = 178,
-        ["example travelling-wave-guide, field 0"] = 178,
+        ["example travelling-wave-capture, field 0"] = 3,
+        ["example travelling-wave-guide, field 0"] = 3,
     };
+
+    /// <summary>The templates whose electrodes are carried past a grounded wall, and what each tripped flush with it.</summary>
+    public static TheoryData<string, int, int> CarriedPast => new()
+    {
+        { "kingdon-trap", 2, 0 },
+        { "tims-analyzer", 373, 0 },
+        { "tims-front-end", 105, 0 },
+        { "tims-tandem", 187, 0 },
+        { "ion-funnel", 78, 4 },
+        { "pnnl-ion-funnel", 234, 3 },
+        { "travelling-wave-guide", 178, 3 },
+    };
+
+    /// <summary>
+    /// Carrying an electrode a cell past the grounded wall it ended on is the same solve: every
+    /// node of every channel's potential is what it was with the electrode flush, to the bit.
+    /// </summary>
+    /// <remarks>
+    /// The flush geometry is rebuilt here by cutting each rectangle back to the solve's own
+    /// bounds, which is how the templates wrote it. Within the face slack a node on a flush
+    /// face was already the conductor's, so carrying the conductor past changes which side of
+    /// a rule the node is on and not what it holds; no arm from a free node reaches the wall
+    /// through the conductor either. The count of nodes the detector finds is what changes.
+    /// </remarks>
+    [Theory]
+    [MemberData(nameof(CarriedPast))]
+    public void CarriedPastTheWallTheSolveIsTheOneItWas(string template, int flushTrips, int carriedTrips)
+    {
+        var model = ModelValidator.Validate(ModelJson.Parse(DeviceTemplates.Read(template))).Model!;
+        var solve = model.Fields[FieldIndex(model)].Solve!;
+        var cut = 0;
+
+        CompiledElectrode Flush(CompiledElectrode e)
+        {
+            if (e.Shape != ElectrodeShape.Rectangle
+                || (e.MinX >= solve.MinX && e.MaxX <= solve.MaxX && e.MaxY <= solve.MaxY))
+            {
+                return e;
+            }
+
+            cut++;
+
+            return e with
+            {
+                MinX = Math.Max(e.MinX, solve.MinX),
+                MaxX = Math.Min(e.MaxX, solve.MaxX),
+                MaxY = Math.Min(e.MaxY, solve.MaxY),
+            };
+        }
+
+        var flush = solve with { Electrodes = [.. solve.Electrodes.Select(Flush)] };
+        var grid = GeometryBuilder.BuildGrid(solve);
+
+        Assert.True(cut > 0, $"no electrode of {template} runs past its solve");
+        Assert.Equal(flushTrips, GeometryBuilder.NodesOnSharedFaces(flush, grid)?.BoundaryNodes ?? 0);
+        Assert.Equal(carriedTrips, GeometryBuilder.NodesOnSharedFaces(solve, grid)?.BoundaryNodes ?? 0);
+
+        var carried = GeometryBuilder.SolveChannels(solve);
+        var was = GeometryBuilder.SolveChannels(flush);
+
+        Assert.Equal(was.Count, carried.Count);
+
+        var differing = 0;
+        long nodes = 0;
+
+        for (var channel = 0; channel < was.Count; channel++)
+        {
+            var a = carried[channel].Potential.Values;
+            var b = was[channel].Potential.Values;
+
+            Assert.Equal(b.Length, a.Length);
+            Assert.Equal(was[channel].Report.Cycles, carried[channel].Report.Cycles);
+
+            for (var n = 0; n < a.Length; n++)
+            {
+                differing += a[n] == b[n] ? 0 : 1;
+            }
+
+            nodes += a.Length;
+        }
+
+        output.WriteLine(
+            $"{template}: {cut} electrodes carried past the wall, {was.Count} channel(s), {nodes} node values, {differing} differ; "
+            + $"{flushTrips} nodes on the wall flush, {carriedTrips} carried past");
+
+        Assert.Equal(0, differing);
+    }
 
     private readonly string _assets = Path.Combine(
         Path.GetTempPath(), "einzel-tests", Guid.NewGuid().ToString("N"));

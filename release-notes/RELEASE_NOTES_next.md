@@ -860,3 +860,11 @@ Carried forward from v26.1.0 until they change:
   surface and a cell of an edge, a dense scan reads 4 percent above the applied voltage
   beside a cube's edges and 10 percent beside a post where it meets a grounded wall (2-D
   models: 0.2 percent). An ion there is about to strike the electrode. `docs/numerics.md`.
+
+- **Four templates no longer print a mesh warning on every run.** `kingdon-trap`,
+  `tims-analyzer`, `tims-front-end` and `tims-tandem` carried `mesh.node-on-shared-face`
+  because an electrode ended exactly on the grounded wall of its solve. Their electrodes now
+  run one cell past the wall, as the warning advises. Every solved field is identical to the
+  last bit, so no result changes. The funnels and the traveling-wave guide were changed the
+  same way and are down to three or four flagged nodes from as many as 234. The einzel lens
+  is unchanged: the first tutorial teaches this fix on it.

@@ -180,7 +180,7 @@
               "index": "ring"
             },
             "minX": {
-              "expression": "ring * ringPitch",
+              "expression": "ring * ringPitch - cellSize * max(0, 1 - ring)",
               "unit": "mm"
             },
             "maxX": {
@@ -192,7 +192,7 @@
               "unit": "mm"
             },
             "maxY": {
-              "expression": "outerRadius",
+              "expression": "outerRadius + cellSize",
               "unit": "mm"
             },
             "potential": {

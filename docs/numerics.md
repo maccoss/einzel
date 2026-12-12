@@ -413,9 +413,16 @@ deterministically - just inside the edge the cap is a cut surface and the flight
 one to 6e-8 - but 1e-7 of the extent outside it, the cap is not in the solve and the ion is never
 reflected to the detector. **The two mirrors have since been cleared**: a cap meant to *be* the
 edge is an edge profile, and written as one the solve and the flight are the same to the bit with
-no warning. The funnels' ring corners that cross the wall on a line of nodes cannot be cleared
-without moving geometry, which would move published numbers; `SharedFaceCorpusTests` pins the
-fifteen that remain, so a new one, or one gone, fails until it is measured.
+no warning. **Seven more templates carry their electrodes a cell past the wall** (the Kingdon
+trap, the three TIMS templates, both funnels and the traveling-wave guide, with the five
+examples built on them), which is what the warning advises: the same solve to the bit, every
+node of every channel, against the same geometry cut back flush. Four are cleared by it. The
+funnels' and the guide's ring corners that cross the wall on a line of nodes, three or four
+nodes each, cannot be cleared without moving geometry, which would move published numbers; the
+einzel lens is left as it is because the first tutorial teaches its reader to clear this
+warning on it; and the Paul trap's ring is an outline that solves 1.7e-15 V of a volt
+differently with its outer face moved. `SharedFaceCorpusTests` pins the eleven that remain, so
+a new one, or one gone, fails until it is measured.
 
 **Two traps in making the measurement, both worth keeping.**
 
