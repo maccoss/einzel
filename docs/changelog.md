@@ -8184,6 +8184,37 @@ Two findings from Stage 1 that bear on the spec:
   (refused), a surface that is not a plane, recording at an electrode's face by name, and
   drawing the planes in a picture.
 
+- **Stop works on a results run and a regime walk.** The window's Stop was the watch's
+  alone: a full results run and a regime walk are as long as a run and went through command
+  objects that took no token, so `RunGate.CanStop` said false for them rather than offer a
+  button that did nothing. `ResultsCommand.Execute` and `RegimeCommand.Execute` now take a
+  cancellation token, and stopping is cooperative, heard only inside those two files.
+
+  **A run takes a listener and no token, so the token is asked where the run reports.** The
+  results command wraps the progress listener it hands to `RunCommand`: before and after
+  each field solve, and at every progress report of a run that steps a density (the session
+  asks for one every two seconds, which is what makes a density run stoppable while it
+  steps). Then before each figure of merit, each now announced. A regime walk is asked
+  before anything is read, once the field is solved, and at every step of its flight,
+  through the detector's stop function, which the integrator evaluates each step; with no
+  token to hear, the detector is the one it was and the walk is the same to the bit.
+
+  **What a stop leaves is one of two things, and the exception says which.** A run writes
+  its manifest and result together as its last act and reports nothing after, so a stop
+  heard before that leaves nothing new (a density run leaves its checkpoint, as an
+  interrupted `einzel run` does); a stop heard among the figures leaves that finished run's
+  pair, whole. `ResultsStoppedException.RunStored` distinguishes them. A stopped panel keeps
+  the rows, warnings and taint it showed before and its status says it was stopped; the
+  status between Stop and the end says what each kind of run is waiting for. Nothing is
+  journalled for a stop, as for a stopped watch.
+
+  `StoppedResultsAndRegimeTests` (command layer) and additions to `PanelTests` and
+  `ShellUsabilityTests`. Written by a helper session and reviewed: the tests were run again
+  and three breaks repeated, each failing its tests - the regime flight never asked (2
+  fail), the results listener never asked (6), and the gate offering Stop for a watch only
+  (3). **Not stoppable part way**: a field solve, one figure of merit, a trajectory run's
+  convergence study or cloud, and a preview once started.
+
 - **A source may launch over a time window (schema 0.27).** Every ion of a cloud started at
   t = 0, recorded as a gap since the first review ("no time of birth"). `birthWindow` on the
   source cloud is how long the source goes on launching: each ion is born at a time drawn
@@ -8281,8 +8312,8 @@ Two findings from Stage 1 that bear on the spec:
   is refused, and `direct` or `pic` space charge is refused since that packet has one mass.
   A sequence with phases of both kinds is still refused for a mixture.
 
-  `TrajectoryMixtureTests`, eleven cases. **Seventeen deliberate breaks, each failing a
-  test**: every species flown with the first one's mass or charge; the single-ion guard
+  `TrajectoryMixtureTests`, thirteen cases. **Eighteen deliberate breaks, each failing a
+  test** (the eighteenth is the results view running before it refuses): every species flown with the first one's mass or charge; the single-ion guard
   removed, and the figure registry's; species files sharing a name, always named by place,
   or named raw; a rate, a negative population or space charge accepted; the estimate
   billing one species; the report or the terminal omitting them; the population not
@@ -8290,9 +8321,9 @@ Two findings from Stage 1 that bear on the spec:
   without the charge. Two older tests asserted the refusal this lifts and were updated.
 
   **Not done**: species that push on one another as trajectories; a picture, a preview or
-  a figure of merit of a mixture (refused); one combined spectrum file across species; the
-  shell's results view, which runs such a model and then refuses at its first figure; and
-  the mesh companion is solved once a species where once would do. No existing model is
+  a figure of merit of a mixture (refused); one combined spectrum file across species; and
+  the mesh companion is solved once a species where once would do. The shell's results
+  view refuses such a model before it runs it, so nothing is stored behind the refusal. No existing model is
   affected: the single-ion path is the same code in a function, and the solver-behaviour
   version stays at 15.
 

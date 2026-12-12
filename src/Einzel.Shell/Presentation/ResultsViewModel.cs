@@ -98,6 +98,13 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
     private readonly ShellSession _session;
     private string _status = "not yet run";
     private bool _tainted;
+    private bool _stopped;
+    private bool _runStored;
+
+    // What the rows on show are, in the words used when they were filled in, or null while
+    // there are none. Kept apart from the status so a stopped refresh can say what is still
+    // being shown after the status line has moved on to saying it was stopped.
+    private string? _shown;
 
     /// <summary>Opens the results view over a session.</summary>
     /// <param name="session">The session, which owns the model.</param>
@@ -129,6 +136,26 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Whether the last refresh was stopped before it had anything new to show, so the rows
+    /// are whatever they were before it.
+    /// </summary>
+    public bool Stopped
+    {
+        get => _stopped;
+        private set
+        {
+            _stopped = value;
+            Changed(nameof(Stopped));
+        }
+    }
+
+    /// <summary>
+    /// Whether the last refresh, though stopped, had already finished its run and stored the
+    /// manifest and result - so the project holds a result this view is not showing.
+    /// </summary>
+    public bool RunStoredBeforeStop => _stopped && _runStored;
+
     /// <summary>What the view is showing.</summary>
     public string Status
     {
@@ -145,6 +172,9 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
     /// <returns>Whether anything was reported.</returns>
     public bool Refresh(bool preview)
     {
+        // Of this refresh, from the moment it starts; see RefreshAsync.
+        Stopped = false;
+
         try
         {
             return Show(_session.Results(preview));
@@ -157,21 +187,71 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
 
     /// <summary>Runs the model in the background and reads its figures when it is done.</summary>
     /// <param name="preview">Whether to use the cheap, permanently marked tier.</param>
-    /// <returns>Whether anything was reported.</returns>
+    /// <param name="doing">
+    /// Told what the run is doing as it does it, or null. Called on a background thread, so a
+    /// window showing it marshals.
+    /// </param>
+    /// <param name="stopping">
+    /// Canceled to stop the run - by the window's Stop, through the gate that admitted it.
+    /// </param>
+    /// <returns>Whether anything new was reported.</returns>
     /// <remarks>
+    /// <para>
     /// The lists are filled on the caller's thread once the run returns, so a window awaiting
     /// this on its UI thread never has a collection changed under it from another.
+    /// </para>
+    /// <para>
+    /// <b>A stopped run changes nothing that is shown.</b> The figures a stop interrupted are
+    /// some of the figures, and some of the figures under a heading that says results would
+    /// be a table nobody could tell from a whole one - so none of them is shown, the rows
+    /// stay what they were, and <see cref="Status"/> says the run was stopped and what the
+    /// rows still are. <see cref="RunStoredBeforeStop"/> says whether the run itself got as far as
+    /// storing its result.
+    /// </para>
     /// </remarks>
-    public async Task<bool> RefreshAsync(bool preview)
+    public async Task<bool> RefreshAsync(
+        bool preview, Action<string>? doing = null, CancellationToken stopping = default)
     {
+        // Of this refresh, from the moment it starts, and nowhere else: a refresh that shows
+        // figures, one that is refused and one that fails in a way nothing here catches have
+        // all, equally, not been stopped - and the last of those passes through no other code
+        // of this class, so resetting it where figures are shown would leave that refresh
+        // wearing the previous one's stop.
+        Stopped = false;
+
         try
         {
-            return Show(await _session.ResultsAsync(preview).ConfigureAwait(true));
+            return Show(await _session.ResultsAsync(preview, doing, stopping).ConfigureAwait(true));
         }
         catch (EinzelException refusal)
         {
             return Refused(refusal);
         }
+        catch (OperationCanceledException stopped)
+        {
+            return WasStopped(preview, stopped is ResultsStoppedException { RunStored: true });
+        }
+    }
+
+    /// <summary>Says the refresh was stopped, and leaves what is shown as it was.</summary>
+    private bool WasStopped(bool preview, bool runStored)
+    {
+        _runStored = runStored;
+        Stopped = true;
+
+        var what = (preview, runStored) switch
+        {
+            (true, _) => "the preview was not made",
+            (false, true) => "the run itself had finished and its result is stored, but the "
+                + "figures measured after it were not all made",
+            (false, false) => "the run did not finish, and stored no result",
+        };
+
+        Status = "stopped - " + what + (_shown is { } before
+            ? "; still showing the earlier figures (" + before + ")"
+            : "; no figures are shown");
+
+        return false;
     }
 
     private bool Refused(EinzelException refusal)
@@ -179,6 +259,7 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         Rows.Clear();
         Warnings.Clear();
         Tainted = false;
+        _shown = null;
 
         Status = refusal.Error.Constraint
             + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
@@ -216,6 +297,8 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
 
         Status = string.Create(
             CultureInfo.InvariantCulture, $"{reported} of {total} figures reported{tier}");
+
+        _shown = Status;
 
         return reported > 0;
     }

@@ -14,7 +14,7 @@ public enum HeavyRun
 }
 
 /// <summary>
-/// Admits one long run at a time, and stops the one that can be stopped.
+/// Admits one long run at a time, and stops it when asked.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -26,12 +26,13 @@ public enum HeavyRun
 /// results panel ran and the results stayed pressable while a watch ran.
 /// </para>
 /// <para>
-/// <b>Only a watch can be stopped.</b> Its transport asks the window once a step whether a
-/// frame is wanted, and that question is where a cancellation is delivered. A full run and a
-/// regime walk go through command objects that take no token and ask nothing of the caller
-/// while they solve, so there is no point at which one could be told to stop without
-/// threading cancellation through the engine. Offering a Stop button for them would be a
-/// button that appears to work and does not, so <see cref="CanStop"/> says false for them.
+/// <b>All three can be stopped, and none of them at once.</b> A watch is told where its
+/// transport asks whether a frame is wanted, once a step. A full run and a regime walk used
+/// to go through command objects that took no token, so this gate offered no Stop for them
+/// rather than a button that would appear to work and not; they take one now. But stopping
+/// is cooperative in all three - nothing here can interrupt a field solve part way - so what
+/// Stop promises differs by run, and <see cref="StoppingStatus"/> says which promise is
+/// being kept.
 /// </para>
 /// <para>
 /// Single-threaded by design: begun, stopped and ended on the window's thread, which is what
@@ -52,23 +53,46 @@ public sealed class RunGate : IDisposable
     /// <summary>Whether a run is in flight.</summary>
     public bool Busy => Running is not null;
 
-    /// <summary>Whether the run in flight can be stopped and has not already been asked to.</summary>
-    public bool CanStop => Running == HeavyRun.Watch && _stopping is { IsCancellationRequested: false };
+    /// <summary>Whether a run is in flight and has not already been asked to stop.</summary>
+    public bool CanStop => Running is not null && _stopping is { IsCancellationRequested: false };
 
     /// <summary>Whether the run in flight has been asked to stop and has not yet ended.</summary>
     public bool StopRequested => Running is not null && _stopping is { IsCancellationRequested: true };
 
     /// <summary>What the status line should say between Stop and the run ending, or null.</summary>
     /// <remarks>
-    /// <b>Stop is only heard between steps.</b> The watch's transport asks once a step whether
-    /// to go on, and the field solve before the first step takes no token at all, so pressing
-    /// Stop during the solve changes nothing visible until the solve has finished. Leaving the
-    /// line at "solving, then stepping" beside a greyed-out button reads as a Stop that did
-    /// nothing; this says what will happen and when, and stays true until the run ends.
+    /// <para>
+    /// <b>Stop is only heard between pieces of work.</b> A watch's transport asks once a step
+    /// whether to go on, and the field solve before the first step takes no token at all, so
+    /// pressing Stop during the solve changes nothing visible until the solve has finished.
+    /// Leaving the line at "solving, then stepping" beside a grayed-out button reads as a
+    /// Stop that did nothing; this says what will happen and when, and stays true until the
+    /// run ends.
+    /// </para>
+    /// <para>
+    /// <b>Said per run, because the wait differs.</b> A full run is heard where it reports
+    /// and between two figures of merit, and one figure can be a field solve and a cloud of
+    /// flights; a regime walk is heard at each step of its flight. One sentence for all three
+    /// would promise the wrong wait for two of them.
+    /// </para>
     /// </remarks>
     public string? StoppingStatus => StopRequested
-        ? "stopping - the run ends when the field solve or the step in progress finishes; "
-            + "a solve cannot be interrupted part way, so this can take as long as the solve does"
+        ? Running switch
+        {
+            HeavyRun.Results =>
+                "stopping - the run ends where it next reports or between two figures of merit; "
+                + "a field solve, a cloud's flight and a figure being measured cannot be "
+                + "interrupted part way, so this can take as long as the longest of them does. "
+                + "A run that has already finished keeps the result it stored, and a preview "
+                + "is one piece of work and finishes",
+            HeavyRun.Regime =>
+                "stopping - the walk ends at the flight's next step, or when the field solve in "
+                + "progress finishes; a solve cannot be interrupted part way, so this can take "
+                + "as long as the solve does",
+            _ =>
+                "stopping - the run ends when the field solve or the step in progress finishes; "
+                + "a solve cannot be interrupted part way, so this can take as long as the solve does",
+        }
         : null;
 
     /// <summary>Starts a run, unless one is already going.</summary>
@@ -94,7 +118,7 @@ public sealed class RunGate : IDisposable
         return lease;
     }
 
-    /// <summary>Asks the run in flight to stop, where it can be.</summary>
+    /// <summary>Asks the run in flight to stop, if it has not been asked already.</summary>
     /// <returns>Whether a stop was delivered.</returns>
     public bool Stop()
     {
@@ -112,13 +136,14 @@ public sealed class RunGate : IDisposable
     /// <summary>Asks whatever is running to stop, because the window is going away.</summary>
     /// <remarks>
     /// A watch outliving its window would keep stepping a transport nobody can see - hours
-    /// of a core on a driven diffusive model. A run or a regime walk cannot be told, and is
-    /// left to the process ending: its worker is a background thread, so it does not keep
-    /// the process alive once the window has closed.
+    /// of a core on a driven diffusive model - and so would a full run or a regime walk.
+    /// Each is told as Stop would tell it, and ends where it next hears; a field solve in
+    /// progress is not interrupted, but its worker is a background thread, so it does not
+    /// keep the process alive once the window has closed.
     /// </remarks>
     public void Abandon() => _stopping?.Cancel();
 
-    /// <summary>Stops what can be stopped, as <see cref="Abandon"/> does, and admits nothing more.</summary>
+    /// <summary>Stops what is running, as <see cref="Abandon"/> does, and admits nothing more.</summary>
     public void Dispose()
     {
         _disposed = true;
@@ -156,6 +181,9 @@ public sealed class RunLease : IDisposable
 
     /// <summary>Cancelled when somebody asks the run to stop.</summary>
     public CancellationToken Stopping { get; }
+
+    /// <summary>Whether the run has ended and the gate been given back.</summary>
+    public bool Ended => _ended;
 
     /// <summary>Ends the run, freeing the gate for the next.</summary>
     public void Dispose()

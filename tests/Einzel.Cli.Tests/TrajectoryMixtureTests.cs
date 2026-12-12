@@ -257,6 +257,24 @@ public sealed class TrajectoryMixtureTests(ITestOutputHelper output) : IDisposab
             () => Commands.FiguresOfMerit.Evaluator("flightTime")(validation.Model!));
     }
 
+    /// <summary>
+    /// The results view, which runs a model and then measures figures of its one ion, refuses
+    /// several species before it runs anything: nothing is stored behind the refusal.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheResultsViewRefusesBeforeItRuns(bool preview)
+    {
+        var path = Write(Beam($"[ {Light}, {Heavy} ]"));
+
+        var refused = Assert.Throws<Core.Errors.EinzelException>(
+            () => Commands.ResultsCommand.Execute(path, preview));
+
+        Assert.Contains(refused.Errors, e => e.Path == "/species");
+        Assert.Empty(Directory.GetFiles(Path.Combine(_root, "results")));
+    }
+
     /// <summary>The estimate bills every species' flights, and the report lists each one's numbers.</summary>
     [Fact]
     public void TheEstimateAndTheReportKnowOfEachSpecies()
