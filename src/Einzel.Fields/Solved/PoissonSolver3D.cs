@@ -126,41 +126,66 @@ public static class PoissonSolver3D
                 0.5 * grid.SpacingX * grid.SpacingX)
             : null;
 
-        while (cycles < maximumCycles && current > tolerance * initial)
+        var switched = false;
+        var budget = maximumCycles;
+
+        while (true)
         {
-            if (hierarchy is null)
+            while (cycles < budget && current > tolerance * initial)
             {
-                Cycle(potential, rightHandSide, mask, coarsen, work, 0);
-            }
-            else
-            {
-                GalerkinCycle(potential, rightHandSide, mask, hierarchy, work);
-            }
-
-            cycles++;
-
-            var next = Residual(potential, rightHandSide, mask, residual);
-
-            if (next >= current)
-            {
-                stalled++;
-
-                // Three cycles without progress, not one. A V-cycle on a geometry
-                // with sub-cell surfaces can spend a cycle going sideways and then
-                // resume; stopping at the first one turns a slow solve into a wrong
-                // answer, which is much the worse failure of the two.
-                if (stalled >= 3)
+                if (hierarchy is null)
                 {
-                    current = next;
-                    break;
+                    Cycle(potential, rightHandSide, mask, coarsen, work, 0);
                 }
-            }
-            else
-            {
-                stalled = 0;
+                else
+                {
+                    GalerkinCycle(potential, rightHandSide, mask, hierarchy, work);
+                }
+
+                cycles++;
+
+                var next = Residual(potential, rightHandSide, mask, residual);
+
+                if (next >= current)
+                {
+                    stalled++;
+
+                    // Three cycles without progress, not one. A V-cycle on a geometry
+                    // with sub-cell surfaces can spend a cycle going sideways and then
+                    // resume; stopping at the first one turns a slow solve into a wrong
+                    // answer, which is much the worse failure of the two.
+                    if (stalled >= 3)
+                    {
+                        current = next;
+                        break;
+                    }
+                }
+                else
+                {
+                    stalled = 0;
+                }
+
+                current = next;
             }
 
-            current = next;
+            // The hierarchy rebuilt from the geometry is the cheap one and is tried first where
+            // its bottom is small. Where it fails - stalls, or runs out of cycles - the one built
+            // from the fine operator finishes the solve from where this one stopped, with a cycle
+            // budget of its own. Only where the choice was the solver's: a caller that asked for
+            // one hierarchy by name gets that one's answer.
+            if (current <= tolerance * initial || hierarchy is not null || galerkin is not null)
+            {
+                break;
+            }
+
+            hierarchy = GalerkinHierarchy3D.Build(
+                OperatorStencil3D.Assemble(mask, potential),
+                mask,
+                0.5 * grid.SpacingX * grid.SpacingX);
+
+            switched = true;
+            stalled = 0;
+            budget = cycles + maximumCycles;
         }
 
         var factor = cycles > 0 ? Math.Pow(current / initial, 1.0 / cycles) : 0.0;
@@ -173,6 +198,7 @@ public static class PoissonSolver3D
                 Sweeps = work.Sweeps + (hierarchy?.Sweeps ?? 0L),
                 CoarsestNodes = hierarchy is null ? work.CoarsestNodes : hierarchy.Coarsest.NodeCount,
                 Galerkin = hierarchy is not null,
+                SwitchedHierarchy = switched,
                 Warnings = WithinAppliedRange(mask, potential, source, current / initial),
             });
     }

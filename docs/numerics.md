@@ -1334,8 +1334,10 @@ How a node gets its value.
   sphere out by 14 percent at 64 intervals and 18 at 128.
 - **A corner keeps the metal's potential**, with the line drawn at a fifth where the plane
   first drew it at a half: at a half the interpolant stood 1.9 percent above a rod's potential
-  beside the rim of its end, at a fifth 0.05. At a tenth, nodes beside a sphere eight cells
-  in radius are taken for corners and the field there is 36 percent out.
+  beside the rim of its end, at a fifth 0.05 - on three sample lines a cell, which is not
+  the worst of it (see "What a dense scan finds beside an edge", below). At a tenth, nodes
+  beside a sphere eight cells in radius are taken for corners and the field there is 36
+  percent out.
 - **A surface near a node leaves that node out below a quarter of a cell**, where the plane
   first said a half: measured on the sphere, a quarter is better at every mesh and a tenth no
   better again.
@@ -1373,6 +1375,46 @@ of a sum is not exactly the sum of the continuations where a node sits on the li
 Every flight through a volume solve that passes within two cells of a conductor moves, so
 the solver-behavior version is 13. On the shipped volume templates almost nothing does:
 see `docs/changelog.md`.
+
+**What a dense scan finds beside an edge (measured 2026-12-11, not fixed).** The potential
+outside a conductor is nowhere above what the conductor holds, and the test that held the
+volume's interpolant to that samples three lines a cell, no nearer the surface than a
+twentieth of a cell: half a percent at most. Five points a cell each way, as near the
+surface as they fall, in free space more than a cell from every wall:
+
+| body, 1000 V in a grounded box | 32 intervals | 64 |
+| --- | --- | --- |
+| cube, faces between planes of nodes | 1041.6 V | 1042.1 V |
+| cube, faces on planes of nodes | 1033.1 V | 1024.1 V |
+| rod on end | 1041.0 V | 1017.9 V |
+| square post standing on a grounded wall | 1083.6 V | 1046.9 V |
+| round post standing on a grounded wall | 1100.8 V | 1112.7 V |
+| a square in a plane, for comparison | - | 1002.0 V (999.8 at 128) |
+
+Four percent above the conductor beside a cube's edges, not falling with the mesh, and a
+tenth beside a round post 1.3 cells from the wall it stands on. Every one of these readings
+is within a tenth of a cell of the surface and within about a cell of an edge or of the
+wall, so an ion there is about to strike, and the region shrinks with the cell. The
+interpolant with no continuation reads three percent *low* at the same points (973.7 V at
+the cube's worst point, against 1041.6), so the continuation has changed the sign of the
+error beside an edge and not its size. Part of it is not the continuation's at all: along
+a face, past its edge, the potential on the plane of the face is flat and then falls, and a
+cubic through that kink stands above the flat side by a fourteenth of the first fall. The
+rest is a node two in from one face and one in from the other, which takes the nearer
+face's line and is read by the cells against both.
+
+Two rules that removed this in a plane were tried and are not kept. Asking every line a
+node is offered whether it is at a corner, as the plane does, took the rod to 1019.4 and
+1008.7 V and the square post to 1029.8, left the cube at 1032.9 and 1037.2 - and put the
+field a tenth of a cell from the sphere 87 percent out at 32 intervals, where it is 6.4:
+a sphere four cells in radius is all corners by that rule. Leaving a free node out of its
+line where the surface is within half a cell of it as well, the plane's setting, put the
+field beside the sphere 27 percent out at 64 intervals and changed the cube and the posts
+by under a percent. A looser threshold for the later lines
+(a half, where the soonest keep a fifth) keeps the sphere and gains little: cube 1032.9 and
+1037.2, rod 1023.9 and 1023.8. `VolumeOvershootTests` holds each reading between a floor
+and a ceiling, so it fails on the day the volume's interpolant is repaired there, as well
+as on the day it gets worse; the plane's square is held under half a percent.
 
 ### Inside an ideal grid: the grid's own potential, joined to what is read outside
 
@@ -1470,6 +1512,26 @@ that is what the choice is made on — and it needs no solve to evaluate. The th
 to four hundred sweeps over a grid that does not shrink when the mesh is refined.
 
 `SolveReport.Galerkin` says which ran, so the choice is never invisible.
+
+**And where the pick fails, the other finishes the solve.** The choice is made from the
+geometry before anything is solved, and it can be wrong. A square bar running through a
+slab whose two large faces are mirrors - a cross-section's square written as a volume -
+has a thick body and a small bottom, so it is given the hierarchy rebuilt from the
+geometry, and on that the residual stops falling after one cycle: the solve gave up at 45
+percent of its first residual after four cycles and reported that it had not converged, at
+8, 16 and 32 cells of slab alike, where the hierarchy formed from the fine operator takes
+ten cycles. With two of the bar's faces on planes of nodes it did not stall and ran out its
+two hundred cycles at two parts in ten million. Mirror faces are what it takes: the same
+bars in a slab with grounded faces converge in 19 to 30 cycles, and a cube, a rod and a
+sphere in a cubic box converge with any faces mirrored, slowly (a cube at 64 intervals with
+four mirror faces: 178 cycles against 12). So a solve left to choose that fails on the
+cheap hierarchy - stalls, or runs out of cycles - is carried on from where it stopped on
+the other, with a cycle budget of its own, and `SolveReport.SwitchedHierarchy` says so. A
+solve the cheap hierarchy converges on is the solve it was, to the bit, and a caller that
+names a hierarchy gets that one. What a switched solve holds is the larger hierarchy's
+memory, which is more than `einzel estimate` said: the estimate asks which hierarchy will
+be picked and cannot know the pick will fail. `HierarchyFallbackTests`. Why mirrors stall
+the rebuilt hierarchy is not established.
 
 ### Two things worth keeping about how it was built
 
@@ -2137,3 +2199,57 @@ motion is exactly decoupled from the radial coordinate. A designed invariance is
 blindness — the quantity an instrument is built to make independent of everything else is
 the one least able to tell you the rest is right. What caught it was `E = -grad U` and
 energy conservation, the two checks that span the components.
+
+## Image charges: what the flown space-charge methods leave out, measured
+
+The direct sum is a packet in free space, and particle-in-cell solves in an earthed box of
+its own that travels with the packet. Neither has the electrodes in it, so neither has the
+charge a packet draws onto the metal beside it. (The mean-field method for a density does:
+its Poisson solve is on the instrument's mesh, and the conductors screen it exactly.)
+
+**How it is read.** One Poisson solve on the instrument's own mesh, every electrode earthed,
+with the packet's charge as the source: the packet's field with its images in it. At the
+middle of a round packet the packet's own field is nothing by symmetry - and a central
+difference of an even function is nothing exactly - so the field read at the middle node is
+the images' alone, with no free-space field to subtract.
+
+**Held to a closed form.** A line charge between two earthed planes a distance `H` apart has
+images of alternating sign at `-d + 2nH` and `d + 2nH`. The second family cancels in pairs
+and the first sums to `-(lambda / 4 epsilon0 H) cot(pi d / H)`, toward the nearer plane; as
+`H` grows that is the one image of a single plane. In a box eight times as wide as it is
+tall, on a quarter-millimeter cell, with a packet a millimeter across:
+
+| height `d` of 40 mm | measured | the cotangent | apart |
+| --- | --- | --- | --- |
+| 5 mm | -1.70436 V/m | -1.70415 | 1.2e-4 |
+| 10 mm | -0.705907 V/m | -0.705881 | 3.7e-5 |
+| 20 mm | 0.00000 V/m | 0 | nothing, to the figures printed |
+
+**In the linear ion trap's cross-section**, a line packet moved from the axis toward an x
+rod, per picocoulomb a meter:
+
+| from the axis | image field | of a 0.25 mm packet's own largest field | an earthed pipe of 4.75 mm |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | 0 |
+| 0.45 mm | 0.205 V/m | 0.63 % | 0.358 V/m |
+| 1.0 mm | 0.518 V/m | 1.60 % | 0.835 V/m |
+| 2.0 mm | 1.494 V/m | 4.61 % | 1.942 V/m |
+| 3.0 mm | 3.772 V/m | 11.6 % | 3.994 V/m |
+| 4.0 mm | 11.34 V/m | 34.9 % | 11.08 V/m |
+
+A packet twice as wide reads the same image field to five figures out to 3 mm: the images
+are far from the packet and see its charge and not its shape. So the fraction goes as the
+packet's width - a round Gaussian line's own largest field is `0.4513 lambda / (2 pi
+epsilon0 sigma)`, at 1.585 sigma from its middle - and a cloud cooled to 50 um a millimeter
+off the axis feels a third of a percent of its own field from its images. The rods are not a
+pipe: with the gaps between them they draw 0.62 of a pipe's image field at a millimeter and
+almost all of it near a rod.
+
+**So it is a small term where the trap's cloud lives**, and a large one in the last two
+millimeters before a rod, where an ion is on its way out. Nothing was built on this:
+`ImageChargeStudy` holds the measurement.
+
+**Found on the way**: the engine carries two values of the vacuum permittivity,
+8.8541878128e-12 (the collision models) and 8.8541878188e-12 (the density's self-field) -
+two CODATA adjustments, seven parts in a billion apart. Not a number anything here resolves,
+and one constant too many.

@@ -711,8 +711,7 @@ public static class EstimateCommand
             var launch = new Transport.PhaseState(
                 coarse.SourcePosition, coarse.SourceDirection * coarse.LaunchSpeedSi());
 
-            var point = coarse.DetectorPoint;
-            var normal = coarse.DetectorNormal;
+            var detector = Transport.Integration.DetectorSurface.Of(coarse);
 
             var span = spanSeconds ?? coarse.MaximumFlightTimeSi;
 
@@ -758,8 +757,7 @@ public static class EstimateCommand
                     species,
                     field,
                     settings,
-                    (in Transport.PhaseState state) =>
-                        Core.Geometry.Vec3.Dot(state.Position - point, normal),
+                    detector,
                     collisions: DeclaredFlight.Collisions(coarse, gas, species)))
                 / 1000.0;
             var covered = flown.FlightTimeSeconds;

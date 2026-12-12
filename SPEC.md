@@ -2571,7 +2571,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-two schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-three schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -2982,10 +2982,12 @@ published numbers.
   channel's report, silent at 1e-11 - a hundredth of the shipped allowance; controls on a
   static lens and on the second channel of the driven funnel; the lens loosened to 1e-1, 1e-2
   and 1e-3 silent at the shipped allowance, with a kilovolt node as its control). Mutation-checked: see
-  `docs/changelog.md`. **Not done:** `SensitivityFields` and `PlanarMirror.Build` call the
-  solver themselves and still discard or do not surface its report, and `BasisFieldSet` keeps
-  its reports without anything reading their warnings; the mean-field and particle-in-cell
-  solves have a source and are rightly outside it. No published number moves and none needs
+  `docs/changelog.md`. **Since done:** `SensitivityFields` returns its
+  solves' warnings, and `PlanarMirror` and `BasisFieldSet` each have a `Warnings` list made
+  from their reports (`SolveReport.Findings`: the solver's own findings, and
+  `field.not-converged` for a solve that stopped short), which a `MirrorPair` puts on every
+  flight (`UnreadSolveReportTests`, six cases, each mutation-checked). The mean-field and
+  particle-in-cell solves have a source and are rightly outside it. No published number moves and none needs
   re-measuring: the check reads a solved field and changes none.
   **Found by it, and not a defect any document reaches:** a hand-built 17-node mask with
   every face a mirror and two 2x2x2-node cubes at 1000 and 1010 V, handed to
@@ -3186,12 +3188,38 @@ published numbers.
   fail a test. The solver-behaviour version is 14. **Stated**: the rule that a node takes
   the lines reaching it soonest is the volume's, worth about a tenth of the RMS error
   beside the rod in the plane, and no plane test holds it; the line for a surface too near
-  a node is a half in the plane and a quarter in the volume, and whether the volume
+  a node is a half in the plane and a quarter in the volume; whether the volume
   overshoots where a conductor meets a grounded face, as the plane did at a quarter (513 V
-  beside a 500 V tube), is not measured; a cell a plate thinner than a cell passes through
+  beside a 500 V tube), **has since been measured: it does** (next entry); a cell a plate thinner than a cell passes through
   is read as solved, with no step in the potential and a kink of half the nominal field;
   and at the four points where the rod's surface runs along a line of nodes the error
   stops falling near a tenth of a percent.
+- **The volume interpolant stands percents above a conductor beside its edges, and a tenth
+  above it where it meets a grounded wall (measured 2026-12-11, open).** The two questions
+  the last entries left unmeasured. Scanned five points a cell each way, in free space more
+  than a cell from every wall: 1041.6 and 1042.1 V beside the edges of a 1000 V cube at 32
+  and 64 intervals, 1041.0 and 1017.9 beside a rod's end, 1100.8 and 1112.7 beside a round
+  post 1.3 cells from the grounded wall it stands on; a square in a plane reads 1002.0. All
+  within a tenth of a cell of the surface and about a cell of an edge, where the plain
+  interpolant reads three percent low. The earlier "0.05 percent beside a rod's rim" was
+  three sample lines a cell. Two of the plane's rules were tried in the volume and break
+  the sphere (87 and 27 percent out); neither is kept. Evidence: `VolumeOvershootTests`,
+  ten cases, each volume reading held between a floor and a ceiling so the test fails when
+  it is repaired. No shipped number moves: nothing in the engine changed for this.
+  `docs/numerics.md`, "What a dense scan finds beside an edge".
+- ~~**A volume solve given the wrong coarse levels gave up unconverged** (found 2026-12-11
+  measuring the above).~~ **Fixed the same day.** A bar through a slab with mirror faces is
+  given the hierarchy rebuilt from the geometry, on which the residual stalls: 45 percent
+  of the first residual after four cycles, reported as not converged, where the hierarchy
+  formed from the fine operator takes ten. A solve left to choose that stalls or runs out
+  of cycles now finishes on the other hierarchy (`SolveReport.SwitchedHierarchy`); one that
+  converges is unchanged to the bit, so the solver-behaviour version stays at 14. Evidence:
+  `HierarchyFallbackTests` (five cases: the stall at two thicknesses with the two fields
+  1.4e-5 V of 1000 apart, the solve that runs out of cycles, the untouched control, and the
+  builder's route). **Open**: why mirror faces stall the rebuilt hierarchy; a switched
+  solve holds more memory than `einzel estimate` stated; and the rebuilt hierarchy is slow
+  wherever faces are mirrors (a cube with four: 178 cycles against 12), which a better pick
+  would avoid.
 - ~~**The CLI accepts any unknown `--flag`** (confirmed): `--vtuu` runs with defaults and exits
   0. The model format refuses an unknown key for exactly this reason (Amendment 14).~~ **Done,
   2026-12-06.** Every verb and sub-verb refuses an unknown, doubled or valueless flag, a switch
@@ -3333,7 +3361,7 @@ published numbers.
   none warned (the changelog entry has the selection). **Not surveyed** on that build:
   `astral-3d`, `compact-astral-3d`, `linear-ion-trap-3d`, `pnnl-ion-funnel` and the three TIMS
   templates.
-  The format still carries one detector.
+  The format carried one detector plane until schema 0.24 (`detector.planes`, R3 below).
 - **Landing on a member's surface is still a sign test patched case by case** (reported,
   2026-11-24, by the forty-second review of the `render surface` branch; not fixed). A member
   finite only inside a box reads +infinity outside it, and the integrator recovers an inner
@@ -3552,8 +3580,19 @@ that this was started**, which the entry itself said was owed; that is still to 
 union and subtraction of primitives, placing and rotating a solved element the way a SIMION
 workbench places an array, an ideal transparent grid as an electrode kind, and more than one
 detector. **Two of the five are built (2026-12-08).** More than one detector, as electrodes
-that collect (`detector.collectors`, schema 0.19), for trajectory runs; a second *plane*,
-and collectors in a density run, are not. And the ideal grid: `"transparent": true` on an
+that collect (`detector.collectors`, schema 0.19) and as further planes (`detector.planes`,
+schema 0.24, 2026-12-10), for trajectory runs; neither in a density run. A flight ends at
+whichever plane the ion reaches first, through one stop surface every flight asks for
+(`DetectorSurface.Of`; a source scan holds every flight to it); each plane has a name and
+may have a radius; arrivals are itemized by plane and a miss is `missed <name>`. Evidence,
+`DetectorPlanesTests` (24 cases) and `PacketSeveralPlanesTests`: in zero field, of 1,500
+thermal ions from a point source the 378 whose straight line ends above a side plane end on
+it, each where and when its line says to a part in 10^15, and the other 1,122 fly to the
+bit as with no further plane; a space-charge packet's members land on the plane crossed
+first (the packet integrator's straight-line landing is bisected where the nearest plane
+changes inside a step, and with one plane asks nothing more). **Not done**: a further plane
+in a density run or in `einzel compare`; drawing the planes; a mesh estimate that sends the
+ion to a different plane on the coarser mesh is declined, by a check no test exercises. And the ideal grid: `"transparent": true` on an
 electrode (schema 0.20) holds its potential and stops nothing, for trajectories and for a
 density, in a cross-section and a volume. Evidence, `TransparentGridTests`: an ion
 accelerated to a grid and drifting past it arrives at 1.764233 us against a closed form of
@@ -3622,6 +3661,34 @@ two single-threaded loops above.
 
 **R6. Space charge that knows about the electrodes.** PIC solves in an earthed box round the
 packet: no image charge on a conductor, no continuous-beam mode.
+**What is being left out is now measured (2026-12-11), and in the linear ion trap it is
+small.** One Poisson solve on the trap's own cross-section mesh, every electrode earthed and
+a line packet's charge as the source, gives the packet's field with its images; at the middle
+of a round packet its own field is nothing, so what is read there is the images' alone. The
+reading is held to a closed form first - a line charge between two earthed planes, whose
+images sum to a cotangent - to 1.2e-4 and 3.7e-5 at an eighth and a quarter of the gap, and to
+nothing half way. In `linear-ion-trap`, as a fraction of the packet's own largest field:
+
+| packet's middle, from the axis | image field, per pC/m | of a 0.25 mm packet's own | of a 0.5 mm packet's own |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | 0 |
+| 0.45 mm | 0.205 V/m | 0.63 % | 1.26 % |
+| 1.0 mm | 0.518 V/m | 1.60 % | 3.19 % |
+| 2.0 mm | 1.494 V/m | 4.61 % | 9.21 % |
+| 3.0 mm | 3.772 V/m | 11.6 % | 23.2 % |
+| 4.0 mm (0.75 mm from the rod) | 11.34 V/m | 34.9 % | 67 % |
+
+The image field does not depend on the packet's width (the two widths agree to five figures
+out to 3 mm), so against the packet's own field it goes as the width: a cloud cooled to
+50 um feels a third of a percent of its own field from its images a millimeter off the axis.
+Four rods with gaps between them draw 0.62 of what an earthed pipe of the same radius would
+at 1 mm, and nearly all of it by 3 mm. So for a cooled cloud near the axis the images are a
+percent-level correction to a self-field whose effect on the scan was itself measured as
+nothing (`docs/changelog.md`, the Kohn-theorem entry); they matter in the last two
+millimeters before a rod, where an ion is already being ejected, and for a cloud that fills
+the trap. That ranks building them into the packet integrators below the other R items.
+Evidence: `ImageChargeStudy` (four cases). **Not measured**: a point-like packet in a volume,
+where the images are weaker still; a time-of-flight packet between plates.
 
 **R7. Sources, recording, and control in flight.** One Gaussian cloud per model, no time of
 birth, no mixed masses in a trajectory run, no recording at declared planes, and no per-step
