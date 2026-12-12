@@ -899,3 +899,9 @@ Carried forward from v26.1.0 until they change:
   summary for each plane. Use it for the size of a packet at an aperture, the energy between
   two stages, or when ions pass a point. Recording does not change the run's other numbers.
   Trajectory runs without space charge only. `docs/model-format.md`.
+
+- **Stop works for results and the regime view.** The window's Stop button now stops a
+  results run and a regime walk as well as a watched run. A stop takes effect at the next
+  point the run reports, between two figures of merit, or at the next step of a regime
+  walk's flight; a field solve in progress finishes first. A run stopped before it finished
+  stores nothing; one stopped while its figures were being measured keeps its stored result.
