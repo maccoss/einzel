@@ -287,7 +287,11 @@ transmission goes from 1 to 0. Nothing in the templates was changed by that amen
 mirrors' caps are edge profiles now**, bit-identical and unwarned. **Seven more templates and
 five examples carry their electrodes a cell past the wall now** (2026-12-11), also bit-identical:
 four are cleared and eleven elements remain pinned in `SharedFaceCorpusTests`, seven of them
-with three or four nodes where they had 59 to 234. Item 11 of *What to do next* has what is left.
+with three or four nodes where they had 59 to 234. **Those seven and the two Paul trap
+examples are cleared now** (2026-12-12): the ring stacks by moving their mesh a tenth of a cell
+(`meshShift`), which is a different solve and moved their numbers, and the examples by
+carrying their ring past the wall, which is not. Two remain pinned, the einzel lens on purpose
+and the Paul trap template. Item 11 of *What to do next* has what moved and what is left.
 
 **Two traps in measuring it, both general.** Moving the domain face itself moved the mesh: the
 ion funnel's radius is exactly 64 cells, and growing it by anything made it 128, which the first
@@ -4614,23 +4618,51 @@ the UI and render threads.
      to 528,900 node values each). The Kingdon trap and the three TIMS templates no longer
      carry `mesh.node-on-shared-face` (the TIMS front end and the tandem tunnel still carry
      `mesh.face-beside-node-plane`, which is another matter). **Eleven elements remain.**
-     - *The funnels and the traveling-wave guide, three or four nodes each* (from 59 to 234):
-       where a ring's side face crosses the wall on a line of nodes. Clearing those moves
-       geometry by a fraction of a cell and their numbers with it - a change for its own
-       review. **Or a decision about the check**: such a node is one more node of a face lying
-       on a line of nodes, which the face slack already gives to the conductor at every other
-       node of that line without a warning; the check could pass over a face that *crosses* a
-       grounded wall (the conductor on both sides of the wall there) and keep flagging one
-       that lies *in* it. `GroundedFaceNodeTests.AFaceCrossingTheEdgeOnALineOfNodesIsACoinToo`
-       asserts the opposite on purpose, so this is a choice to make and not a fix to slip in.
+     - ~~*The funnels and the traveling-wave guide, three or four nodes each* (from 59 to 234):
+       where a ring's side face crosses the wall on a line of nodes.~~ **Done, 2026-12-12, by
+       moving the mesh; the check is unchanged.** Decided by the owner: the check is right, so
+       the geometry or the mesh moves and the numbers are re-measured. `ion-funnel`,
+       `pnnl-ion-funnel`, `travelling-wave-guide` and the five examples built on the funnel and
+       the guide each declare `meshShift`, a tenth of a cell, added to both axial bounds of the
+       solve (as `astral-3d` has `meshShiftZ`), so the spacing is unchanged and no ring face
+       lies on a column of nodes; the funnel's top edge is also `outerRadius + meshShift`, a
+       tenth of a cell inside its rings, which takes a row off its first ring's inner face at
+       the entrance wall. All eight trip on nothing - the declared solve, and the
+       twice-the-cell companion where a run makes one (the guide's) - and none gained
+       `mesh.face-beside-node-plane`.
+       `SharedFaceCorpusTests.WithItsMeshShiftRemovedARingStackTrips` is the control: with the
+       shift taken out each trips on exactly its old 3 or 4 nodes. **It is a different solve,
+       and what moved is re-measured**: the PNNL threshold 0.165 / 0.584 / 0.911 / 0.973 /
+       0.990 to 0.164 / 0.578 / 0.920 / 0.976 / 0.991 (same build, before and after); the
+       guide's wave speed 3002.6 to 2989.1 m/s against 3000 declared, its captured transit at
+       half the wave speed 8.697450 to 8.696941 us and its spread across injection speeds
+       0.150 to 0.140 us; the funnel's single ion 28.779 to 28.648 us and its exit radius
+       1.588 to 2.446 mm. **That last number was never mesh-converged**: the same ion leaves
+       at 1.59, 2.41, 2.45, 0.02 and 0.66 mm for mesh shifts of 0, 0.05, 0.1, 0.2 and 0.3 of a
+       cell, arriving every time (`docs/pressure.md`). **Not re-measured**: the PNNL funnel's
+       low-m/z cutoff (a hand study in trajectory mode, already a realization on older
+       collision streams).
      - *The einzel lens, 148*: left as it is on purpose. The first tutorial's first warning is
        this one, on this template, and it teaches the reader to clear it by carrying the
        center tube past the wall (`TutorialFirstLensTests` requires the warning before the edit
        and none after). Clearing it in the template would take the lesson away.
-     - *The Paul trap and its two examples, 35 each*: the ring is an outline, and moving its
-       outer vertices up changes the rounding along its side edges: 6,281 of 8,385 node values
-       move by at most 1.7e-15 of a volt per volt. Harmless, and not the same solve to the
-       bit, which a test of the trap's field holds it to; left for a change that re-pins it.
+     - *The Paul trap's two examples, 35 each*: **done, 2026-12-12.** Their ring is a rectangle
+       (the flat-annulus geometry), carried a cell past the wall: `einzel run --json` and the
+       exported field are the same before and after, value for value, with the warning gone.
+     - *The Paul trap template, 35*: **assessed and left, with the measurement.** Its ring is
+       an outline; with the two outer vertices at `ringOuterRadius + cellSize` it trips on
+       nothing, and the 28 Paul trap tests pass but for the one that asserts the warning is
+       there. Of what the ideal trap prints, the effective radius, the multipoles, the
+       secular lines and its edge do not move, and one control does (beta at a 1.6 mm launch
+       and 600 V, 1.16453 to 1.16952). But the solve differs by rounding (1.7e-15 V of a
+       volt), and the holed variants' edges are chaotic: the two-hole edge bisected at 758.59-758.79 V reads
+       757.62-757.81, the 200-cycle strip's first lost and last held go 759.25 / 761.50 to
+       759.00 / 760.50 V, the cloud edges move in the fourth decimal inside their intervals
+       (the stretch's recovery 0.0030 to 0.0029). No conclusion changes. What stops it is
+       that most of the endcap-hole write-up's tables (200-ion clouds, eight paired clouds,
+       2000-cycle holds, three tolerances) were measured by hand and are in no test, so
+       clearing the warning honestly means re-running that study. **One pinned template
+       remains besides the lens.**
    - **The single-conductor coin**: a face on a node plane makes the arms lying in that plane cut
      or graze on the last bit. Measure how common it is (the funnel's first and last rings have
      it; round-number geometry on round-number meshes will often), then decide whether it wants a

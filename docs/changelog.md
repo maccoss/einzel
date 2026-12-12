@@ -8493,6 +8493,126 @@ Two findings from Stage 1 that bear on the spec:
   code is the cloud loop's, which is tested there). **Not done**: the one drawn path of a
   model with no cloud is still flown twice, which is most of an Astral redraw.
 
+- **The ring stacks' corner nodes are off the grounded wall, by moving the mesh, and their
+  numbers are re-measured.** Eleven shipped solved elements still carried
+  `mesh.node-on-shared-face` after their electrodes were carried a cell past the wall: the two
+  funnels, the traveling-wave guide and four of the examples built on them, with three or four
+  nodes each where a ring's side face crosses the wall on a line of nodes, and the einzel lens
+  and the Paul trap with its two examples. The entry that left them offered a choice - move
+  the geometry, or have the check pass over a face that crosses a wall. Decided: the check is
+  right. Nine of the eleven are cleared, and the check is untouched.
+
+  **Where the nodes were is arithmetic.** A mesh rounds its interval count up to a power of
+  two, so the funnel's columns are 52 mm / 256 apart, not the 0.25 mm asked for, and land on a
+  ring face (every 2 mm, and 0.5 mm after) at 6.5, 26 and 32.5 mm; the guide's are 28 mm / 512
+  apart and land at 7, 14 and 21 mm; the PNNL funnel's are 114 mm / 512 apart from -2 mm and
+  land at 26.5, 55 and 83.5 mm. The funnel's fourth node is (0, 12) mm, where its first ring's
+  inner face, on row 48, crosses the entrance wall.
+
+  **`meshShift`, a tenth of a cell, as `astral-3d` has `meshShiftZ`.** A derived parameter in
+  each document (`cellSize / 10`, or its negative), added to both axial bounds of the solve, so
+  the spacing is what it was and every column is a tenth of a cell from where it stood. The
+  columns and the faces then differ by a fixed remainder - in the funnel, in units of
+  1/640 mm, `130 k - 16` is never `1280 r` or `1280 r + 320`, since 10 divides the one side
+  and not the other - so it is no face on a column and not merely few, and the nearest miss is
+  0.03 of a cell, thirty times outside what `mesh.face-beside-node-plane` looks for. The sign
+  is chosen per document so nothing ends up outside its solve: negative in the funnel (its
+  source is at x = 0) and in the PNNL funnel (its density grid starts at `domainMinX`),
+  positive in the guide (its detector is at the far wall). The funnel's top edge is also
+  `outerRadius + meshShift`, a tenth of a cell inside its rings, which takes the row off the
+  first ring's inner face. The five examples built on the funnel and the guide carry the same
+  edits, `travelling-wave-ballistic` included, which tripped on nothing because its rings hold
+  nothing.
+
+  | nodes on a grounded wall | before | after |
+  | --- | --- | --- |
+  | `ion-funnel`, example `ion-funnel-rf` | 4 | 0 |
+  | example `ion-funnel-no-rf` | 3 | 0 |
+  | `pnnl-ion-funnel` | 3 | 0 |
+  | `travelling-wave-guide`, examples `travelling-wave-guide`, `-capture` | 3 | 0 |
+  | examples `paul-trap-held`, `paul-trap-ejected` | 35 | 0 |
+  | `paul-trap` | 35 | 35 |
+  | `einzel-lens` | 148 | 148 |
+
+  None gained `mesh.face-beside-node-plane`, and the guide's twice-the-cell companion solve,
+  which had warned too, is clean. `FaceOnNodePlaneSurveyTests` lost eight rows with it: the
+  ring faces on interior columns are gone as well (16 elements to 8), and the PNNL funnel's
+  mask no longer differs from the exact comparison's, where it had in 200 places.
+
+  **It is a different solve, and this is what moved**, each measured on the same build before
+  and after (`origin/main` at 6e54e25 against this branch):
+
+  | | before | after |
+  | --- | --- | --- |
+  | PNNL threshold at 10 / 15 / 20 / 25 / 30 Vpp | 0.16548 / 0.58396 / 0.91111 / 0.97255 / 0.99020 | 0.16410 / 0.57755 / 0.91956 / 0.97624 / 0.99148 |
+  | guide, wave speed against 3000 m/s declared | 3002.6 (0.09 %), reversed -2987.3 | 2989.1 (-0.36 %), reversed -2994.6 |
+  | guide, `einzel run` flight time | 8.724843 us | 8.728686 us |
+  | guide, transit at 0.6 to 1.4 of the wave speed | 8.754 to 8.875 us, spread 0.150 | 8.752 to 8.868 us, spread 0.140 |
+  | example `travelling-wave-capture` | 8.697450 us | 8.696941 us |
+  | guide at a third of the amplitude, spread | 3.373 us | 3.364 us |
+  | guide, arrivals of 12 at 0 / 100 / 200 / 400 / 800 V of confinement | 5 / 2 / 4 / 3 / 2 | 5 / 2 / 5 / 2 / 2 |
+  | the same at half the frequency, 200 / 400 V | not re-run (recorded 1 / 1) | 2 / 1 |
+  | funnel, `einzel run` flight time | 28.779085 us | 28.648106 us |
+  | funnel, exit radius and radial speed, vacuum | 1.588 mm, 864.6 m/s | 2.446 mm, 2390.5 m/s |
+  | funnel in 1e-2 mbar | 1.560 mm, 1015.3 m/s, struck | 1.916 mm, 350.2 m/s, struck |
+  | funnel in 1e-1 mbar | 0.138 mm, 166.9 m/s | 0.135 mm, 166.8 m/s |
+  | funnel, entry at 9 and 11 mm | lost on ring-22, ring-10 | lost on ring-23, ring-12 |
+  | example `ion-funnel-no-rf`, where it strikes | 19.596722 us | 19.610275 us |
+
+  The PNNL curve moves by at most 0.008 (at 20 Vpp) and its 50 percent point is still near
+  14 Vpp; the register's headline row now carries the new five and keeps the old. The wave
+  speed's "0.09 percent" was the luckier of two readings that already disagreed by half a
+  percent between the two directions; it is 0.36 now and the two directions are closer. The
+  examples' expectations did not need to change: `travelling-wave-ballistic` is still
+  18.000000 us, capture is 3.4 percent from its 9.0 us against a 10 percent tolerance, and
+  the funnel pair still goes from transmitted to lost on a ring.
+
+  **The funnel's exit radius was never a converged number, and this is how that was found.**
+  It moved by half again for a tenth of a cell, so the same ion was flown on five meshes:
+  shifts of 0, 0.05, 0.1, 0.2 and 0.3 of a cell put it out at 1.59, 2.41, 2.45, 0.02 and
+  0.66 mm, with flight times from 27.4 to 28.8 us. It arrives every time. Where in its RF
+  bounce it crosses the exit plane is set by the last rings' field more finely than a 0.25 mm
+  cell holds it, so the vacuum row of the gas table was one draw, and `docs/pressure.md` now
+  says so beside the new one. The damped row barely moved, which is the same statement from
+  the other side.
+
+  **The Paul trap's examples are cleared and its template is not, with a measurement behind
+  the difference.** The examples' ring is a rectangle; carried a cell past the wall,
+  `einzel run --json` and the exported field are the same value for value. The template's ring
+  is an outline, and with its two outer vertices at `ringOuterRadius + cellSize` it trips on
+  nothing and 27 of 28 Paul trap tests pass, the other being the one that asserts the warning.
+  But the solve then differs by rounding, and the holed variants' edges are chaotic: the
+  two-hole edge bisected at 758.59 to 758.79 V reads 757.62 to 757.81, the 200-cycle strip's
+  first lost and last held go from 759.25 / 761.50 V to 759.00 / 760.50, cloud edges move in
+  the fourth decimal inside their intervals, and one control of the ideal trap moves (beta at
+  a 1.6 mm launch, 1.16453 to 1.16952). No conclusion changes. Most of the endcap-hole
+  tables were measured by hand and are in no test, so clearing the warning means re-running
+  that study, and it was put back. The lens is left on purpose, as before.
+
+  **Tests.** `SharedFaceCorpusTests` pins two elements where it pinned eleven, holds the three
+  templates to the same solve bit for bit against their electrodes cut back flush (76, 233 and
+  175 nodes flush, none carried past), and has a new control,
+  `WithItsMeshShiftRemovedARingStackTrips`: each of the three templates and four examples
+  trips on nothing as shipped and on exactly 4, 3 or 3 nodes with the shift set to nothing,
+  the counts being the arithmetic above. Setting the funnel template's shift to nothing fails
+  it, the bit-identity case and the pinned table, and nothing else in the class. The detector
+  itself was not mutated here; `GroundedFaceNodeTests` holds it.
+
+  **Got wrong on the way.** The first plan for the funnel's top edge was
+  `outerRadius + meshShift` with a positive shift: 16.025 mm at a 0.25 mm cell is 64.1
+  intervals, which rounds to 128 and doubles the rows - the trap `docs/numerics.md` already
+  records for this same funnel. Caught on paper; the shift is negative there. The guide's
+  arrival counts were first re-taken through `einzel preview`, which read 6 of 12 at 200 V
+  where the test's own flight reads 5: the edge is ragged enough that two tolerances count it
+  differently, so the table is the test's method throughout. And the first account of the
+  Paul trap said nothing of the ideal trap's moved; one control had, and the diff said so.
+
+  **Not done.** The PNNL funnel's low-m/z cutoff was not re-measured: a hand study in
+  trajectory mode, in no test, and already a realization on older collision streams. The
+  Paul trap template, as above. The solver-behavior version stays at 15: templates and
+  examples are documents, and a stored result of one of these models reads as drifted
+  through its model hash, which is the right reason.
+
 - **An electrode may be a part read from a STEP file (schema 0.29), and files from a CAD program were the test.** Geometry import stopped at STL: a closed surface of triangles somebody else's program had already cut, with no unit in the file. STEP is what a CAD program writes for a solid, and it was the first thing on the list of what a SIMION user looks for. A `mesh` electrode's `file` may now be a STEP file (AP203, AP214 or AP242), told from its first line and not its name; from there on it is a mesh like any other, with the same offsets, scale, turns and holes.
 
   **Read by code written for the purpose, in `Einzel.Core/Geometry`, with no library linked** (LIC-1): a parser for the file's records (`StepFile`), the curves and surfaces as maps (`StepGeometry`), a face cut into triangles (`StepFace`, over `StepPolygon`), and the walk from a solid to its faces (`StepReader`). Faces on planes, cylinders, cones, spheres, tori and B-spline surfaces; edges that are lines, circles, ellipses or B-spline curves, rational or not. A face on anything else (a surface of revolution or extrusion, an offset surface) and an assembly of placed parts are refused by name, saying to export STL.

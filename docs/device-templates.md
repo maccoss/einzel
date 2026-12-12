@@ -474,8 +474,12 @@ Acceptance falls off with entry radius the way a funnel's should:
 | 1 mm | through |
 | 3 mm | through |
 | 6 mm | through |
-| 9 mm | lost on `ring-22` |
-| 11 mm | lost on `ring-10` |
+| 9 mm | lost on `ring-23` |
+| 11 mm | lost on `ring-12` |
+
+Which ring takes a lost ion is the mesh's as much as the funnel's: on the mesh before it was
+moved a tenth of a cell off the ring faces (`meshShift`), the last two rows read `ring-22`
+and `ring-10`.
 
 > **No gas.** A real funnel runs at around a millibar and the collisions are half
 > the mechanism - they damp the radial motion so ions settle onto the axis instead
@@ -2411,11 +2415,16 @@ entry radii from 0.1 to 1.2 mm that arrive, on a 2 mm bore:
 | --- | --- |
 | none | **5** |
 | 100 V | 2 |
-| 200 V | 4 |
-| 400 V | 3 |
-| 800 V | 1 |
-| 200 V at half the frequency | 1 |
+| 200 V | 5 |
+| 400 V | 2 |
+| 800 V | 2 |
+| 200 V at half the frequency | 2 |
 | 400 V at half the frequency | 1 |
+
+The edge is ragged, so single counts move with the mesh: before the mesh was moved a tenth of
+a cell off the ring faces (`meshShift`) the 200 V and 400 V rows read 4 and 3, and 200 V at
+half the frequency read 1; the 800 V row read 1 on an older engine. No row has ever read above
+the first.
 
 **The window is narrow at both ends, and that is the explanation rather than a
 disappointment.** Above about 200 V on this ring pitch the confining drive's own
@@ -3580,6 +3589,11 @@ collecting face is where the detector is by construction and cannot drift from i
 count or a pitch changes. It is the same fault the TIMS front end had, fixed the same way.
 Re-measured at the five published amplitudes, the threshold moved by at most 0.013; the
 numbers and the two validity violations they carry are in `docs/literature-targets.md` §5.
+
+The field solve's mesh has since been moved a tenth of a cell toward the inlet (`meshShift`),
+so that no plate's side face lies on a column of mesh nodes where it meets the grounded outer
+wall; three did, at 26.5, 55 and 83.5 mm. The threshold moved by at most 0.008 for it, and the
+register has both sets.
 
 ### The exit had to have something behind it
 
