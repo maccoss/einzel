@@ -2628,7 +2628,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-five schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-six schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -3723,10 +3723,12 @@ surface~~ - `einzel render surface`, on the CLI only so far (on the linear ion t
 axial well off the data, about 3.85 V deep at the end sections' middles, `docs/rendering.md`).
 The viewport and stills now name a driven field's instant. **Still open**: a cutting plane and a
 color map of the field in the window, the surface view in the window, and picking an electrode for
-its name and potential. **Found 2026-12-11 and open**: a cross-section looked at straight along z
-(`render still --view side` on `rectilinear-trap`) shows no metal at all - its conductors are
-prisms with no end caps, and seen end-on an uncapped wall has no area. An outline along each
-prism's rim would show it.
+its name and potential. ~~A cross-section looked at straight along z showed no metal at all~~ - found
+2026-12-11 (`render still --view side` on `rectilinear-trap`: its conductors are prisms with no
+end caps, and an uncapped wall seen end-on has no area) and fixed the next day: each prism's
+outline at both ends of its drawn depth is drawn as a line in the conductor's own color,
+darkened, so end-on an electrode is its outline (`ViewportRimTests`; not looked at in a live
+window).
 
 **R5. Interactive speed.** Every edit re-validates, re-solves, re-extracts and re-flies, where
 basis superposition makes a voltage change a re-weighting; the smoother is single-threaded
@@ -3797,10 +3799,19 @@ the trap. That ranks building them into the packet integrators below the other R
 Evidence: `ImageChargeStudy` (four cases). **Not measured**: a point-like packet in a volume,
 where the images are weaker still; a time-of-flight packet between plates.
 
-**R7. Sources, recording, and control in flight.** One Gaussian cloud per model, no time of
-birth, no mixed masses in a trajectory run, ~~no recording at declared planes~~, and no per-step
+**R7. Sources, recording, and control in flight.** One Gaussian cloud per model, ~~no time of
+birth~~, no mixed masses in a trajectory run, ~~no recording at declared planes~~, and no per-step
 hook - invariant 3 forbids one for extensions on purpose, so what feedback-controlled voltages
 would need is a design question rather than a missing feature.
+**A time of birth is built (2026-12-12, schema 0.27).** `source.cloud.birthWindow` gives
+each ion a birth drawn evenly over a window; it is flown through the instrument shifted by
+its birth and its times are reported on the instrument's clock. Evidence, `BirthWindowTests`
+(9): 1,200 field-free ions each late by its own birth to 1e-9 us and ending at the same
+place to the bit; ions born during and after a hold arriving at the two closed-form times
+to 1e-8 us; an ion born into a 1 MHz drive within 1e-9 m of one born at zero into the drive
+advanced by that phase. **Not done**: any pulse shape but an even one; a window with space
+charge, a magnetic field or a density (refused by name); the single reported ion, the
+focusing figures and the preview are born at zero.
 **Recording at planes is built (2026-12-12, schema 0.26).** A model declares `record.planes`
 and every ion is recorded each time it crosses one, in either direction, without being
 stopped: time, place, velocity and kinetic energy, as rows of
