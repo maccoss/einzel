@@ -130,44 +130,41 @@ public static class IonCloud
     /// <summary>The stream a cloud's birth times are drawn on, which no collision stream uses.</summary>
     private const int BirthLeg = -1;
 
-    /// <summary>When each ion of a cloud is born, on the instrument's clock.</summary>
+    /// <summary>When one ion of a cloud is born, on the instrument's clock.</summary>
     /// <param name="settings">The cloud.</param>
+    /// <param name="ion">The ion's index in the cloud.</param>
     /// <returns>
-    /// One time an ion, in seconds, each drawn evenly over the cloud's birth window; null
-    /// where the cloud declares no window and every ion is born at zero.
+    /// Its time of birth in seconds, drawn evenly over the cloud's birth window; zero where
+    /// the cloud declares no window and every ion is born at once.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ion"/> is negative.</exception>
     /// <remarks>
     /// <para>
     /// <b>On a stream of its own for each ion, and not on the one the states are drawn
     /// from.</b> <see cref="Draw"/> takes its numbers from one stream in sequence, so one more
     /// draw an ion there would move every state of every cloud ever declared. An ion's birth
     /// is drawn from the seed and the ion's own index instead, so a window added to a model
-    /// leaves each ion launched where and how it was, and raising the ion count leaves the
-    /// birth of every ion already there alone.
+    /// leaves each ion launched where and how it was.
+    /// </para>
+    /// <para>
+    /// <b>Asked an ion at a time, and of nothing but the seed, the index and the window</b>,
+    /// so how many ions the cloud has cannot move the birth of any one of them, and no list
+    /// of births is kept anywhere to be read at the wrong index.
     /// </para>
     /// <para>
     /// Evenly over the window and not as a Gaussian: a gate has edges, and a beam met at
     /// every phase of a drive is met at each equally.
     /// </para>
     /// </remarks>
-    public static double[]? BirthTimes(IonCloudSettings settings)
+    public static double BirthTime(IonCloudSettings settings, int ion)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentOutOfRangeException.ThrowIfNegative(ion);
 
-        if (!(settings.BirthWindowSeconds > 0.0))
-        {
-            return null;
-        }
-
-        var born = new double[settings.Ions];
-
-        for (var k = 0; k < born.Length; k++)
-        {
-            born[k] = settings.BirthWindowSeconds * new Collisions.MemberRandom(settings.Seed, k, BirthLeg).NextDouble();
-        }
-
-        return born;
+        return settings.BirthWindowSeconds > 0.0
+            ? settings.BirthWindowSeconds * new Collisions.MemberRandom(settings.Seed, ion, BirthLeg).NextDouble()
+            : 0.0;
     }
 
     /// <summary>

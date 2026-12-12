@@ -1097,8 +1097,6 @@ public static class FiguresOfMerit
 
         // When each ion is born, where the cloud declares a window: every time below is then
         // on the instrument's clock, the ion's birth and its flight together.
-        var births = IonCloud.BirthTimes(model.Cloud);
-
         // THE FLIGHTS, ACROSS CORES. Each ion is flown alone: its own launch, its own
         // collision stream, its own record of planes, and a field that is only read. So
         // which thread flies it, and when, changes nothing it computes, and the flights are
@@ -1133,7 +1131,7 @@ public static class FiguresOfMerit
 
                 flown[index] = DeclaredFlight.Fly(
                     model, gas, species, field, settings, detector, in cloud[index], index,
-                    births?[index] ?? 0.0, null, out samplers[index], planes);
+                    IonCloud.BirthTime(model.Cloud, index), null, out samplers[index], planes);
 
                 if (crossings is not null)
                 {
@@ -1170,7 +1168,7 @@ public static class FiguresOfMerit
 
         for (var index = 0; index < cloud.Length; index++)
         {
-            var born = births?[index] ?? 0.0;
+            var born = IonCloud.BirthTime(model.Cloud, index);
             var result = flown[index];
             var sampler = samplers[index];
 

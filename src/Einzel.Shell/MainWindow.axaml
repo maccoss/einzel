@@ -71,7 +71,8 @@
       Named views rather than only the gestures. Ion optics is read as an axial section and
       two transverse ones, and getting to one by dragging is approximate where a button is
       exact. Iso leads because a cross-section's conductors are uncapped prisms, so the
-      section view is the one direction that shows none of them.
+      section view is the one direction that shows no face of them, only the outline of
+      each at its two ends.
     -->
     <Border DockPanel.Dock="Top" Background="#242424" Padding="8,5">
       <StackPanel Orientation="Horizontal" Spacing="6">
