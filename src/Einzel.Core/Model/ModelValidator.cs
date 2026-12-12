@@ -3805,35 +3805,7 @@ public static class ModelValidator
     /// outline is swept, and each hole by the same test. A turn and a sweep were not
     /// compared before holes were added, so a stage that changed either passed.
     /// </remarks>
-    private static bool SamePlace3D(CompiledElectrode3D a, CompiledElectrode3D b)
-    {
-        if (a.Shape != b.Shape || a.Axis != b.Axis
-            || a.MinX != b.MinX || a.MaxX != b.MaxX
-            || a.MinY != b.MinY || a.MaxY != b.MaxY
-            || a.MinZ != b.MinZ || a.MaxZ != b.MaxZ
-            || a.CentreX != b.CentreX || a.CentreY != b.CentreY || a.CentreZ != b.CentreZ
-            || a.Radius != b.Radius || a.Lower != b.Lower || a.Upper != b.Upper
-            || a.TiltAxis != b.TiltAxis || a.TiltHalfTurns != b.TiltHalfTurns
-            || a.FromHalfTurns != b.FromHalfTurns || a.ToHalfTurns != b.ToHalfTurns
-            || !ReferenceEquals(a.Mesh, b.Mesh)
-            || a.OffsetX != b.OffsetX || a.OffsetY != b.OffsetY || a.OffsetZ != b.OffsetZ
-            || a.Scale != b.Scale || a.Turn != b.Turn
-            || !a.Vertices.SequenceEqual(b.Vertices)
-            || a.Holes.Count != b.Holes.Count)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < a.Holes.Count; i++)
-        {
-            if (!SamePlace3D(a.Holes[i], b.Holes[i]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    private static bool SamePlace3D(CompiledElectrode3D a, CompiledElectrode3D b) => ElectrodePlacement.Same(a, b);
 
     /// <summary>Whether two compilations put the same metal in the same places.</summary>
     private static bool SameGeometry3D(
@@ -4756,28 +4728,7 @@ public static class ModelValidator
             : (electrode.MinX, electrode.MinY, electrode.MaxX, electrode.MaxY);
 
     /// <summary>Whether two compiled cross-section shapes are the same shape in the same place.</summary>
-    private static bool SamePlace(CompiledElectrode a, CompiledElectrode b)
-    {
-        if (a.Shape != b.Shape
-            || a.MinX != b.MinX || a.MaxX != b.MaxX
-            || a.MinY != b.MinY || a.MaxY != b.MaxY
-            || a.CentreX != b.CentreX || a.CentreY != b.CentreY || a.Radius != b.Radius
-            || !a.Vertices.SequenceEqual(b.Vertices)
-            || a.Holes.Count != b.Holes.Count)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < a.Holes.Count; i++)
-        {
-            if (!SamePlace(a.Holes[i], b.Holes[i]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    private static bool SamePlace(CompiledElectrode a, CompiledElectrode b) => ElectrodePlacement.Same(a, b);
 
     /// <summary>What an electrode is called: its own name, or one made from its position.</summary>
     /// <remarks>

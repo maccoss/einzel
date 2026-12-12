@@ -166,6 +166,36 @@ public sealed class CutLinks
     /// <param name="other">The other links.</param>
     internal bool SameFractionsAs(CutLinks other) => _fraction.AsSpan().SequenceEqual(other._fraction);
 
+    /// <summary>The same cuts at the same fractions, holding other potentials.</summary>
+    /// <param name="potentials">
+    /// What each cut arm holds, in the order <see cref="ReadPotentials"/> reads them;
+    /// <see cref="CutCount"/> long.
+    /// </param>
+    /// <returns>A copy sharing nothing with these links.</returns>
+    internal CutLinks WithPotentials(ReadOnlySpan<double> potentials)
+    {
+        var copy = new CutLinks(Grid)
+        {
+            CutCount = CutCount,
+            InteriorCutCount = InteriorCutCount,
+            SmallestFraction = SmallestFraction,
+        };
+
+        _fraction.CopyTo(copy._fraction, 0);
+
+        var at = 0;
+
+        for (var slot = 0; slot < _fraction.Length; slot++)
+        {
+            if (_fraction[slot] != 1.0)
+            {
+                copy._potential[slot] = potentials[at++];
+            }
+        }
+
+        return copy;
+    }
+
     /// <summary>Reads each cut arm's potential, in slot order.</summary>
     /// <param name="into">Where to write; <see cref="CutCount"/> long.</param>
     internal void ReadPotentials(Span<double> into)

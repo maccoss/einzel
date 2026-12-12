@@ -1181,21 +1181,201 @@ public static class GeometryBuilder
     /// With no cache in the flow - every command-line run - this is the solve it replaced,
     /// to the bit. A reused field says so on its report, as provenance.
     /// </remarks>
-    private static (ScalarField2D Potential, SolveReport Report) SolveOrReuse(
+    private static (ScalarField2D Potential, SolveReport Report, object? Held) SolveOrReuse(
         DirichletMask mask, double tolerance, Func<Func<Grid2D, DirichletMask>> coarsener)
     {
+        using var timed = PhaseClock.Time("solve");
         var reuse = SolveReuse.Current;
 
-        if (reuse is not null && reuse.TryCombine(mask, tolerance, out var held, out var said))
+        if (reuse is not null && reuse.TryCombine(mask, tolerance, out var held, out var said, out var exact))
         {
-            return (held!, said!);
+            return (held!, said!, exact);
         }
 
         var solved = PoissonSolver2D.Solve(mask, tolerance, maximumCycles: 400, coarsen: coarsener());
 
-        reuse?.Remember(mask, tolerance, solved.Potential, solved.Report);
+        return (solved.Potential, solved.Report, reuse?.Remember(mask, tolerance, solved.Potential, solved.Report));
+    }
 
-        return solved;
+    /// <summary>
+    /// The finest-level mask of a solve: built from the geometry, or where the calling flow
+    /// holds a <see cref="SolveReuse"/>, made from the mesh it holds for the same metal.
+    /// </summary>
+    /// <param name="solve">The declared geometry.</param>
+    /// <param name="grid">The finest grid.</param>
+    /// <param name="potentialOf">What each electrode holds, or null for every electrode as declared.</param>
+    /// <remarks>
+    /// With no cache in the flow - every command-line run - this is
+    /// <see cref="BuildMask(CompiledSolvedField, Grid2D, Func{CompiledElectrode, double}?)"/>
+    /// and nothing else. With one, see <see cref="HeldMasks"/>: the geometry is asked once,
+    /// and a redraw or a further channel whose metal has not moved is a copy.
+    /// </remarks>
+    internal static DirichletMask FineMask(
+        CompiledSolvedField solve, Grid2D grid, Func<CompiledElectrode, double>? potentialOf)
+    {
+        using var timed = PhaseClock.Time("mask");
+
+        var reuse = SolveReuse.Current;
+        var electrodes = solve.Electrodes;
+
+        // A printed board applies its profile scaled by what it holds, which is not the name
+        // of an electrode; a solve with one is built from its geometry every time.
+        if (reuse is null || electrodes.Any(e => e.Shape == ElectrodeShape.EdgeProfile))
+        {
+            return Rasterized(solve, grid, potentialOf);
+        }
+
+        var placement = new Placement(grid, Edges(solve, grid), solve.Symmetry, electrodes);
+        var held = reuse.Recognize(placement);
+
+        if (held is null)
+        {
+            var places = new Dictionary<CompiledElectrode, int>(ReferenceEqualityComparer.Instance);
+
+            for (var k = 0; k < electrodes.Count; k++)
+            {
+                places[electrodes[k]] = k;
+            }
+
+            // The one mesh of this geometry: electrode k at k + 1 volts, so what the mask
+            // applies is the name of the electrode behind each fixed node and cut.
+            var template = Rasterized(solve, grid, electrode => places[electrode] + 1);
+            var owners = HeldMasks.Owners(template, electrodes.Count);
+
+            if (owners is null)
+            {
+                return Rasterized(solve, grid, potentialOf);
+            }
+
+            reuse.Hold(placement, template, owners, grid.NodeCount, volume: false);
+            held = (template, owners);
+        }
+
+        var holds = new double[electrodes.Count];
+
+        for (var k = 0; k < electrodes.Count; k++)
+        {
+            holds[k] = Held(electrodes[k], potentialOf);
+        }
+
+        return ((DirichletMask)held.Value.Template).WithBoundary(HeldMasks.Mapped(held.Value.Owners, holds));
+    }
+
+    /// <summary>A mask rasterized from the geometry, timed as a phase of its own so a count of meshes can be read.</summary>
+    private static DirichletMask Rasterized(
+        CompiledSolvedField solve, Grid2D grid, Func<CompiledElectrode, double>? potentialOf)
+    {
+        using var timed = PhaseClock.Time("mask-build");
+
+        return BuildMask(solve, grid, potentialOf);
+    }
+
+    /// <summary>Where a cross-section's metal is and on what mesh: everything its mask's operator is made from.</summary>
+    /// <remarks>
+    /// The grid, the edge conditions as the mask builder itself works them out, the symmetry,
+    /// and every electrode in declaration order by <see cref="ElectrodePlacement.Same(CompiledElectrode, CompiledElectrode)"/>.
+    /// Order is part of it: where two electrodes overlap the one declared last holds the node.
+    /// </remarks>
+    private sealed class Placement(
+        Grid2D grid,
+        (EdgeCondition Left, EdgeCondition Right, EdgeCondition Bottom, EdgeCondition Top) edges,
+        SolveSymmetry symmetry,
+        IReadOnlyList<CompiledElectrode> electrodes) : IHeldPlacement
+    {
+        private readonly Grid2D _grid = grid;
+        private readonly (EdgeCondition, EdgeCondition, EdgeCondition, EdgeCondition) _edges = edges;
+        private readonly SolveSymmetry _symmetry = symmetry;
+        private readonly IReadOnlyList<CompiledElectrode> _electrodes = electrodes;
+
+        /// <inheritdoc/>
+        public bool SamePlaceAs(IHeldPlacement other)
+        {
+            if (other is not Placement that
+                || _grid.CountX != that._grid.CountX || _grid.CountY != that._grid.CountY
+                || _grid.X(0) != that._grid.X(0) || _grid.Y(0) != that._grid.Y(0)
+                || _grid.SpacingX != that._grid.SpacingX || _grid.SpacingY != that._grid.SpacingY
+                || _symmetry != that._symmetry
+                || _edges != that._edges
+                || _electrodes.Count != that._electrodes.Count)
+            {
+                return false;
+            }
+
+            for (var k = 0; k < _electrodes.Count; k++)
+            {
+                if (!ElectrodePlacement.Same(_electrodes[k], that._electrodes[k]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
+    /// <summary><see cref="MeshWarnings"/>, timed as a phase.</summary>
+    private static IReadOnlyList<Core.Results.ValidityWarning> TimedMeshWarnings(
+        CompiledSolvedField solve, Grid2D grid, DirichletMask mask)
+    {
+        using var timed = PhaseClock.Time("mesh-warnings");
+
+        var reuse = SolveReuse.Current;
+
+        if (reuse is null)
+        {
+            return MeshWarnings(solve, grid, mask);
+        }
+
+        // WHICH ARMS PASS BESIDE A FACE is asked of where the metal is, the mesh, and which
+        // nodes and arms the mask fixes and cuts - none of which a voltage changes - and names
+        // one electrode. So for a geometry this session holds it is the answer found the first
+        // time, while the electrodes are still called what they were. What two conductors
+        // sharing a face hold is asked afresh every time: that is the half a voltage decides.
+        var placement = new Placement(grid, Edges(solve, grid), solve.Symmetry, solve.Electrodes);
+        var names = solve.Electrodes.Select(e => e.Name).ToArray();
+
+        if (!(reuse.AsideFor(placement, out var kept)
+            && kept is BesideFound found
+            && found.Names.AsSpan().SequenceEqual(names)))
+        {
+            using var finding = PhaseClock.Time("beside-node-plane");
+
+            found = new BesideFound(names, FaceBesideNodePlane.Find(solve, grid, mask));
+            reuse.KeepAside(placement, found);
+        }
+
+        return FaceBesideNodePlane.Warnings(NodesOnSharedFaces(solve, grid, mask), found.Beside);
+    }
+
+    /// <summary>What <see cref="FaceBesideNodePlane.Find(CompiledSolvedField, Grid2D, DirichletMask)"/> found, and the electrode names it was found with.</summary>
+    private sealed record BesideFound(string[] Names, FaceBesideNodePlane? Beside);
+
+    /// <summary>The continuation of a potential into its conductors, timed as a phase.</summary>
+    /// <param name="potential">The solved potential.</param>
+    /// <param name="mask">The mask it was solved with.</param>
+    /// <param name="held">
+    /// The held solution this potential is, as <c>SolveOrReuse</c> handed it out, or null. For a
+    /// problem that is exactly a held one the continuation is the one made the first time:
+    /// it is a function of the potential and the mask and of nothing else.
+    /// </param>
+    private static ConductorExtension? Continued(ScalarField2D potential, DirichletMask mask, object? held)
+    {
+        using var timed = PhaseClock.Time("continuation");
+
+        var reuse = SolveReuse.Current;
+
+        if (reuse is not null && reuse.KeptFor(held, out var kept))
+        {
+            return (ConductorExtension?)kept;
+        }
+
+        using var building = PhaseClock.Time("continuation-built");
+
+        var built = ConductorExtension.Build(potential, mask);
+
+        reuse?.Keep(held, built, built?.Bytes ?? 0);
+
+        return built;
     }
 
     /// <summary>Solves one channel's pattern, and lets go of everything but its potential.</summary>
@@ -1221,14 +1401,14 @@ public static class GeometryBuilder
         IReadOnlyList<Core.Results.ValidityWarning>? MeshWarnings, ConductorExtension? Extension) SolvePattern(
         CompiledSolvedField solve, Grid2D grid, Func<CompiledElectrode, double>? potentialOf, bool askMesh)
     {
-        var mask = BuildMask(solve, grid, potentialOf);
+        var mask = FineMask(solve, grid, potentialOf);
 
-        var (potential, report) = SolveOrReuse(mask, solve.Tolerance, () => Coarsener(solve, potentialOf));
+        var (potential, report, held) = SolveOrReuse(mask, solve.Tolerance, () => Coarsener(solve, potentialOf));
 
-        var warnings = askMesh ? MeshWarnings(solve, grid, mask) : null;
+        var warnings = askMesh ? TimedMeshWarnings(solve, grid, mask) : null;
 
         // Made here, while the mask that knows where the surfaces are is still alive.
-        var extension = ConductorExtension.Build(potential, mask);
+        var extension = Continued(potential, mask, held);
 
         return (potential, report, mask.FixedCount, mask.Cuts?.CutCount ?? 0, warnings, extension);
     }
@@ -1382,16 +1562,16 @@ public static class GeometryBuilder
         }
 
         var grid = BuildGrid(solve);
-        var mask = BuildMask(solve, grid);
-        var (potential, report) = SolveOrReuse(mask, solve.Tolerance, () => Coarsener(solve));
+        var mask = FineMask(solve, grid, null);
+        var (potential, report, held) = SolveOrReuse(mask, solve.Tolerance, () => Coarsener(solve));
 
         // Added to what the solver said of its own result, never in place of it.
         report = report with
         {
-            Warnings = [.. MeshWarnings(solve, grid, mask), .. report.Warnings],
+            Warnings = [.. TimedMeshWarnings(solve, grid, mask), .. report.Warnings],
         };
 
-        var continuation = ConductorExtension.Build(potential, mask);
+        var continuation = Continued(potential, mask, held);
 
         var solved = new SolvedField2D(
             potential,

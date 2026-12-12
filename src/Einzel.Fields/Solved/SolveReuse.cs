@@ -41,9 +41,11 @@ public sealed class SolveReuse
     public const int Geometries = 4;
 
     /// <summary>
-    /// How many node values are kept in all, 512 MiB of them: the held solutions, and the mask
-    /// each geometry is recognized by. Past it the least recently used geometry is let go, and
-    /// a field too large to hold with its mask is never held.
+    /// How many node values are kept in all, 512 MiB of them: the held solutions and what was
+    /// made from each, the mask each geometry is recognized by with the electrode behind each
+    /// number it applies, and whatever is kept beside them (<see cref="KeepBeside"/>). Past it
+    /// what is kept beside goes first, then the least recently used geometry, and a field too
+    /// large to hold with its mask is never held.
     /// </summary>
     public const long NodesHeld = 64L * 1024 * 1024;
 
@@ -73,6 +75,7 @@ public sealed class SolveReuse
 
     private readonly object _gate = new();
     private readonly List<Geometry> _geometries = [];
+    private readonly List<(object Key, object Value, long Values)> _beside = [];
 
     /// <summary>The cache in use in this flow, or null where none was asked for.</summary>
     public static SolveReuse? Current => Ambient.Value;
@@ -106,8 +109,13 @@ public sealed class SolveReuse
     /// <param name="tolerance">The tolerance asked for.</param>
     /// <param name="potential">The combined potential.</param>
     /// <param name="report">A report saying the field was reused, carrying the held solves' warnings.</param>
+    /// <param name="exact">
+    /// The held solution the answer is, where the problem is exactly one already solved, for
+    /// <see cref="KeptFor"/>; null where the answer is a sum.
+    /// </param>
     /// <returns>Whether the solve was answered.</returns>
-    internal bool TryCombine(DirichletMask mask, double tolerance, out ScalarField2D? potential, out SolveReport? report) =>
+    internal bool TryCombine(
+        DirichletMask mask, double tolerance, out ScalarField2D? potential, out SolveReport? report, out object? exact) =>
         TryCombine(
             mask,
             tolerance,
@@ -133,15 +141,21 @@ public sealed class SolveReuse
                 return sum;
             },
             out potential,
-            out report);
+            out report,
+            out exact);
 
     /// <summary>Answers a volume solve from what is held, where it can be.</summary>
     /// <param name="mask">The problem.</param>
     /// <param name="tolerance">The tolerance asked for.</param>
     /// <param name="potential">The combined potential.</param>
     /// <param name="report">A report saying the field was reused, carrying the held solves' warnings.</param>
+    /// <param name="exact">
+    /// The held solution the answer is, where the problem is exactly one already solved, for
+    /// <see cref="KeptFor"/>; null where the answer is a sum.
+    /// </param>
     /// <returns>Whether the solve was answered.</returns>
-    internal bool TryCombine(DirichletMask3D mask, double tolerance, out ScalarField3D? potential, out SolveReport? report) =>
+    internal bool TryCombine(
+        DirichletMask3D mask, double tolerance, out ScalarField3D? potential, out SolveReport? report, out object? exact) =>
         TryCombine(
             mask,
             tolerance,
@@ -165,18 +179,21 @@ public sealed class SolveReuse
                 return sum;
             },
             out potential,
-            out report);
+            out report,
+            out exact);
 
     private bool TryCombine<TField>(
         IReusableMask mask,
         double tolerance,
         Func<List<(TField Field, double Weight)>, TField> add,
         out TField? potential,
-        out SolveReport? report)
+        out SolveReport? report,
+        out object? exact)
         where TField : class
     {
         potential = null;
         report = null;
+        exact = null;
 
         lock (_gate)
         {
@@ -195,6 +212,27 @@ public sealed class SolveReuse
             }
 
             var wanted = BoundaryOf(mask);
+
+            // THE SAME PROBLEM AGAIN is the held solution itself, and not a sum that comes to
+            // it: an element of the instrument the edit did not reach - the other two solves
+            // of a three-solve model, the channels of a drive whose pattern did not change -
+            // applies exactly what it applied before. Handed back as the held field, with
+            // what was made from it (KeptFor), so nothing about that element is done twice.
+            // The tightest such solve, as the sum below prefers.
+            var same = held
+                .Where(s => s.Boundary.AsSpan().SequenceEqual(wanted))
+                .MinBy(s => s.Tolerance);
+
+            if (same is not null)
+            {
+                potential = (TField)same.Potential;
+                report = Said([same], held[0].Report.Levels);
+                exact = same;
+
+                Reused++;
+                return true;
+            }
+
             var coefficients = Combination(held, wanted);
 
             if (coefficients is null)
@@ -223,30 +261,83 @@ public sealed class SolveReuse
             var used = held.Where((_, k) => coefficients[k] != 0.0).ToList();
 
             potential = combined;
-            report = new SolveReport(
-                Converged: used.All(s => s.Report.Converged),
-                Cycles: 0,
-                InitialResidual: 0.0,
-                FinalResidual: 0.0,
-                ConvergenceFactor: 0.0)
-            {
-                Levels = held[0].Report.Levels,
-                Reused = true,
-                Warnings =
-                [
-                    .. used.SelectMany(s => s.Report.Warnings).DistinctBy(w => w.Code),
-                    new ValidityWarning(
-                        "field.reused",
-                        $"this field was added up from {used.Count} solution(s) of the same geometry held "
-                        + "from earlier in this session, not solved afresh. It is within the solve's "
-                        + "tolerance of a fresh solve and is not the same bits; a run from the command "
-                        + "line always solves",
-                        WarningSeverity.Provenance),
-                ],
-            };
+            report = Said(used, held[0].Report.Levels);
 
             Reused++;
             return true;
+        }
+    }
+
+    /// <summary>The report of a field answered from held solutions: theirs, and that it was reused.</summary>
+    private static SolveReport Said(List<Solution> used, int levels) =>
+        new(
+            Converged: used.All(s => s.Report.Converged),
+            Cycles: 0,
+            InitialResidual: 0.0,
+            FinalResidual: 0.0,
+            ConvergenceFactor: 0.0)
+        {
+            Levels = levels,
+            Reused = true,
+            Warnings =
+            [
+                .. used.SelectMany(s => s.Report.Warnings).DistinctBy(w => w.Code),
+                new ValidityWarning(
+                    "field.reused",
+                    $"this field was added up from {used.Count} solution(s) of the same geometry held "
+                    + "from earlier in this session, not solved afresh. It is within the solve's "
+                    + "tolerance of a fresh solve and is not the same bits; a run from the command "
+                    + "line always solves",
+                    WarningSeverity.Provenance),
+            ],
+        };
+
+    /// <summary>What was kept beside a held solution, made from that solution and its problem alone.</summary>
+    /// <param name="exact">The held solution, as <c>TryCombine</c> or <c>Remember</c> handed it out; null for none.</param>
+    /// <param name="kept">What was kept, which may itself be null: a field needing no continuation has none.</param>
+    /// <returns>Whether anything was kept for it.</returns>
+    /// <remarks>
+    /// The continuation of a potential into its conductors is a function of the potential and
+    /// the mask it was solved with and of nothing else, so for a problem that is exactly a
+    /// held one it is the one made the first time.
+    /// </remarks>
+    internal bool KeptFor(object? exact, out object? kept)
+    {
+        kept = null;
+
+        if (exact is not Solution solution)
+        {
+            return false;
+        }
+
+        lock (_gate)
+        {
+            kept = solution.Kept;
+            return solution.HasKept;
+        }
+    }
+
+    /// <summary>Keeps something made from a held solution and its problem alone, counted in what is held.</summary>
+    /// <param name="exact">The held solution; null keeps nothing.</param>
+    /// <param name="kept">What to keep, or null where there is nothing to make.</param>
+    /// <param name="bytes">What it weighs.</param>
+    internal void Keep(object? exact, object? kept, long bytes)
+    {
+        if (exact is not Solution solution)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            solution.Kept = kept;
+            solution.HasKept = true;
+            solution.Nodes += (bytes + sizeof(double) - 1) / sizeof(double);
+
+            if (_geometries.FirstOrDefault(g => g.Solutions.Contains(solution)) is { } geometry)
+            {
+                LetGoPast(geometry);
+            }
         }
     }
 
@@ -255,7 +346,8 @@ public sealed class SolveReuse
     /// <param name="tolerance">The tolerance it was solved to.</param>
     /// <param name="potential">Its solution.</param>
     /// <param name="report">How the solve went.</param>
-    internal void Remember(DirichletMask mask, double tolerance, ScalarField2D potential, SolveReport report) =>
+    /// <returns>The held solution, for <see cref="Keep"/>; null where it was too large to hold.</returns>
+    internal object? Remember(DirichletMask mask, double tolerance, ScalarField2D potential, SolveReport report) =>
         Remember(mask, tolerance, potential, potential.Values.Length, PlaneMaskValues, report);
 
     /// <summary>Keeps a volume solve for later.</summary>
@@ -263,10 +355,11 @@ public sealed class SolveReuse
     /// <param name="tolerance">The tolerance it was solved to.</param>
     /// <param name="potential">Its solution.</param>
     /// <param name="report">How the solve went.</param>
-    internal void Remember(DirichletMask3D mask, double tolerance, ScalarField3D potential, SolveReport report) =>
+    /// <returns>The held solution, for <see cref="Keep"/>; null where it was too large to hold.</returns>
+    internal object? Remember(DirichletMask3D mask, double tolerance, ScalarField3D potential, SolveReport report) =>
         Remember(mask, tolerance, potential, potential.Values.Length, VolumeMaskValues, report);
 
-    private void Remember(
+    private Solution? Remember(
         IReusableMask mask, double tolerance, object potential, long nodes, long maskValuesPerNode, SolveReport report)
     {
         // A field too large to hold beside the rest is not held: the session then solves
@@ -278,7 +371,7 @@ public sealed class SolveReuse
                 Solved++;
             }
 
-            return;
+            return null;
         }
 
         lock (_gate)
@@ -298,34 +391,252 @@ public sealed class SolveReuse
                 }
             }
 
-            geometry.Solutions.Add(new Solution(BoundaryOf(mask), potential, nodes, tolerance, report));
+            var solution = new Solution(BoundaryOf(mask), potential, nodes, tolerance, report);
+
+            geometry.Solutions.Add(solution);
 
             if (geometry.Solutions.Count > SolutionsPerGeometry)
             {
                 geometry.Solutions.RemoveAt(0);
             }
 
-            // The least recently used geometry gives up its oldest solutions first, and
-            // never the one just added.
-            while (_geometries.Sum(g => g.MaskValues + g.Solutions.Sum(h => h.Nodes)) > NodesHeld)
-            {
-                // A geometry other than the one just solved goes whole, its mask with it; the
-                // one just solved gives up its older solutions.
-                var oldest = _geometries[0];
+            LetGoPast(geometry);
 
-                if (!ReferenceEquals(oldest, geometry))
+            return solution;
+        }
+    }
+
+    /// <summary>How many things made from a geometry alone are kept beside the fields before the oldest is let go.</summary>
+    public const int ThingsBeside = 1024;
+
+    /// <summary>
+    /// Something made from part of a geometry and from nothing an edit to a voltage changes,
+    /// kept by this session beside its fields, or nothing.
+    /// </summary>
+    /// <typeparam name="TKey">What it was made from.</typeparam>
+    /// <typeparam name="TValue">What was made.</typeparam>
+    /// <param name="key">What it would be made from now.</param>
+    /// <param name="same">
+    /// Whether what a kept thing was made from is what it would be made from now. It must say
+    /// so only where that is certain: a kept thing is handed back in place of making it.
+    /// </param>
+    /// <param name="value">The kept thing.</param>
+    /// <returns>Whether one was kept.</returns>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <remarks>
+    /// For what a redraw makes again from an electrode that has not moved - the surface it is
+    /// drawn as. Counted in <see cref="NodesHeld"/> with the fields, and let go least recently
+    /// used first, before any field is.
+    /// </remarks>
+    public bool TryKept<TKey, TValue>(TKey key, Func<TKey, TKey, bool> same, out TValue? value)
+        where TKey : class
+        where TValue : class
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(same);
+
+        lock (_gate)
+        {
+            for (var k = _beside.Count - 1; k >= 0; k--)
+            {
+                var kept = _beside[k];
+
+                if (kept.Key is TKey was && kept.Value is TValue made && same(was, key))
                 {
-                    _geometries.RemoveAt(0);
-                }
-                else if (geometry.Solutions.Count > 1)
-                {
-                    geometry.Solutions.RemoveAt(0);
-                }
-                else
-                {
-                    break;
+                    // Most recently used last.
+                    _beside.RemoveAt(k);
+                    _beside.Add(kept);
+
+                    value = made;
+                    return true;
                 }
             }
+        }
+
+        value = null;
+        return false;
+    }
+
+    /// <summary>Keeps something made from part of a geometry, for <see cref="TryKept"/>.</summary>
+    /// <typeparam name="TKey">What it was made from.</typeparam>
+    /// <typeparam name="TValue">What was made.</typeparam>
+    /// <param name="key">What it was made from.</param>
+    /// <param name="value">What was made.</param>
+    /// <param name="bytes">What it weighs. Something too large to hold beside the rest is not kept.</param>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytes"/> is negative.</exception>
+    public void KeepBeside<TKey, TValue>(TKey key, TValue value, long bytes)
+        where TKey : class
+        where TValue : class
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(value);
+        ArgumentOutOfRangeException.ThrowIfNegative(bytes);
+
+        var values = (bytes + sizeof(double) - 1) / sizeof(double);
+
+        if (values > NodesHeld / 4)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            _beside.Add((key, value, values));
+
+            if (_beside.Count > ThingsBeside)
+            {
+                _beside.RemoveAt(0);
+            }
+
+            LetGoPast(null);
+        }
+    }
+
+    /// <summary>What is held in all, in node values.</summary>
+    private long Held() =>
+        _geometries.Sum(g => g.MaskValues + g.Solutions.Sum(h => h.Nodes)) + _beside.Sum(b => b.Values);
+
+    /// <summary>Lets go of the least recently used until what is held fits, never the geometry in use.</summary>
+    private void LetGoPast(Geometry? inUse)
+    {
+        // What is kept beside the fields goes first, oldest first: it is the cheapest to make
+        // again, and a field let go is a solve.
+        while (_beside.Count > 0 && Held() > NodesHeld)
+        {
+            _beside.RemoveAt(0);
+        }
+
+        if (inUse is null)
+        {
+            return;
+        }
+
+        // The least recently used geometry gives up its oldest solutions first, and
+        // never the one just added.
+        while (Held() > NodesHeld)
+        {
+            // A geometry other than the one in use goes whole, its mask with it; the
+            // one in use gives up its older solutions.
+            var oldest = _geometries[0];
+
+            if (!ReferenceEquals(oldest, inUse))
+            {
+                _geometries.RemoveAt(0);
+            }
+            else if (inUse.Solutions.Count > 1)
+            {
+                inUse.Solutions.RemoveAt(0);
+            }
+            else
+            {
+                break;
+            }
+        }
+    }
+
+    /// <summary>How many meshed geometries were recognized by where their metal is, and not meshed again.</summary>
+    public int Recognized { get; private set; }
+
+    /// <summary>The mesh held for a geometry whose metal is where this one's is, or null.</summary>
+    /// <param name="placement">Where this geometry's metal is, and on what mesh.</param>
+    /// <returns>
+    /// The held mask, whose boundary data names the electrode behind each fixed node and cut
+    /// (<see cref="HeldMasks"/>), and those names decoded.
+    /// </returns>
+    internal (IReusableMask Template, int[] Owners)? Recognize(IHeldPlacement placement)
+    {
+        lock (_gate)
+        {
+            for (var k = _geometries.Count - 1; k >= 0; k--)
+            {
+                var found = _geometries[k];
+
+                if (found.Placement is { } held && found.Owners is { } owners && held.SamePlaceAs(placement))
+                {
+                    // Most recently used last, so the first is the one to let go.
+                    _geometries.RemoveAt(k);
+                    _geometries.Add(found);
+
+                    Recognized++;
+                    return (found.Operator, owners);
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>What was kept with a held geometry, made from where its metal is and nothing else.</summary>
+    /// <param name="placement">Where this geometry's metal is, and on what mesh.</param>
+    /// <param name="aside">What was kept.</param>
+    /// <returns>Whether a geometry with this metal is held and has something kept with it.</returns>
+    internal bool AsideFor(IHeldPlacement placement, out object? aside)
+    {
+        lock (_gate)
+        {
+            foreach (var held in _geometries)
+            {
+                if (held.Aside is not null && held.Placement is { } place && place.SamePlaceAs(placement))
+                {
+                    aside = held.Aside;
+                    return true;
+                }
+            }
+        }
+
+        aside = null;
+        return false;
+    }
+
+    /// <summary>Keeps something small with a held geometry, for <see cref="AsideFor"/>; nothing where the geometry is not held.</summary>
+    /// <param name="placement">Where the geometry's metal is, and on what mesh.</param>
+    /// <param name="aside">What to keep.</param>
+    internal void KeepAside(IHeldPlacement placement, object aside)
+    {
+        lock (_gate)
+        {
+            foreach (var held in _geometries)
+            {
+                if (held.Placement is { } place && place.SamePlaceAs(placement))
+                {
+                    held.Aside = aside;
+                    return;
+                }
+            }
+        }
+    }
+
+    /// <summary>Keeps a geometry's mesh, to be recognized by where its metal is.</summary>
+    /// <param name="placement">Where the geometry's metal is, and on what mesh.</param>
+    /// <param name="template">Its mask, with the electrode behind each fixed node and cut as boundary data.</param>
+    /// <param name="owners">Those names decoded, one a boundary value.</param>
+    /// <param name="nodes">How many nodes the mesh has.</param>
+    /// <param name="volume">Whether the mask is a volume's, which is held more compactly than a plane's.</param>
+    internal void Hold(IHeldPlacement placement, IReusableMask template, int[] owners, long nodes, bool volume)
+    {
+        // The mask, and an int for each number it applies: half a node value each.
+        var weight = (nodes * (volume ? VolumeMaskValues : PlaneMaskValues)) + ((owners.LongLength + 1) / 2);
+
+        // A mesh too large to hold with one solution beside it is not held, as its solution
+        // would not be: the session then meshes that geometry every time.
+        if (weight + nodes > NodesHeld)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            var geometry = new Geometry(template, weight) { Placement = placement, Owners = owners };
+
+            _geometries.Add(geometry);
+
+            if (_geometries.Count > Geometries)
+            {
+                _geometries.RemoveAt(0);
+            }
+
+            LetGoPast(geometry);
         }
     }
 
@@ -566,12 +877,27 @@ public sealed class SolveReuse
 
         public IReusableMask Operator { get; } = @operator;
 
+        /// <summary>Where the metal is, for a geometry held to be recognized without meshing it.</summary>
+        public IHeldPlacement? Placement { get; init; }
+
+        /// <summary>Which electrode is behind each number <see cref="Operator"/> applies; zero for an earthed wall.</summary>
+        public int[]? Owners { get; init; }
+
+        /// <summary>Something small made from where the metal is alone, kept with the mesh.</summary>
+        public object? Aside { get; set; }
+
         public List<Solution> Solutions { get; } = [];
     }
 
     private sealed class Solution(double[] boundary, object potential, long nodes, double tolerance, SolveReport report)
     {
-        public long Nodes { get; } = nodes;
+        /// <summary>What it weighs, in node values: the potential, and anything kept beside it.</summary>
+        public long Nodes { get; set; } = nodes;
+
+        /// <summary>What was made from this solution and its problem alone, and whether anything was.</summary>
+        public object? Kept { get; set; }
+
+        public bool HasKept { get; set; }
 
         public double[] Boundary { get; } = boundary;
 
@@ -588,6 +914,15 @@ public sealed class SolveReuse
     {
         public void Dispose() => Ambient.Value = previous;
     }
+}
+
+/// <summary>Where a geometry's metal is and on what mesh: what a held mesh is recognized by.</summary>
+internal interface IHeldPlacement
+{
+    /// <summary>Whether another geometry has the same metal in the same places on the same mesh.</summary>
+    /// <param name="other">The other geometry.</param>
+    /// <returns>True only where that is certain; anything that cannot be shown equal is different.</returns>
+    bool SamePlaceAs(IHeldPlacement other);
 }
 
 /// <summary>What a mask offers a <see cref="SolveReuse"/>: its operator to compare, its boundary data to read.</summary>

@@ -465,16 +465,16 @@ public static class GeometryBuilder3D
         ArgumentNullException.ThrowIfNull(geometry);
 
         var grid = BuildGrid(geometry);
-        var mask = BuildMask(geometry, grid);
+        var mask = FineMask(geometry, grid, null);
 
-        var (potential, report) = SolveOrReuse(mask, geometry.Tolerance, () => Coarsener(geometry));
+        var (potential, report, held) = SolveOrReuse(mask, geometry.Tolerance, () => Coarsener(geometry));
 
         // Added to what the solver said of its own result, never in place of it.
         return (
-            new SolvedField3D(potential, geometry.Electrodes, ConductorExtension3D.Build(potential, mask)),
+            new SolvedField3D(potential, geometry.Electrodes, Continued(potential, mask, held)),
             report with
             {
-                Warnings = [.. MeshWarnings(geometry, grid, mask), .. report.Warnings],
+                Warnings = [.. TimedMeshWarnings(geometry, grid, mask), .. report.Warnings],
             });
     }
 
@@ -1133,9 +1133,9 @@ public static class GeometryBuilder3D
         if (geometry.Drives.Count == 0 && geometry.Stages.Count == 0)
         {
             var grid = BuildGrid(geometry);
-            var mask = BuildMask(geometry, grid);
+            var mask = FineMask(geometry, grid, null);
 
-            var (potential, report) = SolveOrReuse(mask, geometry.Tolerance, () => Coarsener(geometry));
+            var (potential, report, held) = SolveOrReuse(mask, geometry.Tolerance, () => Coarsener(geometry));
 
             return
             [
@@ -1143,11 +1143,11 @@ public static class GeometryBuilder3D
                     0, mask.FixedCount, mask.Cuts?.CutCount ?? 0, potential,
                     report with
                     {
-                        Warnings = [.. MeshWarnings(geometry, grid, mask), .. report.Warnings],
+                        Warnings = [.. TimedMeshWarnings(geometry, grid, mask), .. report.Warnings],
                     })
                 {
                     Holding = [.. geometry.Electrodes.Select(e => e.Potential)],
-                    Continuation = ConductorExtension3D.Build(potential, mask),
+                    Continuation = Continued(potential, mask, held),
                 },
             ];
         }
@@ -1254,21 +1254,20 @@ public static class GeometryBuilder3D
     /// <param name="mask">The problem.</param>
     /// <param name="tolerance">The tolerance.</param>
     /// <param name="coarsener">Makes the coarse-level builder, asked only when a solve is done.</param>
-    private static (ScalarField3D Potential, SolveReport Report) SolveOrReuse(
+    private static (ScalarField3D Potential, SolveReport Report, object? Held) SolveOrReuse(
         DirichletMask3D mask, double tolerance, Func<Func<Grid3D, DirichletMask3D>> coarsener)
     {
+        using var timed = PhaseClock.Time("solve");
         var reuse = SolveReuse.Current;
 
-        if (reuse is not null && reuse.TryCombine(mask, tolerance, out var held, out var said))
+        if (reuse is not null && reuse.TryCombine(mask, tolerance, out var held, out var said, out var exact))
         {
-            return (held!, said!);
+            return (held!, said!, exact);
         }
 
         var solved = PoissonSolver3D.Solve(mask, tolerance, maximumCycles: 200, coarsen: coarsener());
 
-        reuse?.Remember(mask, tolerance, solved.Potential, solved.Report);
-
-        return solved;
+        return (solved.Potential, solved.Report, reuse?.Remember(mask, tolerance, solved.Potential, solved.Report));
     }
 
     /// <summary>Solves one channel, and lets go of everything but its potential.</summary>
@@ -1297,9 +1296,9 @@ public static class GeometryBuilder3D
         var pattern = group.Pattern;
         double Weight(CompiledElectrode3D e) => pattern.GetValueOrDefault(e.Name, 0.0);
 
-        var mask = BuildMask(geometry, grid, Weight);
+        var mask = FineMask(geometry, grid, Weight);
 
-        var (potential, report) = SolveOrReuse(mask, geometry.Tolerance, () => Coarsener(geometry, Weight));
+        var (potential, report, held) = SolveOrReuse(mask, geometry.Tolerance, () => Coarsener(geometry, Weight));
 
         // Asked of the first channel only and while its mask is in hand, because which nodes
         // sit on a shared face is a property of the mesh and the conductors and every channel
@@ -1309,7 +1308,7 @@ public static class GeometryBuilder3D
         // What the solver said of its own result is every channel's own, and stays, named by
         // channel since each is solved in units of its own weight.
         IReadOnlyList<Core.Results.ValidityWarning> mesh =
-            index == 0 ? MeshWarnings(geometry, grid, mask) : [];
+            index == 0 ? TimedMeshWarnings(geometry, grid, mask) : [];
 
         report = report with { Warnings = [.. mesh, .. MaximumPrinciple.InChannel(report.Warnings, index)] };
 
@@ -1318,8 +1317,183 @@ public static class GeometryBuilder3D
         return new ChannelSolve(index, mask.FixedCount, mask.Cuts?.CutCount ?? 0, potential, report)
         {
             Holding = [.. geometry.Electrodes.Select(Weight)],
-            Continuation = ConductorExtension3D.Build(potential, mask),
+            Continuation = Continued(potential, mask, held),
         };
+    }
+
+    /// <summary>
+    /// The finest-level mask of a geometry: built from the geometry, or where the calling flow
+    /// holds a <see cref="SolveReuse"/>, made from the mesh it holds for the same metal.
+    /// </summary>
+    /// <param name="geometry">The geometry.</param>
+    /// <param name="grid">The finest grid.</param>
+    /// <param name="potentialOf">What each electrode holds, or null for every electrode as declared.</param>
+    /// <remarks>
+    /// The volume half of <see cref="GeometryBuilder.FineMask"/>. With no cache in the flow
+    /// this is <see cref="BuildMask(Geometry3D, Grid3D, Func{CompiledElectrode3D, double}?)"/>
+    /// and nothing else; with one, see <see cref="HeldMasks"/>.
+    /// </remarks>
+    internal static DirichletMask3D FineMask(
+        Geometry3D geometry, Grid3D grid, Func<CompiledElectrode3D, double>? potentialOf)
+    {
+        using var timed = PhaseClock.Time("mask");
+
+        var reuse = SolveReuse.Current;
+
+        if (reuse is null)
+        {
+            return Rasterized(geometry, grid, potentialOf);
+        }
+
+        var electrodes = geometry.Electrodes;
+        var placement = new Placement(grid, geometry.Faces, electrodes);
+        var held = reuse.Recognize(placement);
+
+        if (held is null)
+        {
+            var places = new Dictionary<CompiledElectrode3D, int>(ReferenceEqualityComparer.Instance);
+
+            for (var k = 0; k < electrodes.Count; k++)
+            {
+                places[electrodes[k]] = k;
+            }
+
+            // The one mesh of this geometry: electrode k at k + 1 volts, so what the mask
+            // applies is the name of the electrode behind each fixed node and cut.
+            var template = Rasterized(geometry, grid, electrode => places[electrode] + 1);
+            var owners = HeldMasks.Owners(template, electrodes.Count);
+
+            if (owners is null)
+            {
+                return Rasterized(geometry, grid, potentialOf);
+            }
+
+            reuse.Hold(placement, template, owners, grid.NodeCount, volume: true);
+            held = (template, owners);
+        }
+
+        var holds = new double[electrodes.Count];
+
+        for (var k = 0; k < electrodes.Count; k++)
+        {
+            holds[k] = potentialOf?.Invoke(electrodes[k]) ?? electrodes[k].Potential;
+        }
+
+        return ((DirichletMask3D)held.Value.Template).WithBoundary(HeldMasks.Mapped(held.Value.Owners, holds));
+    }
+
+    /// <summary>A mask rasterized from the geometry, timed as a phase of its own so a count of meshes can be read.</summary>
+    private static DirichletMask3D Rasterized(
+        Geometry3D geometry, Grid3D grid, Func<CompiledElectrode3D, double>? potentialOf)
+    {
+        using var timed = PhaseClock.Time("mask-build");
+
+        return BuildMask(geometry, grid, potentialOf);
+    }
+
+    /// <summary>Where a volume's metal is and on what mesh: everything its mask's operator is made from.</summary>
+    /// <remarks>
+    /// The grid, what each face of the domain is, and every electrode in declaration order by
+    /// <see cref="ElectrodePlacement.Same(CompiledElectrode3D, CompiledElectrode3D)"/> - which
+    /// takes a part read from a file as the same part only while it is the same surface
+    /// object, scaled, turned and placed the same. Order is part of it: where two electrodes
+    /// overlap the one declared last holds the node.
+    /// </remarks>
+    private sealed class Placement(
+        Grid3D grid, IReadOnlyList<EdgeCondition> faces, IReadOnlyList<CompiledElectrode3D> electrodes) : IHeldPlacement
+    {
+        private readonly Grid3D _grid = grid;
+        private readonly IReadOnlyList<EdgeCondition> _faces = faces;
+        private readonly IReadOnlyList<CompiledElectrode3D> _electrodes = electrodes;
+
+        /// <inheritdoc/>
+        public bool SamePlaceAs(IHeldPlacement other)
+        {
+            if (other is not Placement that
+                || _grid.CountX != that._grid.CountX || _grid.CountY != that._grid.CountY || _grid.CountZ != that._grid.CountZ
+                || _grid.OriginX != that._grid.OriginX || _grid.OriginY != that._grid.OriginY || _grid.OriginZ != that._grid.OriginZ
+                || _grid.SpacingX != that._grid.SpacingX || _grid.SpacingY != that._grid.SpacingY || _grid.SpacingZ != that._grid.SpacingZ
+                || !_faces.SequenceEqual(that._faces)
+                || _electrodes.Count != that._electrodes.Count)
+            {
+                return false;
+            }
+
+            for (var k = 0; k < _electrodes.Count; k++)
+            {
+                if (!ElectrodePlacement.Same(_electrodes[k], that._electrodes[k]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
+    /// <summary><see cref="MeshWarnings"/>, timed as a phase.</summary>
+    private static IReadOnlyList<Core.Results.ValidityWarning> TimedMeshWarnings(
+        Geometry3D geometry, Grid3D grid, DirichletMask3D mask)
+    {
+        using var timed = PhaseClock.Time("mesh-warnings");
+
+        var reuse = SolveReuse.Current;
+
+        if (reuse is null)
+        {
+            return MeshWarnings(geometry, grid, mask);
+        }
+
+        // WHICH ARMS PASS BESIDE A FACE is asked of where the metal is, the mesh, and which
+        // nodes and arms the mask fixes and cuts - none of which a voltage changes - and names
+        // one electrode. So for a geometry this session holds it is the answer found the first
+        // time, while the electrodes are still called what they were. What two conductors
+        // sharing a face hold is asked afresh every time: that is the half a voltage decides.
+        var placement = new Placement(grid, geometry.Faces, geometry.Electrodes);
+        var names = geometry.Electrodes.Select(e => e.Name).ToArray();
+
+        if (!(reuse.AsideFor(placement, out var kept)
+            && kept is BesideFound found
+            && found.Names.AsSpan().SequenceEqual(names)))
+        {
+            using var finding = PhaseClock.Time("beside-node-plane");
+
+            found = new BesideFound(names, FaceBesideNodePlane.Find(geometry, grid, mask));
+            reuse.KeepAside(placement, found);
+        }
+
+        return FaceBesideNodePlane.Warnings(NodesOnSharedFaces(geometry, grid, mask), found.Beside);
+    }
+
+    /// <summary>What <see cref="FaceBesideNodePlane.Find(Geometry3D, Grid3D, DirichletMask3D)"/> found, and the electrode names it was found with.</summary>
+    private sealed record BesideFound(string[] Names, FaceBesideNodePlane? Beside);
+
+    /// <summary>The continuation of a potential into its conductors, timed as a phase.</summary>
+    /// <param name="potential">The solved potential.</param>
+    /// <param name="mask">The mask it was solved with.</param>
+    /// <param name="held">
+    /// The held solution this potential is, as <c>SolveOrReuse</c> handed it out, or null. For a
+    /// problem that is exactly a held one the continuation is the one made the first time:
+    /// it is a function of the potential and the mask and of nothing else.
+    /// </param>
+    private static ConductorExtension3D? Continued(ScalarField3D potential, DirichletMask3D mask, object? held)
+    {
+        using var timed = PhaseClock.Time("continuation");
+
+        var reuse = SolveReuse.Current;
+
+        if (reuse is not null && reuse.KeptFor(held, out var kept))
+        {
+            return (ConductorExtension3D?)kept;
+        }
+
+        using var building = PhaseClock.Time("continuation-built");
+
+        var built = ConductorExtension3D.Build(potential, mask);
+
+        reuse?.Keep(held, built, built?.Bytes ?? 0);
+
+        return built;
     }
 
     /// <summary>How a three-dimensional electrode is excited, for the shared decomposition.</summary>
