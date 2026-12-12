@@ -17,9 +17,10 @@ namespace Einzel.Transport.Tests;
 /// <c>2 v / a</c>, and the period of an ion between two of them.
 /// </para>
 /// <para>
-/// The control for all of it is the flight that crosses no plane, which must be the
-/// unrecorded flight to the last bit: a recorder that moved a flight it had nothing to say
-/// about would move every result of a model that declared a plane anywhere.
+/// And recording must not move the flight: the step that crosses a plane is taken whole, so
+/// each test also flies the same ion unrecorded and holds the two to the last bit. A recorder
+/// that moved a flight would move every figure of a model that declared a plane, and
+/// <c>einzel run</c> and <c>einzel test</c> would then disagree about it.
 /// </para>
 /// </remarks>
 public sealed class PlaneCrossingTests(ITestOutputHelper output)
@@ -29,6 +30,17 @@ public sealed class PlaneCrossingTests(ITestOutputHelper output)
     private static PlaneCrossings At(params (Vec3 Point, Vec3 Normal)[] planes) => new(planes);
 
     private static (Vec3, Vec3) PlaneX(double x, double normal = 1.0) => (new Vec3(x, 0.0, 0.0), new Vec3(normal, 0.0, 0.0));
+
+    private static void Same(TrajectoryResult plain, TrajectoryResult recorded)
+    {
+        Assert.Equal(plain.Outcome, recorded.Outcome);
+        Assert.Equal(plain.FlightTimeSeconds, recorded.FlightTimeSeconds);
+        Assert.Equal(plain.FinalState, recorded.FinalState);
+        Assert.Equal(plain.AcceptedSteps, recorded.AcceptedSteps);
+        Assert.Equal(plain.RejectedSteps, recorded.RejectedSteps);
+        Assert.Equal(plain.MaximumRelativeEnergyDrift, recorded.MaximumRelativeEnergyDrift);
+        Assert.Equal(plain.AnalyticDriftDistance, recorded.AnalyticDriftDistance);
+    }
 
     [Fact]
     public void InAUniformFieldTheCrossingIsTheClosedForm()
@@ -52,6 +64,14 @@ public sealed class PlaneCrossingTests(ITestOutputHelper output)
 
         Assert.Equal(TrajectoryOutcome.MaximumFlightTimeReached, result.Outcome);
         Assert.Equal(3, crossings.Crossings.Count);
+
+        Same(
+            TrajectoryIntegrator.Integrate(
+                new PhaseState(Vec3.Zero, new Vec3(Speed, 40.0, -25.0)),
+                species,
+                UniformField.Create(new Vec3(Field, 0.0, 0.0)),
+                new IntegrationSettings { RelativeTolerance = 1e-11, MaximumFlightTime = 12e-6 }),
+            result);
 
         for (var k = 0; k < 3; k++)
         {
@@ -78,7 +98,7 @@ public sealed class PlaneCrossingTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void AFlightThatCrossesNoPlaneIsTheUnrecordedFlightToTheBit()
+    public void AFlightThatCrossesNoPlaneRecordsNothing()
     {
         var mirror = IdealSingleStageReflectron.AtFirstOrderFocus(
             Ion, Quantity.From(4000.0, "V"), Quantity.From(50.0, "mm"));
@@ -95,11 +115,7 @@ public sealed class PlaneCrossingTests(ITestOutputHelper output)
             crossings: crossings);
 
         Assert.Empty(crossings.Crossings);
-        Assert.Equal(plain.FlightTimeSeconds, recorded.FlightTimeSeconds);
-        Assert.Equal(plain.FinalState, recorded.FinalState);
-        Assert.Equal(plain.AcceptedSteps, recorded.AcceptedSteps);
-        Assert.Equal(plain.RejectedSteps, recorded.RejectedSteps);
-        Assert.Equal(plain.MaximumRelativeEnergyDrift, recorded.MaximumRelativeEnergyDrift);
+        Same(plain, recorded);
     }
 
     [Fact]
@@ -125,6 +141,11 @@ public sealed class PlaneCrossingTests(ITestOutputHelper output)
         Assert.Equal(TrajectoryOutcome.StopConditionMet, result.Outcome);
         Assert.True(Math.Abs(result.FlightTimeSeconds - total) <= 1e-9 * total);
         Assert.Equal(4, crossings.Crossings.Count);
+
+        Same(
+            TrajectoryIntegrator.Integrate(
+                mirror.LaunchState(), mirror.Species, mirror.Field, settings, mirror.DetectorPlane()),
+            result);
 
         // In the drift: a straight line each way.
         var driftIn = (mirror.DriftLength + inDrift) / speed;
@@ -189,6 +210,14 @@ public sealed class PlaneCrossingTests(ITestOutputHelper output)
         Assert.Equal(TrajectoryOutcome.MaximumFlightTimeReached, result.Outcome);
         Assert.Equal(21, crossings.Crossings.Count);
 
+        Same(
+            TrajectoryIntegrator.Integrate(
+                new PhaseState(new Vec3(-0.25 * HalfGap, 0.0, 0.0), new Vec3(speed, 0.0, 0.0)),
+                species,
+                field,
+                new IntegrationSettings { RelativeTolerance = 1e-11, MaximumFlightTime = first + (20.25 * halfPeriod) }),
+            result);
+
         var worst = 0.0;
 
         for (var k = 0; k < crossings.Crossings.Count; k++)
@@ -223,14 +252,91 @@ public sealed class PlaneCrossingTests(ITestOutputHelper output)
             mirror.LaunchState(), mirror.Species, mirror.Field,
             new IntegrationSettings { RelativeTolerance = 1e-10 }, mirror.DetectorPlane(), crossings: crossings);
 
-        // The flight ends on the detector, whether or not the recording plane took the landing.
         Assert.Equal(TrajectoryOutcome.StopConditionMet, result.Outcome);
-        Assert.True(Math.Abs(result.FinalState.Position.X + mirror.DriftLength) <= 1e-12);
         Assert.True(Math.Abs(result.FlightTimeSeconds - mirror.ExactFlightTime()) <= 1e-9 * mirror.ExactFlightTime());
 
-        // And nothing at launch: at most the return.
-        Assert.True(crossings.Crossings.Count <= 1);
-        Assert.All(crossings.Crossings, crossing => Assert.True(crossing.TimeSeconds > 0.5 * mirror.ExactFlightTime()));
+        // Nothing at launch, and the return once: a plane lying in the detector records the
+        // arrival, in the state the flight ended in.
+        var only = Assert.Single(crossings.Crossings);
+
+        Assert.Equal(-1, only.Direction);
+        Assert.Equal(result.FlightTimeSeconds, only.TimeSeconds);
+        Assert.Equal(result.FinalState, only.State);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void APlaneBehindTheDetectorIsNotReached(bool inAField)
+    {
+        // The step that carries the ion onto the detector would have carried it on past a plane
+        // a micrometer behind it, and a straight run to the detector is asked for the same. The
+        // flight stops on the detector, so neither that plane nor one further on is crossed.
+        const double Detector = 0.02;
+        var species = Ion;
+        IElectrostaticField field = inAField ? UniformField.Create(new Vec3(2.0e4, 0.0, 0.0)) : FieldFreeSpace.Instance;
+        var crossings = At(PlaneX(0.01), PlaneX(Detector + 1e-6), PlaneX(0.025));
+
+        var result = TrajectoryIntegrator.Integrate(
+            new PhaseState(Vec3.Zero, new Vec3(1500.0, 40.0, -25.0)),
+            species,
+            field,
+            new IntegrationSettings { RelativeTolerance = 1e-11 },
+            (in PhaseState state) => Detector - state.Position.X,
+            crossings: crossings);
+
+        Assert.Equal(TrajectoryOutcome.StopConditionMet, result.Outcome);
+        Assert.True(Math.Abs(result.FinalState.Position.X - Detector) <= 1e-13);
+
+        // The control: the plane on the way is crossed, so the recorder was looking.
+        var only = Assert.Single(crossings.Crossings);
+
+        Assert.Equal(0, only.Plane);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void APlaneLyingInTheDetectorRecordsEveryArrival(bool inAField)
+    {
+        // One tilted plane written twice: the detector through one point of it, the recording
+        // plane through another and with a normal of another length. The two descriptions put
+        // a point on the plane a rounding apart, so the landing on the detector and the
+        // crossing of the plane are a rounding apart too, either way round. Every ion that is
+        // detected has reached the plane, whichever way that rounding fell.
+        var species = Ion;
+        IElectrostaticField field = inAField ? UniformField.Create(new Vec3(2.0e4, 0.0, 0.0)) : FieldFreeSpace.Instance;
+        var unit = new Vec3(0.6, 0.8, 0.0);
+        var onDetector = new Vec3(0.03, 0.0, 0.0);
+        var elsewhereOnIt = onDetector + (new Vec3(-0.8, 0.6, 0.0) * 0.0137) + new Vec3(0.0, 0.0, 0.0071);
+        var worst = 0.0;
+
+        for (var ion = 0; ion < 300; ion++)
+        {
+            var crossings = At((elsewhereOnIt, unit * 3.7));
+            var launch = new PhaseState(
+                new Vec3(1e-4 * (ion % 17), 2e-4 * (ion % 13), -1e-4 * (ion % 11)),
+                new Vec3(1500.0 + (3.1 * ion), 40.0 + (0.7 * ion), -25.0 + (0.3 * ion)));
+
+            var result = TrajectoryIntegrator.Integrate(
+                launch,
+                species,
+                field,
+                new IntegrationSettings { RelativeTolerance = 1e-11 },
+                (in PhaseState state) => Vec3.Dot(unit, onDetector - state.Position),
+                crossings: crossings);
+
+            Assert.Equal(TrajectoryOutcome.StopConditionMet, result.Outcome);
+
+            var only = Assert.Single(crossings.Crossings);
+
+            Assert.Equal(1, only.Direction);
+            worst = Math.Max(worst, Math.Abs(only.TimeSeconds - result.FlightTimeSeconds) / result.FlightTimeSeconds);
+            Assert.True(Math.Abs(Vec3.Dot(unit, only.State.Position - onDetector)) <= 1e-13);
+        }
+
+        output.WriteLine($"300 ions onto a tilted detector: each recorded once on the plane lying in it, worst time {worst:E2} of the flight from its end");
+        Assert.True(worst <= 1e-12);
     }
 
     [Fact]

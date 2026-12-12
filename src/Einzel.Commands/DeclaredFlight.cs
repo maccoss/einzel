@@ -83,6 +83,7 @@ internal static class DeclaredFlight
     /// <param name="member">Its index in the declared cloud; zero for a single ion.</param>
     /// <param name="recorder">Where the path is recorded, or null.</param>
     /// <param name="sampler">The stream the flight used, for its counts; null in vacuum.</param>
+    /// <param name="crossings">Planes to record the ion at as it crosses them, or null. Recording does not change the flight.</param>
     /// <returns>How the flight ended.</returns>
     /// <remarks>
     /// There is no overload without the gas. That is the point: the integrator's own
@@ -100,12 +101,13 @@ internal static class DeclaredFlight
         in PhaseState launch,
         int member,
         TrajectoryRecorder? recorder,
-        out CollisionSampler? sampler)
+        out CollisionSampler? sampler,
+        PlaneCrossings? crossings = null)
     {
         sampler = Collisions(model, gas, species, member);
 
         return TrajectoryIntegrator.Integrate(
-            launch, species, field, settings, detector, recorder, sampler);
+            launch, species, field, settings, detector, recorder, sampler, crossings);
     }
 
     /// <summary>

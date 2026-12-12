@@ -1030,6 +1030,10 @@ public static class FiguresOfMerit
     /// </summary>
     /// <param name="model">The validated model.</param>
     /// <param name="report">Where the warnings the flight earns are sent, or null.</param>
+    /// <param name="record">
+    /// Where each ion's crossings of the model's recording planes are gathered, or null to
+    /// record none. A study's figures pass none: the record costs steps and changes no figure.
+    /// </param>
     /// <returns>The arrival-time peak and the arriving ions.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
     /// <exception cref="ArgumentException">Fewer than two ions arrived.</exception>
@@ -1040,7 +1044,7 @@ public static class FiguresOfMerit
     /// ensemble run to recompute something already in hand.
     /// </remarks>
     public static CloudFlight FlyCloud(
-        CompiledModel model, Action<Core.Results.ValidityWarning>? report = null)
+        CompiledModel model, Action<Core.Results.ValidityWarning>? report = null, PlaneRecord? record = null)
     {
         ArgumentNullException.ThrowIfNull(model);
 
@@ -1078,8 +1082,15 @@ public static class FiguresOfMerit
             // drawn. The seed and the index go in separately and are mixed, never
             // added: seed + index gave every ion a stream correlated with its
             // neighbor's.
+            // Recorded at the model's planes only where the caller asked for the record. It
+            // moves nothing: a recorded flight is the unrecorded one to the last bit.
+            var crossed = record is null ? null : PlaneRecord.For(model);
+
             var result = DeclaredFlight.Fly(
-                model, gas, species, field, settings, detector, in start, index, null, out var sampler);
+                model, gas, species, field, settings, detector, in start, index, null, out var sampler, crossed);
+
+            record?.Take(model, index, crossed);
+
             var missed = tally.IsMiss(result.Outcome, result.FinalState.Position);
 
             events.Add(new IonEvent(

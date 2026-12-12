@@ -23,17 +23,17 @@ public readonly record struct PlaneCrossing(int Plane, double TimeSeconds, Phase
 /// crosses, and the flight goes on.
 /// </para>
 /// <para>
-/// <b>A crossing is landed on, not interpolated.</b> The integrator cuts the step to end on
-/// the plane, by the bisection on real Runge-Kutta steps it lands on a detector with, so a
-/// recorded state carries the integrator's own accuracy and no interpolant's. In a
-/// field-free run the crossing of a straight line is arithmetic. It costs about fifty steps a
-/// crossing, which is nothing for a beam through a few planes and is worth knowing for an ion
-/// that oscillates through one thousands of times.
+/// <b>A crossing is found on real steps, not interpolated.</b> Where a step crosses a plane,
+/// the step length that ends on the plane is found by the bisection on real Runge-Kutta steps
+/// a detector is landed on with, and the state recorded is that step's: the integrator's own
+/// accuracy and no interpolant's. In a field-free run the crossing of a straight line is
+/// arithmetic. It costs about fifty steps a crossing, which is nothing for a beam through a
+/// few planes and is worth knowing for an ion that oscillates through one thousands of times.
 /// </para>
 /// <para>
-/// <b>Landing on a plane changes the steps a flight takes</b>, so a flight recorded at a
-/// plane agrees with the same flight unrecorded to its tolerance and not to the bit. A
-/// flight that crosses no plane is the unrecorded flight exactly.
+/// <b>Recording does not change the flight.</b> The step that crossed the plane is taken
+/// whole, as it would have been, so a recorded flight is the unrecorded one to the last bit:
+/// every figure read off a flight is the same whether or not the model declares a plane.
 /// </para>
 /// <para>
 /// One instance is one flight's: it remembers which side of each plane the ion is on.
@@ -50,6 +50,14 @@ public sealed class PlaneCrossings
 
     private readonly List<PlaneCrossing> _crossings = [];
     private readonly int _capacity;
+
+    // Crossings found over the step in hand, kept if the step taken reaches them.
+    private readonly (double At, int Plane, PhaseState State)[] _pending;
+    private int _pendingCount;
+
+    // The planes recorded over the step or run in hand, so that its end is not taken for a
+    // second crossing of one of them where it ends within a rounding of the plane.
+    private readonly bool[] _recorded;
 
     /// <summary>Creates a recorder for one flight.</summary>
     /// <param name="planes">Each plane as a point on it and its normal, which need not be a unit vector.</param>
@@ -68,6 +76,8 @@ public sealed class PlaneCrossings
         _points = new Vec3[planes.Count];
         _normals = new Vec3[planes.Count];
         _side = new int[planes.Count];
+        _pending = new (double, int, PhaseState)[planes.Count];
+        _recorded = new bool[planes.Count];
         _capacity = capacity;
 
         for (var i = 0; i < planes.Count; i++)
@@ -134,6 +144,7 @@ public sealed class PlaneCrossings
         // From the side it was on to the other: off the positive side is against the normal.
         _crossings.Add(new PlaneCrossing(plane, timeSeconds, state, -_side[plane]));
         _side[plane] = -_side[plane];
+        _recorded[plane] = true;
 
         if (_crossings.Count >= _capacity)
         {
@@ -141,26 +152,100 @@ public sealed class PlaneCrossings
         }
     }
 
+    /// <summary>Starts the search over a new step or run: nothing is pending and no plane has been recorded in it.</summary>
+    internal void Begin()
+    {
+        _pendingCount = 0;
+        Array.Clear(_recorded);
+    }
+
+    /// <summary>Offers a crossing found over the step in hand: a plane, and the step length that reaches it.</summary>
+    internal void Offer(int plane, double at, in PhaseState state)
+    {
+        if (_pendingCount < _pending.Length)
+        {
+            _pending[_pendingCount++] = (at, plane, state);
+        }
+    }
+
     /// <summary>
-    /// The first plane a straight run from <paramref name="state"/> along
-    /// <paramref name="direction"/> crosses within <paramref name="run"/>, and how far along.
+    /// Keeps the crossings offered that the step actually taken reached, in the order they
+    /// happened, and then any plane the ion has ended on.
+    /// </summary>
+    /// <param name="startSeconds">When the step started.</param>
+    /// <param name="taken">How long the step taken was; a landing may have cut it short of a crossing.</param>
+    /// <param name="endSeconds">When it ended.</param>
+    /// <param name="end">Where it ended.</param>
+    internal void Commit(double startSeconds, double taken, double endSeconds, in PhaseState end)
+    {
+        Keep(startSeconds, taken);
+
+        // A plane lying in a surface the flight was landed on - a detector's, an electrode's,
+        // a field's own boundary - is reached by that landing and by no crossing of the
+        // step's: the two are found by separate bisections on two descriptions of one plane,
+        // which need not agree to the last bit. A landing ends on its surface or a rounding
+        // past it, so the ion is on such a plane or past it here, and has crossed it. Measured
+        // and not proved: 40,000 ions onto a tilted detector written two ways, stepped and on
+        // a straight run, each recorded with no allowance for rounding. Not a plane already
+        // recorded over this step, which the end may be a rounding short of.
+        for (var i = 0; i < _side.Length && !Truncated; i++)
+        {
+            if (_side[i] != 0 && !_recorded[i] && Measure(i, in end) <= 0.0)
+            {
+                Land(i, endSeconds, in end);
+            }
+        }
+
+        Settle(in end);
+    }
+
+    // Keeps the crossings offered that a step of the given length reached, in order.
+    private void Keep(double startSeconds, double taken)
+    {
+        // In order: a handful at most, so an insertion sort.
+        for (var i = 1; i < _pendingCount; i++)
+        {
+            var moved = _pending[i];
+            var j = i - 1;
+
+            while (j >= 0 && _pending[j].At > moved.At)
+            {
+                _pending[j + 1] = _pending[j];
+                j--;
+            }
+
+            _pending[j + 1] = moved;
+        }
+
+        for (var i = 0; i < _pendingCount && !Truncated; i++)
+        {
+            if (_pending[i].At <= taken)
+            {
+                Land(_pending[i].Plane, startSeconds + _pending[i].At, in _pending[i].State);
+            }
+        }
+
+        _pendingCount = 0;
+    }
+
+    /// <summary>
+    /// Records every plane a straight run from <paramref name="state"/> along
+    /// <paramref name="direction"/> reaches, where it is met.
     /// </summary>
     /// <param name="state">Where the run starts.</param>
     /// <param name="direction">The unit direction of travel.</param>
     /// <param name="run">The length of the run.</param>
-    /// <param name="inclusive">Whether a crossing exactly at the end of the run counts.</param>
-    /// <param name="plane">The plane crossed, or minus one.</param>
-    /// <returns>The distance to the crossing, or positive infinity.</returns>
-    internal double FirstAlong(in PhaseState state, in Vec3 direction, double run, bool inclusive, out int plane)
+    /// <param name="speed">The ion's speed along it.</param>
+    /// <param name="startSeconds">When the run starts.</param>
+    internal void RecordAlong(in PhaseState state, in Vec3 direction, double run, double speed, double startSeconds)
     {
-        plane = -1;
+        Begin();
 
         if (!Recording)
         {
-            return double.PositiveInfinity;
+            return;
         }
 
-        var best = double.PositiveInfinity;
         var position = state.Position;
 
         for (var i = 0; i < _side.Length; i++)
@@ -180,13 +265,14 @@ public sealed class PlaneCrossings
 
             var at = from / -rate;
 
-            if (at < best && (at < run || (inclusive && at == run)))
+            if (at <= run)
             {
-                best = at;
-                plane = i;
+                Offer(i, at / speed, new PhaseState(position + (direction * at), state.Velocity));
             }
         }
 
-        return best;
+        // Kept in the order met, at their own times. The end of the run is looked at by the
+        // caller once the ion is there.
+        Keep(startSeconds, double.PositiveInfinity);
     }
 }

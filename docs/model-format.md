@@ -1,4 +1,4 @@
-# Model format, schema 0.25
+# Model format, schema 0.26
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -410,14 +410,87 @@ nominal ion that ends on a further plane reports the time to that plane and says
 - A stage may not resize a further plane's radius, as it may not the detector's own.
 - **Trajectory runs only**: a run that steps a density in any phase refuses `planes`, and
   so does `einzel compare`.
-- The planes are not drawn by the viewport or a section; a path that ends on one is
-  labelled `arrived`.
+- The planes are drawn by the viewport and in stills, and not in a vector section; a path
+  that ends on one is labelled `arrived`.
 
 Checked in exactly zero field, where a point source sends each ion along a straight line:
 of 1,500 thermal ions flying to an end plane 40 mm on, the 378 whose line ends above a side
 plane 3 mm off the axis end on that plane instead, each at the fraction of its line that
 geometry gives, in place and time to a part in 10^15; the other 1,122 fly to the bit as
 they did.
+
+**Ions may be recorded at planes they fly through (schema 0.26).** A detector ends a
+flight, so it says what an ion was doing in one place. `record` is for everywhere else:
+how wide the packet is at an aperture, what energy it has between two stages, when it
+passes a gate.
+
+```json
+"record": {
+  "planes": [
+    { "name": "slitExit",
+      "planePoint": { "value": [12, 0, 0], "unit": "mm" },
+      "normal":     { "value": [1, 0, 0] } },
+    { "name": "halfDepth",
+      "planePoint": { "expression": ["turningDepth / 2", "0", "0"], "unit": "mm" },
+      "normal":     { "value": [1, 0, 0] } }
+  ]
+}
+```
+
+Each plane has a `name`, a `planePoint` and a `normal`. Every ion is recorded each time it
+crosses a plane, in either direction, and flies on: an ion through a mirror crosses a plane
+in front of it twice, and both crossings are kept, the first with direction `+1` (along
+the normal) and the second with `-1`.
+
+A run writes every crossing as a row of `results/<model>.crossings.csv`:
+
+| column | |
+| --- | --- |
+| `plane` | the plane's name |
+| `ion` | the ion's index in the cloud, from 0; 0 for a model with no cloud |
+| `crossing` | which of that ion's crossings of that plane, from 1 |
+| `direction` | `1` along the normal, `-1` against it |
+| `time_us` | when, from launch |
+| `x_mm`, `y_mm`, `z_mm` | where on the plane |
+| `vx_m_per_s`, `vy_m_per_s`, `vz_m_per_s` | its velocity there |
+| `kinetic_energy_eV` | its kinetic energy there |
+
+and the result carries `recorded`: for each plane the number of crossings and of ions, and
+for each direction separately the mean and spread of the time, the place and the energy.
+The two directions are kept apart because an ion on its way into a mirror and the same ion
+on its way out are two populations at two times, and one mean over both describes neither.
+A plane nothing crossed is listed with a count of zero, which is the answer to "does the
+beam get this far". A spread is absent where there is one crossing, not zero.
+
+- **A crossing is found on real steps.** The step length that ends on the plane is found
+  by the same bisection a detector is landed on with, so a recorded state has the
+  integrator's own accuracy. In a field-free run it is arithmetic.
+- **Recording does not change the run.** The step that crosses a plane is taken whole, as
+  it would have been, so the flight time, the arrivals and every figure are the same to
+  the last digit whether or not the model declares a plane, and a study's figures do not
+  pay for the record.
+- It costs about fifty steps a crossing. An ion that oscillates through a plane is
+  recorded for its first 100,000 crossings, and the result's `truncatedIons` says how many
+  ions reached that.
+- With a cloud, every ion is recorded. With none, the one ion the flight time is reported
+  from is.
+- A name is required and must differ from every other recording plane's. It may be the
+  name of a detector plane or an electrode: nothing else is reported under it.
+- **Trajectory runs flown one ion at a time only.** Refused where a run steps a density in
+  any phase, which has no ion to record, and with `spaceCharge` `direct` or `pic`, where
+  the packet advances on one shared step.
+- A plane is where its expression puts it at the declared parameter values, for the whole
+  run: a sequence phase that changes a parameter the plane is written over does not move
+  it, and is not refused.
+- The planes are not drawn.
+
+Checked against closed forms: an ion in a uniform field crosses three planes at
+`(-v + sqrt(v^2 + 2 a x)) / a` to a part in 10^9, on the plane to 10^-13 m; an ion in an
+ideal mirror is recorded at half the mirror's depth with half its energy, 2000.000000 eV of
+4000, going in and coming out; an ion between two mirrors crosses the middle 21 times, a
+half period apart to a part in 10^7 after twenty turn-rounds; and of 1,500 thermal ions
+from a point, each crosses a plane half way at half the place and half the time it ends
+at, to 10^-15 mm.
 
 ### The source cloud
 
@@ -1571,7 +1644,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.25 all load, and a test reads a document at every version the
+Schema 0.1 through 0.26 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1585,8 +1658,8 @@ outline, 0.15 the uniform magnetic field, 0.16 a `radius` on the detector, 0.17 
 on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 0.19
 `collectors` on the detector, 0.20 `transparent` on an electrode, 0.21 `subtract` on a
 volume electrode, 0.22 the `mesh` electrode read from an STL file, 0.23 `scale` and
-`rotate` on a mesh, 0.24 further detector `planes`, and 0.25 `subtract` on a
-cross-section electrode. All
+`rotate` on a mesh, 0.24 further detector `planes`, 0.25 `subtract` on a
+cross-section electrode, and 0.26 `record` planes. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,
