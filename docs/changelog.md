@@ -8115,6 +8115,75 @@ Two findings from Stage 1 that bear on the spec:
   priority not raised, the machine not reported, the least held exactly again, and the least
   not compared at all. No engine code changed.
 
+- **Ions are recorded at declared planes as they fly through (schema 0.26).** A detector ends
+  a flight, so a run could say what an ion was doing in one place: where it stopped. The
+  question asked of a beamline is as often about the middle of it - how wide the packet is at
+  an aperture, what energy it has between two stages, when it passes a gate - and the first
+  review's list of what a SIMION user reaches for had "no recording at declared planes" on
+  it. `record.planes` lists planes by `name`, `planePoint` and `normal`; every ion is
+  recorded each time it crosses one, in either direction, and flies on. A run writes every
+  crossing to `results/<model>.crossings.csv` (plane, ion, which crossing, direction, time,
+  position, velocity, kinetic energy), the manifest vouches for the file, and the result
+  carries a summary for each plane - one direction at a time, because an ion on its way into
+  a mirror and the same ion on its way out are two populations at two times.
+
+  **A crossing is found on real steps, and the flight is not cut to it.** Where an accepted
+  step crosses a plane, the step length that ends on the plane is found by the bisection on
+  real Runge-Kutta steps a detector is landed on with, so the recorded state is a step of
+  the integrator's own; in a field-free run it is where a straight line meets a plane. The
+  step that crossed is then taken whole, as it would have been.
+
+  **The first version cut the step, and was changed before it was wired to anything.**
+  Landing the flight on each plane is the obvious way to get an exact state and it moves the
+  step sequence, so every figure of a model that declared a plane would have moved within
+  its tolerance - and a study's figures, which have no use for the record, would either pay
+  for the landings or fly a different flight from the run's. `einzel run` and `einzel test`
+  have disagreed twice in this project, each time because one flight was reached two ways.
+  With the step taken whole, **a recorded flight is the unrecorded one to the last bit**:
+  asserted on the outcome, flight time, end state, step counts, energy drift and analytic
+  drift distance in every transport test, and through `einzel run` on the whole result
+  document, with a cloud and without.
+
+  | check | result |
+  | --- | --- |
+  | uniform field, three planes, against `(-v + sqrt(v^2 + 2 a x)) / a` | times to a part in 10^9; on the plane to 4e-19 m |
+  | ideal mirror: a plane in the drift and one 0.3 of the depth in | four crossings, in and out, at the closed-form times and speeds |
+  | half an ideal mirror's depth | 2000.000000 eV of 4000, going in and coming out |
+  | between two mirrors, the middle plane | 21 crossings a half period apart, the worst 1.4e-8 of a half period after twenty turn-rounds |
+  | an ideal RF quadrupole, the plane y = 0 | 8 crossings in 60 us, each on the plane to 1e-13 m, alternating direction |
+  | 1,500 thermal ions from a point, a plane half way | each at half the place and half the time it ended at, to 9e-16 mm and 7e-15 us |
+  | the same cloud, a plane 0.6 mm to one side | crossed by the 675 ions whose lines end above it, counted from the run's own ledger |
+  | a plane lying in the detector, the ion launched from it | nothing at launch; the arrival recorded once, in the state the flight ended in |
+  | a tilted detector and the same plane written through another point with another normal, 300 ions, stepped and on a straight run | every arrival recorded once, on the plane to 1e-13 m, at the flight's own end time to 1e-12 |
+  | a plane a micrometer behind the detector | not crossed, stepped or on a straight run |
+
+  **Refused where no ion is flown along its own path**: a run that steps a density in any
+  phase, and `spaceCharge` `direct` or `pic`, where the packet advances on one shared step.
+  A record that was accepted and came back empty would read as a beam that never reached the
+  plane. An ion that oscillates through a plane is recorded for its first 100,000 crossings
+  and the result says how many ions reached that.
+
+  **Twenty-two deliberate breaks, each failing a test, and two of them did not at first.**
+  Keeping a crossing whatever length of step was finally taken, and not looking at where a
+  step ended, both passed every test: no test had a plane beyond a surface the flight
+  stopped on, or a plane lying in one written differently from it. Both have a test now.
+  The second showed something on the way: a rounding allowance added for a plane lying in
+  the detector was itself untested, and 40,000 ions onto a tilted detector written two ways
+  were each recorded without it, so it was taken out again and the exact rule kept, with
+  that count beside it as a measurement and not a proof. The others: no crossing offered,
+  the side not changed or never learned, the direction reversed, the time taken at the
+  step's start, the state taken at the step's end, a plane recorded twice over one step,
+  nothing recorded along a straight run or planes past its end recorded, the capacity never
+  reached; and through the command line a cloud's ions not taken, the single ion not
+  recorded, the table left out of the artifacts, either refusal removed, a repeated name
+  accepted, both directions summed as one, every crossing numbered one, and a spread
+  written as zero for one crossing.
+
+  `PlaneCrossingTests` (transport, twelve cases) and `RecordAtPlanesTests` (through the
+  command line, ten). **Not done**: a record in a density run or under space charge
+  (refused), a surface that is not a plane, recording at an electrode's face by name, and
+  drawing the planes in a picture.
+
 - **A cross-section seen along z is drawn as its electrodes' outlines.** Found while adding
   the source and detector marks and left open: `einzel render still --view side` on
   `rectilinear-trap` drew 2,000 flights, the field and no plates. A cross-section's
