@@ -833,6 +833,10 @@ internal static class MeasuringChild
             }
         };
 
+        // What every process had used before this one started, so that a child stopped for
+        // running out of time can say who had the processor meanwhile.
+        var before = Machine.ProcessorTimes();
+
         try
         {
             child.Start();
@@ -856,6 +860,21 @@ internal static class MeasuringChild
             // Exited already, or not ours to pin: it runs as it would have.
         }
 
+        // And ahead of the test hosts for that core. A pinned process cannot move to an idle
+        // core as theirs can, so at their priority it waits behind whatever they put on its own.
+        // Windows only: raising a priority elsewhere needs a privilege a test run does not have.
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                child.PriorityClass = ProcessPriorityClass.AboveNormal;
+            }
+        }
+        catch (Exception refused) when (refused is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // Exited already, or not ours to raise: it runs as it would have.
+        }
+
         child.BeginOutputReadLine();
         child.BeginErrorReadLine();
 
@@ -873,7 +892,8 @@ internal static class MeasuringChild
                 problem = (building is null
                     ? $"the measuring child started no case in {Seconds(allowed)} and was stopped."
                     : $"{building} did not finish in {Seconds(allowed)}, so the measuring child was stopped.")
-                    + HowFar(child, clock.Elapsed, building is null ? null : said, budget.Says);
+                    + HowFar(child, clock.Elapsed, building is null ? null : said, budget.Says)
+                    + Machine.Meanwhile(child, before);
             }
 
             child.Kill(entireProcessTree: true);
@@ -933,6 +953,88 @@ internal static class MeasuringChild
 
     private static string Seconds(TimeSpan time) =>
         string.Create(CultureInfo.InvariantCulture, $"{time.TotalSeconds:0.#} s");
+
+    /// <summary>What the rest of the machine was doing while a child ran, read only when one is stopped.</summary>
+    /// <remarks>
+    /// A case that takes fifteen seconds has been stopped at ten minutes on a Windows runner
+    /// having used twenty seconds of processor time, and where it had got to did not say why: a
+    /// child that is not running is either waiting for something or waiting for the processor,
+    /// and those are told apart by what its threads were doing and by who used the processor
+    /// instead. Both are read from outside the child, so neither is in any reading.
+    /// </remarks>
+    private static class Machine
+    {
+        /// <summary>The processor time every readable process has used, by process id.</summary>
+        internal static Dictionary<int, (string Name, TimeSpan Used)> ProcessorTimes()
+        {
+            var times = new Dictionary<int, (string, TimeSpan)>();
+
+            foreach (var process in Process.GetProcesses())
+            {
+                using (process)
+                {
+                    try
+                    {
+                        times[process.Id] = (process.ProcessName, process.TotalProcessorTime);
+                    }
+                    catch (Exception unread) when (unread is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+                    {
+                        // Gone, or another account's: left out.
+                    }
+                }
+            }
+
+            return times;
+        }
+
+        /// <summary>The child's priority and what its threads were doing, and the other processes that used the most processor time since <paramref name="before"/>.</summary>
+        internal static string Meanwhile(Process child, Dictionary<int, (string Name, TimeSpan Used)> before)
+        {
+            var text = new System.Text.StringBuilder();
+
+            try
+            {
+                child.Refresh();
+
+                var states = new SortedDictionary<string, int>(StringComparer.Ordinal);
+
+                foreach (ProcessThread thread in child.Threads)
+                {
+                    var state = thread.ThreadState.ToString();
+
+                    if (thread.ThreadState == System.Diagnostics.ThreadState.Wait && OperatingSystem.IsWindows())
+                    {
+                        state += " for " + thread.WaitReason;
+                    }
+
+                    states[state] = states.GetValueOrDefault(state) + 1;
+                }
+
+                text.Append(string.Create(CultureInfo.InvariantCulture, $"{Environment.NewLine}  The child ran at {child.PriorityClass} priority. Its threads when it was stopped: {string.Join(", ", states.Select(s => $"{s.Value} {s.Key}"))}."));
+            }
+            catch (Exception unread) when (unread is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException or PlatformNotSupportedException)
+            {
+                // Gone already, or not readable here: said without it.
+            }
+
+            // By name, since a load is as often many processes of one program as one of them.
+            var busiest = ProcessorTimes()
+                .Where(now => now.Key != child.Id)
+                .Select(now => (now.Value.Name, Used: now.Value.Used - (before.TryGetValue(now.Key, out var then) && then.Name == now.Value.Name ? then.Used : TimeSpan.Zero)))
+                .GroupBy(other => other.Name, StringComparer.Ordinal)
+                .Select(named => (Name: named.Key, Count: named.Count(), Used: TimeSpan.FromTicks(named.Sum(other => other.Used.Ticks))))
+                .Where(other => other.Used > TimeSpan.FromSeconds(1))
+                .OrderByDescending(other => other.Used)
+                .Take(5)
+                .ToList();
+
+            text.Append(busiest.Count == 0
+                ? $"{Environment.NewLine}  No other program this one can read used a second of processor time meanwhile."
+                : $"{Environment.NewLine}  Processor time other programs used meanwhile: {string.Join(", ", busiest.Select(other => $"{other.Name}{(other.Count > 1 ? $" (x{other.Count})" : string.Empty)} {Seconds(other.Used)}"))}.");
+
+            return text.ToString();
+        }
+    }
 
     /// <summary>The variables a child keeps from the parent: what starting a process needs, nothing that tunes it.</summary>
     internal static readonly string[] Kept =

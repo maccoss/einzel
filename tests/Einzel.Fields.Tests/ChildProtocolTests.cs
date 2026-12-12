@@ -254,6 +254,18 @@ public sealed class ChildProtocolTests(ITestOutputHelper output)
             Assert.Contains("of processor time in the", message, StringComparison.Ordinal);
             Assert.Contains("before it was stopped: " + key, message, StringComparison.Ordinal);
 
+            // And what was known from outside it: what its threads were doing, and who else
+            // used the processor - the two things that tell a child waiting for something from
+            // one waiting for a core.
+            Assert.Contains("Its threads when it was stopped: ", message, StringComparison.Ordinal);
+            Assert.Matches("(Processor time other programs used meanwhile: |No other program this one can read used a second)", message);
+
+            // Ahead of the test hosts for its one core, where the platform lets a test say so.
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.Contains("The child ran at AboveNormal priority.", message, StringComparison.Ordinal);
+            }
+
             return message;
         }
 
