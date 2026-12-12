@@ -299,7 +299,7 @@ public sealed class ImportedMagneticModelTests(ITestOutputHelper output) : IDisp
 
         var validation = Validate((uniform, folder));
 
-        AssertRefused(validation, ErrorCodes.SchemaInvalid, "/fields/0/file", "belongs to a importedMagnetic element");
+        AssertRefused(validation, ErrorCodes.SchemaInvalid, "/fields/0/file", "belongs to an importedMagnetic element");
         Assert.Contains(validation.Errors, e => e.Path == "/fields/0/fileUnit");
 
         AssertRefused(
@@ -479,6 +479,36 @@ public sealed class ImportedMagneticModelTests(ITestOutputHelper output) : IDisp
         var expected = ((0.015 / v) + (Math.PI * Mass / (Charge * 0.501))) * 1e6;
 
         Assert.Equal(expected, stronger, expected * 1e-9);
+    }
+
+    /// <summary>
+    /// <c>einzel probe</c> reports the map's flux density where it is asked, and none outside
+    /// the map's box.
+    /// </summary>
+    [Fact]
+    public void AProbeReadsTheMapsFluxDensity()
+    {
+        var (document, folder) = Cyclotron(Vti("0 0 250"), "mT");
+        var path = Path.Combine(folder, "model.json");
+        File.WriteAllText(path, document.ToJsonString());
+
+        double[] Flux(string point)
+        {
+            var (exit, stdout, stderr) = Invoke("probe", path, "--at-mm", point, "--json");
+
+            Assert.True(exit == 0, stdout + stderr);
+
+            using var parsed = JsonDocument.Parse(stdout);
+            var sample = parsed.RootElement.GetProperty("samples")[0];
+
+            Assert.Equal(0.0, sample.GetProperty("potentialV").GetDouble());
+            return [.. sample.GetProperty("fluxDensityT").EnumerateArray().Select(c => c.GetDouble())];
+        }
+
+        Assert.Equal([0.0, 0.0, 0.25], Flux("100,200,50"));
+
+        // The file's box ends at x = 1000 mm.
+        Assert.Equal([0.0, 0.0, 0.0], Flux("1500,0,0"));
     }
 
     /// <summary>A map whose samples are zero on every face says the edge is no jump.</summary>

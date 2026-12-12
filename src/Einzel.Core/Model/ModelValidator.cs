@@ -1505,13 +1505,13 @@ public static class ModelValidator
             {
                 Code = ErrorCodes.SchemaInvalid,
                 Path = $"{path}/{name}",
-                Constraint = $"{name} belongs to a {owner} element and a {field.Type} element does "
+                Constraint = $"{name} belongs to {Article(owner)} {owner} element and {Article(field.Type!)} {field.Type} element does "
                     + "not read it, so it would be accepted and ignored",
                 Observed = new ObservedValue(0.0, name),
                 Suggestion = owner == "uniformMagnetic"
                     ? "declare the magnet as an element of its own, {\"type\": \"uniformMagnetic\", "
                         + "\"fluxDensity\": ...}, beside this one; elements superpose"
-                    : $"remove {name}, or make the element a {owner}",
+                    : $"remove {name}, or make the element {Article(owner)} {owner}",
             });
 
             found = true;
@@ -1519,6 +1519,9 @@ public static class ModelValidator
 
         return found;
     }
+
+    // "an importedMagnetic element"; every other kind keeps the article its messages have had.
+    private static string Article(string kind) => kind == "importedMagnetic" ? "an" : "a";
 
     /// <summary>
     /// How many times this thread has compiled an analytic element: a test's way to see that a

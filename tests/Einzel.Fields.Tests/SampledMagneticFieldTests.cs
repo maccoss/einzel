@@ -309,6 +309,25 @@ public sealed class SampledMagneticFieldTests(ITestOutputHelper output)
         Assert.Equal(0.0, field.MagnetFreeRunLength(new Vec3(1.1, -1.9, 0.6), new Vec3(1.0, 0.0, 0.0)));
     }
 
+    /// <summary>
+    /// With an offset the map is read at the point less the offset: a field that varies is
+    /// what shows it, since samples of a uniform one read the same wherever they are asked.
+    /// </summary>
+    [Fact]
+    public void AnOffsetMovesTheFieldAndNotOnlyItsBox()
+    {
+        static Vec3 Exact(double x, double y, double z) => new(x, 2.0 * y, 3.0 * z);
+
+        var offset = new Vec3(0.5, -0.25, 2.0);
+        IMagneticField field = SampledMagneticField.Bounded(Sample(4, 0.0, 0.1, Exact), offset);
+
+        foreach (var local in Points(0.01, 0.29, 200, 23))
+        {
+            var world = local + offset;
+            Assert.True((field.MagneticFieldAt(in world) - Exact(local.X, local.Y, local.Z)).Length < 1e-15);
+        }
+    }
+
     /// <summary>A map of zeros acts nowhere: no jump, and it bounds no drift.</summary>
     [Fact]
     public void AMapOfZerosIsAsAbsentAsNoMagnet()
