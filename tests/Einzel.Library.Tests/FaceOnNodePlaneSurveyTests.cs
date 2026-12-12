@@ -44,23 +44,18 @@ public sealed class FaceOnNodePlaneSurveyTests(ITestOutputHelper output) : IDisp
     /// </summary>
     private static readonly Dictionary<string, int> OnAnInteriorNodePlane = new(StringComparer.Ordinal)
     {
-        // Sixteen of forty-four, the same sixteen GitHub issue 59 counted face by face.
-        ["template ion-funnel, field 0"] = 6,
-        ["template pnnl-ion-funnel, field 0"] = 3,
+        // Eight, of the sixteen GitHub issue 59 counted face by face. The two funnels, the
+        // traveling-wave guide and the five examples built on them were the other eight, until
+        // their meshes were moved a tenth of a cell (meshShift) to take their ring faces off the
+        // columns of nodes where they cross a grounded wall.
         ["template rectilinear-trap, field 0"] = 4,
-        ["template travelling-wave-guide, field 0"] = 3,
         ["example einzel-lens, field 0"] = 6,
-        ["example ion-funnel-no-rf, field 0"] = 6,
-        ["example ion-funnel-rf, field 0"] = 6,
         ["example parallel-plate-gap-3d, field 0"] = 688,
         ["example paul-trap-ejected, field 0"] = 2,
         ["example paul-trap-held, field 0"] = 2,
         ["example rectilinear-trap-extraction, field 0"] = 4,
         ["example sequenced-extraction, field 0"] = 8,
         ["example slit-transmission, field 0"] = 2,
-        ["example travelling-wave-ballistic, field 0"] = 3,
-        ["example travelling-wave-capture, field 0"] = 3,
-        ["example travelling-wave-guide, field 0"] = 3,
     };
 
     /// <summary>
@@ -69,10 +64,10 @@ public sealed class FaceOnNodePlaneSurveyTests(ITestOutputHelper output) : IDisp
     /// </summary>
     /// <remarks>
     /// Three kinds, told apart by solving each both ways (the numbers are in
-    /// <c>docs/numerics.md</c>, "A face on a plane of nodes"). <b>Two that move a field</b>: the
+    /// <c>docs/numerics.md</c>, "A face on a plane of nodes"). <b>One that moves a field</b>: the
     /// rectilinear trap, one of whose two side plates had its arms uncut where the other's
-    /// were cut, and the PNNL funnel, one of whose ring faces was a rounding clear of its
-    /// column of nodes. <b>Nodes on a face of the domain</b>, where a conductor's end and the
+    /// were cut. (The PNNL funnel was a second, one of whose ring faces was a rounding clear of
+    /// its column of nodes, in 200 places, until its mesh was moved off its ring faces.) <b>Nodes on a face of the domain</b>, where a conductor's end and the
     /// last plane of nodes agree to a rounding: both Astral models' foil mesh at its upper z
     /// face, and the Paul trap's ring at the outer wall. <b>Which half of one rod holds a seam
     /// node</b>, in the linear ion traps, where both halves hold the same thing.
@@ -88,7 +83,6 @@ public sealed class FaceOnNodePlaneSurveyTests(ITestOutputHelper output) : IDisp
         ["template linear-ion-trap-3d, field 1"] = 134,
         ["template linear-ion-trap-3d, field 2"] = 135,
         ["template paul-trap, field 0"] = 12,
-        ["template pnnl-ion-funnel, field 0"] = 200,
         ["template rectilinear-trap, field 0"] = 2,
         ["example linear-ion-trap-ejected, field 0"] = 85,
         ["example linear-ion-trap-held, field 0"] = 85,

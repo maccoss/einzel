@@ -935,6 +935,34 @@ Carried forward from v26.1.0 until they change:
   all cores: a still of the rectilinear trap (2,000 ions) takes 2.3 s where it took 5 s.
   The picture is unchanged.
 
+- **The ion funnel, the PNNL funnel and the traveling-wave guide no longer warn on every
+  run.** Each carried `mesh.node-on-shared-face` for three or four mesh nodes where a ring's
+  side face met the grounded outer wall. Their solve meshes are now moved a tenth of a cell
+  (a `meshShift` parameter in each template, and in the examples built on them), which takes
+  every ring face off the mesh's node lines. Their numbers moved a little for it: the PNNL
+  transmission threshold by at most 0.008, the guide's transit times in the fourth figure.
+  One did not move a little: the single ion flown through `ion-funnel` leaves at 2.45 mm off
+  axis where it left at 1.59, and that exit radius turns out to change with any sub-cell
+  shift of the mesh, so treat it as one draw. The two Paul trap examples are also clean now,
+  unchanged in every number. `einzel-lens` still warns, on purpose (the first tutorial clears
+  it), and so does the `paul-trap` template. Stored results of these models read as out of
+  date, because the models changed.
+
+- **3-D field solves use every processor.** A volume solve's relaxation sweeps now run on
+  all cores: 1.1 to 1.9 times faster on the shipped 3-D templates on an 8-core machine (the
+  segmented quadrupole 2.3 s to 1.2 s, the 3-D linear ion trap 25 s to 17 s). The solved
+  field is identical to the last digit. On a single-processor machine a solve is 4 to 17
+  percent slower than before.
+
+- **An electrode can be read from a STEP file (schema 0.29).** A 3-D `mesh` electrode's
+  `file` may be a STEP file from a CAD program as well as an STL file. The file's own unit
+  is used, so `fileUnit` is not needed. Faces on planes, cylinders, cones, spheres, tori and
+  B-spline surfaces are read (turned and milled parts, and free-form faces such as a
+  hyperbolic rod's); a surface of revolution or extrusion, or an assembly, is refused by
+  name, in which case export STL. `chordTolerance` sets how closely curved faces are
+  followed. Checked against parts written by SolidCraft; other CAD programs have not been
+  tried. `docs/model-format.md`.
+
 - **A magnetic field can be read from a file (schema 0.30).** A new field element,
   `importedMagnetic`, reads a flux density sampled on a regular grid from a VTK ImageData
   (`.vti`) file with ASCII data: a map from a magnet's own field solver, or a measured

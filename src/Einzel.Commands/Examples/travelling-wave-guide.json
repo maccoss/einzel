@@ -135,6 +135,11 @@
       "minimum": 0.01,
       "maximum": 1.0,
       "description": "Grid spacing. The ring thickness and the gap between rings are the smallest features; check that both still span several cells before trusting a coarse run."
+    },
+    "meshShift": {
+      "expression": "cellSize / 10",
+      "unit": "mm",
+      "description": "How far the solve's mesh is moved along the axis, a tenth of a cell. A ring's side face that lands on a column of mesh nodes meets the grounded outer wall at a node, and whether that node is the ring's or the wall's is then decided by a rule and not by the geometry, which every run reports as mesh.node-on-shared-face. Moved a tenth of a cell, no ring face lies on a column at this pitch, thickness and cell size. Positive, so the detector plane stays inside the solve. Change the pitch, the thickness or the cell size and check that einzel solve still reports no mesh warning."
     }
   },
   "ion": {
@@ -171,7 +176,7 @@
       "solve": {
         "symmetry": "cylindrical",
         "minX": {
-          "value": 0,
+          "expression": "meshShift",
           "unit": "mm"
         },
         "minY": {
@@ -179,7 +184,7 @@
           "unit": "mm"
         },
         "maxX": {
-          "expression": "totalLength",
+          "expression": "totalLength + meshShift",
           "unit": "mm"
         },
         "maxY": {

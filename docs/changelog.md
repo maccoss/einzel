@@ -8493,6 +8493,186 @@ Two findings from Stage 1 that bear on the spec:
   code is the cloud loop's, which is tested there). **Not done**: the one drawn path of a
   model with no cloud is still flown twice, which is most of an Astral redraw.
 
+- **The ring stacks' corner nodes are off the grounded wall, by moving the mesh, and their
+  numbers are re-measured.** Eleven shipped solved elements still carried
+  `mesh.node-on-shared-face` after their electrodes were carried a cell past the wall: the two
+  funnels, the traveling-wave guide and four of the examples built on them, with three or four
+  nodes each where a ring's side face crosses the wall on a line of nodes, and the einzel lens
+  and the Paul trap with its two examples. The entry that left them offered a choice - move
+  the geometry, or have the check pass over a face that crosses a wall. Decided: the check is
+  right. Nine of the eleven are cleared, and the check is untouched.
+
+  **Where the nodes were is arithmetic.** A mesh rounds its interval count up to a power of
+  two, so the funnel's columns are 52 mm / 256 apart, not the 0.25 mm asked for, and land on a
+  ring face (every 2 mm, and 0.5 mm after) at 6.5, 26 and 32.5 mm; the guide's are 28 mm / 512
+  apart and land at 7, 14 and 21 mm; the PNNL funnel's are 114 mm / 512 apart from -2 mm and
+  land at 26.5, 55 and 83.5 mm. The funnel's fourth node is (0, 12) mm, where its first ring's
+  inner face, on row 48, crosses the entrance wall.
+
+  **`meshShift`, a tenth of a cell, as `astral-3d` has `meshShiftZ`.** A derived parameter in
+  each document (`cellSize / 10`, or its negative), added to both axial bounds of the solve, so
+  the spacing is what it was and every column is a tenth of a cell from where it stood. The
+  columns and the faces then differ by a fixed remainder - in the funnel, in units of
+  1/640 mm, `130 k - 16` is never `1280 r` or `1280 r + 320`, since 10 divides the one side
+  and not the other - so it is no face on a column and not merely few, and the nearest miss is
+  0.03 of a cell, thirty times outside what `mesh.face-beside-node-plane` looks for. The sign
+  is chosen per document so nothing ends up outside its solve: negative in the funnel (its
+  source is at x = 0) and in the PNNL funnel (its density grid starts at `domainMinX`),
+  positive in the guide (its detector is at the far wall). The funnel's top edge is also
+  `outerRadius + meshShift`, a tenth of a cell inside its rings, which takes the row off the
+  first ring's inner face. The five examples built on the funnel and the guide carry the same
+  edits, `travelling-wave-ballistic` included, which tripped on nothing because its rings hold
+  nothing.
+
+  | nodes on a grounded wall | before | after |
+  | --- | --- | --- |
+  | `ion-funnel`, example `ion-funnel-rf` | 4 | 0 |
+  | example `ion-funnel-no-rf` | 3 | 0 |
+  | `pnnl-ion-funnel` | 3 | 0 |
+  | `travelling-wave-guide`, examples `travelling-wave-guide`, `-capture` | 3 | 0 |
+  | examples `paul-trap-held`, `paul-trap-ejected` | 35 | 0 |
+  | `paul-trap` | 35 | 35 |
+  | `einzel-lens` | 148 | 148 |
+
+  None gained `mesh.face-beside-node-plane`, and the guide's twice-the-cell companion solve,
+  which had warned too, is clean. `FaceOnNodePlaneSurveyTests` lost eight rows with it: the
+  ring faces on interior columns are gone as well (16 elements to 8), and the PNNL funnel's
+  mask no longer differs from the exact comparison's, where it had in 200 places.
+
+  **It is a different solve, and this is what moved**, each measured on the same build before
+  and after (`origin/main` at 6e54e25 against this branch):
+
+  | | before | after |
+  | --- | --- | --- |
+  | PNNL threshold at 10 / 15 / 20 / 25 / 30 Vpp | 0.16548 / 0.58396 / 0.91111 / 0.97255 / 0.99020 | 0.16410 / 0.57755 / 0.91956 / 0.97624 / 0.99148 |
+  | guide, wave speed against 3000 m/s declared | 3002.6 (0.09 %), reversed -2987.3 | 2989.1 (-0.36 %), reversed -2994.6 |
+  | guide, `einzel run` flight time | 8.724843 us | 8.728686 us |
+  | guide, transit at 0.6 to 1.4 of the wave speed | 8.754 to 8.875 us, spread 0.150 | 8.752 to 8.868 us, spread 0.140 |
+  | example `travelling-wave-capture` | 8.697450 us | 8.696941 us |
+  | guide at a third of the amplitude, spread | 3.373 us | 3.364 us |
+  | guide, arrivals of 12 at 0 / 100 / 200 / 400 / 800 V of confinement | 5 / 2 / 4 / 3 / 2 | 5 / 2 / 5 / 2 / 2 |
+  | the same at half the frequency, 200 / 400 V | not re-run (recorded 1 / 1) | 2 / 1 |
+  | funnel, `einzel run` flight time | 28.779085 us | 28.648106 us |
+  | funnel, exit radius and radial speed, vacuum | 1.588 mm, 864.6 m/s | 2.446 mm, 2390.5 m/s |
+  | funnel in 1e-2 mbar | 1.560 mm, 1015.3 m/s, struck | 1.916 mm, 350.2 m/s, struck |
+  | funnel in 1e-1 mbar | 0.138 mm, 166.9 m/s | 0.135 mm, 166.8 m/s |
+  | funnel, entry at 9 and 11 mm | lost on ring-22, ring-10 | lost on ring-23, ring-12 |
+  | example `ion-funnel-no-rf`, where it strikes | 19.596722 us | 19.610275 us |
+
+  The PNNL curve moves by at most 0.008 (at 20 Vpp) and its 50 percent point is still near
+  14 Vpp; the register's headline row now carries the new five and keeps the old. The wave
+  speed's "0.09 percent" was the luckier of two readings that already disagreed by half a
+  percent between the two directions; it is 0.36 now and the two directions are closer. The
+  examples' expectations did not need to change: `travelling-wave-ballistic` is still
+  18.000000 us, capture is 3.4 percent from its 9.0 us against a 10 percent tolerance, and
+  the funnel pair still goes from transmitted to lost on a ring.
+
+  **The funnel's exit radius was never a converged number, and this is how that was found.**
+  It moved by half again for a tenth of a cell, so the same ion was flown on five meshes:
+  shifts of 0, 0.05, 0.1, 0.2 and 0.3 of a cell put it out at 1.59, 2.41, 2.45, 0.02 and
+  0.66 mm, with flight times from 27.4 to 28.8 us. It arrives every time. Where in its RF
+  bounce it crosses the exit plane is set by the last rings' field more finely than a 0.25 mm
+  cell holds it, so the vacuum row of the gas table was one draw, and `docs/pressure.md` now
+  says so beside the new one. The damped row barely moved, which is the same statement from
+  the other side.
+
+  **The Paul trap's examples are cleared and its template is not, with a measurement behind
+  the difference.** The examples' ring is a rectangle; carried a cell past the wall,
+  `einzel run --json` and the exported field are the same value for value. The template's ring
+  is an outline, and with its two outer vertices at `ringOuterRadius + cellSize` it trips on
+  nothing and 27 of 28 Paul trap tests pass, the other being the one that asserts the warning.
+  But the solve then differs by rounding, and the holed variants' edges are chaotic: the
+  two-hole edge bisected at 758.59 to 758.79 V reads 757.62 to 757.81, the 200-cycle strip's
+  first lost and last held go from 759.25 / 761.50 V to 759.00 / 760.50, cloud edges move in
+  the fourth decimal inside their intervals, and one control of the ideal trap moves (beta at
+  a 1.6 mm launch, 1.16453 to 1.16952). No conclusion changes. Most of the endcap-hole
+  tables were measured by hand and are in no test, so clearing the warning means re-running
+  that study, and it was put back. The lens is left on purpose, as before.
+
+  **Tests.** `SharedFaceCorpusTests` pins two elements where it pinned eleven, holds the three
+  templates to the same solve bit for bit against their electrodes cut back flush (76, 233 and
+  175 nodes flush, none carried past), and has a new control,
+  `WithItsMeshShiftRemovedARingStackTrips`: each of the three templates and four examples
+  trips on nothing as shipped and on exactly 4, 3 or 3 nodes with the shift set to nothing,
+  the counts being the arithmetic above. Setting the funnel template's shift to nothing fails
+  it, the bit-identity case and the pinned table, and nothing else in the class. The detector
+  itself was not mutated here; `GroundedFaceNodeTests` holds it.
+
+  **Got wrong on the way.** The first plan for the funnel's top edge was
+  `outerRadius + meshShift` with a positive shift: 16.025 mm at a 0.25 mm cell is 64.1
+  intervals, which rounds to 128 and doubles the rows - the trap `docs/numerics.md` already
+  records for this same funnel. Caught on paper; the shift is negative there. The guide's
+  arrival counts were first re-taken through `einzel preview`, which read 6 of 12 at 200 V
+  where the test's own flight reads 5: the edge is ragged enough that two tolerances count it
+  differently, so the table is the test's method throughout. And the first account of the
+  Paul trap said nothing of the ideal trap's moved; one control had, and the diff said so.
+
+  **Not done.** The PNNL funnel's low-m/z cutoff was not re-measured: a hand study in
+  trajectory mode, in no test, and already a realization on older collision streams. The
+  Paul trap template, as above. The solver-behavior version stays at 15: templates and
+  examples are documents, and a stored result of one of these models reads as drifted
+  through its model hash, which is the right reason.
+
+- **The volume solver's sweep runs on every processor, and its first measurement was mostly the JIT.** Recorded since the study-parallelism work as something to expect little from: the solve is memory-bandwidth bound. A helper session built it anyway on request: the seven-point red-black sweep, the residual and the transfers between levels shared out by rows on every level of 8,000 nodes or more (`SweepThreads`), with the residual's norm added up afterwards in node order and the Galerkin levels' twenty-seven point sweep left on one thread, since it reads its own color. **The answer is the one-thread answer to the last bit**, asserted on rediscretized and Galerkin solves, a driven build and the shipped templates at 2, 3 and 16 threads.
+
+  | whole `einzel solve`, best of three | before | threaded | | one processor, before | threaded |
+  | --- | --- | --- | --- | --- | --- |
+  | `parallel-plate-gap-3d` | 1.33 s | 1.20 s | 1.11x | 1.43 s | 1.68 s |
+  | `c-trap` | 3.18 s | 1.98 s | 1.61x | 4.48 s | 4.68 s |
+  | `segmented-quadrupole` | 2.32 s | 1.22 s | 1.90x | 2.86 s | 3.18 s |
+  | `astral-3d` | 9.74 s | 7.23 s | 1.35x | 15.97 s | 16.83 s |
+  | `linear-ion-trap-3d` | 24.77 s | 16.52 s | 1.50x | 29.90 s | 31.78 s |
+
+  **Reviewing the helper's work found that its 1.16x to 1.52x was recovering a loss it had made.** Its numbers reproduced. The control that had not been run was its code on one processor: the plate example took 2.30 s against main's 1.42, and the C-trap 6.13 against 4.38. Moving each loop over rows into a method of its own, so a row can go to a thread, leaves that method in the JIT's unoptimized first tier for much of a two-second solve: a long loop is swapped for optimized code while it runs, and a method called once a row is not. With tiered compilation off for the process both builds were equal on one processor and the threaded one took 1.59 s on the C-trap, 2.04x. The row methods and the stencil are now `AggressiveOptimization`, which gets the table above; the remaining 4 to 17 percent on one processor is stated. Switching tiering off for the whole CLI was measured and not done: it takes `einzel validate` on the C-trap from 243 to 428 ms, on every short command.
+
+  `ThreadedSweepTests` (23 cases). Three breaks repeated in review, each failing: the size threshold ignored (1 test), the last row never visited (11), a threaded row sweeping the wrong color on some rows (20). All 628 field tests pass, the memory tests among them (their measuring children are pinned to one core and take the serial path, which allocates nothing). **Not done**: closing the one-processor gap; the plane solver; a Galerkin sweep in more than two colors so it could be shared out too. `docs/numerics.md`, `docs/lessons.md`.
+
+- **An electrode may be a part read from a STEP file (schema 0.29), and files from a CAD program were the test.** Geometry import stopped at STL: a closed surface of triangles somebody else's program had already cut, with no unit in the file. STEP is what a CAD program writes for a solid, and it was the first thing on the list of what a SIMION user looks for. A `mesh` electrode's `file` may now be a STEP file (AP203, AP214 or AP242), told from its first line and not its name; from there on it is a mesh like any other, with the same offsets, scale, turns and holes.
+
+  **Read by code written for the purpose, in `Einzel.Core/Geometry`, with no library linked** (LIC-1): a parser for the file's records (`StepFile`), the curves and surfaces as maps (`StepGeometry`), a face cut into triangles (`StepFace`, over `StepPolygon`), and the walk from a solid to its faces (`StepReader`). Faces on planes, cylinders, cones, spheres, tori and B-spline surfaces; edges that are lines, circles, ellipses or B-spline curves, rational or not. A face on anything else (a surface of revolution or extrusion, an offset surface) and an assembly of placed parts are refused by name, saying to export STL.
+
+  **Closed by construction, which is the whole design.** An edge is divided into points once and both faces it lies between are handed those points, so two faces meet corner to corner; a face adds points only inside itself. A face is worked in its surface's own two numbers: its boundary becomes a flat polygon there, which is cut into ears and then put in shape. A face right round a cylinder or a cone is cut open along a line from one boundary to the other, both sides of the cut being the same points in space; one that reaches a sphere's pole or a cone's tip has the pole as a whole side of its polygon. The triangles face outward (a hollow's inward), so the signed volume under them is the solid's.
+
+  **The file's unit is used.** A STEP file says what its lengths are in, so `fileUnit` is not required; given and disagreeing, the model is refused with both; a file that does not say must be given one. Its plane-angle unit is read too (a cone's half angle in degrees). `chordTolerance` is how far a triangle may stand from a curved face, a two-thousandth of the part when absent, with no circle cut into fewer than thirty-two sides, so a quarter-millimeter aperture in a 400 mm plate stays round.
+
+  | solid written to the standard by test code | read back |
+  | --- | --- |
+  | box | 12 triangles, volume and area exact |
+  | rod, 0.02 / 0.005 / 0.00125 tolerance on a radius of 10 | 196 / 396 / 792 triangles; short of pi r^2 h by 2.6e-3 / 6.6e-4 / 1.7e-4 |
+  | cone cut off; whole cone, tip a seam's end or a one-point boundary | short by 2.4e-3 / 6.1e-4 / 1.5e-4; 3.2e-3 / 8.3e-4 / 2.1e-4, the two tips alike |
+  | ball; the cap above a level and the rest below it | 3.3e-3 / 7.7e-4 / 1.9e-4; each the side its boundary's direction says |
+  | torus; a quarter bend with a seam and with two boundaries | 5.5e-3 / 1.4e-3 / 3.6e-4; the quarter and not the three quarters, both ways |
+  | plate with a hole; rod drilled across; cube with a hollow | over by the hole's flats, 1.8e-4 / 4.6e-5 / 1.2e-5; against a quadrature of what the hole removes; 2 shells, the hollow outside the part |
+
+  Every one closed, every side of a triangle run the other way by exactly one other, corners on the true surface to 1e-12 of the size, middles of sides within the tolerance, and the shortfall a quarter for a quarter of the tolerance. The writer of those files (`StepSolids`) shares no code with the reader and works out which way each boundary runs from the standard's rule.
+
+  **Then SolidCraft, a CAD program on this machine with a command line, wrote the files** (Mike's suggestion, and what turned a reader checked against my own files into one checked against somebody else's). Three lens tubes with rounded bore mouths (tori), chamfered edges (cones) and two holes drilled across the middle one (meeting it in rational B-spline curves) read closed on the first attempt, to SolidCraft's own measured volumes: 11127.15, 8596.86 and 37296.62 mm^3, within the tolerance's skin, areas within half a percent. The files and the script that made them are in `tests/Einzel.Core.Tests/Data/solidcraft`.
+
+  **And a hyperbolic trap rod, which the first scope refused.** SolidCraft writes the extruded hyperbola as a `B_SPLINE_SURFACE_WITH_KNOTS`, and the reader had been scoped to analytic faces with free-form ones refused by name. Hyperbolic rods are what this lab's traps are made of, so B-spline surfaces were added: evaluated by the usual recurrence, a point's two numbers found by search (the nearest of a net of points, and the place the last answer suggests, each walked downhill). The rod reads to 1896.9885 mm^3 against SolidCraft's 1896.9933 at a 50 nm tolerance, short by a quarter for a quarter of the tolerance, its corners within a micrometer of the hyperbola (the spline's own departure from it).
+
+  **Used, not only read** (by hand, through `einzel run` and `einzel probe`; files in the gitignored `ai/step`):
+
+  | | result |
+  | --- | --- |
+  | three-tube lens, ray 1 mm off axis crosses at: 2-D template / 3-D tubes typed / plain tubes from SolidCraft STEP | 129.12 / 129.55 / 129.38 mm |
+  | the same with rounded mouths, chamfers and pump-out holes | 131.50 mm |
+  | quadrupole of four SolidCraft hyperbolic rods (one file, turned by quarter turns), potential 0.5 mm off axis at +-100 V | 1.5615 V; the same rods typed as prisms 1.5624; ideal 1.5625 |
+  | a STEP plate in the corpus's plate example, in mm and in inches | flight 0.9105714201143789 us, the typed plate's to 1.7e-11 (in a test) |
+
+  **Four things got wrong on the way.**
+  - *Thirty thousand triangles for a rod.* Cutting ears off a polygon gives slivers, and halving a sliver's sides gives more slivers. Triangles are now put in shape by swapping the side two of them share (Lawson's flips) before and after each round of cutting, judged on a surface that is straight one way with that way squeezed flat, so a rod's side is strips from end to end: 196 triangles at the tolerance that gave 27,586.
+  - *A flatness measure that was wrong both ways.* Measuring a side's middle against the surface point half way between its ends in the surface's numbers counts a sideways offset on a cone as standing off, and cut cones eight times finer than asked. Measuring against the surface point under the middle fixes that and breaks on a side between two points a whole turn apart, which are one point in space: no length, no sag, and a face left with a wedge missing. The second is used only for a side short round the surface.
+  - *A rounding margin a billion times too wide.* The swap test's margins were 1e-9 of the quantities compared, and a boundary divided ten times finer than the tolerance needed fell under them: no swaps, 313,484 triangles where 3,280 serve. They are 1e-13, with the work bounded so that rounding cannot loop.
+  - *A wrong unit ran out of memory.* Found by a deliberate break: lengths taken a thousand times too large made a tolerance ask for five million triangles a face. A tolerance that would cut one face into more than two million is now refused in seconds, saying to check its unit.
+
+  Also on the way: a break script of mine was killed mid-run by the tool's time limit and left its break in the source (restored from a snapshot commit, and the script now runs against one); a leftover test process then locked the build so that breaks "passed" against the unbroken binary, the third time in this project a mutation has passed on a binary that did not contain it; and I stopped test processes by name where I should have stopped my own by id, which crashed one of a helper's test runs (it reran clean).
+
+  `StepReaderTests` (31 cases) and `StepElectrodeTests` (6, through the command line: units, tolerance, refusals at the file, the file hashed into the manifest and drift on a changed one, a SolidCraft tube probed in its wall, bore and drilled hole). **Twenty-six deliberate breaks, twenty-four failing a test**: the unit ignored, an inch's factor dropped, units allowed to disagree, the angle unit ignored, a hollow's flag ignored, a face's sense ignored, a turned spline face not turned back, the sphere-cap and torus-band sides swapped, edge and boundary direction ignored, holes not moved to the outline's turn, no refinement, no shaping pass, no squeeze along the straight, no minimum sides, an assembly accepted, the flatness measure taken the old way, and seven in the validator (tolerance not passed, allowed on STL or a typed shape or at zero, the unit exception unmapped, a misnamed STL needing no unit). Three of the tests were written because a break passed: a spline face straight along its first number, a boundary marked reversed, and the triangle counts. **Two pass, and are said**: the removal of a seam run out and back (the unwrapping handles a seam it is handed anyway) and the whole-turn guard in the flatness measure (the swaps remove such sides before it is asked); both are kept as written.
+
+  **Not done**: surfaces of revolution and extrusion, offset surfaces, a face round a closed B-spline surface with no seam, assemblies, IGES; any CAD program but SolidCraft (others write the same records in other habits, and none has been tried); a STEP part's memory in the solve's memory statement; a STEP import is three to four times slower to mesh than the same part typed (87 s against 21 s for the lens), all of it the triangle surface's distance queries, as for STL. No existing model is affected and the solver-behaviour version stays at 15.
+
+- **A space-charge timing test measured its first case cold.** `ParticleInCellTests.TheCostStopsGrowingWithTheSquareOfThePacket` failed the Linux run of the STEP import pull request, which touches none of that code: the direct sum read 3.436 s for 250 macroparticles and 0.064 s for 500, so the ratio it asserts must rise fell from 2.89 to 0.50. The first packet flown paid for compiling the method and whatever else a process does once. Each method is now run once unmeasured before the four that are timed. The assertion is unchanged. Not reproduced locally; the numbers are the runner's own.
+
 - **A magnetic field can be read from a file (schema 0.30).** R2's first open item and
   Amendment 59's first "not built": a B map. `importedMagnetic` is a field element naming a
   VTK ImageData (`.vti`) file of three components a node on a regular grid, ASCII (the

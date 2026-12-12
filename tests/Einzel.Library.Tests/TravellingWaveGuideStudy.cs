@@ -368,8 +368,8 @@ public sealed class TravellingWaveGuideStudy(ITestOutputHelper output)
     //
     // That a confining RF improves this guide. Every amplitude tried either did
     // nothing or made things worse - 5/12 entry radii arrive with none, 2/12 at
-    // 100 V, 4/12 at 200 V, 3/12 at 400 V, 1/12 at 800 V, and 1/12 at 200 V and
-    // 400 V with the frequency halved to deepen the well.
+    // 100 V, 5/12 at 200 V, 2/12 at 400 V, 2/12 at 800 V, and 2/12 at 200 V and
+    // 1/12 at 400 V with the frequency halved to deepen the well.
     //
     // The window is narrow at both ends. Above about 200 V on this ring pitch the
     // confining drive's own Mathieu q passes the stability limit and the ion is

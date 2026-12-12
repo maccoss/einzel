@@ -195,7 +195,7 @@
               "unit": "mm"
             },
             "maxY": {
-              "expression": "ringOuterRadius",
+              "expression": "ringOuterRadius + cellSize",
               "unit": "mm"
             },
             "potential": {

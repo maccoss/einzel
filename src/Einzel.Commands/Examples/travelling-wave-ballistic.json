@@ -78,7 +78,7 @@
       "unit": "V",
       "minimum": 0.0,
       "maximum": 2000.0,
-      "description": "Amplitude of the confining RF, applied to adjacent rings in antiphase - the axis-restoring pseudopotential a real stacked-ring guide runs on. Declarable since a solve can carry two generators, and it defaults to ZERO because on this geometry no value tried improved anything. Measured, as the fraction of entry radii from 0.1 to 1.2 mm that arrive: 5/12 with none, 2/12 at 100 V, 4/12 at 200 V, 3/12 at 400 V, 1/12 at 800 V; and 1/12 at 200 V and 400 V with the frequency halved to deepen the well. The usable window is narrow at both ends - the confining drive's own Mathieu q reaches about 0.9 near 200 V, so above that the ion is RF-unstable and is ejected rather than held, while below it the well is shallow against a 60 V wave. Finding a working point needs a two-dimensional study over wave and confinement amplitude together, which is a design study rather than a default."
+      "description": "Amplitude of the confining RF, applied to adjacent rings in antiphase - the axis-restoring pseudopotential a real stacked-ring guide runs on. Declarable since a solve can carry two generators, and it defaults to ZERO because on this geometry no value tried improved anything. Measured, as the fraction of entry radii from 0.1 to 1.2 mm that arrive: 5/12 with none, 2/12 at 100 V, 5/12 at 200 V, 2/12 at 400 V, 2/12 at 800 V; and 2/12 at 200 V and 1/12 at 400 V with the frequency halved to deepen the well. The usable window is narrow at both ends - the confining drive's own Mathieu q reaches about 0.9 near 200 V, so above that the ion is RF-unstable and is ejected rather than held, while below it the well is shallow against a 60 V wave. Finding a working point needs a two-dimensional study over wave and confinement amplitude together, which is a design study rather than a default."
     },
     "entryGap": {
       "value": 2.0,
@@ -149,6 +149,11 @@
       "minimum": 0.01,
       "maximum": 1.0,
       "description": "Grid spacing. The ring thickness and the gap between rings are the smallest features; check that both still span several cells before trusting a coarse run."
+    },
+    "meshShift": {
+      "expression": "cellSize / 10",
+      "unit": "mm",
+      "description": "How far the solve's mesh is moved along the axis, a tenth of a cell. A ring's side face that lands on a column of mesh nodes meets the grounded outer wall at a node, and whether that node is the ring's or the wall's is then decided by a rule and not by the geometry, which every run reports as mesh.node-on-shared-face. Moved a tenth of a cell, no ring face lies on a column at this pitch, thickness and cell size. Positive, so the detector plane stays inside the solve. Change the pitch, the thickness or the cell size and check that einzel solve still reports no mesh warning."
     }
   },
   "ion": {
@@ -185,7 +190,7 @@
       "solve": {
         "symmetry": "cylindrical",
         "minX": {
-          "value": 0,
+          "expression": "meshShift",
           "unit": "mm"
         },
         "minY": {
@@ -193,7 +198,7 @@
           "unit": "mm"
         },
         "maxX": {
-          "expression": "totalLength",
+          "expression": "totalLength + meshShift",
           "unit": "mm"
         },
         "maxY": {
