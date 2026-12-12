@@ -3669,10 +3669,12 @@ surface~~ - `einzel render surface`, on the CLI only so far (on the linear ion t
 axial well off the data, about 3.85 V deep at the end sections' middles, `docs/rendering.md`).
 The viewport and stills now name a driven field's instant. **Still open**: a cutting plane and a
 color map of the field in the window, the surface view in the window, and picking an electrode for
-its name and potential. **Found 2026-12-11 and open**: a cross-section looked at straight along z
-(`render still --view side` on `rectilinear-trap`) shows no metal at all - its conductors are
-prisms with no end caps, and seen end-on an uncapped wall has no area. An outline along each
-prism's rim would show it.
+its name and potential. ~~A cross-section looked at straight along z showed no metal at all~~ - found
+2026-12-11 (`render still --view side` on `rectilinear-trap`: its conductors are prisms with no
+end caps, and an uncapped wall seen end-on has no area) and fixed the next day: each prism's
+outline at both ends of its drawn depth is drawn as a line in the conductor's own color,
+darkened, so end-on an electrode is its outline (`ViewportRimTests`; not looked at in a live
+window).
 
 **R5. Interactive speed.** Every edit re-validates, re-solves, re-extracts and re-flies, where
 basis superposition makes a voltage change a re-weighting; the smoother is single-threaded
