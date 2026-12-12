@@ -95,7 +95,14 @@ public sealed class PlaneRecord
             : new PlaneCrossings([.. model.RecordingPlanes.Select(plane => (plane.Point, plane.Normal))]);
 
     /// <summary>Takes what one ion's flight recorded.</summary>
-    internal void Take(CompiledModel model, int ion, PlaneCrossings? flown)
+    /// <param name="model">The compiled model, for the planes' names.</param>
+    /// <param name="ion">The ion's index in the cloud.</param>
+    /// <param name="flown">What its flight recorded, or null where nothing was to be.</param>
+    /// <param name="bornSeconds">
+    /// When the ion was born on the instrument's clock, which its crossings are then timed
+    /// on: a flight keeps time from its own start.
+    /// </param>
+    internal void Take(CompiledModel model, int ion, PlaneCrossings? flown, double bornSeconds = 0.0)
     {
         if (flown is null)
         {
@@ -109,7 +116,7 @@ public sealed class PlaneRecord
         {
             _crossings.Add(new IonCrossing(
                 ion, model.RecordingPlanes[crossing.Plane].Name, ++counted[crossing.Plane],
-                crossing.TimeSeconds, crossing.State, crossing.Direction));
+                bornSeconds + crossing.TimeSeconds, crossing.State, crossing.Direction));
         }
 
         if (flown.Truncated)

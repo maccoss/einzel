@@ -89,6 +89,12 @@ public sealed record IonCloudSettings
     public double LongitudinalSpreadM { get; init; }
 
     /// <summary>
+    /// How long the source goes on launching, in seconds: each ion is born at a time drawn
+    /// evenly over it. Zero for a cloud born all at once.
+    /// </summary>
+    public double BirthWindowSeconds { get; init; }
+
+    /// <summary>
     /// Gaussian width of the acceleration energy, as a fraction of nominal.
     /// </summary>
     /// <remarks>
@@ -123,5 +129,6 @@ public sealed record IonCloudSettings
         || TransverseSpreadM > 0.0
         || LongitudinalSpreadM > 0.0
         || EnergyFractionSpread > 0.0
-        || DivergenceRadians > 0.0;
+        || DivergenceRadians > 0.0
+        || BirthWindowSeconds > 0.0;
 }

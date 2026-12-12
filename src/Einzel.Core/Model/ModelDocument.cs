@@ -211,7 +211,7 @@ public static class ModelSchema
     /// case in a sharper form: an older build would solve the untilted cross-section and
     /// report a converging analyser as a parallel one.
     /// </remarks>
-    public const string CurrentVersion = "0.26";
+    public const string CurrentVersion = "0.27";
 
     /// <summary>Versions this build can read.</summary>
     /// <remarks>
@@ -221,7 +221,7 @@ public static class ModelSchema
     /// </remarks>
     public static IReadOnlyList<string> SupportedVersions { get; } =
         ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12",
-         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26"];
+         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27"];
 }
 
 /// <summary>The ion being tracked.</summary>
@@ -390,6 +390,33 @@ public sealed record CloudDocument
 
     /// <summary>Gaussian width of the cloud along the direction of travel.</summary>
     public QuantityValue? LongitudinalSpread { get; init; }
+
+    /// <summary>
+    /// How long the source goes on launching: each ion of the cloud is born at a time drawn
+    /// evenly between zero and this, on the instrument's clock. Absent or zero for a cloud
+    /// born all at once.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// What SIMION calls time of birth. An ion born later meets the instrument later: a
+    /// driven field at another phase, a sequence further along. So a beam entering a
+    /// quadrupole is sampled over every phase of its drive by a window of one period, and a
+    /// gate left open for a microsecond is a window of a microsecond. In a field that does
+    /// not change, an ion's birth only adds to when it arrives.
+    /// </para>
+    /// <para>
+    /// Every time a run reports is on the instrument's clock, so an arrival time includes
+    /// the ion's birth and the arrival-time peak is as wide as the window makes it. Drawn
+    /// evenly and not as a Gaussian, because a gate has edges. The one ion a flight time is
+    /// reported for is born at zero.
+    /// </para>
+    /// <para>
+    /// Refused where ions are not flown one at a time on their own clocks: a run that steps
+    /// a density in any phase (a beam there is a <c>rate</c>), space charge, and a model with
+    /// a magnetic field.
+    /// </para>
+    /// </remarks>
+    public QuantityValue? BirthWindow { get; init; }
 
     /// <summary>
     /// Gaussian width of the acceleration energy, as a fraction of nominal.
