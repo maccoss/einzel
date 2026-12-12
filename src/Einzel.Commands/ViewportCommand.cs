@@ -503,9 +503,10 @@ public static class ViewportCommand
                 "render.path-thinned",
                 $"{thinned} of {cloud.Length} drawn paths recorded more points than a path "
                 + $"carries ({PointsPerSample * samplesPerPath}), because every collision is "
-                + "a kink that has to be recorded, and were thinned evenly to fit. Each still "
-                + "starts and ends where the ion did; the kinks between are a sample of the "
-                + "collisions and not all of them",
+                + "a kink that has to be recorded, as is each end of a straight advance "
+                + "through a region with no field, and were thinned evenly to fit. Each still "
+                + "starts and ends where the ion did; the points between are a sample of "
+                + "those recorded and not all of them",
                 WarningSeverity.Provenance));
         }
 
