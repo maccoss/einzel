@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<VTKFile type="ImageData" version="1.0" byte_order="LittleEndian">
+  <ImageData WholeExtent="0 2 0 4 0 2" Origin="0 -0.5 -0.05" Spacing="0.25 0.25 0.05">
+    <Piece Extent="0 2 0 4 0 2">
+      <PointData Vectors="B">
+        <DataArray type="Float64" Name="B" NumberOfComponents="3" format="ascii">
+          0 0 500 0 0 500 0 0 500
+          0 0 500 0 0 500 0 0 500
+          0 0 500 0 0 500 0 0 500
+          0 0 500 0 0 500 0 0 500
+          0 0 500 0 0 500 0 0 500
+          0 0 500 0 0 500 0 0 500
+          0 0 500 0 0 500 0 0 500
+          0 0 500 0 0 500 0 0 500
+          0 0 500 0 0 500 0 0 500
+          0 0 500 0 0 500 0 0 500
+          0 0 500 0 0 500 0 0 500
+          0 0 500 0 0 500 0 0 500
+          0 0 500 0 0 500 0 0 500
+          0 0 500 0 0 500 0 0 500
+          0 0 500 0 0 500 0 0 500
+        </DataArray>
+      </PointData>
+    </Piece>
+  </ImageData>
+</VTKFile>
