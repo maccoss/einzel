@@ -8183,3 +8183,56 @@ Two findings from Stage 1 that bear on the spec:
   command line, ten). **Not done**: a record in a density run or under space charge
   (refused), a surface that is not a plane, recording at an electrode's face by name, and
   drawing the planes in a picture.
+
+- **A source may launch over a time window (schema 0.27).** Every ion of a cloud started at
+  t = 0, recorded as a gap since the first review ("no time of birth"). `birthWindow` on the
+  source cloud is how long the source goes on launching: each ion is born at a time drawn
+  evenly between zero and the window and meets the instrument as it is then - a driven field
+  at the phase it has reached, a sequence as far along as it is. A window of one RF period
+  samples a beam over every phase of its drive; a gate open for a microsecond is a window of
+  a microsecond.
+
+  **The integrator did not change.** It starts every flight at zero, so an ion born later is
+  flown through the instrument shifted by its birth, with the wrapper a sequence leg is
+  already flown with (`TimeShiftedField`), and given what is left of the flight-time limit;
+  a field that does not change with time is not wrapped. Its time is then put back on the
+  instrument's clock, so an arrival time, a row of the per-ion ledger and a crossing of a
+  `record` plane all include the birth. `DeclaredFlight.Fly` and `Record` take the birth as
+  a required argument, for the reason they take the gas as one: a consumer that could leave
+  it out would fly a model with a window as though it had none and say nothing. With no
+  window the field, the settings and the result are the objects they were, so no earlier
+  flight moves.
+
+  **Births are drawn on a stream of their own for each ion** (`IonCloud.BirthTimes`, from
+  the seed and the ion's index), not from the stream the cloud's states are drawn from in
+  sequence. One more draw an ion there would have moved every state of every cloud ever
+  declared. So a window added to a model leaves each ion launched where and how it was, and
+  raising the ion count leaves the birth of every ion already there alone. Both asserted.
+
+  | check | result |
+  | --- | --- |
+  | 1,200 thermal ions in no field, 3 us window | each arrives later than with no window by its own birth, to 1e-9 us, and ends at the same place to the bit; births have the mean and spread of an even draw within four standard errors |
+  | 300 ions at rest, a 20 kV/m push switched on after a 2 us hold, 5 us window | born during the hold: arrive at hold + `sqrt(2dm/qE)`; born after it: at birth + the same traverse; worst 1e-8 us, both kinds present |
+  | an ion born 0.137 to 7.3 us into a 1 MHz quadrupole drive | within 1e-9 m of an ion born at zero into the drive written that many cycles on, and at least 1e-5 m from the ion born at zero into the drive as written |
+  | a recording plane half way down a field-free tube | each crossing half way in time between that ion's birth and its arrival, to 1e-9 us |
+  | the viewport's bundle | each drawn ion ends where the run's ion of that index ends |
+
+  Refused at `/source/cloud/birthWindow`, since each would otherwise be a window that
+  validates and does nothing: a run that steps a density in any phase (a beam there is a
+  `rate`), space charge `direct` or `pic` (the packet advances on one shared clock), a model
+  with a magnetic field (the wrapper carries the electric field alone), a window that does
+  not end before `maximumFlightTime`, a negative window, and `einzel compare`.
+
+  `BirthWindowTests`, nine cases. **Fifteen deliberate breaks, each failing a test**: the
+  field not shifted, the limit not shortened, the birth not added to the time, the cloud
+  flown from zero, a crossing left on the flight's clock, the viewport's ions born at zero,
+  each of the six refusals removed, every ion given one birth, births depending on the ion
+  count, and the validator dropping the window.
+
+  **Not done**: a pulse shape other than even (no Gaussian, no list of birth times); a
+  window with a magnet, space charge or a density; the focusing and secular-frequency
+  figures, the one ion a flight time is reported for, `einzel preview` and the regime
+  profile each fly an ion born at zero; and a gas flight's collision stream starts at the
+  ion's birth, not at the instrument's zero, which for a uniform gas is the same thing. No
+  shipped model declares a window, so no published number moves and the solver-behaviour
+  version stays at 15.

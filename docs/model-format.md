@@ -1,4 +1,4 @@
-# Model format, schema 0.26
+# Model format, schema 0.27
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -525,6 +525,7 @@ why resolving powers here have carried the caveat "energy aberration only".
 | `energyFractionSpread` | Gaussian width of the acceleration energy. Supply ripple, not temperature |
 | `rate` | Ions arriving per second as a continuous beam, with its unit (`1/s`), in a diffusive run. The packet is what is there at the start; this is what keeps coming |
 | `divergence` | Half-angle of the cone the beam fills, with its unit (`deg`, `mrad`). Directions are drawn uniformly in solid angle inside it: what an aperture or an upstream optic left behind |
+| `birthWindow` | How long the source goes on launching, with its unit (`us`, `ns`). Each ion is born at a time drawn evenly between zero and this (schema 0.27) |
 
 Every spread defaults to zero, so a model that says nothing about a cloud launches
 exactly what it launched before. That is not only backward compatibility: a spread
@@ -550,6 +551,37 @@ together and they add (a warm source behind an aperture). The unit is required: 
 angle is dimensionless in SI, so `20` and `20 deg` differ by a factor of 57. Energy
 spread is separate again, because supply ripple varies the energy without varying the
 direction.
+
+**`birthWindow` is a time of birth (schema 0.27).** Without it every ion of a cloud starts
+at t = 0. With it each ion is born at its own time, drawn evenly between zero and the
+window, and meets the instrument as it is then: a driven field at the phase it has reached,
+a sequence as far along as it is. A window of one RF period samples a beam entering a
+quadrupole over every phase of its drive; a gate open for a microsecond is a window of a
+microsecond. In a field that does not change with time, a birth only adds to when the ion
+arrives.
+
+```json
+"cloud": { "ions": 2000, "seed": 1, "birthWindow": { "value": 1.0, "unit": "us" } }
+```
+
+- **Every time a run reports is on the instrument's clock.** An arrival time, a row of the
+  per-ion ledger and a crossing of a `record` plane all include the ion's birth, so the
+  arrival-time peak is as wide as the window makes it. `maximumFlightTime` is on the same
+  clock: an ion born late has what is left of it.
+- **Drawn evenly, not as a Gaussian**, because a gate has edges and a beam met at every
+  phase of a drive is met at each equally.
+- **A window moves no ion's launch.** Births are drawn from the seed and each ion's own
+  index, on a stream of their own, so adding a window leaves every ion launched where and
+  how it was, and raising `ions` leaves the birth of every ion already there alone.
+- **The one ion a flight time is reported for is born at zero**, as is the ion `einzel
+  preview` and the regime profile fly. The viewport draws each ion born when the run's ion
+  of that index is.
+
+Refused, each at `/source/cloud/birthWindow`: a run that steps a density in any phase (a
+beam there is a `rate`), space charge `direct` or `pic` (the packet advances on one shared
+clock), a model with a magnetic field (the wrapper that puts an ion on its own clock
+carries the electric field alone), a window that does not end before `maximumFlightTime`,
+and `einzel compare`.
 
 **A packet may start at rest.** `accelerationPotential` of zero used to be a
 validation error - "or the ion never moves" - which is true of a beam and false of
@@ -1644,7 +1676,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.26 all load, and a test reads a document at every version the
+Schema 0.1 through 0.27 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1659,7 +1691,8 @@ on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 
 `collectors` on the detector, 0.20 `transparent` on an electrode, 0.21 `subtract` on a
 volume electrode, 0.22 the `mesh` electrode read from an STL file, 0.23 `scale` and
 `rotate` on a mesh, 0.24 further detector `planes`, 0.25 `subtract` on a
-cross-section electrode, and 0.26 `record` planes. All
+cross-section electrode, 0.26 `record` planes, and 0.27 a `birthWindow` on the source
+cloud. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,

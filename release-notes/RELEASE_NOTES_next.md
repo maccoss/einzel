@@ -899,3 +899,10 @@ Carried forward from v26.1.0 until they change:
   summary for each plane. Use it for the size of a packet at an aperture, the energy between
   two stages, or when ions pass a point. Recording does not change the run's other numbers.
   Trajectory runs without space charge only. `docs/model-format.md`.
+
+- **A source can launch over a time window (schema 0.27).** `birthWindow` on a source
+  `cloud` (for example `{ "value": 1.0, "unit": "us" }`) gives each ion a time of birth
+  drawn evenly between zero and the window. An ion born later meets an RF drive at a later
+  phase and a sequence further along, so a window of one RF period samples a beam over
+  every phase. Reported times include the birth. Trajectory runs only; not with space
+  charge or a magnetic field. `docs/model-format.md`.
