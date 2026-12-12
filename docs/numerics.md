@@ -418,11 +418,23 @@ trap, the three TIMS templates, both funnels and the traveling-wave guide, with 
 examples built on them), which is what the warning advises: the same solve to the bit, every
 node of every channel, against the same geometry cut back flush. Four are cleared by it. The
 funnels' and the guide's ring corners that cross the wall on a line of nodes, three or four
-nodes each, cannot be cleared without moving geometry, which would move published numbers; the
-einzel lens is left as it is because the first tutorial teaches its reader to clear this
-warning on it; and the Paul trap's ring is an outline that solves 1.7e-15 V of a volt
-differently with its outer face moved. `SharedFaceCorpusTests` pins the eleven that remain, so
-a new one, or one gone, fails until it is measured.
+nodes each, could not be cleared without moving something, and **were cleared by moving the
+mesh**: each document has a `meshShift` of a tenth of a cell, added to both axial bounds of
+its solve so the spacing is what it was and every column of nodes is a tenth of a cell from
+where it stood (the funnel's top edge also sits that far inside its rings' outer radius, which
+takes a row of nodes off its first ring's inner face at the entrance wall). No ring face then
+lies on a column - the node columns and the faces differ by a fixed remainder at these
+pitches, so it is none and not few - and it trades for no `mesh.face-beside-node-plane`. It
+is a different solve, and it moved numbers: the funnel's single ion, whose exit radius was
+never mesh-converged, most of all (`docs/pressure.md`); the changelog has every one. The
+two Paul trap examples, whose ring is a rectangle, carry it a cell past the wall and are the
+same solve and the same flight to the bit. The einzel lens is left as it is because the first
+tutorial teaches its reader to clear this warning on it, and the Paul trap template because
+its ring is an outline: carried past the wall it trips on nothing and solves 1.7e-15 V of a
+volt differently, which re-draws every edge its holed variants publish inside their own
+scatter. `SharedFaceCorpusTests` pins those two, so a new one, or one gone, fails
+until it is measured, and it holds each shifted document to tripping on exactly its old nodes
+with the shift taken out.
 
 **Two traps in making the measurement, both worth keeping.**
 
