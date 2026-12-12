@@ -8321,8 +8321,8 @@ Two findings from Stage 1 that bear on the spec:
   without the charge. Two older tests asserted the refusal this lifts and were updated.
 
   **Not done**: species that push on one another as trajectories; a picture, a preview or
-  a figure of merit of a mixture (refused); one combined spectrum file across species; the
-  shell's results view, which runs such a model and then refuses at its first figure; and
-  the mesh companion is solved once a species where once would do. No existing model is
+  a figure of merit of a mixture (refused); one combined spectrum file across species; and
+  the mesh companion is solved once a species where once would do. The shell's results
+  view refuses such a model before it runs it, so nothing is stored behind the refusal. No existing model is
   affected: the single-ion path is the same code in a function, and the solver-behaviour
   version stays at 15.
