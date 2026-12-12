@@ -6205,3 +6205,26 @@ after a cross-section, and the first one that failed.
 A choice made before the work, from a rule measured on the cases at hand, needs a way out
 for the case the rule is wrong about. The stall was already detected; what was missing was
 doing something about it other than stopping.
+
+
+## A loop moved into a method called once a row is run unoptimized
+
+Threading the volume solver's sweep meant moving the body of each loop over rows into a
+method of its own, so that a row could be handed to a thread. The result was bit-identical
+and measured 1.16x faster on the C-trap on eight cores, which read as "memory-bound, as
+expected". The control that had not been run was the new code on one processor: 6.13 s
+against the old code's 4.38. The threads were recovering a 40 percent loss the change
+itself had made.
+
+The loss was not in the arithmetic. With `DOTNET_TieredCompilation=0` both builds took the
+same time on one processor, and the threaded one 1.59 s on all of them. A long loop inside
+one method is swapped for optimized code while it runs; a method called a hundred thousand
+times with a short loop in it is not, and waits in unoptimized code for the runtime's
+tiering to reach it, which in a solve of a second or two is much of the solve.
+
+The rules: **after restructuring a hot loop into calls, time it on one thread against the
+old code before timing it on many**; a parallel speed-up measured only against itself can
+hide a serial loss of any size. And a method that is called per row or per node from a hot
+loop wants `AggressiveOptimization` (as an inlined helper wants `AggressiveInlining`),
+because the JIT's own heuristics are tuned for code that either loops long or is called
+often over a long time.
