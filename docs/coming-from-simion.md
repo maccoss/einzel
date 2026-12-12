@@ -31,7 +31,7 @@ Two things to know first.
 | User programs (Lua), time-varying voltages | Declared drives, sequences and ramps; Python extensions for whole-run objectives | No per-step user code, by design |
 | HS1, SDS, drag | `hardSphere` and `langevin` collisions; a drift-diffusion density mode | No simple drag term; a separate transport mode above about 1e-2 mbar |
 | Charge repulsion (beam, Coulomb, factor), Poisson space charge | `direct` pairwise sum or `pic` for a packet; `meanField` for a density | No continuous-beam mode; no image charges in the electrodes |
-| Magnetic arrays | A `uniformMagnetic` field element, optionally bounded to a hard-edge box | Uniform B only, single-ion trajectories only: no magnetic potential arrays, no imported B maps, no fringe fields |
+| Magnetic arrays | A `uniformMagnetic` field element, optionally bounded to a hard-edge box, or an `importedMagnetic` element reading B from a file of samples | Single-ion trajectories only: no magnetic potential arrays (B is declared or imported, never solved here), no declared fringe |
 | Dielectrics | None | Conductors in vacuum or gas only |
 | PE view, contours | `einzel render surface` (PNG), `render section` (SVG/PDF), `render still` (PNG), the shell's viewport | The PE surface is headless and static (named views, coordinate planes); not yet in the window |
 | Trajectory quality (T.Qual) | Adaptive Dormand-Prince 5(4), tolerance ladder, energy drift | Tolerance-controlled, with the interval reported |
@@ -296,18 +296,23 @@ the error that neglecting it implies. See
 
 ## Magnetic arrays and dielectrics
 
-Einzel has **uniform magnetic fields and nothing more**. A `uniformMagnetic` field
-element declares a flux density B in tesla or gauss, everywhere or inside a
-hard-edge box, and single-ion trajectory integration applies `q v x B`. That is
-enough for cyclotron and Penning-cell motion, E x B drift, a Wien filter (a
-`uniform` electric element crossed with a magnetic one) and a hard-edge sector
-magnet; the corpus examples `cyclotron`, `wien-filter` and `magnetic-sector-180`
-are each checked against a closed form.
+Einzel has **two magnetic field elements: a uniform one and one read from a file**. A
+`uniformMagnetic` field element declares a flux density B in tesla or gauss,
+everywhere or inside a hard-edge box, and single-ion trajectory integration applies
+`q v x B`. That is enough for cyclotron and Penning-cell motion, E x B drift, a Wien
+filter (a `uniform` electric element crossed with a magnetic one) and a hard-edge
+sector magnet; the corpus examples `cyclotron`, `wien-filter` and
+`magnetic-sector-180` are each checked against a closed form. An `importedMagnetic`
+element reads B from a VTK ImageData file of samples on a regular grid, in a unit the
+document must state, and interpolates between them with continuous first derivatives:
+that is how a real magnet's fringe gets in, from the magnet's own field solver or a
+measured map (`magnetic-sector-imported`).
 
 What SIMION's magnetic arrays do and Einzel does not: there is **no magnetic
-potential array** (no solved B from pole pieces), **no imported B map**, **no
-fringe field** (the box edge is a sharp cut-off), **no time-varying B**, no
-permeable materials, and no relativistic motion. A magnetic field is refused, by
+potential array** (no B solved here from pole pieces: a map is imported), **no
+declared fringe** (a declared magnet's box, and the edge of an imported map, is a sharp
+cut-off; an imported map carries whatever fringe its samples hold), **no
+time-varying B**, no permeable materials, and no relativistic motion. A magnetic field is refused, by
 name, with space charge, with the diffusive mode and by `einzel compare`, rather
 than silently ignored. See [Magnetic fields](magnetic-fields.md).
 

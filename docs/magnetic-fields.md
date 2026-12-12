@@ -1,8 +1,9 @@
 # Magnetic fields
 
-Einzel has one magnetic field kind: a **uniform magnetic flux density**, filling all
-space or bounded to a hard-edge box, applied by **single-ion trajectory integration**
-as the `q v x B` half of the Lorentz force. That is the first step towards magnetic
+Einzel has two magnetic field kinds: a **uniform magnetic flux density**, filling all
+space or bounded to a hard-edge box, and a **flux density read from a file of samples**
+([below](#a-field-read-from-a-file)). Both are applied by **single-ion trajectory
+integration** as the `q v x B` half of the Lorentz force. That is the first step towards magnetic
 sectors, Wien filters, Penning and ICR cells and E x B devices; it is not yet a
 magnetic potential solver. This page says what exists, how it is checked, what is
 refused and why, and what is not built.
@@ -179,6 +180,81 @@ each driven through `einzel test`:
 | Validator's diffusive refusal removed | `TheDiffusiveModeRefusesAMagnet`; `einzel run` is still refused, by the engine backstop in `DriftDiffusion.Run` |
 | Magnet-edge landing removed | the 180 degree sector, the mass dispersion, all three edge-entry flights, the 2 mm magnet, `TwoMagnetsComposeTheirSignsAsAProduct` (see trap 4) |
 
+## A field read from a file
+
+`importedMagnetic` (schema 0.30) reads B from a VTK ImageData file: three components a
+node on a regular grid, ASCII, in a unit the document must state. The format is in
+[Model format](model-format.md#a-magnetic-field-read-from-a-file-schema-030).
+
+**Where it is read, and why there.** The file is read by the model validator, where a
+mesh electrode's STL file is read, and the samples are held by the compiled model
+(`CompiledField.ImportedFlux`, plain arrays in tesla). So every consumer of a compiled
+model holds the field and there is no path that can build the assembly and leave the
+magnet out: the 37 call sites of `ModelValidator.Validate` and the 16 of
+`FieldAssembly.Build*` needed no change. A gas field is resolved later by each
+consumer, and each consumer that forgot was a defect of its own. The price was one
+move: the VTK ImageData parser went from `Einzel.Io` to `Einzel.Core`
+(`ImageDataText`), since the core assembly cannot reference the one above it, and
+`Einzel.Io.VtkImageData` now calls it, so there is still one parser and one stated
+subset. A file is read and hashed on every compile and parsed only when its bytes
+differ; one file at one unit is one object however many elements and phases use it.
+
+**The field.** `SampledMagneticField` reads each component through the tricubic
+(Catmull-Rom) interpolant a solved potential is read through, so B and its first
+derivatives are continuous across every cell face (ACC-3). `BoundedMagneticField`
+around it is the hard edge at the file's box: zero outside, the box's faces one
+declared discontinuity member, landed on exactly as a declared magnet's region is, and
+B taken from the side of the face a step started on. The cyclotron step cap, the
+field-free drift that stops at the box, and the approach cap are the declared magnet's,
+unchanged.
+
+**What the interpolant reproduces, measured against sampled closed forms**
+(`tests/Einzel.Fields.Tests/SampledMagneticFieldTests.cs`; nothing is compared with a
+solved field):
+
+| Field sampled | Where | Result |
+| --- | --- | --- |
+| uniform | anywhere | exact, to the bit |
+| linear in x, y, z | every cell, the outermost included | 1.8e-15 T of about 3 T |
+| at most quadratic along each axis (terms up to x^2 y^2 z^2) | cells with a whole stencil | 1.2e-15 T |
+| the same | the outermost cells | 2.2e-3 T: not reproduced, the control |
+| `c x^3` | cells with a whole stencil | off by `c h^3 t (1 - t) (1 - 2t)`, to 4.5e-16 T |
+| smooth, no polynomial | interior, 8 / 16 / 32 / 64 intervals | 2.07e-3 / 2.40e-4 / 3.02e-5 / 3.64e-6 T: order 3.11 / 2.99 / 3.05 |
+| the same | the first cell along x | 1.41e-2 / 3.42e-3 / 8.50e-4 / 2.12e-4 T: order 2.04 / 2.01 / 2.00 |
+
+**So a cubic is not interpolated exactly, and by a closed form.** Catmull-Rom's slope at
+a node is the centered difference, which for `c x^3` is too steep by `c h^2`; the two
+Hermite slope functions add to `t (1 - t) (1 - 2t)`. Quadratics are exact, the error of a
+smooth field falls as the cube of the spacing, and in the outermost cell, where the
+stencil's fourth node is continued in a line from the last two, as its square. An ion
+entering a map crosses that cell: put the box's faces where the field is small.
+
+**Flights** (`tests/Einzel.Transport.Tests/ImportedMagneticFlightTests.cs`), m/z 100:
+
+| Check | Expected | Measured |
+| --- | --- | --- |
+| Samples of a uniform 0.5 T, quarter turn at 1 kV and 4 kV | r = m v / (\|q\| B) = 91.057211322 and 182.114422644 mm; T/4 = 3256.031345 ns | the same to every printed digit (asserted to 1e-9) |
+| The same against the declared uniform magnet in the same box | one flight | identical steps (113 and 116), time and state, to the bit |
+| A 40 mm box of uniform 0.5 T crossed face to face, 25 mm on | turned through asin(L / r) = 0.454801792797 rad; exit y = -r (1 - cos) = -9.256137162 mm; end y -21.480915507 mm; t = 1849.413816 ns | the same to every printed digit; each face landed on once; 39 steps, none refused |
+| `B_z = g x`, g = 4 T/m, across 50 mm | v_y = -(q g / 2m) x^2 = -4824.266601 m/s | 2.0e-14 relative; speed kept to 1.7e-14 |
+| Corpus `magnetic-sector-imported` (samples in mT) | 15 mm / v + pi m / (\|q\| B) = 6.853527231692463 us | 6.853527231692473 us, the declared sector's own digits |
+
+**The edge is reported, always.** `field.imported-magnet-edge` (Qualified) gives the
+map's size, its peak |B| and the largest |B| among the samples on the box's faces. On
+the corpus example that is 0.5 T, all of the peak, which there is the point: it is a
+hard-edge sector written as a file. On a real map it says how much of a jump the edge
+of the export has put in the field.
+
+**The file is an input of the run** (PRJ-3): its hash is in the manifest's
+`inputHashes`, and `einzel verify` reports drift once it changes. A run after an edit
+reads the edited file: the corpus sector with its samples raised from 500 to 501 mT
+lands on the closed form for 0.501 T.
+
+**Checked by breaking it**: thirty-three deliberate breaks of the element, thirty-two
+failing a test (the list is in `docs/changelog.md`). The one that passes is the
+single-member read of a bounded magnet's box, which the integrator does not call; it
+reads every member at once, and breaking that read fails the face-to-face flight.
+
 ## What is refused, and why
 
 Only single-ion trajectory integration applies v x B. Every other path that consumes
@@ -201,7 +277,9 @@ other kind-specific property is refused on the wrong kind the same way).
 | Diffusive transport mode, wholly or in any sequence phase | validator (asked over every mode the run uses); `DriftDiffusion.Run`, `MixtureDiffusion.Run`, `PonderomotiveField` | drift-diffusion takes a mobility times E; a magnetised (anisotropic) mobility is not built |
 | A mode-changing sequence's time-shifted legs | covered by the diffusive refusal; `TimeShiftedField` refuses to wrap a magnetic field | the wrapper answers `ITimeVaryingField` only |
 | `einzel compare` | `ModeComparison.Execute`, at `/fields/N` | one side is the diffusive mode |
-| A sequence phase that changes B | validator, at `/fields/N/fluxDensity` | there is no time-varying B; following it would mean freezing it |
+| A sequence phase that changes B, or moves an imported map | validator, at `/fields/N/fluxDensity` or `/fields/N/offset` | there is no time-varying B; following it would mean freezing it |
+| A `birthWindow` on the source cloud | validator, at `/source/cloud/birthWindow` | an ion born late is put on its own clock by a wrapper that carries the electric field alone |
+| A `region` on an imported map | validator, at `/fields/N/region` | the file's box is the map's extent; a second box is two statements of it |
 | A fringe on a magnetic region | validator, at `/fields/N/region/fringe` | a ramped B is not curl-free across the ramp |
 
 Every other consumer of the assembled field hands it to `TrajectoryIntegrator` and so
@@ -223,14 +301,21 @@ magnet is refused, because B does no work.
 
 ## Not built
 
-- **Solved or imported B.** No magnetic scalar potential solve from pole pieces, no
-  B map read from a file. A map would implement `IMagneticField` as it stands.
+- **Solved B.** No magnetic scalar potential solve from pole pieces: a field that is
+  not uniform is imported from whatever solved or measured it.
+- **An imported map turned or scaled, or in another format.** `offset` moves it and
+  nothing else; binary, appended and compressed VTK payloads are refused; there is no
+  cylindrical (r, z) map revolved about an axis, and no map of a magnetic potential.
+- **A divergence-free interpolant.** Each component is interpolated on its own, so
+  between nodes the interpolated field's divergence is not exactly zero even where the
+  samples' is. The force at a point does not need it to be.
 - **Time-varying B.** The seam is a second interface deriving from `IMagneticField`
   with a `MagneticFieldAt(position, timeSeconds)` overload, as `ITimeVaryingField`
   derives from `IElectrostaticField`, tested for in `DormandPrince54.Derivative`.
-- **Fringe fields.** The region edge is a sharp cut-off; a real magnet's fringe
-  (and its focusing at an inclined edge) needs a field that is both divergence- and
-  curl-free, which a scaled uniform B is not.
+- **Declared fringe fields.** A declared magnet's region edge is a sharp cut-off; a real
+  magnet's fringe (and its focusing at an inclined edge) needs a field that is both
+  divergence- and curl-free, which a scaled uniform B is not. An imported map carries
+  the fringe its samples hold, and is the way to get one in.
 - **Permeable materials, coils, currents** - nothing makes B; it is declared.
 - **Relativistic motion.**
 - **Magnetised transport other than single ions**: space charge in a magnet, a

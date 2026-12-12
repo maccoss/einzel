@@ -393,6 +393,45 @@ public static class FieldAssembly
         {
             var element = model.Fields[index];
 
+            if (element.Kind == CompiledFieldKind.ImportedMagnetic)
+            {
+                // Null only for a compiled element built by hand without its samples. Refused,
+                // and never flown with the magnet left out.
+                var samples = element.ImportedFlux ?? throw new Core.Errors.EinzelException(new Core.Errors.EinzelError
+                {
+                    Code = Core.Errors.ErrorCodes.SchemaInvalid,
+                    Path = $"/fields/{index}/file",
+                    Constraint = "an imported magnetic element holds no samples: its file was not read",
+                    Suggestion = "compile the model through the validator from its file, which reads the map",
+                });
+
+                magnets.Add(Magnetic.SampledMagneticField.Bounded(samples, element.ImportedOffset));
+
+                // The file's box is a hard edge: B is the interpolated map inside and exactly
+                // zero outside. Where the samples have not fallen to zero on the box's faces
+                // that is a jump the instrument does not have, and how large is said on the run.
+                var share = samples.PeakTesla > 0.0 ? samples.FacePeakTesla / samples.PeakTesla : 0.0;
+
+                warnings.Add(new Core.Results.ValidityWarning(
+                    "field.imported-magnet-edge",
+                    string.Create(
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        $"field element {index} is a magnetic field read from {System.IO.Path.GetFileName(samples.File)} "
+                        + $"({samples.CountX} x {samples.CountY} x {samples.CountZ} samples of '{samples.ArrayName}', "
+                        + $"peak {samples.PeakTesla:G4} T) and is exactly zero outside the box the samples cover. "
+                        + $"The largest |B| among the samples on that box's faces is {samples.FacePeakTesla:G4} T, "
+                        + $"{share:P1} of the peak: ")
+                    + (samples.FacePeakTesla > 0.0
+                        ? "the field has not fallen to zero there, so an ion crossing the box's face meets a "
+                            + "jump in B that the instrument does not have. Export the map over a box large "
+                            + "enough for the field to have decayed at its faces, or read results that "
+                            + "depend on the fringe with that in mind"
+                        : "the samples are zero on every face, so the edge is not a jump"),
+                    Core.Results.WarningSeverity.Qualified));
+
+                continue;
+            }
+
             if (element.Kind == CompiledFieldKind.UniformMagnetic)
             {
                 // A magnetic element adds no electric field and no potential, so it joins a

@@ -1,4 +1,4 @@
-# Model format, schema 0.28
+# Model format, schema 0.30
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -1259,6 +1259,58 @@ positive ion moving along +x in a B along +z is pushed toward -y.
 
 Details, the closed-form checks and what is not built: [Magnetic fields](magnetic-fields.md).
 
+### A magnetic field read from a file (schema 0.30)
+
+```json
+{ "type": "importedMagnetic",
+  "file": "magnet.vti",
+  "fileUnit": "mT",
+  "array": "B",
+  "offset": { "value": [120, 0, 0], "unit": "mm" } }
+```
+
+A magnetic flux density sampled on a regular grid: what a magnet's own field solver
+exports, or a Hall-probe map. It is a magnet like `uniformMagnetic` in every other
+respect - no electric field, no potential, applied by single-ion trajectory
+integration alone, and it adds to any other magnetic element.
+
+- **`file`** is VTK ImageData (`.vti`) with a three-component array and an ASCII
+  payload, the subset the gas-field import reads and `einzel export` writes; a binary,
+  appended or compressed payload is refused by name (in ParaView: Save Data with the
+  Ascii box ticked). The path is relative to **the model document's own folder**. The
+  file's `Origin` and `Spacing` are read as **meters**, and the map needs at least three
+  nodes along every axis. A model that was not read from a file has no folder to look
+  in and is refused; it is never compiled with the magnet left out.
+- **`fileUnit` is required**: `T`, `mT`, `uT`, `G` or `kG`. A VTK file carries no unit,
+  and a map in gauss read as tesla is ten thousand times too strong and still looks
+  like a field.
+- **`array`** names which array to read; without it the first array in the file is
+  read, and must have three components.
+- **`offset`** puts the file's origin somewhere in the model, a length vector that may be
+  written as expressions. The map is not turned or scaled.
+- **Between the samples** each component is interpolated with continuous first
+  derivatives (the tricubic interpolant a solved potential is read through; nothing
+  trilinear is on a trajectory path). A field at most quadratic along each axis is
+  reproduced to rounding; for a smooth field the error falls as the cube of the sample
+  spacing, and as its square in the outermost cell of the map, where the interpolant has
+  no sample beyond the edge.
+- **Outside the file's box B is exactly zero**, a hard edge the integrator lands on as
+  it lands on a declared magnet's region. Where the samples have not fallen to zero on
+  the box's faces that edge is a jump in B the instrument does not have, so every run
+  carries `field.imported-magnet-edge` (Qualified) stating the largest |B| among the
+  samples on the faces. Export the map over a box large enough for the field to have
+  decayed. A `region` on this element is refused: the file's box is its extent.
+- **A sample that is not a finite number is refused**, naming the node: a solver writes
+  NaN where it has no answer, and one in a stencil is a force that is not a number.
+- **The file is one of the run's inputs.** Its hash is in the run's manifest, and
+  `einzel verify` reports the result as drift once the file has changed.
+- **Refused with it, by name**, as for `uniformMagnetic`: `spaceCharge` other than
+  `none`, the diffusive mode as the model's own or in any phase, a `birthWindow`, a
+  sequence phase that moves the map, and `einzel compare`.
+
+The corpus example `magnetic-sector-imported` is the 180 degree sector with its magnet
+read from a file. Details: [Magnetic fields](magnetic-fields.md#a-field-read-from-a-file).
+
 ### Solved fields
 
 ```json
@@ -1676,8 +1728,9 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.28 all load, and a test reads a document at every version the
-build claims. Every bump ships a migration and a test that the prior corpus still
+Schema 0.1 through 0.30 all load, and a test reads a document at every version the
+build claims. (0.29 is taken by a change that is not in this build yet, and is refused
+until it is.) Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
 
@@ -1692,7 +1745,8 @@ on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 
 volume electrode, 0.22 the `mesh` electrode read from an STL file, 0.23 `scale` and
 `rotate` on a mesh, 0.24 further detector `planes`, 0.25 `subtract` on a
 cross-section electrode, 0.26 `record` planes, 0.27 a `birthWindow` on the source
-cloud, and 0.28 `species` in a run that flies trajectories. All
+cloud, 0.28 `species` in a run that flies trajectories, and 0.30 the `importedMagnetic`
+field element. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,

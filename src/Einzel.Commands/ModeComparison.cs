@@ -109,7 +109,7 @@ public static class ModeComparison
         // cannot apply v x B. A comparison with one side blind to the magnet would report the
         // magnet's effect as the two modes disagreeing, so it is refused before either runs,
         // naming the element.
-        var magnet = model.Fields.ToList().FindIndex(f => f.Kind == CompiledFieldKind.UniformMagnetic);
+        var magnet = model.Fields.ToList().FindIndex(f => f.IsMagnetic);
 
         if (magnet >= 0)
         {

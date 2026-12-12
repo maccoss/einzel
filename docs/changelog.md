@@ -8492,3 +8492,109 @@ Two findings from Stage 1 that bear on the spec:
   pass. **Not tested**: which failure is thrown when several members' flights fail (the
   code is the cloud loop's, which is tested there). **Not done**: the one drawn path of a
   model with no cloud is still flown twice, which is most of an Astral redraw.
+
+- **A magnetic field can be read from a file (schema 0.30).** R2's first open item and
+  Amendment 59's first "not built": a B map. `importedMagnetic` is a field element naming a
+  VTK ImageData (`.vti`) file of three components a node on a regular grid, ASCII (the
+  subset the gas import reads), with a **required** `fileUnit` (`T`, `mT`, `uT`, `G`, `kG`:
+  the pressure field's argument, since gauss read as tesla is a field ten thousand times too
+  strong that still looks like one), an optional `array` and an optional `offset`. 0.30 and
+  not 0.29, which another open change has taken; this build refuses 0.29 until that lands.
+
+  **Read by the validator and held by the compiled model, which is not where the gas import
+  reads.** A gas field is resolved by each consumer, in `Einzel.Io`, and each consumer that
+  forgot was a defect of its own (the figure-of-merit path, the pictures, `compare`). A mesh
+  electrode's STL file is read where the model is compiled, so every consumer holds it. The
+  map follows the mesh: `CompiledField.ImportedFlux` holds plain arrays in tesla, and the
+  37 call sites of `ModelValidator.Validate` and 16 of `FieldAssembly.Build*` needed no
+  change, because there is nothing for them to remember. A model not read from a file has no
+  folder to look in and is refused at `/fields/N/file`; a compiled element with no samples is
+  refused by the assembly; neither is ever flown with the magnet left out. It cost one move:
+  the ImageData parser went from `Einzel.Io` to `Einzel.Core` (`ImageDataText`), which the
+  validator can reach, and `Einzel.Io.VtkImageData.Read` calls it, so there is one parser
+  and one stated subset. The 95 Io tests and the gas tests pass unchanged.
+
+  **The field is the declared magnet's machinery with a different inside.**
+  `SampledMagneticField` reads each component through the tricubic interpolant a solved
+  potential is read with (ACC-3), and `BoundedMagneticField` around it is the file's box:
+  zero outside, the faces one declared discontinuity member the integrator lands on, B read
+  on the side of the face a step started on. Nothing in the integrator changed, and no
+  flight of any existing model moves: the solver-behaviour version stays at 15.
+
+  **A cubic is not interpolated exactly, and the task that asked for this said it would be.**
+  The interpolant is Catmull-Rom, whose slope at a node is a centered difference. Measured
+  against fields SAMPLED from closed forms, never solved ones:
+
+  | sampled field | where | result |
+  | --- | --- | --- |
+  | uniform | anywhere | to the bit |
+  | linear | every cell | 1.8e-15 T of about 3 T |
+  | at most quadratic along each axis | cells with a whole stencil | 1.2e-15 T |
+  | the same | the outermost cells | 2.2e-3 T, the control |
+  | `c x^3` | whole stencil | off by `c h^3 t (1 - t) (1 - 2t)` to 4.5e-16 T; peak 6.7358e-4 T against `c h^3 sqrt(3)/18` = 6.7358e-4 |
+  | smooth, no polynomial | interior, 8 to 64 intervals | order 3.11 / 2.99 / 3.05 |
+  | the same | first cell along x | order 2.04 / 2.01 / 2.00 |
+
+  So the error of a cubic is a closed form and the test asserts that form, which is a sharper
+  statement than exactness would have been. And **the outermost cell is second order**: its
+  stencil reaches a node the file does not have, continued in a line from the last two. An
+  ion entering a map crosses that cell, so the box's faces belong where the field is small.
+
+  | flight, m/z 100 | expected | measured |
+  | --- | --- | --- |
+  | samples of a uniform 0.5 T, quarter turn, 1 and 4 kV | r = 91.057211322 and 182.114422644 mm, T/4 = 3256.031345 ns | every printed digit |
+  | the same against the declared magnet in the same box | one flight | steps (113, 116), time and state equal to the bit |
+  | a 40 mm box of 0.5 T crossed face to face | turn asin(L/r) = 0.454801792797 rad, exit y -9.256137162 mm, end y -21.480915507 mm, 1849.413816 ns | every printed digit; each face landed on once; 39 steps, 0 refused |
+  | `B_z = g x`, 4 T/m over 50 mm | v_y = -(q g / 2m) x^2 = -4824.266601 m/s | 2.0e-14; speed kept to 1.7e-14 |
+  | corpus `magnetic-sector-imported`, samples in mT | 15 mm / v + pi m / (q B) = 6.853527231692463 us | 6.853527231692473 us, the declared sector's own digits |
+
+  **The edge is said on every run.** `field.imported-magnet-edge`, Qualified, gives the
+  map's size, its peak and the largest |B| among the samples on the box's faces: a field
+  that has not decayed there is a jump the instrument does not have. A map whose face
+  samples are all zero says the edge is no jump. **The file is a run input** (PRJ-3): its
+  hash is in the manifest's `inputHashes`, `einzel verify` reports drift after an edit, and
+  a run after the edit reads the edited bytes (the sector at 501 mT lands on the closed form
+  for 0.501 T), since the file is hashed on every compile and parsed only when it differs.
+
+  **Every place that asked for the uniform kind by name**, found by grep and widened through
+  one question, `CompiledField.IsMagnetic`: the space-charge and diffusive refusals, the
+  `birthWindow` refusal, the phase-changes-a-magnet refusal (now also a phase that moves a
+  map's `offset`), `einzel compare`, the probe's applied range, "can anything turn this ion
+  round" (`TurnsAnIon`: a map of zeros cannot), "can anything accelerate it" (no), the
+  wrong-kind property refusals, the detector shadow (a map's box is covered as a region),
+  and the list of types in the unknown-type error. A `region` on a map is refused: the
+  file's box is its extent.
+
+  **Got wrong on the way.** The offset test in the model tests used samples of a uniform
+  field, which read the same wherever they are asked, so not subtracting the offset passed
+  it; a linear field with an offset catches it. The first flight test asserted that all the
+  straight flight after the box was taken as analytic drift; 1.4 mm of it is stepped, as it
+  is leaving a declared magnet at an angle, and the assertion was mine to withdraw. A test
+  elsewhere (`EverySolvedElementKindHandsOutLeaves...`) lists every field kind and fails on
+  a new one until it is placed, which the filtered test run did not include and the
+  mutation of the probe's range led to. And six mutations written as `if (false)` did not
+  compile (unreachable code is an error here), so for one pass they tested nothing.
+
+  `SampledMagneticFieldTests` (11), `ImportedMagneticFlightTests` (4),
+  `ImportedMagneticModelTests` (23 cases). **Thirty-three deliberate breaks, thirty-two failing a
+  test**: the offset not applied to the point, or to the box; the unit ignored, or not
+  required; non-finite samples, one or two components, fewer than three nodes an axis, a
+  spacing of nothing, each accepted; the named array ignored; the reader's refusals not
+  carried to the element; the file not recorded as an input; held samples answered without
+  asking the hash; samples re-parsed each compile; each of the diffusive, space-charge,
+  birth-window, compare and moving-phase refusals asked of the uniform kind only; a map
+  never, or always, able to turn an ion; a map able to accelerate one; a region accepted;
+  map properties accepted on other kinds; the no-folder refusal removed; the assembly
+  building a sample-less map as no magnet; the box's face not a member; the warning not
+  raised, or Provenance; the face peak taken over every node; a component read from the
+  wrong samples; the map acting nowhere for the drift; a map of zeros declaring its box; the
+  probe's range not skipping a map. **The survivor** is the single-member read of a bounded
+  magnet's box (`MagneticMemberDistanceToDiscontinuity`), which the integrator does not
+  call: it reads every member at once, and breaking that read fails the face-to-face flight.
+
+  **Not done**: a map turned or scaled; binary VTK; an (r, z) map revolved about an axis; a
+  divergence-free interpolant (each component is interpolated alone); a higher-order rule in
+  the outermost cell; the map's memory in `einzel estimate` (48 bytes a node: the samples and
+  the interpolant's copy); an outline for the magnet in a picture; the detector-shadow
+  treatment of a map, which is the declared region's and has no test of its own; and B with
+  space charge, a density or a birth window, refused as for the declared magnet.
