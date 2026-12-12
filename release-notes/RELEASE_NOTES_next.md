@@ -929,3 +929,8 @@ Carried forward from v26.1.0 until they change:
   charge) now flies its ions on all cores: 4,000 ions through the einzel lens take 6 s where
   they took 38 s on an 8-core machine. Results are identical to before, to the last digit.
   `einzel estimate` still quotes the one-processor time for a cloud and says so.
+
+- **Pictures of a model with a cloud are drawn faster.** The window, `einzel render still`
+  and `einzel export --mesh` fly every ion of a declared cloud to draw it, and now do so on
+  all cores: a still of the rectilinear trap (2,000 ions) takes 2.3 s where it took 5 s.
+  The picture is unchanged.

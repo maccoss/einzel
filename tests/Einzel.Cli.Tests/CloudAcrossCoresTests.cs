@@ -182,6 +182,60 @@ public sealed class CloudAcrossCoresTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// The bundle a picture draws is flown across cores as a run's cloud is, and is the
+    /// one-thread bundle: every path's points and energies, each ion's fate, the stop marks
+    /// and the warnings, as one document.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void ThePicturesBundleIsTheOneThreadBundle(string which)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "einzel-bundle-cores-" + Guid.NewGuid().ToString("N"));
+
+        Directory.CreateDirectory(root);
+
+        try
+        {
+            var path = Path.Combine(root, which + ".json");
+
+            File.WriteAllText(path, Json(which));
+
+            string Drawn(int threads)
+            {
+                FiguresOfMerit.CloudThreadsForTest.Value = threads;
+
+                try
+                {
+                    return CommandJson.Write(ViewportCommand.Execute(path, samplesPerPath: 32));
+                }
+                finally
+                {
+                    FiguresOfMerit.CloudThreadsForTest.Value = null;
+                }
+            }
+
+            var serial = Drawn(1);
+            var paths = JsonDocument.Parse(serial).RootElement.GetProperty("trajectories");
+
+            // The control that there is a bundle, and not one path drawn many times.
+            Assert.True(paths.GetArrayLength() > 16, $"{paths.GetArrayLength()} paths");
+            Assert.True(
+                paths.EnumerateArray().Select(one => one.GetProperty("pointsMm").EnumerateArray().Last().GetRawText()).Distinct().Count() > paths.GetArrayLength() / 4);
+
+            foreach (var threads in new[] { 3, Environment.ProcessorCount, 64 })
+            {
+                Assert.Equal(serial, Drawn(threads));
+            }
+
+            output.WriteLine($"{which}: {paths.GetArrayLength()} drawn paths, {serial.Length} characters of picture, the same on 1, 3, {Environment.ProcessorCount} and 64 threads");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static (CloudFlight Flight, PlaneRecord Record, List<(string Code, string Message)> Heard) Fly(
         CompiledModel model, int threads)
     {
@@ -204,7 +258,15 @@ public sealed class CloudAcrossCoresTests(ITestOutputHelper output)
 
     private static CompiledModel Model(string which)
     {
-        var json = which switch
+        var validation = ModelValidator.Validate(JsonSerializer.Deserialize<ModelDocument>(Json(which), Io.ModelJson.Options)!);
+
+        Assert.True(validation.IsValid, string.Join("; ", validation.Errors.Select(e => $"{e.Path}: {e.Constraint}")));
+
+        return validation.Model!;
+    }
+
+    private static string Json(string which) =>
+        which switch
         {
             "gas" => Beam(
                 """ "cloud": { "ions": 96, "seed": 9, "temperature": { "value": 300.0, "unit": "K" } } """,
@@ -229,13 +291,6 @@ public sealed class CloudAcrossCoresTests(ITestOutputHelper output)
             }),
             _ => throw new ArgumentOutOfRangeException(nameof(which)),
         };
-
-        var validation = ModelValidator.Validate(JsonSerializer.Deserialize<ModelDocument>(json, Io.ModelJson.Options)!);
-
-        Assert.True(validation.IsValid, string.Join("; ", validation.Errors.Select(e => $"{e.Path}: {e.Constraint}")));
-
-        return validation.Model!;
-    }
 
     private static string Edited(string json, Action<System.Text.Json.Nodes.JsonNode> edit)
     {

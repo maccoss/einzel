@@ -8436,3 +8436,26 @@ Two findings from Stage 1 that bear on the spec:
   machine; nested inside a parallel study the flights share the pool with the study's
   evaluations, which was not measured. No number moves, so the solver-behaviour version
   stays at 15.
+
+- **The bundle a picture draws is flown on every processor too.** The viewport, `einzel
+  render still` and `einzel export --mesh` fly a model's whole declared cloud to draw it -
+  2,000 ions for the rectilinear trap, each flown twice, once to learn its length and once
+  to record it - and did so one ion after another on every redraw. The flights now go to
+  every processor, as a run's cloud does since the entry above, and by the same rule: each
+  member's flight is kept by its index, and the paths, the tally of arrivals, the stop
+  marks and the warnings with how many paths each was on are assembled on the calling
+  thread in member order. So the picture is the one-thread picture.
+
+  | `einzel render still`, solve and rasterizing included, i9-9900K | before | after |
+  | --- | --- | --- |
+  | rectilinear trap, 2,000 ions | 4.7 to 5.3 s | 2.3 s |
+  | einzel lens, 400 thermal ions | 5.1 s | 2.1 to 2.3 s |
+
+  `CloudAcrossCoresTests.ThePicturesBundleIsTheOneThreadBundle`: for the five models of
+  that class (gas, births into an RF drive, recorded planes, the solved lens, the slit) the
+  whole viewport outcome as a document is the same on 1, 3, 16 and 64 threads, with more
+  than sixteen paths that do not all end alike. Assembling the paths in the order flights
+  finish fails all five. The 332 viewport, still and detector tests and the 71 shell tests
+  pass. **Not tested**: which failure is thrown when several members' flights fail (the
+  code is the cloud loop's, which is tested there). **Not done**: the one drawn path of a
+  model with no cloud is still flown twice, which is most of an Astral redraw.
