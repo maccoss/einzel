@@ -931,11 +931,7 @@ public static class SectionRenderer
 
                 nearest = Math.Min(nearest, Nearest(values));
 
-                foreach (var run in Contours.Trace(values, minU, minV, stepU, stepV, 0.0))
-                {
-                    cut++;
-                    Emit(paths, run, tolerance, toPage, fill, "conductors");
-                }
+                cut += EmitConductor(paths, Contours.Trace(values, minU, minV, stepU, stepV, 0.0), tolerance, toPage, fill);
             }
 
             foreach (var electrode in element.Solve3D?.Electrodes ?? [])
@@ -948,11 +944,7 @@ public static class SectionRenderer
 
                 nearest = Math.Min(nearest, Nearest(values));
 
-                foreach (var run in Contours.Trace(values, minU, minV, stepU, stepV, 0.0))
-                {
-                    cut++;
-                    Emit(paths, run, tolerance, toPage, fill, "conductors");
-                }
+                cut += EmitConductor(paths, Contours.Trace(values, minU, minV, stepU, stepV, 0.0), tolerance, toPage, fill);
             }
         }
 
@@ -1333,11 +1325,7 @@ public static class SectionRenderer
             Transport.Collisions.DeclaredCollisions.ForMember(collisions, species, model.Gas);
         var launch = new PhaseState(model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
 
-        var detectorPoint = model.DetectorPoint;
-        var detectorNormal = model.DetectorNormal;
-
-        TrajectoryStopFunction detector =
-            (in PhaseState state) => Vec3.Dot(state.Position - detectorPoint, detectorNormal);
+        var detector = DetectorSurface.Of(model);
 
         var settings = new IntegrationSettings
         {
@@ -1496,6 +1484,124 @@ public static class SectionRenderer
             TextAnchor.Start,
             TaintInk,
             "taint"));
+    }
+
+    /// <summary>
+    /// Emits one conductor's outlines, a closed one that lies inside another as a hole in it.
+    /// </summary>
+    /// <returns>How many outlines the conductor's section has, holes included.</returns>
+    /// <remarks>
+    /// <para>
+    /// <b>A conductor with a hole through it has two outlines, and filled one after the other
+    /// the hole is painted solid.</b> A bored block in a cross-section, a ring cut across its
+    /// axis in a volume: the figure showed metal where the model has none, and the field
+    /// lines and the paths drawn through the bore were drawn over it as though through a
+    /// conductor. An outline whose first point is inside another closed outline of the same
+    /// conductor is that outline's ring, painted with it by the even-odd rule.
+    /// </para>
+    /// <para>
+    /// Outlines that are not nested stay separate paths, as they always were: a tube in a
+    /// mirrored half-plane is two rectangles and still two paths.
+    /// </para>
+    /// </remarks>
+    private static int EmitConductor(
+        List<ScenePath> paths,
+        IReadOnlyList<Contours.Run> runs,
+        double tolerance,
+        Func<double, double, PagePoint> toPage,
+        PathStyle style)
+    {
+        var container = new int[runs.Count];
+
+        for (var i = 0; i < runs.Count; i++)
+        {
+            container[i] = -1;
+
+            if (!runs[i].Closed || runs[i].Points.Count < 3)
+            {
+                continue;
+            }
+
+            var (u, v) = runs[i].Points[0];
+
+            for (var j = 0; j < runs.Count; j++)
+            {
+                // The smallest outline that holds it would be the right one were holes ever
+                // nested in islands; a conductor here is a solid with holes, so the first is.
+                if (j != i && runs[j].Closed && runs[j].Points.Count >= 3 && Holds(runs[j].Points, u, v))
+                {
+                    container[i] = j;
+                    break;
+                }
+            }
+        }
+
+        for (var i = 0; i < runs.Count; i++)
+        {
+            if (container[i] >= 0)
+            {
+                continue;
+            }
+
+            var before = paths.Count;
+
+            Emit(paths, runs[i], tolerance, toPage, style, "conductors");
+
+            if (paths.Count == before)
+            {
+                continue;
+            }
+
+            var rings = new List<IReadOnlyList<PagePoint>>();
+
+            for (var k = 0; k < runs.Count; k++)
+            {
+                if (container[k] == i && Reduced(runs[k], tolerance, toPage) is { Count: >= 3 } ring)
+                {
+                    rings.Add(ring);
+                }
+            }
+
+            if (rings.Count > 0)
+            {
+                paths[^1] = paths[^1] with { Rings = rings };
+            }
+        }
+
+        return runs.Count;
+    }
+
+    /// <summary>Whether a closed outline holds a point, by the even-odd rule.</summary>
+    private static bool Holds(IReadOnlyList<(double U, double V)> outline, double u, double v)
+    {
+        var inside = false;
+
+        for (int i = 0, j = outline.Count - 1; i < outline.Count; j = i++)
+        {
+            var (au, av) = outline[j];
+            var (bu, bv) = outline[i];
+
+            if ((av > v) != (bv > v) && u < au + ((v - av) * (bu - au) / (bv - av)))
+            {
+                inside = !inside;
+            }
+        }
+
+        return inside;
+    }
+
+    /// <summary>A run on the page, reduced to the drawing's tolerance.</summary>
+    private static List<PagePoint> Reduced(
+        Contours.Run run, double tolerance, Func<double, double, PagePoint> toPage)
+    {
+        var page = new List<PagePoint>(run.Points.Count);
+
+        foreach (var (u, v) in run.Points)
+        {
+            page.Add(toPage(u, v));
+        }
+
+        return [.. Decimation.Reduce(page, tolerance)];
     }
 
     private static void Emit(

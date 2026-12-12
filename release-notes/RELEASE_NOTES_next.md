@@ -838,3 +838,56 @@ Carried forward from v26.1.0 until they change:
   varies, and with `repeat` one file can be used several times - four rods from one rod.
   Parts turned by quarter turns keep their flat faces exactly where they were written.
   Every electrode made from one file shares one copy of it in memory. `docs/model-format.md`.
+
+- **A detector can have more than one plane (schema 0.24).** `detector.planes` lists further
+  detector planes, each with a `name`, a `planePoint`, a `normal` and optionally a `radius`.
+  A flight ends at whichever plane the ion reaches first, the run reports how many ions
+  arrived at each (`arrivedAt`), and an ion outside a plane's radius is the loss
+  `missed <name>`. Use it for two detectors facing each other, or to count ions sent back
+  toward the source. Trajectory runs only; the emittance reported is still of the ions
+  crossing the detector's own plane. `docs/model-format.md`.
+
+- **A 3-D field solve that picked the wrong coarsening no longer gives up.** The 3-D solver
+  chooses between two ways of building its coarse levels before it starts. For some
+  geometries with mirror (Neumann) faces - a bar running through a thin slab was the one
+  found - the cheaper choice stalls, and the solve stopped after a few cycles and reported
+  that it had not converged. It now carries on with the other choice and converges. Solves
+  that converged before are unchanged to the last bit. A solve that switched uses more
+  memory than `einzel estimate` predicted.
+
+- **Known, not fixed: the 3-D interpolated potential reads a few percent above an
+  electrode's voltage right beside its edges.** Within about a tenth of a mesh cell of the
+  surface and a cell of an edge, a dense scan reads 4 percent above the applied voltage
+  beside a cube's edges and 10 percent beside a post where it meets a grounded wall (2-D
+  models: 0.2 percent). An ion there is about to strike the electrode. `docs/numerics.md`.
+
+- **Four templates no longer print a mesh warning on every run.** `kingdon-trap`,
+  `tims-analyzer`, `tims-front-end` and `tims-tandem` carried `mesh.node-on-shared-face`
+  because an electrode ended exactly on the grounded wall of its solve. Their electrodes now
+  run one cell past the wall, as the warning advises. Every solved field is identical to the
+  last bit, so no result changes. The funnels and the traveling-wave guide were changed the
+  same way and are down to three or four flagged nodes from as many as 234. The einzel lens
+  is unchanged: the first tutorial teaches this fix on it.
+
+- **Pictures show where a flight starts, where it is detected, and how each ion ended.** The
+  3-D viewport and `einzel render still` now mark the source (a cross, with an arrow along
+  the launch direction), every detector plane, and the point each drawn ion stopped. A
+  detector plane with a declared `radius` is drawn as a circle of that radius; one without
+  is drawn as a square tile, which is a marker and not a size. Stop marks are green for ions
+  the detector counted, red for ions lost on an electrode or outside a detector's radius,
+  and amber for flights that ran out of time. The camera now frames the detector as well as
+  the instrument.
+
+- **Holes in 2-D electrodes (schema 0.25).** `subtract` on a `solved2d` electrode cuts
+  rectangles and discs out of a rectangle, a disc or a polygon. This is for a hole with
+  metal all round it, which an outline could not describe: a block with a bore through it,
+  a housing round a rod set. The hole is seen by the solve, by ions (which fly through it),
+  by a density, by the overlap check (a rod through a bore at another voltage is allowed)
+  and by the drawings; `render section` draws it as a hole rather than as a second filled
+  shape. `docs/model-format.md`.
+
+- **Fixed: a hole in a 3-D electrode lost the mesh nodes along its rim** when the hole's
+  walls and the electrode's faces all lay exactly on mesh planes - an ordinary case for a
+  model written in round numbers. The rim nodes were treated as part of the opening, so
+  the hole was meshed slightly too wide. Results for such models change, so the
+  solver-behaviour version goes to 15 and `einzel verify` flags results stored by earlier builds.

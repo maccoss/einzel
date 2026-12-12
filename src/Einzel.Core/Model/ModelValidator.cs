@@ -184,7 +184,7 @@ public static class ModelValidator
 
         if (detector?.Radius is { } detectorRadius)
         {
-            DetectorRadiusHeld(document.Detector!, detectorRadius, timeline, errors);
+            DetectorRadiusHeld(document.Detector!.Radius, "/detector/radius", detectorRadius, timeline, errors);
         }
 
         // Every mode this run uses, not only the model's own. A phase may name a
@@ -199,6 +199,7 @@ public static class ModelValidator
         // configuration it has.
         var modes = Modes(document, timeline);
         var collectors = ValidateCollectors(document.Detector, fields, modes, errors);
+        var furtherPlanes = ValidateFurtherPlanes(document.Detector, fields, modes, timeline, p, errors);
         var transport = ValidateTransport(document.Transport, p, modes, errors);
 
         ValidateMagneticTransport(document.Fields, modes, transport, errors);
@@ -245,6 +246,7 @@ public static class ModelValidator
             DetectorNormal = detector.Value.Normal,
             DetectorRadiusSi = detector.Value.Radius,
             Collectors = collectors,
+            FurtherDetectorPlanes = furtherPlanes,
             TransportMode = transport.Mode,
 
             // A phase that names no mode keeps the model's, which is the same rule its
@@ -2416,11 +2418,9 @@ public static class ModelValidator
                 return false;
             }
 
-            var moved = a.Shape != b.Shape
-                || a.MinX != b.MinX || a.MaxX != b.MaxX
-                || a.MinY != b.MinY || a.MaxY != b.MaxY
-                || a.CentreX != b.CentreX || a.CentreY != b.CentreY || a.Radius != b.Radius
-                || !a.Vertices.SequenceEqual(b.Vertices);
+            // Its holes too: a stage that moved or resized a bore would change the metal as
+            // surely as one that moved the electrode.
+            var moved = !SamePlace(a, b);
 
             if (moved)
             {
@@ -4438,9 +4438,9 @@ public static class ModelValidator
         {
             var single = CompileElectrode(declared, name, path, drives, p, errors);
 
-            if (single is not null)
+            if (single is not null && WithPlaneHoles(single, declared, path, p, errors) is { } cut)
             {
-                into.Add(single with { Transparent = declared.Transparent });
+                into.Add(cut with { Transparent = declared.Transparent });
             }
 
             return;
@@ -4502,11 +4502,180 @@ public static class ModelValidator
                 scoped,
                 errors);
 
-            if (copy is not null)
+            if (copy is not null
+                && WithPlaneHoles(
+                    copy,
+                    declared,
+                    $"{path}/repeat/{k.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+                    scoped,
+                    errors) is { } cut)
             {
-                into.Add(copy with { Transparent = declared.Transparent });
+                into.Add(cut with { Transparent = declared.Transparent });
             }
         }
+    }
+
+    /// <summary>The shapes a hole in a cross-section electrode may be.</summary>
+    private static readonly string[] PlaneHoleShapes = ["rectangle", "disc"];
+
+    /// <summary>Compiles the shapes cut out of a cross-section electrode and attaches them.</summary>
+    /// <returns>The electrode with its holes, or null when a hole was refused.</returns>
+    /// <remarks>
+    /// The cross-section's half of the volume electrode's holes, held to the same things: a
+    /// hole is compiled as the electrode of the same shape would be, so its bounds and radius
+    /// are checked by the code that checks an electrode's; it is one of the convex shapes;
+    /// it has an inside, which a rectangle of no width does not; and it reaches the electrode
+    /// it is cut from, since a hole clear of its electrode cuts nothing and is a slip in a
+    /// placement far more often than an intention.
+    /// </remarks>
+    private static CompiledElectrode? WithPlaneHoles(
+        CompiledElectrode electrode,
+        ElectrodeDocument declared,
+        string path,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors)
+    {
+        if (declared.Subtract is not { Count: > 0 } subtract)
+        {
+            return electrode;
+        }
+
+        if (electrode.Shape == ElectrodeShape.EdgeProfile)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"{path}/subtract",
+                Constraint =
+                    $"'{electrode.Name}' is an edge profile, which is the edge of its solve and has no "
+                    + "metal to cut a shape out of",
+                Suggestion = "remove 'subtract', or write the conductor as a rectangle, a disc or a polygon",
+            });
+
+            return null;
+        }
+
+        var holes = new List<CompiledElectrode>(subtract.Count);
+        var bounds = PlaneBounds(electrode);
+        var refused = false;
+
+        for (var i = 0; i < subtract.Count; i++)
+        {
+            var hole = subtract[i];
+            var at = $"{path}/subtract/{i.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+
+            if (hole.Shape is null || !PlaneHoleShapes.Contains(hole.Shape, StringComparer.Ordinal))
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{at}/shape",
+                    Constraint =
+                        $"a shape cut out of electrode '{electrode.Name}' is a rectangle or a disc, "
+                        + $"and this one is {(hole.Shape is null ? "not given" : $"'{hole.Shape}'")}",
+                    Suggestion =
+                        "use \"rectangle\" or \"disc\"; a cut-out of another outline that opens on a face "
+                        + "is written into the electrode's own polygon",
+                });
+
+                refused = true;
+                continue;
+            }
+
+            var compiled = CompileElectrode(
+                new ElectrodeDocument
+                {
+                    Shape = hole.Shape,
+                    MinX = hole.MinX, MinY = hole.MinY, MaxX = hole.MaxX, MaxY = hole.MaxY,
+                    CentreX = hole.CentreX, CentreY = hole.CentreY, Radius = hole.Radius,
+                    Potential = new QuantityValue(0.0, "V"),
+                },
+                $"{electrode.Name} hole {i.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+                at,
+                [],
+                p,
+                errors);
+
+            if (compiled is null)
+            {
+                refused = true;
+                continue;
+            }
+
+            var cut = PlaneBounds(compiled);
+
+            // A rectangle of no width is a line, which as an electrode is a thin plate and as
+            // a hole is nothing.
+            if (cut.MaxX <= cut.MinX || cut.MaxY <= cut.MinY)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = at,
+                    Constraint =
+                        $"this shape is cut out of electrode '{electrode.Name}' and has no inside: "
+                        + "it is no wider than a line, so it cuts nothing",
+                    Observed = new ObservedValue(
+                        Math.Min(cut.MaxX - cut.MinX, cut.MaxY - cut.MinY), "m"),
+                    Suggestion = "give the hole a width and a height, or remove it",
+                });
+
+                refused = true;
+                continue;
+            }
+
+            if (cut.MinX > bounds.MaxX || cut.MaxX < bounds.MinX
+                || cut.MinY > bounds.MaxY || cut.MaxY < bounds.MinY)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = at,
+                    Constraint =
+                        $"this shape is cut out of electrode '{electrode.Name}' and does not reach it: "
+                        + "the two do not overlap along at least one axis, so it cuts nothing",
+                    Suggestion = "check the hole's placement against the electrode's, or remove it",
+                });
+
+                refused = true;
+                continue;
+            }
+
+            holes.Add(compiled);
+        }
+
+        return refused ? null : electrode with { Holes = holes };
+    }
+
+    /// <summary>The box round a cross-section electrode that has an inside.</summary>
+    private static (double MinX, double MinY, double MaxX, double MaxY) PlaneBounds(CompiledElectrode electrode) =>
+        electrode.Shape == ElectrodeShape.Disc
+            ? (electrode.CentreX - electrode.Radius, electrode.CentreY - electrode.Radius,
+                electrode.CentreX + electrode.Radius, electrode.CentreY + electrode.Radius)
+            : (electrode.MinX, electrode.MinY, electrode.MaxX, electrode.MaxY);
+
+    /// <summary>Whether two compiled cross-section shapes are the same shape in the same place.</summary>
+    private static bool SamePlace(CompiledElectrode a, CompiledElectrode b)
+    {
+        if (a.Shape != b.Shape
+            || a.MinX != b.MinX || a.MaxX != b.MaxX
+            || a.MinY != b.MinY || a.MaxY != b.MaxY
+            || a.CentreX != b.CentreX || a.CentreY != b.CentreY || a.Radius != b.Radius
+            || !a.Vertices.SequenceEqual(b.Vertices)
+            || a.Holes.Count != b.Holes.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < a.Holes.Count; i++)
+        {
+            if (!SamePlace(a.Holes[i], b.Holes[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>What an electrode is called: its own name, or one made from its position.</summary>
@@ -5069,42 +5238,167 @@ public static class ModelValidator
         var point = TryVector(detector.PlanePoint, "/detector/planePoint", Dimension.LengthDimension, p, errors);
         var normal = TryDirection(detector.Normal, "/detector/normal", errors, p);
 
+        var radiusValid = TryDetectorRadius(detector.Radius, "/detector/radius", p, errors, out var radius);
+
+        return point is null || normal is null || !radiusValid ? null : (point.Value, normal.Value, radius);
+    }
+
+    /// <summary>
+    /// Reads a detector's optional radius: absent is no radius, and anything but a positive,
+    /// finite length is refused.
+    /// </summary>
+    /// <returns>False when a radius was written and is not usable.</returns>
+    private static bool TryDetectorRadius(
+        QuantityValue? declared,
+        string path,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors,
+        out double? radius)
+    {
         // Optional, and absent is not zero: no radius means the whole plane collects, which
         // is what every document before 0.16 said by saying nothing.
-        double? radius = null;
-        var radiusValid = true;
+        radius = null;
 
-        if (detector.Radius is not null)
+        if (declared is null)
         {
-            var value = TryQuantity(detector.Radius, "/detector/radius", Dimension.LengthDimension, p, errors);
+            return true;
+        }
 
-            if (value is null)
+        var value = TryQuantity(declared, path, Dimension.LengthDimension, p, errors);
+
+        if (value is null)
+        {
+            return false;
+        }
+
+        if (!(value.Value.SiValue > 0.0) || double.IsInfinity(value.Value.SiValue))
+        {
+            // Written so that NaN is refused too: every comparison with it is false.
+            errors.Add(new EinzelError
             {
-                radiusValid = false;
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = path,
+                Constraint = "a detector's radius must be a positive, finite length; a detector "
+                    + "of no size collects nothing",
+                Observed = new ObservedValue(value.Value.SiValue, "m"),
+                Suggestion = "give the radius of the collecting disc about planePoint, or omit "
+                    + "\"radius\" for a plane that collects everywhere",
+            });
+
+            return false;
+        }
+
+        radius = value.Value.SiValue;
+        return true;
+    }
+
+    /// <summary>
+    /// The further detector planes a detector declares, validated.
+    /// </summary>
+    /// <remarks>
+    /// A plane needs a name, because its arrivals and the ions that miss its radius are
+    /// reported under one, and the name must be nobody else's: not another plane's, not an
+    /// electrode's (a loss on that electrode would be itemized under the same words), and
+    /// not the words the detector's own plane goes by. Refused where the run steps a density
+    /// in any phase, as collecting electrodes are and for the same reason: a density has one
+    /// collecting face. A radius is held for the whole run, as the detector's own is.
+    /// </remarks>
+    private static List<CompiledDetectorPlane> ValidateFurtherPlanes(
+        DetectorDocument? detector,
+        IReadOnlyList<CompiledField>? fields,
+        IReadOnlyCollection<string> modes,
+        IReadOnlyList<PhaseSurface> timeline,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors)
+    {
+        if (detector?.Planes is not { Count: > 0 } declared)
+        {
+            return [];
+        }
+
+        if (modes.Contains("diffusion"))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/detector/planes",
+                Constraint = "further detector planes are counted where trajectories are flown; this "
+                    + "run steps a density in at least one phase, which collects on one face of its grid",
+                Suggestion = "remove \"planes\" and read what each edge of the density grid took from "
+                    + "the run's losses, or fly the model as trajectories",
+            });
+
+            return [];
+        }
+
+        var electrodes = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var field in fields ?? [])
+        {
+            electrodes.UnionWith(field.Solve?.Electrodes.Select(e => e.Name) ?? []);
+            electrodes.UnionWith(field.Solve3D?.Electrodes.Select(e => e.Name) ?? []);
+        }
+
+        var planes = new List<CompiledDetectorPlane>(declared.Count);
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+
+        for (var i = 0; i < declared.Count; i++)
+        {
+            var path = $"/detector/planes/{i}";
+            var plane = declared[i];
+            var before = errors.Count;
+
+            if (plane is null)
+            {
+                errors.Add(Missing(path, "a further detector plane must be an object",
+                    "give it a \"name\", a \"planePoint\" and a \"normal\""));
+                continue;
             }
-            else if (!(value.Value.SiValue > 0.0) || double.IsInfinity(value.Value.SiValue))
+
+            var name = plane.Name;
+
+            if (string.IsNullOrWhiteSpace(name))
             {
-                // Written so that NaN is refused too: every comparison with it is false.
+                errors.Add(Missing($"{path}/name",
+                    "a further detector plane must have a name: its arrivals are reported under it",
+                    "add a \"name\", such as \"detectorLeft\""));
+            }
+            else if (string.Equals(name, CompiledModel.DetectorPlaneName, StringComparison.Ordinal)
+                || !taken.Add(name)
+                || electrodes.Contains(name))
+            {
                 errors.Add(new EinzelError
                 {
-                    Code = ErrorCodes.ValueOutOfBounds,
-                    Path = "/detector/radius",
-                    Constraint = "a detector's radius must be a positive, finite length; a detector "
-                        + "of no size collects nothing",
-                    Observed = new ObservedValue(value.Value.SiValue, "m"),
-                    Suggestion = "give the radius of the collecting disc about planePoint, or omit "
-                        + "\"radius\" for a plane that collects everywhere",
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{path}/name",
+                    Constraint = string.Equals(name, CompiledModel.DetectorPlaneName, StringComparison.Ordinal)
+                        ? $"'{name}' is what the detector's own plane is reported as, so arrivals at the two "
+                            + "could not be told apart"
+                        : electrodes.Contains(name)
+                            ? $"'{name}' is also the name of an electrode, so an arrival at the plane and a "
+                                + "loss on the electrode would be reported under the same words"
+                            : $"'{name}' is the name of an earlier detector plane, so arrivals at the two "
+                                + "could not be told apart",
+                    Suggestion = "give this plane a name of its own",
                 });
-
-                radiusValid = false;
             }
-            else
+
+            var point = TryVector(plane.PlanePoint, $"{path}/planePoint", Dimension.LengthDimension, p, errors);
+            var normal = TryDirection(plane.Normal, $"{path}/normal", errors, p);
+            var radiusValid = TryDetectorRadius(plane.Radius, $"{path}/radius", p, errors, out var radius);
+
+            if (radiusValid && radius is { } held)
             {
-                radius = value.Value.SiValue;
+                DetectorRadiusHeld(plane.Radius, $"{path}/radius", held, timeline, errors);
+            }
+
+            if (errors.Count == before && point is not null && normal is not null)
+            {
+                planes.Add(new CompiledDetectorPlane(name!, point.Value, normal.Value, radius));
             }
         }
 
-        return point is null || normal is null || !radiusValid ? null : (point.Value, normal.Value, radius);
+        return planes;
     }
 
     /// <summary>
@@ -5224,7 +5518,8 @@ public static class ModelValidator
     /// ends of a ramp are asked, since a ramp may only reach a different radius at its end.
     /// </remarks>
     private static void DetectorRadiusHeld(
-        DetectorDocument detector,
+        QuantityValue? declared,
+        string radiusPath,
         double baseline,
         IReadOnlyList<PhaseSurface> timeline,
         List<EinzelError> errors)
@@ -5242,7 +5537,7 @@ public static class ModelValidator
                 // itself, and a phase surface that does not resolve has been reported by the
                 // timeline.
                 var ignored = new List<EinzelError>();
-                var staged = TryQuantity(detector.Radius, "/detector/radius", Dimension.LengthDimension, surface, ignored);
+                var staged = TryQuantity(declared, radiusPath, Dimension.LengthDimension, surface, ignored);
 
                 if (staged is null || staged.Value.SiValue.Equals(baseline))
                 {
@@ -5253,12 +5548,13 @@ public static class ModelValidator
                 {
                     Code = ErrorCodes.SchemaInvalid,
                     Path = phase.Path,
-                    Constraint = $"stage '{phase.Name}' sets a parameter that changes the detector's radius, "
+                    Constraint = $"stage '{phase.Name}' sets a parameter that changes the detector's radius"
+                        + (radiusPath == "/detector/radius" ? ", " : $" at {radiusPath}, ")
                         + $"from {baseline.ToString("G6", System.Globalization.CultureInfo.InvariantCulture)} m to "
                         + $"{staged.Value.SiValue.ToString("G6", System.Globalization.CultureInfo.InvariantCulture)} m, and the radius is held for the "
                         + "whole run: a stage may change what the instrument holds, not the size of its parts",
                     Observed = new ObservedValue(staged.Value.SiValue, "m"),
-                    Suggestion = "keep the parameters /detector/radius is written over out of every stage, or "
+                    Suggestion = $"keep the parameters {radiusPath} is written over out of every stage, or "
                         + "write the radius as a literal",
                 });
 
@@ -6404,6 +6700,28 @@ public static class ModelValidator
                 Observed = new ObservedValue(signedDistance, "m"),
                 Suggestion = "reverse /detector/normal, or move the source to the other side of the plane",
             });
+        }
+
+        // The same of every further plane, and strictly: a flight ends where the least of the
+        // signed distances reaches zero, so a source on or behind a further plane would be at
+        // that detector before it moved, or could never reach the others.
+        for (var i = 0; i < model.FurtherDetectorPlanes.Count; i++)
+        {
+            var plane = model.FurtherDetectorPlanes[i];
+            var distance = Vec3.Dot(model.SourcePosition - plane.Point, plane.Normal);
+
+            if (!(distance > 0.0))
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = "/source/position",
+                    Constraint = $"the source must start on the positive side of detector plane '{plane.Name}', "
+                        + "and not on it",
+                    Observed = new ObservedValue(distance, "m"),
+                    Suggestion = $"reverse /detector/planes/{i}/normal, or move the source or the plane",
+                });
+            }
         }
 
         if (Vec3.Dot(model.SourceDirection, model.DetectorNormal) > 0.0 && signedDistance >= 0.0)

@@ -401,6 +401,57 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A slot whose walls and whose plate's faces all lie on planes of nodes keeps the nodes
+    /// along its rim: they are the corners of the two plates it leaves.
+    /// </summary>
+    /// <remarks>
+    /// The case the flush test above does not reach, since its slot's walls are between
+    /// planes. A node on the plate's face and on the slot's wall at once was taken for the
+    /// slot's mouth and left free, so the slot meshed with its rim missing: two lines of nodes
+    /// on each face.
+    /// </remarks>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASlotWithWallsOnPlanesOfNodesKeepsItsRim(bool flush)
+    {
+        // 32, 32 and 16 intervals of 0.5 mm, so x = -1 and 1 and z = -0.5 and 0.5 are planes of nodes.
+        static Geometry3D Around(params CompiledElectrode3D[] electrodes) =>
+            new(-8 * Mm, -8 * Mm, -4 * Mm, 8 * Mm, 8 * Mm, 4 * Mm, 0.5 * Mm, electrodes);
+
+        var cut = Around(flush ? FlushSlot() : SlottedPlate(100.0));
+        var pair = Around(TwoPlates(100.0));
+
+        var grid = GeometryBuilder3D.BuildGrid(cut);
+        var mask = GeometryBuilder3D.BuildMask(cut, grid);
+        var other = GeometryBuilder3D.BuildMask(pair, GeometryBuilder3D.BuildGrid(pair));
+
+        Assert.Equal(0.5 * Mm, grid.SpacingX, 15);
+        Assert.Equal(0.5 * Mm, grid.SpacingZ, 15);
+
+        var differing = 0;
+
+        for (var k = 0; k < grid.CountZ; k++)
+        {
+            for (var j = 0; j < grid.CountY; j++)
+            {
+                for (var i = 0; i < grid.CountX; i++)
+                {
+                    if (mask.IsFixed(i, j, k) != other.IsFixed(i, j, k))
+                    {
+                        differing++;
+                    }
+                }
+            }
+        }
+
+        output.WriteLine($"{(flush ? "flush" : "through")}: {mask.FixedCount} nodes fixed against {other.FixedCount}; {differing} differ");
+
+        Assert.Equal(0, differing);
+        Assert.Equal(other.FixedCount, mask.FixedCount);
+    }
+
+    /// <summary>
     /// The point a coarse level pins an electrode at is in its metal, with a hole through its
     /// middle or without one.
     /// </summary>

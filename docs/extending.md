@@ -40,7 +40,7 @@ integrator, or the transport core.
 | TIMS front end | `fringe` on a bounded element's region | attribute |
 | rectilinear trap | start at rest; parametric vector placement; a dimensionless zero | attributes |
 
-Three kinds, and that is the whole list. **Twenty-three device templates have cost twenty-two
+Three kinds, and that is the whole list. **Twenty-three device templates have cost twenty-four
 schema versions, all purely additive.** Roughly half the templates needed nothing below the
 library at all.
 
@@ -241,6 +241,25 @@ held to the convex primitives - box, sphere, cylinder - whose interval is closed
 distance and a first entry, and can be a hole only if it is convex and says its interval.**
 The slack is turned round for a hole: an arm in the plane of a hole's wall is in the metal,
 the side a node on a face is given.
+
+**The cross-section's electrode has the same thing the same way** (schema 0.25), with
+rectangles and discs as its convex shapes. Two things there are worth knowing before
+touching either. The raster of a rectangle and of a disc decides the solid's nodes by its
+own arithmetic and asks the electrode only whether a node is in a hole (`InHole`), so a
+rectangle with no hole is still fixed by `FixRectangle` exactly as it was. And the plane's
+overlap check is exact pair tests on the declared shapes, which a rod through a bore fails;
+where either electrode has holes it goes on to look for a point strictly inside both
+(`SharesMetal`), the volume check's witness search and for its reason - it may miss an
+overlap and must never refuse a geometry that has none.
+
+**A point on a hole's surface and the solid's at once is the mouth or its rim, and they are
+not the same.** Across the mouth of a hole that ends on the face it opens through the
+point is open; along the rim, where the hole's wall meets the face, it is an edge of the
+metal. The rule that made a flush mouth open took both for the mouth, in the volume first
+and then here: with the walls and the faces all on planes of nodes, the rim's nodes were
+left free (72 of 4,812 in a volume test, four of 322 in a plane one). `MetalBeside` tells
+them apart by asking a ring of points a millionth of the hole's size away whether any is
+in the solid and clear of the hole.
 
 ### An attribute on an existing element
 

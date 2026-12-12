@@ -314,7 +314,7 @@
               "unit": "mm"
             },
             "maxY": {
-              "expression": "outerRadius",
+              "expression": "outerRadius + cellSize",
               "unit": "mm"
             },
             "potential": {
@@ -338,7 +338,7 @@
               "unit": "mm"
             },
             "maxY": {
-              "expression": "outerRadius",
+              "expression": "outerRadius + cellSize",
               "unit": "mm"
             },
             "potential": {
@@ -362,7 +362,7 @@
               "unit": "mm"
             },
             "maxY": {
-              "expression": "outerRadius",
+              "expression": "outerRadius + cellSize",
               "unit": "mm"
             },
             "potential": {

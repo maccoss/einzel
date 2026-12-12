@@ -235,6 +235,8 @@ public static class ViewportPicture
         [
             new PictureLayer("field", [], Field(outcome), 1.0, WritesDepth: true),
             new PictureLayer("paths", [], Paths(outcome), 1.0, WritesDepth: true),
+            new PictureLayer("ends", [], EndMarks(outcome), 1.0, WritesDepth: true),
+            new PictureLayer("stops", [], StopMarks(outcome), 1.0, WritesDepth: true),
             new PictureLayer("conductors", Conductors(outcome), [], opacity, WritesDepth: opacity >= 1.0),
             new PictureLayer("density", Density(outcome), [], DensityOpacity, WritesDepth: false),
         ]);
@@ -392,6 +394,240 @@ public static class ViewportPicture
         }
 
         return lines;
+    }
+
+    /// <summary>How many sides the circle of a detector's radius is drawn with.</summary>
+    public const int RadiusSides = 72;
+
+    /// <summary>
+    /// Half the side of the square drawn for a plane with no radius, in units of
+    /// <see cref="FlightEnds.SpanMm"/>.
+    /// </summary>
+    public const double TileSpans = 3.0;
+
+    /// <summary>The length of the arrow drawn along the launch direction, in the same units.</summary>
+    public const double ArrowSpans = 4.0;
+
+    /// <summary>
+    /// Where the flight begins and where it is caught, as lines: a cross and an arrow at the
+    /// source, and for each plane of the detector the circle of its radius, or a square
+    /// where it has none.
+    /// </summary>
+    /// <param name="outcome">What the command layer produced.</param>
+    /// <returns>The lines, in the picture's ink; none where the model has no flight ends.</returns>
+    /// <remarks>
+    /// <para>
+    /// <b>A picture with no beginning and no end is hard to read</b>: a reflectron's ion is
+    /// caught on a plane behind where it started, and nothing else in the drawing says which
+    /// end is which. The Windows-only window drew a sphere and a quad for these and the
+    /// window that replaced it drew nothing, which no test noticed, since neither was a
+    /// required view.
+    /// </para>
+    /// <para>
+    /// <b>A radius is drawn as the dimension it is</b>, a circle of that radius about the
+    /// plane's point, inscribed in <see cref="RadiusSides"/> sides. A plane with no radius
+    /// has no edge to draw, so it gets a square of <see cref="TileSpans"/> spans a side with
+    /// a cross through its point: a convention (GRD-12), and drawn differently from a radius
+    /// so the two are not mistaken for each other. Every plane of the detector is drawn, the
+    /// further ones as the first.
+    /// </para>
+    /// <para>
+    /// Public so that the camera fits its frame to these as it does to everything else drawn
+    /// (<see cref="Framing"/>): a detector's disc can be the widest thing in a picture.
+    /// </para>
+    /// </remarks>
+    public static IReadOnlyList<PictureLine> EndMarks(ViewportOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        if (outcome.Ends is not { } ends)
+        {
+            return [];
+        }
+
+        var (r, g, b) = ScaleIndicator.Ink;
+        var lines = new List<PictureLine>();
+        var span = ends.SpanMm;
+
+        PictureLine Line(params (double X, double Y, double Z)[] points)
+        {
+            var flat = new double[3 * points.Length];
+
+            for (var p = 0; p < points.Length; p++)
+            {
+                (flat[3 * p], flat[(3 * p) + 1], flat[(3 * p) + 2]) = points[p];
+            }
+
+            return new PictureLine(flat, r, g, b);
+        }
+
+        // The source: a cross along the three axes, and an arrow the way the nominal ion leaves.
+        var s = (X: ends.SourceMm[0], Y: ends.SourceMm[1], Z: ends.SourceMm[2]);
+
+        lines.Add(Line((s.X - span, s.Y, s.Z), (s.X + span, s.Y, s.Z)));
+        lines.Add(Line((s.X, s.Y - span, s.Z), (s.X, s.Y + span, s.Z)));
+        lines.Add(Line((s.X, s.Y, s.Z - span), (s.X, s.Y, s.Z + span)));
+
+        var d = (X: ends.LaunchDirection[0], Y: ends.LaunchDirection[1], Z: ends.LaunchDirection[2]);
+        var length = Math.Sqrt((d.X * d.X) + (d.Y * d.Y) + (d.Z * d.Z));
+
+        if (length > 0.0)
+        {
+            d = (d.X / length, d.Y / length, d.Z / length);
+
+            var (au, av) = Across(d);
+            var reach = ArrowSpans * span;
+            var tip = (X: s.X + (reach * d.X), Y: s.Y + (reach * d.Y), Z: s.Z + (reach * d.Z));
+            var neck = (X: tip.X - (span * d.X), Y: tip.Y - (span * d.Y), Z: tip.Z - (span * d.Z));
+            var barb = 0.4 * span;
+
+            lines.Add(Line(s, tip));
+            lines.Add(Line(
+                (neck.X + (barb * au.X), neck.Y + (barb * au.Y), neck.Z + (barb * au.Z)),
+                tip,
+                (neck.X - (barb * au.X), neck.Y - (barb * au.Y), neck.Z - (barb * au.Z))));
+            lines.Add(Line(
+                (neck.X + (barb * av.X), neck.Y + (barb * av.Y), neck.Z + (barb * av.Z)),
+                tip,
+                (neck.X - (barb * av.X), neck.Y - (barb * av.Y), neck.Z - (barb * av.Z))));
+        }
+
+        void Plane(IReadOnlyList<double> pointMm, IReadOnlyList<double> normal, double? radiusMm)
+        {
+            var c = (X: pointMm[0], Y: pointMm[1], Z: pointMm[2]);
+            var n = (X: normal[0], Y: normal[1], Z: normal[2]);
+            var size = Math.Sqrt((n.X * n.X) + (n.Y * n.Y) + (n.Z * n.Z));
+
+            if (size <= 0.0)
+            {
+                return;
+            }
+
+            var (u, v) = Across((n.X / size, n.Y / size, n.Z / size));
+
+            (double X, double Y, double Z) At(double a, double c2) =>
+                (c.X + (a * u.X) + (c2 * v.X), c.Y + (a * u.Y) + (c2 * v.Y), c.Z + (a * u.Z) + (c2 * v.Z));
+
+            if (radiusMm is { } radius)
+            {
+                var circle = new (double X, double Y, double Z)[RadiusSides + 1];
+
+                for (var k = 0; k <= RadiusSides; k++)
+                {
+                    // Half turns, whose cosine and sine are exact at a whole turn: the last
+                    // point is the first, and not a rounding short of where the line began.
+                    var turn = 2.0 * k / RadiusSides;
+
+                    circle[k] = At(radius * double.CosPi(turn), radius * double.SinPi(turn));
+                }
+
+                lines.Add(Line(circle));
+                return;
+            }
+
+            var half = TileSpans * span;
+
+            lines.Add(Line(At(-half, -half), At(half, -half), At(half, half), At(-half, half), At(-half, -half)));
+            lines.Add(Line(At(-half, 0.0), At(half, 0.0)));
+            lines.Add(Line(At(0.0, -half), At(0.0, half)));
+        }
+
+        Plane(ends.DetectorMm, ends.DetectorNormal, ends.DetectorRadiusMm);
+
+        foreach (var plane in ends.FurtherPlanes)
+        {
+            Plane(plane.PointMm, plane.Normal, plane.RadiusMm);
+        }
+
+        return lines;
+    }
+
+    /// <summary>The color of the mark where a flight the detector counted ended.</summary>
+    public static readonly (double R, double G, double B) Arrived = (0.10, 0.52, 0.22);
+
+    /// <summary>The color of the mark where a flight ended on something that does not count it.</summary>
+    public static readonly (double R, double G, double B) Lost = (0.80, 0.11, 0.11);
+
+    /// <summary>The color of the mark where the integrator stopped a flight first.</summary>
+    public static readonly (double R, double G, double B) Unfinished = (0.84, 0.52, 0.02);
+
+    /// <summary>Half the length of a stop mark's arms, in units of <see cref="FlightEnds.SpanMm"/>.</summary>
+    public const double StopSpans = 0.4;
+
+    /// <summary>Where each drawn flight stopped, as a small cross colored by how it ended.</summary>
+    /// <param name="outcome">What the command layer produced.</param>
+    /// <returns>Three short lines for each path that has a point, at its last one.</returns>
+    /// <remarks>
+    /// <para>
+    /// A count reading "12 arrived" is true and does not answer what a viewer is asking,
+    /// which is whether <em>that</em> path reached <em>that</em> plane. Green is counted by
+    /// the detector, red ended on something that does not count it, and amber is a flight
+    /// the integrator stopped first (<see cref="PathEnd"/>).
+    /// </para>
+    /// <para>
+    /// The size is a convention, a fraction of the same span the source's cross uses, and
+    /// the marks are not part of what the camera frames: each sits on a path's own last
+    /// point, which is framed already.
+    /// </para>
+    /// </remarks>
+    public static IReadOnlyList<PictureLine> StopMarks(ViewportOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        if (outcome.Ends is not { } ends)
+        {
+            return [];
+        }
+
+        var arm = StopSpans * ends.SpanMm;
+        var lines = new List<PictureLine>(3 * outcome.Trajectories.Count);
+
+        foreach (var path in outcome.Trajectories)
+        {
+            if (path.PointsMm.Count == 0 || path.PointsMm[^1].Count < 3)
+            {
+                continue;
+            }
+
+            var (r, g, b) = path.End switch
+            {
+                PathEnd.Arrived => Arrived,
+                PathEnd.Lost => Lost,
+                _ => Unfinished,
+            };
+
+            var (x, y, z) = (path.PointsMm[^1][0], path.PointsMm[^1][1], path.PointsMm[^1][2]);
+
+            lines.Add(new PictureLine([x - arm, y, z, x + arm, y, z], r, g, b));
+            lines.Add(new PictureLine([x, y - arm, z, x, y + arm, z], r, g, b));
+            lines.Add(new PictureLine([x, y, z - arm, x, y, z + arm], r, g, b));
+        }
+
+        return lines;
+    }
+
+    /// <summary>Two unit vectors across a unit vector, the three at right angles.</summary>
+    /// <remarks>
+    /// The first is taken across the coordinate axis the vector lies least along, so a plane
+    /// facing down an axis gets a square with its sides along the other two.
+    /// </remarks>
+    private static ((double X, double Y, double Z) U, (double X, double Y, double Z) V) Across((double X, double Y, double Z) n)
+    {
+        var (ax, ay, az) = (Math.Abs(n.X), Math.Abs(n.Y), Math.Abs(n.Z));
+        var axis = ax <= ay && ax <= az ? (X: 1.0, Y: 0.0, Z: 0.0)
+            : ay <= az ? (X: 0.0, Y: 1.0, Z: 0.0)
+            : (X: 0.0, Y: 0.0, Z: 1.0);
+
+        // u = axis less its part along n, so u lies along that axis as nearly as it can.
+        var along = (axis.X * n.X) + (axis.Y * n.Y) + (axis.Z * n.Z);
+        var u = (X: axis.X - (along * n.X), Y: axis.Y - (along * n.Y), Z: axis.Z - (along * n.Z));
+        var size = Math.Sqrt((u.X * u.X) + (u.Y * u.Y) + (u.Z * u.Z));
+
+        u = (u.X / size, u.Y / size, u.Z / size);
+
+        var v = (X: (n.Y * u.Z) - (n.Z * u.Y), Y: (n.Z * u.X) - (n.X * u.Z), Z: (n.X * u.Y) - (n.Y * u.X));
+
+        return (u, v);
     }
 
     private static List<PictureLine> Paths(ViewportOutcome outcome)

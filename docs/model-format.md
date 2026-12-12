@@ -1,4 +1,4 @@
-# Model format, schema 0.23
+# Model format, schema 0.25
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -277,9 +277,34 @@ another potential shares no metal with the plate; and in a drawing.
   for how far the solver coarsens.
 - Under a `repeat`, a hole's placement may use the repeat's index.
 
-**Not in a cross-section.** A `solved2d` electrode takes no `subtract`: there a hole in a
-plate is two rectangles or a polygon, and an aperture in an axisymmetric solve is a
-rectangle that starts off the axis.
+**And a cross-section electrode may (schema 0.25).** `subtract` on a `solved2d` electrode
+lists rectangles and discs where it has no metal. A slot that opens on a face could always
+be written - two rectangles, or a polygon - but an outline is one closed line and cannot
+go round a hole: a block with a bore through it, a housing round a rod set, a shield round
+a beam. Those are a rectangle less a disc.
+
+```json
+{ "name": "housing", "shape": "rectangle",
+  "minX": { "value": -8, "unit": "mm" }, "maxX": { "value": 8, "unit": "mm" },
+  "minY": { "value": -8, "unit": "mm" }, "maxY": { "value": 8, "unit": "mm" },
+  "potential": { "value": 0, "unit": "V" },
+  "subtract": [
+    { "shape": "disc",
+      "centreX": { "value": 0, "unit": "mm" }, "centreY": { "value": 0, "unit": "mm" },
+      "radius": { "value": 5, "unit": "mm" } } ] }
+```
+
+Everything the volume's list says holds here, with these differences:
+
+- **A hole is a `rectangle` or a `disc`.** A `rectangle`, a `disc` or a `polygon` may be
+  cut; an `edgeProfile` may not, since it is the edge of its solve and has no metal.
+- A rectangle of no width cuts nothing and is refused, though as an electrode it is a thin
+  plate.
+- **In an axisymmetric solve a hole is turned round the axis with its electrode**, so a
+  rectangle cut from a rectangle is a groove round a tube, and an aperture on the axis is
+  still simplest as a rectangle that starts off the axis.
+- In a vector section a hole with metal all round it is drawn as a hole: the conductor is
+  one shape painted by the even-odd rule, and what is in the bore shows through.
 
 **An electrode may be a grid (schema 0.20).** `"transparent": true` on an electrode, in a
 cross-section or a volume, makes it an ideal grid: it holds its potential in the solve
@@ -349,8 +374,50 @@ cross-section grid that is a mirrored half (its lower y edge at or above zero, s
 reflecting) every collected cell stands for its image too, and a radius centered
 off that edge is refused rather than collected twice.
 
-A model still carries one detector. An instrument with two - a trap that ejects both
-ways - names the second as an absorbing electrode and adds the two counts.
+**A detector may have further planes (schema 0.24).** Where an instrument detects in more
+than one place and no electrode stands where the detector is - two detectors facing each
+other, or a plane that counts the ions sent back toward the source - `planes` lists more:
+
+```json
+"detector": {
+  "planePoint": { "value": [40, 0, 0], "unit": "mm" },
+  "normal":     { "value": [-1, 0, 0] },
+  "planes": [
+    { "name": "back",
+      "planePoint": { "value": [-10, 0, 0], "unit": "mm" },
+      "normal":     { "value": [1, 0, 0] },
+      "radius":     { "value": 5, "unit": "mm" } }
+  ]
+}
+```
+
+A flight ends at whichever plane the ion reaches first. Each further plane has a `name`, a
+`planePoint`, a `normal` pointing back into the flight volume and, optionally, a `radius`
+of its own, which works as the detector's does: a crossing outside it ends the flight and
+is the loss `missed back`, and a plane with no radius says when it counted ions outside
+the instrument's shadow. An arrival at a further plane counts as one at a collecting
+electrode does - in the transmission, the arrival-time peak and everything taken from
+it - and `arrivedAt` lists each plane that took any by name. In the per-ion ledger such an
+ion reads `StopConditionMet` with the plane's name as its surface. **The emittance, its
+orientation and the mean arrival energy are of the packet crossing the detector's own
+plane**, since a packet that crossed two different planes has no one emittance. A single
+nominal ion that ends on a further plane reports the time to that plane and says so
+(`detector.arrived-at-further-plane`).
+
+- The source must start on the positive side of every plane, and not on a further one.
+- A name is required and must differ from every other plane's, from every electrode's and
+  from `the detector plane`.
+- A stage may not resize a further plane's radius, as it may not the detector's own.
+- **Trajectory runs only**: a run that steps a density in any phase refuses `planes`, and
+  so does `einzel compare`.
+- The planes are not drawn by the viewport or a section; a path that ends on one is
+  labelled `arrived`.
+
+Checked in exactly zero field, where a point source sends each ion along a straight line:
+of 1,500 thermal ions flying to an end plane 40 mm on, the 378 whose line ends above a side
+plane 3 mm off the axis end on that plane instead, each at the fraction of its line that
+geometry gives, in place and time to a part in 10^15; the other 1,122 fly to the bit as
+they did.
 
 ### The source cloud
 
@@ -1504,7 +1571,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.23 all load, and a test reads a document at every version the
+Schema 0.1 through 0.25 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1517,8 +1584,9 @@ region, 0.13 several ion species in one run, 0.14 the revolved
 outline, 0.15 the uniform magnetic field, 0.16 a `radius` on the detector, 0.17 a `rate`
 on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 0.19
 `collectors` on the detector, 0.20 `transparent` on an electrode, 0.21 `subtract` on a
-volume electrode, 0.22 the `mesh` electrode read from an STL file, and 0.23 `scale` and
-`rotate` on a mesh. All
+volume electrode, 0.22 the `mesh` electrode read from an STL file, 0.23 `scale` and
+`rotate` on a mesh, 0.24 further detector `planes`, and 0.25 `subtract` on a
+cross-section electrode. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,

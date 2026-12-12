@@ -282,6 +282,16 @@ public sealed record Framing(
             }
         }
 
+        // The marks of where the flight begins and is caught, because they are drawn: a
+        // detector's disc can be the widest thing in the picture.
+        foreach (var mark in ViewportPicture.EndMarks(scene))
+        {
+            for (var i = 0; i + 2 < mark.PointsMm.Count; i += 3)
+            {
+                yield return (mark.PointsMm[i], mark.PointsMm[i + 1], mark.PointsMm[i + 2]);
+            }
+        }
+
         // The field too, because it is drawn: a camera that measured everything but the
         // equipotentials ran them off the top of a drift tube's picture, since the field is
         // sampled over the whole region the tube reaches and the packet occupies less of it.

@@ -104,8 +104,9 @@ Einzel electrodes are primitives declared in the model file:
 - **3-D:** `box` (optionally tilted), `sphere`, `cylinder`, `prism` (a polygon
   extruded along an axis), `revolve` (a polygon swept round an axis) and `mesh` (a part
   read from an STL file).
-- **`subtract`** on a 3-D electrode cuts boxes, spheres and cylinders out of it: a
-  plate with an aperture, a block with a bore.
+- **`subtract`** on an electrode cuts shapes out of it: boxes, spheres and cylinders
+  from a 3-D electrode, rectangles and discs from a 2-D one. A plate with an aperture, a
+  block with a bore.
 - **`"transparent": true`** makes an electrode an ideal grid: it holds its potential
   and stops nothing.
 - **`repeat`** stamps out an electrode N times with its index available to every
@@ -115,8 +116,8 @@ Every coordinate and potential can be an expression over named parameters with
 units and bounds (`"boreRadius + wallThickness"`). Change one parameter and
 everything that depends on it moves; a scan or optimiser can vary it.
 
-What Einzel does not have: **no general CSG** (no intersection, no subtraction of an
-arbitrary solid, and none at all in 2-D; a union is simply electrodes at one potential
+What Einzel does not have: **no general CSG** (no intersection, and no subtraction of an
+arbitrary solid; a union is simply electrodes at one potential
 overlapping), **no STEP or other CAD format** than STL, and no graphical geometry editor. An imported part can be scaled, turned and
 moved; a solved element cannot.
 Two conductors that overlap at different potentials are refused at validation. See
@@ -160,8 +161,10 @@ packet may start at rest for a pulsed extraction. See
 
 What differs:
 
-- **One source and one detector plane per model.** A detector is an infinite plane
-  with a normal; electrodes also stop ions and every loss is named by electrode.
+- **One source per model, and a detector made of planes.** A detector is a plane with a
+  normal, optionally a disc of a given radius; it may have further named planes (schema
+  0.24) and electrodes that collect, and a flight ends at whichever it reaches first.
+  Electrodes also stop ions and every loss is named by electrode.
   There is no list of separate particle groups.
 - **One ion species per trajectory run.** To compare masses, make `massToCharge` an
   expression over a parameter and scan it. Several `species` at once exist only in
@@ -211,8 +214,9 @@ Einzel writes a fixed set of outputs (see [CLI](cli.md#files-a-run-writes)):
 - Diffusive runs: the density as `.vti` and the arrival profile as `.csv`.
 
 What differs: you cannot add your own recording events or quantities, and there is
-**no recording at a plane or at a crossing** other than the one detector plane and the
-electrode surfaces. If you need something not written, it has to come from those files.
+**no recording at a plane or at a crossing** other than the detector's planes and the
+electrode surfaces: a further detector plane ends the flight there, so it cannot record an
+ion that is to fly on. If you need something not written, it has to come from those files.
 
 To read the potential or the field at a point, which in SIMION is the cursor readout,
 use `einzel probe models/x.json --at-mm x,y,z`, or `--line-mm ... --to-mm ...` for a

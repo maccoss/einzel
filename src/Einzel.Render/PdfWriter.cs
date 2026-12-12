@@ -113,11 +113,25 @@ public static class PdfWriter
             content.Append("h\n");
         }
 
+        foreach (var ring in path.Rings)
+        {
+            for (var i = 0; i < ring.Count; i++)
+            {
+                content.Append(invariant, $"{ring[i].X:G6} {ring[i].Y:G6} {(i == 0 ? "m" : "l")}\n");
+            }
+
+            content.Append("h\n");
+        }
+
+        // The starred operators paint by the even-odd rule, which is what makes a ring
+        // inside the outline a hole; a path with no rings is painted as it always was.
+        var evenOdd = path.Rings.Count > 0;
+
         content.Append(
             (path.Style.Fill, path.Style.Stroke) switch
             {
-                (not null, not null) => "B\n",
-                (not null, null) => "f\n",
+                (not null, not null) => evenOdd ? "B*\n" : "B\n",
+                (not null, null) => evenOdd ? "f*\n" : "f\n",
                 (null, not null) => "S\n",
                 _ => "n\n",
             });
