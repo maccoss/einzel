@@ -1491,6 +1491,7 @@ would be refused. They pass the whole list now, and the CLI prints one line per 
 | `.einzel/<name>.trajectory.vtu` | The sampled trajectory, with provenance in a comment block |
 | `.einzel/<name>.density.vti` | The density on the tracked grid, with the run's caveats and their severities in a comment block. Written for a diffusive run, and for a **sequenced** run whose last phase was diffusive - a sequence ending as trajectories has no density, which is a different fact from an empty one, so none is written |
 | `results/<name>.arrivals.csv` | The arrival profile, where enough arrived to be one. See the note on `sequence.nothing-eluted` below |
+| `results/<name>.crossings.csv` | Every crossing of a plane the model declares under `record`: plane, ion, time, position, velocity, kinetic energy. Written only where the model declares one |
 
 The manifest fully determines the run, which is what makes `.einzel/` safe to
 delete and results regenerable rather than precious. It is also what lets drift be

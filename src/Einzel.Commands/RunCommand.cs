@@ -660,6 +660,13 @@ public sealed record RunOutcome
 
     /// <summary>What the cloud did, when the model launches one.</summary>
     public EnsembleOutcome? Ensemble { get; init; }
+
+    /// <summary>
+    /// What was recorded at each plane the model declares under <c>record</c>, in the order
+    /// it declares them; absent where it declares none. Every crossing is a row of
+    /// <c>results/&lt;model&gt;.crossings.csv</c>.
+    /// </summary>
+    public IReadOnlyList<PlaneRecordJson>? Recorded { get; init; }
 }
 
 /// <summary>
@@ -683,9 +690,9 @@ public static class RunCommand
 {
     /// <summary>Flies the declared cloud and reports what it did.</summary>
     private static (EnsembleOutcome Outcome, bool Finished) Ensemble(
-        CompiledModel model, IReadOnlyList<ValidityWarning> fieldWarnings)
+        CompiledModel model, IReadOnlyList<ValidityWarning> fieldWarnings, PlaneRecord? record)
     {
-        var flight = FiguresOfMerit.FlyCloud(model);
+        var flight = FiguresOfMerit.FlyCloud(model, record: record);
 
         // Null when fewer than two ions arrived: an arrival peak needs two points to
         // have a width. The flight is still a result, and this used to return null
@@ -2670,6 +2677,10 @@ public static class RunCommand
         // single-ion flight time stays: it is the centre of the peak and it is the
         // number with a convergence study behind it, so removing it would trade a
         // measured uncertainty for a sampled one.
+        // What the model asks to have recorded at planes: of every ion of the cloud where it
+        // launches one, and of the one ion otherwise.
+        var record = model.RecordingPlanes.Count > 0 ? new PlaneRecord() : null;
+
         if (model.Cloud.IsCloud)
         {
             // The cloud flies the declared mesh alone, so its figures say that their
@@ -2679,7 +2690,8 @@ public static class RunCommand
                 model,
                 MeshUncertainty.CloudNote(model) is { } unmeshed
                     ? [.. fieldWarnings, unmeshed]
-                    : fieldWarnings);
+                    : fieldWarnings,
+                record);
 
             // The nominal ion finishing is not the cloud finishing. Completion asks whether
             // the engine computed what the document describes, and a cloud the integrator gave
@@ -2687,6 +2699,32 @@ public static class RunCommand
             // space-charge packet in particular: its shared step cannot land on a declared
             // field jump and the single-ion flight this was read off can.
             run = run with { Ensemble = ensemble, Completed = run.Completed && finished };
+        }
+        else if (record is not null)
+        {
+            // The reported flight again, at the settings it was reported from and through the
+            // same gas, with the planes recorded. Recording moves nothing, so this is that
+            // flight to the last bit.
+            var crossed = PlaneRecord.For(model);
+
+            TrajectoryIntegrator.Integrate(
+                launch, species, field,
+                FlightTimeStudy.Refined(settings, FlightTimeStudy.DefaultRefinements - 1),
+                detector, null,
+                collisions: DeclaredFlight.Collisions(model, gas, species),
+                crossings: crossed);
+
+            record.Take(model, 0, crossed);
+        }
+
+        if (record is not null)
+        {
+            var crossingsPath = Path.Combine(project.Results, $"{stem}.crossings.csv");
+
+            File.WriteAllLines(crossingsPath, record.CsvRows(species));
+            artifacts.Add(Path.GetRelativePath(project.Root, crossingsPath));
+
+            run = run with { Recorded = record.Summarize(model, species) };
         }
 
         var resultPath = Path.Combine(project.Results, $"{stem}.result.json");

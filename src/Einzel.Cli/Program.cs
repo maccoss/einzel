@@ -4316,6 +4316,56 @@ public static class Program
             Console.Out.WriteLine();
         }
 
+        // What was recorded at each declared plane, one direction at a time. A plane nothing
+        // crossed is said too: an absence is the answer to "does the beam get this far".
+        foreach (var plane in run.Recorded ?? [])
+        {
+            if (plane.Crossings == 0)
+            {
+                Console.Out.WriteLine($"recorded      {plane.Name}: no ion crossed it");
+                continue;
+            }
+
+            // "+/- spread" where there is one: one crossing has no spread, and zero is a spread.
+            static string Spread(double? spread, string format) =>
+                spread is { } value ? " +/- " + value.ToString(format, CultureInfo.InvariantCulture) : string.Empty;
+
+            foreach (var (way, label) in new[] { (plane.AlongNormal, "along its normal"), (plane.AgainstNormal, "against its normal") })
+            {
+                if (way is null)
+                {
+                    continue;
+                }
+
+                var where = way.MeanPositionMm;
+
+                Console.Out.WriteLine(
+                    $"recorded      {plane.Name}, {label}: "
+                    + way.Crossings.ToString("N0", invariant) + (way.Crossings == 1 ? " crossing" : " crossings")
+                    + (way.Crossings > 1 ? " by " + way.Ions.ToString("N0", invariant) + (way.Ions == 1 ? " ion" : " ions") : string.Empty));
+
+                Console.Out.WriteLine(
+                    "                at " + way.MeanTimeUs.ToString("G8", invariant) + Spread(way.TimeSpreadUs, "G3") + " us"
+                    + ", about (" + where[0].ToString("G6", invariant) + ", " + where[1].ToString("G6", invariant)
+                    + ", " + where[2].ToString("G6", invariant) + ") mm"
+                    + (way.PositionSpreadMm is { } size ? " with " + size.ToString("G4", invariant) + " mm rms" : string.Empty)
+                    + ", " + way.MeanEnergyEv.ToString("G7", invariant) + Spread(way.EnergySpreadEv, "G3") + " eV");
+            }
+        }
+
+        if (run.Recorded is { Count: > 0 } recorded && recorded[0].TruncatedIons > 0)
+        {
+            Console.Out.WriteLine(string.Create(
+                invariant,
+                $"                {recorded[0].TruncatedIons:N0} ion(s) crossed so often that their record was stopped; "
+                + $"the counts above are of what was recorded"));
+        }
+
+        if (run.Recorded is { Count: > 0 })
+        {
+            Console.Out.WriteLine();
+        }
+
         Console.Out.WriteLine($"engine        {run.Manifest.EngineVersion}, model {run.Manifest.ModelHash[..14]}...");
 
         // GRD-2: warnings travel with the result to every surface, including this

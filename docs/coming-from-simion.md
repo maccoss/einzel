@@ -27,7 +27,7 @@ Two things to know first.
 | Symmetry and mirroring | `cylindrical` or planar 2-D, full 3-D, Neumann edges, `reflectAboutX` | Similar coverage |
 | `.FLY2` / `.ION` particle definitions | The `ion` and `source` blocks, with an optional `cloud` | One source and one ion species per trajectory run |
 | Fly'm | `einzel run` | Answers carry an interval, warnings and a manifest |
-| Data recording | `results/*.json`, `--json`, `.vtu`, `.vti`, `.csv` | Fixed outputs rather than user-chosen events |
+| Data recording | `results/*.json`, `--json`, `.vtu`, `.vti`, `.csv`; `record.planes` for crossings of a plane | Fixed outputs and declared planes rather than user-chosen events |
 | User programs (Lua), time-varying voltages | Declared drives, sequences and ramps; Python extensions for whole-run objectives | No per-step user code, by design |
 | HS1, SDS, drag | `hardSphere` and `langevin` collisions; a drift-diffusion density mode | No simple drag term; a separate transport mode above about 1e-2 mbar |
 | Charge repulsion (beam, Coulomb, factor), Poisson space charge | `direct` pairwise sum or `pic` for a packet; `meanField` for a density | No continuous-beam mode; no image charges in the electrodes |
@@ -212,11 +212,16 @@ Einzel writes a fixed set of outputs (see [CLI](cli.md#files-a-run-writes)):
   its cadence.
 - `einzel export`: the solved field as VTK ImageData (`.vti`).
 - Diffusive runs: the density as `.vti` and the arrival profile as `.csv`.
+- `record.planes` in the model: every ion's time, position, velocity and kinetic energy
+  each time it crosses a declared plane, as `results/<name>.crossings.csv`, with a
+  per-plane summary in the result. This is SIMION's recording at a plane crossing. The ion
+  flies on, and the record does not change the flight. See
+  [Model format](model-format.md).
 
-What differs: you cannot add your own recording events or quantities, and there is
-**no recording at a plane or at a crossing** other than the detector's planes and the
-electrode surfaces: a further detector plane ends the flight there, so it cannot record an
-ion that is to fly on. If you need something not written, it has to come from those files.
+What differs: you cannot add your own recording events or quantities beyond those planes -
+there is no recording at a time marker, at a velocity reversal or at an electrode other
+than where an ion ends. If you need something not written, it has to come from those
+files.
 
 To read the potential or the field at a point, which in SIMION is the cursor readout,
 use `einzel probe models/x.json --at-mm x,y,z`, or `--line-mm ... --to-mm ...` for a
