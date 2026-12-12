@@ -1034,8 +1034,47 @@ public static class EstimateCommand
             throw new Core.Errors.EinzelException(validation.Errors);
         }
 
-        var model = validation.Model!;
+        // Several species flown as trajectories: the run solves once and flies each species as
+        // a single-ion run, so it is billed one model's estimate and every further species'
+        // flights and mesh companion. Each is estimated as the model the run flies it as.
+        if (validation.Model!.IsFlownMixture)
+        {
+            var mixture = validation.Model!;
 
+            var each = Enumerable.Range(0, mixture.Species.Count)
+                .Select(i => Estimate(absolute, mixture.ForSpecies(i), calibrate, threshold, availableMemoryBytes, snapshots))
+                .ToList();
+
+            var further = each.Skip(1).Sum(one => one.TrajectorySeconds + one.MeshCompanionSeconds);
+            var total = each[0].Seconds + further;
+            var measured = each.All(one => one.TrajectoryMeasured);
+
+            return each[0] with
+            {
+                Seconds = total,
+                MemoryMiB = each.Max(one => one.MemoryMiB),
+                AboveThreshold = total > threshold || !measured,
+                TrajectorySeconds = each.Sum(one => one.TrajectorySeconds),
+                MeshCompanionSeconds = each.Sum(one => one.MeshCompanionSeconds),
+                TrajectoryMeasured = measured,
+                Basis = each[0].Basis + string.Create(
+                    Inv,
+                    $" Species: the model declares {mixture.Species.Count}, each flown alone through the one solved field; the flights and the mesh companion are billed once a species, the solve once."),
+            };
+        }
+
+        return Estimate(absolute, validation.Model!, calibrate, threshold, availableMemoryBytes, snapshots);
+    }
+
+    /// <summary>The estimate of one validated model that flies one ion or steps densities.</summary>
+    private static EstimateOutcome Estimate(
+        string absolute,
+        CompiledModel model,
+        bool calibrate,
+        double threshold,
+        long? availableMemoryBytes,
+        int snapshots)
+    {
         // A recorded instant is a copy of a density, so a run that steps none records none. Asked
         // of every mode the run uses, as the billing below is: a trajectory model whose sequence
         // enters a diffusive phase records densities there.

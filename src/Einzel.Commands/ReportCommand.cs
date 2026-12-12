@@ -874,6 +874,34 @@ public static class ReportCommand
             yield return Count("shared steps", mixture.Steps);
         }
 
+        // Several species flown as trajectories: each one's numbers, as a single-ion run's
+        // are reported, under its name. The run has no flight time of its own.
+        if (run.Flown is { } flown)
+        {
+            yield return Count("species flown", flown.Count);
+
+            foreach (var member in flown)
+            {
+                var flight = member.FlightTime;
+
+                yield return new ReportedNumber(
+                    $"{member.Name}: flight time",
+                    flight.Value.ToString("G7", System.Globalization.CultureInfo.InvariantCulture),
+                    flight.Unit,
+                    Interval(flight),
+                    flight.Evidence.MeshResidual is null
+                        ? flight.Evidence.Kind
+                        : $"{flight.Evidence.Kind}; the interval includes the mesh by a two-level estimate, not a bound");
+
+                if (member.Ensemble is { } cloud)
+                {
+                    yield return Count($"{member.Name}: launched", cloud.Launched);
+                    yield return Count($"{member.Name}: arrived", cloud.Arrived);
+                    yield return Percent($"{member.Name}: transmission", cloud.Transmission);
+                }
+            }
+        }
+
         // THE REGIME, WHETHER OR NOT ANYTHING CROSSED A THRESHOLD. REG-2's own argument is
         // that "a reader who sees Kn = 40 knows the run was checked; one who sees nothing
         // cannot tell that from its not having been checked" - which is a statement about

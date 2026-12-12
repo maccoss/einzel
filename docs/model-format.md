@@ -1,4 +1,4 @@
-# Model format, schema 0.27
+# Model format, schema 0.28
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -1676,7 +1676,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.27 all load, and a test reads a document at every version the
+Schema 0.1 through 0.28 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1691,8 +1691,8 @@ on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 
 `collectors` on the detector, 0.20 `transparent` on an electrode, 0.21 `subtract` on a
 volume electrode, 0.22 the `mesh` electrode read from an STL file, 0.23 `scale` and
 `rotate` on a mesh, 0.24 further detector `planes`, 0.25 `subtract` on a
-cross-section electrode, 0.26 `record` planes, and 0.27 a `birthWindow` on the source
-cloud. All
+cross-section electrode, 0.26 `record` planes, 0.27 a `birthWindow` on the source
+cloud, and 0.28 `species` in a run that flies trajectories. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,
@@ -1933,8 +1933,7 @@ there.
 | `transport.mobility` and `species` | how "the" ion moves, when there is no "the" ion |
 | `source.cloud.population` and species populations | how many ions there are, twice |
 | a `species` list of one | that is an ion, and the document should say so |
-| `species` on a trajectory-only run | no mode in this build steps several trajectory species |
-| `species` with a sequence phase that flies trajectories | several populations are not converted to trajectories and back |
+| `species` with phases of both kinds in one sequence | several populations are not converted between densities and trajectories |
 | `source.cloud.rate` and `species` | one rate does not say which population arrives; each species takes its own |
 
 None of these has a reading under which one is a default for the other, so none is merged —
@@ -1943,6 +1942,48 @@ the same rule that refuses a geometry declaring both `drive` and `drives`.
 The cloud's spatial spreads still shape every species' seed. That is geometry rather than
 identity, and one source really does emit them all from one place; only its `population`
 is refused, because that is the singular form of what each species now declares.
+
+### Several species flown as trajectories (schema 0.28)
+
+Where no phase of the run steps a density, `species` is a list of ions to fly: a
+time-of-flight spectrum of several masses from one model.
+
+```json
+"species": [
+  { "name": "M+H",  "massToCharge": { "value": 1244.0, "unit": "Da" }, "chargeNumber": 1 },
+  { "name": "M+2H", "massToCharge": { "value": 622.5,  "unit": "Da" }, "chargeNumber": 2, "population": 3000 }
+]
+```
+
+**Each species is the single-ion run of that ion.** The field is solved once, since nothing
+in it depends on the ion, and each species is then flown as a model with that `ion` would
+be: its own flight time with a convergence study, its own cloud of `cloud.ions`
+trajectories where the source declares a cloud, its own record at `record` planes. A test
+holds a species of a mixture to the run of that ion alone, to the last bit of its cloud and
+the last byte of its crossings file. The result lists them under `flown`, in the order
+declared; the run as a whole has no flight time. Files a species writes carry its name:
+`results/<model>.<species>.crossings.csv`, or `species<N>` where the name is not usable as
+a file name.
+
+**They do not act on one another**, and the run says so (`mixture.flown-apart`). Each
+species draws the same launch positions, velocities at its own mass, and births from the
+one seed. A mixture whose populations push on each other is a density run with
+`"spaceCharge": "meanField"`.
+
+What differs from a mixture stepped as densities:
+
+| | stepped as densities | flown as trajectories |
+| --- | --- | --- |
+| `mobility` | required, declared or derived from the gas | not needed; checked if declared |
+| `population` | required | optional; reported, and not used by the flight |
+| `rate` | a beam of that species | refused: a beam is a density's |
+| `spaceCharge` | `meanField` | `direct` and `pic` refused: the packet has one mass |
+
+**Only `einzel run` flies each species.** `estimate` bills each, and `report`, `verify` and
+the terminal list each. Every command that flies one ion - `preview`, the pictures, the
+regime profile, a figure of merit in `test` or a study - refuses such a model at
+`/species`, naming `einzel run`, where flying the first species would have looked like an
+answer.
 
 ### What a mixture run reports
 

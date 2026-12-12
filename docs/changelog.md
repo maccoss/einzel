@@ -8327,6 +8327,65 @@ Two findings from Stage 1 that bear on the spec:
   shipped model declares a window, so no published number moves and the solver-behaviour
   version stays at 15.
 
+- **Several masses in one trajectory run (schema 0.28).** A model could declare `species`
+  only where a density is stepped; a trajectory run flew one ion, recorded in the first
+  review as "no mixed masses in a trajectory run", so a time-of-flight spectrum of three
+  masses was three models. Where no phase steps a density, `species` is now a list of ions
+  to fly.
+
+  **Each species is the single-ion run, made by the single-ion code.** The tail of
+  `RunCommand.Execute` - convergence study, mesh estimate, regime, cloud, recorded planes -
+  moved unchanged into one function, `Flown`, and a mixture calls it once a species on
+  `CompiledModel.ForSpecies(i)`, a copy of the model with that species as its only ion. The
+  field is solved once. So a species of a mixture is not a second implementation of a run
+  that could drift from the first: a test holds its flight time, its 60-ion thermal cloud
+  with a birth window, and its crossings file to the run of that ion alone, bit for bit and
+  byte for byte. The result lists the species under `flown`; the run has no flight time of
+  its own (`HasFlightTime` false, the required member that exists for this), and carries
+  `mixture.flown-apart`, since the species do not act on one another.
+
+  **The risk was every other command, and the guard is in one place.** A mixture's compiled
+  mass and charge are its first species', which was harmless while a mixture could only be
+  stepped as densities. Once a trajectory model may be a mixture, every consumer that flies
+  "the" ion - preview, the viewport, stills, sections, the regime profile, the comparison,
+  every figure of merit - would fly the first species and report it as the model's.
+  `IonSpecies.FromModel`, where each of them gets its ion, refuses a flown mixture by name
+  (`REGIME_INVALID` at `/species`, pointing at `einzel run`), so a consumer added later is
+  refused without being remembered. **That was not enough, found by a test failing**: the
+  figure registry returns nothing before it reaches an ion for a cloud figure on a model
+  with no cloud, and one figure catches a refusal as "no figure". Both would read as a
+  figure that could not be computed. `FiguresOfMerit.Measure` and `Evaluator` now ask at
+  their entry.
+
+  | check | result |
+  | --- | --- |
+  | m/z 100, 400 and 225 (2+) at 10 V per charge across 40 mm of no field | flight times in the ratios 2 and 1.5 to 12 figures: the square roots of the mass-to-charge ratios, with no physical constant in the test |
+  | the same from rest across 20 mm of 20 kV/m | the same ratios to 9 figures |
+  | a species against the run of that ion alone | flight time equal to the bit; cloud and recorded summary the same document; crossings file the same bytes, 60 rows |
+  | a species named `M+H/2` | reported under that name, filed as `species1` |
+  | `preview`, `render still`, `render section`, a figure of merit | refused at `/species`, naming `einzel run` |
+  | `estimate`, `report`, the terminal | each species billed and listed |
+
+  Different from a mixture stepped as densities, and each refused or relaxed by name: a
+  mobility is not needed, a population is optional and only reported, a `rate` on a species
+  is refused, and `direct` or `pic` space charge is refused since that packet has one mass.
+  A sequence with phases of both kinds is still refused for a mixture.
+
+  `TrajectoryMixtureTests`, thirteen cases. **Eighteen deliberate breaks, each failing a
+  test** (the eighteenth is the results view running before it refuses): every species flown with the first one's mass or charge; the single-ion guard
+  removed, and the figure registry's; species files sharing a name, always named by place,
+  or named raw; a rate, a negative population or space charge accepted; the estimate
+  billing one species; the report or the terminal omitting them; the population not
+  reported; the run claiming a flight time; the note dropped; mass-to-charge reported
+  without the charge. Two older tests asserted the refusal this lifts and were updated.
+
+  **Not done**: species that push on one another as trajectories; a picture, a preview or
+  a figure of merit of a mixture (refused); one combined spectrum file across species; and
+  the mesh companion is solved once a species where once would do. The shell's results
+  view refuses such a model before it runs it, so nothing is stored behind the refusal. No existing model is
+  affected: the single-ion path is the same code in a function, and the solver-behaviour
+  version stays at 15.
+
 - **SPEC Amendment 59: magnetic fields are in the platform, and r06 does not mention them.**
   Owed since the uniform magnetic field shipped (PR #71, schema 0.15) and said to be owed
   in SPEC's own R2 entry. The amendment records that r06 names no magnetic field anywhere,
