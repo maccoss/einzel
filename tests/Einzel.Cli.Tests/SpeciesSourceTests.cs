@@ -106,6 +106,7 @@ public sealed class SpeciesSourceTests(ITestOutputHelper output) : IDisposable
         var wide = Source(
             5.0,
             """
+            "energyFraction": 0.02,
             "cloud": { "ions": 70, "seed": 11, "temperature": { "value": 600.0, "unit": "K" },
                        "transverseSpread": { "value": 0.4, "unit": "mm" },
                        "birthWindow": { "value": 2.0, "unit": "us" } }
@@ -274,6 +275,15 @@ public sealed class SpeciesSourceTests(ITestOutputHelper output) : IDisposable
             Model($$"""[ { "name": "a", {{Ion}}, "source": {{Source(45.0)}} }, { "name": "b", {{Ion}}, "source": {{Source(5.0)}} } ]""", source: null),
             "/species/0/source/position",
             "species 'a': the source must start on the positive side");
+
+        // What is not about a species' source is said once, of the model, and not again of
+        // each species that has one: here the packet that pushes on itself has one mass.
+        var pushed = Errors(Second(Source(10.0)).Replace(
+            "\"mode\": \"trajectory\",", "\"mode\": \"trajectory\", \"spaceCharge\": \"direct\",", StringComparison.Ordinal));
+
+        Assert.Contains(pushed, e => e.Path == "/transport/spaceCharge" && e.Constraint.Contains("one mass", StringComparison.Ordinal));
+        Assert.DoesNotContain(pushed, e => e.Path.StartsWith("/species/1/transport", StringComparison.Ordinal));
+        Assert.Single(pushed, e => e.Path.EndsWith("/transport/spaceCharge", StringComparison.Ordinal) && e.Constraint.Contains("one mass", StringComparison.Ordinal));
 
         // The controls: each of these validates without the offending key.
         Assert.Empty(Errors(Second(Source(10.0))));
