@@ -104,8 +104,9 @@ Einzel electrodes are primitives declared in the model file:
 - **3-D:** `box` (optionally tilted), `sphere`, `cylinder`, `prism` (a polygon
   extruded along an axis), `revolve` (a polygon swept round an axis) and `mesh` (a part
   read from an STL file).
-- **`subtract`** on a 3-D electrode cuts boxes, spheres and cylinders out of it: a
-  plate with an aperture, a block with a bore.
+- **`subtract`** on an electrode cuts shapes out of it: boxes, spheres and cylinders
+  from a 3-D electrode, rectangles and discs from a 2-D one. A plate with an aperture, a
+  block with a bore.
 - **`"transparent": true`** makes an electrode an ideal grid: it holds its potential
   and stops nothing.
 - **`repeat`** stamps out an electrode N times with its index available to every
@@ -115,8 +116,8 @@ Every coordinate and potential can be an expression over named parameters with
 units and bounds (`"boreRadius + wallThickness"`). Change one parameter and
 everything that depends on it moves; a scan or optimiser can vary it.
 
-What Einzel does not have: **no general CSG** (no intersection, no subtraction of an
-arbitrary solid, and none at all in 2-D; a union is simply electrodes at one potential
+What Einzel does not have: **no general CSG** (no intersection, and no subtraction of an
+arbitrary solid; a union is simply electrodes at one potential
 overlapping), **no STEP or other CAD format** than STL, and no graphical geometry editor. An imported part can be scaled, turned and
 moved; a solved element cannot.
 Two conductors that overlap at different potentials are refused at validation. See

@@ -348,7 +348,7 @@ public sealed class RenderStillTests(ITestOutputHelper output) : IDisposable
         return (x / n, y / n, z / n);
     }
 
-    private static (int X, int Y) Pixel(double[] m, double x, double y, double z, int width, int height)
+    internal static (int X, int Y) Pixel(double[] m, double x, double y, double z, int width, int height)
     {
         var cx = (m[0] * x) + (m[4] * y) + (m[8] * z) + m[12];
         var cy = (m[1] * x) + (m[5] * y) + (m[9] * z) + m[13];
@@ -356,7 +356,7 @@ public sealed class RenderStillTests(ITestOutputHelper output) : IDisposable
         return ((int)((cx + 1.0) * 0.5 * width), (int)((1.0 - cy) * 0.5 * height));
     }
 
-    private static (int R, int G, int B) At(byte[] rgb, int width, int x, int y)
+    internal static (int R, int G, int B) At(byte[] rgb, int width, int x, int y)
     {
         var i = 3 * ((y * width) + x);
         return (rgb[i], rgb[i + 1], rgb[i + 2]);
@@ -376,7 +376,7 @@ public sealed class RenderStillTests(ITestOutputHelper output) : IDisposable
         return chunks;
     }
 
-    private static (int Width, int Height, byte[] Rgb) Decode(byte[] png)
+    internal static (int Width, int Height, byte[] Rgb) Decode(byte[] png)
     {
         var chunks = Chunks(png);
         var header = chunks.Single(c => c.Type == "IHDR").Data;

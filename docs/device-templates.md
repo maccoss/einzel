@@ -1149,7 +1149,7 @@ alignment by about 1.5 per cent.
 | ramp | 256 intervals | 512 | 1024 | mesh factor 256 to 512 | extrapolated |
 | --- | --- | --- | --- | --- | --- |
 | 8 ms | 21.906 | 25.611 | 27.355 | **1.169** | ~28.5 |
-| 32 ms | 37.306 | - | - | - | - |
+| 32 ms | 37.306 | **38.80** | - | **1.039** | ~39.7 |
 | 128 ms | 51.124 | **51.544** | - | **1.008** | **51.80** |
 
 **The long ramp is converged and the short one is not**, which the 8 ms ladder alone would
@@ -1163,9 +1163,35 @@ variance grows 105-fold, so the fractional inflation falls from 69 per cent to 2
 of 16 in β, the exponent reads **0.306 at 256 intervals, 0.252 at 512 and 0.215 once both
 ends are extrapolated**, against the law's 0.250. The coarse sweep is 22 per cent steep;
 the 512 sweep agrees with the law almost exactly, and that agreement is two unequal errors
-cancelling - 11 per cent short at one end, half a per cent at the other. The 32 ms rung has
-no ladder, so the middle of the series cannot be corrected and the per-doubling ratios above
-stand as coarse-mesh numbers.
+cancelling - 11 per cent short at one end, half a per cent at the other.
+
+**The 32 ms rung has its ladder now, and with it the sweep bends.** Run at 512 intervals on
+the current build (17,614 steps, 6.1 hours, a 13 ms window at the same 3.125 V/ms, all
+100,000 ions collected): **R = 38.80**, against 37.34 at 256 on the same build - the 37.306
+in the table is an earlier build's, 0.1 per cent off, and the same build reproduces the
+8 ms rung at 21.93 against 21.906. The arrival variance falls from 60,189 to 55,616 µs^2,
+so the mesh's share at 256 intervals is about 7,000 µs^2, between the 3,580 at 8 ms and the
+14,562 at 128 ms as it should be, and the inflation is 14 per cent, between their 69 and
+2.7. Carried on at an order of 1.4 to 1.6 - the 8 ms ladder's three rungs give 1.6, and the
+128 ms extrapolation above used 1.41 - it extrapolates to 39.6 to 39.8.
+
+| exponent of R against ramp time | 8 to 32 ms | 32 to 128 ms | 8 to 128 ms |
+| --- | --- | --- | --- |
+| 256 intervals | 0.384 | 0.227 | 0.306 |
+| 512 intervals | 0.300 | 0.205 | 0.252 |
+| extrapolated | 0.24 | 0.19 | 0.215 |
+| the law | 0.250 | 0.250 | 0.250 |
+
+**So the 0.215 was an average of two different slopes.** Refined, the fast half of the
+sweep sits on the law and the slow half is flatter than it: per doubling of the ramp time,
+1.18 then 1.14 against the law's 1.19, where the coarse mesh read 1.305 then 1.171 and
+looked like a sweep closing on the law from above. **Why the slow half is flat is not
+established.** One candidate, not tested: a parked packet has a width of its own, set by the
+gas temperature and the axial gradient and independent of the ramp, and it elutes over a
+span of exit potential that does not shrink as the ramp slows - a ceiling on R that a
+tunnel with no plateau would reach sooner than the instrument does. The extrapolated row
+rests on two-rung ladders at 32 and 128 ms and an assumed order, so its second decimal is
+not to be leaned on; the 512 row is measured.
 
 **The 1024 rung at 128 ms was costed and not run.** 512 took **156,626 steps and 14.29
 hours**; 1024 is about fourfold that at twice the cells and twice the steps, and at the

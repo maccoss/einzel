@@ -417,7 +417,11 @@ listener the run asks at every step rather than only `Task.Run`; the legend from
 `ViewportPicture.Scales` in the command layer, since the potential ramp's ends are symmetric
 about earth rather than the observed range. The lesson is the comparison rather than the two
 features: **a list drawn up from a requirements document does not cover what a window grew
-that no requirement asked for.**
+that no requirement asked for.** **And it was wrong a third time**, found a month later on going
+to draw a detector's planes: the WPF viewport marked the source, the detector and where each ion
+stopped, colored by its fate, and the window that replaced it drew none of them while the command
+layer went on computing all three. They are lines in the composed picture now
+(`ViewportPicture.EndMarks`, `StopMarks`), drawn by the window and by `render still` alike.
 
 **The deletion is 3,575 lines**, 2,819 of them the window and 756 its tests. What it leaves:
 one shell, no `net10.0-windows` target anywhere in the solution, no skipped test project, and
@@ -2571,7 +2575,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-three schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-four schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -3352,8 +3356,9 @@ published numbers.
   escapees). **Open:** a phase moving the detector's plane point or normal is not refused
   (the same compiled-once defect, pre-existing; no shipped model does it); an `ext:` objective's
   built-in figures are evaluated with no warning sink, so their warnings never reach the study's
-  ledger (pre-existing). **Not
-  done:** the viewport and stills do not draw the disc; the einzel-lens
+  ledger (pre-existing). **Since
+  done:** the viewport and stills draw the disc, as the circle of its radius, and every further
+  plane (`DetectorPlanesTests`, the drawn cases). **Not done:** the einzel-lens
   template declares no radius and the other rows of `docs/gallery-einzel-lens.md` were **not
   re-measured** (they remain the hand cut at 3 mm); no shipped template or example was given a
   radius, so no published number moved. **Surveyed** through `einzel run` on the final
@@ -3590,8 +3595,9 @@ thermal ions from a point source the 378 whose straight line ends above a side p
 it, each where and when its line says to a part in 10^15, and the other 1,122 fly to the
 bit as with no further plane; a space-charge packet's members land on the plane crossed
 first (the packet integrator's straight-line landing is bisected where the nearest plane
-changes inside a step, and with one plane asks nothing more). **Not done**: a further plane
-in a density run or in `einzel compare`; drawing the planes; a mesh estimate that sends the
+changes inside a step, and with one plane asks nothing more). **Since done**: the planes are drawn in the
+viewport and in stills. **Not done**: a further plane
+in a density run or in `einzel compare`; drawing the planes in a vector section; a mesh estimate that sends the
 ion to a different plane on the coarser mesh is declined, by a check no test exercises. And the ideal grid: `"transparent": true` on an
 electrode (schema 0.20) holds its potential and stops nothing, for trajectories and for a
 density, in a cross-section and a volume. Evidence, `TransparentGridTests`: an ion
@@ -3625,7 +3631,19 @@ distance and entry of the typed box it becomes to 3e-15 over 20,000 points and s
 and its bounds exactly; a part tipped about each axis is the typed box tilted by the same
 angle; four rods from one file turned by quarter turns solve to within 3e-8 V of the four
 typed; a plate written at half size on its edge, scaled and turned from parameters, flies
-the corpus's plate example as the plate typed does. **Not done**: a hole that is not convex, `subtract` in a cross-section,
+the corpus's plate example as the plate typed does. **Subtraction in a
+cross-section too (2026-12-11, schema 0.25)**: `subtract` on a `solved2d` electrode cuts
+rectangles and discs out of a rectangle, a disc or a polygon, which is the one thing an outline
+could not write - metal all the way round a hole. Evidence, `PlaneElectrodeHoleTests`,
+`PlaneElectrodeSubtractTests` and `SectionHoleTests`: a rod in a bored block has the coaxial
+logarithm to 3.2e-2 / 8.3e-3 / 2.1e-3 V of 100 at 64 / 128 / 256 intervals; a slot through a
+plate meshes as the two plates it leaves, between lines of nodes to the bit and on them node
+for node; the corpus's slit written as one slotted plate passes the same 1,363 of 2,000 ions
+and stops the same 637; a rod through a bore validates and through the metal is refused; and a
+vector section draws the bore as a hole in both formats. **It found a defect in the volume's
+holes, shipped in 0.21**: a node on a hole's wall and the plate's face at once - the rim of a
+mouth - was taken for the mouth and left free, 72 nodes of 4,812 where a slot's walls and its
+plate's faces all lie on planes of nodes; fixed in both. **Not done**: a hole that is not convex,
 a mirror image or a stretch along one axis, STEP or any CAD format but STL, a mesh in a
 cross-section, and placing a solved element. RND-13 and RND-15 are about Gmsh's MSH format
 and a boundary-element mesher and are still not built; an STL surface is not a volume mesh.
@@ -3639,7 +3657,10 @@ surface~~ - `einzel render surface`, on the CLI only so far (on the linear ion t
 axial well off the data, about 3.85 V deep at the end sections' middles, `docs/rendering.md`).
 The viewport and stills now name a driven field's instant. **Still open**: a cutting plane and a
 color map of the field in the window, the surface view in the window, and picking an electrode for
-its name and potential.
+its name and potential. **Found 2026-12-11 and open**: a cross-section looked at straight along z
+(`render still --view side` on `rectilinear-trap`) shows no metal at all - its conductors are
+prisms with no end caps, and seen end-on an uncapped wall has no area. An outline along each
+prism's rim would show it.
 
 **R5. Interactive speed.** Every edit re-validates, re-solves, re-extracts and re-flies, where
 basis superposition makes a voltage change a re-weighting; the smoother is single-threaded
@@ -3945,7 +3966,10 @@ the UI and render threads.
     uniform along the sweep**: doubling the mesh moves R by 16.9 per cent at 8 ms and
     0.8 per cent at 128 ms, so refining flattens the sweep and the exponent over that
     range reads 0.306 / 0.252 / 0.215 at 256 / 512 / extrapolated against the law's
-    0.250. A position, a transit or a transmission from these runs stands; a width or a
+    0.250. The 32 ms rung has since been refined (38.80 at 512 intervals against 37.34 at
+    256, about 39.7 extrapolated), and the sweep bends: the exponent is 0.300 then 0.205
+    at 512 and about 0.24 then 0.19 extrapolated, on the law from 8 to 32 ms and flatter
+    than it from 32 to 128 ms, for a reason not established. A position, a transit or a transmission from these runs stands; a width or a
     resolving power carries the caveat. The gap to Hernandez's 100-250 is now arithmetic: his ramps
     (×1.3-1.8), his flow (×1.3), and an accumulation plateau this tunnel lacks, leaving
     ~1.5 unresolved in the width. `mobilityResolvingPower` is a Class B figure of merit.

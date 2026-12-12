@@ -127,7 +127,23 @@ public static class SvgWriter
             text.Append('Z');
         }
 
+        foreach (var ring in path.Rings)
+        {
+            for (var i = 0; i < ring.Count; i++)
+            {
+                text.Append(i == 0 ? " M" : " L");
+                text.Append(invariant, $"{ring[i].X:G6} {ring[i].Y:G6}");
+            }
+
+            text.Append(" Z");
+        }
+
         text.Append("\" fill=\"").Append(path.Style.Fill ?? "none").Append('"');
+
+        if (path.Rings.Count > 0)
+        {
+            text.Append(" fill-rule=\"evenodd\"");
+        }
 
         if (path.Style.Stroke is { } stroke)
         {

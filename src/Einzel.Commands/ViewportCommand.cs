@@ -20,7 +20,34 @@ namespace Einzel.Commands;
 public sealed record TrajectoryPath(
     IReadOnlyList<IReadOnlyList<double>> PointsMm,
     IReadOnlyList<double> EnergyEv,
-    string Fate);
+    string Fate)
+{
+    /// <summary>Which of three ways the flight ended, for the mark drawn where it stopped.</summary>
+    /// <remarks>
+    /// Decided where <see cref="Fate"/> is, from the flight's own outcome, and not read back
+    /// out of the name: a surface may be called anything, "arrived" included.
+    /// </remarks>
+    public PathEnd End { get; init; } = PathEnd.Unfinished;
+}
+
+/// <summary>How a drawn flight ended, as a picture tells them apart.</summary>
+/// <remarks>
+/// <b>Three, and the third is not tidiness.</b> A flight that ran out of time or steps is
+/// neither caught nor lost, and folding it into either is how "the run stopped early"
+/// comes to look like "the ion was confined" - a conflation this project has already had
+/// to take out of its exit codes and its mode comparison.
+/// </remarks>
+public enum PathEnd
+{
+    /// <summary>Counted by the detector: a plane within its radius, or a collecting electrode.</summary>
+    Arrived,
+
+    /// <summary>Ended on something that does not count it: an electrode, or a plane outside its radius.</summary>
+    Lost,
+
+    /// <summary>The integrator stopped first: the time limit, the step limit, an underflow.</summary>
+    Unfinished,
+}
 
 /// <summary>One conductor, as a surface something can draw.</summary>
 /// <param name="Name">The name the model author gave it.</param>
@@ -60,10 +87,16 @@ public sealed record ConductorSurface(
 /// so a viewer had to infer the direction of travel from the trajectory's own shape.
 /// </para>
 /// <para>
-/// <b>Both are drawing conventions rather than dimensions</b> (GRD-12). A source is a point
-/// and a detector is a plane (its declared <c>radius</c>, where it has one, is not drawn); the sphere and the quad drawn for them have sizes
-/// chosen to be visible, and <see cref="SpanMm"/> is that choice made explicit rather than
-/// left in the shell where a reader could mistake it for the detector's extent.
+/// <b>A source's mark and an unbounded plane's tile are drawing conventions rather than
+/// dimensions</b> (GRD-12). A source is a point and a plane with no declared radius has no
+/// edge; the cross drawn for the one and the square drawn for the other have sizes chosen to
+/// be visible, and <see cref="SpanMm"/> is that choice made explicit rather than left in the
+/// shell where a reader could mistake it for an extent. <b>A declared radius is a dimension
+/// and is drawn as one</b>: the circle of a plane that has a radius is that radius.
+/// </para>
+/// <para>
+/// <see cref="ViewportPicture.EndMarks"/> turns these into the lines both the window and a
+/// still draw, and the camera's frame is fitted to them with everything else.
 /// </para>
 /// </remarks>
 public sealed record FlightEnds(
@@ -71,7 +104,22 @@ public sealed record FlightEnds(
     IReadOnlyList<double> LaunchDirection,
     IReadOnlyList<double> DetectorMm,
     IReadOnlyList<double> DetectorNormal,
-    double SpanMm);
+    double SpanMm)
+{
+    /// <summary>The detector plane's declared radius, in millimetres, or null where it has none.</summary>
+    public double? DetectorRadiusMm { get; init; }
+
+    /// <summary>The detector's further planes, in the order declared; empty where it has one plane.</summary>
+    public IReadOnlyList<DetectorPlaneMark> FurtherPlanes { get; init; } = [];
+}
+
+/// <summary>One further plane of a detector, as a picture needs it.</summary>
+/// <param name="Name">The plane's declared name.</param>
+/// <param name="PointMm">A point on it, in millimetres.</param>
+/// <param name="Normal">Its unit normal, toward the side ions arrive from.</param>
+/// <param name="RadiusMm">Its declared radius about that point, or null where it has none.</param>
+public sealed record DetectorPlaneMark(
+    string Name, IReadOnlyList<double> PointMm, IReadOnlyList<double> Normal, double? RadiusMm);
 
 /// <summary>One shell of the density, at a stated level.</summary>
 /// <param name="DensityPerCubicMetre">The level this surface sits at, in ions per m3.</param>
@@ -710,6 +758,11 @@ public static class ViewportCommand
         Cover(model.SourcePosition.X * 1e3, model.SourcePosition.Y * 1e3, model.SourcePosition.Z * 1e3);
         Cover(model.DetectorPoint.X * 1e3, model.DetectorPoint.Y * 1e3, model.DetectorPoint.Z * 1e3);
 
+        foreach (var plane in model.FurtherDetectorPlanes)
+        {
+            Cover(plane.Point.X * 1e3, plane.Point.Y * 1e3, plane.Point.Z * 1e3);
+        }
+
         var extent = 0.0;
 
         for (var i = 0; i < 3; i++)
@@ -726,7 +779,18 @@ public static class ViewportCommand
             [model.SourceDirection.X, model.SourceDirection.Y, model.SourceDirection.Z],
             [model.DetectorPoint.X * 1e3, model.DetectorPoint.Y * 1e3, model.DetectorPoint.Z * 1e3],
             [model.DetectorNormal.X, model.DetectorNormal.Y, model.DetectorNormal.Z],
-            span);
+            span)
+        {
+            DetectorRadiusMm = model.DetectorRadiusSi * 1e3,
+            FurtherPlanes =
+            [
+                .. model.FurtherDetectorPlanes.Select(plane => new DetectorPlaneMark(
+                    plane.Name,
+                    [plane.Point.X * 1e3, plane.Point.Y * 1e3, plane.Point.Z * 1e3],
+                    [plane.Normal.X, plane.Normal.Y, plane.Normal.Z],
+                    plane.RadiusSi * 1e3)),
+            ],
+        };
     }
 
     /// <summary>The density, as nested shells at decades below its peak.</summary>
@@ -1875,7 +1939,15 @@ public static class ViewportCommand
         }
 
         return new TrajectoryPath(
-            points, energies, Fate(flown.Result, arrived, tally.MissedChannelAt(flown.Result.FinalState.Position)));
+            points, energies, Fate(flown.Result, arrived, tally.MissedChannelAt(flown.Result.FinalState.Position)))
+        {
+            End = flown.Result.Outcome switch
+            {
+                TrajectoryOutcome.StopConditionMet or TrajectoryOutcome.StruckElectrode =>
+                    arrived ? PathEnd.Arrived : PathEnd.Lost,
+                _ => PathEnd.Unfinished,
+            },
+        };
     }
 
     /// <summary>Points a drawn path may carry, per sample asked for.</summary>

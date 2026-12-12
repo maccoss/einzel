@@ -750,6 +750,17 @@ state - which needs a GL context. The still shares every decision with the windo
 its pixels; the ANGLE dialect defect in `docs/shell.md` is exactly the kind of thing only the
 window can show.
 
+### Where the flight begins and ends
+
+A still, like the window, marks the source (a cross, and an arrow along the launch
+direction), every plane of the detector, and where each drawn flight stopped. A plane that
+declares a `radius` is drawn as the circle of that radius; one that does not is drawn as a
+square tile with a cross through its point, whose size is a convention and not an extent.
+Stops are green where the detector counted the ion, red where it ended on something that
+does not, and amber where the flight ran out of time or steps. The camera frames the source
+and detector marks with the rest of the picture. `docs/shell.md`, "The marks were lost with
+the Windows shell".
+
 ### A ruler in the corner, true in every view
 
 Every still carries a scale in a corner: **one arm along each model axis, all the same

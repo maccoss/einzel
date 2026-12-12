@@ -1473,7 +1473,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   against the quasi-static 32 V, 30.6 V at 128 ms — so `V/(β Δt)` collapses as `V(t_peak)`
   while the width in time barely moves. **At Ridgeway's gas profile R doubles** (21.6 at
   8 ms, 37.2 at 32 ms - **both 256-interval numbers; the 8 ms one is 24 per cent below its
-  mesh-converged value and the 32 ms one has no ladder under it at all**), the profile
+  mesh-converged value and the 32 ms one had no ladder under it until the 32 ms entry near the end of this list**), the profile
   authored as imported velocity and pressure fields from
   the register's own numbers, the parking point moving to 24.92 mm against 25.2 predicted
   by hand from the local gas speed and the `1/n` mobility. The gap to Hernandez's 100-250
@@ -7904,6 +7904,171 @@ Two findings from Stage 1 that bear on the spec:
   **Got wrong on the way**: the first edit script wrote `0 - (cellSize)` for a face at zero,
   which the validator refuses (a plain zero less a length); it writes `-cellSize`. And the
   lens was carried past with the rest before the tutorial was read.
+
+- **Pictures mark the source, every detector plane, and where each ion stopped.** The item
+  was "draw the detector's planes", left as not done by the detector-radius change and again
+  by the further-planes change. Going to do it found more missing than the planes: the
+  cross-platform window and `einzel render still` drew **no** mark for the source, the
+  detector or a flight's end. The first, Windows-only window drew all three;
+  `ViewportCommand` still computed `FlightEnds` and each path's fate for them; and when that
+  window was deleted nothing took them over. A third loss of the same kind as the Stop button
+  and the color legend, and missed the same way - not a required view, no test.
+
+  **Lines in the composed picture, made in the command layer** (`ViewportPicture.EndMarks`,
+  `StopMarks`), so the window and a still draw the same ones and the window decides nothing:
+  - the source: a cross a span each way along the three axes, and an arrow four spans long
+    the way the nominal ion leaves;
+  - each plane of the detector: **a declared radius as the circle of that radius**, about the
+    plane's point, in the plane, in 72 sides; a plane with no radius as a square tile with a
+    cross through its point, a convention (GRD-12) drawn unlike a radius on purpose;
+  - each flight's end: a small cross, green where the detector counted it, red where it
+    ended on something that does not, amber where the integrator stopped it first.
+
+  **Which of the three endings is decided from the outcome, not the name.** Each path
+  carries a `PathEnd` set where its fate is named; reading "arrived" back out of the fate
+  string would be a proxy that an electrode called `arrived` breaks. The camera's frame is
+  fitted to the source and detector marks as it is to everything drawn: a 200 mm disc behind
+  a beam 15 mm wide is framed 200 mm high, where the beam alone is framed 15.
+
+  | check | result |
+  | --- | --- |
+  | a 6 mm and a 2 mm radius, on two planes | each circle's 72 points on its radius and in its plane to 1e-12, closed exactly, equal chords of `2 r sin(pi/72)`, one whole turn |
+  | a plane facing along no axis, normal (-0.48, -0.6, -0.64) | its circle in its plane to 1e-12 |
+  | no radius | one closed square, three spans a half-side, and a cross through the point; no circle |
+  | one plane, two planes, one of each kind | one tile; two tiles; one tile and one circle |
+  | the source, launched along (0.6, 0.8, 0) | the shaft ends four spans along it; two barbs meet at the tip |
+  | counted, missed and out-of-time flights | three arms at each path's last point, in the color of its ending |
+  | a still of a 60 mm disc | dark pixels at sixteen points round the circle, where the camera's own matrix puts them |
+
+  **Three tests of mine did not test, and the deliberate breaks said so.** The still test first
+  used a 6 mm disc, and with the marks taken out of the picture it still passed: a thermal
+  beam lands all over a disc that size, so every pixel on the circle was already dark with
+  paths. It uses a disc four times the beam's width now. And the tilted-plane test failed in
+  every break, the unbroken one included - its normal faced away from the source, which the
+  validator refuses - so for one run it was reporting nothing. And taking the stop marks out of
+  the picture failed nothing, because every test asked the function that makes them and none
+  asked the picture; one does now. Sixteen breaks in all, each failing a test once those
+  three were right: a radius drawn as a tile, further planes not
+  drawn, either plane's radius dropped on the way to the picture, the marks left out of the
+  picture, the camera ignoring them, the arrow or the tile at the wrong size, the plane's two
+  directions not squared to its normal, the circle at nine tenths of its radius, the source's
+  cross short an arm; and for the stops, every one drawn as arrived, an unfinished flight
+  drawn as lost, the ending never recorded, a missed plane recorded as arrived, and the
+  stops left out of the picture.
+
+  **Found and not fixed**: a cross-section seen straight along z shows no metal - `--view
+  side` on the rectilinear trap, on this build and the one before. Its conductors are prisms
+  with no end caps, and a wall with no cap seen end-on has no area. **Not done**: the planes
+  in a vector section (`render section`); a legend row saying what the three stop colors
+  mean; marks for a density's collecting face that differ from a trajectory's plane.
+
+- **A shape may be cut out of a cross-section electrode (schema 0.25), and doing it found
+  the volume's holes losing their rims.** `subtract` on a `solved2d` electrode lists
+  rectangles and discs where it has no metal. The volume got this in schema 0.21 and the
+  cross-section was left out as low value: a slot that opens on a face is two rectangles or
+  a polygon. What an outline cannot write is a hole with metal all round it - a block with a
+  bore, a housing round a rod set - since a polygon is one closed line.
+
+  **The volume's design, a dimension down.** The electrode's two queries answer for the cut
+  shape - the distance is the larger of the solid's and each hole's negated, the first entry
+  walks into the solid, across any hole it is in, and into the solid again - so the cut
+  cells, an ion's strike, a density's absorber and the 3-D drawing see a hole with no code of
+  their own. Three places decide things by shape and needed telling: the raster of a
+  rectangle and a disc (which keep their own arithmetic for the solid and ask only whether a
+  node is in a hole), the plane's overlap check (exact pair tests on the declared shapes,
+  which a rod through a bore fails; with holes it goes on to look for a point strictly inside
+  both), and the stage check that an electrode has not moved.
+
+  | check | result |
+  | --- | --- |
+  | a rod at 100 V in a bored grounded block, against `V ln(b/r) / ln(b/a)`, 1,800 points | 3.24e-2 / 8.34e-3 / 2.10e-3 V at 64 / 128 / 256 intervals: fourfold a halving |
+  | a slot through a plate against the two plates it leaves, 20,000 segments | the same points metal; 13,239 segments meet metal, at the same fraction to the bit |
+  | the two meshed, faces between lines of nodes | the same operator and boundary values, bit for bit |
+  | the two meshed, faces on lines of nodes, slot through and slot flush | the same 322 nodes fixed, node for node |
+  | a disc less a disc | 293 nodes free in the bore, 868 fixed in the wall, 100.000000 V inside the ring |
+  | the corpus's slit as one slotted plate | 1,363 of 2,000 arrive and 637 are lost, as with two jaws; with no slot, none arrive |
+  | a rod through a bore, a rod that just fits one, a rod through the metal, a rod beside a bore | allowed, allowed, refused, refused |
+  | three repeated plates, slots aligned and stepped by the index | through all three; onto the second, at 4.000 mm |
+  | a square written as a polygon, with a bore, against the rectangle | the same nodes fixed, 523 free in the bore, fields 0 V apart |
+  | a groove in an axisymmetric tube against the three rings it leaves | the same operator to the bit; 99.767622 V in the groove both ways |
+
+  **The rim of a mouth is not the mouth, and the volume had it wrong.** A slot written to
+  end exactly on the faces it opens through is open across its mouth by a rule the volume
+  work added: a point on the hole's surface and on the solid's at once is the hole's. That
+  is also true of the *rim*, where the slot's wall meets the face - and there the plate goes
+  on along the face beyond the wall, so the point is an edge of the metal. Both were being
+  called open. It shows only when the slot's walls and the plate's faces all lie on lines
+  of nodes, which the volume's tests never had together: its flush-slot test put the faces
+  on planes of nodes and the walls between them. With both on planes, the cut plate fixes
+  4,740 nodes and the two plates 4,812; in the plane, four corner nodes of 322. A point on
+  both surfaces is now asked whether any of a ring of points round it, a millionth of the
+  hole's size away, is in the solid and clear of the hole (`MetalBeside`); the mouth has
+  none and the rim has. Fixed in both dimensions; no shipped template or example declares
+  a hole, so nothing published moves. A user's volume model with such a hole meshes
+  differently, so the solver-behaviour version goes to 15.
+
+  **A vector section painted a bore solid.** A section fills each outline it traces, and a
+  bored block has two. An outline inside another of the same conductor is now a ring in
+  that conductor's path, painted by the even-odd rule in SVG and PDF (`ScenePath.Rings`),
+  so the bore is a hole and what is in it shows. This was already wrong for a volume
+  electrode with a hole cut across its axis, and for a revolved ring.
+
+  **Comparing two meshes to the bit asked too much on lines of nodes.** An arm that ends
+  on a fixed node is the same arm whether it is recorded as cut there at a fraction of
+  0.9999999999999998 or not recorded at all, and which of those a rounding gives differs
+  between a slot's far wall and a plate's near face. The on-lines cases compare node by
+  node and arm by arm with a billionth of an arm allowed; the between-lines case is still
+  bit for bit.
+
+  **Twenty-eight deliberate breaks, twenty-seven failing a test.** In the electrode: the
+  distance ignoring holes, no node in a hole, the rim open and the mouth metal (in each
+  dimension), the entry ignoring holes, the slack not turned round for a hole, no
+  allowance at a hole's end, the solid asked again from the hole's end itself, an arm along
+  a hole's edge never asked, the size ignoring holes. In the validator: a hole in an edge
+  profile, any shape as a hole, a hole with no inside, a hole clear of its electrode, a
+  stage moving a hole, and a single or a repeated electrode losing its holes. In the mesh:
+  a rectangle or a disc rastered over its holes. In the overlap check: holes ignored, and
+  holed electrodes never overlapping. In the drawing: the bore as a second block, the SVG
+  without its rule or without its ring, the PDF painted by the ordinary operator. **Two
+  passed at first** - the slack not turned round, and the arm along an edge never asked -
+  because the mesh never asks either question in a way that shows: an arm along a wall
+  inside the plate runs between two fixed nodes and is not an arm, and one across a flush
+  mouth that wrongly meets metal at once is discarded as a rounding. A test asks both
+  directly now (`ASegmentAlongAHolesWallIsInTheMetal`). **The one that still passes**
+  makes touching count as shared metal in the overlap search, by a ten-thousandth of the
+  shared box: the search asks at the middles of its cells, which are never that near a
+  surface two conductors share, so the margin it removes is not what keeps a rod that
+  just fits its bore allowed. The margin stays, and is not claimed to be tested.
+
+  **Not done**: a hole that is not convex; a hole in an edge profile, which is refused.
+  **Not checked**: a density run through a cut electrode (the absorber asks the electrode
+  the same question the mesh does, and no test runs one).
+
+- **The TIMS analyzer's 32 ms rung is refined, and the scan-rate sweep bends.** The mesh
+  study on the published gas profile had ladders at 8 and 128 ms and none between, so the
+  middle of the sweep stood as a coarse-mesh number. Run at 512 axial intervals on main's
+  build (17,614 steps, 6.1 hours, a 13 ms window at the same 3.125 V/ms, every ion
+  collected): **R = 38.80 against 37.34 at 256**, a mesh factor of 1.039 between the 8 ms
+  rung's 1.169 and the 128 ms rung's 1.008, extrapolating to about 39.7. The same build
+  reproduces the recorded 256-interval rungs to 0.1 per cent (21.93 against 21.906 at
+  8 ms, 37.34 against 37.306 at 32 ms), so rungs from the two builds are comparable to
+  that.
+
+  | exponent of R against ramp time | 8 to 32 ms | 32 to 128 ms | 8 to 128 ms |
+  | --- | --- | --- | --- |
+  | 256 intervals | 0.384 | 0.227 | 0.306 |
+  | 512 intervals | 0.300 | 0.205 | 0.252 |
+  | extrapolated | 0.24 | 0.19 | 0.215 |
+
+  **The 0.215 recorded for the whole sweep was an average of two slopes.** Refined, the
+  fast half is on the law's 0.250 and the slow half is flatter than it; the coarse
+  per-doubling ratios, 1.305 then 1.171, had read as a sweep closing on the law's 1.189
+  from above, and refined they are 1.18 then 1.14. **Why the slow half is flat is not
+  established**; a ceiling from the parked packet's own width, which does not depend on
+  the ramp, is a candidate and was not tested. The extrapolated row rests on two-rung
+  ladders at 32 and 128 ms with an assumed order. No code changed and no test holds
+  these: they are hand-run studies, as the other rungs are. `docs/device-templates.md`,
+  "The mesh is not the same at both ends of the ramp".
 
 - **Main failed four of six runs on three memory tests, none of them about the change merged.**
   Six pull requests merged in an afternoon, each green on its own run, and main's run after
