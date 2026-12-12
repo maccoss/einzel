@@ -135,6 +135,7 @@ public static class PreviewCommand
             detector,
             in launch,
             member: 0,
+            bornSeconds: 0.0,
             recorder: null,
             out var sampler);
 

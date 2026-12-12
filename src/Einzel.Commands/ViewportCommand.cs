@@ -370,9 +370,13 @@ public static class ViewportCommand
         // as run does, when an unbounded plane counted it beyond the instrument's shadow.
         var tally = new DetectorTally(model);
 
+        // Each member born when the run's member of that index is, so a drawn ion meets a
+        // driven field or a sequence as the reported one does.
+        var births = IonCloud.BirthTimes(model.Cloud);
+
         for (var member = 0; member < cloud.Length; member++)
         {
-            if (Fly(model, gas, member, cloud[member], species, field, settings, detector,
+            if (Fly(model, gas, member, births?[member] ?? 0.0, cloud[member], species, field, settings, detector,
                     samplesPerPath, ref thinned, flightWarnings, tally) is { } path)
             {
                 paths.Add(path);
@@ -1874,6 +1878,7 @@ public static class ViewportCommand
         CompiledModel model,
         Transport.Collisions.BackgroundGas gas,
         int member,
+        double bornSeconds,
         PhaseState launch,
         IonSpecies species,
         IElectrostaticField field,
@@ -1898,7 +1903,7 @@ public static class ViewportCommand
         var ceiling = PointsPerSample * samples;
 
         var flown = DeclaredFlight.Record(
-            model, gas, species, field, settings, detector, in launch, member, samples, ceiling);
+            model, gas, species, field, settings, detector, in launch, member, bornSeconds, samples, ceiling);
 
         // Asked of every flight, drawn or not, so the tally counts what the bundle flew.
         var arrived = tally.Counts(flown.Result.Outcome, flown.Result.FinalState.Position, flown.Result.StruckSurface);

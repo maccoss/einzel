@@ -270,6 +270,7 @@ public static class ModelValidator
 
         ValidateGeometryConsistency(model, errors);
         ValidateBeam(model, errors);
+        ValidateBirth(model, modes, errors);
 
         return errors.Count > 0 ? new ModelValidation(null, errors) : new ModelValidation(model, errors);
     }
@@ -320,6 +321,75 @@ public static class ModelValidator
                 Observed = new ObservedValue(model.Cloud.RateIonsPerSecond, "1/s"),
                 Suggestion = "declare a \"rate\" on each species that arrives as a beam, and remove this one",
             });
+        }
+    }
+
+    /// <summary>
+    /// A time of birth is an ion's own clock, so it needs a run that flies every ion alone.
+    /// </summary>
+    /// <remarks>
+    /// Refused rather than ignored where it cannot act, each at the key: a density has no ion
+    /// to be born late (a beam there is a <c>rate</c>); a packet under space charge advances
+    /// on one shared clock; the wrapper that puts an ion on its own clock carries an electric
+    /// field and would drop a magnet; and an ion born at or after the flight-time limit is
+    /// never flown.
+    /// </remarks>
+    private static void ValidateBirth(CompiledModel model, HashSet<string> modes, List<EinzelError> errors)
+    {
+        var window = model.Cloud.BirthWindowSeconds;
+
+        if (!(window > 0.0))
+        {
+            return;
+        }
+
+        const string Path = "/source/cloud/birthWindow";
+
+        void Refuse(string code, string constraint, string suggestion) =>
+            errors.Add(new EinzelError
+            {
+                Code = code,
+                Path = Path,
+                Constraint = constraint,
+                Observed = new ObservedValue(window * 1e6, "us"),
+                Suggestion = suggestion,
+            });
+
+        if (modes.Contains("diffusion"))
+        {
+            Refuse(
+                ErrorCodes.SchemaInvalid,
+                "a time of birth belongs to an ion flown along its own path, and this run steps a "
+                + "density (as its transport mode or in a sequence phase), which has no ion to be born late",
+                "in a density run ions that keep arriving are a \"rate\" on the cloud; or fly the "
+                + "model with \"mode\": \"trajectory\" in every phase");
+        }
+
+        if (model.ModelsSpaceCharge)
+        {
+            Refuse(
+                ErrorCodes.SchemaInvalid,
+                $"spaceCharge '{model.SpaceChargeMode}' flies the packet together on one clock, and "
+                + "ions born at different times are not all there to push on each other",
+                "set \"spaceCharge\": \"none\", or remove the birth window");
+        }
+
+        if (model.Fields.Any(field => field.Kind == CompiledFieldKind.UniformMagnetic))
+        {
+            Refuse(
+                ErrorCodes.RegimeInvalid,
+                "a time of birth is not applied in a model with a magnetic field: an ion is put on "
+                + "its own clock by a wrapper that carries the electric field alone",
+                "remove the birth window, or the magnetic element");
+        }
+
+        if (double.IsFinite(model.MaximumFlightTimeSi) && window >= model.MaximumFlightTimeSi)
+        {
+            Refuse(
+                ErrorCodes.ValueOutOfBounds,
+                "the birth window must end before the flight-time limit, which is on the same "
+                + $"clock ({model.MaximumFlightTimeSi * 1e6:G6} us): an ion born at the limit is never flown",
+                "shorten the window or raise \"maximumFlightTime\"");
         }
     }
 
@@ -629,7 +699,11 @@ public static class ModelValidator
         var divergence = Optional(
             cloud.Divergence, "/source/cloud/divergence", Dimension.Dimensionless, p, errors);
 
-        if (temperature is null || transverse is null || longitudinal is null || divergence is null || rate is null)
+        var birth = Optional(
+            cloud.BirthWindow, "/source/cloud/birthWindow", Dimension.TimeDimension, p, errors);
+
+        if (temperature is null || transverse is null || longitudinal is null || divergence is null || rate is null
+            || birth is null)
         {
             return null;
         }
@@ -660,6 +734,7 @@ public static class ModelValidator
             (longitudinal.Value, "/source/cloud/longitudinalSpread"),
             (rate.Value, "/source/cloud/rate"),
             (divergence.Value, "/source/cloud/divergence"),
+            (birth.Value, "/source/cloud/birthWindow"),
         })
         {
             if (value < 0.0)
@@ -701,6 +776,7 @@ public static class ModelValidator
             TransverseSpreadM = transverse.Value,
             LongitudinalSpreadM = longitudinal.Value,
             RateIonsPerSecond = rate.Value,
+            BirthWindowSeconds = birth.Value,
             EnergyFractionSpread = cloud.EnergyFractionSpread,
             DivergenceRadians = divergence.Value,
         };

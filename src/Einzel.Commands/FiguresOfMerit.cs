@@ -1072,9 +1072,14 @@ public static class FiguresOfMerit
         var events = new List<IonEvent>(cloud.Length);
         var gaveUp = new List<(TrajectoryOutcome Outcome, double Seconds)>();
 
+        // When each ion is born, where the cloud declares a window: every time below is then
+        // on the instrument's clock, the ion's birth and its flight together.
+        var births = IonCloud.BirthTimes(model.Cloud);
+
         for (var index = 0; index < cloud.Length; index++)
         {
             var start = cloud[index];
+            var born = births?[index] ?? 0.0;
 
             // One stream per ion, derived from the declared seed and the ion's
             // position in the cloud, so a run is reproducible from its manifest and
@@ -1087,9 +1092,9 @@ public static class FiguresOfMerit
             var crossed = record is null ? null : PlaneRecord.For(model);
 
             var result = DeclaredFlight.Fly(
-                model, gas, species, field, settings, detector, in start, index, null, out var sampler, crossed);
+                model, gas, species, field, settings, detector, in start, index, born, null, out var sampler, crossed);
 
-            record?.Take(model, index, crossed);
+            record?.Take(model, index, crossed, born);
 
             var missed = tally.IsMiss(result.Outcome, result.FinalState.Position);
 
