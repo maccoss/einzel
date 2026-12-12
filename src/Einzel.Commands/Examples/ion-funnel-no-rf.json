@@ -43,7 +43,7 @@
       "unit": "mm",
       "minimum": 2.0,
       "maximum": 200.0,
-      "description": "Outer radius of every ring, which is also the domain boundary. The rings are the wall."
+      "description": "Outer radius of every ring, which is also the domain boundary, to within meshShift. The rings are the wall."
     },
     "rfAmplitude": {
       "value": 0.0,
@@ -99,6 +99,11 @@
       "expression": "ringPitch / cellsPerPitch",
       "unit": "mm"
     },
+    "meshShift": {
+      "expression": "-cellSize / 10",
+      "unit": "mm",
+      "description": "How far the solve's mesh is moved, a tenth of a cell: toward the entrance along the axis, and inward at the top. A ring's side face that lands on a column of mesh nodes meets the grounded outer wall at a node, and whether that node is the ring's or the wall's is then decided by a rule and not by the geometry, which every run reports as mesh.node-on-shared-face. Moved a tenth of a cell, no ring face lies on a column at this pitch, thickness and cell size, and the top edge sits a tenth of a cell inside the rings' outer radius, so no row of nodes lies on the first ring's inner face where it crosses the entrance wall. Negative, so the entrance wall is a tenth of a cell upstream of the source and not downstream of it. Change the pitch, the thickness or the cell size and check that einzel solve still reports no mesh warning."
+    },
     "lastRingX": {
       "expression": "(ringCount - 1) * ringPitch",
       "unit": "mm"
@@ -149,7 +154,7 @@
           "waveform": "sinusoid"
         },
         "minX": {
-          "value": 0,
+          "expression": "meshShift",
           "unit": "mm"
         },
         "minY": {
@@ -157,11 +162,11 @@
           "unit": "mm"
         },
         "maxX": {
-          "expression": "detectorX + 2 * ringPitch",
+          "expression": "detectorX + 2 * ringPitch + meshShift",
           "unit": "mm"
         },
         "maxY": {
-          "expression": "outerRadius",
+          "expression": "outerRadius + meshShift",
           "unit": "mm"
         },
         "cellSize": {
