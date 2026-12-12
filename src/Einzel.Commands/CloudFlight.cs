@@ -82,6 +82,13 @@ public sealed record CloudFlight(
     int ScatteredIons = 0)
 {
     /// <summary>
+    /// How many threads flew this cloud's ions: one where it was flown on the caller's, as a
+    /// small cloud and a space-charge packet are. Not part of the result - a cloud is the
+    /// same cloud however many flew it - and kept so a test can see that several did.
+    /// </summary>
+    internal int FlightThreads { get; init; } = 1;
+
+    /// <summary>
     /// The arrivals that crossed the detector plane, where the model also collects on
     /// electrodes; null where every arrival is at the plane.
     /// </summary>

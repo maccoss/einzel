@@ -8385,3 +8385,54 @@ Two findings from Stage 1 that bear on the spec:
   view refuses such a model before it runs it, so nothing is stored behind the refusal. No existing model is
   affected: the single-ion path is the same code in a function, and the solver-behaviour
   version stays at 15.
+
+- **A cloud's ions are flown on every processor.** `FiguresOfMerit.FlyCloud` flew ion 1 to
+  its end before launching ion 2, on one thread, though each ion is flown alone: its own
+  launch, its own collision stream, its own birth, its own record of planes, through a field
+  that is only read. PERF-4 calls the ensemble "embarrassingly parallel" and the loop was
+  not.
+
+  **Flown across cores, said in order.** The flights go to `Parallel.For` and keep their
+  results by ion index; everything said about them afterwards - arrivals, the loss table,
+  recorded crossings, each warning a caller hears - is assembled on the calling thread in
+  the order of the ions, by the code that assembled it before. So the cloud is the serial
+  cloud to the bit whatever the thread count, and a caller's warning sink is never called
+  from a pool thread. A flight that throws is kept and the first ion's failure is the one
+  thrown, as itself and not as an aggregate, which is what a serial flight meets. Clouds
+  under sixteen ions stay on the calling thread.
+
+  **Checked before building, that a field can be read from several threads**: no field or
+  collision class holds unguarded instance state (the interpolants' kept cells are per
+  thread already, and the leg's switch window is read and written atomically), and each
+  ion born late gets its own time-shifted wrapper.
+
+  | 4,000 ions, `einzel run`, i9-9900K (8 cores, 16 threads) | one thread | every processor | result |
+  | --- | --- | --- | --- |
+  | einzel lens, thermal cloud | 38.1, 38.2 s | 5.9, 7.1 s | ensemble document identical, 579 kB |
+  | rectilinear trap, 2,000 ions (solve included) | 4.77 s | 2.1 s | identical |
+  | thermalisation, 240 ions in gas | 0.36 s | 0.33 s | identical |
+
+  `CloudAcrossCoresTests`, ten cases: the same cloud on 1, 3, 16 and 64 threads for five
+  models (96 ions with 1,556 collisions; 80 born over a period into an RF quadrupole; 160
+  with two recorded planes, 320 crossings; 64 through the solved einzel lens, with its
+  warning heard once; 200 through the slit, 65 lost on named jaws), every event, arrival,
+  loss, count, crossing and warning compared exactly; that several threads do fly when
+  allowed and one does when not; and that of three failing ions the first's exception is
+  thrown, on 1, 3 and 16 threads, with a later ion made to fail sooner. **Six deliberate
+  breaks, four failing a test**: the thread count ignored, small clouds sent to the pool,
+  results assembled in the order flights finish, failures thrown from the pool, and the
+  last failure reported in place of the first. **Two pass, and are said**: a pool used
+  with one thread allowed, which is the same flight, and one plane record shared by every
+  ion - a race, which a test of equal outputs sees only when the threads happen to
+  interleave, and did not in the runs made.
+
+  **One test of mine tested nothing at first**: it made a flight fail by a launch that is
+  not a number, and that is refused when the cloud is drawn, before any flight. A test hook
+  (`BeforeFlightForTest`) now makes a chosen ion's flight fail.
+
+  **Not done**: the viewport's bundle, the no-cloud energy sweeps and a space-charge
+  packet's members are flown as before; `einzel estimate` bills a cloud as one processor
+  would fly it and says so in its basis, since how far cores divide it depends on the
+  machine; nested inside a parallel study the flights share the pool with the study's
+  evaluations, which was not measured. No number moves, so the solver-behaviour version
+  stays at 15.
