@@ -165,7 +165,7 @@ third dimension**, and getting that wrong would be wrong rather than merely ugly
 
 | The solve says | So the conductor is | Because |
 | --- | --- | --- |
-| a cross-section (translational) | an **extruded prism**, uncapped, as far as the ions go | the geometry repeats along z, so the electrode extends past anything drawn — capping it would draw an end the model does not have. The invariant axis is the one the beam travels along, so a quadrupole's rods run the length of the flight; using the transverse span instead made them 32 mm of a 200 mm instrument and put them in the corner of the picture |
+| a cross-section (translational) | an **extruded prism**, uncapped, as far as the ions go, with the outline of each open end as a line | the geometry repeats along z, so the electrode extends past anything drawn — capping it would draw an end the model does not have. The invariant axis is the one the beam travels along, so a quadrupole's rods run the length of the flight; using the transverse span instead made them 32 mm of a 200 mm instrument and put them in the corner of the picture |
 | an axisymmetric half-plane | a **solid of revolution** | the half-plane is not a picture of the geometry, it is a geometry that repeats all the way round: a rectangle there is a tube in space. A domain reaching below the axis needs no guard here — `ModelValidator` refuses one, and a second weaker copy of that rule would read as though the case existed |
 | a volume | a **surface extraction** | nothing is claimed, so nothing can be assumed |
 
@@ -897,11 +897,38 @@ points the frame already holds. Lines and not the solid marker and translucent q
 first window: a line layer needs nothing new of either renderer, and a translucent quad
 across a beam hides where the beam lands.
 
-**What it showed on the way, recorded and not fixed**: a cross-section looked at straight
-along z - `--view side` on the rectilinear trap - shows no metal at all, on this build and on
-the one before it. A cross-section's conductors are drawn as prisms with no end caps, since
-the model has no ends, and seen exactly end-on a wall with no cap has no area. The stop
-marks outline the plates the ions struck, which is how it was noticed.
+**What it showed on the way, recorded then and since fixed**: a cross-section looked at
+straight along z - `--view side` on the rectilinear trap - showed no metal at all, on that
+build and on the one before it. A cross-section's conductors are drawn as prisms with no end
+caps, since the model has no ends, and seen exactly end-on a wall with no cap has no area.
+The stop marks outlined the plates the ions struck, which is how it was noticed.
+
+### A cross-section seen end-on has its electrodes' outlines
+
+Each conductor of a cross-section now carries the outline of its two open ends
+(`ConductorSurface.RimsMm`), and the composed picture has them as a line layer, `rims`,
+between the marks and the conductors (`ViewportPicture.Rims`). The window uploads that layer
+like any other, so it needed no change: straight along z the electrodes are their outlines,
+and from any other side the open end of a prism has an edge. **They are lines, not caps** -
+the model has no ends, and the depth the prism is drawn over is still the convention
+`render.extruded-depth` names.
+
+The outline is the traced run the walls were extruded from, so it is the conductor as the
+solve holds it: ended with a face on a grounded edge of the domain, open against a mirror,
+closed where the run is closed, and both halves of a reflected solve. A printed board is a
+sheet, which end-on is a line, so each of its pieces has its two end edges. Solids of
+revolution and surfaces extracted from a volume are closed and have none.
+
+A rim is drawn in its conductor's own color darkened to 0.45 of it, so that end-on, where it
+is all there is of an electrode, plates at different potentials are different colors, and so
+that a plate's outline is not taken for the ink square of an unbounded detector plane; 0.45
+puts it under the shade of any face square to an axis, so the edge shows against its own
+walls. It is
+drawn before the conductors, opaque and into depth, with no depth bias: the window does not
+read one, and with a strict depth test a line drawn first keeps every sample where its own
+wall is no nearer. `docs/rendering.md`, "A cross-section seen along z is drawn as its
+outlines"; `ViewportRimTests`. **Not looked at in a live window**: the layer is checked as
+composed and in stills, and the window draws the same composition.
 
 ## The extension manager, and the half of LIC-2 a command could not satisfy
 

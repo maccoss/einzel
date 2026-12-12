@@ -83,7 +83,7 @@ internal static class DeclaredFlight
     /// <param name="member">Its index in the declared cloud; zero for a single ion.</param>
     /// <param name="bornSeconds">
     /// When the member is born, on the instrument's clock: its entry of
-    /// <see cref="IonCloud.BirthTimes"/>, or zero for a single ion or a cloud with no birth window.
+    /// <see cref="IonCloud.BirthTime"/>, or zero for a single ion or a cloud with no birth window.
     /// </param>
     /// <param name="recorder">Where the path is recorded, or null.</param>
     /// <param name="sampler">The stream the flight used, for its counts; null in vacuum.</param>

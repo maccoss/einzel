@@ -36,7 +36,7 @@ public sealed record PictureLine(
     IReadOnlyList<double> PointsMm, double R, double G, double B, IReadOnlyList<double>? SegmentColors = null);
 
 /// <summary>One layer of a composed picture, drawn whole before the next.</summary>
-/// <param name="Name">What the layer is: field, paths, conductors or density.</param>
+/// <param name="Name">What the layer is: field, paths, ends, stops, rims, conductors or density.</param>
 /// <param name="Meshes">Its surfaces.</param>
 /// <param name="Lines">Its polylines.</param>
 /// <param name="Alpha">How opaque it is, from zero to one.</param>
@@ -153,7 +153,8 @@ public static class ViewportPicture
     /// <para>
     /// <b>Iso first, because a cross-section is uncapped.</b> A translational solve's
     /// conductors are prisms with no ends, so looking straight down the invariant axis - the
-    /// side view - shows none of them. The window opens here and a still defaults here.
+    /// side view - shows no face of them, only the outline of each at its two ends
+    /// (<see cref="Rims"/>). The window opens here and a still defaults here.
     /// </para>
     /// </remarks>
     public static readonly IReadOnlyDictionary<string, (double Azimuth, double Elevation)> Views =
@@ -203,7 +204,10 @@ public static class ViewportPicture
     /// <summary>Composes what the viewport draws, in the order it is drawn.</summary>
     /// <param name="outcome">What the command layer measured.</param>
     /// <param name="conductorOpacity">How opaque the conductors are, from zero to one.</param>
-    /// <returns>The field, the paths, the conductors and the density, as layers.</returns>
+    /// <returns>
+    /// The field, the paths, the marks, the rims of open ends, the conductors and the density,
+    /// as layers.
+    /// </returns>
     /// <remarks>
     /// <para>
     /// <b>The paths and the field first, and the order is the point.</b> An ion flies down
@@ -237,6 +241,7 @@ public static class ViewportPicture
             new PictureLayer("paths", [], Paths(outcome), 1.0, WritesDepth: true),
             new PictureLayer("ends", [], EndMarks(outcome), 1.0, WritesDepth: true),
             new PictureLayer("stops", [], StopMarks(outcome), 1.0, WritesDepth: true),
+            new PictureLayer("rims", [], Rims(outcome), 1.0, WritesDepth: true),
             new PictureLayer("conductors", Conductors(outcome), [], opacity, WritesDepth: opacity >= 1.0),
             new PictureLayer("density", Density(outcome), [], DensityOpacity, WritesDepth: false),
         ]);
@@ -662,6 +667,95 @@ public static class ViewportPicture
             }
 
             lines.Add(new PictureLine(flat, r, g, b));
+        }
+
+        return lines;
+    }
+
+    /// <summary>How much of a conductor's own color the edge of its open end is drawn in.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Darker than any face square to an axis, and still the conductor's hue.</b> Under
+    /// <see cref="Light"/> a face whose normal lies along x, y or z is drawn at 0.48, 0.66 or
+    /// 0.83 of its color, and a line at 0.83 of its own (<see cref="LineBrightness"/>). At
+    /// 0.45 a rim is drawn at 0.375 of the conductor's color: under the darkest of those
+    /// faces, so the edge of a plate's open end shows against the walls on both sides of it,
+    /// and well above black, so earth's gray, a positive plate's red and a negative one's
+    /// blue are still three colors.
+    /// </para>
+    /// <para>
+    /// A first version used 0.6, which draws the rim at 0.50 - within a few levels of the
+    /// 0.48 a wall facing along x is drawn at, so a side plate's rim could not be told from
+    /// the plate.
+    /// </para>
+    /// </remarks>
+    public const double RimShade = 0.45;
+
+    /// <summary>
+    /// The edge of every open end a conductor is drawn with, as lines: a cross-section's
+    /// outline at both ends of its drawn depth.
+    /// </summary>
+    /// <param name="outcome">What the command layer produced.</param>
+    /// <returns>
+    /// One line for each rim of each drawn conductor (<see cref="ConductorSurface.RimsMm"/>);
+    /// none for a picture of closed surfaces.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// <b>A prism with no ends has no area seen along its axis.</b> A cross-section's
+    /// conductors are extruded along z and left uncapped, so the side view - straight along z,
+    /// the section the model is written in - drew the flights, the field and no metal at all.
+    /// The outline at each end is drawn as a line, so the electrodes are there as their
+    /// outlines, and from any other direction an open end reads as open, with an edge.
+    /// <b>Not a cap</b>: the model has no end to draw, and where the prism stops is a drawing
+    /// convention the picture already says is one (<c>render.extruded-depth</c>).
+    /// </para>
+    /// <para>
+    /// <b>In the conductor's own color, darkened by <see cref="RimShade"/>, and not in the
+    /// ink the marks are drawn in.</b> End-on the rim is all that is drawn of an electrode, so
+    /// it has to say which electrode it is: a trap's plates at two potentials are two colors
+    /// there, as they are from any other side. The source's cross and a detector's tile are
+    /// ink, and a plate's outline in ink beside a tile in ink would be two rectangles with
+    /// nothing to tell them apart. The fraction on the ramp is the one the conductor's faces
+    /// are painted with, so an edge cannot disagree with the face it ends.
+    /// </para>
+    /// <para>
+    /// <b>Drawn before the conductors, into depth, with no bias.</b> A rim lies on the edge
+    /// of its own wall, and the depth test is strict: drawn first, the line keeps every sample
+    /// where the wall is no nearer than it, which at the end facing the camera is every sample
+    /// of it, and loses the far end's to whatever wall stands in front. A depth bias would do
+    /// as much for a still and nothing for the window, which does not read one.
+    /// </para>
+    /// <para>
+    /// Opaque whatever the conductors' opacity: seen through, the metal is a veil and its
+    /// edges are what is left to read its shape by.
+    /// </para>
+    /// </remarks>
+    public static IReadOnlyList<PictureLine> Rims(ViewportOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        var drawn = Drawn(outcome);
+        var span = Shading.Span(drawn);
+        var lines = new List<PictureLine>();
+
+        foreach (var conductor in drawn)
+        {
+            if (conductor.RimsMm.Count == 0)
+            {
+                continue;
+            }
+
+            var (r, g, b) = ColorRamp.Diverging(Shading.Fraction(conductor, span));
+
+            foreach (var rim in conductor.RimsMm)
+            {
+                // Two points make a segment; fewer is nothing to draw.
+                if (rim.Count >= 6)
+                {
+                    lines.Add(new PictureLine(rim, RimShade * r, RimShade * g, RimShade * b));
+                }
+            }
         }
 
         return lines;

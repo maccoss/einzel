@@ -8215,6 +8215,58 @@ Two findings from Stage 1 that bear on the spec:
   (3). **Not stoppable part way**: a field solve, one figure of merit, a trajectory run's
   convergence study or cloud, and a preview once started.
 
+- **A cross-section seen along z is drawn as its electrodes' outlines.** Found while adding
+  the source and detector marks and left open: `einzel render still --view side` on
+  `rectilinear-trap` drew 2,000 flights, the field and no plates. A cross-section's
+  conductors are prisms along z with no ends, because the solve says the geometry repeats
+  along z and a cap would draw an end the model does not have; seen straight along z a wall
+  with no cap has no area. That is the view the model is written in.
+
+  **The outline of each open end, as a line, and not a cap.** `ConductorSurface.RimsMm`
+  carries the edge of each end: the same traced outline the walls were extruded from, at
+  the two depths the prism is drawn between, mirrored with the mesh for a reflected solve.
+  `ViewportPicture.Rims` draws them as a layer of the composed picture, so the window and
+  a still draw the same lines and the window decides nothing. A printed board, which is a
+  sheet, gets the two end edges of each of its pieces; without that the planar mirror
+  pair, whose electrodes are all boards now, would still be empty end-on. A solid of
+  revolution and a surface extracted from a volume are closed and have none.
+
+  **In the conductor's own color, at 0.45 of it.** End-on the outline is all that is drawn
+  of an electrode, so it has to say which one: the quadrupole's rod pairs are red and
+  blue, the trap's back plate maroon beside gray plates. In the ink the marks use, a
+  plate's outline beside an unbounded detector's tile would be two rectangles with nothing
+  to tell them apart. **0.45 and not the 0.6 tried first**: under the picture's light a
+  face square to x is drawn at 0.48 of its color and a line at 0.83 of its own, so at 0.6
+  an outline lands at 0.50 - measured in the angled view, 157 of 224 points on the
+  camera-facing outlines were within six levels of the wall behind them. At 0.45, none.
+
+  **Drawn before the conductors, into depth.** An outline lies on the edge of its own
+  wall and the depth test is strict, so drawn first it keeps every tie: 223 of 224 sampled
+  points on the camera-facing outlines are drawn in the angled view, and 69 if the layer
+  does not write depth.
+
+  | check | result |
+  | --- | --- |
+  | the trap's five plates | two closed outlines each, at the ends of the plate's own depth, within 0.011 mm of the electrode's surface (a 0.05 mm tracing step), bounding box the declared rectangle |
+  | a still along z, at nine points on the plates' faces | the plate's outline color, 0 levels off; pure white there with the layer left out |
+  | the einzel lens written as a cross-section with a mirror edge | the outline is open at the mirror and closed elsewhere, with a face along the grounded edge |
+  | the planar mirror pair | 82 pieces, 164 edges; the image's are the declared half's reflected, piece for piece |
+  | `einzel-lens` and `c-trap` stills, three views | the same PNG bytes as before the change |
+
+  `ViewportRimTests`, eight cases. **Fifteen deliberate breaks, each failing a test**: the
+  layer left out, one outline in place of two, outlines traced from the declared shape and
+  not as the solve holds it, a revolved or a volume surface given one, the image's not
+  mirrored, a closed outline left open, drawn in ink, no board edges, listed after the
+  conductors, drawn at full color, both at the near depth, following the conductors'
+  opacity, 0.6 for the shade, and the layer not writing depth. Listing the layer after the
+  conductors is caught by the order assertion alone: at the end facing the camera the wall
+  recedes, so the line wins there either way.
+
+  **Not done**: looked at in a live window (the window draws layers as listed, lines
+  before meshes, and no shell code changed); a tilted cross-section; a watched density run
+  with outlines. The highest equipotential hugs a conductor at the extreme potential and
+  still shows beside an outline in places; that is the field layer.
+
 - **A source may launch over a time window (schema 0.27).** Every ion of a cloud started at
   t = 0, recorded as a gap since the first review ("no time of birth"). `birthWindow` on the
   source cloud is how long the source goes on launching: each ion is born at a time drawn
@@ -8234,7 +8286,7 @@ Two findings from Stage 1 that bear on the spec:
   window the field, the settings and the result are the objects they were, so no earlier
   flight moves.
 
-  **Births are drawn on a stream of their own for each ion** (`IonCloud.BirthTimes`, from
+  **Births are drawn on a stream of their own for each ion** (`IonCloud.BirthTime`, from
   the seed and the ion's index), not from the stream the cloud's states are drawn from in
   sequence. One more draw an ion there would have moved every state of every cloud ever
   declared. So a window added to a model leaves each ion launched where and how it was, and
@@ -8254,11 +8306,18 @@ Two findings from Stage 1 that bear on the spec:
   with a magnetic field (the wrapper carries the electric field alone), a window that does
   not end before `maximumFlightTime`, a negative window, and `einzel compare`.
 
-  `BirthWindowTests`, nine cases. **Fifteen deliberate breaks, each failing a test**: the
+  `BirthWindowTests`, nine cases. **Fourteen deliberate breaks, each failing a test**: the
   field not shifted, the limit not shortened, the birth not added to the time, the cloud
   flown from zero, a crossing left on the flight's clock, the viewport's ions born at zero,
-  each of the six refusals removed, every ion given one birth, births depending on the ion
-  count, and the validator dropping the window.
+  each of the six refusals removed, every ion given one birth, and the validator dropping
+  the window.
+
+  **The first version kept the births in an array an ion long, and a source scan refused
+  it on CI** (`GridArraySourceTests`, which wants every array of bare numbers sized at run
+  time shown to be small, and caps its list of exceptions on purpose). A birth is now asked
+  an ion at a time, of the seed, the index and the window alone: no array, and nothing for
+  the ion count to move. I had run the transport and command-line tests locally and not the
+  field tests, where that scan lives.
 
   **Not done**: a pulse shape other than even (no Gaussian, no list of birth times); a
   window with a magnet, space charge or a density; the focusing and secular-frequency

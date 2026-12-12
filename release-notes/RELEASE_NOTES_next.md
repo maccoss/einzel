@@ -906,6 +906,11 @@ Carried forward from v26.1.0 until they change:
   walk's flight; a field solve in progress finishes first. A run stopped before it finished
   stores nothing; one stopped while its figures were being measured keeps its stored result.
 
+- **Fixed: a cross-section looked at straight along its axis showed no electrodes.** In
+  the window's side view and `einzel render still --view side`, a 2-D model's plates and
+  rods are now drawn as their outlines, in each electrode's own color. From other
+  directions the open ends of those electrodes now have an edge.
+
 - **A source can launch over a time window (schema 0.27).** `birthWindow` on a source
   `cloud` (for example `{ "value": 1.0, "unit": "us" }`) gives each ion a time of birth
   drawn evenly between zero and the window. An ion born later meets an RF drive at a later
