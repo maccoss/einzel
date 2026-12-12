@@ -203,7 +203,7 @@ public static class ModelSchema
     /// <remarks>
     /// 0.3 adds the source cloud, 0.5 the mutual Coulomb force, 0.6 the model-level
     /// sequence, 0.8 a tilt on a cross-section's extrusion axis, 0.9 the polygon
-    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence, 0.19 electrodes that collect, 0.20 a transparent electrode, 0.21 a shape cut out of a volume electrode, 0.22 an electrode read from an STL file, 0.23 that part's scale and turns, 0.24 further detector planes. All additive, so every
+    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence, 0.19 electrodes that collect, 0.20 a transparent electrode, 0.21 a shape cut out of a volume electrode, 0.22 an electrode read from an STL file, 0.23 that part's scale and turns, 0.24 further detector planes, 0.31 a source on a species. All additive, so every
     /// earlier document still reads - but a document whose ions push on each other
     /// genuinely is not a 0.4 document, and saying so is cheaper than an older build
     /// reading it, ignoring the field it does not know, and reporting a different flight
@@ -211,7 +211,7 @@ public static class ModelSchema
     /// case in a sharper form: an older build would solve the untilted cross-section and
     /// report a converging analyser as a parallel one.
     /// </remarks>
-    public const string CurrentVersion = "0.28";
+    public const string CurrentVersion = "0.31";
 
     /// <summary>Versions this build can read.</summary>
     /// <remarks>
@@ -221,7 +221,7 @@ public static class ModelSchema
     /// </remarks>
     public static IReadOnlyList<string> SupportedVersions { get; } =
         ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12",
-         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28"];
+         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28", "0.31"];
 }
 
 /// <summary>The ion being tracked.</summary>
@@ -295,6 +295,26 @@ public sealed record SpeciesDocument
     /// declare a population of zero: it is then fed by the beam alone.
     /// </remarks>
     public QuantityValue? Rate { get; init; }
+
+    /// <summary>
+    /// Optional: where and how this population starts, in place of the model's
+    /// <c>source</c> (schema 0.31). The same object the model's <c>source</c> is, its
+    /// <c>cloud</c> included. Absent means the model's.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// For several starting populations in one model: two clouds at two places, or one
+    /// launched along the axis and one off it. Two species may have the same mass-to-charge
+    /// and different sources, which is how two clouds of one ion are written. A species with
+    /// a source of its own takes nothing from the model's: every key it needs is written
+    /// here.
+    /// </para>
+    /// <para>
+    /// Only where every phase flies trajectories. A mixture stepped as densities seeds every
+    /// population from one shape, and a source on a species there is refused by name.
+    /// </para>
+    /// </remarks>
+    public SourceDocument? Source { get; init; }
 }
 
 /// <summary>Where the ion starts, and with what energy.</summary>

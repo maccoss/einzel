@@ -947,3 +947,11 @@ Carried forward from v26.1.0 until they change:
   unchanged in every number. `einzel-lens` still warns, on purpose (the first tutorial clears
   it), and so does the `paul-trap` template. Stored results of these models read as out of
   date, because the models changed.
+
+- **Several starting populations in one model (schema 0.31).** Each entry of `species` may
+  now carry its own `source` (position, direction, energy and `cloud`), used in place of the
+  model's for that species. Two species may be the same ion, so two clouds at two places, or
+  one on the axis and one off it, are one model and one run. A species with no `source`
+  starts from the model's as before, and existing models give the same results. Trajectory
+  runs only; a model whose species are stepped as densities refuses it and says so.
+  `docs/model-format.md`.

@@ -8612,3 +8612,81 @@ Two findings from Stage 1 that bear on the spec:
   Paul trap template, as above. The solver-behavior version stays at 15: templates and
   examples are documents, and a stored result of one of these models reads as drifted
   through its model hash, which is the right reason.
+
+- **Several starting populations in one model: a species may carry its own source (schema
+  0.31).** Since 0.28 a trajectory run may list `species` and fly each through the one solved
+  field, but every species started from the model's one `source`, so "several clouds in one
+  model" - recorded in the first review as "one Gaussian cloud per model" - still meant
+  several models. Each entry of `species` may now carry a `source`, the same object the
+  model's is, `cloud` included, which stands in place of the model's for that species. A
+  species with none starts from the model's. Two species may have the same mass-to-charge
+  and different sources, which is how two clouds of one ion are written. 0.29 and 0.30 are
+  taken by other open branches, so this build's list of versions goes from 0.28 to 0.31.
+
+  **Still one implementation of a run, and of every check of a source.** A compiled species
+  carries its source where it declares one, and `CompiledModel.ForSpecies` hands back a
+  model whose source fields (position, direction, potential, energy offset, cloud) are that
+  species'. Everything that reads a source reads those fields - the run, the cloud, the
+  birth window, the recorded planes, the detector's shadow, the estimate - so nothing
+  downstream learned that there may be several. Enumerated by grep, not from memory:
+  seventeen files outside the model's own assembly read the source fields, all through the
+  compiled model, and none reads the document's `source` directly. The validator's checks are the same functions too: a
+  species' source is validated by `ValidateSource`, and the compiled checks (inside a
+  conductor, behind a detector plane or a further plane, launched away with nothing to turn
+  it, a beam in a run that flies, a birth window past the limit) are run on the model that
+  species is flown as; an error written against `/source/...` is then moved to
+  `/species/N/source/...` and opens with the species' name. Only what is about the source
+  is kept from a species' model, so a refusal about the mixture is said once.
+
+  | check, in no field, m/z 250 at 10 V | result |
+  | --- | --- |
+  | two populations of one ion 40 and 30 mm from the plane | 14.397409258030283 and 10.798056943522713 us, ratio 1.3333333333333333 against 4/3 |
+  | each against the run of a model with that ion and that source | flight time and its whole envelope the same document |
+  | three species: the model's source (40 ions, 300 K), one of its own (70 ions, seed 11, 600 K, 0.4 mm, a 2 us birth window, 2 percent high) and one of its own off axis (25 doubly charged ions at 25 V) | each one's cloud and plane record the single-source model's as documents; crossings files the same bytes, 40, 70 and 25 rows |
+  | one cloud, same seed, at two sources 3 mm apart across the beam | every ion ends 3 mm from its twin, to 1e-9 mm |
+  | a 0.28 mixture (three species, 60-ion thermal cloud, birth window, one recorded plane), this build against the commit before | `einzel run --json` identical but for the timestamp, model hash included; the three crossings files the same bytes |
+
+  **Decided.** The model's `source` is required unless every species carries its own, and
+  the refusal names the species that have none. It is refused when every species does carry
+  one, since nothing would start from it. Where the model declares none, the compiled
+  model's own source fields are the first species', as its mass and charge already were,
+  and an error about them is located at `/species/0/source`. The result gives
+  `sourcePositionMm` for a species with its own source and omits it otherwise, so an older
+  mixture's result document is the one it was; the terminal says "from its own source at".
+
+  **Refused where a density is stepped, by reading the code and not by preference.** A
+  diffusive mixture seeds every population from one shape (`DiffusionRun.SeedEach`, whose
+  remarks say why, and whose shape the memory statement and the seed-loss warning are
+  written around), and every beam shares one shape. A `source` on a species there would be
+  read by nothing, so it is refused at `/species/N/source`, naming the species. Supporting
+  it means a shape, a seed loss and a beam shape a species, with the memory bill to match;
+  not done here.
+
+  `SpeciesSourceTests`, fifteen cases. **Twenty deliberate breaks, each rebuilt and run
+  against the committed sources, each failing a test**: `ForSpecies` ignoring the species'
+  source, or keeping the model's cloud, potential, energy offset or direction (one test
+  each for the last three; the energy offset was not held by any test until a source was
+  given one); the compiled checks not run per species; a species' errors left at `/source`;
+  the density refusal removed; an unused model source accepted; a population on a species'
+  cloud accepted; the first species' errors left at the model where there is no model
+  source; the missing-source refusal not naming the species; a moved error not naming the
+  species; everything about a species' model repeated and not only its source (caught by a
+  case added for it: a space-charge refusal said once); the result or the terminal not
+  saying where a species started, or the result saying it for every species; a model source
+  not required; a species' source attached to nothing; the birth window not checked per
+  species.
+
+  **Not done.** A source per species in a density run (refused). Species that act on one
+  another as trajectories. A picture, a preview or a figure of merit of such a model:
+  refused by name, as for any mixture flown as trajectories, so the window draws none of
+  these populations. A sequence phase that changes a parameter a source is written over
+  still does not move the source, for a species' as for the model's. Two diagnostics that
+  need "a" source potential use the model's, or the first species' where the model has
+  none: the bounded-region step warning's fraction of the beam potential, and `render
+  surface`'s flatness threshold. No shipped template or example declares a species source,
+  so no published number moves and the solver-behavior version stays at 15. **To reconcile
+  when 0.29 and 0.30 merge**: `SupportedVersions` and `CurrentVersion` in
+  `ModelDocument.cs`, the count of schema versions in `docs/extending.md` and in SPEC's
+  LIB-1 row (twenty-eight here, tied by a test to the list's length less one), the
+  versioning paragraph of `docs/model-format.md`, and the version in its title and in
+  `docs/README.md`.

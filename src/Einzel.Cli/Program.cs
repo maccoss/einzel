@@ -3992,9 +3992,13 @@ public static class Program
                     ? string.Create(invariant, $", {population:G6} ions")
                     : string.Empty;
 
+                var from = member.SourcePositionMm is { Count: 3 } at
+                    ? string.Create(invariant, $", from its own source at ({at[0]:G6}, {at[1]:G6}, {at[2]:G6}) mm")
+                    : string.Empty;
+
                 Console.Out.WriteLine(string.Create(
                     invariant,
-                    $"species       {member.Name}: m/z {member.MassToChargeDa:G9}, charge {sign}{member.ChargeNumber}{count}"));
+                    $"species       {member.Name}: m/z {member.MassToChargeDa:G9}, charge {sign}{member.ChargeNumber}{count}{from}"));
 
                 WriteRun(new RunOutcome
                 {

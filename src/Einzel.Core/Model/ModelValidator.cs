@@ -177,7 +177,40 @@ public static class ModelValidator
         // a list.
         var canAccelerate = fieldErrors.Count > 0 || CanAccelerate(fields);
 
-        var source = ValidateSource(document.Source, p, errors, canAccelerate);
+        // Each species may start from a source of its own (schema 0.31), which then stands in
+        // place of the model's for that species. The model's is required unless every species
+        // carries one, and refused when every species does: a source nothing starts from is a
+        // document that thinks it said something.
+        var speciesSources = ValidateSpeciesSources(document, p, errors, canAccelerate, out var everySpeciesHasASource);
+
+        SourceValues? source;
+
+        if (!everySpeciesHasASource)
+        {
+            source = declaresSpecies && document.Source is null
+                ? MissingMixtureSource(document, errors)
+                : ValidateSource(document.Source, p, errors, canAccelerate);
+        }
+        else
+        {
+            if (document.Source is not null)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = "/source",
+                    Constraint = "every species declares a source of its own, so nothing starts from the model's",
+                    Suggestion = "remove the model's \"source\", or remove the \"source\" of each species that "
+                        + "should start from it",
+                });
+            }
+
+            // The model's own source fields are then the first species', as its mass and charge
+            // are: enough for a diagnostic that needs a source, and every species is flown from
+            // its own through CompiledModel.ForSpecies.
+            source = speciesSources[0];
+        }
+
         errors.AddRange(fieldErrors);
 
         var detector = ValidateDetector(document.Detector, p, errors);
@@ -218,7 +251,7 @@ public static class ModelValidator
 
         // After transport, because a species may derive its mobility from the gas - which is
         // the same ordering ValidateMobility already needed and for the same reason.
-        var mixture = ValidateSpecies(document, transport.Gas, modes, timeline, p, errors);
+        var mixture = ValidateSpecies(document, transport.Gas, modes, timeline, speciesSources, p, errors);
 
         if (errors.Count > 0)
         {
@@ -268,9 +301,38 @@ public static class ModelValidator
             Parameters = surface,
         };
 
-        ValidateGeometryConsistency(model, errors);
-        ValidateBeam(model, errors);
-        ValidateBirth(model, modes, errors);
+        // What is checked of the model's source. Where the model declares none, these fields
+        // are the first species' and an error about them is that species'.
+        var ofSource = new List<EinzelError>();
+
+        ValidateGeometryConsistency(model, ofSource);
+        ValidateBeam(model, ofSource);
+        ValidateBirth(model, modes, ofSource);
+
+        errors.AddRange(everySpeciesHasASource
+            ? ofSource.Select(error => IsAboutTheSource(error) ? AtSpecies(error, 0, mixture[0].Name) : error)
+            : ofSource);
+
+        // The same of every other source a species declares, asked of the model that species
+        // is flown as. Only what is said of the source is kept: everything else about that
+        // model is the mixture's own and has been said once already.
+        for (var i = everySpeciesHasASource ? 1 : 0; i < mixture.Count; i++)
+        {
+            if (mixture[i].Source is null)
+            {
+                continue;
+            }
+
+            var one = model.ForSpecies(i);
+            var ofThisSource = new List<EinzelError>();
+
+            ValidateGeometryConsistency(one, ofThisSource);
+            ValidateBeam(one, ofThisSource);
+            ValidateBirth(one, modes, ofThisSource);
+
+            errors.AddRange(ofThisSource.Where(IsAboutTheSource).Select(error => AtSpecies(error, i, mixture[i].Name)));
+        }
+
         ValidateFlownMixture(model, errors);
 
         return errors.Count > 0 ? new ModelValidation(null, errors) : new ModelValidation(model, errors);
@@ -494,6 +556,76 @@ public static class ModelValidator
 
     private sealed record SourceValues(
         Vec3 Position, Vec3 Direction, double Potential, double EnergyFraction, IonCloudSettings Cloud);
+
+    /// <summary>Whether an error is located in the model's <c>source</c>.</summary>
+    private static bool IsAboutTheSource(EinzelError error) =>
+        string.Equals(error.Path, "/source", StringComparison.Ordinal)
+        || error.Path.StartsWith("/source/", StringComparison.Ordinal);
+
+    /// <summary>
+    /// An error about a source, as an error about the source one species declares: located
+    /// under that species and naming it.
+    /// </summary>
+    /// <remarks>
+    /// A species' source is the same object the model's is and is held to the same checks by
+    /// the same code, which writes its paths against <c>/source</c>. Moved here afterwards, so
+    /// that there is one set of checks and not a second written against another path.
+    /// </remarks>
+    private static EinzelError AtSpecies(EinzelError error, int index, string? name) => error with
+    {
+        Path = $"/species/{index}{error.Path}",
+        Constraint = (string.IsNullOrWhiteSpace(name) ? $"species {index}: " : $"species '{name}': ") + error.Constraint,
+        Suggestion = error.Suggestion?
+            .Replace("/source/", $"/species/{index}/source/", StringComparison.Ordinal),
+    };
+
+    /// <summary>Validates the source each species declares for itself, where it declares one.</summary>
+    /// <returns>One entry a species, null where the species declares none or its source is in error.</returns>
+    private static SourceValues?[] ValidateSpeciesSources(
+        ModelDocument document,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors,
+        bool canAccelerate,
+        out bool everySpeciesHasASource)
+    {
+        var declared = document.Species ?? [];
+        var sources = new SourceValues?[declared.Count];
+
+        everySpeciesHasASource = declared.Count > 0 && declared.All(member => member.Source is not null);
+
+        for (var i = 0; i < declared.Count; i++)
+        {
+            if (declared[i].Source is not { } own)
+            {
+                continue;
+            }
+
+            var found = new List<EinzelError>();
+
+            sources[i] = ValidateSource(own, p, found, canAccelerate);
+            errors.AddRange(found.Select(error => AtSpecies(error, i, declared[i].Name)));
+        }
+
+        return sources;
+    }
+
+    /// <summary>The refusal of a mixture with no model source where some species has none of its own.</summary>
+    private static SourceValues? MissingMixtureSource(ModelDocument document, List<EinzelError> errors)
+    {
+        var without = document.Species!
+            .Select((member, index) => (member, index))
+            .Where(entry => entry.member.Source is null)
+            .Select(entry => string.IsNullOrWhiteSpace(entry.member.Name) ? $"species {entry.index}" : $"'{entry.member.Name}'");
+
+        errors.Add(Missing(
+            "/source",
+            "a model must declare where its ions start, and this one declares no \"source\" while "
+            + $"these species declare none of their own: {string.Join(", ", without)}",
+            "add a \"source\" object with \"position\", \"direction\", and \"accelerationPotential\" to the "
+            + "model, or to each of those species"));
+
+        return null;
+    }
 
     /// <summary>
     /// Whether any declared field could put energy into an ion that starts at rest.
@@ -6258,6 +6390,7 @@ public static class ModelValidator
         CompiledGas gas,
         IReadOnlyCollection<string> modes,
         IReadOnlyList<PhaseSurface> timeline,
+        SourceValues?[] sources,
         IReadOnlyDictionary<string, Quantity> p,
         List<EinzelError> errors)
     {
@@ -6369,6 +6502,39 @@ public static class ModelValidator
                 errors.Add(Missing($"{at}/name",
                     "every species needs a name, because a mixture's results are reported by it",
                     "add {\"name\": \"peptide-2+\"}"));
+                continue;
+            }
+
+            // A source of its own is where a species flown as trajectories starts. Stepped as
+            // densities, every population is seeded from the one shape the model's source
+            // gives, so a source here would be read by nothing: refused, not ignored.
+            if (member.Source is not null && !flown)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{at}/source",
+                    Constraint = $"species '{member.Name}' declares a source of its own, and this run steps "
+                        + "its species as densities, which are all seeded from the model's one source",
+                    Suggestion = "remove it and declare the model's \"source\"; a source for each species "
+                        + "is for a run that flies trajectories in every phase",
+                });
+                continue;
+            }
+
+            // The same statement as a population on the model's cloud beside species, made on
+            // this species' own cloud: how many ions there are is the species' \"population\".
+            if (member.Source?.Cloud?.Population is { } packet)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{at}/source/cloud/population",
+                    Constraint = $"species '{member.Name}': a mixture's populations are declared per species, "
+                        + "so the species' cloud cannot also declare one",
+                    Observed = new ObservedValue(packet, "1"),
+                    Suggestion = $"remove it, and say how many ions there are with {at}/population",
+                });
                 continue;
             }
 
@@ -6493,7 +6659,12 @@ public static class ModelValidator
                     Quantity.From(member.ChargeNumber, "e").SiValue,
                     ValidateMobility(member.Mobility, $"{at}/mobility", gas, p, errors),
                     member.Population,
-                    0.0));
+                    0.0)
+                {
+                    Source = sources[i] is { } own
+                        ? new CompiledSource(own.Position, own.Direction, own.Potential, own.EnergyFraction, own.Cloud)
+                        : null,
+                });
                 continue;
             }
 

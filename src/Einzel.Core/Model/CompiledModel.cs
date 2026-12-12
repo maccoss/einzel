@@ -332,7 +332,21 @@ public sealed record CompiledModel
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Species.Count);
 
-        return this with { MassSi = Species[index].MassSi, ChargeSi = Species[index].ChargeSi, Species = [] };
+        var one = this with { MassSi = Species[index].MassSi, ChargeSi = Species[index].ChargeSi, Species = [] };
+
+        // A species that declares a source of its own starts from it and takes nothing from
+        // the model's. Swapped here, so that everything downstream reads the one set of
+        // source fields it always read and learns nothing about there being several.
+        return Species[index].Source is not { } own
+            ? one
+            : one with
+            {
+                SourcePosition = own.Position,
+                SourceDirection = own.Direction,
+                AccelerationPotentialSi = own.AccelerationPotentialSi,
+                EnergyFraction = own.EnergyFraction,
+                Cloud = own.Cloud,
+            };
     }
 
     /// <summary>The density grid, for the diffusive mode. Null when none applies.</summary>
@@ -878,6 +892,12 @@ public sealed record CompiledSpecies(
     double Population,
     double RateIonsPerSecond = 0.0)
 {
+    /// <summary>
+    /// Where and how this species starts, where it declares a source of its own; null where
+    /// it starts from the model's.
+    /// </summary>
+    public CompiledSource? Source { get; init; }
+
     /// <summary>The mobility of a species whose run steps a density, which validation requires.</summary>
     /// <exception cref="InvalidOperationException">
     /// The species has none: it belongs to a model flown as trajectories, which no density
@@ -888,6 +908,15 @@ public sealed record CompiledSpecies(
             $"species '{Name}' has no mobility; one is required wherever a density is stepped");
 }
 
+
+/// <summary>A source, validated and in SI: what a species that declares its own starts from.</summary>
+/// <param name="Position">Starting position, in meters.</param>
+/// <param name="Direction">Direction of travel, normalized.</param>
+/// <param name="AccelerationPotentialSi">Accelerating potential, in volts.</param>
+/// <param name="EnergyFraction">Fractional offset from nominal energy.</param>
+/// <param name="Cloud">The cloud it launches.</param>
+public sealed record CompiledSource(
+    Vec3 Position, Vec3 Direction, double AccelerationPotentialSi, double EnergyFraction, IonCloudSettings Cloud);
 
 /// <summary>The region a density is tracked over, compiled to SI.</summary>
 /// <param name="MinX">Lower x, in metres.</param>
