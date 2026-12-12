@@ -671,6 +671,7 @@ public static class PoissonSolver3D
             (j, k) => SmoothRow(potential, rightHandSide, mask, color, j, k, halfH2, aspectY, aspectZ));
 
     /// <summary>Relaxes the nodes of one color along one row.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void SmoothRow(
         ScalarField3D potential,
         ScalarField3D rightHandSide,
@@ -807,6 +808,7 @@ public static class PoissonSolver3D
     /// Writes the residual along one row, and carries on the sum of its squares and the count
     /// of free nodes.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void ResidualRow(
         ScalarField3D potential,
         ScalarField3D rightHandSide,
@@ -862,6 +864,7 @@ public static class PoissonSolver3D
     /// second order at a curved boundary. With nothing cut every fraction is one and
     /// this is the ordinary seven-point formula.
     /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void Stencil(
         ScalarField3D potential,
         DirichletMask3D mask,
@@ -969,7 +972,7 @@ public static class PoissonSolver3D
 
     /// <summary>A cut arm's surface, when it lies short of the neighbour.</summary>
     /// <returns>True with the surface's potential and fraction; false when the arm reaches the neighbour.</returns>
-    [MethodImpl(MethodImplOptions.NoInlining)]
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     private static bool CutArm(
         CutLinks3D cuts, int i, int j, int k, Arm3D arm, out double value, out double fraction)
     {
@@ -1040,6 +1043,7 @@ public static class PoissonSolver3D
         SweepThreads.OverRows(coarse, degree, (j, k) => RestrictRow(residual, coarse, coarseMask, result, j, k));
 
     /// <summary>Restricts onto one row of the coarse grid.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void RestrictRow(
         ScalarField3D residual, Grid3D coarse, DirichletMask3D coarseMask, ScalarField3D result, int j, int k)
     {
@@ -1122,6 +1126,7 @@ public static class PoissonSolver3D
         SweepThreads.OverRows(mask.Grid, degree, (j, k) => ProlongRow(correction, potential, mask, j, k));
 
     /// <summary>Adds the correction along one row of the fine grid.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void ProlongRow(
         ScalarField3D correction, ScalarField3D potential, DirichletMask3D mask, int j, int k)
     {

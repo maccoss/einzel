@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 namespace Einzel.Fields.Solved;
 
 /// <summary>
@@ -202,6 +203,7 @@ public sealed class GalerkinHierarchy3D
     /// built. See <c>docs/numerics.md</c>, "A threaded red-black sweep, measured".
     /// </para>
     /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void Smooth(GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs)
     {
         var grid = op.Grid;
@@ -306,6 +308,7 @@ public sealed class GalerkinHierarchy3D
         SweepThreads.OverRows(op.Grid, degree, (j, k) => ResidualRow(op, solution, rhs, into, j, k));
 
     /// <summary>The residual along one row.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void ResidualRow(
         GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs, ScalarField3D into, int j, int k)
     {
@@ -400,6 +403,7 @@ public sealed class GalerkinHierarchy3D
             coarse, degree, (cj, ck) => RestrictRow(residual, fine, coarse, fineMask, result, cj, ck));
 
     /// <summary>Restricts onto one row of the coarse grid.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void RestrictRow(
         ScalarField3D residual,
         Grid3D fine,
@@ -475,6 +479,7 @@ public sealed class GalerkinHierarchy3D
         SweepThreads.OverRows(op.Grid, degree, (j, k) => ProlongRow(correction, solution, op, j, k));
 
     /// <summary>Adds the correction along one row of a Galerkin level.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void ProlongRow(
         ScalarField3D correction, ScalarField3D solution, GalerkinOperator3D op, int j, int k)
     {
@@ -532,6 +537,7 @@ public sealed class GalerkinHierarchy3D
         SweepThreads.OverRows(mask.Grid, degree, (j, k) => ApplyRow(correction, potential, mask, j, k));
 
     /// <summary>Adds the correction along one row of the finest grid.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void ApplyRow(
         ScalarField3D correction, ScalarField3D potential, DirichletMask3D mask, int j, int k)
     {
