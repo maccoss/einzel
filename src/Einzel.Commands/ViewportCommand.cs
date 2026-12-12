@@ -399,10 +399,63 @@ public static class ViewportCommand
 
         // Each member born when the run's member of that index is, so a drawn ion meets a
         // driven field or a sequence as the reported one does.
+        // THE FLIGHTS, ACROSS CORES, as a run's cloud is flown (`FiguresOfMerit.FlyCloud`):
+        // each member's flight is its own - launch, collision stream, birth - through a field
+        // that is only read, so they are handed to every processor and kept by member. What
+        // is said about them - the paths in their order, the tally, the warnings and how
+        // many paths each was on - is made below on this thread in member order, so the
+        // bundle is the one-thread bundle to the bit.
+        // Scouted at the model's own cadence to learn how long the flight is, then flown
+        // again at a cadence chosen from that. Drawing at the model's cadence is what gave
+        // an einzel lens a three-segment curve through a focusing element - it is chosen
+        // for VTU, not for a picture.
+        //
+        // Both flights go through the declared gas on this member's stream, and the second
+        // recorder has room for every collision the first one counted: every collision
+        // forces a point, so a ceiling chosen for a smooth path fills part way along a
+        // collisional one and the rest of the flight is dropped - a path ending short of
+        // where the ion went. The pair of flights is RecordedFlight's, shared with the
+        // section, the animation and the regime inspector, which each had a copy.
+        var pointsAPath = PointsPerSample * samplesPerPath;
+        var flown = new RecordedFlight?[cloud.Length];
+        var failures = new System.Runtime.ExceptionServices.ExceptionDispatchInfo?[cloud.Length];
+
+        void FlyOne(int member)
+        {
+            try
+            {
+                flown[member] = DeclaredFlight.Record(
+                    model, gas, species, field, settings, detector, in cloud[member], member,
+                    IonCloud.BirthTime(model.Cloud, member), samplesPerPath, pointsAPath);
+            }
+            catch (Exception failure)
+            {
+                // Kept, not thrown from the pool, so the first member's failure is the one
+                // thrown and as itself, which is what a flight on one thread meets.
+                failures[member] = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure);
+            }
+        }
+
+        var threads = FiguresOfMerit.CloudThreads(cloud.Length);
+
+        if (threads > 1)
+        {
+            Parallel.For(0, cloud.Length, new ParallelOptions { MaxDegreeOfParallelism = threads }, FlyOne);
+        }
+        else
+        {
+            for (var member = 0; member < cloud.Length; member++)
+            {
+                FlyOne(member);
+                failures[member]?.Throw();
+            }
+        }
+
+        Array.Find(failures, failure => failure is not null)?.Throw();
+
         for (var member = 0; member < cloud.Length; member++)
         {
-            if (Fly(model, gas, member, IonCloud.BirthTime(model.Cloud, member), cloud[member], species, field, settings, detector,
-                    samplesPerPath, ref thinned, flightWarnings, tally) is { } path)
+            if (PathOf(flown[member]!, species, pointsAPath, ref thinned, flightWarnings, tally) is { } path)
             {
                 paths.Add(path);
             }
@@ -1994,37 +2047,14 @@ public static class ViewportCommand
         };
 
     /// <summary>Flies one ion and returns its path, sampled for display.</summary>
-    private static TrajectoryPath? Fly(
-        CompiledModel model,
-        Transport.Collisions.BackgroundGas gas,
-        int member,
-        double bornSeconds,
-        PhaseState launch,
+    private static TrajectoryPath? PathOf(
+        RecordedFlight flown,
         IonSpecies species,
-        IElectrostaticField field,
-        IntegrationSettings settings,
-        TrajectoryStopFunction detector,
-        int samples,
+        int ceiling,
         ref int thinned,
         Dictionary<string, (ValidityWarning Warning, int Paths)> flightWarnings,
         DetectorTally tally)
     {
-        // Scouted at the model's own cadence to learn how long the flight is, then flown
-        // again at a cadence chosen from that. Drawing at the model's cadence is what gave
-        // an einzel lens a three-segment curve through a focusing element - it is chosen
-        // for VTU, not for a picture.
-        //
-        // Both flights go through the declared gas on this member's stream, and the second
-        // recorder has room for every collision the first one counted: every collision
-        // forces a point, so a ceiling chosen for a smooth path fills part way along a
-        // collisional one and the rest of the flight is dropped - a path ending short of
-        // where the ion went. The pair of flights is RecordedFlight's, shared with the
-        // section, the animation and the regime inspector, which each had a copy.
-        var ceiling = PointsPerSample * samples;
-
-        var flown = DeclaredFlight.Record(
-            model, gas, species, field, settings, detector, in launch, member, bornSeconds, samples, ceiling);
-
         // Asked of every flight, drawn or not, so the tally counts what the bundle flew.
         var arrived = tally.Counts(flown.Result.Outcome, flown.Result.FinalState.Position, flown.Result.StruckSurface);
 
