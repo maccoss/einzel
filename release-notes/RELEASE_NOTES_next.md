@@ -877,3 +877,17 @@ Carried forward from v26.1.0 until they change:
   the detector counted, red for ions lost on an electrode or outside a detector's radius,
   and amber for flights that ran out of time. The camera now frames the detector as well as
   the instrument.
+
+- **Holes in 2-D electrodes (schema 0.25).** `subtract` on a `solved2d` electrode cuts
+  rectangles and discs out of a rectangle, a disc or a polygon. This is for a hole with
+  metal all round it, which an outline could not describe: a block with a bore through it,
+  a housing round a rod set. The hole is seen by the solve, by ions (which fly through it),
+  by a density, by the overlap check (a rod through a bore at another voltage is allowed)
+  and by the drawings; `render section` draws it as a hole rather than as a second filled
+  shape. `docs/model-format.md`.
+
+- **Fixed: a hole in a 3-D electrode lost the mesh nodes along its rim** when the hole's
+  walls and the electrode's faces all lay exactly on mesh planes - an ordinary case for a
+  model written in round numbers. The rim nodes were treated as part of the opening, so
+  the hole was meshed slightly too wide. Results for such models change, so the
+  solver-behaviour version goes to 15 and `einzel verify` flags results stored by earlier builds.

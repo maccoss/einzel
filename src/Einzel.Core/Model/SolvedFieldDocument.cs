@@ -220,6 +220,24 @@ public sealed record ElectrodeDocument : ITappedElectrode
     public RepeatDocument? Repeat { get; init; }
 
     /// <summary>
+    /// Shapes cut out of this electrode: where one is, the electrode has no metal
+    /// (schema 0.25). A rectangle, a disc or a polygon may have them; an edge profile may not.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// What an outline cannot say. A polygon is one closed line, so it can draw a slot that
+    /// opens on a face and cannot draw a hole with metal all round it: a block with a bore
+    /// through it, a housing round a rod set, a shield round a beam. A rectangle less a disc
+    /// is that block.
+    /// </para>
+    /// <para>
+    /// The expressions of a hole see what the electrode's do, the index of a
+    /// <c>repeat</c> included, so a row of bored plates is one plate written once.
+    /// </para>
+    /// </remarks>
+    public IReadOnlyList<PlaneHoleDocument>? Subtract { get; init; }
+
+    /// <summary>
     /// Amplitude of this electrode's share of the drive, zero to peak. Signed:
     /// a negative amplitude is the same as a half-cycle of phase.
     /// </summary>
@@ -260,6 +278,47 @@ public sealed record ElectrodeDocument : ITappedElectrode
 
     /// <summary>Rectangle and disc: the potential held. The DC part, when driven.</summary>
     public QuantityValue? Potential { get; init; }
+}
+
+/// <summary>
+/// A shape cut out of a cross-section electrode: where it is, the electrode has no metal.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A rectangle or a disc, written with the properties those shapes take as electrodes. It
+/// holds no potential and has no name: a hole is where metal is not.
+/// </para>
+/// <para>
+/// Carry a slot past the face it opens on. One written to end exactly at the face agrees
+/// with it only to a rounding, and although that is allowed for, a slot that visibly runs
+/// through leaves nothing to allow for.
+/// </para>
+/// </remarks>
+public sealed record PlaneHoleDocument
+{
+    /// <summary>The shape cut out: <c>rectangle</c> or <c>disc</c>.</summary>
+    public string? Shape { get; init; }
+
+    /// <summary>A rectangle's lower x bound.</summary>
+    public QuantityValue? MinX { get; init; }
+
+    /// <summary>A rectangle's lower y bound.</summary>
+    public QuantityValue? MinY { get; init; }
+
+    /// <summary>A rectangle's upper x bound.</summary>
+    public QuantityValue? MaxX { get; init; }
+
+    /// <summary>A rectangle's upper y bound.</summary>
+    public QuantityValue? MaxY { get; init; }
+
+    /// <summary>A disc's center x.</summary>
+    public QuantityValue? CentreX { get; init; }
+
+    /// <summary>A disc's center y.</summary>
+    public QuantityValue? CentreY { get; init; }
+
+    /// <summary>A disc's radius.</summary>
+    public QuantityValue? Radius { get; init; }
 }
 
 /// <summary>One electrode's connection to one generator, validated and in SI.</summary>
@@ -323,6 +382,19 @@ public sealed record CompiledElectrode
     /// </summary>
     public IReadOnlyList<(double X, double Y)> Vertices { get; init; } = [];
 
+    /// <summary>
+    /// Shapes cut out of this electrode: where one is, there is no metal. Each is a
+    /// rectangle or a disc, the convex shapes; empty for an electrode with none.
+    /// </summary>
+    /// <remarks>
+    /// The cross-section's counterpart of a volume electrode's holes, and built the same
+    /// way: every consumer asks an electrode for a signed distance and a first entry, and
+    /// both answer for the cut shape, so the solver's cut cells, an ion's strike, a
+    /// density's absorber and the drawing all see the hole with no code of their own.
+    /// A bore through a block, which no outline can say, is a rectangle less a disc.
+    /// </remarks>
+    public IReadOnlyList<CompiledElectrode> Holes { get; init; } = [];
+
     /// <summary>Rectangle and disc: the potential held, in volts. The DC part.</summary>
     public double Potential { get; init; }
 
@@ -365,7 +437,25 @@ public sealed record CompiledElectrode
     /// An edge profile lies along a domain edge, on grid lines at every resolution, so no
     /// mesh resolves it any better or worse than another.
     /// </remarks>
-    public double CharacteristicSize => Shape switch
+    public double CharacteristicSize
+    {
+        get
+        {
+            var size = SolidSize;
+
+            // A hole counts: a bore narrower than the electrode is the feature a mesh has
+            // to hold.
+            for (var i = 0; i < Holes.Count; i++)
+            {
+                size = Math.Min(size, Holes[i].SolidSize);
+            }
+
+            return size;
+        }
+    }
+
+    /// <summary>The smallest half-extent of the shape as declared, its holes not yet cut.</summary>
+    private double SolidSize => Shape switch
     {
         ElectrodeShape.Disc => Radius,
         ElectrodeShape.Rectangle => 0.5 * Math.Min(Math.Abs(MaxX - MinX), Math.Abs(MaxY - MinY)),
@@ -400,6 +490,29 @@ public sealed record CompiledElectrode
     /// </para>
     /// </remarks>
     public double SignedDistance(double x, double y)
+    {
+        var distance = SolidDistance(x, y);
+
+        // With holes, the larger of the solid's distance and the negated distance of each
+        // hole: exact in sign - negative in the metal, positive in a hole and outside - and
+        // never more than the true distance, which is what a search that steps by it and a
+        // root-find on its sign both need.
+        for (var i = 0; i < Holes.Count; i++)
+        {
+            distance = Math.Max(distance, -Holes[i].SolidDistance(x, y));
+        }
+
+        return distance;
+    }
+
+    /// <summary>
+    /// Signed distance to the shape as declared, its holes not yet cut: negative inside,
+    /// positive outside.
+    /// </summary>
+    /// <param name="x">x, in meters.</param>
+    /// <param name="y">y, in meters.</param>
+    /// <returns>The signed distance, in meters; positive infinity for an edge profile.</returns>
+    public double SolidDistance(double x, double y)
     {
         switch (Shape)
         {
@@ -475,7 +588,8 @@ public sealed record CompiledElectrode
     /// <param name="x">x, in metres.</param>
     /// <param name="y">y, in metres.</param>
     /// <returns><see langword="true"/> when inside or on the surface.</returns>
-    public bool Contains(double x, double y) => SignedDistance(x, y) <= 0.0;
+    public bool Contains(double x, double y) =>
+        Holes.Count == 0 ? SolidDistance(x, y) <= 0.0 : Contains(x, y, 0.0);
 
     /// <summary>
     /// Whether a point lies within this electrode's conductor, or within
@@ -488,7 +602,108 @@ public sealed record CompiledElectrode
     /// that a node a rounding off a face is the same node as one exactly on it.
     /// </param>
     /// <returns><see langword="true"/> when inside, on the surface, or that near it.</returns>
-    public bool Contains(double x, double y, double slack) => SignedDistance(x, y) <= slack;
+    /// <remarks>
+    /// With <see cref="Holes"/> a point on a surface is given to one side by a rule, since
+    /// which side it rounds to is not a property of the geometry. On the solid's own face it
+    /// is metal, as it always was. On a hole's wall, inside the solid, it is metal too: the
+    /// conductor's side. And where a hole's edge and the solid's coincide - the mouth of a
+    /// slot written to end exactly on the face it opens through - it is open, because the
+    /// hole is what was asked for there. The rim of that mouth, where the slot's wall meets
+    /// the face, is metal again: it is the corner of the metal the slot leaves.
+    /// </remarks>
+    public bool Contains(double x, double y, double slack) =>
+        SolidDistance(x, y) <= slack && !InHole(x, y, slack);
+
+    /// <summary>Whether a point is where a hole has taken the metal away.</summary>
+    /// <param name="x">x, in meters.</param>
+    /// <param name="y">y, in meters.</param>
+    /// <param name="slack">How near a surface counts as on it, in meters.</param>
+    /// <returns>
+    /// <see langword="true"/> inside a hole, or on a hole's edge where that is the solid's
+    /// edge too; <see langword="false"/> for an electrode with no holes.
+    /// </returns>
+    /// <remarks>
+    /// The half of <see cref="Contains(double, double, double)"/> that is about holes, on its
+    /// own so that a raster which decides the solid's nodes by its own arithmetic - a
+    /// rectangle's range of rows and columns, a disc's squared radius - can keep that
+    /// arithmetic and ask only this.
+    /// </remarks>
+    public bool InHole(double x, double y, double slack)
+    {
+        if (Holes.Count == 0)
+        {
+            return false;
+        }
+
+        var solid = SolidDistance(x, y);
+
+        for (var i = 0; i < Holes.Count; i++)
+        {
+            var hole = Holes[i].SolidDistance(x, y);
+
+            // Inside the hole; or on its edge where that is the solid's edge too, unless
+            // there is metal right beside the point, which makes it a corner of the metal
+            // and not the mouth of the hole.
+            if (hole < -slack || (hole <= slack && solid >= -slack && !MetalBeside(Holes[i], x, y, slack)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a point on both a hole's edge and the solid's has metal right beside it: a
+    /// place in the solid and clear of the hole.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>What tells the rim of a mouth from the mouth.</b> A point on the solid's face and
+    /// on a hole's edge is one of two things. Across the mouth of a slot that ends on the
+    /// face, everything beside it that is in the solid is in the slot: open. At the slot's
+    /// rim, where its wall meets the face, the plate goes on along the face on the far side
+    /// of the wall: the corner of the metal, and a node there is the plate's. The two were
+    /// one case, both open, and a slot whose wall and face both lay on lines of nodes meshed
+    /// with its four corner nodes missing.
+    /// </para>
+    /// <para>
+    /// Asked of eight points round the one in question, a millionth of the hole's size
+    /// away: far enough to be past any slack, near enough to be beside it. Only a point on
+    /// both surfaces at once is ever asked, so this costs nothing anywhere else.
+    /// </para>
+    /// </remarks>
+    private bool MetalBeside(CompiledElectrode hole, double x, double y, double slack)
+    {
+        var reach = Math.Max(1e-6 * hole.SolidSize, 1e3 * slack);
+
+        if (!(reach > 0.0) || double.IsInfinity(reach))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<double> directions =
+        [
+            1.0, 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, -1.0,
+            Diagonal, Diagonal, Diagonal, -Diagonal, -Diagonal, Diagonal, -Diagonal, -Diagonal,
+        ];
+
+        for (var k = 0; k < directions.Length; k += 2)
+        {
+            var px = x + (reach * directions[k]);
+            var py = y + (reach * directions[k + 1]);
+
+            if (SolidDistance(px, py) <= slack && hole.SolidDistance(px, py) >= 0.25 * reach)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>One over the square root of two.</summary>
+    private const double Diagonal = 0.70710678118654752;
 
     /// <summary>
     /// Where an axis-aligned segment first enters this electrode's conductor, as a
@@ -559,9 +774,126 @@ public sealed record CompiledElectrode
     /// </remarks>
     public double? FirstEntry(double fromX, double fromY, double toX, double toY, double slack)
     {
-        // The interval of the segment parameter over which each shape is entered.
-        double low;
-        double high;
+        if (Holes.Count == 0)
+        {
+            return SolidEntry(fromX, fromY, toX, toY, slack);
+        }
+
+        // The stretch of the segment inside each hole, as fractions of it. A hole is convex,
+        // so that is one interval; and it is taken with the slack turned round, so a segment
+        // lying along a hole's wall is in the metal and not in the hole - the same side a
+        // node on a face is given, the conductor's.
+        Span<double> inside = Holes.Count <= HolesOnStack
+            ? stackalloc double[2 * Holes.Count]
+            : new double[2 * Holes.Count];
+
+        var dx = toX - fromX;
+        var dy = toY - fromY;
+
+        for (var i = 0; i < Holes.Count; i++)
+        {
+            var found = Holes[i].ConvexInterval(fromX, fromY, toX, toY, -slack, out var low, out var high);
+
+            // A segment lying along one of the hole's own edges is in the hole by the slack
+            // one way and out of it the other, and which it should be is the question a node
+            // there is asked: in the metal on a wall, open across a mouth. So ask it, of the
+            // middle of the stretch the wider reading gives.
+            if (!found && slack > 0.0
+                && Holes[i].ConvexInterval(fromX, fromY, toX, toY, slack, out var wideLow, out var wideHigh)
+                && Math.Max(wideLow, 0.0) <= Math.Min(wideHigh, 1.0))
+            {
+                var middle = 0.5 * (Math.Max(wideLow, 0.0) + Math.Min(wideHigh, 1.0));
+
+                if (InHole(fromX + (middle * dx), fromY + (middle * dy), slack))
+                {
+                    found = true;
+                    low = wideLow;
+                    high = wideHigh;
+                }
+            }
+
+            if (found)
+            {
+                inside[2 * i] = low;
+                inside[(2 * i) + 1] = high;
+            }
+            else
+            {
+                inside[2 * i] = double.PositiveInfinity;
+                inside[(2 * i) + 1] = double.NegativeInfinity;
+            }
+        }
+
+        // Walk along the segment: into the solid, and if that is inside a hole, on to where
+        // the hole ends, and into the solid again from there. A hole's far end can be passed
+        // once, so this ends within a pass a hole.
+        //
+        // The solid is asked again from a hair past the hole's end and not from the end
+        // itself. A hole that ends on the face it opens through ends where the solid does,
+        // and asked from exactly there the solid answers "met at once", as it does for any
+        // point on its own face - a strike on the way out of a slot that runs right through.
+        var at = 0.0;
+        var resume = 0.0;
+
+        for (var pass = 0; pass <= Holes.Count; pass++)
+        {
+            var entry = SolidEntry(fromX + (resume * dx), fromY + (resume * dy), toX, toY, slack);
+
+            if (entry is null)
+            {
+                return null;
+            }
+
+            // Back onto the whole segment's own fractions. Metal at once from a hair past a
+            // hole's end is metal at the end: the hole stops inside the solid.
+            at = entry.Value == 0.0 ? at : resume + (entry.Value * (1.0 - resume));
+
+            var leaves = double.NegativeInfinity;
+
+            for (var i = 0; i < Holes.Count; i++)
+            {
+                // Within a billionth of the segment of a hole's mouth is in it, and of its far
+                // wall is at the wall: a hole meant to open on a face is written as another
+                // expression than the face and agrees with it to a rounding.
+                if (inside[2 * i] - HoleEdge <= at && at < inside[(2 * i) + 1] - HoleEdge)
+                {
+                    leaves = Math.Max(leaves, inside[(2 * i) + 1]);
+                }
+            }
+
+            if (leaves == double.NegativeInfinity)
+            {
+                return at;
+            }
+
+            if (leaves + HoleEdge >= 1.0)
+            {
+                return null;
+            }
+
+            at = leaves;
+            resume = leaves + HoleEdge;
+        }
+
+        return null;
+    }
+
+    /// <summary>How many holes' intervals <see cref="FirstEntry(double, double, double, double, double)"/> keeps on the stack.</summary>
+    private const int HolesOnStack = 32;
+
+    /// <summary>How near a hole's end, as a fraction of the segment, counts as on it.</summary>
+    private const double HoleEdge = 1e-9;
+
+    /// <summary>
+    /// The fractions of a segment over which it lies inside this shape, for the shapes that
+    /// are convex: a rectangle and a disc.
+    /// </summary>
+    /// <returns>False when the segment's line misses the shape altogether.</returns>
+    private bool ConvexInterval(
+        double fromX, double fromY, double toX, double toY, double slack, out double low, out double high)
+    {
+        low = 0.0;
+        high = 0.0;
 
         switch (Shape)
         {
@@ -570,12 +902,12 @@ public sealed record CompiledElectrode
                 if (!Slab(fromX, toX, MinX, MaxX, slack, out var xLow, out var xHigh)
                     || !Slab(fromY, toY, MinY, MaxY, slack, out var yLow, out var yHigh))
                 {
-                    return null;
+                    return false;
                 }
 
                 low = Math.Max(xLow, yLow);
                 high = Math.Min(xHigh, yHigh);
-                break;
+                return true;
             }
 
             case ElectrodeShape.Disc:
@@ -591,19 +923,45 @@ public sealed record CompiledElectrode
 
                 if (a == 0.0)
                 {
-                    return null;
+                    return false;
                 }
 
                 var discriminant = (b * b) - (4.0 * a * c);
 
                 if (discriminant < 0.0)
                 {
-                    return null;
+                    return false;
                 }
 
                 var root = Math.Sqrt(discriminant);
                 low = (-b - root) / (2.0 * a);
                 high = (-b + root) / (2.0 * a);
+                return true;
+            }
+
+            default:
+                throw new InvalidOperationException(
+                    $"a {Shape} is not convex, and only a rectangle or a disc is cut out of an electrode");
+        }
+    }
+
+    /// <summary>Where a segment first enters the shape as declared, its holes not yet cut.</summary>
+    private double? SolidEntry(double fromX, double fromY, double toX, double toY, double slack)
+    {
+        // The interval of the segment parameter over which each shape is entered.
+        double low;
+        double high;
+
+        switch (Shape)
+        {
+            case ElectrodeShape.Rectangle:
+            case ElectrodeShape.Disc:
+            {
+                if (!ConvexInterval(fromX, fromY, toX, toY, slack, out low, out high))
+                {
+                    return null;
+                }
+
                 break;
             }
 
@@ -612,7 +970,7 @@ public sealed record CompiledElectrode
                 // A segment starting inside is met at once; otherwise the first
                 // crossing of any edge is the entry, because a segment that starts
                 // outside cannot cross into the interior anywhere but at an edge.
-                if (Contains(fromX, fromY, slack))
+                if (SolidDistance(fromX, fromY) <= slack)
                 {
                     return 0.0;
                 }

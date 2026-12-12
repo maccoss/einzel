@@ -600,7 +600,8 @@ public sealed record CompiledElectrode3D
     /// conductor's side. And where a hole's surface and the solid's coincide - the mouth of a
     /// hole written to end exactly on the face it opens through - it is open, because the
     /// hole is what was asked for there. Without that last rule a row of mesh nodes on the
-    /// face would be fixed as a sheet of metal across the mouth.
+    /// face would be fixed as a sheet of metal across the mouth. The rim of the mouth, where
+    /// the hole's wall meets the face, is metal again: an edge of the metal the hole leaves.
     /// </para>
     /// </remarks>
     public bool Contains(double x, double y, double z, double slack)
@@ -616,14 +617,72 @@ public sealed record CompiledElectrode3D
         {
             var hole = Holes[i].SolidDistance(x, y, z);
 
-            // Inside the hole; or on its surface where that is the solid's surface too.
-            if (hole < -slack || (hole <= slack && solid >= -slack))
+            // Inside the hole; or on its surface where that is the solid's surface too,
+            // unless there is metal right beside the point, which makes it the rim of the
+            // mouth - an edge of the metal - and not the mouth.
+            if (hole < -slack || (hole <= slack && solid >= -slack && !MetalBeside(Holes[i], x, y, z, slack)))
             {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Whether a point on both a hole's surface and the solid's has metal right beside it: a
+    /// place in the solid and clear of the hole.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>What tells the rim of a mouth from the mouth.</b> Across the mouth of a hole that
+    /// ends on the face it opens through, everything beside a point that is in the solid is
+    /// in the hole: open. Along the rim, where the hole's wall meets the face, the plate goes
+    /// on along the face on the far side of the wall: an edge of the metal, and a node there
+    /// is the plate's. The two were one case, both open, and a slot whose walls and whose
+    /// plate's faces all lay on planes of nodes meshed with the lines of nodes along its rim
+    /// left free - 72 nodes of 4,812 in the test that found it.
+    /// </para>
+    /// <para>
+    /// Asked of twenty-six points round the one in question, a millionth of the hole's size
+    /// away: far enough to be past any slack, near enough to be beside it. Only a point on
+    /// both surfaces at once is ever asked, so this costs nothing anywhere else.
+    /// </para>
+    /// </remarks>
+    private bool MetalBeside(CompiledElectrode3D hole, double x, double y, double z, double slack)
+    {
+        var reach = Math.Max(1e-6 * hole.SolidSize, 1e3 * slack);
+
+        if (!(reach > 0.0) || double.IsInfinity(reach))
+        {
+            return false;
+        }
+
+        for (var dz = -1; dz <= 1; dz++)
+        {
+            for (var dy = -1; dy <= 1; dy++)
+            {
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    var steps = (dx * dx) + (dy * dy) + (dz * dz);
+
+                    if (steps == 0)
+                    {
+                        continue;
+                    }
+
+                    var scale = reach / Math.Sqrt(steps);
+                    var (px, py, pz) = (x + (scale * dx), y + (scale * dy), z + (scale * dz));
+
+                    if (SolidDistance(px, py, pz) <= slack && hole.SolidDistance(px, py, pz) >= 0.25 * reach)
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The axis-aligned box that contains this box, tilted or not.</summary>
