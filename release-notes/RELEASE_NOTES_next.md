@@ -924,3 +924,8 @@ Carried forward from v26.1.0 until they change:
   under its name: a time-of-flight spectrum from one model. The species do not repel one
   another. Other commands that fly a single ion (preview, pictures, studies) refuse such a
   model and say so. `docs/model-format.md`.
+
+- **A cloud of ions is flown on every processor.** A run of a model with a `cloud` (no space
+  charge) now flies its ions on all cores: 4,000 ions through the einzel lens take 6 s where
+  they took 38 s on an 8-core machine. Results are identical to before, to the last digit.
+  `einzel estimate` still quotes the one-processor time for a cloud and says so.

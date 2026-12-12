@@ -1095,27 +1095,84 @@ public static class FiguresOfMerit
         var events = new List<IonEvent>(cloud.Length);
         var gaveUp = new List<(TrajectoryOutcome Outcome, double Seconds)>();
 
-        // When each ion is born, where the cloud declares a window: every time below is then
-        // on the instrument's clock, the ion's birth and its flight together.
+        // THE FLIGHTS, ACROSS CORES. Each ion is flown alone: its own launch, its own
+        // collision stream, its own record of planes, and a field that is only read. So
+        // which thread flies it, and when, changes nothing it computes, and the flights are
+        // handed out to every processor. What is NOT order-free is everything said about
+        // them afterwards - the lists of arrivals, the loss table, the warnings a caller
+        // hears - so those are made below, on this thread, in the order of the ions, from
+        // results kept by index. The cloud's result is then the serial loop's to the bit,
+        // whatever the thread count; `CloudAcrossCoresTests` holds it to that.
+        var flown = new TrajectoryResult[cloud.Length];
+        var samplers = new Transport.Collisions.CollisionSampler?[cloud.Length];
+        var crossings = record is null ? null : new PlaneCrossings?[cloud.Length];
+        var failures = new System.Runtime.ExceptionServices.ExceptionDispatchInfo?[cloud.Length];
+        var flownBy = new int[cloud.Length];
+        var beforeFlight = BeforeFlightForTest.Value;
+
+        void FlyOne(int index)
+        {
+            try
+            {
+                // One stream per ion, derived from the declared seed and the ion's
+                // position in the cloud, so a run is reproducible from its manifest and
+                // raising the ion count does not change the flight of any ion already
+                // drawn. The seed and the index go in separately and are mixed, never
+                // added: seed + index gave every ion a stream correlated with its
+                // neighbor's.
+                // Recorded at the model's planes only where the caller asked for the record. It
+                // moves nothing: a recorded flight is the unrecorded one to the last bit.
+                var planes = crossings is null ? null : PlaneRecord.For(model);
+
+                flownBy[index] = Environment.CurrentManagedThreadId;
+                beforeFlight?.Invoke(index);
+
+                flown[index] = DeclaredFlight.Fly(
+                    model, gas, species, field, settings, detector, in cloud[index], index,
+                    IonCloud.BirthTime(model.Cloud, index), null, out samplers[index], planes);
+
+                if (crossings is not null)
+                {
+                    crossings[index] = planes;
+                }
+            }
+            catch (Exception failure)
+            {
+                // Kept, not thrown from the pool: a parallel loop would wrap it in an
+                // aggregate, and which ion's failure a caller saw would depend on timing.
+                failures[index] = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure);
+            }
+        }
+
+        var threads = CloudThreads(cloud.Length);
+
+        if (threads > 1)
+        {
+            Parallel.For(0, cloud.Length, new ParallelOptions { MaxDegreeOfParallelism = threads }, FlyOne);
+        }
+        else
+        {
+            for (var index = 0; index < cloud.Length; index++)
+            {
+                FlyOne(index);
+
+                // On one thread a failure ends the flight where it happened, as it always did.
+                failures[index]?.Throw();
+            }
+        }
+
+        // The failure of the first ion to have one, which is the one a serial flight meets.
+        Array.Find(failures, failure => failure is not null)?.Throw();
+
         for (var index = 0; index < cloud.Length; index++)
         {
-            var start = cloud[index];
+            // When the ion was born, where the cloud declares a window: every time below is
+            // then on the instrument's clock, the ion's birth and its flight together.
             var born = IonCloud.BirthTime(model.Cloud, index);
+            var result = flown[index];
+            var sampler = samplers[index];
 
-            // One stream per ion, derived from the declared seed and the ion's
-            // position in the cloud, so a run is reproducible from its manifest and
-            // raising the ion count does not change the flight of any ion already
-            // drawn. The seed and the index go in separately and are mixed, never
-            // added: seed + index gave every ion a stream correlated with its
-            // neighbor's.
-            // Recorded at the model's planes only where the caller asked for the record. It
-            // moves nothing: a recorded flight is the unrecorded one to the last bit.
-            var crossed = record is null ? null : PlaneRecord.For(model);
-
-            var result = DeclaredFlight.Fly(
-                model, gas, species, field, settings, detector, in start, index, born, null, out var sampler, crossed);
-
-            record?.Take(model, index, crossed, born);
+            record?.Take(model, index, crossings![index], born);
 
             var missed = tally.IsMiss(result.Outcome, result.FinalState.Position);
 
@@ -1204,8 +1261,36 @@ public static class FiguresOfMerit
             DetectorWarnings = tally.Warning() is { } beyond ? [beyond] : [],
             Warnings = Unfinished(gaveUp, cloud.Length, together: false, report),
             Finished = gaveUp.Count == 0,
+            FlightThreads = flownBy.Distinct().Count(),
         };
     }
+
+    /// <summary>
+    /// For tests alone: how many threads a cloud's flights may use, in place of one a
+    /// processor. Per asynchronous flow, so tests running beside each other do not see it.
+    /// </summary>
+    internal static readonly AsyncLocal<int?> CloudThreadsForTest = new();
+
+    /// <summary>
+    /// For tests alone: called with an ion's index as its flight begins, on the thread flying
+    /// it, so a test can make a chosen ion's flight fail. Null everywhere else.
+    /// </summary>
+    internal static readonly AsyncLocal<Action<int>?> BeforeFlightForTest = new();
+
+    /// <summary>The fewest ions a cloud may have and still be flown on several threads.</summary>
+    /// <remarks>
+    /// Handing a loop to the pool costs tens of microseconds, which is a whole flight
+    /// through an analytic field. Below this a cloud is flown on the calling thread.
+    /// </remarks>
+    internal const int FewestIonsAcrossCores = 16;
+
+    /// <summary>How many threads the flights of a cloud of this many ions use.</summary>
+    /// <param name="ions">The cloud's ion count.</param>
+    /// <returns>One for the calling thread alone; otherwise one a processor.</returns>
+    internal static int CloudThreads(int ions) =>
+        CloudThreadsForTest.Value is { } forced
+            ? Math.Max(1, forced)
+            : ions >= FewestIonsAcrossCores ? Environment.ProcessorCount : 1;
 
     /// <summary>
     /// The warning a cloud earns when the integrator gave up on any of its members, sent to
