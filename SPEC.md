@@ -1137,6 +1137,10 @@ is memory-bandwidth bound, which is why study-level parallelism tops out near 5x
 cores while a pure-arithmetic control keeps scaling, and bandwidth is the one thing a GPU
 does bring.
 
+**The volume sweep is threaded (2026-12-12)**: bit-identical to one thread, 1.1x to 1.9x on
+the shipped 3-D templates on eight cores, 4 to 17 percent slower on one processor
+(`ThreadedSweepTests`, 23 cases; `docs/numerics.md`, "A threaded red-black sweep, measured").
+
 `docs/gpu-handoff.md` carries the probe that makes this measurement on any machine in about
 ten minutes, what to look for in its output, and which of the two candidate kernels to port
 once it is known. It is written to be picked up on different hardware, since that is the
