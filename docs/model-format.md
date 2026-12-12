@@ -1,4 +1,4 @@
-# Model format, schema 0.28
+# Model format, schema 0.31
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -1676,7 +1676,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.28 all load, and a test reads a document at every version the
+Schema 0.1 through 0.31 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1692,7 +1692,8 @@ on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 
 volume electrode, 0.22 the `mesh` electrode read from an STL file, 0.23 `scale` and
 `rotate` on a mesh, 0.24 further detector `planes`, 0.25 `subtract` on a
 cross-section electrode, 0.26 `record` planes, 0.27 a `birthWindow` on the source
-cloud, and 0.28 `species` in a run that flies trajectories. All
+cloud, 0.28 `species` in a run that flies trajectories, and 0.31 a `source` on a
+species. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,
@@ -1984,6 +1985,54 @@ the terminal list each. Every command that flies one ion - `preview`, the pictur
 regime profile, a figure of merit in `test` or a study - refuses such a model at
 `/species`, naming `einzel run`, where flying the first species would have looked like an
 answer.
+
+### A source for each species: several starting populations (schema 0.31)
+
+A species flown as trajectories may carry a `source` of its own, which stands in place of
+the model's for that species. It is the same object the model's `source` is, `cloud`
+included, so one model can hold several starting populations that differ in where and how
+they start and not only in mass:
+
+```json
+"species": [
+  { "name": "onAxis",  "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 1 },
+  { "name": "offAxis", "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 1,
+    "source": {
+      "position":              { "value": [-100, 2, 0], "unit": "mm" },
+      "direction":             { "value": [1, 0, 0] },
+      "accelerationPotential": { "value": 4, "unit": "kV" },
+      "cloud": { "ions": 500, "seed": 7, "transverseSpread": { "value": 0.2, "unit": "mm" } }
+    } }
+],
+"source": { "position": { "value": [-100, 0, 0], "unit": "mm" }, "direction": { "value": [1, 0, 0] },
+            "accelerationPotential": { "value": 4, "unit": "kV" } }
+```
+
+- **A species with no `source` starts from the model's**, exactly as before: a 0.28
+  document gives the same result, to the bit.
+- **Two species may have the same mass-to-charge and different sources.** That is how two
+  clouds of one ion are written. Names still have to differ, since results are reported
+  under them.
+- **A species' source takes nothing from the model's.** Every key it needs (`position`,
+  `direction`, `accelerationPotential`) is written in it, and its `cloud`, where it has
+  one, is its own: its ion count, seed, spreads and `birthWindow`.
+- **The model's `source` is required unless every species carries its own**, and refused
+  when every species does, since nothing would start from it.
+- **Each species is still the single-ion run**, now of a model with that ion and that
+  source. A test holds each to it: flight time to the bit, cloud and plane record as the
+  same document, crossings file to the byte. The result gives `sourcePositionMm` for a
+  species that declares its own source and omits it for one that starts from the model's.
+
+Everything checked of the model's source is checked of each species' by the same code, and
+reported at the species with its name: `/species/1/source/position` for a source inside an
+electrode or behind a detector plane, `/species/1/source/cloud/birthWindow` for a window
+past the flight-time limit, and so on. How many ions a species stands for is still its
+`population`, so `cloud.population` in a species' source is refused as it is in the model's.
+
+**Trajectory runs only.** Where a density is stepped, every population is seeded from the
+one shape the model's source gives (see above), and a `source` on a species is refused at
+`/species/N/source`. Space charge between the populations is not modeled, as for any
+species flown as trajectories.
 
 ### What a mixture run reports
 

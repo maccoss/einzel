@@ -161,15 +161,19 @@ packet may start at rest for a pulsed extraction. See
 
 What differs:
 
-- **One source per model, and a detector made of planes.** A detector is a plane with a
+- **One source per model unless a species has its own, and a detector made of planes.** A detector is a plane with a
   normal, optionally a disc of a given radius; it may have further named planes (schema
   0.24) and electrodes that collect, and a flight ends at whichever it reaches first.
   Electrodes also stop ions and every loss is named by electrode.
-  There is no list of separate particle groups.
+  The nearest thing to a list of particle groups is `species`, below.
 - **Several masses are several `species`, each flown alone.** A trajectory run of a model
   with a `species` list flies each one through the same field and reports each (schema
   0.28). They do not repel one another; ions that do are a density run with a mean field,
   or one species with `direct` or `pic` space charge.
+- **Several starting groups are `species` with a `source` each.** A species may carry its
+  own `source` (position, direction, energy and cloud) in place of the model's (schema
+  0.31), and two species may be the same ion, so two clouds at two places are two species.
+  Trajectory runs only.
 - **The distributions are fixed kinds, not a list you write.** Positions and energy
   are Gaussian, thermal velocities are Maxwellian at the declared temperature, and
   `divergence` fills a cone uniformly in solid angle. There is no arithmetic or

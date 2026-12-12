@@ -698,6 +698,12 @@ public sealed record FlownSpeciesJson
     /// </summary>
     public double? Population { get; init; }
 
+    /// <summary>
+    /// Where this species starts, in millimeters, where it declares a source of its own;
+    /// absent where it starts from the model's.
+    /// </summary>
+    public IReadOnlyList<double>? SourcePositionMm { get; init; }
+
     /// <summary>The flight time of its one nominal ion, with its convergence evidence.</summary>
     public required MeasuredJson FlightTime { get; init; }
 
@@ -2529,7 +2535,8 @@ public static class RunCommand
     /// <remarks>
     /// <para>
     /// <b>Each species is the single-ion run</b>: its own convergence study, its own cloud
-    /// where the model launches one, its own record at the model's planes - made by
+    /// where the model launches one (from its own source, where the species declares one),
+    /// its own record at the model's planes - made by
     /// <see cref="Flown"/> on <see cref="CompiledModel.ForSpecies"/>, so a species of a
     /// mixture is flown exactly as that ion would be in a model of its own, to the bit.
     /// The field is solved once, since nothing in it depends on the ion.
@@ -2593,6 +2600,9 @@ public static class RunCommand
                 MassToChargeDa = Quantity.Si(member.MassSi, Dimension.MassDimension).In("u") / Math.Abs(charges),
                 ChargeNumber = charges,
                 Population = member.Population > 0.0 ? member.Population : null,
+                SourcePositionMm = member.Source is { } own
+                    ? [own.Position.X * 1e3, own.Position.Y * 1e3, own.Position.Z * 1e3]
+                    : null,
                 FlightTime = one.FlightTime,
                 Outcome = one.Outcome,
                 Completed = one.Completed,
