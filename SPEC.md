@@ -3966,7 +3966,10 @@ the UI and render threads.
     uniform along the sweep**: doubling the mesh moves R by 16.9 per cent at 8 ms and
     0.8 per cent at 128 ms, so refining flattens the sweep and the exponent over that
     range reads 0.306 / 0.252 / 0.215 at 256 / 512 / extrapolated against the law's
-    0.250. A position, a transit or a transmission from these runs stands; a width or a
+    0.250. The 32 ms rung has since been refined (38.80 at 512 intervals against 37.34 at
+    256, about 39.7 extrapolated), and the sweep bends: the exponent is 0.300 then 0.205
+    at 512 and about 0.24 then 0.19 extrapolated, on the law from 8 to 32 ms and flatter
+    than it from 32 to 128 ms, for a reason not established. A position, a transit or a transmission from these runs stands; a width or a
     resolving power carries the caveat. The gap to Hernandez's 100-250 is now arithmetic: his ramps
     (×1.3-1.8), his flow (×1.3), and an accumulation plateau this tunnel lacks, leaving
     ~1.5 unresolved in the width. `mobilityResolvingPower` is a Class B figure of merit.
