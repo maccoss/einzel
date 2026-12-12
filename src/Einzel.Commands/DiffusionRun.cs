@@ -282,7 +282,7 @@ public static class DiffusionRun
             var declared = model.Species[s];
             var (species, mobility) = MemberOf(declared, gas);
 
-            mobilities.Add(declared.Mobility with { ZeroFieldSi = mobility.ZeroFieldSi });
+            mobilities.Add(declared.SteppedMobility with { ZeroFieldSi = mobility.ZeroFieldSi });
 
             var seeded = seeds[s];
 
@@ -640,12 +640,11 @@ public static class DiffusionRun
             Quantity.Si(declared.MassSi, Dimension.MassDimension),
             Quantity.Si(declared.ChargeSi, Dimension.Charge));
 
-        var mobility = declared.Mobility.Derived
+        var stepped = declared.SteppedMobility;
+
+        var mobility = stepped.Derived
             ? Mobility.FromCrossSection(gas, species)
-            : new Mobility(
-                declared.Mobility.ZeroFieldSi,
-                declared.Mobility.Alpha,
-                declared.Mobility.ValidToTownsend);
+            : new Mobility(stepped.ZeroFieldSi, stepped.Alpha, stepped.ValidToTownsend);
 
         return (species, mobility);
     }

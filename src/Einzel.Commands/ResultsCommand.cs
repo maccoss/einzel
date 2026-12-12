@@ -213,6 +213,17 @@ public static class ResultsCommand
         // and an edit that left the model invalid failed after the run had finished.
         var text = File.ReadAllText(absolute);
 
+        // Several species flown as trajectories have no one ion for these figures to be of.
+        // Refused before the run and not at the first figure after it: the run would
+        // finish, store a manifest and a result, and only then be refused, leaving a
+        // stored run behind a view that says it could not be made. A model that does not
+        // validate is left to the run, which says why.
+        if (ModelValidator.Validate(Io.ModelJson.Parse(text), null, Path.GetDirectoryName(absolute)).Model
+            is { IsFlownMixture: true } several)
+        {
+            _ = Transport.IonSpecies.FromModel(several);
+        }
+
         var (figures, warnings) = preview
             ? FromPreview(absolute)
             : FromRun(absolute, text, timestampUtc ?? DateTimeOffset.UtcNow, progress, stopping);

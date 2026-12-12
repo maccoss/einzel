@@ -271,6 +271,7 @@ public static class ModelValidator
         ValidateGeometryConsistency(model, errors);
         ValidateBeam(model, errors);
         ValidateBirth(model, modes, errors);
+        ValidateFlownMixture(model, errors);
 
         return errors.Count > 0 ? new ModelValidation(null, errors) : new ModelValidation(model, errors);
     }
@@ -391,6 +392,28 @@ public static class ModelValidator
                 + $"clock ({model.MaximumFlightTimeSi * 1e6:G6} us): an ion born at the limit is never flown",
                 "shorten the window or raise \"maximumFlightTime\"");
         }
+    }
+
+    /// <summary>What several species flown as trajectories cannot be combined with.</summary>
+    /// <remarks>
+    /// Each species is flown alone through the one field, so nothing that makes ions act on
+    /// one another can be honored: the space-charge packet carries one mass.
+    /// </remarks>
+    private static void ValidateFlownMixture(CompiledModel model, List<EinzelError> errors)
+    {
+        if (!model.IsFlownMixture || !model.ModelsSpaceCharge)
+        {
+            return;
+        }
+
+        errors.Add(new EinzelError
+        {
+            Code = ErrorCodes.SchemaInvalid,
+            Path = "/transport/spaceCharge",
+            Constraint = $"spaceCharge '{model.SpaceChargeMode}' flies one packet of one mass, and this "
+                + "model flies several species, each alone",
+            Suggestion = "set \"spaceCharge\": \"none\", or model one ion with \"ion\"",
+        });
     }
 
     private static void ValidateSchemaVersion(ModelDocument document, List<EinzelError> errors)
@@ -6272,23 +6295,10 @@ public static class ModelValidator
             return [];
         }
 
-        // A density per species is what a mixture is stepped as, and there is no trajectory
-        // equivalent in this build: the packet integrator flies one species at a time. Refused
-        // by name rather than run as the first population, which would separate nothing and
-        // look exactly like a result.
-        if (!modes.Contains("diffusion"))
-        {
-            errors.Add(new EinzelError
-            {
-                Code = ErrorCodes.SchemaInvalid,
-                Path = "/species",
-                Constraint = "several ion populations are stepped as several densities, which is the "
-                    + "diffusive mode; this run has no diffusive phase",
-                Suggestion = "set \"transport\": { \"mode\": \"diffusion\" }, or give the sequence a "
-                    + "diffusive phase, or model one ion at a time with \"ion\"",
-            });
-            return [];
-        }
+        // A run that steps no density flies each species as trajectories through the one
+        // field (schema 0.28): the masses do not act on one another there, so it is the
+        // single-ion run made once a species. What such a run cannot use is refused below.
+        var flown = !modes.Contains("diffusion");
 
         // The cloud's spatial spread still shapes every species' seed - that is geometry, and one
         // source really does emit them all from one place. Its POPULATION is the singular form of
@@ -6318,16 +6328,16 @@ public static class ModelValidator
         var phaseModes = timeline
             .Select(phase => phase.Mode ?? document.Transport?.Mode ?? "trajectory");
 
-        if (phaseModes.Any(mode => !string.Equals(mode, "diffusion", StringComparison.Ordinal)))
+        if (!flown && phaseModes.Any(mode => !string.Equals(mode, "diffusion", StringComparison.Ordinal)))
         {
             errors.Add(new EinzelError
             {
                 Code = ErrorCodes.SchemaInvalid,
                 Path = "/species",
-                Constraint = "several ion populations are stepped as densities in every phase; this "
-                    + "timeline has a phase that flies trajectories",
-                Suggestion = "set every phase's mode to \"diffusion\", or run that sequence with a "
-                    + "single \"ion\"",
+                Constraint = "several ion populations are stepped as densities in every phase or flown "
+                    + "as trajectories in every phase; this timeline has phases of both kinds",
+                Suggestion = "set every phase's mode to \"diffusion\", or every phase's to "
+                    + "\"trajectory\", or run that sequence with a single \"ion\"",
             });
             return [];
         }
@@ -6440,6 +6450,50 @@ public static class ModelValidator
                     Observed = new ObservedValue(rate.Value, "1/s"),
                     Suggestion = "omit it for a packet alone",
                 });
+                continue;
+            }
+
+            // Flown as trajectories, a species is the cloud's ion count of them: a beam is a
+            // density's, and a population is only how many real ions each trajectory stands
+            // for, which may be left unsaid.
+            if (flown)
+            {
+                if (rate.Value > 0.0)
+                {
+                    errors.Add(new EinzelError
+                    {
+                        Code = ErrorCodes.SchemaInvalid,
+                        Path = $"{at}/rate",
+                        Constraint = "a beam of a species is ions added to a density as it is stepped, "
+                            + "and this run flies trajectories in every phase",
+                        Observed = new ObservedValue(rate.Value, "1/s"),
+                        Suggestion = "remove the rate; a source that launches over a time is "
+                            + "\"birthWindow\" on the cloud",
+                    });
+                    continue;
+                }
+
+                if (member.Population < 0.0)
+                {
+                    errors.Add(new EinzelError
+                    {
+                        Code = ErrorCodes.ValueOutOfBounds,
+                        Path = $"{at}/population",
+                        Constraint = "a population cannot be negative",
+                        Observed = new ObservedValue(member.Population, "1"),
+                        Suggestion = "omit it, or say how many ions of this species there are",
+                    });
+                    continue;
+                }
+
+                // A mobility is not needed to fly an ion; one that is declared is still checked.
+                compiled.Add(new CompiledSpecies(
+                    member.Name,
+                    massToCharge.Value.SiValue * Math.Abs(member.ChargeNumber),
+                    Quantity.From(member.ChargeNumber, "e").SiValue,
+                    ValidateMobility(member.Mobility, $"{at}/mobility", gas, p, errors),
+                    member.Population,
+                    0.0));
                 continue;
             }
 

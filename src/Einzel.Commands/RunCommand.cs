@@ -667,6 +667,66 @@ public sealed record RunOutcome
     /// <c>results/&lt;model&gt;.crossings.csv</c>.
     /// </summary>
     public IReadOnlyList<PlaneRecordJson>? Recorded { get; init; }
+
+    /// <summary>
+    /// What each species of a mixture flown as trajectories did, in the order declared; absent
+    /// for every other run.
+    /// </summary>
+    /// <remarks>
+    /// Beside <see cref="Mixture"/>, which is several densities stepped together. Here each
+    /// species was flown alone, so each carries what a single-ion run carries and the run as a
+    /// whole has no flight time of its own.
+    /// </remarks>
+    public IReadOnlyList<FlownSpeciesJson>? Flown { get; init; }
+}
+
+/// <summary>One species of a mixture flown as trajectories: what a single-ion run reports, by name.</summary>
+public sealed record FlownSpeciesJson
+{
+    /// <summary>The species' name, as the model declares it.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>Its mass-to-charge ratio, in daltons per elementary charge.</summary>
+    public required double MassToChargeDa { get; init; }
+
+    /// <summary>Its charge number, signed.</summary>
+    public required int ChargeNumber { get; init; }
+
+    /// <summary>
+    /// How many real ions of it the model declares, or absent where it declares none. Not used
+    /// by the flight: the species do not act on one another.
+    /// </summary>
+    public double? Population { get; init; }
+
+    /// <summary>The flight time of its one nominal ion, with its convergence evidence.</summary>
+    public required MeasuredJson FlightTime { get; init; }
+
+    /// <summary>How that flight ended.</summary>
+    public required string Outcome { get; init; }
+
+    /// <summary>Whether the engine finished this species' flights.</summary>
+    public required bool Completed { get; init; }
+
+    /// <summary>Where the nominal ion ended, in millimeters.</summary>
+    public required IReadOnlyList<double> FinalPositionMm { get; init; }
+
+    /// <summary>The nominal flight's largest relative energy drift, or not a number where none is measured.</summary>
+    public required double MaximumRelativeEnergyDrift { get; init; }
+
+    /// <summary>The gas regime for this species, where the model declares a gas.</summary>
+    public RegimeJson? Regime { get; init; }
+
+    /// <summary>Steps the nominal flight accepted.</summary>
+    public required int AcceptedSteps { get; init; }
+
+    /// <summary>Distance the nominal flight advanced analytically, in meters.</summary>
+    public required double AnalyticDriftDistanceM { get; init; }
+
+    /// <summary>What this species' cloud did, where the model launches one.</summary>
+    public EnsembleOutcome? Ensemble { get; init; }
+
+    /// <summary>What was recorded of this species at the model's planes, where it declares any.</summary>
+    public IReadOnlyList<PlaneRecordJson>? Recorded { get; init; }
 }
 
 /// <summary>
@@ -2442,6 +2502,167 @@ public static class RunCommand
                 validation);
         }
 
+        var stem = Path.GetFileNameWithoutExtension(validation.ModelPath);
+        var artifacts = new List<string>();
+
+        Directory.CreateDirectory(project.Results);
+        var manifestPath = Path.Combine(project.Results, $"{stem}.manifest.json");
+        artifacts.Add(Path.GetRelativePath(project.Root, manifestPath));
+
+        // Several species flown as trajectories are the single-ion run made once a species,
+        // through the one field solved above: nothing in a field depends on the ion.
+        var run = model.IsFlownMixture
+            ? FlownMixture(
+                model, field, fieldWarnings, validation, project, inputHashes, document.SchemaVersion,
+                timestampUtc, stem, artifacts, exportVtu, announce)
+            : Flown(
+                model, field, fieldWarnings, validation, project, inputHashes, document.SchemaVersion,
+                timestampUtc, stem, artifacts, exportVtu, announce);
+
+        var resultPath = Path.Combine(project.Results, $"{stem}.result.json");
+        WriteRunPair(project, manifestPath, run.Manifest, resultPath, run);
+
+        return (run with { Artifacts = [.. artifacts, Path.GetRelativePath(project.Root, resultPath)] }, validation);
+    }
+
+    /// <summary>Flies each species of a mixture whose run steps no density.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Each species is the single-ion run</b>: its own convergence study, its own cloud
+    /// where the model launches one, its own record at the model's planes - made by
+    /// <see cref="Flown"/> on <see cref="CompiledModel.ForSpecies"/>, so a species of a
+    /// mixture is flown exactly as that ion would be in a model of its own, to the bit.
+    /// The field is solved once, since nothing in it depends on the ion.
+    /// </para>
+    /// <para>
+    /// <b>They do not act on one another</b>, which the run says: flown alone, each species
+    /// is what several separate runs would give. A mixture whose populations push on each
+    /// other is a density run with a mean field.
+    /// </para>
+    /// <para>
+    /// The run as a whole has no flight time, as a run of several densities has none: each
+    /// species' is under <see cref="RunOutcome.Flown"/>.
+    /// </para>
+    /// </remarks>
+    private static RunOutcome FlownMixture(
+        CompiledModel model,
+        Fields.IElectrostaticField field,
+        IReadOnlyList<ValidityWarning> fieldWarnings,
+        ValidateOutcome validation,
+        ProjectLayout project,
+        IReadOnlyDictionary<string, string> inputHashes,
+        string schemaVersion,
+        DateTimeOffset timestampUtc,
+        string stem,
+        List<string> artifacts,
+        bool exportVtu,
+        Action<string>? announce)
+    {
+        var flown = new List<FlownSpeciesJson>(model.Species.Count);
+        var carried = new List<ValidityWarning>
+        {
+            new(
+                "mixture.flown-apart",
+                $"the {model.Species.Count} species were each flown alone through the same field, so "
+                + "they do not act on one another: each is what a run of that ion by itself gives. "
+                + "Each species' flight time and figures are reported under its own name",
+                WarningSeverity.Provenance),
+        };
+
+        RunOutcome? last = null;
+
+        for (var i = 0; i < model.Species.Count; i++)
+        {
+            var member = model.Species[i];
+
+            announce?.Invoke(string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"  flying species '{member.Name}', {i + 1} of {model.Species.Count}"));
+
+            var one = Flown(
+                model.ForSpecies(i), field, fieldWarnings, validation, project, inputHashes, schemaVersion,
+                timestampUtc, $"{stem}.{SpeciesFileName(member.Name, i)}", artifacts, exportVtu, announce);
+
+            last = one;
+
+            var charges = (int)Math.Round(member.ChargeSi / Quantity.From(1, "e").SiValue);
+
+            flown.Add(new FlownSpeciesJson
+            {
+                Name = member.Name,
+                MassToChargeDa = Quantity.Si(member.MassSi, Dimension.MassDimension).In("u") / Math.Abs(charges),
+                ChargeNumber = charges,
+                Population = member.Population > 0.0 ? member.Population : null,
+                FlightTime = one.FlightTime,
+                Outcome = one.Outcome,
+                Completed = one.Completed,
+                FinalPositionMm = one.FinalPositionMm,
+                MaximumRelativeEnergyDrift = one.MaximumRelativeEnergyDrift,
+                Regime = one.Regime,
+                AcceptedSteps = one.AcceptedSteps,
+                AnalyticDriftDistanceM = one.AnalyticDriftDistanceM,
+                Ensemble = one.Ensemble,
+                Recorded = one.Recorded,
+            });
+
+            // The run's own list holds each code once, from the first species that earned it
+            // and saying which: every species' whole list is on its own flight time.
+            foreach (var warning in one.FlightTime.Warnings)
+            {
+                if (carried.All(held => held.Code != warning.Code)
+                    && Enum.TryParse<WarningSeverity>(warning.Severity, out var severity))
+                {
+                    carried.Add(new ValidityWarning(
+                        warning.Code, $"species '{member.Name}': {warning.Message}", severity));
+                }
+            }
+        }
+
+        return new RunOutcome
+        {
+            Manifest = last!.Manifest,
+            FlightTime = MeasuredJson.From(
+                new Measured(
+                    Quantity.Si(double.NaN, Dimension.TimeDimension),
+                    UncertaintyInterval.Symmetric(
+                        Quantity.Si(double.NaN, Dimension.TimeDimension),
+                        Quantity.Si(0.0, Dimension.TimeDimension),
+                        1.0),
+                    new Evidence.Convergence("several species, each flown alone", double.NaN, 0.0, double.NaN),
+                    carried),
+                "us"),
+            Outcome = "SpeciesFlown",
+            Completed = flown.All(member => member.Completed),
+            FinalPositionMm = [],
+            MaximumRelativeEnergyDrift = double.NaN,
+            AcceptedSteps = flown.Sum(member => member.AcceptedSteps),
+            AnalyticDriftDistanceM = 0.0,
+            Artifacts = artifacts,
+            HasFlightTime = false, // several ions, each with its own under `flown`
+            Flown = flown,
+        };
+    }
+
+    /// <summary>Flies one ion's run: its flight time, and its cloud and record where declared.</summary>
+    /// <remarks>
+    /// What <see cref="Execute"/> does for a trajectory model once the field is solved, up to
+    /// but not including the write of the result. Files it writes are named from
+    /// <paramref name="stem"/> and added to <paramref name="artifacts"/>.
+    /// </remarks>
+    private static RunOutcome Flown(
+        CompiledModel model,
+        Fields.IElectrostaticField field,
+        IReadOnlyList<ValidityWarning> fieldWarnings,
+        ValidateOutcome validation,
+        ProjectLayout project,
+        IReadOnlyDictionary<string, string> inputHashes,
+        string schemaVersion,
+        DateTimeOffset timestampUtc,
+        string stem,
+        List<string> artifacts,
+        bool exportVtu,
+        Action<string>? announce)
+    {
         var species = IonSpecies.FromModel(model);
 
         var launch = new PhaseState(
@@ -2567,7 +2788,7 @@ public static class RunCommand
             // the result re-attaches to whatever else still matches.
             ModelPath = RunManifest.Portable(
                 Path.GetRelativePath(project.Root, validation.ModelPath)),
-            SchemaVersion = document.SchemaVersion,
+            SchemaVersion = schemaVersion,
             EngineVersion = EngineBuild.Version,
             SolverBehaviourVersion = EngineBuild.SolverBehaviourVersion,
             TransportMode = model.TransportMode,
@@ -2576,8 +2797,6 @@ public static class RunCommand
             CreatedUtc = timestampUtc.ToUniversalTime().ToString("O"),
         };
 
-        var stem = Path.GetFileNameWithoutExtension(validation.ModelPath);
-        var artifacts = new List<string>();
 
         // Assembled here rather than at the result, because the exported file must carry
         // the same set (GRD-2) and two expressions for "the warnings on this run" is how
@@ -2591,10 +2810,6 @@ public static class RunCommand
 
         var flightTime = Carry(
             MeshUncertainty.Combine(study.FlightTime, mesh), [.. fieldWarnings, .. detectorWarnings]);
-
-        Directory.CreateDirectory(project.Results);
-        var manifestPath = Path.Combine(project.Results, $"{stem}.manifest.json");
-        artifacts.Add(Path.GetRelativePath(project.Root, manifestPath));
 
         if (exportVtu)
         {
@@ -2727,10 +2942,7 @@ public static class RunCommand
             run = run with { Recorded = record.Summarize(model, species) };
         }
 
-        var resultPath = Path.Combine(project.Results, $"{stem}.result.json");
-        WriteRunPair(project, manifestPath, manifest, resultPath, run);
-
-        return (run with { Artifacts = [.. artifacts, Path.GetRelativePath(project.Root, resultPath)] }, validation);
+        return run;
     }
 
     /// <summary>Writes a run's manifest and result as one set: both or neither.</summary>

@@ -1,3 +1,4 @@
+using Einzel.Core.Errors;
 using Einzel.Core.Model;
 using Einzel.Core.Units;
 
@@ -97,6 +98,23 @@ public readonly record struct IonSpecies
     public static IonSpecies FromModel(CompiledModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
+
+        // Several species flown as trajectories have no "the" ion. The model's own mass and
+        // charge are then the first species', and a consumer that flew that one would report
+        // one species' flight as the model's and say nothing: refused here, where every such
+        // consumer gets its ion, so one added later is refused without being remembered.
+        if (model.IsFlownMixture)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.RegimeInvalid,
+                Path = "/species",
+                Constraint = "this command flies one ion, and the model declares "
+                    + $"{model.Species.Count} species flown as trajectories; einzel run flies each of them",
+                Suggestion = "use einzel run, or make a copy of the model with one of the species as its \"ion\"",
+            });
+        }
+
         return new IonSpecies(model.MassSi, model.ChargeSi);
     }
 

@@ -312,6 +312,29 @@ public sealed record CompiledModel
     /// <summary>Whether the model describes several ion populations at once.</summary>
     public bool IsMixture => Species.Count > 1;
 
+    /// <summary>
+    /// Whether this is a mixture whose run steps no density, so each species is flown as
+    /// trajectories through the one field.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="MassSi"/> and <see cref="ChargeSi"/> are then the first species' alone, and a
+    /// consumer that flies "the" ion would fly that one and say nothing; see
+    /// <see cref="ForSpecies"/>, which is how each is flown.
+    /// </remarks>
+    public bool IsFlownMixture => IsMixture && !Modes.Contains("diffusion");
+
+    /// <summary>This model with one of its species as its only ion.</summary>
+    /// <param name="index">Which species, by its place in <see cref="Species"/>.</param>
+    /// <returns>A model that is not a mixture and flies that species.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">No such species.</exception>
+    public CompiledModel ForSpecies(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Species.Count);
+
+        return this with { MassSi = Species[index].MassSi, ChargeSi = Species[index].ChargeSi, Species = [] };
+    }
+
     /// <summary>The density grid, for the diffusive mode. Null when none applies.</summary>
     public CompiledDensityGrid? DensityGrid { get; init; }
 
@@ -842,7 +865,8 @@ public sealed record CompiledMobility(
 /// <param name="ChargeSi">Charge, in coulombs, signed.</param>
 /// <param name="Mobility">
 /// Its mobility, or a derived marker: Mason-Schamp needs the ion assembled and validation does
-/// not have it, so the derivation happens where the run does.
+/// not have it, so the derivation happens where the run does. Null only for a species flown
+/// as trajectories that declares none and whose gas gives none: a flight needs no mobility.
 /// </param>
 /// <param name="Population">How many real ions of it there are at the start.</param>
 /// <param name="RateIonsPerSecond">Ions of it arriving each second as a beam, or zero.</param>
@@ -850,9 +874,19 @@ public sealed record CompiledSpecies(
     string Name,
     double MassSi,
     double ChargeSi,
-    CompiledMobility Mobility,
+    CompiledMobility? Mobility,
     double Population,
-    double RateIonsPerSecond = 0.0);
+    double RateIonsPerSecond = 0.0)
+{
+    /// <summary>The mobility of a species whose run steps a density, which validation requires.</summary>
+    /// <exception cref="InvalidOperationException">
+    /// The species has none: it belongs to a model flown as trajectories, which no density
+    /// run should have been handed.
+    /// </exception>
+    public CompiledMobility SteppedMobility => Mobility
+        ?? throw new InvalidOperationException(
+            $"species '{Name}' has no mobility; one is required wherever a density is stepped");
+}
 
 
 /// <summary>The region a density is tracked over, compiled to SI.</summary>
