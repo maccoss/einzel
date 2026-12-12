@@ -31,6 +31,8 @@
   <ItemGroup>
     <!-- One harness for every memory measurement, linked as source; see the files. -->
     <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\Einzel.Core.Tests\StepSolids.cs" Link="Shared\StepSolids.cs" />
+    <None Include="..\Einzel.Core.Tests\Data\solidcraft\*.step" Link="Data\solidcraft\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

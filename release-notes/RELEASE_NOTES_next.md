@@ -934,3 +934,12 @@ Carried forward from v26.1.0 until they change:
   and `einzel export --mesh` fly every ion of a declared cloud to draw it, and now do so on
   all cores: a still of the rectilinear trap (2,000 ions) takes 2.3 s where it took 5 s.
   The picture is unchanged.
+
+- **An electrode can be read from a STEP file (schema 0.29).** A 3-D `mesh` electrode's
+  `file` may be a STEP file from a CAD program as well as an STL file. The file's own unit
+  is used, so `fileUnit` is not needed. Faces on planes, cylinders, cones, spheres, tori and
+  B-spline surfaces are read (turned and milled parts, and free-form faces such as a
+  hyperbolic rod's); a surface of revolution or extrusion, or an assembly, is refused by
+  name, in which case export STL. `chordTolerance` sets how closely curved faces are
+  followed. Checked against parts written by SolidCraft; other CAD programs have not been
+  tried. `docs/model-format.md`.

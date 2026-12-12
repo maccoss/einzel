@@ -36,6 +36,15 @@ public sealed partial class DocumentationWarningCodeTests(ITestOutputHelper outp
     private static readonly string[] FileExtensions =
         [".json", ".py", ".exe", ".dll", ".html", ".vti", ".vtu", ".csv", ".svg", ".pdf", ".png", ".md", ".txt", ".log"];
 
+    /// <summary>
+    /// Files whose quoted upper-case words are another format's vocabulary and not codes of
+    /// this engine: the STEP reader names the file format's record types (ADVANCED_FACE,
+    /// CLOSED_SHELL), and raises no warning or error code of its own. Extend this list, with
+    /// a reason, rather than loosening the patterns.
+    /// </summary>
+    private static readonly string[] ForeignVocabulary =
+        ["src/Einzel.Core/Geometry/StepReader.cs", "src/Einzel.Core/Geometry/StepFile.cs"];
+
     [Fact]
     public void EveryCodeInTheSourceHasAnEntryAndEveryEntryIsInTheSource()
     {
@@ -47,6 +56,11 @@ public sealed partial class DocumentationWarningCodeTests(ITestOutputHelper outp
             var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
 
             if (relative.Contains("/bin/", StringComparison.Ordinal) || relative.Contains("/obj/", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (ForeignVocabulary.Contains(relative, StringComparer.Ordinal))
             {
                 continue;
             }

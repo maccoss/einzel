@@ -2628,7 +2628,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-seven schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-eight schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -3710,9 +3710,36 @@ vector section draws the bore as a hole in both formats. **It found a defect in 
 holes, shipped in 0.21**: a node on a hole's wall and the plate's face at once - the rim of a
 mouth - was taken for the mouth and left free, 72 nodes of 4,812 where a slot's walls and its
 plate's faces all lie on planes of nodes; fixed in both. **Not done**: a hole that is not convex,
-a mirror image or a stretch along one axis, STEP or any CAD format but STL, a mesh in a
+a mirror image or a stretch along one axis, any CAD format but STL and STEP, a mesh in a
 cross-section, and placing a solved element. RND-13 and RND-15 are about Gmsh's MSH format
 and a boundary-element mesher and are still not built; an STL surface is not a volume mesh.
+
+**STEP import (2026-12-12, schema 0.29).** A `mesh` electrode's file may be a STEP file
+(AP203, AP214, AP242), read by code written for the purpose with no library linked (LIC-1).
+Each solid is cut into a closed surface of triangles when the model is read: faces on
+planes, cylinders, cones, spheres, tori and B-spline surfaces, edges that are lines,
+circles, ellipses or B-spline curves; anything else (a surface of revolution or extrusion,
+an assembly) is refused by name with the advice to export STL. The file's own unit is used
+and a `fileUnit` that disagrees is refused; `chordTolerance` sets how far a triangle may
+stand from a curved face (a two-thousandth of the part by default, never fewer than
+thirty-two sides to a circle; a tolerance that would cut one face into more than two
+million triangles is refused). Evidence, `StepReaderTests` (31 cases) and
+`StepElectrodeTests` (6): twelve kinds of solid written record by record to the standard,
+by code sharing nothing with the reader, each read back closed, facing outward, with its
+corners on the true surface to 1e-12 and its volume converging on its formula in proportion
+to the tolerance (box exact; rod, cone and frustum, ball and the two unequal parts a level
+cuts it into, torus, a pipe bend with and without a seam, a plate with a hole, a rod
+drilled across against a quadrature of what the hole removes, a cube with a hollow); and
+**four parts modeled in and written by a CAD program** (SolidCraft 0.62: three lens tubes
+with rounded mouths, chamfers and cross-drilled holes, and a hyperbolic trap rod on a
+B-spline surface) read to that program's own measured volumes. Through the command line a
+STEP plate flies as the typed plate to 1.7e-11, in millimeters and in inches. By hand, not
+in a test: the three-tube lens from SolidCraft crosses the axis at 129.38 mm against 129.55
+for the same tubes typed (and 129.12 for the 2-D template), and a quadrupole of four
+SolidCraft hyperbolic rods reads 1.5615 V at half a millimeter off axis against 1.5624
+typed and 1.5625 ideal. **Not done**: surfaces of revolution and extrusion, offset surfaces,
+assemblies, IGES; files from any CAD program but SolidCraft; a STEP part's memory in the
+solve's memory statement.
 
 **R4. Seeing and asking about a field.** **First parts done, 2026-11-14.** ~~No verb returns the
 potential or field at a point or along a line~~ - `einzel probe` does, for the composite field at

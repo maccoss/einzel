@@ -1,4 +1,4 @@
-# Model format, schema 0.28
+# Model format, schema 0.29
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -690,7 +690,7 @@ Three simple primitives: `box` (a plate, a segment wall, a housing), `cylinder` 
 tube, a ring - along `x`, `y` or `z`), and `sphere` (a bead, a rounded end). Two more take
 an outline: `prism` (a polygon extruded along an axis) and `revolve` (a polygon swept
 round an axis), each described in its own section below. And one is not typed at all:
-`mesh`, a part exported from a CAD program as an STL file.
+`mesh`, a part exported from a CAD program as an STL or STEP file.
 Everything else is as it is for `solved2d`: repeats, drives, stages, sub-cell
 boundaries, solid electrodes.
 
@@ -704,7 +704,7 @@ Use it when the geometry genuinely varies along all three axes. A device that is
 cross-section extruded, or a half-plane rotated, is enormously cheaper and more
 accurate as `solved2d` with the matching symmetry.
 
-### A mesh: a part read from an STL file (schema 0.22; scaled and turned, 0.23)
+### A mesh: a part read from an STL or STEP file (schema 0.22; scaled and turned, 0.23; STEP, 0.29)
 
 ```json
 { "name": "repeller", "shape": "mesh",
@@ -756,6 +756,50 @@ and an outline in a drawing, with nothing special-cased anywhere.
 - **The file is one of the run's inputs.** Its contents are hashed into the run's manifest
   beside the model, and `einzel verify` reports a result as drift when the file has changed.
 - `subtract` cuts holes in it as in any electrode. A stage may not move, turn or resize it.
+
+#### A STEP file (schema 0.29)
+
+```json
+{ "name": "centre", "shape": "mesh",
+  "file": "parts/centre-tube.step",
+  "chordTolerance": { "value": 0.005, "unit": "mm" },
+  "potential": { "expression": "centrePotential", "unit": "V" } }
+```
+
+`file` may name a STEP file (AP203, AP214 or AP242), the format every CAD program writes
+for a solid. Which of the two a file is is told from its first line, not its name. The part
+is cut into triangles when the model is read, and from there on it is a mesh like any
+other: everything above applies, and the same offsets, scale, turns and holes.
+
+- **The file's own unit is used, and `fileUnit` is not needed.** A STEP file says what its
+  lengths are in. Give `fileUnit` as well and the two must agree, or the model is refused
+  with both; a file that does not say (rare) must be given one, as an STL file must.
+- **Faces on planes, cylinders, cones, spheres, tori and B-spline surfaces are read**, with
+  edges that are lines, circles, ellipses or B-spline curves. That covers turned and milled
+  parts - tubes, plates, apertures, chamfers, fillets, cross-drilled holes - and free-form
+  faces such as a hyperbolic rod's, which a CAD program writes as a B-spline surface.
+- **What is not read is refused by name**: a face on a surface of revolution or of
+  extrusion or an offset surface, a face right round a closed B-spline surface with no seam,
+  and an assembly of placed parts. Export such a part as STL, and each part of an assembly
+  as a file of its own. Every solid in a file is taken together as one electrode, hollows
+  included.
+- **`chordTolerance`** is how far a flat triangle may stand from the curved face it is cut
+  from, a length. A two-thousandth of the part's size when absent; and no circle is cut
+  into fewer than thirty-two sides whatever is asked, so a small aperture in a large plate
+  stays round. The triangles' corners lie on the true faces: a round rod is read as a prism
+  just inside it and a round hole as one just inside the hole, each by up to the tolerance.
+  Refused for an STL file, whose triangles are already made.
+- **The surface is closed by construction**: each edge is divided into points once and
+  both faces it lies between are given those points. A file whose faces do not make a
+  closed solid (a sheet, a set of surfaces) is refused with its open edges, as an STL is.
+
+What it was checked against: solids written record by record to the standard, each read
+back to its formula's volume (box, rod, cone and frustum, ball and its two parts, torus and
+a pipe bend, a plate with a hole, a rod drilled across, a cube with a hollow), and parts
+modeled in and written by a CAD program (SolidCraft 0.62), read to that program's own
+volume and area. A three-tube lens from that program focuses within 0.13% of the same
+tubes typed, and a quadrupole of four of its hyperbolic rods gives the field of the typed
+rods to 6 parts in 10,000. Files from other CAD programs have not been tried.
 
 **It is exact for the triangles and no rounder than they are.** A cylinder exported as
 sixty flat facets is a sixty-sided prism here, and a finer solve converges on the prism. A
@@ -1676,7 +1720,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.28 all load, and a test reads a document at every version the
+Schema 0.1 through 0.29 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1692,7 +1736,8 @@ on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 
 volume electrode, 0.22 the `mesh` electrode read from an STL file, 0.23 `scale` and
 `rotate` on a mesh, 0.24 further detector `planes`, 0.25 `subtract` on a
 cross-section electrode, 0.26 `record` planes, 0.27 a `birthWindow` on the source
-cloud, and 0.28 `species` in a run that flies trajectories. All
+cloud, 0.28 `species` in a run that flies trajectories, and 0.29 a `mesh` read from a
+STEP file with its `chordTolerance`. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,
