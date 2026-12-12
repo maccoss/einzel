@@ -158,6 +158,14 @@ public sealed class RecordedOnceTests(ITestOutputHelper output)
             // way, and the step that then came next.
             Assert.True(widest <= (1.25 * spacing) + longest + 1e-18, $"a gap of {widest / spacing} spacings");
 
+            // Where nothing is stepped every collision is a forced point, and each is kept
+            // however few samples were asked for.
+            if (which == "gas")
+            {
+                Assert.True(flown.Collisions > 3 * 5);
+                Assert.True(path.Count > flown.Collisions, $"{path.Count} points for {flown.Collisions} collisions");
+            }
+
             // No more points than the samples, the forced ones and the two ends.
             Assert.True(path.Count <= samples + 2 + ForcedIn(field, stop, stream), $"{path.Count} points");
         }
