@@ -891,3 +891,9 @@ Carried forward from v26.1.0 until they change:
   model written in round numbers. The rim nodes were treated as part of the opening, so
   the hole was meshed slightly too wide. Results for such models change, so the
   solver-behaviour version goes to 15 and `einzel verify` flags results stored by earlier builds.
+
+- **Stop works for results and the regime view.** The window's Stop button now stops a
+  results run and a regime walk as well as a watched run. A stop takes effect at the next
+  point the run reports, between two figures of merit, or at the next step of a regime
+  walk's flight; a field solve in progress finishes first. A run stopped before it finished
+  stores nothing; one stopped while its figures were being measured keeps its stored result.
