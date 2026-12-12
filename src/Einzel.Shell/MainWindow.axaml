@@ -113,13 +113,16 @@
           way out. Stopping is cooperative - a density step is not interruptible part way, so
           what this does is decline to take the next one - and what it drew is KEPT, because
           the packet on screen is where the run had got to and is the reason somebody pressed
-          it. Clearing the viewport would throw away the only thing the watch produced. A full
-          run and a regime walk cannot be stopped part way - their command objects take no
-          cancellation - so this button is for the watch alone rather than one that would
-          appear to stop them and not.
+          it. Clearing the viewport would throw away the only thing the watch produced.
+
+          The same button stops a full run and a regime walk started from their panels, which
+          are the length of a run too. They are told where they can be: a run where it reports
+          and between two figures of merit, a walk at each step of its flight - never part way
+          through a field solve. Stopped, a panel keeps what it showed before and its line
+          says so; part of a table of figures is not shown as though it were the table.
         -->
         <Button x:Name="StopRun" Content="Stop" MinWidth="60" IsEnabled="False"
-                ToolTip.Tip="Stop the watched run after the current step, keeping what has been drawn" />
+                ToolTip.Tip="Stop the watched run, the results run or the regime walk in progress. A watch keeps what it drew; a panel keeps what it showed before. A field solve in progress is not interrupted" />
         <Border Width="1" Background="#3A3A3A" Margin="6,0" />
         <!--
           The gestures said once, where they are used. They worked in the WPF viewport and

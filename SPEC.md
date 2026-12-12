@@ -3582,9 +3582,21 @@ the top-level help omitting `render still`, and `einzel new` onto an existing fi
 - **Warning codes have no registry.** Twelve error codes live in `ErrorCodes`; about 120
   warning codes are string literals at their construction sites, in two spellings
   (`ENSEMBLE_SMALL` beside `ensemble.small-sample`). `docs/warning-codes.md` is hand-compiled
-  for that reason and will drift until a code table exists for a test to count.
-- **Results and regime cannot be stopped from the window**, because their command objects take
-  no token and call back at no point; the window's Stop is for a watch only.
+  for that reason. **It does not drift** (corrected 2026-12-12; this line said it would):
+  `DocumentationWarningCodeTests` reads the code literals out of `src/` and holds the page to
+  them both ways, so a code with no entry fails and an entry for a code no longer in the
+  source fails. What is still missing is only the table itself, and the two spellings.
+- ~~**Results and regime cannot be stopped from the window**, because their command objects take
+  no token and call back at no point; the window's Stop is for a watch only.~~ **Built
+  (2026-12-12).** `ResultsCommand.Execute` and `RegimeCommand.Execute` take a cancellation
+  token, and the window's Stop works for all three long runs. Stopping is cooperative: a
+  results run hears it where the run reports (before and after a field solve, at each
+  progress report of a density run) and between figures of merit; a regime walk at each
+  step of its flight. A stop before the run's write leaves no new manifest or result; one
+  among the figures leaves the finished run's pair whole. Evidence:
+  `StoppedResultsAndRegimeTests`, and `PanelTests` and `ShellUsabilityTests` for the window's
+  half. **Not stoppable part way**: a field solve, one figure of merit, a trajectory run's
+  convergence study or cloud, a preview.
 
 **R1. Somebody else can install it and get through a first hour.** **The documents are
 written and held by tests, on Windows (2026-12-05); what is left is a published release, the
