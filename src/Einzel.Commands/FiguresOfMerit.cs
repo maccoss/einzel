@@ -1095,8 +1095,6 @@ public static class FiguresOfMerit
         var events = new List<IonEvent>(cloud.Length);
         var gaveUp = new List<(TrajectoryOutcome Outcome, double Seconds)>();
 
-        // When each ion is born, where the cloud declares a window: every time below is then
-        // on the instrument's clock, the ion's birth and its flight together.
         // THE FLIGHTS, ACROSS CORES. Each ion is flown alone: its own launch, its own
         // collision stream, its own record of planes, and a field that is only read. So
         // which thread flies it, and when, changes nothing it computes, and the flights are
@@ -1168,6 +1166,8 @@ public static class FiguresOfMerit
 
         for (var index = 0; index < cloud.Length; index++)
         {
+            // When the ion was born, where the cloud declares a window: every time below is
+            // then on the instrument's clock, the ion's birth and its flight together.
             var born = IonCloud.BirthTime(model.Cloud, index);
             var result = flown[index];
             var sampler = samplers[index];
