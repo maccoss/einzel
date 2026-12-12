@@ -8612,3 +8612,17 @@ Two findings from Stage 1 that bear on the spec:
   Paul trap template, as above. The solver-behavior version stays at 15: templates and
   examples are documents, and a stored result of one of these models reads as drifted
   through its model hash, which is the right reason.
+
+- **The volume solver's sweep runs on every processor, and its first measurement was mostly the JIT.** Recorded since the study-parallelism work as something to expect little from: the solve is memory-bandwidth bound. A helper session built it anyway on request: the seven-point red-black sweep, the residual and the transfers between levels shared out by rows on every level of 8,000 nodes or more (`SweepThreads`), with the residual's norm added up afterwards in node order and the Galerkin levels' twenty-seven point sweep left on one thread, since it reads its own color. **The answer is the one-thread answer to the last bit**, asserted on rediscretized and Galerkin solves, a driven build and the shipped templates at 2, 3 and 16 threads.
+
+  | whole `einzel solve`, best of three | before | threaded | | one processor, before | threaded |
+  | --- | --- | --- | --- | --- | --- |
+  | `parallel-plate-gap-3d` | 1.33 s | 1.20 s | 1.11x | 1.43 s | 1.68 s |
+  | `c-trap` | 3.18 s | 1.98 s | 1.61x | 4.48 s | 4.68 s |
+  | `segmented-quadrupole` | 2.32 s | 1.22 s | 1.90x | 2.86 s | 3.18 s |
+  | `astral-3d` | 9.74 s | 7.23 s | 1.35x | 15.97 s | 16.83 s |
+  | `linear-ion-trap-3d` | 24.77 s | 16.52 s | 1.50x | 29.90 s | 31.78 s |
+
+  **Reviewing the helper's work found that its 1.16x to 1.52x was recovering a loss it had made.** Its numbers reproduced. The control that had not been run was its code on one processor: the plate example took 2.30 s against main's 1.42, and the C-trap 6.13 against 4.38. Moving each loop over rows into a method of its own, so a row can go to a thread, leaves that method in the JIT's unoptimized first tier for much of a two-second solve: a long loop is swapped for optimized code while it runs, and a method called once a row is not. With tiered compilation off for the process both builds were equal on one processor and the threaded one took 1.59 s on the C-trap, 2.04x. The row methods and the stencil are now `AggressiveOptimization`, which gets the table above; the remaining 4 to 17 percent on one processor is stated. Switching tiering off for the whole CLI was measured and not done: it takes `einzel validate` on the C-trap from 243 to 428 ms, on every short command.
+
+  `ThreadedSweepTests` (23 cases). Three breaks repeated in review, each failing: the size threshold ignored (1 test), the last row never visited (11), a threaded row sweeping the wrong color on some rows (20). All 628 field tests pass, the memory tests among them (their measuring children are pinned to one core and take the serial path, which allocates nothing). **Not done**: closing the one-processor gap; the plane solver; a Galerkin sweep in more than two colors so it could be shared out too. `docs/numerics.md`, `docs/lessons.md`.

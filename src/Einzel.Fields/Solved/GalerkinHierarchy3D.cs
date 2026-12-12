@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 namespace Einzel.Fields.Solved;
 
 /// <summary>
@@ -179,7 +180,30 @@ public sealed class GalerkinHierarchy3D
         Sweeps += PostSmooth;
     }
 
-    /// <summary>Red-black Gauss-Seidel on a twenty-seven point row.</summary>
+    /// <summary>Gauss-Seidel on a twenty-seven point row, in two passes by parity.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Not a red-black sweep, though it is written like one, and not to be spread across
+    /// threads as one.</b> Two colors decouple a seven-point stencil, whose six neighbors all
+    /// have the other parity. A twenty-seven point row also reads its twelve edge neighbors -
+    /// offsets with two of the three indices changed - and those have the node's <em>own</em>
+    /// parity, so within a pass a node reads nodes the same pass writes: the ones earlier in
+    /// the loop already relaxed, the ones later not yet. The result therefore depends on the
+    /// order of the loop, and this order - z outermost, then y, then x - is part of what the
+    /// solve computes. Taking a pass's planes or rows in another order, or at once, gives
+    /// another iterate (it would still converge, to the same field at the tolerance and not to
+    /// the same bits), which <c>ThreadedSweepTests</c> shows by doing it.
+    /// </para>
+    /// <para>
+    /// It could be threaded to the same bits only by a schedule that keeps every such pair in
+    /// order: a row at (j, k) reads this pass's values from rows (j - 1, k), (j, k - 1) and
+    /// (j +/- 1, k - 1), so rows with equal <c>j + 2k</c> are independent and the fronts of
+    /// that sum could be taken one after another. A front is a handful of short rows - four
+    /// or five on the Astral's first coarse level, which is nine nodes deep - and that is not
+    /// built. See <c>docs/numerics.md</c>, "A threaded red-black sweep, measured".
+    /// </para>
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void Smooth(GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs)
     {
         var grid = op.Grid;
@@ -246,56 +270,88 @@ public sealed class GalerkinHierarchy3D
         }
     }
 
+    /// <summary>For tests alone: one sweep of a level, as a cycle takes it.</summary>
+    internal static void SmoothForTest(GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs) =>
+        Smooth(op, solution, rhs);
+
     /// <summary>The residual of a twenty-seven point row.</summary>
     private static void Residual(
         GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs, ScalarField3D into)
     {
         var grid = op.Grid;
 
+        // Each node is written from the solution alone, so the rows can be taken in any order.
+        var degree = SweepThreads.DegreeFor(grid.NodeCount);
+
+        if (degree > 1)
+        {
+            ResidualAcrossRows(op, solution, rhs, into, degree);
+            return;
+        }
+
         for (var k = 0; k < grid.CountZ; k++)
         {
             for (var j = 0; j < grid.CountY; j++)
             {
-                for (var i = 0; i < grid.CountX; i++)
-                {
-                    var node = grid.Index(i, j, k);
-
-                    if (op.Diagonal(node) == 0.0)
-                    {
-                        into[i, j, k] = 0.0;
-                        continue;
-                    }
-
-                    var applied = 0.0;
-
-                    for (var entry = 0; entry < GalerkinOperator3D.Entries; entry++)
-                    {
-                        var coefficient = op.Coefficient(node, entry);
-
-                        if (coefficient == 0.0)
-                        {
-                            continue;
-                        }
-
-                        var (di, dj, dk) = GalerkinOperator3D.Offset(entry);
-
-                        var ni = i + di;
-                        var nj = j + dj;
-                        var nk = k + dk;
-
-                        if (ni < 0 || nj < 0 || nk < 0
-                            || ni >= grid.CountX || nj >= grid.CountY || nk >= grid.CountZ)
-                        {
-                            continue;
-                        }
-
-                        applied += coefficient * solution[ni, nj, nk];
-                    }
-
-                    // r = rhs - (-(A e)) = rhs + A e.
-                    into[i, j, k] = rhs[i, j, k] + applied;
-                }
+                ResidualRow(op, solution, rhs, into, j, k);
             }
+        }
+    }
+
+    /// <summary>The residual, its rows shared out across threads.</summary>
+    /// <remarks>
+    /// A method of its own because of the lambda, whose captures are allocated when the method
+    /// holding it is entered: the loop on one thread must allocate nothing.
+    /// </remarks>
+    private static void ResidualAcrossRows(
+        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs, ScalarField3D into, int degree) =>
+        SweepThreads.OverRows(op.Grid, degree, (j, k) => ResidualRow(op, solution, rhs, into, j, k));
+
+    /// <summary>The residual along one row.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void ResidualRow(
+        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs, ScalarField3D into, int j, int k)
+    {
+        var grid = op.Grid;
+
+        for (var i = 0; i < grid.CountX; i++)
+        {
+            var node = grid.Index(i, j, k);
+
+            if (op.Diagonal(node) == 0.0)
+            {
+                into[i, j, k] = 0.0;
+                continue;
+            }
+
+            var applied = 0.0;
+
+            for (var entry = 0; entry < GalerkinOperator3D.Entries; entry++)
+            {
+                var coefficient = op.Coefficient(node, entry);
+
+                if (coefficient == 0.0)
+                {
+                    continue;
+                }
+
+                var (di, dj, dk) = GalerkinOperator3D.Offset(entry);
+
+                var ni = i + di;
+                var nj = j + dj;
+                var nk = k + dk;
+
+                if (ni < 0 || nj < 0 || nk < 0
+                    || ni >= grid.CountX || nj >= grid.CountY || nk >= grid.CountZ)
+                {
+                    continue;
+                }
+
+                applied += coefficient * solution[ni, nj, nk];
+            }
+
+            // r = rhs - (-(A e)) = rhs + A e.
+            into[i, j, k] = rhs[i, j, k] + applied;
         }
     }
 
@@ -314,48 +370,83 @@ public sealed class GalerkinHierarchy3D
     {
         var result = new ScalarField3D(coarse);
 
+        // Decided on the grid that is read, which is the larger: each coarse node is written
+        // from the fine residual alone.
+        var degree = SweepThreads.DegreeFor(fine.NodeCount);
+
+        if (degree > 1)
+        {
+            RestrictAcrossRows(residual, fine, coarse, fineMask, result, degree);
+            return result;
+        }
+
         for (var ck = 0; ck < coarse.CountZ; ck++)
         {
             for (var cj = 0; cj < coarse.CountY; cj++)
             {
-                for (var ci = 0; ci < coarse.CountX; ci++)
-                {
-                    var total = 0.0;
-
-                    for (var dk = -1; dk <= 1; dk++)
-                    {
-                        for (var dj = -1; dj <= 1; dj++)
-                        {
-                            for (var di = -1; di <= 1; di++)
-                            {
-                                var fi = (2 * ci) + di;
-                                var fj = (2 * cj) + dj;
-                                var fk = (2 * ck) + dk;
-
-                                if (fi < 0 || fj < 0 || fk < 0
-                                    || fi >= fine.CountX || fj >= fine.CountY || fk >= fine.CountZ)
-                                {
-                                    continue;
-                                }
-
-                                if (fineMask is not null && fineMask.IsFixed(fi, fj, fk))
-                                {
-                                    continue;
-                                }
-
-                                var weight = Weight(di) * Weight(dj) * Weight(dk) / 8.0;
-
-                                total += weight * residual[fi, fj, fk];
-                            }
-                        }
-                    }
-
-                    result[ci, cj, ck] = total;
-                }
+                RestrictRow(residual, fine, coarse, fineMask, result, cj, ck);
             }
         }
 
         return result;
+    }
+
+    /// <summary>The restriction, its coarse rows shared out across threads.</summary>
+    private static void RestrictAcrossRows(
+        ScalarField3D residual,
+        Grid3D fine,
+        Grid3D coarse,
+        DirichletMask3D? fineMask,
+        ScalarField3D result,
+        int degree) =>
+        SweepThreads.OverRows(
+            coarse, degree, (cj, ck) => RestrictRow(residual, fine, coarse, fineMask, result, cj, ck));
+
+    /// <summary>Restricts onto one row of the coarse grid.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void RestrictRow(
+        ScalarField3D residual,
+        Grid3D fine,
+        Grid3D coarse,
+        DirichletMask3D? fineMask,
+        ScalarField3D result,
+        int cj,
+        int ck)
+    {
+        for (var ci = 0; ci < coarse.CountX; ci++)
+        {
+            var total = 0.0;
+
+            for (var dk = -1; dk <= 1; dk++)
+            {
+                for (var dj = -1; dj <= 1; dj++)
+                {
+                    for (var di = -1; di <= 1; di++)
+                    {
+                        var fi = (2 * ci) + di;
+                        var fj = (2 * cj) + dj;
+                        var fk = (2 * ck) + dk;
+
+                        if (fi < 0 || fj < 0 || fk < 0
+                            || fi >= fine.CountX || fj >= fine.CountY || fk >= fine.CountZ)
+                        {
+                            continue;
+                        }
+
+                        if (fineMask is not null && fineMask.IsFixed(fi, fj, fk))
+                        {
+                            continue;
+                        }
+
+                        var weight = Weight(di) * Weight(dj) * Weight(dk) / 8.0;
+
+                        total += weight * residual[fi, fj, fk];
+                    }
+                }
+            }
+
+            result[ci, cj, ck] = total;
+        }
     }
 
     /// <summary>Trilinear prolongation onto a Galerkin level.</summary>
@@ -363,22 +454,46 @@ public sealed class GalerkinHierarchy3D
         ScalarField3D correction, ScalarField3D solution, GalerkinOperator3D op)
     {
         var fine = op.Grid;
-        var coarse = correction.Grid;
+
+        // Each node is added to once, from the correction alone.
+        var degree = SweepThreads.DegreeFor(fine.NodeCount);
+
+        if (degree > 1)
+        {
+            ProlongAcrossRows(correction, solution, op, degree);
+            return;
+        }
 
         for (var k = 0; k < fine.CountZ; k++)
         {
             for (var j = 0; j < fine.CountY; j++)
             {
-                for (var i = 0; i < fine.CountX; i++)
-                {
-                    if (op.Diagonal(fine.Index(i, j, k)) == 0.0)
-                    {
-                        continue;
-                    }
-
-                    solution[i, j, k] += Sample(correction, coarse, i, j, k);
-                }
+                ProlongRow(correction, solution, op, j, k);
             }
+        }
+    }
+
+    /// <summary>The prolongation, its rows shared out across threads.</summary>
+    private static void ProlongAcrossRows(
+        ScalarField3D correction, ScalarField3D solution, GalerkinOperator3D op, int degree) =>
+        SweepThreads.OverRows(op.Grid, degree, (j, k) => ProlongRow(correction, solution, op, j, k));
+
+    /// <summary>Adds the correction along one row of a Galerkin level.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void ProlongRow(
+        ScalarField3D correction, ScalarField3D solution, GalerkinOperator3D op, int j, int k)
+    {
+        var fine = op.Grid;
+        var coarse = correction.Grid;
+
+        for (var i = 0; i < fine.CountX; i++)
+        {
+            if (op.Diagonal(fine.Index(i, j, k)) == 0.0)
+            {
+                continue;
+            }
+
+            solution[i, j, k] += Sample(correction, coarse, i, j, k);
         }
     }
 
@@ -397,22 +512,46 @@ public sealed class GalerkinHierarchy3D
         ArgumentNullException.ThrowIfNull(mask);
 
         var fine = mask.Grid;
-        var coarse = correction.Grid;
+
+        // Each node is added to once, from the correction alone.
+        var degree = SweepThreads.DegreeFor(fine.NodeCount);
+
+        if (degree > 1)
+        {
+            ApplyAcrossRows(correction, potential, mask, degree);
+            return;
+        }
 
         for (var k = 0; k < fine.CountZ; k++)
         {
             for (var j = 0; j < fine.CountY; j++)
             {
-                for (var i = 0; i < fine.CountX; i++)
-                {
-                    if (mask.IsFixed(i, j, k))
-                    {
-                        continue;
-                    }
-
-                    potential[i, j, k] += Sample(correction, coarse, i, j, k);
-                }
+                ApplyRow(correction, potential, mask, j, k);
             }
+        }
+    }
+
+    /// <summary>The correction onto the finest grid, its rows shared out across threads.</summary>
+    private static void ApplyAcrossRows(
+        ScalarField3D correction, ScalarField3D potential, DirichletMask3D mask, int degree) =>
+        SweepThreads.OverRows(mask.Grid, degree, (j, k) => ApplyRow(correction, potential, mask, j, k));
+
+    /// <summary>Adds the correction along one row of the finest grid.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void ApplyRow(
+        ScalarField3D correction, ScalarField3D potential, DirichletMask3D mask, int j, int k)
+    {
+        var fine = mask.Grid;
+        var coarse = correction.Grid;
+
+        for (var i = 0; i < fine.CountX; i++)
+        {
+            if (mask.IsFixed(i, j, k))
+            {
+                continue;
+            }
+
+            potential[i, j, k] += Sample(correction, coarse, i, j, k);
         }
     }
 

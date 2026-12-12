@@ -947,3 +947,9 @@ Carried forward from v26.1.0 until they change:
   unchanged in every number. `einzel-lens` still warns, on purpose (the first tutorial clears
   it), and so does the `paul-trap` template. Stored results of these models read as out of
   date, because the models changed.
+
+- **3-D field solves use every processor.** A volume solve's relaxation sweeps now run on
+  all cores: 1.1 to 1.9 times faster on the shipped 3-D templates on an 8-core machine (the
+  segmented quadrupole 2.3 s to 1.2 s, the 3-D linear ion trap 25 s to 17 s). The solved
+  field is identical to the last digit. On a single-processor machine a solve is 4 to 17
+  percent slower than before.

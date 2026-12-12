@@ -2265,3 +2265,55 @@ millimeters before a rod, where an ion is on its way out. Nothing was built on t
 8.8541878128e-12 (the collision models) and 8.8541878188e-12 (the density's self-field) -
 two CODATA adjustments, seven parts in a billion apart. Not a number anything here resolves,
 and one constant too many.
+
+
+## A threaded red-black sweep, measured
+
+The volume solver's red-black sweep, its residual and its transfers between levels run
+across the machine's processors on every level of 8,000 nodes or more
+(`SweepThreads`). **The answer is the one-thread answer to the last bit**, because only
+loops whose result cannot depend on the order they run in are shared out: one color of the
+seven-point sweep reads only the other color; a residual value and a transferred node are
+each written from another array alone. The residual's norm is a sum, whose rounding does
+depend on how it is divided, so it is added up afterwards on the calling thread in node
+order. A Galerkin level's twenty-seven point sweep reads its own color and stays on one
+thread.
+
+Whole `einzel solve` commands, start-up and mask included, best of three, on an 8-core
+i9-9900K with one core busy elsewhere:
+
+| model | before | threaded | | one processor, before | threaded |
+| --- | --- | --- | --- | --- | --- |
+| `parallel-plate-gap-3d` (Galerkin) | 1.33 s | 1.20 s | 1.11x | 1.43 s | 1.68 s |
+| `c-trap` | 3.18 s | 1.98 s | 1.61x | 4.48 s | 4.68 s |
+| `segmented-quadrupole` | 2.32 s | 1.22 s | 1.90x | 2.86 s | 3.18 s |
+| `astral-3d` | 9.74 s | 7.23 s | 1.35x | 15.97 s | 16.83 s |
+| `linear-ion-trap-3d` | 24.77 s | 16.52 s | 1.50x | 29.90 s | 31.78 s |
+
+**Well short of eight, as predicted, and for the predicted reason**: a sweep reads and
+writes a few arrays the size of the mesh and does little arithmetic on each node, so it is
+bound by how fast memory can be read. Two processors give most of what sixteen do (the
+C-trap: 2.83 s at two, 2.57 at four, 2.69 at sixteen, on the first version).
+
+**On one processor it is 4 to 17 percent slower than before**, which is the cost of what
+made it threadable: the loops over rows are methods of their own, called a row at a time.
+It was 40 to 60 percent until the next paragraph's fix. Measured with
+`DOTNET_PROCESSOR_COUNT=1`.
+
+**The first measurement was 1.16x on the C-trap, and the loss was the JIT.** A loop that
+runs for seconds inside one method is replaced part way through by optimized code (on-stack
+replacement). A method called once a row never loops long enough for that: it is compiled
+without optimization, and stays so until it has been called thirty times *and* the runtime
+has gone a tenth of a second without compiling anything new, and is then compiled again
+with instrumentation before it is compiled for speed. In a two-second solve that is a large
+part of the run. With tiered compilation switched off for the whole process the same binary
+ran the C-trap in 1.59 s (2.04x) and matched the old code on one processor exactly. The row
+methods and the stencil they call are now marked to be fully optimized from their first
+call (`MethodImplOptions.AggressiveOptimization`), which recovers most of it without making
+every short command pay for optimizing code it runs once (`einzel validate` on the C-trap
+goes from 243 to 428 ms with tiering off). `docs/lessons.md`, "A loop moved into a method
+called once a row is run unoptimized".
+
+Smaller levels are not shared out: handing a loop to the pool costs tens of microseconds,
+and one sweep of a level of 4,913 nodes or fewer was faster in one run and up to three
+times slower in the next.
