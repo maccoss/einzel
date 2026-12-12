@@ -351,7 +351,7 @@ internal static class SequencedMixtureRun
         {
             species_.Add(new SequencedSpecies(
                 model.Species[s].Name,
-                model.Species[s].Mobility with { ZeroFieldSi = mobilities[s].ZeroFieldSi },
+                model.Species[s].SteppedMobility with { ZeroFieldSi = mobilities[s].ZeroFieldSi },
                 model.Species[s].Population,
                 injected[s],
                 arrived[s],
