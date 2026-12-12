@@ -76,6 +76,49 @@ public sealed record ResultsOutcome(
     IReadOnlyList<ValidityWarning> Warnings);
 
 /// <summary>
+/// A results request that was asked to stop, and did, before it had every figure.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>An <see cref="OperationCanceledException"/>, with the one thing a caller cannot work
+/// out for itself.</b> A full results request is two pieces of work: the run, which stores a
+/// manifest and a result as <c>einzel run</c> does, and then the figures of merit measured
+/// after it, which are stored nowhere. A stop heard during the first leaves nothing new on
+/// disk; a stop heard during the second leaves a run that finished and is whole. Both are
+/// "stopped", and a window that said only that would either hide a result that is now in the
+/// project or imply one that is not.
+/// </para>
+/// <para>
+/// <b>Never a partial pair.</b> The run writes its manifest and result together as its last
+/// act, and it is asked whether to go on only at the points where it reports - all of which
+/// come before that write. So what stands after a stop is either what stood before, or one
+/// finished run.
+/// </para>
+/// </remarks>
+public sealed class ResultsStoppedException : OperationCanceledException
+{
+    /// <summary>Creates the exception a stopped results request ends in.</summary>
+    /// <param name="runStored">Whether the run had already finished and stored its result.</param>
+    /// <param name="stopping">The token whose cancellation was heard.</param>
+    public ResultsStoppedException(bool runStored, CancellationToken stopping)
+        : base(
+            runStored
+                ? "stopped between figures of merit; the run itself had finished and its "
+                    + "manifest and result are stored"
+                : "stopped before the run finished; nothing was stored",
+            stopping)
+    {
+        RunStored = runStored;
+    }
+
+    /// <summary>
+    /// Whether the run had finished and stored its manifest and result before the stop was
+    /// heard. False for a preview, which stores nothing.
+    /// </summary>
+    public bool RunStored { get; }
+}
+
+/// <summary>
 /// A run's figures of merit, grouped by §12's accuracy class.
 /// </summary>
 /// <remarks>
@@ -104,28 +147,65 @@ public static class ResultsCommand
     /// </param>
     /// <param name="timestampUtc">When the run happened, for its manifest.</param>
     /// <param name="progress">
-    /// Told what a full run is doing as it does it - that it is solving, then stepping - or
-    /// null. Not used by a preview, which is quick by definition.
+    /// Told what a full run is doing as it does it - that it is solving, then stepping, then
+    /// which figure of merit is being measured - or null. Not used by a preview, which is
+    /// quick by definition.
+    /// </param>
+    /// <param name="stopping">
+    /// Watched for a request to give up. See the remarks for where it is heard.
     /// </param>
     /// <returns>The figures, grouped.</returns>
     /// <exception cref="ArgumentException"><paramref name="modelPath"/> is blank.</exception>
     /// <exception cref="EinzelException">The model does not validate, or cannot run.</exception>
+    /// <exception cref="ResultsStoppedException">
+    /// <paramref name="stopping"/> was canceled and heard before every figure was in.
+    /// </exception>
     /// <remarks>
+    /// <para>
     /// <b>A full run writes a manifest and a result, which is correct rather than a side
     /// effect to apologise for.</b> Amendment 25 requires every shell action to be
     /// expressible as a CLI invocation, and the invocation here is <c>einzel run</c> -
     /// which writes both. A view that computed the same numbers without leaving the
     /// record behind would be a capability the command line does not have.
+    /// </para>
+    /// <para>
+    /// <b>Stopping is cooperative, and heard between pieces of work.</b> Before anything is
+    /// read; wherever the run reports - before and after each field solve, and for a run
+    /// that steps a density at every progress report, which is as often as
+    /// <paramref name="progress"/> asks for reports; and before each figure of merit, the
+    /// first of which follows the run. A field solve, a flight, a cloud and one figure are
+    /// not interruptible part way, so a stop asked for during one is heard when it ends -
+    /// and a trajectory run reports nothing between its last solve and its end, so a stop
+    /// asked for while its cloud flies is heard at the first figure. With no
+    /// <paramref name="progress"/>, or one whose interval is zero, a density run makes no
+    /// reports while it steps and so hears nothing between its solve and its end. A preview
+    /// is one piece of work and hears a stop only before it starts.
+    /// </para>
+    /// <para>
+    /// <b>What a stop leaves.</b> Heard before the run finished: no new manifest and no new
+    /// result, because the run writes them together as its last act and reports nothing
+    /// after. A density run that was writing a checkpoint leaves the checkpoint, which says
+    /// in its own words that the run did not finish - what <c>einzel run</c> interrupted
+    /// leaves. Heard between figures: the run's manifest and result, whole, because that run
+    /// did finish; <see cref="ResultsStoppedException.RunStored"/> says which. Once the last
+    /// figure is in there is nothing left to stop, and the results are returned.
+    /// </para>
     /// </remarks>
     public static ResultsOutcome Execute(
         string modelPath,
         bool preview = false,
         DateTimeOffset? timestampUtc = null,
-        RunProgress? progress = null)
+        RunProgress? progress = null,
+        CancellationToken stopping = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
 
         var absolute = Path.GetFullPath(modelPath);
+
+        // Checked here as well as wherever the work can be told, and not left to whoever
+        // started the thread: a token handed only to Task.Run decides whether the work
+        // begins and is never looked at again once it has.
+        HeardStop(runStored: false, stopping);
 
         // Read once, and everything below is of this text. The file was read three times -
         // by the run, then again for the figures, then again here - so an edit landing
@@ -135,7 +215,7 @@ public static class ResultsCommand
 
         var (figures, warnings) = preview
             ? FromPreview(absolute)
-            : FromRun(absolute, text, timestampUtc ?? DateTimeOffset.UtcNow, progress);
+            : FromRun(absolute, text, timestampUtc ?? DateTimeOffset.UtcNow, progress, stopping);
 
         var cloud = ModelValidator.Validate(
             Io.ModelJson.Parse(text),
@@ -257,9 +337,74 @@ public static class ResultsCommand
             measured.Evidence.Kind,
             [.. measured.Warnings.Select(Warning)]);
 
+    /// <summary>Ends the request if it has been asked to stop.</summary>
+    /// <param name="runStored">Whether the run has stored its manifest and result by now.</param>
+    /// <param name="stopping">The caller's token.</param>
+    private static void HeardStop(bool runStored, CancellationToken stopping)
+    {
+        if (stopping.IsCancellationRequested)
+        {
+            throw new ResultsStoppedException(runStored, stopping);
+        }
+    }
+
+    /// <summary>
+    /// The caller's progress, with the request asked whether to go on before each thing the
+    /// caller is told.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The run's reports are the only places it can be told anything.</b> It takes no
+    /// token, and what it does take is a listener it calls before and after each field solve
+    /// and, where it steps a density, at every progress report. So the token is checked
+    /// there, exactly as a watched run's is checked where the transport asks whether a frame
+    /// is wanted - and thrown rather than answered, because the listener has no way to say
+    /// "stop" and an exception is what ends the run where it stands.
+    /// </para>
+    /// <para>
+    /// <b>Every one of those reports comes before the run writes anything it would be judged
+    /// by</b>: the manifest and the result go into place together as the run's last act, with
+    /// no report after. So a stop delivered this way cannot leave half a pair, or a pair
+    /// describing a run that did not finish.
+    /// </para>
+    /// <para>
+    /// <b>Asked, then told</b>, so the caller is never told of work that a stop already
+    /// asked for has prevented. A stop asked for from inside the listener is one asked for
+    /// while the work just announced is under way - which is how a person's arrives - and is
+    /// heard at the next report.
+    /// </para>
+    /// <para>
+    /// Null in, null out when there is no token to hear: a caller that cannot stop the run
+    /// gets exactly the run it got before this existed.
+    /// </para>
+    /// </remarks>
+    private static RunProgress? Stoppable(
+        RunProgress? progress, Func<bool> runStored, CancellationToken stopping)
+    {
+        if (!stopping.CanBeCanceled)
+        {
+            return progress;
+        }
+
+        var announce = progress?.Announce;
+
+        return new RunProgress(
+            progress?.IntervalSeconds ?? 0.0,
+            line =>
+            {
+                HeardStop(runStored(), stopping);
+                announce?.Invoke(line);
+            });
+    }
+
     /// <summary>What a full run produced, by figure name.</summary>
     private static (IReadOnlyDictionary<string, MeasuredJson>, IReadOnlyList<ValidityWarning>)
-        FromRun(string modelPath, string text, DateTimeOffset timestampUtc, RunProgress? progress)
+        FromRun(
+            string modelPath,
+            string text,
+            DateTimeOffset timestampUtc,
+            RunProgress? progress,
+            CancellationToken stopping)
     {
         // The project the model sits in, or the directory it sits in. Never the working
         // directory: a study kept outside any project once wrote its results into
@@ -267,13 +412,24 @@ public static class ResultsCommand
         var project = ProjectLayout.Find(modelPath)
             ?? new ProjectLayout(Path.GetDirectoryName(modelPath)!);
 
+        // Whether the run has returned, and so stored its pair. Asked by the listener at
+        // each report, so a stop says truthfully which side of that write it fell on.
+        var stored = false;
+        var telling = Stoppable(progress, () => stored, stopping);
+
         var (run, validation) = RunCommand.Execute(
-            modelPath, project, exportVtu: false, timestampUtc, progress);
+            modelPath, project, exportVtu: false, timestampUtc, telling);
 
         if (run is null)
         {
             throw new EinzelException(validation.Errors);
         }
+
+        // The run has finished and its manifest and result are in place. From here a stop
+        // abandons the figures measured after the run, which are stored nowhere, and leaves
+        // that run standing - it did finish. The first place one is heard is the first
+        // figure's announcement below, which is the next thing of any length.
+        stored = true;
 
         // The run reads the file for itself, so it is asked which text it ran: its manifest
         // carries that text's hash (PRJ-3). A different hash means the document changed
@@ -317,8 +473,22 @@ public static class ResultsCommand
             RunInputs.Checked(inputs, project.Root);
         }
 
-        foreach (var figure in FiguresOfMerit.All)
+        // One figure is one piece of work - many build the field and fly a cloud through it,
+        // so on a model whose solve is long this loop can be several times the run - and the
+        // registry's `Measure` takes no token, so between two figures is as often as a stop
+        // can be heard here. Each is announced before it starts, through the same listener
+        // the run reported to, WHICH IS WHERE THE STOP IS CHECKED (see Stoppable): a request
+        // made while one figure is measured ends the loop before the next is begun.
+        var all = FiguresOfMerit.All;
+
+        for (var i = 0; i < all.Count; i++)
         {
+            var figure = all[i];
+
+            telling?.Announce?.Invoke(string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"  measuring {figure.Name}, figure {i + 1} of {all.Count}"));
+
             if (FiguresOfMerit.Measure(figure.Name, model) is { } measured)
             {
                 figures[figure.Name] = MeasuredJson.From(measured, figure.Unit);

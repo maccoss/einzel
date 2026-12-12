@@ -1005,6 +1005,7 @@ record of what had to be carried across before the other could go.
 | Extension manager | yes | **yes** |
 | Rotate, pan and zoom with the mouse | yes (Helix) | **yes** |
 | Stop a watched run, keeping what it drew | yes | **yes** |
+| Stop a results run or a regime walk | no | **yes** |
 | A legend saying what the colours mean | yes | **yes** |
 
 **Nothing was left that only the WPF shell had**, so it was deleted: 3,575 lines, 2,819 of
@@ -1125,6 +1126,72 @@ reads once, and the results command checks the run's manifest hash against the t
 and refuses a mismatch. Tested by editing the model from inside the run's own "solving"
 announcement, which lands at a known moment after its read; a delay would be a race the test
 could lose on a fast machine and then pass measuring nothing.
+
+### Stop, on a results run and a regime walk
+
+The toolbar's Stop used to be the watch's alone. A full run and a regime walk are the length
+of a run too, and went through command objects that took no token and called back at no
+point, so the gate offered no Stop for them rather than a button that would appear to work
+and not. **Both take a token now, and Stop is enabled while any of the three runs**
+(`RunGate.CanStop`). The token is the gate's, handed by the window to the view model's
+`RefreshAsync`, by that to `ShellSession.ResultsAsync` or `RegimeAsync`, and by those to the
+command - not to `Task.Run`, whose token decides whether work starts and is never looked at
+again.
+
+**Stopping is cooperative, and where it is heard is the whole of what Stop can promise.**
+Nothing below the two command objects was changed, so a stop is heard only where they have
+the floor:
+
+| | a stop is heard | and not |
+| --- | --- | --- |
+| Full results run | before anything is read; wherever the run reports - before and after a field solve, and for a run that steps a density at every progress report, which the session asks for every two seconds; before each figure of merit | part way through a field solve; while a trajectory run's convergence study or its cloud flies; part way through one figure, which can be a solve and a cloud of its own |
+| Preview | before it starts | once it has started - it is one piece of work, and it finishes and is shown |
+| Regime walk | before anything is read; once the field is solved; at every step of the flights that find the path | part way through the field solve |
+
+A run takes a listener it reports to and no token, so `ResultsCommand` wraps the listener and
+asks the token there - the watch's trick, one level up - and announces each figure through
+the same listener, which is what makes "between two figures" a place. A flight reports to
+nobody, but the integrator evaluates the detector's stop function at every step, so
+`RegimeCommand` asks through that. **The status line says which of these Stop is waiting for**
+(`RunGate.StoppingStatus`, a sentence per kind of run), and while a panel runs its own line
+says what the run is doing - solving, stepping, which figure it is measuring and of how many -
+so somebody deciding whether to press Stop can see whether it will be heard soon.
+
+**A stopped panel keeps what it showed before, and its line says it was stopped.** Some of a
+run's figures under a heading that says results would be a table nobody could tell from a
+whole one, and a profile along a path that ends where the walk was stopped would be reported
+as though it were the flight - the defect that view has already had once, from an undersized
+recorder. So nothing partial is shown: the rows, the warnings and a preview's taint stay as
+they were, and the line reads "stopped - ..., still showing the earlier figures (...)". That
+is the opposite of what a stopped watch does, and for the same reason: a watch's last frame
+is a true state of the instrument, and half a table is not a true anything.
+
+**What a stop leaves on disk is nothing new, or one finished run - never part of one.** A run
+writes its manifest and result together as its last act, and every place it can be told to
+stop comes before that write. But a results request is a run *and then* the figures measured
+after it, which are stored nowhere; a stop heard among the figures leaves the run that had
+already finished, whole, with `einzel verify` satisfied. That is also where a stop asked for
+late in a trajectory run lands - such a run reports nothing after its last field solve, so a
+Stop pressed while its cloud flies is heard at the first figure, with the run stored. The
+view model says which stop it was (`ResultsViewModel.RunStoredBeforeStop`), the line says
+"the run itself had finished and its result is stored", and the window reads the project tab
+again. One more file can be left: a run that steps a density now reports as it goes, because
+its reports are the only places it can be stopped, and with the reports comes the checkpoint
+`einzel run` writes beside where the result will go. A stopped run leaves it, as an
+interrupted `einzel run` does, and it says in its own note that the run did not finish; the
+next run to finish removes it.
+
+Nothing is journalled for a stop, as nothing is for a stopped watch: the line on record is the
+run that was started, which is the command that would repeat it.
+
+`StoppedResultsAndRegimeTests` asks for each stop from inside the work - on the line that
+announces a solve, a figure, a progress report, a flight - and asserts what did not happen
+afterwards: the line never announced, the figure never begun (three were, of the whole
+registry), the reports never made (three, where the same run unstopped makes hundreds), the
+files never written. The exception alone would pass for a token that reached no further than
+the thread. `PanelTests` does the same through the gate and the view models, and asserts the
+rows afterwards are the very objects that were there before. **Not checked: the button
+itself.** No test here opens a window.
 
 **The cheap three are read when their tab is first opened**, not when the window opens: each
 read is journalled as a command, and a journal that opens with five reads nobody asked for
