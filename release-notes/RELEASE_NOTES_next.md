@@ -847,6 +847,28 @@ Carried forward from v26.1.0 until they change:
   toward the source. Trajectory runs only; the emittance reported is still of the ions
   crossing the detector's own plane. `docs/model-format.md`.
 
+- **A 3-D field solve that picked the wrong coarsening no longer gives up.** The 3-D solver
+  chooses between two ways of building its coarse levels before it starts. For some
+  geometries with mirror (Neumann) faces - a bar running through a thin slab was the one
+  found - the cheaper choice stalls, and the solve stopped after a few cycles and reported
+  that it had not converged. It now carries on with the other choice and converges. Solves
+  that converged before are unchanged to the last bit. A solve that switched uses more
+  memory than `einzel estimate` predicted.
+
+- **Known, not fixed: the 3-D interpolated potential reads a few percent above an
+  electrode's voltage right beside its edges.** Within about a tenth of a mesh cell of the
+  surface and a cell of an edge, a dense scan reads 4 percent above the applied voltage
+  beside a cube's edges and 10 percent beside a post where it meets a grounded wall (2-D
+  models: 0.2 percent). An ion there is about to strike the electrode. `docs/numerics.md`.
+
+- **Four templates no longer print a mesh warning on every run.** `kingdon-trap`,
+  `tims-analyzer`, `tims-front-end` and `tims-tandem` carried `mesh.node-on-shared-face`
+  because an electrode ended exactly on the grounded wall of its solve. Their electrodes now
+  run one cell past the wall, as the warning advises. Every solved field is identical to the
+  last bit, so no result changes. The funnels and the traveling-wave guide were changed the
+  same way and are down to three or four flagged nodes from as many as 234. The einzel lens
+  is unchanged: the first tutorial teaches this fix on it.
+
 - **Pictures show where a flight starts, where it is detected, and how each ion ended.** The
   3-D viewport and `einzel render still` now mark the source (a cross, with an arrow along
   the launch direction), every detector plane, and the point each drawn ion stopped. A

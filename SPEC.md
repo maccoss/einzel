@@ -231,8 +231,10 @@ the mirror has an end cap**: the documents write the cap and the edge as one exp
 shipped arithmetic lands on the side with a cap, but 1e-7 of the extent outside the edge the cap
 is not in the solve, the potential ten cells in moves by 45 percent of the applied, and
 transmission goes from 1 to 0. Nothing in the templates was changed by that amendment. **The two
-mirrors' caps are edge profiles now**, bit-identical and unwarned; `SharedFaceCorpusTests` pins
-the fifteen that remain, and their fix is item 11 of *What to do next*.
+mirrors' caps are edge profiles now**, bit-identical and unwarned. **Seven more templates and
+five examples carry their electrodes a cell past the wall now** (2026-12-11), also bit-identical:
+four are cleared and eleven elements remain pinned in `SharedFaceCorpusTests`, seven of them
+with three or four nodes where they had 59 to 234. Item 11 of *What to do next* has what is left.
 
 **Two traps in measuring it, both general.** Moving the domain face itself moved the mesh: the
 ion funnel's radius is exactly 64 cells, and growing it by anything made it 128, which the first
@@ -2984,10 +2986,12 @@ published numbers.
   channel's report, silent at 1e-11 - a hundredth of the shipped allowance; controls on a
   static lens and on the second channel of the driven funnel; the lens loosened to 1e-1, 1e-2
   and 1e-3 silent at the shipped allowance, with a kilovolt node as its control). Mutation-checked: see
-  `docs/changelog.md`. **Not done:** `SensitivityFields` and `PlanarMirror.Build` call the
-  solver themselves and still discard or do not surface its report, and `BasisFieldSet` keeps
-  its reports without anything reading their warnings; the mean-field and particle-in-cell
-  solves have a source and are rightly outside it. No published number moves and none needs
+  `docs/changelog.md`. **Since done:** `SensitivityFields` returns its
+  solves' warnings, and `PlanarMirror` and `BasisFieldSet` each have a `Warnings` list made
+  from their reports (`SolveReport.Findings`: the solver's own findings, and
+  `field.not-converged` for a solve that stopped short), which a `MirrorPair` puts on every
+  flight (`UnreadSolveReportTests`, six cases, each mutation-checked). The mean-field and
+  particle-in-cell solves have a source and are rightly outside it. No published number moves and none needs
   re-measuring: the check reads a solved field and changes none.
   **Found by it, and not a defect any document reaches:** a hand-built 17-node mask with
   every face a mirror and two 2x2x2-node cubes at 1000 and 1010 V, handed to
@@ -3188,12 +3192,38 @@ published numbers.
   fail a test. The solver-behaviour version is 14. **Stated**: the rule that a node takes
   the lines reaching it soonest is the volume's, worth about a tenth of the RMS error
   beside the rod in the plane, and no plane test holds it; the line for a surface too near
-  a node is a half in the plane and a quarter in the volume, and whether the volume
+  a node is a half in the plane and a quarter in the volume; whether the volume
   overshoots where a conductor meets a grounded face, as the plane did at a quarter (513 V
-  beside a 500 V tube), is not measured; a cell a plate thinner than a cell passes through
+  beside a 500 V tube), **has since been measured: it does** (next entry); a cell a plate thinner than a cell passes through
   is read as solved, with no step in the potential and a kink of half the nominal field;
   and at the four points where the rod's surface runs along a line of nodes the error
   stops falling near a tenth of a percent.
+- **The volume interpolant stands percents above a conductor beside its edges, and a tenth
+  above it where it meets a grounded wall (measured 2026-12-11, open).** The two questions
+  the last entries left unmeasured. Scanned five points a cell each way, in free space more
+  than a cell from every wall: 1041.6 and 1042.1 V beside the edges of a 1000 V cube at 32
+  and 64 intervals, 1041.0 and 1017.9 beside a rod's end, 1100.8 and 1112.7 beside a round
+  post 1.3 cells from the grounded wall it stands on; a square in a plane reads 1002.0. All
+  within a tenth of a cell of the surface and about a cell of an edge, where the plain
+  interpolant reads three percent low. The earlier "0.05 percent beside a rod's rim" was
+  three sample lines a cell. Two of the plane's rules were tried in the volume and break
+  the sphere (87 and 27 percent out); neither is kept. Evidence: `VolumeOvershootTests`,
+  ten cases, each volume reading held between a floor and a ceiling so the test fails when
+  it is repaired. No shipped number moves: nothing in the engine changed for this.
+  `docs/numerics.md`, "What a dense scan finds beside an edge".
+- ~~**A volume solve given the wrong coarse levels gave up unconverged** (found 2026-12-11
+  measuring the above).~~ **Fixed the same day.** A bar through a slab with mirror faces is
+  given the hierarchy rebuilt from the geometry, on which the residual stalls: 45 percent
+  of the first residual after four cycles, reported as not converged, where the hierarchy
+  formed from the fine operator takes ten. A solve left to choose that stalls or runs out
+  of cycles now finishes on the other hierarchy (`SolveReport.SwitchedHierarchy`); one that
+  converges is unchanged to the bit, so the solver-behaviour version stays at 14. Evidence:
+  `HierarchyFallbackTests` (five cases: the stall at two thicknesses with the two fields
+  1.4e-5 V of 1000 apart, the solve that runs out of cycles, the untouched control, and the
+  builder's route). **Open**: why mirror faces stall the rebuilt hierarchy; a switched
+  solve holds more memory than `einzel estimate` stated; and the rebuilt hierarchy is slow
+  wherever faces are mirrors (a cube with four: 178 cycles against 12), which a better pick
+  would avoid.
 - ~~**The CLI accepts any unknown `--flag`** (confirmed): `--vtuu` runs with defaults and exits
   0. The model format refuses an unknown key for exactly this reason (Amendment 14).~~ **Done,
   2026-12-06.** Every verb and sub-verb refuses an unknown, doubled or valueless flag, a switch
@@ -3640,6 +3670,34 @@ two single-threaded loops above.
 
 **R6. Space charge that knows about the electrodes.** PIC solves in an earthed box round the
 packet: no image charge on a conductor, no continuous-beam mode.
+**What is being left out is now measured (2026-12-11), and in the linear ion trap it is
+small.** One Poisson solve on the trap's own cross-section mesh, every electrode earthed and
+a line packet's charge as the source, gives the packet's field with its images; at the middle
+of a round packet its own field is nothing, so what is read there is the images' alone. The
+reading is held to a closed form first - a line charge between two earthed planes, whose
+images sum to a cotangent - to 1.2e-4 and 3.7e-5 at an eighth and a quarter of the gap, and to
+nothing half way. In `linear-ion-trap`, as a fraction of the packet's own largest field:
+
+| packet's middle, from the axis | image field, per pC/m | of a 0.25 mm packet's own | of a 0.5 mm packet's own |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | 0 |
+| 0.45 mm | 0.205 V/m | 0.63 % | 1.26 % |
+| 1.0 mm | 0.518 V/m | 1.60 % | 3.19 % |
+| 2.0 mm | 1.494 V/m | 4.61 % | 9.21 % |
+| 3.0 mm | 3.772 V/m | 11.6 % | 23.2 % |
+| 4.0 mm (0.75 mm from the rod) | 11.34 V/m | 34.9 % | 67 % |
+
+The image field does not depend on the packet's width (the two widths agree to five figures
+out to 3 mm), so against the packet's own field it goes as the width: a cloud cooled to
+50 um feels a third of a percent of its own field from its images a millimeter off the axis.
+Four rods with gaps between them draw 0.62 of what an earthed pipe of the same radius would
+at 1 mm, and nearly all of it by 3 mm. So for a cooled cloud near the axis the images are a
+percent-level correction to a self-field whose effect on the scan was itself measured as
+nothing (`docs/changelog.md`, the Kohn-theorem entry); they matter in the last two
+millimeters before a rod, where an ion is already being ejected, and for a cloud that fills
+the trap. That ranks building them into the packet integrators below the other R items.
+Evidence: `ImageChargeStudy` (four cases). **Not measured**: a point-like packet in a volume,
+where the images are weaker still; a time-of-flight packet between plates.
 
 **R7. Sources, recording, and control in flight.** One Gaussian cloud per model, no time of
 birth, no mixed masses in a trajectory run, no recording at declared planes, and no per-step
@@ -4382,11 +4440,35 @@ the UI and render threads.
      Checked bit-identical through `einzel run --json` on both templates before and after:
      every number equal (27.96764383083119 and 21.995140970242524 us), the two
      `mesh.node-on-shared-face` warnings on each run gone. Fifteen pinned elements remain.
-   - **Then the ring stacks, the lens and the Paul trap**: carry the conductor past the wall so
-     every node on it is inside by any arithmetic. Bit-identical where no side face crosses the
-     wall on a line of nodes (the lens, the TIMS stacks); the funnels and the traveling-wave guide
-     have three or four ring corners that do, and clearing those moves geometry by a fraction of a
-     cell and their numbers with it - a change for its own review.
+   - ~~**Then the ring stacks, the lens and the Paul trap**: carry the conductor past the wall so
+     every node on it is inside by any arithmetic.~~ **Done for the ring stacks and the Kingdon
+     trap, 2026-12-11.** `kingdon-trap`, `tims-analyzer`, `tims-front-end`, `tims-tandem`,
+     `ion-funnel`, `pnnl-ion-funnel` and `travelling-wave-guide`, and the five examples built on
+     the funnel and the guide, write each electrode that ended on a grounded wall as running one
+     cell past it (`outerRadius + cellSize`; the funnel's first ring also starts a cell before
+     the entrance wall). The solve is the one it was: every node of every channel's potential
+     equal to the bit against the same geometry cut back flush, and the same cycle counts
+     (`SharedFaceCorpusTests.CarriedPastTheWallTheSolveIsTheOneItWas`, seven templates, 16,705
+     to 528,900 node values each). The Kingdon trap and the three TIMS templates no longer
+     carry `mesh.node-on-shared-face` (the TIMS front end and the tandem tunnel still carry
+     `mesh.face-beside-node-plane`, which is another matter). **Eleven elements remain.**
+     - *The funnels and the traveling-wave guide, three or four nodes each* (from 59 to 234):
+       where a ring's side face crosses the wall on a line of nodes. Clearing those moves
+       geometry by a fraction of a cell and their numbers with it - a change for its own
+       review. **Or a decision about the check**: such a node is one more node of a face lying
+       on a line of nodes, which the face slack already gives to the conductor at every other
+       node of that line without a warning; the check could pass over a face that *crosses* a
+       grounded wall (the conductor on both sides of the wall there) and keep flagging one
+       that lies *in* it. `GroundedFaceNodeTests.AFaceCrossingTheEdgeOnALineOfNodesIsACoinToo`
+       asserts the opposite on purpose, so this is a choice to make and not a fix to slip in.
+     - *The einzel lens, 148*: left as it is on purpose. The first tutorial's first warning is
+       this one, on this template, and it teaches the reader to clear it by carrying the
+       center tube past the wall (`TutorialFirstLensTests` requires the warning before the edit
+       and none after). Clearing it in the template would take the lesson away.
+     - *The Paul trap and its two examples, 35 each*: the ring is an outline, and moving its
+       outer vertices up changes the rounding along its side edges: 6,281 of 8,385 node values
+       move by at most 1.7e-15 of a volt per volt. Harmless, and not the same solve to the
+       bit, which a test of the trap's field holds it to; left for a change that re-pins it.
    - **The single-conductor coin**: a face on a node plane makes the arms lying in that plane cut
      or graze on the last bit. Measure how common it is (the funnel's first and last rings have
      it; round-number geometry on round-number meshes will often), then decide whether it wants a

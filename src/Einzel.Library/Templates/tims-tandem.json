@@ -617,7 +617,7 @@
               "unit": "mm"
             },
             "maxY": {
-              "expression": "funnelOuterRadius",
+              "expression": "funnelOuterRadius + cellSize",
               "unit": "mm"
             },
             "potential": {
@@ -651,7 +651,7 @@
               "unit": "mm"
             },
             "maxY": {
-              "expression": "funnelOuterRadius",
+              "expression": "funnelOuterRadius + cellSize",
               "unit": "mm"
             },
             "potential": {

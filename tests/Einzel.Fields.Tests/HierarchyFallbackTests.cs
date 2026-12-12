@@ -1,0 +1,174 @@
+using Einzel.Core.Model;
+using Einzel.Fields.Solved;
+
+using Xunit.Abstractions;
+
+namespace Einzel.Fields.Tests;
+
+/// <summary>
+/// A volume solve whose first choice of coarse levels fails finishes on the other one.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The solver has two hierarchies: coarse levels rebuilt from the geometry, cheap and tried
+/// first where they reach a small bottom, and coarse levels formed from the fine operator,
+/// which hold three times the memory and converge on everything tried. The choice is made
+/// from the geometry before anything is solved, and it can be wrong: a bar running through a
+/// slab whose two large faces are mirrors is given the cheap hierarchy, and on it the residual
+/// stops falling after one cycle. The solve then gave up at 45 percent of its first residual
+/// after four cycles and reported that it had not converged, on a geometry the other hierarchy
+/// solves in ten.
+/// </para>
+/// <para>
+/// Found by solving a cross-section's square as a prism in a volume, to compare the two
+/// interpolants; nothing shipped is such a geometry.
+/// </para>
+/// </remarks>
+public sealed class HierarchyFallbackTests(ITestOutputHelper output)
+{
+    private const double Cell = 0.04 / 64;
+    private const double Applied = 1000.0;
+
+    /// <summary>A square bar along z in a slab 40 mm square, grounded round its edge, mirrors above and below.</summary>
+    private static Geometry3D Bar(double startX, double startY, int thick = 8)
+    {
+        var body = new CompiledElectrode3D
+        {
+            Name = "bar", Shape = Electrode3DShape.Box,
+            MinX = startX * Cell, MaxX = (startX + 9.4) * Cell,
+            MinY = startY * Cell, MaxY = (startY + 9.4) * Cell,
+            MinZ = -1.0, MaxZ = 1.0,
+            Potential = Applied,
+        };
+
+        var mirror = EdgeCondition.Neumann;
+        var ground = EdgeCondition.Dirichlet;
+
+        return new Geometry3D(0.0, 0.0, 0.0, 0.04, 0.04, thick * Cell, Cell, [body], 1e-9)
+        {
+            Faces = [ground, ground, ground, ground, mirror, mirror],
+        };
+    }
+
+    private (ScalarField3D Potential, SolveReport Report) Solve(Geometry3D geometry, bool? galerkin, string what)
+    {
+        var mask = GeometryBuilder3D.BuildMask(geometry, GeometryBuilder3D.BuildGrid(geometry));
+        var solved = PoissonSolver3D.Solve(
+            mask, geometry.Tolerance, 200, GeometryBuilder3D.Coarsener(geometry), galerkin: galerkin);
+
+        var report = solved.Report;
+
+        output.WriteLine(
+            $"{what}: converged {report.Converged} after {report.Cycles} cycles at {report.FinalResidual / report.InitialResidual:E2}, "
+            + $"from the fine operator {report.Galerkin}, switched {report.SwitchedHierarchy}");
+
+        return solved;
+    }
+
+    private static double WorstDifference(ScalarField3D a, ScalarField3D b)
+    {
+        var worst = 0.0;
+
+        for (var n = 0; n < a.Values.Length; n++)
+        {
+            worst = Math.Max(worst, Math.Abs(a.Values[n] - b.Values[n]));
+        }
+
+        return worst;
+    }
+
+    /// <summary>
+    /// The bar off the planes of nodes: the cheap hierarchy stalls, and left to choose the
+    /// solver finishes on the other and reaches the same field.
+    /// </summary>
+    [Theory]
+    [InlineData(8)]
+    [InlineData(32)]
+    public void ASolveThatStallsFinishesOnTheOtherHierarchy(int thick)
+    {
+        var geometry = Bar(20.3, 14.4, thick);
+
+        var cheap = Solve(geometry, galerkin: false, "rebuilt from the geometry");
+        var robust = Solve(geometry, galerkin: true, "formed from the fine operator");
+        var chosen = Solve(geometry, galerkin: null, "left to the solver");
+
+        // The defect the fallback is for, held so that it is known when the cheap hierarchy
+        // is repaired: this assertion fails on that day and the fallback loses its example.
+        Assert.False(cheap.Report.Converged, "the hierarchy rebuilt from the geometry now converges on the bar");
+        Assert.False(cheap.Report.SwitchedHierarchy, "a caller that names a hierarchy gets that one");
+        Assert.True(cheap.Report.Cycles < 10, $"it gave up after {cheap.Report.Cycles} cycles, so it ran out of cycles and did not stall");
+
+        Assert.True(robust.Report.Converged);
+        Assert.False(robust.Report.SwitchedHierarchy);
+
+        Assert.True(chosen.Report.Converged, "left to choose, the solver did not converge on the bar");
+        Assert.True(chosen.Report.SwitchedHierarchy);
+        Assert.True(chosen.Report.Galerkin);
+
+        var apart = WorstDifference(chosen.Potential, robust.Potential);
+
+        output.WriteLine($"the two converged fields differ by at most {apart:E2} V of {Applied:F0}");
+
+        Assert.True(apart < 1e-4, $"the field after the switch is {apart:E2} V from the field solved on the fine operator's hierarchy alone");
+    }
+
+    /// <summary>
+    /// A solve that does not stall but runs out of cycles is finished the same way: the bar
+    /// with two of its faces on planes of nodes, which the cheap hierarchy takes to two parts
+    /// in ten million in its two hundred cycles.
+    /// </summary>
+    [Fact]
+    public void ASolveThatRunsOutOfCyclesFinishesOnTheOtherHierarchy()
+    {
+        var bar = Bar(20.3, 14.4, thick: 16);
+        var body = bar.Electrodes[0] with { MinX = 20.0 * Cell, MaxX = 30.0 * Cell };
+        var geometry = bar with { Electrodes = [body] };
+
+        var cheap = Solve(geometry, galerkin: false, "rebuilt from the geometry");
+        var chosen = Solve(geometry, galerkin: null, "left to the solver");
+
+        Assert.False(cheap.Report.Converged, "the hierarchy rebuilt from the geometry now converges here");
+        Assert.Equal(200, cheap.Report.Cycles);
+
+        Assert.True(chosen.Report.Converged);
+        Assert.True(chosen.Report.SwitchedHierarchy);
+        Assert.True(chosen.Report.Cycles > 200, "the second hierarchy has a cycle budget of its own");
+    }
+
+    /// <summary>
+    /// The control: a solve the cheap hierarchy converges on does not switch, and is the solve
+    /// it always was, to the bit.
+    /// </summary>
+    [Fact]
+    public void ASolveThatConvergesIsUntouched()
+    {
+        var body = new CompiledElectrode3D
+        {
+            Name = "cube", Shape = Electrode3DShape.Box,
+            MinX = -0.0040, MaxX = 0.0042, MinY = -0.0043, MaxY = 0.0039, MinZ = -0.00517, MaxZ = 0.00543,
+            Potential = Applied,
+        };
+
+        var geometry = new Geometry3D(-0.01, -0.01, -0.01, 0.01, 0.01, 0.01, 0.000625, [body], 1e-9);
+
+        var cheap = Solve(geometry, galerkin: false, "rebuilt from the geometry");
+        var chosen = Solve(geometry, galerkin: null, "left to the solver");
+
+        Assert.True(cheap.Report.Converged);
+        Assert.True(chosen.Report.Converged);
+        Assert.False(chosen.Report.Galerkin, "the solver no longer picks the cheap hierarchy for a cube in a grounded box");
+        Assert.False(chosen.Report.SwitchedHierarchy);
+        Assert.Equal(cheap.Report.Cycles, chosen.Report.Cycles);
+        Assert.Equal(0.0, WorstDifference(cheap.Potential, chosen.Potential));
+    }
+
+    /// <summary>Through the builder, which is how a run reaches the solver, the bar's field converges.</summary>
+    [Fact]
+    public void ARunsRouteToTheSolverFallsBackToo()
+    {
+        var (_, report) = GeometryBuilder3D.Build(Bar(20.3, 14.4));
+
+        Assert.True(report.Converged, $"the bar stopped at {report.FinalResidual / report.InitialResidual:E2} after {report.Cycles} cycles");
+        Assert.True(report.SwitchedHierarchy);
+    }
+}

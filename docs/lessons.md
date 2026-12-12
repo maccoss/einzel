@@ -6176,3 +6176,32 @@ the planes - whose nodes made the count nonzero.
   it; the pass costs milliseconds.
 - **A test case's bystanders are part of the case.** The one-cell plate was in the suite,
   and passed, because of the far plate beside it.
+
+## A bound scanned on three lines a cell is a bound on those lines
+
+The volume interpolant's test that the potential beside a conductor does not stand above
+what the conductor holds read half a percent at most, and the write-up said 0.05 percent
+beside a rod's rim. It sampled each cell on three lines, at fixed offsets, no nearer the
+surface than a twentieth of a cell. Five points a cell each way, as near the surface as they
+fall, read 4.2 percent beside a cube's edges and 10 beside a post on a grounded wall - at
+points the three lines do not pass through. The bound was true of what was sampled and was
+written down as true of the interpolant.
+
+A maximum over a field is a claim about every point, and a test of it is a claim about the
+points it visits. Where the thing being bounded is sharp - a ring beside an edge is a third
+of a cell across - the scan has to be denser than the feature, and the write-up has to say
+how dense it was. The plane's test of the same claim scanned seven points a cell and its
+bound has held.
+
+## The fallback was one line; finding that it was needed took a comparison nobody planned
+
+The 3-D solver picks its coarse levels from the geometry before it solves. For a bar through
+a slab with mirror faces the pick is wrong and the solve stalls after four cycles. Nothing
+shipped is such a geometry, no test built one, and the solver said so honestly each time it
+would have happened: not converged. It was found by solving a 2-D square as a prism in the
+volume solver, only to compare two interpolants - the simplest volume anybody would write
+after a cross-section, and the first one that failed.
+
+A choice made before the work, from a rule measured on the cases at hand, needs a way out
+for the case the rule is wrong about. The stall was already detected; what was missing was
+doing something about it other than stopping.
