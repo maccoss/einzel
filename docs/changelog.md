@@ -8312,8 +8312,8 @@ Two findings from Stage 1 that bear on the spec:
   is refused, and `direct` or `pic` space charge is refused since that packet has one mass.
   A sequence with phases of both kinds is still refused for a mixture.
 
-  `TrajectoryMixtureTests`, eleven cases. **Seventeen deliberate breaks, each failing a
-  test**: every species flown with the first one's mass or charge; the single-ion guard
+  `TrajectoryMixtureTests`, thirteen cases. **Eighteen deliberate breaks, each failing a
+  test** (the eighteenth is the results view running before it refuses): every species flown with the first one's mass or charge; the single-ion guard
   removed, and the figure registry's; species files sharing a name, always named by place,
   or named raw; a rate, a negative population or space charge accepted; the estimate
   billing one species; the report or the terminal omitting them; the population not

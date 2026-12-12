@@ -3730,7 +3730,7 @@ would need is a design question rather than a missing feature.
 **Mixed masses in a trajectory run are built (2026-12-12, schema 0.28).** A model whose
 run steps no density may declare `species`; `einzel run` solves the field once and flies
 each as the single-ion run of that ion, reported under `flown`. Evidence,
-`TrajectoryMixtureTests` (11): flight times of m/z 100, 400 and 225 (doubly charged) in the
+`TrajectoryMixtureTests` (13): flight times of m/z 100, 400 and 225 (doubly charged) in the
 ratios 1 : 2 : 1.5 to 12 figures in no field and to 9 from rest through a uniform field; a
 species' flight time, 60-ion cloud and crossings file identical to the run of that ion
 alone. Every single-ion consumer refuses such a model by name. **Not done**: species that
