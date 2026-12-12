@@ -65,7 +65,7 @@ public sealed class SampledMagneticField : IMagneticField
 
     /// <summary>The field of a map with the file's origin put at an offset, zero outside the map's box.</summary>
     /// <param name="samples">The samples, in tesla.</param>
-    /// <param name="offset">Where the file's origin is put, in metres.</param>
+    /// <param name="offset">Where the file's origin is put, in meters.</param>
     /// <returns>The hard-edged field.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="samples"/> is null.</exception>
     public static BoundedMagneticField Bounded(ImportedFluxDensity samples, Vec3 offset)

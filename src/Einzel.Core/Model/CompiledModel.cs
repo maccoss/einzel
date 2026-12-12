@@ -453,7 +453,7 @@ public enum CompiledFieldKind
     /// <remarks>
     /// What a magnet's own field solver or a Hall-probe map produces. Like
     /// <see cref="UniformMagnetic"/> it adds no electric field and no potential, only
-    /// single-ion trajectory integration honours it, and every other transport path refuses
+    /// single-ion trajectory integration applies it, and every other transport path refuses
     /// a model that declares one. Ask <see cref="CompiledField.IsMagnetic"/> where the
     /// question is "is this a magnet", so that a third magnetic kind is covered the day it is
     /// added.
@@ -760,7 +760,7 @@ public sealed record CompiledField
     /// <summary>Imported magnetic only: the sampled flux density, in the file's own frame.</summary>
     public ImportedFluxDensity? ImportedFlux { get; init; }
 
-    /// <summary>Imported magnetic only: where the file's origin is put, in metres.</summary>
+    /// <summary>Imported magnetic only: where the file's origin is put, in meters.</summary>
     public Vec3 ImportedOffset { get; init; }
 
     /// <summary>

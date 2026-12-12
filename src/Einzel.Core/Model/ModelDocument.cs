@@ -203,7 +203,7 @@ public static class ModelSchema
     /// <remarks>
     /// 0.3 adds the source cloud, 0.5 the mutual Coulomb force, 0.6 the model-level
     /// sequence, 0.8 a tilt on a cross-section's extrusion axis, 0.9 the polygon
-    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence, 0.19 electrodes that collect, 0.20 a transparent electrode, 0.21 a shape cut out of a volume electrode, 0.22 an electrode read from an STL file, 0.23 that part's scale and turns, 0.24 further detector planes. All additive, so every
+    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence, 0.19 electrodes that collect, 0.20 a transparent electrode, 0.21 a shape cut out of a volume electrode, 0.22 an electrode read from an STL file, 0.23 that part's scale and turns, 0.24 further detector planes, 0.30 a magnetic field read from a file. All additive, so every
     /// earlier document still reads - but a document whose ions push on each other
     /// genuinely is not a 0.4 document, and saying so is cheaper than an older build
     /// reading it, ignoring the field it does not know, and reporting a different flight
@@ -586,7 +586,7 @@ public sealed record FieldDocument
     /// <para>
     /// A three-component array on a regular grid, with an ASCII payload: the subset of the
     /// format this engine writes and the gas-field import reads. The file's <c>Origin</c> and
-    /// <c>Spacing</c> are read as metres. The field is interpolated with continuous first
+    /// <c>Spacing</c> are read as meters. The field is interpolated with continuous first
     /// derivatives between the samples, and is exactly zero outside the file's box: that
     /// edge is a jump in B unless the samples have fallen to zero on the box's faces, and a
     /// run says how large the samples there are.

@@ -934,3 +934,16 @@ Carried forward from v26.1.0 until they change:
   and `einzel export --mesh` fly every ion of a declared cloud to draw it, and now do so on
   all cores: a still of the rectilinear trap (2,000 ions) takes 2.3 s where it took 5 s.
   The picture is unchanged.
+
+- **A magnetic field can be read from a file (schema 0.30).** A new field element,
+  `importedMagnetic`, reads a flux density sampled on a regular grid from a VTK ImageData
+  (`.vti`) file with ASCII data: a map from a magnet's own field solver, or a measured
+  one. `fileUnit` is required (`T`, `mT`, `uT`, `G` or `kG`), `offset` places the map, and
+  the path is relative to the model's own folder. The field is interpolated smoothly
+  between the samples and is zero outside the file's box; every run says how large the
+  samples on the box's faces are (`field.imported-magnet-edge`), since a field that has
+  not fallen to zero there is a jump the instrument does not have. The file is recorded
+  with the run, and `einzel verify` reports a result as out of date once the file changes.
+  Trajectory runs only, as for a declared magnet: not with space charge, a density phase
+  or a `birthWindow`. New example `magnetic-sector-imported`. `docs/model-format.md`,
+  `docs/magnetic-fields.md`.

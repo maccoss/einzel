@@ -1797,7 +1797,7 @@ public static class ModelValidator
                 Code = ErrorCodes.ValueOutOfBounds,
                 Path = $"{path}/file",
                 Constraint = $"{file}: the map's Spacing must be positive and its Origin finite along every axis",
-                Suggestion = "check the <ImageData> element's Origin and Spacing, which are read as metres",
+                Suggestion = "check the <ImageData> element's Origin and Spacing, which are read as meters",
             });
 
             return null;

@@ -144,7 +144,7 @@ public sealed class ImportedMagneticModelTests(ITestOutputHelper output) : IDisp
         Assert.Equal(0.0, field.MagneticFieldAt(Vec3.Zero).X);
     }
 
-    /// <summary>The file's Origin and Spacing are metres, and an offset moves the map and its box.</summary>
+    /// <summary>The file's Origin and Spacing are meters, and an offset moves the map and its box.</summary>
     [Fact]
     public void TheMapIsWhereItsFileAndOffsetPutIt()
     {
@@ -509,6 +509,39 @@ public sealed class ImportedMagneticModelTests(ITestOutputHelper output) : IDisp
 
         // The file's box ends at x = 1000 mm.
         Assert.Equal([0.0, 0.0, 0.0], Flux("1500,0,0"));
+    }
+
+    /// <summary>
+    /// A map beside a solved geometry leaves the geometry's applied range what it was: a magnet
+    /// holds no potential, so it takes no part in what the conductors bound.
+    /// </summary>
+    /// <remarks>
+    /// Counted as an element that should hold a potential and has no electrodes, a map made the
+    /// range unknown, and a potential surface of the lens lost the bound it is drawn within.
+    /// </remarks>
+    [Fact]
+    public void AMapBesideASolvedGeometryLeavesItsAppliedRangeAlone()
+    {
+        Directory.CreateDirectory(_root);
+
+        var plain = Path.Combine(_root, "lens.json");
+        Assert.Equal(0, Invoke("new", plain, "--from-template", "einzel-lens").Exit);
+
+        var withMap = JsonNode.Parse(File.ReadAllText(plain))!.AsObject();
+        withMap["schemaVersion"] = "0.30";
+        withMap["fields"]!.AsArray().Add(
+            JsonNode.Parse("""{ "type": "importedMagnetic", "file": "map.vti", "fileUnit": "uT" }"""));
+
+        var mapped = Path.Combine(_root, "lens-in-a-field.json");
+        File.WriteAllText(mapped, withMap.ToJsonString());
+        File.WriteAllText(Path.Combine(_root, "map.vti"), Vti("0 0 50"));
+
+        var bare = FieldProbe.Open(plain).AppliedRange(0.0, cycleMean: false);
+        var beside = FieldProbe.Open(mapped).AppliedRange(0.0, cycleMean: false);
+
+        // The lens holds earth and its 500 V center tube.
+        Assert.Equal((0.0, 500.0), bare);
+        Assert.Equal(bare, beside);
     }
 
     /// <summary>A map whose samples are zero on every face says the edge is no jump.</summary>

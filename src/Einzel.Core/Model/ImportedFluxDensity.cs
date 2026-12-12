@@ -30,8 +30,8 @@ public sealed class ImportedFluxDensity
     /// <param name="countX">Nodes along x.</param>
     /// <param name="countY">Nodes along y.</param>
     /// <param name="countZ">Nodes along z.</param>
-    /// <param name="origin">Position of node (0, 0, 0) in the file's frame, in metres.</param>
-    /// <param name="spacing">Node spacing along each axis, in metres.</param>
+    /// <param name="origin">Position of node (0, 0, 0) in the file's frame, in meters.</param>
+    /// <param name="spacing">Node spacing along each axis, in meters.</param>
     /// <param name="bx">The x component at every node, in tesla.</param>
     /// <param name="by">The y component at every node, in tesla.</param>
     /// <param name="bz">The z component at every node, in tesla.</param>
@@ -120,10 +120,10 @@ public sealed class ImportedFluxDensity
     /// <summary>Nodes along z.</summary>
     public int CountZ { get; }
 
-    /// <summary>Position of node (0, 0, 0) in the file's frame, in metres.</summary>
+    /// <summary>Position of node (0, 0, 0) in the file's frame, in meters.</summary>
     public Vec3 Origin { get; }
 
-    /// <summary>Node spacing along each axis, in metres.</summary>
+    /// <summary>Node spacing along each axis, in meters.</summary>
     public Vec3 Spacing { get; }
 
     /// <summary>The x component at every node, in tesla.</summary>
@@ -145,7 +145,7 @@ public sealed class ImportedFluxDensity
     public double FacePeakTesla { get; }
 
     /// <summary>The box the samples cover, moved by an offset, as a hard-edged region.</summary>
-    /// <param name="offset">Where the file's origin is put, in metres.</param>
+    /// <param name="offset">Where the file's origin is put, in meters.</param>
     /// <returns>The region.</returns>
     public FieldRegion Box(Vec3 offset) => new(
         Origin.X + offset.X,

@@ -20,7 +20,7 @@ that has drifted is worse than none, because it is trusted.
 
 ## Where the project is
 
-**2,802 tests across thirteen assemblies (test cases listed on 2026-12-05), run on Windows and Linux by CI; there is no Windows-only test project now.** Warnings are errors; XML documentation is required on public API. Build clean. The EX-1 example corpus runs as a gate inside that suite (EX-2): 42 examples, every expectation a closed form, a published value, or an exact invariant. `DocumentationCountTests` counts the assemblies and the examples in this paragraph; the test total is not counted by anything and is dated for that reason.
+**2,802 tests across thirteen assemblies (test cases listed on 2026-12-05), run on Windows and Linux by CI; there is no Windows-only test project now.** Warnings are errors; XML documentation is required on public API. Build clean. The EX-1 example corpus runs as a gate inside that suite (EX-2): 43 examples, every expectation a closed form, a published value, or an exact invariant. `DocumentationCountTests` counts the assemblies and the examples in this paragraph; the test total is not counted by anything and is dated for that reason.
 
 | | Requirements |
 | --- | --- |
@@ -203,9 +203,19 @@ that steps a density (no magnetized mobility), a sequence phase that changes the
 density (no time-varying B), a `fringe` on a magnet's region (B scaled by a ramp has a curl
 no magnet in vacuum makes), a `birthWindow` beside a magnet, and `einzel compare`.
 
-**Not built, and what each would need**: a B map imported from a file (an
-`IMagneticField` over an interpolant, with the import rules the gas fields already follow:
-ASCII VTK ImageData, a required unit, the overhang reported); a solved magnetic scalar
+**Built since (2026-12-12, schema 0.30): a B map imported from a file.** An
+`importedMagnetic` element reads three components a node from ASCII VTK ImageData in a
+unit the document must state; each component goes through the tricubic interpolant a
+solved potential is read with (ACC-3), B is zero outside the file's box, and the box's
+faces are a declared discontinuity the integrator lands on. The run says how large the
+samples on those faces are (`field.imported-magnet-edge`, Qualified: GRD-2), and the file
+is an input in the run's manifest (PRJ-3). It cost nothing below the library but the
+element: the interface was `IMagneticField` as it stood. Held to sampled closed forms:
+a uniform map flies the declared magnet's flight to the bit, a linear field is
+reproduced to 1.8e-15 T, the error of a smooth one falls at order 3.0, and a box crossed
+face to face leaves the ion where geometry puts it (`docs/magnetic-fields.md`).
+
+**Not built, and what each would need**: a solved magnetic scalar
 potential from pole pieces; a fringe that is divergence- and curl-free; `v x B` in the
 packet integrator; relativistic motion, which for an electron in a magnet is the first
 place this engine's Newtonian transport would be visibly wrong; and an outline for the
@@ -2628,7 +2638,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-seven schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-eight schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -3640,7 +3650,15 @@ otherwise until 2026-12-09.** ~~There is no B field and no velocity-dependent fo
 A declared uniform B (`uniformMagnetic`, schema 0.15), optionally bounded to a box with a hard
 edge, and the v x B force in single-ion flight: the `magnetic-sector-180` example holds
 `15 mm / v + pi m / (|q| B)` = 6.853527 us to a part in a million, and abutting magnets are
-landed on at their shared face. **Still open**: an imported B, a solved magnetic potential, a
+landed on at their shared face. **An imported B is built (2026-12-12, schema 0.30)**: an
+`importedMagnetic` element reads a flux density sampled on a regular grid from an ASCII VTK
+ImageData file in a stated unit, interpolates it with continuous first derivatives and is
+zero outside the file's box, whose faces are landed on; the corpus example
+`magnetic-sector-imported` holds the same closed form from a file of samples in mT, and a
+flight through samples of a uniform field is the declared magnet's flight to the bit. What
+a real map's fringe does to a flight is only as good as the map: the interpolant's error
+falls as the cube of the sample spacing, and as its square in the outermost cell.
+**Still open**: a solved magnetic potential, a
 fringe (a linear ramp of B has a curl no magnet makes, so it is refused, not approximated), B
 with space charge or in the diffusive mode, and a B that changes over a sequence - each
 refused by name today. r06 does not ask for magnetic fields at all; **Amendment 59 records
