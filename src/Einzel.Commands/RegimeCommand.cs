@@ -424,7 +424,7 @@ public static class RegimeCommand
         var ceiling = 4 * samples;
 
         var flown = DeclaredFlight.Record(
-            model, gas, species, field, settings, detector, in launch, 0, samples, ceiling);
+            model, gas, species, field, settings, detector, in launch, 0, 0.0, samples, ceiling);
 
         // What the collision stream said about its own quality, as a run would say it: the
         // profile is reported along this flight, so the flight's caveats are the profile's.

@@ -173,7 +173,9 @@ What differs:
   are Gaussian, thermal velocities are Maxwellian at the declared temperature, and
   `divergence` fills a cone uniformly in solid angle. There is no arithmetic or
   random sequence per coordinate as a `.FLY2` has, no particle list read from a
-  file, **no time of birth** (every ion starts at t = 0) and no per-particle color.
+  file and no per-particle color. A time of birth is one kind too: `birthWindow` on the
+  cloud draws each ion's birth evenly over a window (schema 0.27); there is no list of
+  birth times and no Gaussian pulse.
 
 ## Fly'm
 
