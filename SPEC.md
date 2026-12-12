@@ -2632,7 +2632,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-seven schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-eight schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -3803,10 +3803,29 @@ the trap. That ranks building them into the packet integrators below the other R
 Evidence: `ImageChargeStudy` (four cases). **Not measured**: a point-like packet in a volume,
 where the images are weaker still; a time-of-flight packet between plates.
 
-**R7. Sources, recording, and control in flight.** One Gaussian cloud per model, ~~no time of
+**R7. Sources, recording, and control in flight.** ~~One Gaussian cloud per model~~, ~~no time of
 birth~~, ~~no mixed masses in a trajectory run~~, ~~no recording at declared planes~~, and no per-step
 hook - invariant 3 forbids one for extensions on purpose, so what feedback-controlled voltages
 would need is a design question rather than a missing feature.
+**Several starting populations in one model are built (2026-12-12, schema 0.31).** Each
+entry of `species` may carry a `source` of its own, the object the model's `source` is,
+`cloud` included, which stands in place of the model's for that species; two species may be
+the same ion, which is how two clouds of one ion are written. `CompiledModel.ForSpecies`
+hands back a model whose source fields are that species', so the single-ion run and every
+check of a source are the code they were. Evidence, `SpeciesSourceTests` (15): two
+populations of one ion 40 and 30 mm from a plane in no field arrive in times in the ratio
+4/3 to 12 figures (14.397409258030283 and 10.798056943522713 us); three species, two with
+sources and clouds of their own, each identical to the run of a model with that ion and
+that source - flight time, cloud and plane record as documents, crossings file to the byte;
+a 0.28 mixture gives the result document and crossings files it gave before the change. A
+species' source inside an electrode, behind a detector plane, at rest where nothing moves
+it, or with a birth window past the limit is refused at `/species/N/source/...`, naming
+the species. **Refused**: a source on a species where a density is stepped (every
+population is seeded from one shape there); a model source no species starts from; a
+`cloud.population` in a species' source. **Not done**: per-species sources in a density
+run; populations that act on one another; pictures, a preview and figures of merit of
+such a model (refused by name, as for any flown mixture); a distribution other than the
+cloud's fixed kinds.
 **Mixed masses in a trajectory run are built (2026-12-12, schema 0.28).** A model whose
 run steps no density may declare `species`; `einzel run` solves the field once and flies
 each as the single-ion run of that ion, reported under `flown`. Evidence,
