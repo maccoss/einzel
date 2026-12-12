@@ -53,6 +53,36 @@ public sealed class BasisFieldSet
     public IReadOnlyList<SolveReport> Reports { get; }
 
     /// <summary>
+    /// What the basis solves said of themselves, once for each code, from the first electrode
+    /// whose solve earned it and naming that electrode.
+    /// </summary>
+    /// <remarks>
+    /// Once a code because the solves are of one mesh with one electrode raised at a time, so
+    /// what is true of one is true of most. A sum made by <see cref="Superpose"/> is a bare
+    /// potential with nowhere to carry these, so a caller that hands the sum on reads them here.
+    /// </remarks>
+    public IReadOnlyList<Core.Results.ValidityWarning> Warnings
+    {
+        get
+        {
+            var found = new List<Core.Results.ValidityWarning>();
+
+            for (var e = 0; e < Reports.Count; e++)
+            {
+                foreach (var warning in Reports[e].Findings($"the basis solve for electrode '{Electrodes[e].Name}'"))
+                {
+                    if (!found.Exists(held => held.Code == warning.Code))
+                    {
+                        found.Add(warning);
+                    }
+                }
+            }
+
+            return found;
+        }
+    }
+
+    /// <summary>
     /// Solves once per electrode, at unit potential with the others grounded.
     /// </summary>
     /// <param name="grid">The grid.</param>
@@ -62,6 +92,10 @@ public sealed class BasisFieldSet
     /// mask, before the electrode under test is raised to one volt.
     /// </param>
     /// <param name="tolerance">Relative residual for each solve.</param>
+    /// <param name="maximumCycles">
+    /// Ceiling on V-cycles for each solve. A solve stopped by it has not converged, and the
+    /// set's <see cref="Warnings"/> say so.
+    /// </param>
     /// <returns>The basis set.</returns>
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
     /// <exception cref="ArgumentException">No electrodes were supplied.</exception>
@@ -69,7 +103,8 @@ public sealed class BasisFieldSet
         Grid2D grid,
         IReadOnlyList<ElectrodeNodes> electrodes,
         Action<DirichletMask> configure,
-        double tolerance = 1e-10)
+        double tolerance = 1e-10,
+        int maximumCycles = 200)
     {
         ArgumentNullException.ThrowIfNull(grid);
         ArgumentNullException.ThrowIfNull(electrodes);
@@ -99,7 +134,7 @@ public sealed class BasisFieldSet
                 }
             }
 
-            var (field, report) = PoissonSolver2D.Solve(mask, tolerance);
+            var (field, report) = PoissonSolver2D.Solve(mask, tolerance, maximumCycles);
             basis[e] = field;
             reports[e] = report;
         }

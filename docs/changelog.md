@@ -7704,6 +7704,264 @@ Two findings from Stage 1 that bear on the spec:
   steps a density refuses `planes`. No shipped model declares a further plane, so no
   published number moves and the solver-behaviour version stays at 14.
 
+- **A solved mirror and a basis field set say what their solves said.** The last two places
+  recorded as keeping a solver's report where nothing reads it: `PlanarMirror`, which the
+  mirror-pair studies fly through, and `BasisFieldSet`. Each stored the report on a property,
+  so a mirror pair's period measured through a mirror that had stopped short of its
+  tolerance, or a voltage set summed from basis fields that had, read exactly like one that
+  had not. Recorded as open by the maximum-principle work and again by the sensitivity-field
+  fix.
+
+  `SolveReport.Findings(what)` turns a report into warnings a result can carry: whatever the
+  solver found (a potential outside what was applied), and `field.not-converged`, a validity
+  violation worded as a run words it, when the solve stopped short; every message opens with
+  which solve it was. `PlanarMirror.Warnings` is that list, `MirrorPair.Warnings` passes it
+  on, and every `MirrorPairFlight` carries it, whether or not the ion came back.
+  `BasisFieldSet.Warnings` says each code once, from the first electrode whose solve earned
+  it, naming that electrode. `MirrorPair.Period` returns a bare number and
+  `BasisFieldSet.Superpose` a bare potential, so for those the list is read from the object.
+  No solve changed: the same solver calls with the same arguments, and the mirror-pair and
+  solver tests pass unchanged.
+
+  **The obvious test did not test anything, twice.** Asking for a tolerance of 1e-17, and
+  then 1e-30, was meant to make a solve that cannot converge. Both converged: on these
+  boundary-only geometries the residual goes to exactly zero (after 23 cycles for the test
+  mirror, 67 for two plates), which no tolerance is below. So both helpers take the cycle
+  ceiling the solver already had - `maximumCycles`, 400 and 200 by default, what they used
+  before - and the tests stop a solve early with it: six cycles leaves the mirror at a
+  relative residual of 3.95e-9, two leave the plates at 2.0e-2.
+
+  `UnreadSolveReportTests`, six cases: a clean mirror and a clean basis set say nothing; a
+  mirror stopped early says `field.not-converged` on itself, the pair, a flight that returns
+  and one that does not; a node moved outside the applied range is carried and named for the
+  mirror, and for the second electrode's solve alone names the second electrode; two basis
+  solves stopped early say so once. **Eight mutations, each failing a test**: the convergence
+  not asked, the solver's findings dropped, the mirror saying nothing, the flight not
+  carrying, the basis set saying every solve, the wrong electrode named, and either cycle
+  ceiling ignored. **Not done**: no command reaches either class (they are library types the
+  mirror studies and tests use), so nothing prints these; `MirrorPair.Period` still returns a
+  number alone.
+
+- **The 3-D interpolated potential stands percents above a conductor beside its edges, and
+  a 3-D solve given the wrong coarse levels no longer gives up.** Two questions were left
+  unmeasured by the near-conductor work: whether the volume's interpolant overshoots where a
+  conductor meets a grounded wall, as the plane's did before its settings were changed, and
+  beside the corner at a rod's end. Both measured, on a scan of five points a cell each way
+  in free space more than a cell from every wall.
+
+  | 1000 V body in a grounded box | 32 intervals | 64 |
+  | --- | --- | --- |
+  | cube, faces between planes of nodes | 1041.6 V | 1042.1 V |
+  | cube, faces on planes of nodes | 1033.1 V | 1024.1 V |
+  | rod on end | 1041.0 V | 1017.9 V |
+  | square post standing on a grounded wall | 1083.6 V | 1046.9 V |
+  | round post standing on a grounded wall | 1100.8 V | 1112.7 V |
+  | a square in a plane | - | 1002.0 V |
+
+  **So the claim on record was a sparse sample.** The volume's test that the interpolant
+  does not stand above what is applied reads half a percent, and the write-up said 0.05
+  percent beside a rod's rim: three lines a cell, no nearer the surface than a twentieth of
+  a cell. Every reading above is within a tenth of a cell of the surface and about a cell of
+  an edge or the wall, where an ion is about to strike. The plain interpolant reads three
+  percent low at the same points (973.7 V at the cube's worst), so the continuation changed
+  the sign of the error beside an edge and not its size. **Not fixed.** The plane's two
+  rules were tried in the volume: judging a corner from every line a node is offered took
+  the rod to 1019.4 and 1008.7 V and left the cube at 1032.9 and 1037.2, and put the field
+  a tenth of a cell from a sphere four cells in radius 87 percent out where it is 6.4; the
+  plane's half-cell rule for a surface near a node, added to that, put the sphere at 64
+  intervals 27 percent out. A looser threshold for the later lines keeps the sphere and
+  gains little. `VolumeOvershootTests` (ten cases) holds each volume reading between a floor
+  and a ceiling, so it fails on the day this is repaired as on the day it gets worse, and
+  holds the plane's square under half a percent. Nothing in the engine changed for this and
+  no number moves.
+
+  **The solver defect was found by the comparison.** To see whether the volume and the
+  plane read a square alike, the plane's square was solved as a prism in a volume: a bar
+  through a slab eight cells thick whose two large faces are mirrors. With its faces on
+  planes of nodes the two agree to the digit (1004.955 V). With them between planes the
+  volume solve **stopped after four cycles at 45 percent of its first residual** and
+  reported that it had not converged, at 8, 16 and 32 cells of slab. The 3-D solver has two
+  hierarchies and picks from the geometry before it solves; this bar is thick and its
+  bottom is small, so it gets the hierarchy rebuilt from the geometry, and on that the
+  residual stalls. The hierarchy formed from the fine operator takes ten cycles. With two of
+  the bar's faces on planes of nodes it did not stall and ran out its 200 cycles at 2.0e-7.
+
+  | z faces | body | rebuilt from the geometry | from the fine operator |
+  | --- | --- | --- | --- |
+  | mirrors | bar through the slab | stalls, 4 cycles, 0.455 | 10 cycles |
+  | mirrors | box inside the slab | stalls, 4 cycles, 0.293 | 13 cycles |
+  | mirrors | bar, x faces on planes | 200 cycles, 2.0e-7 | 9 cycles |
+  | mirrors | bar, y faces on planes | 92 cycles | 9 cycles |
+  | grounded | the same four | 19 to 30 cycles | 7 to 9 cycles |
+
+  Mirror faces are what it takes, and a thin slab: in a cubic box a cube, a rod and a
+  sphere converge on the rebuilt hierarchy with any faces mirrored, slowly (a cube at 64
+  intervals with four mirror faces, 178 cycles against 12).
+
+  **A solve left to choose that fails on the first hierarchy now finishes on the other**,
+  from where it stopped, with a cycle budget of its own: the bar converges in 15 cycles (4
+  and 11), and its field is 6.5e-6 V of 1000 from the one solved on the fine operator's
+  hierarchy alone. `SolveReport.SwitchedHierarchy` says so. A solve that converges on its
+  first hierarchy is the solve it was, to the bit (asserted on a cube: same cycles, every
+  node equal), so the solver-behaviour version stays at 14; a caller that names a hierarchy
+  gets that one. With the bar converged its dense scan reads 1010.6 V, where the stalled
+  field read 1072.5.
+
+  `HierarchyFallbackTests`, five cases: the stall at two slab thicknesses, the solve that
+  runs out of cycles (203 in all), the untouched control, and the builder's route.
+  **Six mutations, five failing a test**: no fallback, a fallback for a caller that named
+  its hierarchy, no cycle budget for the second hierarchy, the switch not reported, and a
+  switch forced on a solve that had converged. **The survivor**: not clearing the count of
+  stalled cycles at the switch - the second hierarchy's first cycle improves the residual in
+  every case here, which clears it anyway.
+  **Not established**: why mirror faces stall the rebuilt hierarchy. **Stated**: a solve
+  that switched held the larger hierarchy's memory, about three times what `einzel estimate`
+  said; and the rebuilt hierarchy is slow wherever faces are mirrors, which a better pick
+  would avoid and this does not.
+
+- **Image charges, measured before building them: a percent of a cooled packet's own field
+  in the linear ion trap.** The two space-charge methods that fly trajectories leave the
+  electrodes out - the direct sum is a packet in free space, particle-in-cell an earthed box
+  that travels with it - so neither has the charge a packet draws onto the metal beside it.
+  It has stood on the list as missing. What it would add was not known.
+
+  **Read with one Poisson solve.** The trap's own cross-section mesh, every electrode
+  earthed, a line packet's charge as the source: that is the packet's field with its images.
+  At the middle of a round packet the packet's own field is nothing by symmetry, so the
+  field at that node is the images' alone and nothing has to be subtracted. Held first to a
+  closed form the engine has no part in - a line charge between two earthed planes, whose
+  images sum to `-(lambda / 4 epsilon0 H) cot(pi d / H)` - to **1.2e-4 and 3.7e-5** at an
+  eighth and a quarter of the gap, and to nothing half way.
+
+  | packet's middle, from the axis | image field, per pC/m | of a 0.25 mm packet's own largest field |
+  | --- | --- | --- |
+  | 0 | 0 | 0 |
+  | 0.45 mm | 0.205 V/m | 0.63 % |
+  | 1.0 mm | 0.518 V/m | 1.60 % |
+  | 2.0 mm | 1.494 V/m | 4.61 % |
+  | 3.0 mm | 3.772 V/m | 11.6 % |
+  | 4.0 mm, 0.75 mm from the rod | 11.34 V/m | 34.9 % |
+
+  A packet twice as wide reads the same image field to five figures, so the fraction goes
+  as the width: a cloud cooled to 50 um feels a third of a percent a millimeter off the
+  axis. Four rods with gaps draw 0.62 of what an earthed pipe of the rods' radius would at a
+  millimeter (0.518 against 0.835 V/m) and nearly all of it close to a rod (11.34 against
+  11.08).
+
+  **What it changes is the ranking.** The space-charge shift of the trap's scan was already
+  measured as nothing the scan resolves, for a reason with a theorem behind it; the images
+  are a percent of that self-field where the cloud lives. They are large only in the last
+  two millimeters before a rod, where an ion is being ejected, or for a cloud that fills
+  the trap. So image charges in the packet integrators go below the other open items, and
+  nothing was built. `ImageChargeStudy`, four cases; the trap case asserts what must hold
+  whatever the size - nothing on the axis, outward and growing toward the rod, the same
+  for two packet widths - and that it is between half a percent and six a millimeter out.
+  With the solver made to ignore its charge source three of the four fail; the fourth is
+  the packet half way between the planes, where the answer is nothing either way.
+  **Not measured**: a point-like packet in a volume, where images fall faster, and a
+  time-of-flight packet between plates. **Found on the way**: two values of the vacuum
+  permittivity in the engine, seven parts in a billion apart.
+
+- **Seven templates carry their electrodes past the grounded wall, and four of them stop
+  warning.** Fifteen shipped solved elements had an electrode ending exactly on a grounded
+  face of its solve, so every run of them carried `mesh.node-on-shared-face`: measured
+  harmless, pinned in a test, and recorded as item 11's next step. The warning's own advice
+  is to carry the conductor past the wall, and that is what was done: in `kingdon-trap`,
+  `tims-analyzer`, `tims-front-end`, `tims-tandem`, `ion-funnel`, `pnnl-ion-funnel` and
+  `travelling-wave-guide`, and in the five examples built on the funnel and the guide, each
+  such face is written one cell past the wall (`outerRadius + cellSize`, `-cellSize`,
+  `length + cellSize`), and the funnel's first ring starts a cell before the entrance wall
+  (`ring * ringPitch - cellSize * max(0, 1 - ring)`).
+
+  **The same solve to the bit.** Within the face slack a node on a flush face was already
+  the conductor's, so carrying the conductor past it changes which side of a rule the node
+  is on and not what it holds. Checked two ways: exported fields compared value by value
+  before and after, and `CarriedPastTheWallTheSolveIsTheOneItWas`, which cuts each
+  template's electrodes back to the solve's bounds and solves both: no node of any channel
+  differs, on 16,705 (Kingdon) to 528,900 (tandem TIMS, four channels) values, with the
+  same cycle counts.
+
+  | | nodes on a wall, flush | carried past |
+  | --- | --- | --- |
+  | `kingdon-trap` | 2 | 0 |
+  | `tims-analyzer` | 373 | 0 |
+  | `tims-front-end` | 105 | 0 |
+  | `tims-tandem` | 187 | 0 |
+  | `ion-funnel` | 78 | 4 |
+  | `pnnl-ion-funnel` | 234 | 3 |
+  | `travelling-wave-guide` | 178 | 3 |
+
+  **Eleven elements are still pinned.** The funnels and the guide keep three or four nodes
+  where a ring's side face crosses the wall on a line of nodes; clearing those means moving
+  geometry and re-measuring, or deciding that the check should pass over a face that crosses
+  a wall, which an existing test asserts the opposite of on purpose. **The einzel lens was
+  edited and put back**: the first tutorial's first warning is this one on this template,
+  and its test requires the warning before the reader's edit and none after. **The Paul
+  trap is not bit-identical**: its ring is an outline, and with its outer vertices moved up
+  6,281 of 8,385 node values move by at most 1.7e-15 of a volt per volt - rounding along the
+  side edges - which a test of the trap's field would refuse.
+
+  **Got wrong on the way**: the first edit script wrote `0 - (cellSize)` for a face at zero,
+  which the validator refuses (a plain zero less a length); it writes `-cellSize`. And the
+  lens was carried past with the rest before the tutorial was read.
+
+- **Pictures mark the source, every detector plane, and where each ion stopped.** The item
+  was "draw the detector's planes", left as not done by the detector-radius change and again
+  by the further-planes change. Going to do it found more missing than the planes: the
+  cross-platform window and `einzel render still` drew **no** mark for the source, the
+  detector or a flight's end. The first, Windows-only window drew all three;
+  `ViewportCommand` still computed `FlightEnds` and each path's fate for them; and when that
+  window was deleted nothing took them over. A third loss of the same kind as the Stop button
+  and the color legend, and missed the same way - not a required view, no test.
+
+  **Lines in the composed picture, made in the command layer** (`ViewportPicture.EndMarks`,
+  `StopMarks`), so the window and a still draw the same ones and the window decides nothing:
+  - the source: a cross a span each way along the three axes, and an arrow four spans long
+    the way the nominal ion leaves;
+  - each plane of the detector: **a declared radius as the circle of that radius**, about the
+    plane's point, in the plane, in 72 sides; a plane with no radius as a square tile with a
+    cross through its point, a convention (GRD-12) drawn unlike a radius on purpose;
+  - each flight's end: a small cross, green where the detector counted it, red where it
+    ended on something that does not, amber where the integrator stopped it first.
+
+  **Which of the three endings is decided from the outcome, not the name.** Each path
+  carries a `PathEnd` set where its fate is named; reading "arrived" back out of the fate
+  string would be a proxy that an electrode called `arrived` breaks. The camera's frame is
+  fitted to the source and detector marks as it is to everything drawn: a 200 mm disc behind
+  a beam 15 mm wide is framed 200 mm high, where the beam alone is framed 15.
+
+  | check | result |
+  | --- | --- |
+  | a 6 mm and a 2 mm radius, on two planes | each circle's 72 points on its radius and in its plane to 1e-12, closed exactly, equal chords of `2 r sin(pi/72)`, one whole turn |
+  | a plane facing along no axis, normal (-0.48, -0.6, -0.64) | its circle in its plane to 1e-12 |
+  | no radius | one closed square, three spans a half-side, and a cross through the point; no circle |
+  | one plane, two planes, one of each kind | one tile; two tiles; one tile and one circle |
+  | the source, launched along (0.6, 0.8, 0) | the shaft ends four spans along it; two barbs meet at the tip |
+  | counted, missed and out-of-time flights | three arms at each path's last point, in the color of its ending |
+  | a still of a 60 mm disc | dark pixels at sixteen points round the circle, where the camera's own matrix puts them |
+
+  **Three tests of mine did not test, and the deliberate breaks said so.** The still test first
+  used a 6 mm disc, and with the marks taken out of the picture it still passed: a thermal
+  beam lands all over a disc that size, so every pixel on the circle was already dark with
+  paths. It uses a disc four times the beam's width now. And the tilted-plane test failed in
+  every break, the unbroken one included - its normal faced away from the source, which the
+  validator refuses - so for one run it was reporting nothing. And taking the stop marks out of
+  the picture failed nothing, because every test asked the function that makes them and none
+  asked the picture; one does now. Sixteen breaks in all, each failing a test once those
+  three were right: a radius drawn as a tile, further planes not
+  drawn, either plane's radius dropped on the way to the picture, the marks left out of the
+  picture, the camera ignoring them, the arrow or the tile at the wrong size, the plane's two
+  directions not squared to its normal, the circle at nine tenths of its radius, the source's
+  cross short an arm; and for the stops, every one drawn as arrived, an unfinished flight
+  drawn as lost, the ending never recorded, a missed plane recorded as arrived, and the
+  stops left out of the picture.
+
+  **Found and not fixed**: a cross-section seen straight along z shows no metal - `--view
+  side` on the rectilinear trap, on this build and the one before. Its conductors are prisms
+  with no end caps, and a wall with no cap seen end-on has no area. **Not done**: the planes
+  in a vector section (`render section`); a legend row saying what the three stop colors
+  mean; marks for a density's collecting face that differ from a trajectory's plane.
+
 - **A shape may be cut out of a cross-section electrode (schema 0.25), and doing it found
   the volume's holes losing their rims.** `subtract` on a `solved2d` electrode lists
   rectangles and discs where it has no metal. The volume got this in schema 0.21 and the

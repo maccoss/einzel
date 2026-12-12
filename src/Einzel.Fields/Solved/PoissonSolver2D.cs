@@ -73,6 +73,17 @@ public sealed record SolveReport(
     /// </remarks>
     public bool Galerkin { get; init; }
 
+    /// <summary>
+    /// Whether a volume solve began on the hierarchy rebuilt from the geometry, failed on it,
+    /// and finished on the one built from the fine operator.
+    /// </summary>
+    /// <remarks>
+    /// The cycle count is of both together. A solve that switched held the larger hierarchy's
+    /// memory, which is more than an estimate made from the geometry says: the estimate asks
+    /// which hierarchy the solver will pick, and cannot know that the pick will fail.
+    /// </remarks>
+    public bool SwitchedHierarchy { get; init; }
+
     /// <summary>What the geometry builder found wrong with the mesh before solving it.</summary>
     /// <remarks>
     /// <para>
@@ -88,6 +99,41 @@ public sealed record SolveReport(
     /// </para>
     /// </remarks>
     public IReadOnlyList<Core.Results.ValidityWarning> Warnings { get; init; } = [];
+
+    /// <summary>
+    /// Everything this solve said of itself, as warnings a result can carry: its
+    /// <see cref="Warnings"/>, and <c>field.not-converged</c> when it stopped short of its
+    /// tolerance.
+    /// </summary>
+    /// <param name="what">Which solve this is, in words; every message opens with it.</param>
+    /// <returns>The warnings; empty for a solve that converged with nothing found.</returns>
+    /// <remarks>
+    /// For a caller that solves outside <c>FieldAssembly</c> and so has nothing else to turn
+    /// <see cref="Converged"/> into something a reader sees. A report kept on an object and read
+    /// by nobody is evidence dropped one step later than a report discarded at the solve.
+    /// </remarks>
+    public IReadOnlyList<Core.Results.ValidityWarning> Findings(string what)
+    {
+        IReadOnlyList<Core.Results.ValidityWarning> said =
+            [.. Warnings.Select(found => found with { Message = $"{what}: {found.Message}" })];
+
+        if (Converged)
+        {
+            return said;
+        }
+
+        var relative = InitialResidual > 0.0 ? FinalResidual / InitialResidual : 0.0;
+
+        return
+        [
+            .. said,
+            new Core.Results.ValidityWarning(
+                "field.not-converged",
+                FormattableString.Invariant(
+                    $"{what} stopped at a relative residual of {relative:G3} after {Cycles} cycles, at a convergence factor of {ConvergenceFactor:F3}. The potential it produced is not known to be the solution of the geometry that was declared, so nothing computed through it carries its stated accuracy"),
+                Core.Results.WarningSeverity.ValidityViolation),
+        ];
+    }
 }
 
 /// <summary>

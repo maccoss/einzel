@@ -129,11 +129,11 @@
             "name": "wire",
             "shape": "rectangle",
             "minX": {
-              "value": 0,
+              "expression": "-cellSize",
               "unit": "mm"
             },
             "maxX": {
-              "expression": "length",
+              "expression": "length + cellSize",
               "unit": "mm"
             },
             "minY": {
@@ -153,11 +153,11 @@
             "name": "cylinder",
             "shape": "rectangle",
             "minX": {
-              "value": 0,
+              "expression": "-cellSize",
               "unit": "mm"
             },
             "maxX": {
-              "expression": "length",
+              "expression": "length + cellSize",
               "unit": "mm"
             },
             "minY": {
@@ -165,7 +165,7 @@
               "unit": "mm"
             },
             "maxY": {
-              "expression": "outerRadius",
+              "expression": "outerRadius + cellSize",
               "unit": "mm"
             },
             "potential": {
