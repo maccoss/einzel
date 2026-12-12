@@ -348,9 +348,16 @@ public sealed class ParticleInCell : ISelfField
             return;
         }
 
-        if (NeedsSolve(radius))
+        if (NeedsSolve(radius) || HasTurned(xx / live, yy / live, zz / live, xy / live, xz / live, yz / live))
         {
             Solve(positions, active, centroid, radius);
+
+            _solvedXx = xx / live;
+            _solvedYy = yy / live;
+            _solvedZz = zz / live;
+            _solvedXy = xy / live;
+            _solvedXz = xz / live;
+            _solvedYz = yz / live;
         }
 
         // THE PACKET'S THINNEST DIRECTION, ON EVERY GATHER. Its smallest principal spread - the
@@ -419,6 +426,54 @@ public sealed class ParticleInCell : ISelfField
     }
 
     private const double VacuumPermittivitySi = 8.8541878188e-12;
+
+    private bool _followsOrientation;
+    private double _solvedXx;
+    private double _solvedYy;
+    private double _solvedZz;
+    private double _solvedXy;
+    private double _solvedXz;
+    private double _solvedYz;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// <para>
+    /// The held field is the packet's as it lay when it was solved. The refresh on the RMS
+    /// radius sees a packet that has grown or shrunk and is blind to one that has turned: a
+    /// bunch three times as long as it is wide, carried a quarter turn round a magnet, has
+    /// the radius it had and pushes along the direction it used to lie in.
+    /// </para>
+    /// <para>
+    /// So once the packet integrator has said the field is magnetic, a solve is also made when
+    /// the packet's covariance has moved from the one it was solved for by more than the
+    /// refresh tolerance times its trace (the Frobenius norm of the difference). A long packet
+    /// turning through an angle moves it by about root two times the sine of the angle times
+    /// its trace, so the default tolerance is a turn of two degrees; a round packet turning
+    /// moves it by nothing and costs nothing. Off unless asked for, so a packet in no magnet
+    /// solves exactly where it did.
+    /// </para>
+    /// </remarks>
+    public void FollowOrientation() => _followsOrientation = true;
+
+    private bool HasTurned(double xx, double yy, double zz, double xy, double xz, double yz)
+    {
+        if (!_followsOrientation || _potential is null)
+        {
+            return false;
+        }
+
+        var dxx = xx - _solvedXx;
+        var dyy = yy - _solvedYy;
+        var dzz = zz - _solvedZz;
+        var dxy = xy - _solvedXy;
+        var dxz = xz - _solvedXz;
+        var dyz = yz - _solvedYz;
+
+        var moved = Math.Sqrt(
+            (dxx * dxx) + (dyy * dyy) + (dzz * dzz) + (2.0 * ((dxy * dxy) + (dxz * dxz) + (dyz * dyz))));
+
+        return moved > RefreshTolerance * (_solvedXx + _solvedYy + _solvedZz);
+    }
 
     // A held packet's field is the same field however long it is held: a refresh is decided by
     // the RMS radius, which is what the box and its cell scale with.

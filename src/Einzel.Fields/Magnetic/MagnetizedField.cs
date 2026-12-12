@@ -3,8 +3,8 @@ using Einzel.Core.Geometry;
 namespace Einzel.Fields.Magnetic;
 
 /// <summary>
-/// An electric field and a magnetic field carried as one object, so the single-ion
-/// integrator sees both.
+/// An electric field and a magnetic field carried as one object, so the trajectory
+/// integrators (single ions, and the space-charge packet) see both.
 /// </summary>
 /// <remarks>
 /// <para>
