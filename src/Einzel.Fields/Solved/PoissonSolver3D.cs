@@ -627,29 +627,84 @@ public static class PoissonSolver3D
         var aspectY = (grid.SpacingX / grid.SpacingY) * (grid.SpacingX / grid.SpacingY);
         var aspectZ = (grid.SpacingX / grid.SpacingZ) * (grid.SpacingX / grid.SpacingZ);
 
+        var degree = SweepThreads.DegreeFor(grid.NodeCount);
+
         // Red-black so a sweep does not depend on the order nodes are visited in,
-        // which is what makes the smoother the same on one thread as on many.
-        for (var colour = 0; colour < 2; colour++)
+        // which is what makes the smoother the same on one thread as on many: a node of
+        // one color reads only nodes of the other, through its six arms, so the rows of a
+        // color can be relaxed in any order, or at once.
+        for (var color = 0; color < 2; color++)
         {
+            if (degree > 1)
+            {
+                SmoothAcrossRows(potential, rightHandSide, mask, color, halfH2, aspectY, aspectZ, degree);
+                continue;
+            }
+
             for (var k = 0; k < grid.CountZ; k++)
             {
                 for (var j = 0; j < grid.CountY; j++)
                 {
-                    for (var i = 0; i < grid.CountX; i++)
-                    {
-                        if (((i + j + k) & 1) != colour || mask.IsFixed(i, j, k))
-                        {
-                            continue;
-                        }
-
-                        Stencil(potential, mask, i, j, k, aspectY, aspectZ, out var sum, out var weight);
-
-                        potential[i, j, k] = (sum - (halfH2 * rightHandSide[i, j, k])) / weight;
-                    }
+                    SmoothRow(potential, rightHandSide, mask, color, j, k, halfH2, aspectY, aspectZ);
                 }
             }
         }
     }
+
+    /// <summary>One color of a sweep, its rows shared out across threads.</summary>
+    /// <remarks>
+    /// A method of its own because of the lambda: its captures are allocated when the method
+    /// holding it is entered, and <see cref="Smooth"/> on one thread must allocate nothing.
+    /// </remarks>
+    private static void SmoothAcrossRows(
+        ScalarField3D potential,
+        ScalarField3D rightHandSide,
+        DirichletMask3D mask,
+        int color,
+        double halfH2,
+        double aspectY,
+        double aspectZ,
+        int degree) =>
+        SweepThreads.OverRows(
+            mask.Grid,
+            degree,
+            (j, k) => SmoothRow(potential, rightHandSide, mask, color, j, k, halfH2, aspectY, aspectZ));
+
+    /// <summary>Relaxes the nodes of one color along one row.</summary>
+    private static void SmoothRow(
+        ScalarField3D potential,
+        ScalarField3D rightHandSide,
+        DirichletMask3D mask,
+        int color,
+        int j,
+        int k,
+        double halfH2,
+        double aspectY,
+        double aspectZ)
+    {
+        var grid = mask.Grid;
+
+        for (var i = 0; i < grid.CountX; i++)
+        {
+            if (((i + j + k) & 1) != color || mask.IsFixed(i, j, k))
+            {
+                continue;
+            }
+
+            Stencil(potential, mask, i, j, k, aspectY, aspectZ, out var sum, out var weight);
+
+            potential[i, j, k] = (sum - (halfH2 * rightHandSide[i, j, k])) / weight;
+        }
+    }
+
+    /// <summary>For tests alone: one smoothing sweep, as a cycle takes it.</summary>
+    internal static void SmoothForTest(ScalarField3D potential, ScalarField3D rightHandSide, DirichletMask3D mask) =>
+        Smooth(potential, rightHandSide, mask);
+
+    /// <summary>For tests alone: the residual and its norm, as a cycle takes them.</summary>
+    internal static double ResidualForTest(
+        ScalarField3D potential, ScalarField3D rightHandSide, DirichletMask3D mask, ScalarField3D residual) =>
+        Residual(potential, rightHandSide, mask, residual);
 
     private static double Residual(
         ScalarField3D potential,
@@ -666,31 +721,23 @@ public static class PoissonSolver3D
         var sum = 0.0;
         var count = 0;
 
-        for (var k = 0; k < grid.CountZ; k++)
+        var degree = SweepThreads.DegreeFor(grid.NodeCount);
+
+        if (degree > 1)
         {
-            for (var j = 0; j < grid.CountY; j++)
+            // The values across threads, and then their squares added up here in node order:
+            // a sum's rounding depends on the order it is taken in, and this is the order the
+            // loop below takes it in.
+            ResidualAcrossRows(potential, rightHandSide, mask, residual, halfH2, aspectY, aspectZ, degree);
+            SumOfSquares(mask, residual, ref sum, ref count);
+        }
+        else
+        {
+            for (var k = 0; k < grid.CountZ; k++)
             {
-                for (var i = 0; i < grid.CountX; i++)
+                for (var j = 0; j < grid.CountY; j++)
                 {
-                    if (mask.IsFixed(i, j, k))
-                    {
-                        residual[i, j, k] = 0.0;
-                        continue;
-                    }
-
-                    Stencil(potential, mask, i, j, k, aspectY, aspectZ, out var neighbours, out var weight);
-
-                    // f - L(phi), not the other way round. The coarse problem then
-                    // solves L e = r and the correction is added, which is the
-                    // standard pairing; flip it and the V-cycle subtracts its own
-                    // correction and degenerates into a plain smoother.
-                    var laplacian = (neighbours - (weight * potential[i, j, k])) / halfH2;
-                    var value = rightHandSide[i, j, k] - laplacian;
-
-                    residual[i, j, k] = value;
-
-                    sum += value * value;
-                    count++;
+                    ResidualRow(potential, rightHandSide, mask, residual, j, k, halfH2, aspectY, aspectZ, ref sum, ref count);
                 }
             }
         }
@@ -703,6 +750,106 @@ public static class PoissonSolver3D
         // by a factor of two - the operator was right the whole time and the
         // measurement of it was not.
         return count > 0 ? Math.Sqrt(sum / count) : 0.0;
+    }
+
+    /// <summary>The residual's values, its rows shared out across threads; no sum is kept.</summary>
+    private static void ResidualAcrossRows(
+        ScalarField3D potential,
+        ScalarField3D rightHandSide,
+        DirichletMask3D mask,
+        ScalarField3D residual,
+        double halfH2,
+        double aspectY,
+        double aspectZ,
+        int degree) =>
+        SweepThreads.OverRows(
+            mask.Grid,
+            degree,
+            (j, k) =>
+            {
+                // A row's own partial sum, which nothing reads: the norm is taken afterwards,
+                // on one thread, in node order.
+                var sum = 0.0;
+                var count = 0;
+
+                ResidualRow(potential, rightHandSide, mask, residual, j, k, halfH2, aspectY, aspectZ, ref sum, ref count);
+            });
+
+    /// <summary>
+    /// Adds the squares of a residual's free nodes in node order, the order the serial pass
+    /// adds them in as it writes them.
+    /// </summary>
+    private static void SumOfSquares(DirichletMask3D mask, ScalarField3D residual, ref double sum, ref int count)
+    {
+        var values = residual.Values;
+
+        var total = sum;
+        var free = count;
+
+        for (var node = 0; node < values.Length; node++)
+        {
+            if (mask.IsFixedAt(node))
+            {
+                continue;
+            }
+
+            var value = values[node];
+
+            total += value * value;
+            free++;
+        }
+
+        sum = total;
+        count = free;
+    }
+
+    /// <summary>
+    /// Writes the residual along one row, and carries on the sum of its squares and the count
+    /// of free nodes.
+    /// </summary>
+    private static void ResidualRow(
+        ScalarField3D potential,
+        ScalarField3D rightHandSide,
+        DirichletMask3D mask,
+        ScalarField3D residual,
+        int j,
+        int k,
+        double halfH2,
+        double aspectY,
+        double aspectZ,
+        ref double sum,
+        ref int count)
+    {
+        var grid = mask.Grid;
+
+        var total = sum;
+        var free = count;
+
+        for (var i = 0; i < grid.CountX; i++)
+        {
+            if (mask.IsFixed(i, j, k))
+            {
+                residual[i, j, k] = 0.0;
+                continue;
+            }
+
+            Stencil(potential, mask, i, j, k, aspectY, aspectZ, out var neighbours, out var weight);
+
+            // f - L(phi), not the other way round. The coarse problem then
+            // solves L e = r and the correction is added, which is the
+            // standard pairing; flip it and the V-cycle subtracts its own
+            // correction and degenerates into a plain smoother.
+            var laplacian = (neighbours - (weight * potential[i, j, k])) / halfH2;
+            var value = rightHandSide[i, j, k] - laplacian;
+
+            residual[i, j, k] = value;
+
+            total += value * value;
+            free++;
+        }
+
+        sum = total;
+        count = free;
     }
 
     /// <summary>
@@ -864,61 +1011,84 @@ public static class PoissonSolver3D
     /// <summary>Full-weighting restriction of a residual onto the coarse grid.</summary>
     private static ScalarField3D Restrict(ScalarField3D residual, Grid3D coarse, DirichletMask3D coarseMask)
     {
-        var fine = residual.Grid;
         var result = new ScalarField3D(coarse);
+
+        // Decided on the grid that is read, which is the larger: each coarse node is written
+        // from the fine residual alone, so its rows can be taken in any order.
+        var degree = SweepThreads.DegreeFor(residual.Grid.NodeCount);
+
+        if (degree > 1)
+        {
+            RestrictAcrossRows(residual, coarse, coarseMask, result, degree);
+            return result;
+        }
 
         for (var k = 0; k < coarse.CountZ; k++)
         {
             for (var j = 0; j < coarse.CountY; j++)
             {
-                for (var i = 0; i < coarse.CountX; i++)
-                {
-                    if (coarseMask.IsFixed(i, j, k))
-                    {
-                        continue;
-                    }
-
-                    var fi = 2 * i;
-                    var fj = 2 * j;
-                    var fk = 2 * k;
-
-                    var total = 0.0;
-                    var weight = 0.0;
-
-                    for (var dk = -1; dk <= 1; dk++)
-                    {
-                        for (var dj = -1; dj <= 1; dj++)
-                        {
-                            for (var di = -1; di <= 1; di++)
-                            {
-                                var si = fi + di;
-                                var sj = fj + dj;
-                                var sk = fk + dk;
-
-                                if (si < 0 || sj < 0 || sk < 0
-                                    || si >= fine.CountX || sj >= fine.CountY || sk >= fine.CountZ)
-                                {
-                                    continue;
-                                }
-
-                                // The separable 1-2-1 kernel, which is the adjoint
-                                // of trilinear prolongation - the pairing that makes
-                                // a V-cycle a genuine two-grid correction rather
-                                // than two smoothers that happen to share a grid.
-                                var w = Kernel(di) * Kernel(dj) * Kernel(dk);
-
-                                total += w * residual[si, sj, sk];
-                                weight += w;
-                            }
-                        }
-                    }
-
-                    result[i, j, k] = weight > 0.0 ? total / weight : 0.0;
-                }
+                RestrictRow(residual, coarse, coarseMask, result, j, k);
             }
         }
 
         return result;
+    }
+
+    /// <summary>The restriction, its coarse rows shared out across threads.</summary>
+    private static void RestrictAcrossRows(
+        ScalarField3D residual, Grid3D coarse, DirichletMask3D coarseMask, ScalarField3D result, int degree) =>
+        SweepThreads.OverRows(coarse, degree, (j, k) => RestrictRow(residual, coarse, coarseMask, result, j, k));
+
+    /// <summary>Restricts onto one row of the coarse grid.</summary>
+    private static void RestrictRow(
+        ScalarField3D residual, Grid3D coarse, DirichletMask3D coarseMask, ScalarField3D result, int j, int k)
+    {
+        var fine = residual.Grid;
+
+        for (var i = 0; i < coarse.CountX; i++)
+        {
+            if (coarseMask.IsFixed(i, j, k))
+            {
+                continue;
+            }
+
+            var fi = 2 * i;
+            var fj = 2 * j;
+            var fk = 2 * k;
+
+            var total = 0.0;
+            var weight = 0.0;
+
+            for (var dk = -1; dk <= 1; dk++)
+            {
+                for (var dj = -1; dj <= 1; dj++)
+                {
+                    for (var di = -1; di <= 1; di++)
+                    {
+                        var si = fi + di;
+                        var sj = fj + dj;
+                        var sk = fk + dk;
+
+                        if (si < 0 || sj < 0 || sk < 0
+                            || si >= fine.CountX || sj >= fine.CountY || sk >= fine.CountZ)
+                        {
+                            continue;
+                        }
+
+                        // The separable 1-2-1 kernel, which is the adjoint
+                        // of trilinear prolongation - the pairing that makes
+                        // a V-cycle a genuine two-grid correction rather
+                        // than two smoothers that happen to share a grid.
+                        var w = Kernel(di) * Kernel(dj) * Kernel(dk);
+
+                        total += w * residual[si, sj, sk];
+                        weight += w;
+                    }
+                }
+            }
+
+            result[i, j, k] = weight > 0.0 ? total / weight : 0.0;
+        }
     }
 
     private static double Kernel(int offset) => offset == 0 ? 2.0 : 1.0;
@@ -927,22 +1097,45 @@ public static class PoissonSolver3D
     private static void Prolong(ScalarField3D correction, ScalarField3D potential, DirichletMask3D mask)
     {
         var fine = mask.Grid;
-        var coarse = correction.Grid;
+
+        // Each fine node is added to once, from the correction alone.
+        var degree = SweepThreads.DegreeFor(fine.NodeCount);
+
+        if (degree > 1)
+        {
+            ProlongAcrossRows(correction, potential, mask, degree);
+            return;
+        }
 
         for (var k = 0; k < fine.CountZ; k++)
         {
             for (var j = 0; j < fine.CountY; j++)
             {
-                for (var i = 0; i < fine.CountX; i++)
-                {
-                    if (mask.IsFixed(i, j, k))
-                    {
-                        continue;
-                    }
-
-                    potential[i, j, k] += Sample(correction, coarse, i, j, k);
-                }
+                ProlongRow(correction, potential, mask, j, k);
             }
+        }
+    }
+
+    /// <summary>The prolongation, its fine rows shared out across threads.</summary>
+    private static void ProlongAcrossRows(
+        ScalarField3D correction, ScalarField3D potential, DirichletMask3D mask, int degree) =>
+        SweepThreads.OverRows(mask.Grid, degree, (j, k) => ProlongRow(correction, potential, mask, j, k));
+
+    /// <summary>Adds the correction along one row of the fine grid.</summary>
+    private static void ProlongRow(
+        ScalarField3D correction, ScalarField3D potential, DirichletMask3D mask, int j, int k)
+    {
+        var fine = mask.Grid;
+        var coarse = correction.Grid;
+
+        for (var i = 0; i < fine.CountX; i++)
+        {
+            if (mask.IsFixed(i, j, k))
+            {
+                continue;
+            }
+
+            potential[i, j, k] += Sample(correction, coarse, i, j, k);
         }
     }
 
