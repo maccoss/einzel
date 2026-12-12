@@ -86,6 +86,12 @@ public sealed record CompiledModel
     public IReadOnlyList<CompiledDetectorPlane> FurtherDetectorPlanes { get; init; } = [];
 
     /// <summary>
+    /// Planes ions are recorded at as they cross, without being stopped. Empty where the
+    /// document declares none.
+    /// </summary>
+    public IReadOnlyList<CompiledRecordingPlane> RecordingPlanes { get; init; } = [];
+
+    /// <summary>
     /// The surface that ends a flight, as one number: positive while the ion is on the
     /// flight side of every detector plane, and zero or below once it has crossed one.
     /// </summary>
@@ -880,3 +886,9 @@ public sealed record CompiledDensityStep(string Scheme, double Gain)
 /// <param name="Normal">The plane normal, pointing back into the flight volume.</param>
 /// <param name="RadiusSi">The detector's radius about the point, in meters, or null where the whole plane collects.</param>
 public sealed record CompiledDetectorPlane(string Name, Vec3 Point, Vec3 Normal, double? RadiusSi);
+
+/// <summary>A plane ions are recorded at as they cross it.</summary>
+/// <param name="Name">What its crossings are reported under.</param>
+/// <param name="Point">A point on the plane, in metres.</param>
+/// <param name="Normal">Its unit normal: a crossing along it has direction +1.</param>
+public sealed record CompiledRecordingPlane(string Name, Vec3 Point, Vec3 Normal);
