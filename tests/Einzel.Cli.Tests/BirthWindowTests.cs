@@ -63,7 +63,7 @@ public sealed class BirthWindowTests(ITestOutputHelper output) : IDisposable
         var windowed = Events(Run(Write(
             Beam($$"""{ {{Thermal}}, "birthWindow": { "value": {{WindowUs}}, "unit": "us" } }"""), "windowed")));
 
-        var births = IonCloud.BirthTimes(new IonCloudSettings { Ions = Ions, Seed = 20240101, BirthWindowSeconds = WindowUs * 1e-6 })!;
+        var births = Births(Ions, 20240101, WindowUs * 1e-6);
 
         Assert.Equal(Ions, plain.Count);
         Assert.Equal(Ions, windowed.Count);
@@ -97,7 +97,7 @@ public sealed class BirthWindowTests(ITestOutputHelper output) : IDisposable
         Assert.True(Math.Abs(spread - uniform) <= 4.0 * uniform * Math.Sqrt(0.4 / Ions));
 
         // And raising the ion count leaves the birth of every ion already there alone.
-        var more = IonCloud.BirthTimes(new IonCloudSettings { Ions = 2 * Ions, Seed = 20240101, BirthWindowSeconds = WindowUs * 1e-6 })!;
+        var more = Births(2 * Ions, 20240101, WindowUs * 1e-6);
 
         Assert.Equal(births, more.Take(Ions));
     }
@@ -116,7 +116,7 @@ public sealed class BirthWindowTests(ITestOutputHelper output) : IDisposable
 
         var run = Run(Write(Pulsed($$"""{ "ions": {{Ions}}, "seed": 7, "birthWindow": { "value": {{WindowUs}}, "unit": "us" } }""")));
         var events = Events(run);
-        var births = IonCloud.BirthTimes(new IonCloudSettings { Ions = Ions, Seed = 7, BirthWindowSeconds = WindowUs * 1e-6 })!;
+        var births = Births(Ions, 7, WindowUs * 1e-6);
 
         // From rest across 20 mm of 20 kV/m.
         var traverseUs = Math.Sqrt(2.0 * 0.02 * (500.0 * Dalton) / (Charge * 2.0e4)) * 1e6;
@@ -217,7 +217,7 @@ public sealed class BirthWindowTests(ITestOutputHelper output) : IDisposable
 
         var run = Run(Write(Beam(Cold, record: """{ "planes": [ { "name": "halfWay", "planePoint": { "value": [20, 0, 0], "unit": "mm" }, "normal": { "value": [1, 0, 0] } } ] }""")));
         var events = Events(run);
-        var births = IonCloud.BirthTimes(new IonCloudSettings { Ions = 40, Seed = 3, BirthWindowSeconds = 2e-6 })!;
+        var births = Births(40, 3, 2e-6);
 
         var rows = File.ReadAllLines(Path.Combine(_root, "results", "model.crossings.csv"))
             .Skip(1)
@@ -367,6 +367,14 @@ public sealed class BirthWindowTests(ITestOutputHelper output) : IDisposable
         var cloud = JsonDocument.Parse(stdout).RootElement.GetProperty("$defs").GetProperty("CloudDocument");
 
         Assert.True(cloud.GetProperty("properties").TryGetProperty("birthWindow", out _));
+    }
+
+    /// <summary>The birth of each of a cloud's ions, as the engine draws it for that ion.</summary>
+    private static double[] Births(int ions, int seed, double windowSeconds)
+    {
+        var settings = new IonCloudSettings { Ions = ions, Seed = seed, BirthWindowSeconds = windowSeconds };
+
+        return [.. Enumerable.Range(0, ions).Select(ion => IonCloud.BirthTime(settings, ion))];
     }
 
     private static List<JsonElement> Events(JsonElement run) =>

@@ -399,11 +399,9 @@ public static class ViewportCommand
 
         // Each member born when the run's member of that index is, so a drawn ion meets a
         // driven field or a sequence as the reported one does.
-        var births = IonCloud.BirthTimes(model.Cloud);
-
         for (var member = 0; member < cloud.Length; member++)
         {
-            if (Fly(model, gas, member, births?[member] ?? 0.0, cloud[member], species, field, settings, detector,
+            if (Fly(model, gas, member, IonCloud.BirthTime(model.Cloud, member), cloud[member], species, field, settings, detector,
                     samplesPerPath, ref thinned, flightWarnings, tally) is { } path)
             {
                 paths.Add(path);

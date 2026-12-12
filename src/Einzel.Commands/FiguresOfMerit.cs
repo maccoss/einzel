@@ -1074,12 +1074,10 @@ public static class FiguresOfMerit
 
         // When each ion is born, where the cloud declares a window: every time below is then
         // on the instrument's clock, the ion's birth and its flight together.
-        var births = IonCloud.BirthTimes(model.Cloud);
-
         for (var index = 0; index < cloud.Length; index++)
         {
             var start = cloud[index];
-            var born = births?[index] ?? 0.0;
+            var born = IonCloud.BirthTime(model.Cloud, index);
 
             // One stream per ion, derived from the declared seed and the ion's
             // position in the cloud, so a run is reproducible from its manifest and

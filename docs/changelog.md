@@ -8286,7 +8286,7 @@ Two findings from Stage 1 that bear on the spec:
   window the field, the settings and the result are the objects they were, so no earlier
   flight moves.
 
-  **Births are drawn on a stream of their own for each ion** (`IonCloud.BirthTimes`, from
+  **Births are drawn on a stream of their own for each ion** (`IonCloud.BirthTime`, from
   the seed and the ion's index), not from the stream the cloud's states are drawn from in
   sequence. One more draw an ion there would have moved every state of every cloud ever
   declared. So a window added to a model leaves each ion launched where and how it was, and
@@ -8306,11 +8306,18 @@ Two findings from Stage 1 that bear on the spec:
   with a magnetic field (the wrapper carries the electric field alone), a window that does
   not end before `maximumFlightTime`, a negative window, and `einzel compare`.
 
-  `BirthWindowTests`, nine cases. **Fifteen deliberate breaks, each failing a test**: the
+  `BirthWindowTests`, nine cases. **Fourteen deliberate breaks, each failing a test**: the
   field not shifted, the limit not shortened, the birth not added to the time, the cloud
   flown from zero, a crossing left on the flight's clock, the viewport's ions born at zero,
-  each of the six refusals removed, every ion given one birth, births depending on the ion
-  count, and the validator dropping the window.
+  each of the six refusals removed, every ion given one birth, and the validator dropping
+  the window.
+
+  **The first version kept the births in an array an ion long, and a source scan refused
+  it on CI** (`GridArraySourceTests`, which wants every array of bare numbers sized at run
+  time shown to be small, and caps its list of exceptions on purpose). A birth is now asked
+  an ion at a time, of the seed, the index and the window alone: no array, and nothing for
+  the ion count to move. I had run the transport and command-line tests locally and not the
+  field tests, where that scan lives.
 
   **Not done**: a pulse shape other than even (no Gaussian, no list of birth times); a
   window with a magnet, space charge or a density; the focusing and secular-frequency
