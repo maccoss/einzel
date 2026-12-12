@@ -8183,3 +8183,12 @@ Two findings from Stage 1 that bear on the spec:
   command line, ten). **Not done**: a record in a density run or under space charge
   (refused), a surface that is not a plane, recording at an electrode's face by name, and
   drawing the planes in a picture.
+
+- **SPEC Amendment 59: magnetic fields are in the platform, and r06 does not mention them.**
+  Owed since the uniform magnetic field shipped (PR #71, schema 0.15) and said to be owed
+  in SPEC's own R2 entry. The amendment records that r06 names no magnetic field anywhere,
+  what was built and that it cost nothing below the library an electric device had not
+  already cost, the closed forms it is held to, what is refused by name and why, and what
+  an imported or solved B, a fringe, `v x B` under space charge and relativistic motion
+  would each need. It recommends r06 say that the field an ion moves in is electric and
+  magnetic and that its rules for one apply to both. No code changed.
