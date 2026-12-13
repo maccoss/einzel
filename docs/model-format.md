@@ -1,4 +1,4 @@
-# Model format, schema 0.31
+# Model format, schema 0.32
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -1567,6 +1567,43 @@ step count, shape being the only thing that ages. Tightening it converges:
 the coarse end because a field held across a refresh is the field of a *denser*
 packet than the one being pushed.
 
+#### Image charges (schema 0.32)
+
+```json
+"transport": {
+  "spaceCharge": "direct",
+  "imageCharges": true
+}
+```
+
+`direct` and `pic` treat the packet as alone in space. With `imageCharges` the charge the
+packet draws onto the electrodes beside it is part of its self-field too. The potential of
+that induced charge has no charge of its own in the free space, so it satisfies Laplace's
+equation there, and it is solved for on the mesh of the model's volume solve with minus the
+packet's own free-space potential on every conductor surface and every grounded face of the
+solve's domain. Its force is added to each ion, the ion's own image included. How it is
+solved, how accurate it is and what it leaves out are in
+[Numerics](numerics.md#image-charges-the-charge-a-packet-draws-onto-the-electrodes).
+
+Three things to know before turning it on:
+
+- **Every conductor is taken to be held at its potential by a supply**, which is what an
+  electrode in an instrument is. A floating conductor is not modeled. A grounded face of the
+  solve's domain is a conductor and draws charge like any other, so a domain wall close to
+  the packet is a wall the packet feels.
+- **It costs a field solve each time the packet has moved a tenth of its clearance** from the
+  nearest conductor, or changed its RMS radius by five percent. `einzel estimate` bills an
+  estimate of how many and says it is one; the run reports how many it made, in
+  `spacecharge.image-charges`.
+- **The image field is as good as the mesh between the packet and the metal**: about 9, 2 and
+  0.5 percent with the packet 2, 4 and 8 cells from a flat conductor.
+
+Refused by name at `/transport/imageCharges`, where it could not act: with `spaceCharge`
+`none` or `meanField`; on a model with no `solved3d` element, or with more than one; where any
+element is a `solved2d` cross-section or axisymmetric solve, whose images are those of a line
+or a ring of charge and not of a packet; and on a volume solved as one half of a reflection
+(`reflectAboutX`). `false` is the same as leaving it out.
+
 **The weighting is the cloud's own two fields.** `ions` is how many trajectories
 are computed; `population` is how many ions are physically present. Each computed
 trajectory therefore stands in for `population / ions` real ions and carries their
@@ -1776,7 +1813,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.31 all load, and a test reads a document at every version the
+Schema 0.1 through 0.32 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1793,8 +1830,8 @@ volume electrode, 0.22 the `mesh` electrode read from an STL file, 0.23 `scale` 
 `rotate` on a mesh, 0.24 further detector `planes`, 0.25 `subtract` on a
 cross-section electrode, 0.26 `record` planes, 0.27 a `birthWindow` on the source
 cloud, 0.28 `species` in a run that flies trajectories, 0.29 a `mesh` read from a
-STEP file with its `chordTolerance`, 0.30 the `importedMagnetic` field element, and 0.31
-a `source` on a species. All
+STEP file with its `chordTolerance`, 0.30 the `importedMagnetic` field element, 0.31
+a `source` on a species, and 0.32 `imageCharges` in a packet's self-field. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,

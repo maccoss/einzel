@@ -1492,6 +1492,15 @@ public static class EstimateCommand
             selfFieldSeconds = chargeSeconds;
             seconds += chargeSeconds;
             basis = basis + " " + chargeBasis;
+
+            if (model.ImageCharges)
+            {
+                var (imageSeconds, imageBasis) = ImageCharges(model, volumeRate.Item1);
+
+                selfFieldSeconds += imageSeconds;
+                seconds += imageSeconds;
+                basis = basis + " " + imageBasis;
+            }
         }
 
         return new EstimateOutcome
@@ -2619,6 +2628,48 @@ public static class EstimateCommand
                     + "near one cell per mean macroparticle spacing.");
 
         return (Cost(gridWork), picBasis);
+    }
+
+    /// <summary>What solving for a packet's image charges adds, and on what basis.</summary>
+    /// <param name="model">A model that declares image charges.</param>
+    /// <param name="secondsPerMillionNodes">The volume solve rate measured on this machine, or the fallback.</param>
+    /// <returns>The seconds, and the sentence that says how they were arrived at.</returns>
+    /// <remarks>
+    /// One Laplace solve on the element's own mesh for each renewal of the image potential,
+    /// billed at the rate the element's own solve is billed at. <b>The number of renewals is
+    /// an estimate and is said to be</b>: the potential is renewed when the packet has moved a
+    /// tenth of its clearance from the nearest conductor, so the count is the path over a tenth
+    /// of the clearance, and neither is known before the flight. What is used is the straight
+    /// line from the source to the detector and the clearance at the source, never less than a
+    /// cell. A packet that is held - a trap - moves its centroid little and renews for its
+    /// change of size instead, which this does not count; one that passes close to an electrode
+    /// renews more often there than this says.
+    /// </remarks>
+    private static (double Seconds, string Basis) ImageCharges(CompiledModel model, double secondsPerMillionNodes)
+    {
+        var geometry = FiguresOfMerit.ImageGeometry(model);
+        var nodes = Fields.Solved.GeometryBuilder3D.BuildGrid(geometry).NodeCount;
+
+        var fraction = Transport.Interaction.ImageChargeField.DefaultMoveFraction;
+        var clearance = Math.Max(
+            Fields.Solved.ImageChargeSolver3D.Clearance(geometry, model.SourcePosition), geometry.CellSize);
+        var path = (model.DetectorPoint - model.SourcePosition).Length;
+        var renewals = Math.Max(1.0, Math.Ceiling(path / (fraction * clearance)));
+
+        var each = secondsPerMillionNodes * nodes / 1e6;
+
+        return (
+            renewals * each,
+            string.Create(
+                Inv,
+                $"IMAGE CHARGES: the potential of the charge the packet draws onto the electrodes is solved "
+                + $"for on the volume element's own mesh ({nodes:N0} nodes, about {each:G3} s a solve at the "
+                + $"rate above) and solved again each time the packet has moved {fraction:G2} of its clearance "
+                + $"from the nearest conductor. AN ESTIMATE OF HOW OFTEN, NOT A COUNT: {renewals:N0} solve(s), "
+                + $"from the {path * 1e3:G4} mm straight line between the source and the detector and the "
+                + $"{clearance * 1e3:G3} mm clearance at the source. A packet that passes closer to an "
+                + $"electrode than that is solved for more often there, and a held one for its change of "
+                + $"size and not its travel; the run reports the number it made."));
     }
 
     /// <summary>Dormand-Prince stages that each evaluate the mutual force.</summary>

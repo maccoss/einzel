@@ -1511,13 +1511,55 @@ public static class FiguresOfMerit
     /// <param name="population">How many real ions the packet represents.</param>
     /// <returns>The self-field the document asked for.</returns>
     internal static Transport.Interaction.ISelfField PacketInteraction(
-        CompiledModel model, PhaseState[] cloud, IonSpecies species, double population) =>
-        string.Equals(model.SpaceChargeMode, "pic", StringComparison.Ordinal)
-            ? new Transport.Interaction.ParticleInCell(population, cloud.Length,
-                species.ChargeSi, species.MassSi, model.SpaceChargeGrid?.Nodes ?? 32,
-                model.SpaceChargeGrid?.Padding ?? 4.0, model.SpaceChargeGrid?.RefreshTolerance ?? 0.05)
-            : new Transport.Interaction.CoulombInteraction(population, cloud.Length,
-                species.ChargeSi, species.MassSi, RealisedSoftening(cloud));
+        CompiledModel model, PhaseState[] cloud, IonSpecies species, double population)
+    {
+        var softening = RealisedSoftening(cloud);
+
+        Transport.Interaction.ISelfField alone =
+            string.Equals(model.SpaceChargeMode, "pic", StringComparison.Ordinal)
+                ? new Transport.Interaction.ParticleInCell(population, cloud.Length,
+                    species.ChargeSi, species.MassSi, model.SpaceChargeGrid?.Nodes ?? 32,
+                    model.SpaceChargeGrid?.Padding ?? 4.0, model.SpaceChargeGrid?.RefreshTolerance ?? 0.05)
+                : new Transport.Interaction.CoulombInteraction(population, cloud.Length,
+                    species.ChargeSi, species.MassSi, softening);
+
+        if (!model.ImageCharges)
+        {
+            return alone;
+        }
+
+        // The charge the packet draws onto the electrodes, on the mesh of the model's one
+        // volume solve; validation has refused every model that does not have exactly one.
+        // The free potential the conductors cancel is softened as the pairwise sum softens it,
+        // for either inner method: a grid's own smoothing has no closed form to hand them.
+        return new Transport.Interaction.ImageChargeField(
+            alone,
+            new Fields.Solved.ImageChargeSolver3D(ImageGeometry(model)),
+            species.ChargeSi,
+            species.MassSi,
+            softening);
+    }
+
+    /// <summary>The geometry of the one volume solve a model's image charges are solved on.</summary>
+    /// <param name="model">A model that declares image charges.</param>
+    /// <returns>The geometry, as the applied field's solve is given it.</returns>
+    /// <exception cref="InvalidOperationException">The model has no volume solve.</exception>
+    internal static Fields.Solved.Geometry3D ImageGeometry(CompiledModel model)
+    {
+        var solve = model.Fields.Select(element => element.Solve3D).FirstOrDefault(volume => volume is not null)
+            ?? throw new InvalidOperationException(
+                "image charges were asked for on a model with no solved3d element, which validation refuses");
+
+        return new Fields.Solved.Geometry3D(
+            solve.MinX, solve.MinY, solve.MinZ,
+            solve.MaxX, solve.MaxY, solve.MaxZ,
+            solve.CellSize,
+            solve.Electrodes,
+            solve.Tolerance)
+        {
+            Faces = Fields.Solved.Geometry3D.FacesOf(solve.Faces),
+        };
+    }
 
     /// <summary>
     /// Softening from the packet's standard deviation along each axis, rather than

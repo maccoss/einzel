@@ -70,6 +70,31 @@ public interface ISelfField
     {
     }
 
+    /// <summary>
+    /// The farthest a member may travel in one step for what the method holds between
+    /// evaluations to stay good, in meters; infinite where it holds nothing a step can outrun.
+    /// </summary>
+    /// <remarks>
+    /// The integrator caps its shared step by it as it caps it by the applied field's own
+    /// resolution, from each member's speed and acceleration. Infinite by default, so a method
+    /// that does not declare one is stepped exactly as before.
+    /// </remarks>
+    double TravelLimit => double.PositiveInfinity;
+
+    /// <summary>Tells the method that the packet has taken a step and stands where it is given.</summary>
+    /// <param name="positions">Where every macroparticle is, in meters, at the end of the step.</param>
+    /// <param name="active">Which are still in flight.</param>
+    /// <remarks>
+    /// Nothing by default. For a method that holds something between evaluations and renews it
+    /// as the packet moves - the image potential of <see cref="ImageChargeField"/> - this is
+    /// where to renew it: between steps, so that every stage of one step reads one field. A
+    /// field renewed in the middle of a step changes under the embedded error estimate, which
+    /// reads the change as error and refuses the step.
+    /// </remarks>
+    void StepTaken(ReadOnlySpan<Vec3> positions, ReadOnlySpan<bool> active)
+    {
+    }
+
     /// <summary>Adds each macroparticle's share of the packet's self-force.</summary>
     /// <param name="positions">Where every macroparticle is, in metres.</param>
     /// <param name="active">

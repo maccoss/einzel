@@ -30,7 +30,7 @@ Two things to know first.
 | Data recording | `results/*.json`, `--json`, `.vtu`, `.vti`, `.csv`; `record.planes` for crossings of a plane | Fixed outputs and declared planes rather than user-chosen events |
 | User programs (Lua), time-varying voltages | Declared drives, sequences and ramps; Python extensions for whole-run objectives | No per-step user code, by design |
 | HS1, SDS, drag | `hardSphere` and `langevin` collisions; a drift-diffusion density mode | No simple drag term; a separate transport mode above about 1e-2 mbar |
-| Charge repulsion (beam, Coulomb, factor), Poisson space charge | `direct` pairwise sum or `pic` for a packet; `meanField` for a density | No continuous-beam mode; no image charges in the electrodes |
+| Charge repulsion (beam, Coulomb, factor), Poisson space charge | `direct` pairwise sum or `pic` for a packet; `meanField` for a density | Image charges in the electrodes of a volume solve with `"imageCharges": true`; not in a cross-section or an axisymmetric solve |
 | Magnetic arrays | A `uniformMagnetic` field element, optionally bounded to a hard-edge box, or an `importedMagnetic` element reading B from a file of samples | For trajectories (single ions, and packets with space charge) and not for a density: no magnetic potential arrays (B is declared or imported, never solved here), no declared fringe |
 | Dielectrics | None | Conductors in vacuum or gas only |
 | PE view, contours | `einzel render surface` (PNG), `render section` (SVG/PDF), `render still` (PNG), the shell's viewport | The PE surface is headless and static (named views, coordinate planes); not yet in the window |

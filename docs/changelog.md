@@ -8952,6 +8952,87 @@ Two findings from Stage 1 that bear on the spec:
   through the command line; particle-in-cell in a magnet against the direct sum on one
   packet. **Not measured**: what crossing a face in some thirty steps costs a long run.
 
+- **Image charges in a packet's self-field (schema 0.32).** The two space-charge methods that
+  fly trajectories leave the electrodes out - the pairwise sum is a packet in free space,
+  particle-in-cell an earthed box that travels with it - and the measurement in
+  `ImageChargeStudy` had ranked what that leaves out as a percent where a cooled cloud lives
+  and large within two millimeters of a rod. `"transport": { "spaceCharge": "direct",
+  "imageCharges": true }` (or `pic`) now adds it, for a model whose field is one `solved3d`
+  volume.
+
+  **The image potential is harmonic, so it is solved for directly.** Laplace's equation on the
+  element's own mesh, with the mask and cut links the applied field was solved with and minus
+  the packet's free-space potential as the boundary value: at each fixed node, at the point
+  each cut arm meets the surface, and on every grounded face of the domain; a mirror face has
+  zero normal derivative. The mask is rasterized once with every electrode at zero and only
+  its values are rewritten (`ImageChargeSolver3D`). The packet's charge is never put on the
+  mesh, so a packet far smaller than a cell is no difficulty. The force `-q grad(phi_img)` is
+  read through the tricubic interpolant and added by `ImageChargeField`, an `ISelfField` round
+  the inner one; each macroparticle feels the images of the whole packet, its own included, and
+  an absorbed member draws none and feels none.
+
+  | between two grounded planes, error of the image field at the charge, of the nearer plane's pull | an eighth of the gap from a plane | a quarter |
+  | --- | --- | --- |
+  | 16 intervals across the gap | -8.48 % (2 cells) | -2.08 % (4 cells) |
+  | 32 | -2.12 % (4 cells) | -0.51 % (8 cells) |
+  | 64 | -0.53 % (8 cells) | -0.11 % (16 cells) |
+
+  Against the series over both planes' images; second order, and a function of the cells
+  between the charge and the plane. **In a grounded spherical cavity** of radius 16 mm,
+  against the inversion in a sphere, `q^2 a s / (4 pi eps0 (a^2 - s^2)^2)`, with the charge
+  along no axis of the mesh: -0.007 / -0.088 / -0.084 percent at s = a/4, a/2, 3a/4 on 32
+  intervals, -0.003 / -0.005 / +0.013 on 64, +0.0001 / +0.002 / -0.016 on 128 (the last row
+  measured once, not in a test). **Beside one grounded plane**, a slab's face between planes of
+  nodes so every boundary value is a cut arm's, against `q^2 / (16 pi eps0 d^2)` at 1, 1.5 and
+  2 mm: the worst of the three 4.18, 3.09 and 0.73 percent at 32, 64 and 128 intervals, with
+  the box's own walls worth up to 1.3 percent by the estimate in the test.
+
+  **Held between solves, and renewed between steps.** A solve costs what the applied field's
+  does, so the potential is solved again when the centroid has moved a tenth of its clearance
+  from the nearest conductor, the RMS radius has changed five percent, or five percent of the
+  members are gone. Held, it is the image of the packet where it was: one charge falling
+  between two planes from a quarter of the gap to an eighth gains -11.9 / -6.8 / -2.8 / -1.2 /
+  -0.9 percent of the image energy it gives up at criteria of 0.2 / 0.1 / 0.05 / 0.025 / 0.02,
+  in 4 / 6 / 13 / 27 / 34 solves. **The first version renewed it inside the evaluation that
+  found the packet past the criterion, and measurement changed that**: a potential renewed in
+  the middle of a step changes under the error estimate, which refuses the step - at 0.05,
+  38 solves and 234 refused steps where between steps there are 13 and 29; at 0.02, 127 and
+  645 against 34 and 9 (re-measured for this entry with the in-step renewal put back). So
+  `ISelfField` gained `StepTaken` and `TravelLimit`, both with defaults that do nothing, and
+  `PacketIntegrator` calls the one after each accepted step and caps its step by the other.
+  **That is a change to the packet integrator the design had hoped to avoid, and it moves
+  nothing with images off**: a direct and a pic run of a packet beside a plate, built on this
+  branch and on the commit before it, give the same result document but the manifest.
+
+  **Refused by name** at `/transport/imageCharges`: with any space-charge method but `direct`
+  or `pic`; on a model with no `solved3d` element or more than one; where any element is a
+  `solved2d` cross-section or axisymmetric solve (whose images are a line's or a ring's); and on
+  a volume solved as half of a reflection. `spacecharge.image-charges` (qualified, every run)
+  gives the solves, cycles, seconds, mesh, criterion and the largest image field against the
+  field at the surface of a ball of the packet's charge and RMS size; an unconverged image solve
+  is `spacecharge.solve-unconverged` and one that left a node outside its boundary range is
+  `field.outside-applied-range`, both validity violations carried to the run. `einzel estimate`
+  bills one volume solve at the measured rate for each tenth of the clearance at the source
+  along the straight line to the detector, and says in capitals that the count is an estimate.
+
+  **Nineteen deliberate breaks, each failing a test** (the boundary's sign, a cut arm valued
+  at its node, the grounded faces left at zero, never renewing, either refresh criterion
+  ignored, the force applied twice, an absorbed member drawing or feeling an image, images on
+  with the switch off, each of three refusals removed, the softening dropped, no travel limit,
+  renewal in the middle of a step, the unconverged count and the out-of-range count dropped,
+  and the estimate billing nothing). **The out-of-range count passed every test first**, and
+  `AnImageSolveOutsideItsBoundaryRangeIsAViolationOnTheRun` was written for it: it disturbs one
+  node of each image solve through the solver's test hook, and only the image solves, since a
+  disturbed applied field is refused before any packet flies. `ImageChargeTests` (17),
+  `SpaceChargeImageChargeTests` (10).
+
+  **Not done**: the move criterion and a coarser image mesh in the model format (the coarser
+  mesh was measured: an eighth of the nodes and four times the error); starting a solve from the
+  last; extrapolating the held potential along the path; a floating conductor; several volume
+  elements. **Not measured**: any shipped template with images on, a driven volume, `pic` with
+  images against a closed form. `docs/numerics.md`, "Image charges: the charge a packet draws
+  onto the electrodes".
+
 - **A redraw of unmoved metal meshes nothing, and each drawn ion is flown once.** The held
   solves of #117 answered the Poisson solve after a voltage edit, and a redraw still took
   0.5 s on the C-trap, 4.1 s on the Astral and 6.6 s on the 3-D linear ion trap: timed by
