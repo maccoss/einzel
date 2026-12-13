@@ -9119,3 +9119,18 @@ Two findings from Stage 1 that bear on the spec:
   measured. Why the slow half is flat - the parked packet's own width is the untested
   candidate - is still not established. A hand-run study: no code changed and no test holds
   it. `docs/device-templates.md`, "The mesh is not the same at both ends of the ramp".
+
+- **The TIMS model's slow-ramp flattening is not in the published measurements.** The 512 ms
+  run left the model gaining resolving power as the 0.19 power of ramp time on the slow half,
+  against the fourth-root law's 0.25, and whether a real instrument does the same was open.
+  Read off the published figures (image-only scans, so to a few units of R): Michelmann 2015
+  Fig. 3 is a straight line against the fourth root of the scan time for all five tuning-mix
+  ions over a fifteenfold range of scan rate (about 56 to 117 and 81 to 167 at 3.1 mbar), and
+  Hernandez 2014 Fig. 8 rises without a ceiling to 450 ms ramps (m/z 2722, about 153 to 227).
+  The one published plateau, Silveira 2017 Fig. 4a at R about 60 past 30 ms in the dual tunnel,
+  comes with longer times storing more ions, and its authors attribute it to space charge
+  (their Fig. 4d: R about 88 to 62 at a fixed 120 ms as the load rises); the model runs carried
+  none. So the flattening is the model's. The likeliest cause is that this analyzer is one
+  linear field slope with no field plateau, where the theory's slow-ramp scaling comes from the
+  transit across a plateau; not tested. Recorded in `docs/device-templates.md`,
+  `docs/literature-targets.md` section 6 and `SPEC.md`. No code changed.

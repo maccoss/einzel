@@ -1214,6 +1214,29 @@ per cent at 512 ms would be a surprise, but that is an inference and not a measu
 Whether the flattening is the parked packet's own width, the candidate named above, is
 still not tested.
 
+**The measured instruments do not flatten, unless they are overloaded.** Read off the published
+figures, so approximate to a few units of R:
+
+- **Michelmann 2015, Fig. 3c and 3d** (five tuning-mix ions, 2.9 and 3.1 mbar): R is a
+  straight line against `beta^(-1/4)` for every ion (fits 0.99 or better) over a fifteenfold
+  range of scan rate, about 1.0e5 down to 6.9e3 V m^-1 s^-1. At 3.1 mbar the most mobile ion
+  goes from about 56 to 117 and the least mobile from about 81 to 167 - an exponent near
+  0.25 throughout. Their Fig. 5 reaches about 228 with a 900 ms scan, though at another
+  pressure.
+- **Hernandez 2014, Fig. 8**: R keeps rising from 70 to 450 ms ramps with no ceiling, m/z 2722
+  going from about 153 to 227 at a 2.6 mbar entrance pressure.
+- **Silveira 2017, Fig. 4a** is the one that levels off, at about 60 beyond 30 ms in the dual
+  tunnel - but there a longer time also stores more ions, and the authors put the plateau
+  down to space charge. Their Fig. 4d supports it: at a fixed 120 ms, R falls from about 88
+  to 62 as the stored load rises.
+
+So over the same sixteenfold range of ramp time where this model reads an exponent of 0.19,
+the measurements read about 0.25, and the one flattening on record has a cause these runs
+did not contain: none carried space charge. **The flattening is the model's**, and the
+likeliest reason is structural: this analyzer is one linear field slope, while the real
+tunnel releases ions from a field plateau, and the slow-ramp scaling comes from the transit
+across that plateau. A plateau in the template and two slow ramps would test it; not done.
+
 **And a declared ramp is not a simulated window.** The rate sets β and so the physics; how
 much of the sequence is computed is separate, and these runs declared both at full length -
 at 128 ms the last ion is collected near 40 ms and the run stepped to 131. Cutting the 8 ms
