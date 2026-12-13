@@ -201,7 +201,7 @@ internal static class DormandPrince54
     /// resolves which side the ion is moving into, and is far too small to put an ion that is
     /// anywhere else on the wrong side of anything. Without a magnet nothing reads it.
     /// </remarks>
-    private static Vec3 SideOf(in PhaseState state, IElectrostaticField field)
+    internal static Vec3 SideOf(in PhaseState state, IElectrostaticField field)
     {
         var position = state.Position;
 
@@ -263,7 +263,7 @@ internal static class DormandPrince54
     /// <param name="magneticSide">The point whose side of each magnetic jump applies.</param>
     /// <param name="before">Whether a driven field is asked as the instant is approached from before.</param>
     /// <returns>The derivative.</returns>
-    private static PhaseDerivative Derivative(
+    internal static PhaseDerivative Derivative(
         in PhaseState state,
         IElectrostaticField field,
         double chargeToMass,

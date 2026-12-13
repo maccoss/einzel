@@ -20,6 +20,12 @@ internal static class RunInputs
 
         for (var f = 0; f < (document.Fields?.Count ?? 0); f++)
         {
+            // A magnetic field map an element reads its flux density from.
+            if (document.Fields![f].File is string map && !string.IsNullOrWhiteSpace(map) && seen.Add(map))
+            {
+                yield return (map, $"/fields/{f}/file");
+            }
+
             var electrodes = document.Fields![f].Solve3d?.Electrodes;
 
             for (var e = 0; e < (electrodes?.Count ?? 0); e++)

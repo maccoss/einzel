@@ -1,4 +1,4 @@
-# Model format, schema 0.28
+# Model format, schema 0.31
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -690,7 +690,7 @@ Three simple primitives: `box` (a plate, a segment wall, a housing), `cylinder` 
 tube, a ring - along `x`, `y` or `z`), and `sphere` (a bead, a rounded end). Two more take
 an outline: `prism` (a polygon extruded along an axis) and `revolve` (a polygon swept
 round an axis), each described in its own section below. And one is not typed at all:
-`mesh`, a part exported from a CAD program as an STL file.
+`mesh`, a part exported from a CAD program as an STL or STEP file.
 Everything else is as it is for `solved2d`: repeats, drives, stages, sub-cell
 boundaries, solid electrodes.
 
@@ -704,7 +704,7 @@ Use it when the geometry genuinely varies along all three axes. A device that is
 cross-section extruded, or a half-plane rotated, is enormously cheaper and more
 accurate as `solved2d` with the matching symmetry.
 
-### A mesh: a part read from an STL file (schema 0.22; scaled and turned, 0.23)
+### A mesh: a part read from an STL or STEP file (schema 0.22; scaled and turned, 0.23; STEP, 0.29)
 
 ```json
 { "name": "repeller", "shape": "mesh",
@@ -756,6 +756,50 @@ and an outline in a drawing, with nothing special-cased anywhere.
 - **The file is one of the run's inputs.** Its contents are hashed into the run's manifest
   beside the model, and `einzel verify` reports a result as drift when the file has changed.
 - `subtract` cuts holes in it as in any electrode. A stage may not move, turn or resize it.
+
+#### A STEP file (schema 0.29)
+
+```json
+{ "name": "centre", "shape": "mesh",
+  "file": "parts/centre-tube.step",
+  "chordTolerance": { "value": 0.005, "unit": "mm" },
+  "potential": { "expression": "centrePotential", "unit": "V" } }
+```
+
+`file` may name a STEP file (AP203, AP214 or AP242), the format every CAD program writes
+for a solid. Which of the two a file is is told from its first line, not its name. The part
+is cut into triangles when the model is read, and from there on it is a mesh like any
+other: everything above applies, and the same offsets, scale, turns and holes.
+
+- **The file's own unit is used, and `fileUnit` is not needed.** A STEP file says what its
+  lengths are in. Give `fileUnit` as well and the two must agree, or the model is refused
+  with both; a file that does not say (rare) must be given one, as an STL file must.
+- **Faces on planes, cylinders, cones, spheres, tori and B-spline surfaces are read**, with
+  edges that are lines, circles, ellipses or B-spline curves. That covers turned and milled
+  parts - tubes, plates, apertures, chamfers, fillets, cross-drilled holes - and free-form
+  faces such as a hyperbolic rod's, which a CAD program writes as a B-spline surface.
+- **What is not read is refused by name**: a face on a surface of revolution or of
+  extrusion or an offset surface, a face right round a closed B-spline surface with no seam,
+  and an assembly of placed parts. Export such a part as STL, and each part of an assembly
+  as a file of its own. Every solid in a file is taken together as one electrode, hollows
+  included.
+- **`chordTolerance`** is how far a flat triangle may stand from the curved face it is cut
+  from, a length. A two-thousandth of the part's size when absent; and no circle is cut
+  into fewer than thirty-two sides whatever is asked, so a small aperture in a large plate
+  stays round. The triangles' corners lie on the true faces: a round rod is read as a prism
+  just inside it and a round hole as one just inside the hole, each by up to the tolerance.
+  Refused for an STL file, whose triangles are already made.
+- **The surface is closed by construction**: each edge is divided into points once and
+  both faces it lies between are given those points. A file whose faces do not make a
+  closed solid (a sheet, a set of surfaces) is refused with its open edges, as an STL is.
+
+What it was checked against: solids written record by record to the standard, each read
+back to its formula's volume (box, rod, cone and frustum, ball and its two parts, torus and
+a pipe bend, a plate with a hole, a rod drilled across, a cube with a hollow), and parts
+modeled in and written by a CAD program (SolidCraft 0.62), read to that program's own
+volume and area. A three-tube lens from that program focuses within 0.13% of the same
+tubes typed, and a quadrupole of four of its hyperbolic rods gives the field of the typed
+rods to 6 parts in 10,000. Files from other CAD programs have not been tried.
 
 **It is exact for the triangles and no rounder than they are.** A cylinder exported as
 sixty flat facets is a sixty-sided prism here, and a finer solve converges on the prism. A
@@ -1246,11 +1290,15 @@ positive ion moving along +x in a B along +z is pushed toward -y.
   ramp that no magnet in vacuum makes. Every bounded magnet carries a Provenance
   note, `field.magnet-hard-edge`, saying so. Without a region the field fills all
   space.
-- **Only single-ion trajectory integration applies v x B.** A model declaring a
-  magnetic element is refused with `SCHEMA_INVALID` at the element when it also
-  asks for `spaceCharge` other than `none`, for the diffusive mode (as its own mode
-  or in any sequence phase), or when a sequence phase changes the flux density
-  (there is no time-varying B). `einzel compare` refuses it too.
+- **Trajectory integration applies v x B: single ions, and a packet flown with
+  `spaceCharge` `direct` or `pic`.** A model declaring a magnetic element is
+  refused at the element when it also asks for the diffusive mode, as its own mode
+  or in any sequence phase (`REGIME_INVALID`: no magnetized mobility is built), or
+  when a sequence phase changes the flux density (`SCHEMA_INVALID`: there is no
+  time-varying B). `einzel compare` refuses it too, since one of its two sides is
+  the diffusive mode. A magnet with space charge was refused until the packet
+  integrator was given the force; see [Magnetic fields](magnetic-fields.md) for
+  what a packet does at a hard edge.
 - **A magnet can turn an ion round but not start one moving.** A source launched
   away from its detector validates when a non-zero magnet is declared, because a
   180 degree sector does exactly that; an ion at rest in a pure magnet is refused,
@@ -1258,6 +1306,58 @@ positive ion moving along +x in a B along +z is pushed toward -y.
 - Non-relativistic, like the rest of transport.
 
 Details, the closed-form checks and what is not built: [Magnetic fields](magnetic-fields.md).
+
+### A magnetic field read from a file (schema 0.30)
+
+```json
+{ "type": "importedMagnetic",
+  "file": "magnet.vti",
+  "fileUnit": "mT",
+  "array": "B",
+  "offset": { "value": [120, 0, 0], "unit": "mm" } }
+```
+
+A magnetic flux density sampled on a regular grid: what a magnet's own field solver
+exports, or a Hall-probe map. It is a magnet like `uniformMagnetic` in every other
+respect - no electric field, no potential, applied by single-ion trajectory
+integration alone, and it adds to any other magnetic element.
+
+- **`file`** is VTK ImageData (`.vti`) with a three-component array and an ASCII
+  payload, the subset the gas-field import reads and `einzel export` writes; a binary,
+  appended or compressed payload is refused by name (in ParaView: Save Data with the
+  Ascii box ticked). The path is relative to **the model document's own folder**. The
+  file's `Origin` and `Spacing` are read as **meters**, and the map needs at least three
+  nodes along every axis. A model that was not read from a file has no folder to look
+  in and is refused; it is never compiled with the magnet left out.
+- **`fileUnit` is required**: `T`, `mT`, `uT`, `G` or `kG`. A VTK file carries no unit,
+  and a map in gauss read as tesla is ten thousand times too strong and still looks
+  like a field.
+- **`array`** names which array to read; without it the first array in the file is
+  read, and must have three components.
+- **`offset`** puts the file's origin somewhere in the model, a length vector that may be
+  written as expressions. The map is not turned or scaled.
+- **Between the samples** each component is interpolated with continuous first
+  derivatives (the tricubic interpolant a solved potential is read through; nothing
+  trilinear is on a trajectory path). A field at most quadratic along each axis is
+  reproduced to rounding; for a smooth field the error falls as the cube of the sample
+  spacing, and as its square in the outermost cell of the map, where the interpolant has
+  no sample beyond the edge.
+- **Outside the file's box B is exactly zero**, a hard edge the integrator lands on as
+  it lands on a declared magnet's region. Where the samples have not fallen to zero on
+  the box's faces that edge is a jump in B the instrument does not have, so every run
+  carries `field.imported-magnet-edge` (Qualified) stating the largest |B| among the
+  samples on the faces. Export the map over a box large enough for the field to have
+  decayed. A `region` on this element is refused: the file's box is its extent.
+- **A sample that is not a finite number is refused**, naming the node: a solver writes
+  NaN where it has no answer, and one in a stencil is a force that is not a number.
+- **The file is one of the run's inputs.** Its hash is in the run's manifest, and
+  `einzel verify` reports the result as drift once the file has changed.
+- **Refused with it, by name**, as for `uniformMagnetic`: `spaceCharge` other than
+  `none`, the diffusive mode as the model's own or in any phase, a `birthWindow`, a
+  sequence phase that moves the map, and `einzel compare`.
+
+The corpus example `magnetic-sector-imported` is the 180 degree sector with its magnet
+read from a file. Details: [Magnetic fields](magnetic-fields.md#a-field-read-from-a-file).
 
 ### Solved fields
 
@@ -1676,7 +1776,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.28 all load, and a test reads a document at every version the
+Schema 0.1 through 0.31 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed.
@@ -1692,7 +1792,9 @@ on the source cloud, 0.18 a `rate` on each species and a mixture in a sequence, 
 volume electrode, 0.22 the `mesh` electrode read from an STL file, 0.23 `scale` and
 `rotate` on a mesh, 0.24 further detector `planes`, 0.25 `subtract` on a
 cross-section electrode, 0.26 `record` planes, 0.27 a `birthWindow` on the source
-cloud, and 0.28 `species` in a run that flies trajectories. All
+cloud, 0.28 `species` in a run that flies trajectories, 0.29 a `mesh` read from a
+STEP file with its `chordTolerance`, 0.30 the `importedMagnetic` field element, and 0.31
+a `source` on a species. All
 purely additive, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,
@@ -1984,6 +2086,54 @@ the terminal list each. Every command that flies one ion - `preview`, the pictur
 regime profile, a figure of merit in `test` or a study - refuses such a model at
 `/species`, naming `einzel run`, where flying the first species would have looked like an
 answer.
+
+### A source for each species: several starting populations (schema 0.31)
+
+A species flown as trajectories may carry a `source` of its own, which stands in place of
+the model's for that species. It is the same object the model's `source` is, `cloud`
+included, so one model can hold several starting populations that differ in where and how
+they start and not only in mass:
+
+```json
+"species": [
+  { "name": "onAxis",  "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 1 },
+  { "name": "offAxis", "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 1,
+    "source": {
+      "position":              { "value": [-100, 2, 0], "unit": "mm" },
+      "direction":             { "value": [1, 0, 0] },
+      "accelerationPotential": { "value": 4, "unit": "kV" },
+      "cloud": { "ions": 500, "seed": 7, "transverseSpread": { "value": 0.2, "unit": "mm" } }
+    } }
+],
+"source": { "position": { "value": [-100, 0, 0], "unit": "mm" }, "direction": { "value": [1, 0, 0] },
+            "accelerationPotential": { "value": 4, "unit": "kV" } }
+```
+
+- **A species with no `source` starts from the model's**, exactly as before: a 0.28
+  document gives the same result, to the bit.
+- **Two species may have the same mass-to-charge and different sources.** That is how two
+  clouds of one ion are written. Names still have to differ, since results are reported
+  under them.
+- **A species' source takes nothing from the model's.** Every key it needs (`position`,
+  `direction`, `accelerationPotential`) is written in it, and its `cloud`, where it has
+  one, is its own: its ion count, seed, spreads and `birthWindow`.
+- **The model's `source` is required unless every species carries its own**, and refused
+  when every species does, since nothing would start from it.
+- **Each species is still the single-ion run**, now of a model with that ion and that
+  source. A test holds each to it: flight time to the bit, cloud and plane record as the
+  same document, crossings file to the byte. The result gives `sourcePositionMm` for a
+  species that declares its own source and omits it for one that starts from the model's.
+
+Everything checked of the model's source is checked of each species' by the same code, and
+reported at the species with its name: `/species/1/source/position` for a source inside an
+electrode or behind a detector plane, `/species/1/source/cloud/birthWindow` for a window
+past the flight-time limit, and so on. How many ions a species stands for is still its
+`population`, so `cloud.population` in a species' source is refused as it is in the model's.
+
+**Trajectory runs only.** Where a density is stepped, every population is seeded from the
+one shape the model's source gives (see above), and a `source` on a species is refused at
+`/species/N/source`. Space charge between the populations is not modeled, as for any
+species flown as trajectories.
 
 ### What a mixture run reports
 

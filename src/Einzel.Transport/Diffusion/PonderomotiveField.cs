@@ -115,7 +115,7 @@ public sealed class PonderomotiveField : IElectrostaticField
         ArgumentOutOfRangeException.ThrowIfNegative(collisionRateSi);
         ArgumentOutOfRangeException.ThrowIfLessThan(samplesPerCycle, 4);
 
-        // B is applied by single-ion trajectory integration alone; dropping it here would
+        // B is applied by trajectory integration alone (single ions and packets); dropping it here would
         // fly the model as though the magnet were absent, with nothing to say so.
         Einzel.Fields.Magnetic.MagneticRefusal.ThrowIfMagnetic(driven, "the cycle-averaged RF well");
 

@@ -305,7 +305,7 @@ public static class DriftDiffusion
 
         var at = fieldAt?.Invoke(0.0) ?? field;
 
-        // B is applied by single-ion trajectory integration alone; dropping it here would
+        // B is applied by trajectory integration alone (single ions and packets); dropping it here would
         // fly the model as though the magnet were absent, with nothing to say so.
         Einzel.Fields.Magnetic.MagneticRefusal.ThrowIfMagnetic(field, "the drift-diffusion solve");
         Einzel.Fields.Magnetic.MagneticRefusal.ThrowIfMagnetic(at, "the drift-diffusion solve");

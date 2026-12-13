@@ -1,8 +1,9 @@
 # Magnetic fields
 
-Einzel has one magnetic field kind: a **uniform magnetic flux density**, filling all
-space or bounded to a hard-edge box, applied by **single-ion trajectory integration**
-as the `q v x B` half of the Lorentz force. That is the first step towards magnetic
+Einzel has two magnetic field kinds: a **uniform magnetic flux density**, filling all
+space or bounded to a hard-edge box, and a **flux density read from a file of samples**
+([below](#a-field-read-from-a-file)). Both are applied by **trajectory integration** - a single ion, and a packet whose
+ions repel one another (`spaceCharge` `direct` or `pic`) - as the `q v x B` half of the Lorentz force. That is the first step towards magnetic
 sectors, Wien filters, Penning and ICR cells and E x B devices; it is not yet a
 magnetic potential solver. This page says what exists, how it is checked, what is
 refused and why, and what is not built.
@@ -127,6 +128,158 @@ Non-relativistic, as the rest of transport: there is no gamma anywhere, and addi
 relativistic mode would have to add it to the electric force and to the emittance
 analysis at the same time (see `docs/lessons.md`).
 
+## A packet with space charge
+
+The space-charge packet integrator (`PacketIntegrator`) advances every ion of a packet
+on one shared step and evaluates the Dormand-Prince stages itself, a stage at a time
+across the packet. Each stage's derivative is `DormandPrince54.Derivative`, the function
+the single-ion path steps with, so the cross product, its sign and the multiplication by
+q/m are the same code and not a second copy. What the packet integrator adds:
+
+- **Each member's side of every magnet face, taken at the start of the step** and handed
+  to all seven stages (trap 4 above, per member).
+- **The cyclotron cap**: a twentieth of the period of the member in the strongest B,
+  from B where each member is. It is part of what the field allows a step, so a turn
+  faster than twenty smallest steps ends the packet as `StepSizeUnderflow`, as on the
+  single-ion path.
+- **A member in a magnetic field lands on a detector plane where its arc crosses it.**
+  The packet's ordinary landing is where the straight line between the two ends of the
+  step meets the plane, which is exact for a straight flight and a sagitta short on an
+  arc: at four hundred steps a turn, 1.4e-5 of the flight time, measured on the cyclotron
+  example before this was changed. A member that B is turning is landed by bisection
+  along the cubic through the step's two end states with their velocities and
+  accelerations (fourth order in the step): 1e-10. Only for a member in a non-zero B, so
+  every other landing is the one it was.
+- **A self-field that holds its answer is told the packet turns.** A magnet turns a bunch
+  with the beam: long along x before a quarter turn, long along y after it, with the same
+  RMS radius. Particle-in-cell refreshes its grid when the RMS radius has moved, so it
+  would have gone on pushing along the direction the bunch used to lie in. The integrator
+  calls `ISelfField.FollowOrientation()` whenever its field is magnetic, and
+  `ParticleInCell` then also solves again when the packet's covariance has moved from the
+  one it was solved for by more than the refresh tolerance times its trace - a turn of
+  about two degrees for a long bunch at the default 5 percent, nothing for a round one.
+  With no magnet it is never called and the grid is solved exactly where it was.
+
+### What a packet cannot do that a single ion does
+
+**It cannot land on a magnet's face.** The single-ion path steps across a face, sees the
+sign of the face's distance change, bisects and lands on it, and starts its next step
+there. A shared step cannot land every member on a surface each reaches at its own
+instant. The packet does what it already did at a declared electric discontinuity: **it
+stops short of the first arrival**, and three rules make that work for B.
+
+1. **The step is cut to end no later than the first member can reach a magnet face**,
+   from the speed and the acceleration it has now: `2d / (v + sqrt(v^2 + 2 a d))` with d
+   the distance to the nearest face. A member heading straight at a face ends on it in
+   one step; one arriving at an angle closes most of what is left each step. This is also
+   what the single-ion path's "short of the middle of the next magnet" cap is for, done
+   one better: the step does not cross the entrance at all, so it cannot cross the exit
+   with it. With the acceleration in it, it holds for a member released from rest.
+2. **A member within a picometer of a face is stepping through it**, and is asked which
+   side it is going to a nanometer ahead along its velocity, where the single-ion path
+   asks a hair (1e-12 of the position's scale) ahead of an ion standing exactly on the
+   face. A hair ahead of a member a picometer short is still short, and the step through
+   the face would take the near side's B for its whole length: no field for the first step
+   inside a magnet. **Its distance to the next face is taken at that same point**, so the
+   step through a face ends about a nanometer past it and the distance to the nearest face
+   then doubles each step until the far face is the nearer. Left uncapped, the first step
+   inside a magnet runs as far as the step before it lets it grow, with B applied all the
+   way, through and past a thin magnet: a member head on at 43 km/s through 2 mm of half
+   a tesla came out with v_y = -8,152 m/s at a tolerance of 1e-6 and -11,903 m/s at 1e-2,
+   against -964.85. At 1e-12 the error controller refuses that step for its own reasons and
+   the answer is right, and a second member about to arrive at a face caps the shared step
+   and hides it too, which is how the first version of the test passed without the rule.
+3. **A step that carried a member through a face anyway is refused.** The cut in rule 1
+   is a prediction, and a member at rest in an electric field that is ramping up from zero
+   gives it nothing to predict from: its position is a cubic in time, the integrator has a
+   cubic exactly, and a first step of a microsecond was accepted that carried it 40 mm,
+   through a 2 mm magnet, with no B at any stage. After a step, each magnet's surface is
+   asked which side each member started and ended on, one magnet at a time (two crossed
+   together cancel in a product of signs), and - because a box is one surface, in and out,
+   so a member carried clean through one has changed no sign - the straight line from where
+   a member outside every magnet started to where it ended is asked how far it runs before
+   B acts. A member across a face it did not start within a picometer of refuses the step,
+   which is cut to end short of the crossing. The same for a member at rest inside a
+   magnet, carried out through its far face with B applied beyond it.
+
+What it costs is steps near a face - some thirty to cross one, where the single-ion path
+takes a landing - and a member that travels beside a face inside a box is capped at its
+distance from that face over its speed for as long as it stays there. The crossing itself
+is good to the picometer: the 180 degree sector comes out at 1e-11 of a radius, where the
+single-ion path gets 3e-13.
+
+**It is not the path that carries the accuracy numbers**, for the reasons it never was:
+no analytic drift, a conductor looked for only where a step ends, a shared step set by the
+worst member. In a magnet it agrees with the single-ion flight of the same ion to 5e-10 of
+a radius over three turns.
+
+### Checks
+
+All in `tests/Einzel.Transport.Tests/PacketMagneticTests.cs` (23 cases); m/z 100 in 0.5 T unless
+said. Expectations are arithmetic from `m dv/dt = q (E + v x B)` written in the test.
+
+| Check | Expected | Measured |
+| --- | --- | --- |
+| Six members tens of millimeters apart, one real ion between them, 0.37 / 1 / 3.25 turns | each on its cyclotron orbit: radius m v / (q B), period 2 pi m / (q B) | position 1.8e-11 / 3.8e-11 / 5.2e-10 of a radius; radius 1.1e-11 / 1.6e-11 / 5.0e-11 |
+| The same members, against the single-ion integrator | the same flight | 1.8e-11 / 3.7e-11 / 5.2e-10 of a radius |
+| Two like macroparticles 1 mm apart, with the center of mass on a cyclotron orbit of its own | they turn about their midpoint at exactly W = -s (w_c / 2)(1 - sqrt(1 - 4 w_E^2 / w_c^2)), w_E^2 = 2 k Q^2 / (M d^3): -25,465.57 rad/s for B along +z, clockwise | -2.513274123 rad after 0.4 of a turn (7.6 cyclotron periods) against -2.513274123; separation constant to 9e-14; midpoint on its orbit to 6e-14 m; the mirror image for B along -z |
+| ... and not the strong-field drift rate E / B over d / 2 | 5.6 percent from it | asserted |
+| 24 macroparticles pushing on each other for 20 cyclotron periods | kinetic plus mutual (softened) potential energy constant | drift 6.8e-9 while the kinetic energy changes by 27 percent of the total; serial and parallel alike |
+| 180 degree hard-edge sector, four members, one entering at 37 degrees | out at the mirror point after 2 (15 mm) / v_x + (pi + 2a) / omega | place 1.0e-11 of a radius, time 3.0e-12, 539 steps, none refused |
+| A member landing on a detector plane inside a magnet (the cyclotron example as a packet) | (7/6) pi m / (q B) | 1.1e-10 to 1.6e-10; 1.4e-5 on the chord |
+| Released at rest 5 mm in front of a 2 mm magnet, in a uniform E along x | v_y = -omega L = -964.853320 m/s behind it | -964.853320 m/s |
+| The same with E rising from zero in proportion to the time, and a first step that would carry the member 40 mm | the same | -964.853320 m/s, 65 steps, 9 refused |
+| ... and with the member starting at rest inside the magnet, 2 mm from its far face | -omega (2 mm) | -964.853320 m/s at tolerances of 1e-12 and 1e-6 |
+| Head on at 43 km/s and at 27 km/s through the 2 mm magnet, no electric field, at tolerances of 1e-12, 1e-6 and 1e-2 | -omega L for both, speed unchanged | -964.853320 m/s at each; speed to 4e-13 |
+| A magnet of zero flux density round a pushed packet in a uniform E | the same steps, times and states as with no magnet | equal, exactly |
+| Loose tolerance, 10 turns | at least 20 steps a turn | 204 |
+| An electron at 1 T with a smallest step of 10 ps | `StepSizeUnderflow` | every member |
+| A bunch four times as long as wide, turned a quarter turn, on a held grid | solved again when told the packet turns, not when not | 2 solves against 1; the push on its end member 3.3 times as strong |
+| A packet that looks the same after a quarter turn | not solved again | 1 solve |
+
+**A packet with no magnet is what it was.** Four pushed packets - through a uniform
+field, a half-space mirror, an RF quadrupole, and free flight on a particle-in-cell grid -
+were flown on the commit before this change and on this one, and the step counts and every
+member's time, position and velocity hashed: identical, to the bit. That comparison is
+between two builds and is not a test; what the suite holds is the zero-flux control above.
+
+Through the command line (`tests/Einzel.Cli.Tests/MagneticSpaceChargeTests.cs`): the
+`cyclotron` example with a 24-ion cloud and `"spaceCharge": "direct"` runs where it was
+refused and every ion arrives at (7/6) pi m / (q B) to 5e-8; with `pic` it runs; with
+24 million ions in the packet the arrivals spread over more than 1.5 times the uncharged
+spread; and with a diffusive phase it is still refused at the magnet, exit 2.
+
+### What breaks each, measured by mutation
+
+Each on a committed snapshot, rebuilt, with the 23 transport cases and the 33 command-line
+cases of the three `Magnetic*` classes run against it.
+
+| Mutation | Caught by |
+| --- | --- |
+| Cross product written `B x v` | 14 transport cases: the orbits (not the whole turn, which is its own mirror image), both senses of the two-ion rotation, the sector, the landing, every thin-magnet case. **No command-line case**: the cyclotron example's plane is crossed at the same time by the mirror-image orbit, as its own description says |
+| Stages take B where they are, not on the side the step started | the sector, where the flight is the same and steps are refused to make it so, which the test counts; the fast thin magnet at 1e-6 and 1e-2 |
+| B at the first stage of a step only | the orbits and the landing (the three cases that finish; the rest run until stopped) |
+| The parallel stage loop left without B | the orbit on the parallel loop; `pic` through the command line |
+| Cyclotron cap removed | the loose-tolerance step count, the electron underflow |
+| Cyclotron cap applied to the step but left out of what the field allows | the electron underflow |
+| The cap from the signed charge | the electron underflow |
+| A member's side taken once at launch and never again | the sector and every thin-magnet case |
+| A member on a face asked a hair ahead, not a nanometer | the sector and every thin-magnet case |
+| ... asked a nanometer behind | the same |
+| The stop short of the nearest face removed | the sector |
+| The distance from a face taken at the member, so the step from a face is uncapped | the sector; the fast thin magnet at 1e-6 and 1e-2 (not at 1e-12) |
+| The check after a step removed | the ramp from outside the magnet, and from inside at 1e-6 |
+| ... its straight-line half only | the same |
+| ... its change-of-side half only | the ramp from inside the magnet at 1e-6 (not at 1e-12) |
+| Landing on the chord in a magnet | the landing; the direct-sum run through the command line |
+| A coefficient of the cubic wrong | the same two |
+| The cubic landing wherever a magnet is declared | the zero-flux control |
+| The self-field not told the packet turns | `ASelfFieldIsToldThePacketTurnsOnlyInAMagnet` |
+| The grid never solved again for a turn | `AHeldGridFieldIsSolvedAgainForABunchThatHasTurned` |
+| The refusal put back in `PacketIntegrator.Fly` | 21 transport cases, 3 command-line |
+| The refusal put back in the validator | 5 command-line cases of the new class (and 12 older ones, since it then refuses every magnet) |
+| The diffusive refusal removed from the validator | the three still-refused cases, and four older ones |
+
 ## Closed-form checks
 
 All in `tests/Einzel.Transport.Tests/MagneticFieldTests.cs` unless named otherwise;
@@ -179,10 +332,86 @@ each driven through `einzel test`:
 | Validator's diffusive refusal removed | `TheDiffusiveModeRefusesAMagnet`; `einzel run` is still refused, by the engine backstop in `DriftDiffusion.Run` |
 | Magnet-edge landing removed | the 180 degree sector, the mass dispersion, all three edge-entry flights, the 2 mm magnet, `TwoMagnetsComposeTheirSignsAsAProduct` (see trap 4) |
 
+## A field read from a file
+
+`importedMagnetic` (schema 0.30) reads B from a VTK ImageData file: three components a
+node on a regular grid, ASCII, in a unit the document must state. The format is in
+[Model format](model-format.md#a-magnetic-field-read-from-a-file-schema-030).
+
+**Where it is read, and why there.** The file is read by the model validator, where a
+mesh electrode's STL file is read, and the samples are held by the compiled model
+(`CompiledField.ImportedFlux`, plain arrays in tesla). So every consumer of a compiled
+model holds the field and there is no path that can build the assembly and leave the
+magnet out: the 37 call sites of `ModelValidator.Validate` and the 16 of
+`FieldAssembly.Build*` needed no change. A gas field is resolved later by each
+consumer, and each consumer that forgot was a defect of its own. The price was one
+move: the VTK ImageData parser went from `Einzel.Io` to `Einzel.Core`
+(`ImageDataText`), since the core assembly cannot reference the one above it, and
+`Einzel.Io.VtkImageData` now calls it, so there is still one parser and one stated
+subset. A file is read and hashed on every compile and parsed only when its bytes
+differ; one file at one unit is one object however many elements and phases use it.
+
+**The field.** `SampledMagneticField` reads each component through the tricubic
+(Catmull-Rom) interpolant a solved potential is read through, so B and its first
+derivatives are continuous across every cell face (ACC-3). `BoundedMagneticField`
+around it is the hard edge at the file's box: zero outside, the box's faces one
+declared discontinuity member, landed on exactly as a declared magnet's region is, and
+B taken from the side of the face a step started on. The cyclotron step cap, the
+field-free drift that stops at the box, and the approach cap are the declared magnet's,
+unchanged.
+
+**What the interpolant reproduces, measured against sampled closed forms**
+(`tests/Einzel.Fields.Tests/SampledMagneticFieldTests.cs`; nothing is compared with a
+solved field):
+
+| Field sampled | Where | Result |
+| --- | --- | --- |
+| uniform | anywhere | exact, to the bit |
+| linear in x, y, z | every cell, the outermost included | 1.8e-15 T of about 3 T |
+| at most quadratic along each axis (terms up to x^2 y^2 z^2) | cells with a whole stencil | 1.2e-15 T |
+| the same | the outermost cells | 2.2e-3 T: not reproduced, the control |
+| `c x^3` | cells with a whole stencil | off by `c h^3 t (1 - t) (1 - 2t)`, to 4.5e-16 T |
+| smooth, no polynomial | interior, 8 / 16 / 32 / 64 intervals | 2.07e-3 / 2.40e-4 / 3.02e-5 / 3.64e-6 T: order 3.11 / 2.99 / 3.05 |
+| the same | the first cell along x | 1.41e-2 / 3.42e-3 / 8.50e-4 / 2.12e-4 T: order 2.04 / 2.01 / 2.00 |
+
+**So a cubic is not interpolated exactly, and by a closed form.** Catmull-Rom's slope at
+a node is the centered difference, which for `c x^3` is too steep by `c h^2`; the two
+Hermite slope functions add to `t (1 - t) (1 - 2t)`. Quadratics are exact, the error of a
+smooth field falls as the cube of the spacing, and in the outermost cell, where the
+stencil's fourth node is continued in a line from the last two, as its square. An ion
+entering a map crosses that cell: put the box's faces where the field is small.
+
+**Flights** (`tests/Einzel.Transport.Tests/ImportedMagneticFlightTests.cs`), m/z 100:
+
+| Check | Expected | Measured |
+| --- | --- | --- |
+| Samples of a uniform 0.5 T, quarter turn at 1 kV and 4 kV | r = m v / (\|q\| B) = 91.057211322 and 182.114422644 mm; T/4 = 3256.031345 ns | the same to every printed digit (asserted to 1e-9) |
+| The same against the declared uniform magnet in the same box | one flight | identical steps (113 and 116), time and state, to the bit |
+| A 40 mm box of uniform 0.5 T crossed face to face, 25 mm on | turned through asin(L / r) = 0.454801792797 rad; exit y = -r (1 - cos) = -9.256137162 mm; end y -21.480915507 mm; t = 1849.413816 ns | the same to every printed digit; each face landed on once; 39 steps, none refused |
+| `B_z = g x`, g = 4 T/m, across 50 mm | v_y = -(q g / 2m) x^2 = -4824.266601 m/s | 2.0e-14 relative; speed kept to 1.7e-14 |
+| Corpus `magnetic-sector-imported` (samples in mT) | 15 mm / v + pi m / (\|q\| B) = 6.853527231692463 us | 6.853527231692473 us, the declared sector's own digits |
+
+**The edge is reported, always.** `field.imported-magnet-edge` (Qualified) gives the
+map's size, its peak |B| and the largest |B| among the samples on the box's faces. On
+the corpus example that is 0.5 T, all of the peak, which there is the point: it is a
+hard-edge sector written as a file. On a real map it says how much of a jump the edge
+of the export has put in the field.
+
+**The file is an input of the run** (PRJ-3): its hash is in the manifest's
+`inputHashes`, and `einzel verify` reports drift once it changes. A run after an edit
+reads the edited file: the corpus sector with its samples raised from 500 to 501 mT
+lands on the closed form for 0.501 T.
+
+**Checked by breaking it**: thirty-three deliberate breaks of the element, thirty-two
+failing a test (the list is in `docs/changelog.md`). The one that passes is the
+single-member read of a bounded magnet's box, which the integrator does not call; it
+reads every member at once, and breaking that read fails the face-to-face flight.
+
 ## What is refused, and why
 
-Only single-ion trajectory integration applies v x B. Every other path that consumes
-the field would answer as though the magnet were absent, so each refuses by name.
+Only trajectory integration applies v x B: the single-ion integrator, and the packet
+integrator space charge runs on. Every other path that consumes the field would answer
+as though the magnet were absent, so each refuses by name.
 Two layers: the **validator** refuses the document with `REGIME_INVALID` (exit 2,
 CLI-3's regime class - the document is well formed and asks a transport path for
 something outside what it can describe, as a driven geometry in the diffusive mode
@@ -197,12 +426,22 @@ other kind-specific property is refused on the wrong kind the same way).
 
 | Path | Refused where | Why it cannot honour B |
 | --- | --- | --- |
-| Space charge (`direct`, `pic`) | validator; `PacketIntegrator.Fly` | the packet integrator evaluates E alone |
 | Diffusive transport mode, wholly or in any sequence phase | validator (asked over every mode the run uses); `DriftDiffusion.Run`, `MixtureDiffusion.Run`, `PonderomotiveField` | drift-diffusion takes a mobility times E; a magnetised (anisotropic) mobility is not built |
 | A mode-changing sequence's time-shifted legs | covered by the diffusive refusal; `TimeShiftedField` refuses to wrap a magnetic field | the wrapper answers `ITimeVaryingField` only |
 | `einzel compare` | `ModeComparison.Execute`, at `/fields/N` | one side is the diffusive mode |
-| A sequence phase that changes B | validator, at `/fields/N/fluxDensity` | there is no time-varying B; following it would mean freezing it |
+| A sequence phase that changes B, or moves an imported map | validator, at `/fields/N/fluxDensity` or `/fields/N/offset` | there is no time-varying B; following it would mean freezing it |
+| A `birthWindow` on the source cloud | validator, at `/source/cloud/birthWindow` | an ion born late is put on its own clock by a wrapper that carries the electric field alone |
+| A `region` on an imported map | validator, at `/fields/N/region` | the file's box is the map's extent; a second box is two statements of it |
 | A fringe on a magnetic region | validator, at `/fields/N/region/fringe` | a ramped B is not curl-free across the ramp |
+
+**Space charge (`direct`, `pic`) was in this table** until the packet integrator applied
+the force; the validator's refusal and the backstop in `PacketIntegrator.Fly` are gone,
+and the consumers of that integrator are `einzel run`'s cloud, every cloud figure of merit
+(so `test` and the studies) and a sequenced run's trajectory legs. The last is still
+unreachable with a magnet: a run is walked leg by leg only when some phase steps a
+density, which a magnet refuses, and `TimeShiftedField` refuses to wrap a magnetic field.
+A staged electric field beside a magnet, every phase a trajectory, is flown as one packet
+flight through a `DrivenMagnetizedField` and is covered.
 
 Every other consumer of the assembled field hands it to `TrajectoryIntegrator` and so
 honours B unchanged: `einzel run` (single ion and cloud), `test`, `preview`,
@@ -223,17 +462,29 @@ magnet is refused, because B does no work.
 
 ## Not built
 
-- **Solved or imported B.** No magnetic scalar potential solve from pole pieces, no
-  B map read from a file. A map would implement `IMagneticField` as it stands.
+- **Solved B.** No magnetic scalar potential solve from pole pieces: a field that is
+  not uniform is imported from whatever solved or measured it.
+- **An imported map turned or scaled, or in another format.** `offset` moves it and
+  nothing else; binary, appended and compressed VTK payloads are refused; there is no
+  cylindrical (r, z) map revolved about an axis, and no map of a magnetic potential.
+- **A divergence-free interpolant.** Each component is interpolated on its own, so
+  between nodes the interpolated field's divergence is not exactly zero even where the
+  samples' is. The force at a point does not need it to be.
 - **Time-varying B.** The seam is a second interface deriving from `IMagneticField`
   with a `MagneticFieldAt(position, timeSeconds)` overload, as `ITimeVaryingField`
   derives from `IElectrostaticField`, tested for in `DormandPrince54.Derivative`.
-- **Fringe fields.** The region edge is a sharp cut-off; a real magnet's fringe
-  (and its focusing at an inclined edge) needs a field that is both divergence- and
-  curl-free, which a scaled uniform B is not.
+- **Declared fringe fields.** A declared magnet's region edge is a sharp cut-off; a real
+  magnet's fringe (and its focusing at an inclined edge) needs a field that is both
+  divergence- and curl-free, which a scaled uniform B is not. An imported map carries
+  the fringe its samples hold, and is the way to get one in.
 - **Permeable materials, coils, currents** - nothing makes B; it is declared.
 - **Relativistic motion.**
-- **Magnetised transport other than single ions**: space charge in a magnet, a
-  magnetised mobility for the diffusive mode.
+- **A magnetized mobility for the diffusive mode**, so a density in a magnet, and with
+  it mean-field space charge in a magnet.
+- **Image charges and a magnetic self-field.** A packet's ions repel one another
+  electrostatically; the magnetic field of their own motion (v^2 / c^2 of that) is not
+  computed, as nothing relativistic is.
+- **A packet in a magnet with a `birthWindow` or recorded planes**: both are refused with
+  space charge whatever the field.
 - **Drawing the magnet.** The viewport and figures draw trajectories through a
   magnetic model correctly but draw no outline for the magnet's box.
