@@ -323,6 +323,49 @@ public sealed class HeldMaskTests(ITestOutputHelper output) : IDisposable
         Assert.False(cache.TryKept<string, string>("large", Same, out _));
     }
 
+    /// <summary>
+    /// A held mesh is counted in what is held: meshes that together pass the allowance cannot
+    /// all be held, and the one let go is the one used longest ago.
+    /// </summary>
+    /// <remarks>
+    /// The weights are stated, as above: each mesh claims two fifths of the allowance,
+    /// so two fit and three pass it, while the count of geometries (four) would hold all
+    /// three. Only the weight can let one go.
+    /// </remarks>
+    [Fact]
+    public void AHeldMeshIsCountedInWhatIsHeld()
+    {
+        var cache = new SolveReuse();
+        var template = new DirichletMask(new Grid2D(0.0, 0.0, 1e-3, 5, 5));
+        var owners = new int[template.BoundaryLength];
+        // A plane mask weighs ten node values a node: two fifths of the allowance each.
+        var nodes = SolveReuse.NodesHeld / 25;
+        var places = Enumerable.Range(0, 3).Select(k => new NamedPlacement(k)).ToArray();
+
+        cache.Hold(places[0], template, owners, nodes, volume: false);
+        cache.Hold(places[1], template, owners, nodes, volume: false);
+
+        Assert.NotNull(cache.Recognize(places[0]));
+        Assert.NotNull(cache.Recognize(places[1]));
+
+        // Used, so the first is no longer the one used longest ago.
+        Assert.NotNull(cache.Recognize(places[0]));
+
+        cache.Hold(places[2], template, owners, nodes, volume: false);
+
+        Assert.Null(cache.Recognize(places[1]));
+        Assert.NotNull(cache.Recognize(places[0]));
+        Assert.NotNull(cache.Recognize(places[2]));
+    }
+
+    /// <summary>A placement that is the same as another only where both carry one number.</summary>
+    private sealed class NamedPlacement(int number) : IHeldPlacement
+    {
+        private readonly int _number = number;
+
+        public bool SamePlaceAs(IHeldPlacement other) => other is NamedPlacement that && that._number == _number;
+    }
+
     private static int Meshed(Action build)
     {
         using var counting = PhaseClock.Read(out var phases);
