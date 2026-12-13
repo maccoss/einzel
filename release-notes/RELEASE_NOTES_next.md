@@ -947,3 +947,12 @@ Carried forward from v26.1.0 until they change:
   unchanged in every number. `einzel-lens` still warns, on purpose (the first tutorial clears
   it), and so does the `paul-trap` template. Stored results of these models read as out of
   date, because the models changed.
+
+- **The window redraws faster after a voltage edit.** While a model's electrodes stay where
+  they are, a redraw no longer re-meshes them, re-extracts the surfaces of a 3-D model, or
+  flies each drawn ion twice. After editing one voltage: the C-trap redraws in 0.15 s where
+  it took 0.5 s, the Astral in 1.4 s where it took 4.1 s, the 3-D linear ion trap in 1.1 s
+  where it took 6.6 s. Moving an electrode, changing the cell size or changing an imported part
+  re-meshes, as before. Stills and mesh exports also fly each ion once, so they are drawn in
+  about half the flight time; a drawn path may place its points slightly differently along
+  the same flight, and always ends exactly where the ion did.

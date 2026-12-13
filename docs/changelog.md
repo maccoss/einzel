@@ -8612,3 +8612,76 @@ Two findings from Stage 1 that bear on the spec:
   Paul trap template, as above. The solver-behavior version stays at 15: templates and
   examples are documents, and a stored result of one of these models reads as drifted
   through its model hash, which is the right reason.
+
+- **A redraw of unmoved metal meshes nothing, and each drawn ion is flown once.** The held
+  solves of #117 answered the Poisson solve after a voltage edit, and a redraw still took
+  0.5 s on the C-trap, 4.1 s on the Astral and 6.6 s on the 3-D linear ion trap: timed by
+  phase (`PhaseClock`, read by `RedrawTimingHarness`), the wait was the conductor mask and
+  cut links built from the geometry on every redraw before the held fields could be asked
+  anything, the continuation into the conductors made again, the mesh findings asked again,
+  each drawn ion flown twice (a scout to learn the flight's length, then the recorded
+  flight), and each 3-D electrode's surface extracted again.
+
+  **Built.** Inside a session a geometry is meshed once with electrode `k` holding `k + 1`
+  volts, so the mask's boundary data names the electrode behind each fixed node and cut arm;
+  the mask for any potentials is that operator with each name replaced by what its electrode
+  holds (`HeldMasks`). It is used only where the metal is provably where it was:
+  `ElectrodePlacement.Same`, the comparison the validator already made to refuse a stage that
+  moves an electrode (moved out of the validator so the two cannot disagree), number for
+  number over the grid, the edges or faces, the symmetry and every electrode in order, a part
+  read from a file the same only while it is the same surface object. A solve with a printed
+  board, or a mask whose numbers do not decode as whole electrode numbers, is built every
+  time. A problem exactly equal to a held one is answered with that solution and the
+  continuation made from it; which arms pass beside a face is kept with the mesh; an unmoved
+  volume electrode is drawn as the surface it was. Each drawn ion is flown once
+  (`RecordedFlight.FlyOnce`, `TrajectoryRecorder.ForPicture`): the recorder keeps every step
+  until it holds eight times the points wanted, then doubles its spacing, and is spaced at the
+  flight's length over the points wanted at the end. All of it counts toward the session's
+  512 MiB and is let go least recently used first. With no session in the flow - every
+  command line - the mask, the continuation and the surfaces are built as before and a solve
+  is the same to the bit; only the one flight applies everywhere a picture is drawn.
+
+  **Measured**, Release, one machine, through `ViewportCommand` inside a `HeldSolves`, each
+  model in a fresh test process; before is the branch's base `d91b636` with only the phase
+  clock and the harness added; each figure the quickest of three runs interleaved before,
+  after, before, and a redraw the quickest of three edits within a run:
+
+  | ms, before / after | first draw | voltage edit | geometry edit |
+  | --- | --- | --- | --- |
+  | `einzel-lens` | 583 / 549 | 93 / 51 | 157 / 141 |
+  | `rectilinear-trap` (2,000 ions) | 1477 / 1284 | 535 / 374 | 577 / 394 |
+  | `parallel-plate-gap-3d` | 1408 / 1356 | 304 / 117 | 1474 / 1476 |
+  | `c-trap` | 3466 / 3417 | 512 / 154 | 2038 / 2012 |
+  | `astral-3d` | 13316 / 12172 | 4113 / 1370 | 11308 / 9787 |
+  | `linear-ion-trap-3d` | 27350 / 25705 | 6586 / 1103 | 25209 / 22493 |
+
+  On a voltage edit the mask phase goes to a copy (Astral 733 to 8 ms, trap 3022 to 23) and
+  the flights phase halves (Astral 2600 to 1294, rectilinear trap 455 to 264); first draws
+  and geometry edits gain the one flight and nothing else, inside a spread of seconds on the
+  volume traps. Main has since gained a threaded volume smoother (#154), which these figures
+  do not include. The per-phase table is in `docs/shell.md`.
+
+  **Got wrong on the way.** The C-trap's flights read slower after (85 ms against 61) in the
+  harness's voltage edits; a probe drawing the same edit five more times read 31 ms with held
+  fields and 31 without, the path ending on the same bits, so it was the flight code not yet
+  warm in the second to fourth draws of a process, not the held field. The parallel-plate
+  continuation falls 218 to 47 ms on a voltage edit although that field is a sum and its
+  continuation is made again; why is not established. And two of eleven deliberate breaks
+  passed the tests at first: ignoring a volume electrode's x centre (the one moved sphere
+  moved in z) and ignoring a volume grid's spacing (every domain edit also changed the
+  interval count). Each has a case now, and so has a held mesh's weight, which nothing
+  checked.
+
+  **Mutations**, each built (0 errors) and run against `HeldMaskTests`, `RecordedOnceTests`
+  and `RedrawTests`: placement ignoring a radius (2 fail), a hole (2), a mesh part's scale
+  (1), an x centre (1, with the new case), a grid spacing (1, with the new case); the cache
+  made process-wide so it reaches a command line (8); the drawn path recorded on member 0's
+  collision stream (2); a held mesh weighing nothing (1); a sum's continuation taken from the
+  first held solution (3); a kept surface found by name and not by placement (1); the
+  one-flight path not ended where the flight ended (4).
+
+  **Not done.** The continuation of a field that is a sum of held ones is made again (most of
+  what is left of the trap's voltage redraw); a redraw still validates and re-contours the
+  equipotentials; cross-section electrodes are traced again; `render section`, `render
+  animation` and the regime view still fly twice; and on the Astral a voltage redraw is now
+  almost all the one 24-oscillation flight. No timing is held by a test.
