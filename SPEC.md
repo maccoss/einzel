@@ -20,7 +20,7 @@ that has drifted is worse than none, because it is trusted.
 
 ## Where the project is
 
-**2,802 tests across thirteen assemblies (test cases listed on 2026-12-05), run on Windows and Linux by CI; there is no Windows-only test project now.** Warnings are errors; XML documentation is required on public API. Build clean. The EX-1 example corpus runs as a gate inside that suite (EX-2): 42 examples, every expectation a closed form, a published value, or an exact invariant. `DocumentationCountTests` counts the assemblies and the examples in this paragraph; the test total is not counted by anything and is dated for that reason.
+**2,802 tests across thirteen assemblies (test cases listed on 2026-12-05), run on Windows and Linux by CI; there is no Windows-only test project now.** Warnings are errors; XML documentation is required on public API. Build clean. The EX-1 example corpus runs as a gate inside that suite (EX-2): 43 examples, every expectation a closed form, a published value, or an exact invariant. `DocumentationCountTests` counts the assemblies and the examples in this paragraph; the test total is not counted by anything and is dated for that reason.
 
 | | Requirements |
 | --- | --- |
@@ -198,16 +198,26 @@ a transport path cannot apply it, and regime validity computed and not assumed. 
 §1's table is of first devices, not of scope.
 
 **Refused by name today, each because the path would otherwise run without B and say
-nothing**: space charge `direct` or `pic` (the packet integrator has no `v x B`), any phase
-that steps a density (no magnetized mobility), a sequence phase that changes the flux
+nothing**: ~~space charge `direct` or `pic` (the packet integrator has no `v x B`)~~ (lifted
+2026-12-12: the packet integrator applies it; see R2), any phase that steps a density (no magnetized mobility), a sequence phase that changes the flux
 density (no time-varying B), a `fringe` on a magnet's region (B scaled by a ramp has a curl
 no magnet in vacuum makes), a `birthWindow` beside a magnet, and `einzel compare`.
 
-**Not built, and what each would need**: a B map imported from a file (an
-`IMagneticField` over an interpolant, with the import rules the gas fields already follow:
-ASCII VTK ImageData, a required unit, the overhang reported); a solved magnetic scalar
-potential from pole pieces; a fringe that is divergence- and curl-free; `v x B` in the
-packet integrator; relativistic motion, which for an electron in a magnet is the first
+**Built since (2026-12-12, schema 0.30): a B map imported from a file.** An
+`importedMagnetic` element reads three components a node from ASCII VTK ImageData in a
+unit the document must state; each component goes through the tricubic interpolant a
+solved potential is read with (ACC-3), B is zero outside the file's box, and the box's
+faces are a declared discontinuity the integrator lands on. The run says how large the
+samples on those faces are (`field.imported-magnet-edge`, Qualified: GRD-2), and the file
+is an input in the run's manifest (PRJ-3). It cost nothing below the library but the
+element: the interface was `IMagneticField` as it stood. Held to sampled closed forms:
+a uniform map flies the declared magnet's flight to the bit, a linear field is
+reproduced to 1.8e-15 T, the error of a smooth one falls at order 3.0, and a box crossed
+face to face leaves the ion where geometry puts it (`docs/magnetic-fields.md`).
+
+**Not built, and what each would need**: a solved magnetic scalar
+potential from pole pieces; a fringe that is divergence- and curl-free; ~~`v x B` in the
+packet integrator~~ (built 2026-12-12); relativistic motion, which for an electron in a magnet is the first
 place this engine's Newtonian transport would be visibly wrong; and an outline for the
 magnet in a picture. None is asked for by r06, so none has a requirement tag; they are
 listed under R2.
@@ -1136,6 +1146,10 @@ against it later. And the field *solve* is a separate question from the trajecto
 is memory-bandwidth bound, which is why study-level parallelism tops out near 5x on eight
 cores while a pure-arithmetic control keeps scaling, and bandwidth is the one thing a GPU
 does bring.
+
+**The volume sweep is threaded (2026-12-12)**: bit-identical to one thread, 1.1x to 1.9x on
+the shipped 3-D templates on eight cores, 4 to 17 percent slower on one processor
+(`ThreadedSweepTests`, 23 cases; `docs/numerics.md`, "A threaded red-black sweep, measured").
 
 `docs/gpu-handoff.md` carries the probe that makes this measurement on any machine in about
 ten minutes, what to look for in its output, and which of the two candidate kernels to port
@@ -2632,7 +2646,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-eight schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost thirty-one schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -3644,10 +3658,26 @@ otherwise until 2026-12-09.** ~~There is no B field and no velocity-dependent fo
 A declared uniform B (`uniformMagnetic`, schema 0.15), optionally bounded to a box with a hard
 edge, and the v x B force in single-ion flight: the `magnetic-sector-180` example holds
 `15 mm / v + pi m / (|q| B)` = 6.853527 us to a part in a million, and abutting magnets are
-landed on at their shared face. **Still open**: an imported B, a solved magnetic potential, a
+landed on at their shared face. **An imported B is built (2026-12-12, schema 0.30)**: an
+`importedMagnetic` element reads a flux density sampled on a regular grid from an ASCII VTK
+ImageData file in a stated unit, interpolates it with continuous first derivatives and is
+zero outside the file's box, whose faces are landed on; the corpus example
+`magnetic-sector-imported` holds the same closed form from a file of samples in mT, and a
+flight through samples of a uniform field is the declared magnet's flight to the bit. What
+a real map's fringe does to a flight is only as good as the map: the interpolant's error
+falls as the cube of the sample spacing, and as its square in the outermost cell.
+**Still open**: a solved magnetic potential, a
 fringe (a linear ramp of B has a curl no magnet makes, so it is refused, not approximated), B
-with space charge or in the diffusive mode, and a B that changes over a sequence - each
-refused by name today. r06 does not ask for magnetic fields at all; **Amendment 59 records
+in the diffusive mode, and a B that changes over a sequence - each refused by name today.
+**B with space charge is done (2026-12-12)**: the packet integrator applies `v x B` through
+the derivative the single-ion path steps with, so `spaceCharge` `direct` and `pic` run in a
+magnet. Held to the cyclotron orbit of each member (5e-10 of a radius over 3.25 turns), to
+the exact rigid rotation of two like charges about their midpoint (the angle to 1e-9 rad
+over 7.6 cyclotron periods, both senses of B), to kinetic plus mutual potential energy
+(6.8e-9 over 20 periods with a quarter of it traded) and to a 180 degree hard-edge sector
+(1e-11 of a radius). What a packet cannot do that a single ion does is land on a magnet's
+face: it stops short of the first arrival and steps through from within a picometer.
+`docs/magnetic-fields.md`. r06 does not ask for magnetic fields at all; **Amendment 59 records
 that this was started** and what it recommends r06 say (written 2026-12-12, owed since
 PR #71).
 
@@ -3714,9 +3744,36 @@ vector section draws the bore as a hole in both formats. **It found a defect in 
 holes, shipped in 0.21**: a node on a hole's wall and the plate's face at once - the rim of a
 mouth - was taken for the mouth and left free, 72 nodes of 4,812 where a slot's walls and its
 plate's faces all lie on planes of nodes; fixed in both. **Not done**: a hole that is not convex,
-a mirror image or a stretch along one axis, STEP or any CAD format but STL, a mesh in a
+a mirror image or a stretch along one axis, any CAD format but STL and STEP, a mesh in a
 cross-section, and placing a solved element. RND-13 and RND-15 are about Gmsh's MSH format
 and a boundary-element mesher and are still not built; an STL surface is not a volume mesh.
+
+**STEP import (2026-12-12, schema 0.29).** A `mesh` electrode's file may be a STEP file
+(AP203, AP214, AP242), read by code written for the purpose with no library linked (LIC-1).
+Each solid is cut into a closed surface of triangles when the model is read: faces on
+planes, cylinders, cones, spheres, tori and B-spline surfaces, edges that are lines,
+circles, ellipses or B-spline curves; anything else (a surface of revolution or extrusion,
+an assembly) is refused by name with the advice to export STL. The file's own unit is used
+and a `fileUnit` that disagrees is refused; `chordTolerance` sets how far a triangle may
+stand from a curved face (a two-thousandth of the part by default, never fewer than
+thirty-two sides to a circle; a tolerance that would cut one face into more than two
+million triangles is refused). Evidence, `StepReaderTests` (31 cases) and
+`StepElectrodeTests` (6): twelve kinds of solid written record by record to the standard,
+by code sharing nothing with the reader, each read back closed, facing outward, with its
+corners on the true surface to 1e-12 and its volume converging on its formula in proportion
+to the tolerance (box exact; rod, cone and frustum, ball and the two unequal parts a level
+cuts it into, torus, a pipe bend with and without a seam, a plate with a hole, a rod
+drilled across against a quadrature of what the hole removes, a cube with a hollow); and
+**four parts modeled in and written by a CAD program** (SolidCraft 0.62: three lens tubes
+with rounded mouths, chamfers and cross-drilled holes, and a hyperbolic trap rod on a
+B-spline surface) read to that program's own measured volumes. Through the command line a
+STEP plate flies as the typed plate to 1.7e-11, in millimeters and in inches. By hand, not
+in a test: the three-tube lens from SolidCraft crosses the axis at 129.38 mm against 129.55
+for the same tubes typed (and 129.12 for the 2-D template), and a quadrupole of four
+SolidCraft hyperbolic rods reads 1.5615 V at half a millimeter off axis against 1.5624
+typed and 1.5625 ideal. **Not done**: surfaces of revolution and extrusion, offset surfaces,
+assemblies, IGES; files from any CAD program but SolidCraft; a STEP part's memory in the
+solve's memory statement.
 
 **R4. Seeing and asking about a field.** **First parts done, 2026-11-14.** ~~No verb returns the
 potential or field at a point or along a line~~ - `einzel probe` does, for the composite field at
@@ -3831,10 +3888,29 @@ the trap. That ranks building them into the packet integrators below the other R
 Evidence: `ImageChargeStudy` (four cases). **Not measured**: a point-like packet in a volume,
 where the images are weaker still; a time-of-flight packet between plates.
 
-**R7. Sources, recording, and control in flight.** One Gaussian cloud per model, ~~no time of
+**R7. Sources, recording, and control in flight.** ~~One Gaussian cloud per model~~, ~~no time of
 birth~~, ~~no mixed masses in a trajectory run~~, ~~no recording at declared planes~~, and no per-step
 hook - invariant 3 forbids one for extensions on purpose, so what feedback-controlled voltages
 would need is a design question rather than a missing feature.
+**Several starting populations in one model are built (2026-12-12, schema 0.31).** Each
+entry of `species` may carry a `source` of its own, the object the model's `source` is,
+`cloud` included, which stands in place of the model's for that species; two species may be
+the same ion, which is how two clouds of one ion are written. `CompiledModel.ForSpecies`
+hands back a model whose source fields are that species', so the single-ion run and every
+check of a source are the code they were. Evidence, `SpeciesSourceTests` (15): two
+populations of one ion 40 and 30 mm from a plane in no field arrive in times in the ratio
+4/3 to 12 figures (14.397409258030283 and 10.798056943522713 us); three species, two with
+sources and clouds of their own, each identical to the run of a model with that ion and
+that source - flight time, cloud and plane record as documents, crossings file to the byte;
+a 0.28 mixture gives the result document and crossings files it gave before the change. A
+species' source inside an electrode, behind a detector plane, at rest where nothing moves
+it, or with a birth window past the limit is refused at `/species/N/source/...`, naming
+the species. **Refused**: a source on a species where a density is stepped (every
+population is seeded from one shape there); a model source no species starts from; a
+`cloud.population` in a species' source. **Not done**: per-species sources in a density
+run; populations that act on one another; pictures, a preview and figures of merit of
+such a model (refused by name, as for any flown mixture); a distribution other than the
+cloud's fixed kinds.
 **Mixed masses in a trajectory run are built (2026-12-12, schema 0.28).** A model whose
 run steps no density may declare `species`; `einzel run` solves the field once and flies
 each as the single-ion run of that ion, reported under `flown`. Evidence,

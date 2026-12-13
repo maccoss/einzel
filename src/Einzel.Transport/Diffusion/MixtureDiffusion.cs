@@ -201,7 +201,7 @@ public static class MixtureDiffusion
             throw new ArgumentException("a mixture needs at least one species", nameof(members));
         }
 
-        // B is applied by single-ion trajectory integration alone; dropping it here would
+        // B is applied by trajectory integration alone (single ions and packets); dropping it here would
         // fly the model as though the magnet were absent, with nothing to say so.
         // The time-dependent field is refused where it is first built, below, rather than by
         // building it an extra time here only to test its type.

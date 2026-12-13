@@ -8613,6 +8613,345 @@ Two findings from Stage 1 that bear on the spec:
   examples are documents, and a stored result of one of these models reads as drifted
   through its model hash, which is the right reason.
 
+- **The volume solver's sweep runs on every processor, and its first measurement was mostly the JIT.** Recorded since the study-parallelism work as something to expect little from: the solve is memory-bandwidth bound. A helper session built it anyway on request: the seven-point red-black sweep, the residual and the transfers between levels shared out by rows on every level of 8,000 nodes or more (`SweepThreads`), with the residual's norm added up afterwards in node order and the Galerkin levels' twenty-seven point sweep left on one thread, since it reads its own color. **The answer is the one-thread answer to the last bit**, asserted on rediscretized and Galerkin solves, a driven build and the shipped templates at 2, 3 and 16 threads.
+
+  | whole `einzel solve`, best of three | before | threaded | | one processor, before | threaded |
+  | --- | --- | --- | --- | --- | --- |
+  | `parallel-plate-gap-3d` | 1.33 s | 1.20 s | 1.11x | 1.43 s | 1.68 s |
+  | `c-trap` | 3.18 s | 1.98 s | 1.61x | 4.48 s | 4.68 s |
+  | `segmented-quadrupole` | 2.32 s | 1.22 s | 1.90x | 2.86 s | 3.18 s |
+  | `astral-3d` | 9.74 s | 7.23 s | 1.35x | 15.97 s | 16.83 s |
+  | `linear-ion-trap-3d` | 24.77 s | 16.52 s | 1.50x | 29.90 s | 31.78 s |
+
+  **Reviewing the helper's work found that its 1.16x to 1.52x was recovering a loss it had made.** Its numbers reproduced. The control that had not been run was its code on one processor: the plate example took 2.30 s against main's 1.42, and the C-trap 6.13 against 4.38. Moving each loop over rows into a method of its own, so a row can go to a thread, leaves that method in the JIT's unoptimized first tier for much of a two-second solve: a long loop is swapped for optimized code while it runs, and a method called once a row is not. With tiered compilation off for the process both builds were equal on one processor and the threaded one took 1.59 s on the C-trap, 2.04x. The row methods and the stencil are now `AggressiveOptimization`, which gets the table above; the remaining 4 to 17 percent on one processor is stated. Switching tiering off for the whole CLI was measured and not done: it takes `einzel validate` on the C-trap from 243 to 428 ms, on every short command.
+
+  `ThreadedSweepTests` (23 cases). Three breaks repeated in review, each failing: the size threshold ignored (1 test), the last row never visited (11), a threaded row sweeping the wrong color on some rows (20). All 628 field tests pass, the memory tests among them (their measuring children are pinned to one core and take the serial path, which allocates nothing). **Not done**: closing the one-processor gap; the plane solver; a Galerkin sweep in more than two colors so it could be shared out too. `docs/numerics.md`, `docs/lessons.md`.
+
+- **An electrode may be a part read from a STEP file (schema 0.29), and files from a CAD program were the test.** Geometry import stopped at STL: a closed surface of triangles somebody else's program had already cut, with no unit in the file. STEP is what a CAD program writes for a solid, and it was the first thing on the list of what a SIMION user looks for. A `mesh` electrode's `file` may now be a STEP file (AP203, AP214 or AP242), told from its first line and not its name; from there on it is a mesh like any other, with the same offsets, scale, turns and holes.
+
+  **Read by code written for the purpose, in `Einzel.Core/Geometry`, with no library linked** (LIC-1): a parser for the file's records (`StepFile`), the curves and surfaces as maps (`StepGeometry`), a face cut into triangles (`StepFace`, over `StepPolygon`), and the walk from a solid to its faces (`StepReader`). Faces on planes, cylinders, cones, spheres, tori and B-spline surfaces; edges that are lines, circles, ellipses or B-spline curves, rational or not. A face on anything else (a surface of revolution or extrusion, an offset surface) and an assembly of placed parts are refused by name, saying to export STL.
+
+  **Closed by construction, which is the whole design.** An edge is divided into points once and both faces it lies between are handed those points, so two faces meet corner to corner; a face adds points only inside itself. A face is worked in its surface's own two numbers: its boundary becomes a flat polygon there, which is cut into ears and then put in shape. A face right round a cylinder or a cone is cut open along a line from one boundary to the other, both sides of the cut being the same points in space; one that reaches a sphere's pole or a cone's tip has the pole as a whole side of its polygon. The triangles face outward (a hollow's inward), so the signed volume under them is the solid's.
+
+  **The file's unit is used.** A STEP file says what its lengths are in, so `fileUnit` is not required; given and disagreeing, the model is refused with both; a file that does not say must be given one. Its plane-angle unit is read too (a cone's half angle in degrees). `chordTolerance` is how far a triangle may stand from a curved face, a two-thousandth of the part when absent, with no circle cut into fewer than thirty-two sides, so a quarter-millimeter aperture in a 400 mm plate stays round.
+
+  | solid written to the standard by test code | read back |
+  | --- | --- |
+  | box | 12 triangles, volume and area exact |
+  | rod, 0.02 / 0.005 / 0.00125 tolerance on a radius of 10 | 196 / 396 / 792 triangles; short of pi r^2 h by 2.6e-3 / 6.6e-4 / 1.7e-4 |
+  | cone cut off; whole cone, tip a seam's end or a one-point boundary | short by 2.4e-3 / 6.1e-4 / 1.5e-4; 3.2e-3 / 8.3e-4 / 2.1e-4, the two tips alike |
+  | ball; the cap above a level and the rest below it | 3.3e-3 / 7.7e-4 / 1.9e-4; each the side its boundary's direction says |
+  | torus; a quarter bend with a seam and with two boundaries | 5.5e-3 / 1.4e-3 / 3.6e-4; the quarter and not the three quarters, both ways |
+  | plate with a hole; rod drilled across; cube with a hollow | over by the hole's flats, 1.8e-4 / 4.6e-5 / 1.2e-5; against a quadrature of what the hole removes; 2 shells, the hollow outside the part |
+
+  Every one closed, every side of a triangle run the other way by exactly one other, corners on the true surface to 1e-12 of the size, middles of sides within the tolerance, and the shortfall a quarter for a quarter of the tolerance. The writer of those files (`StepSolids`) shares no code with the reader and works out which way each boundary runs from the standard's rule.
+
+  **Then SolidCraft, a CAD program on this machine with a command line, wrote the files** (Mike's suggestion, and what turned a reader checked against my own files into one checked against somebody else's). Three lens tubes with rounded bore mouths (tori), chamfered edges (cones) and two holes drilled across the middle one (meeting it in rational B-spline curves) read closed on the first attempt, to SolidCraft's own measured volumes: 11127.15, 8596.86 and 37296.62 mm^3, within the tolerance's skin, areas within half a percent. The files and the script that made them are in `tests/Einzel.Core.Tests/Data/solidcraft`.
+
+  **And a hyperbolic trap rod, which the first scope refused.** SolidCraft writes the extruded hyperbola as a `B_SPLINE_SURFACE_WITH_KNOTS`, and the reader had been scoped to analytic faces with free-form ones refused by name. Hyperbolic rods are what this lab's traps are made of, so B-spline surfaces were added: evaluated by the usual recurrence, a point's two numbers found by search (the nearest of a net of points, and the place the last answer suggests, each walked downhill). The rod reads to 1896.9885 mm^3 against SolidCraft's 1896.9933 at a 50 nm tolerance, short by a quarter for a quarter of the tolerance, its corners within a micrometer of the hyperbola (the spline's own departure from it).
+
+  **Used, not only read** (by hand, through `einzel run` and `einzel probe`; files in the gitignored `ai/step`):
+
+  | | result |
+  | --- | --- |
+  | three-tube lens, ray 1 mm off axis crosses at: 2-D template / 3-D tubes typed / plain tubes from SolidCraft STEP | 129.12 / 129.55 / 129.38 mm |
+  | the same with rounded mouths, chamfers and pump-out holes | 131.50 mm |
+  | quadrupole of four SolidCraft hyperbolic rods (one file, turned by quarter turns), potential 0.5 mm off axis at +-100 V | 1.5615 V; the same rods typed as prisms 1.5624; ideal 1.5625 |
+  | a STEP plate in the corpus's plate example, in mm and in inches | flight 0.9105714201143789 us, the typed plate's to 1.7e-11 (in a test) |
+
+  **Four things got wrong on the way.**
+  - *Thirty thousand triangles for a rod.* Cutting ears off a polygon gives slivers, and halving a sliver's sides gives more slivers. Triangles are now put in shape by swapping the side two of them share (Lawson's flips) before and after each round of cutting, judged on a surface that is straight one way with that way squeezed flat, so a rod's side is strips from end to end: 196 triangles at the tolerance that gave 27,586.
+  - *A flatness measure that was wrong both ways.* Measuring a side's middle against the surface point half way between its ends in the surface's numbers counts a sideways offset on a cone as standing off, and cut cones eight times finer than asked. Measuring against the surface point under the middle fixes that and breaks on a side between two points a whole turn apart, which are one point in space: no length, no sag, and a face left with a wedge missing. The second is used only for a side short round the surface.
+  - *A rounding margin a billion times too wide.* The swap test's margins were 1e-9 of the quantities compared, and a boundary divided ten times finer than the tolerance needed fell under them: no swaps, 313,484 triangles where 3,280 serve. They are 1e-13, with the work bounded so that rounding cannot loop.
+  - *A wrong unit ran out of memory.* Found by a deliberate break: lengths taken a thousand times too large made a tolerance ask for five million triangles a face. A tolerance that would cut one face into more than two million is now refused in seconds, saying to check its unit.
+
+  Also on the way: a break script of mine was killed mid-run by the tool's time limit and left its break in the source (restored from a snapshot commit, and the script now runs against one); a leftover test process then locked the build so that breaks "passed" against the unbroken binary, the third time in this project a mutation has passed on a binary that did not contain it; and I stopped test processes by name where I should have stopped my own by id, which crashed one of a helper's test runs (it reran clean).
+
+  `StepReaderTests` (31 cases) and `StepElectrodeTests` (6, through the command line: units, tolerance, refusals at the file, the file hashed into the manifest and drift on a changed one, a SolidCraft tube probed in its wall, bore and drilled hole). **Twenty-six deliberate breaks, twenty-four failing a test**: the unit ignored, an inch's factor dropped, units allowed to disagree, the angle unit ignored, a hollow's flag ignored, a face's sense ignored, a turned spline face not turned back, the sphere-cap and torus-band sides swapped, edge and boundary direction ignored, holes not moved to the outline's turn, no refinement, no shaping pass, no squeeze along the straight, no minimum sides, an assembly accepted, the flatness measure taken the old way, and seven in the validator (tolerance not passed, allowed on STL or a typed shape or at zero, the unit exception unmapped, a misnamed STL needing no unit). Three of the tests were written because a break passed: a spline face straight along its first number, a boundary marked reversed, and the triangle counts. **Two pass, and are said**: the removal of a seam run out and back (the unwrapping handles a seam it is handed anyway) and the whole-turn guard in the flatness measure (the swaps remove such sides before it is asked); both are kept as written.
+
+  **Not done**: surfaces of revolution and extrusion, offset surfaces, a face round a closed B-spline surface with no seam, assemblies, IGES; any CAD program but SolidCraft (others write the same records in other habits, and none has been tried); a STEP part's memory in the solve's memory statement; a STEP import is three to four times slower to mesh than the same part typed (87 s against 21 s for the lens), all of it the triangle surface's distance queries, as for STL. No existing model is affected and the solver-behaviour version stays at 15.
+
+- **A space-charge timing test measured its first case cold.** `ParticleInCellTests.TheCostStopsGrowingWithTheSquareOfThePacket` failed the Linux run of the STEP import pull request, which touches none of that code: the direct sum read 3.436 s for 250 macroparticles and 0.064 s for 500, so the ratio it asserts must rise fell from 2.89 to 0.50. The first packet flown paid for compiling the method and whatever else a process does once. Each method is now run once unmeasured before the four that are timed. The assertion is unchanged. Not reproduced locally; the numbers are the runner's own.
+
+- **A magnetic field can be read from a file (schema 0.30).** R2's first open item and
+  Amendment 59's first "not built": a B map. `importedMagnetic` is a field element naming a
+  VTK ImageData (`.vti`) file of three components a node on a regular grid, ASCII (the
+  subset the gas import reads), with a **required** `fileUnit` (`T`, `mT`, `uT`, `G`, `kG`:
+  the pressure field's argument, since gauss read as tesla is a field ten thousand times too
+  strong that still looks like one), an optional `array` and an optional `offset`. 0.30, since
+  0.29 is the STEP file's, which merged first.
+
+  **Read by the validator and held by the compiled model, which is not where the gas import
+  reads.** A gas field is resolved by each consumer, in `Einzel.Io`, and each consumer that
+  forgot was a defect of its own (the figure-of-merit path, the pictures, `compare`). A mesh
+  electrode's STL file is read where the model is compiled, so every consumer holds it. The
+  map follows the mesh: `CompiledField.ImportedFlux` holds plain arrays in tesla, and the
+  37 call sites of `ModelValidator.Validate` and 16 of `FieldAssembly.Build*` needed no
+  change, because there is nothing for them to remember. A model not read from a file has no
+  folder to look in and is refused at `/fields/N/file`; a compiled element with no samples is
+  refused by the assembly; neither is ever flown with the magnet left out. It cost one move:
+  the ImageData parser went from `Einzel.Io` to `Einzel.Core` (`ImageDataText`), which the
+  validator can reach, and `Einzel.Io.VtkImageData.Read` calls it, so there is one parser
+  and one stated subset. The 95 Io tests and the gas tests pass unchanged.
+
+  **The field is the declared magnet's machinery with a different inside.**
+  `SampledMagneticField` reads each component through the tricubic interpolant a solved
+  potential is read with (ACC-3), and `BoundedMagneticField` around it is the file's box:
+  zero outside, the faces one declared discontinuity member the integrator lands on, B read
+  on the side of the face a step started on. Nothing in the integrator changed, and no
+  flight of any existing model moves: the solver-behaviour version stays at 15.
+
+  **A cubic is not interpolated exactly, and the task that asked for this said it would be.**
+  The interpolant is Catmull-Rom, whose slope at a node is a centered difference. Measured
+  against fields SAMPLED from closed forms, never solved ones:
+
+  | sampled field | where | result |
+  | --- | --- | --- |
+  | uniform | anywhere | to the bit |
+  | linear | every cell | 1.8e-15 T of about 3 T |
+  | at most quadratic along each axis | cells with a whole stencil | 1.2e-15 T |
+  | the same | the outermost cells | 2.2e-3 T, the control |
+  | `c x^3` | whole stencil | off by `c h^3 t (1 - t) (1 - 2t)` to 4.5e-16 T; peak 6.7358e-4 T against `c h^3 sqrt(3)/18` = 6.7358e-4 |
+  | smooth, no polynomial | interior, 8 to 64 intervals | order 3.11 / 2.99 / 3.05 |
+  | the same | first cell along x | order 2.04 / 2.01 / 2.00 |
+
+  So the error of a cubic is a closed form and the test asserts that form, which is a sharper
+  statement than exactness would have been. And **the outermost cell is second order**: its
+  stencil reaches a node the file does not have, continued in a line from the last two. An
+  ion entering a map crosses that cell, so the box's faces belong where the field is small.
+
+  | flight, m/z 100 | expected | measured |
+  | --- | --- | --- |
+  | samples of a uniform 0.5 T, quarter turn, 1 and 4 kV | r = 91.057211322 and 182.114422644 mm, T/4 = 3256.031345 ns | every printed digit |
+  | the same against the declared magnet in the same box | one flight | steps (113, 116), time and state equal to the bit |
+  | a 40 mm box of 0.5 T crossed face to face | turn asin(L/r) = 0.454801792797 rad, exit y -9.256137162 mm, end y -21.480915507 mm, 1849.413816 ns | every printed digit; each face landed on once; 39 steps, 0 refused |
+  | `B_z = g x`, 4 T/m over 50 mm | v_y = -(q g / 2m) x^2 = -4824.266601 m/s | 2.0e-14; speed kept to 1.7e-14 |
+  | corpus `magnetic-sector-imported`, samples in mT | 15 mm / v + pi m / (q B) = 6.853527231692463 us | 6.853527231692473 us, the declared sector's own digits |
+
+  **The edge is said on every run.** `field.imported-magnet-edge`, Qualified, gives the
+  map's size, its peak and the largest |B| among the samples on the box's faces: a field
+  that has not decayed there is a jump the instrument does not have. A map whose face
+  samples are all zero says the edge is no jump. **The file is a run input** (PRJ-3): its
+  hash is in the manifest's `inputHashes`, `einzel verify` reports drift after an edit, and
+  a run after the edit reads the edited bytes (the sector at 501 mT lands on the closed form
+  for 0.501 T), since the file is hashed on every compile and parsed only when it differs.
+
+  **Every place that asked for the uniform kind by name**, found by grep and widened through
+  one question, `CompiledField.IsMagnetic`: the space-charge and diffusive refusals, the
+  `birthWindow` refusal, the phase-changes-a-magnet refusal (now also a phase that moves a
+  map's `offset`), `einzel compare`, the probe's applied range, "can anything turn this ion
+  round" (`TurnsAnIon`: a map of zeros cannot), "can anything accelerate it" (no), the
+  wrong-kind property refusals, the detector shadow (a map's box is covered as a region),
+  and the list of types in the unknown-type error. A `region` on a map is refused: the
+  file's box is its extent.
+
+  **Got wrong on the way.** The offset test in the model tests used samples of a uniform
+  field, which read the same wherever they are asked, so not subtracting the offset passed
+  it; a linear field with an offset catches it. The first flight test asserted that all the
+  straight flight after the box was taken as analytic drift; 1.4 mm of it is stepped, as it
+  is leaving a declared magnet at an angle, and the assertion was mine to withdraw. A test
+  elsewhere (`EverySolvedElementKindHandsOutLeaves...`) lists every field kind and fails on
+  a new one until it is placed, which the filtered test run did not include and the
+  mutation of the probe's range led to. And six mutations written as `if (false)` did not
+  compile (unreachable code is an error here), so for one pass they tested nothing.
+
+  `SampledMagneticFieldTests` (11), `ImportedMagneticFlightTests` (4),
+  `ImportedMagneticModelTests` (23 cases). **Thirty-three deliberate breaks, thirty-two failing a
+  test**: the offset not applied to the point, or to the box; the unit ignored, or not
+  required; non-finite samples, one or two components, fewer than three nodes an axis, a
+  spacing of nothing, each accepted; the named array ignored; the reader's refusals not
+  carried to the element; the file not recorded as an input; held samples answered without
+  asking the hash; samples re-parsed each compile; each of the diffusive, space-charge,
+  birth-window, compare and moving-phase refusals asked of the uniform kind only; a map
+  never, or always, able to turn an ion; a map able to accelerate one; a region accepted;
+  map properties accepted on other kinds; the no-folder refusal removed; the assembly
+  building a sample-less map as no magnet; the box's face not a member; the warning not
+  raised, or Provenance; the face peak taken over every node; a component read from the
+  wrong samples; the map acting nowhere for the drift; a map of zeros declaring its box; the
+  probe's range not skipping a map. **The survivor** is the single-member read of a bounded
+  magnet's box (`MagneticMemberDistanceToDiscontinuity`), which the integrator does not
+  call: it reads every member at once, and breaking that read fails the face-to-face flight.
+
+  **Not done**: a map turned or scaled; binary VTK; an (r, z) map revolved about an axis; a
+  divergence-free interpolant (each component is interpolated alone); a higher-order rule in
+  the outermost cell; the map's memory in `einzel estimate` (48 bytes a node: the samples and
+  the interpolant's copy); an outline for the magnet in a picture; the detector-shadow
+  treatment of a map, which is the declared region's and has no test of its own; and B with
+  space charge, a density or a birth window, refused as for the declared magnet.
+
+- **Several starting populations in one model: a species may carry its own source (schema
+  0.31).** Since 0.28 a trajectory run may list `species` and fly each through the one solved
+  field, but every species started from the model's one `source`, so "several clouds in one
+  model" - recorded in the first review as "one Gaussian cloud per model" - still meant
+  several models. Each entry of `species` may now carry a `source`, the same object the
+  model's is, `cloud` included, which stands in place of the model's for that species. A
+  species with none starts from the model's. Two species may have the same mass-to-charge
+  and different sources, which is how two clouds of one ion are written.
+
+  **Still one implementation of a run, and of every check of a source.** A compiled species
+  carries its source where it declares one, and `CompiledModel.ForSpecies` hands back a
+  model whose source fields (position, direction, potential, energy offset, cloud) are that
+  species'. Everything that reads a source reads those fields - the run, the cloud, the
+  birth window, the recorded planes, the detector's shadow, the estimate - so nothing
+  downstream learned that there may be several. Enumerated by grep, not from memory:
+  seventeen files outside the model's own assembly read the source fields, all through the
+  compiled model, and none reads the document's `source` directly. The validator's checks are the same functions too: a
+  species' source is validated by `ValidateSource`, and the compiled checks (inside a
+  conductor, behind a detector plane or a further plane, launched away with nothing to turn
+  it, a beam in a run that flies, a birth window past the limit) are run on the model that
+  species is flown as; an error written against `/source/...` is then moved to
+  `/species/N/source/...` and opens with the species' name. Only what is about the source
+  is kept from a species' model, so a refusal about the mixture is said once.
+
+  | check, in no field, m/z 250 at 10 V | result |
+  | --- | --- |
+  | two populations of one ion 40 and 30 mm from the plane | 14.397409258030283 and 10.798056943522713 us, ratio 1.3333333333333333 against 4/3 |
+  | each against the run of a model with that ion and that source | flight time and its whole envelope the same document |
+  | three species: the model's source (40 ions, 300 K), one of its own (70 ions, seed 11, 600 K, 0.4 mm, a 2 us birth window, 2 percent high) and one of its own off axis (25 doubly charged ions at 25 V) | each one's cloud and plane record the single-source model's as documents; crossings files the same bytes, 40, 70 and 25 rows |
+  | one cloud, same seed, at two sources 3 mm apart across the beam | every ion ends 3 mm from its twin, to 1e-9 mm |
+  | a 0.28 mixture (three species, 60-ion thermal cloud, birth window, one recorded plane), this build against the commit before | `einzel run --json` identical but for the timestamp, model hash included; the three crossings files the same bytes |
+
+  **Decided.** The model's `source` is required unless every species carries its own, and
+  the refusal names the species that have none. It is refused when every species does carry
+  one, since nothing would start from it. Where the model declares none, the compiled
+  model's own source fields are the first species', as its mass and charge already were,
+  and an error about them is located at `/species/0/source`. The result gives
+  `sourcePositionMm` for a species with its own source and omits it otherwise, so an older
+  mixture's result document is the one it was; the terminal says "from its own source at".
+
+  **Refused where a density is stepped, by reading the code and not by preference.** A
+  diffusive mixture seeds every population from one shape (`DiffusionRun.SeedEach`, whose
+  remarks say why, and whose shape the memory statement and the seed-loss warning are
+  written around), and every beam shares one shape. A `source` on a species there would be
+  read by nothing, so it is refused at `/species/N/source`, naming the species. Supporting
+  it means a shape, a seed loss and a beam shape a species, with the memory bill to match;
+  not done here.
+
+  `SpeciesSourceTests`, fifteen cases. **Twenty deliberate breaks, each rebuilt and run
+  against the committed sources, each failing a test**: `ForSpecies` ignoring the species'
+  source, or keeping the model's cloud, potential, energy offset or direction (one test
+  each for the last three; the energy offset was not held by any test until a source was
+  given one); the compiled checks not run per species; a species' errors left at `/source`;
+  the density refusal removed; an unused model source accepted; a population on a species'
+  cloud accepted; the first species' errors left at the model where there is no model
+  source; the missing-source refusal not naming the species; a moved error not naming the
+  species; everything about a species' model repeated and not only its source (caught by a
+  case added for it: a space-charge refusal said once); the result or the terminal not
+  saying where a species started, or the result saying it for every species; a model source
+  not required; a species' source attached to nothing; the birth window not checked per
+  species.
+
+  **Not done.** A source per species in a density run (refused). Species that act on one
+  another as trajectories. A picture, a preview or a figure of merit of such a model:
+  refused by name, as for any mixture flown as trajectories, so the window draws none of
+  these populations. A sequence phase that changes a parameter a source is written over
+  still does not move the source, for a species' as for the model's. Two diagnostics that
+  need "a" source potential use the model's, or the first species' where the model has
+  none: the bounded-region step warning's fraction of the beam potential, and `render
+  surface`'s flatness threshold. No shipped template or example declares a species source,
+  so no published number moves and the solver-behavior version stays at 15.
+
+- **Space charge runs in a magnetic field: the packet integrator applies v x B.** A declared
+  `uniformMagnetic` element with `"spaceCharge": "direct"` or `"pic"` was refused in two
+  places, the validator and `PacketIntegrator.Fly`, because the packet integrator evaluated
+  E alone. Both refusals are gone and the force is applied. A density in a magnet, a phase
+  that changes B, a fringe, a birth window beside a magnet and `einzel compare` are refused
+  as they were.
+
+  **Carried over, not written again.** The packet integrator evaluates its Dormand-Prince
+  stages itself, but each stage's derivative was already `DormandPrince54.Derivative`, the
+  function the single-ion path steps with, so the cross product and its sign are one piece
+  of code. What was added is what that function has to be told and what a magnet does to a
+  step: each member's side of every magnet face, taken at the start of a step and handed to
+  all seven stages; a twentieth of a cyclotron turn of the member in the strongest B, as
+  part of what the field allows a step (so a turn faster than twenty smallest steps is an
+  underflow, as there); and the three rules below for a hard edge. With no magnet none of
+  it is computed and every call is the one it was.
+
+  **What a packet cannot do is land on a magnet's face**, since the step is shared and each
+  member reaches a face at its own instant. It does what it already did at a declared
+  electric discontinuity, stops short of the first arrival, and three things make that
+  right for B. The step ends no later than the first member can reach a face, from its
+  speed and its acceleration (`2d / (v + sqrt(v^2 + 2 a d))`), so a member released from
+  rest is held too. A member within a picometer of a face is stepping through it and is
+  asked which side it is going to a nanometer ahead, and its distance to the next face is
+  taken there. And a step that carried a member through a face anyway is refused after the
+  fact and cut short of the crossing.
+
+  | check | expected | measured |
+  | --- | --- | --- |
+  | six members far apart, one real ion between them, 0.37 / 1 / 3.25 turns | each on its orbit: radius m v / (q B), period 2 pi m / (q B) | 1.8e-11 / 3.8e-11 / 5.2e-10 of a radius; the same against the single-ion integrator |
+  | two like macroparticles 1 mm apart, center of mass on an orbit of its own | rigid rotation about the midpoint at W = -s (w_c / 2)(1 - sqrt(1 - 4 w_E^2 / w_c^2)), w_E^2 = 2 k Q^2 / (M d^3): -25,465.57 rad/s, clockwise for B along +z | -2.513274123 rad after 7.6 cyclotron periods against -2.513274123; separation to 9e-14; the mirror image for B along -z |
+  | 24 macroparticles pushing on each other, 20 cyclotron periods | kinetic plus mutual potential energy constant | 6.8e-9, with 27 percent of it traded |
+  | 180 degree hard-edge sector, four members, one in at 37 degrees | the mirror point, after 2 (15 mm) / v_x + (pi + 2a) / omega | 1.0e-11 of a radius, 3.0e-12 in time, no step refused |
+  | the cyclotron example as a packet, landing on its detector plane | (7/6) pi m / (q B) | 1.1e-10 to 1.6e-10 |
+  | at rest 5 mm in front of a 2 mm magnet, in a uniform E | v_y = -omega L = -964.853320 m/s | -964.853320 |
+  | the same in an E rising from zero, first step named as 40 mm of travel; from outside and from inside the magnet | the same | -964.853320 |
+  | head on at 43 km/s through the 2 mm magnet, tolerances 1e-12, 1e-6, 1e-2 | the same, speed unchanged | -964.853320; speed to 4e-13 |
+  | a magnet of zero flux density round a pushed packet | the flight with no magnet | equal, exactly |
+
+  The two-ion rotation is the exact solution and not the drift approximation: the weight is
+  chosen so the exact rate is 5.6 percent from E / B over d / 2, and the test asserts that
+  it is.
+
+  **A packet with no magnet is what it was.** Four pushed packets (a uniform field, a
+  half-space mirror, an RF quadrupole, free flight on a particle-in-cell grid) were flown on
+  the commit before and on this one and every member's time, position and velocity hashed
+  with the step counts: identical to the bit. That is a comparison of two builds on one
+  machine and is not in the suite, where pinned bits would differ between Windows and Linux
+  (`Math.Pow` in the step controller); what the suite holds is the zero-flux control. So the
+  solver-behavior version stays at 15: nothing that could be computed before comes out
+  different, and what is new was refused.
+
+  **Three things found by building it, each of which changed the design.**
+  - *A landing on a detector plane was on the chord.* The first run through the command
+    line put every ion of the cyclotron example 1.4e-5 late. The packet lands a member where
+    the straight line between a step's two ends meets the plane, exact for a straight flight
+    and a sagitta short on an arc. A member in a non-zero B is now landed by bisection along
+    the cubic through the step's ends with their velocities and accelerations: 1e-10. Only
+    there, so every other landing is unchanged. **The same error is in every packet landing
+    from an accelerated flight in an electric field, and is left**: fixing it moves every
+    published space-charge arrival time.
+  - *Particle-in-cell would have pushed along where the bunch used to lie.* It refreshes its
+    grid when the packet's RMS radius has moved, and a magnet turns a bunch with the beam at
+    constant radius. The integrator now tells the self-field when its field is magnetic
+    (`ISelfField.FollowOrientation`), and `ParticleInCell` then also solves again when the
+    packet's covariance has moved by more than the refresh tolerance times its trace. Never
+    called without a magnet.
+  - *The check after a step, and the cap on the step from a face, were each added because a
+    test did not fail.* A ramp test written to show a member carried through a magnet passed
+    with the check removed, and then failed with it in: a box is one surface, in and out, so
+    a member carried clean through changes no sign. The check now also asks the straight
+    line a member outside every magnet took. And the fast-ion test passed with the cap from
+    a face removed until its second member was moved away: a member about to arrive caps the
+    shared step for all of them. With it moved, the uncapped flight comes out at -8,152 and
+    -11,903 m/s against -964.85.
+
+  **Got wrong on the way.** The first ramp test had its ion arriving at the magnet at
+  220 m/s, where its cyclotron radius is half a millimeter: it does not cross 2 mm of half a
+  tesla at all, and the test failed for physics. The first command-line test wrote a
+  population as `2.4E+07`, which is not an integer. The mutation that takes B at one stage
+  only runs for minutes, and the first batch of mutations stalled on it with the source
+  tree still mutated; it is run apart under a time limit. And the energy test on the
+  parallel loop passed with B left out of that loop, since B does no work with or without
+  it; the orbit test now runs on both loops.
+
+  **Twenty-three mutations, each failing a test** once those were fixed; the table is in
+  `docs/magnetic-fields.md`. Two are worth their line here: `B x v` fails fourteen transport
+  cases and **no command-line case**, because the cyclotron example's mirror-image orbit
+  crosses its plane at the same instant; and stages that take B where they are, not on the
+  side the step started, make the same flight by refusing steps, which only a count of
+  refused steps sees.
+
+  **Not done.** Image charges, and the magnetic field of the packet's own motion. A density
+  in a magnet (no magnetized mobility), so no mean-field space charge there. A birth window
+  or recorded planes with space charge, refused whatever the field. A packet's landing on a
+  curved path in an electric field, as above. **Not tested**: a gas with space charge in a
+  magnet (the sides are retaken after a collision by the same function as after a step,
+  and no case runs it); a sequenced electric field beside a magnet with space charge
+  through the command line; particle-in-cell in a magnet against the direct sum on one
+  packet. **Not measured**: what crossing a face in some thirty steps costs a long run.
+
 - **Image charges in a packet's self-field (schema 0.32).** The two space-charge methods that
   fly trajectories leave the electrodes out - the pairwise sum is a packet in free space,
   particle-in-cell an earthed box that travels with it - and the measurement in

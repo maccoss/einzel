@@ -774,7 +774,7 @@ public static class TrajectoryIntegrator
     /// only bites when a tolerance is loose or when an ion enters a magnet from a long
     /// field-free step that the controller has grown.
     /// </remarks>
-    private const double StepsPerCyclotronPeriod = 20.0;
+    internal const double StepsPerCyclotronPeriod = 20.0;
 
     /// <summary>
     /// The two step decisions a magnet changes, taken from the flux density where the ion is:

@@ -55,6 +55,20 @@ public interface ISelfField
     /// </remarks>
     IReadOnlyList<Core.Results.ValidityWarning> Warnings() => [];
 
+    /// <summary>
+    /// Told, before a flight, that the applied field can turn the packet: a magnetic field
+    /// turns a bunch with the beam, so its shape in space changes with no change in its size.
+    /// </summary>
+    /// <remarks>
+    /// Nothing to do for a method that computes the force from the positions it is handed each
+    /// time, which is the default. A method that holds an answer between refreshes must refresh
+    /// on the packet's orientation as well as its size once this has been called. Called by the
+    /// packet integrator itself wherever the field it is handed is magnetic, so no caller has
+    /// to remember.
+    /// </remarks>
+    void FollowOrientation()
+    {
+    }
 
     /// <summary>
     /// The farthest a member may travel in one step for what the method holds between

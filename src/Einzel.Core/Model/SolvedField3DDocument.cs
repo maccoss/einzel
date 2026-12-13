@@ -298,24 +298,46 @@ public sealed record Electrode3DDocument : ITappedElectrode
 
 
     /// <summary>
-    /// For a <c>mesh</c>: the STL file holding the surface, relative to this model's own
-    /// folder (schema 0.22).
+    /// For a <c>mesh</c>: the STL or STEP file holding the part, relative to this model's own
+    /// folder (STL from schema 0.22, STEP from 0.29).
     /// </summary>
     /// <remarks>
-    /// Text or binary STL, a closed surface: every edge shared by exactly two triangles. The
-    /// file is read when the model is, and its contents are recorded with a run's other
+    /// <para>
+    /// An STL file, text or binary, is a closed surface of triangles: every edge shared by
+    /// exactly two. A STEP file (AP203, AP214 or AP242) is one part's solids, with faces on
+    /// planes, cylinders, cones, spheres and tori; a face on any other surface, and an
+    /// assembly of placed parts, is refused by name. Which of the two a file is is told from
+    /// its first line, not its name.
+    /// </para>
+    /// <para>
+    /// The file is read when the model is, and its contents are recorded with a run's other
     /// inputs, so a result made from one version of the part is not mistaken for another's.
+    /// </para>
     /// </remarks>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? File { get; init; }
 
     /// <summary>
-    /// For a <c>mesh</c>: the unit the file's coordinates are in, such as <c>mm</c>. Required,
-    /// because an STL file does not say and a part read in the wrong one is a thousand times
-    /// the wrong size.
+    /// For a <c>mesh</c>: the unit the file's coordinates are in, such as <c>mm</c>. Required
+    /// for an STL file, which does not say, since a part read in the wrong one is a thousand
+    /// times the wrong size. A STEP file says its own unit and needs none here; given one
+    /// that disagrees with the file, the model is refused.
     /// </summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? FileUnit { get; init; }
+
+    /// <summary>
+    /// For a <c>mesh</c> read from a STEP file: how far a flat triangle may stand from the
+    /// curved face it is cut from, a length (schema 0.29). A two-thousandth of the part's
+    /// size when absent, and no circle is cut into fewer than thirty-two sides either way.
+    /// </summary>
+    /// <remarks>
+    /// The triangles' corners lie on the true faces, so a round rod is read as a prism
+    /// inside it and a round hole as one inside the hole, each by up to this much. Refused
+    /// for an STL file, whose triangles are already made.
+    /// </remarks>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public QuantityValue? ChordTolerance { get; init; }
 
     /// <summary>For a <c>mesh</c>: how far to move the part along x from where its file puts it. Zero when absent.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

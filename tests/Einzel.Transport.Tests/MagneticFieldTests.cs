@@ -349,17 +349,4 @@ public sealed class MagneticFieldTests(ITestOutputHelper output)
         Assert.Equal(plain.AcceptedSteps, magnetised.AcceptedSteps);
         Assert.Equal(plain.AnalyticDriftDistance, magnetised.AnalyticDriftDistance);
     }
-
-    [Fact]
-    public void ThePacketIntegratorRefusesAMagneticField()
-    {
-        var field = Magnet(new Vec3(0.0, 0.0, FluxDensity));
-        var launch = new[] { new PhaseState(Vec3.Zero, Vec3.UnitX), new PhaseState(Vec3.UnitY, Vec3.UnitX) };
-
-        var refused = Assert.Throws<Core.Errors.EinzelException>(() => Interaction.PacketIntegrator.Fly(
-            launch, Light, field, null, new IntegrationSettings { MaximumFlightTime = 1e-6 },
-            (in PhaseState s) => 1.0));
-
-        Assert.Contains("space-charge packet integrator", refused.Error.Constraint, StringComparison.Ordinal);
-    }
 }
