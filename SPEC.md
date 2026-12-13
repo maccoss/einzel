@@ -198,8 +198,8 @@ a transport path cannot apply it, and regime validity computed and not assumed. 
 §1's table is of first devices, not of scope.
 
 **Refused by name today, each because the path would otherwise run without B and say
-nothing**: space charge `direct` or `pic` (the packet integrator has no `v x B`), any phase
-that steps a density (no magnetized mobility), a sequence phase that changes the flux
+nothing**: ~~space charge `direct` or `pic` (the packet integrator has no `v x B`)~~ (lifted
+2026-12-12: the packet integrator applies it; see R2), any phase that steps a density (no magnetized mobility), a sequence phase that changes the flux
 density (no time-varying B), a `fringe` on a magnet's region (B scaled by a ramp has a curl
 no magnet in vacuum makes), a `birthWindow` beside a magnet, and `einzel compare`.
 
@@ -216,8 +216,8 @@ reproduced to 1.8e-15 T, the error of a smooth one falls at order 3.0, and a box
 face to face leaves the ion where geometry puts it (`docs/magnetic-fields.md`).
 
 **Not built, and what each would need**: a solved magnetic scalar
-potential from pole pieces; a fringe that is divergence- and curl-free; `v x B` in the
-packet integrator; relativistic motion, which for an electron in a magnet is the first
+potential from pole pieces; a fringe that is divergence- and curl-free; ~~`v x B` in the
+packet integrator~~ (built 2026-12-12); relativistic motion, which for an electron in a magnet is the first
 place this engine's Newtonian transport would be visibly wrong; and an outline for the
 magnet in a picture. None is asked for by r06, so none has a requirement tag; they are
 listed under R2.
@@ -3668,8 +3668,16 @@ a real map's fringe does to a flight is only as good as the map: the interpolant
 falls as the cube of the sample spacing, and as its square in the outermost cell.
 **Still open**: a solved magnetic potential, a
 fringe (a linear ramp of B has a curl no magnet makes, so it is refused, not approximated), B
-with space charge or in the diffusive mode, and a B that changes over a sequence - each
-refused by name today. r06 does not ask for magnetic fields at all; **Amendment 59 records
+in the diffusive mode, and a B that changes over a sequence - each refused by name today.
+**B with space charge is done (2026-12-12)**: the packet integrator applies `v x B` through
+the derivative the single-ion path steps with, so `spaceCharge` `direct` and `pic` run in a
+magnet. Held to the cyclotron orbit of each member (5e-10 of a radius over 3.25 turns), to
+the exact rigid rotation of two like charges about their midpoint (the angle to 1e-9 rad
+over 7.6 cyclotron periods, both senses of B), to kinetic plus mutual potential energy
+(6.8e-9 over 20 periods with a quarter of it traded) and to a 180 degree hard-edge sector
+(1e-11 of a radius). What a packet cannot do that a single ion does is land on a magnet's
+face: it stops short of the first arrival and steps through from within a picometer.
+`docs/magnetic-fields.md`. r06 does not ask for magnetic fields at all; **Amendment 59 records
 that this was started** and what it recommends r06 say (written 2026-12-12, owed since
 PR #71).
 

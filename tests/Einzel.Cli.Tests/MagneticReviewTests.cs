@@ -119,10 +119,6 @@ public sealed class MagneticReviewTests : IDisposable
         diffusive["fields"]!.AsArray().Add(Magnet(0.1));
         Assert.Contains(Validate(diffusive).Errors, e => e.Path == "/fields/1" && e.Code == ErrorCodes.RegimeInvalid);
 
-        var charged = Example("cyclotron");
-        charged["transport"]!["spaceCharge"] = "direct";
-        Assert.Contains(Validate(charged).Errors, e => e.Path == "/fields/0" && e.Code == ErrorCodes.RegimeInvalid);
-
         // CLI-3: the regime class has its own exit code, and validate and run both use it.
         var path = Write("diffusive-magnet", diffusive);
         Assert.Equal(2, Run("validate", path).ExitCode);

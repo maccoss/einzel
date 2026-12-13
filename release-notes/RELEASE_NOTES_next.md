@@ -983,3 +983,13 @@ Carried forward from v26.1.0 until they change:
   starts from the model's as before, and existing models give the same results. Trajectory
   runs only; a model whose species are stepped as densities refuses it and says so.
   `docs/model-format.md`.
+
+- **Space charge runs in a magnetic field.** A model with a `uniformMagnetic` element and
+  `"spaceCharge": "direct"` or `"pic"` was refused; it now runs, with the ions turned by the
+  magnet and pushing on one another at once. Checked against closed forms: each ion's
+  cyclotron orbit, two like ions turning about each other at the exact rate, energy
+  conserved over twenty turns, and a 180 degree hard-edge sector. A packet does not land
+  exactly on a magnet's hard edge as a single ion does - it steps up to it and through - so
+  it takes a few dozen extra steps at each edge. A magnet with the diffusive mode, or in
+  `einzel compare`, is still refused. Models without a magnet give the same numbers as
+  before. `docs/magnetic-fields.md`.

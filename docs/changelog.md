@@ -8850,3 +8850,104 @@ Two findings from Stage 1 that bear on the spec:
   none: the bounded-region step warning's fraction of the beam potential, and `render
   surface`'s flatness threshold. No shipped template or example declares a species source,
   so no published number moves and the solver-behavior version stays at 15.
+
+- **Space charge runs in a magnetic field: the packet integrator applies v x B.** A declared
+  `uniformMagnetic` element with `"spaceCharge": "direct"` or `"pic"` was refused in two
+  places, the validator and `PacketIntegrator.Fly`, because the packet integrator evaluated
+  E alone. Both refusals are gone and the force is applied. A density in a magnet, a phase
+  that changes B, a fringe, a birth window beside a magnet and `einzel compare` are refused
+  as they were.
+
+  **Carried over, not written again.** The packet integrator evaluates its Dormand-Prince
+  stages itself, but each stage's derivative was already `DormandPrince54.Derivative`, the
+  function the single-ion path steps with, so the cross product and its sign are one piece
+  of code. What was added is what that function has to be told and what a magnet does to a
+  step: each member's side of every magnet face, taken at the start of a step and handed to
+  all seven stages; a twentieth of a cyclotron turn of the member in the strongest B, as
+  part of what the field allows a step (so a turn faster than twenty smallest steps is an
+  underflow, as there); and the three rules below for a hard edge. With no magnet none of
+  it is computed and every call is the one it was.
+
+  **What a packet cannot do is land on a magnet's face**, since the step is shared and each
+  member reaches a face at its own instant. It does what it already did at a declared
+  electric discontinuity, stops short of the first arrival, and three things make that
+  right for B. The step ends no later than the first member can reach a face, from its
+  speed and its acceleration (`2d / (v + sqrt(v^2 + 2 a d))`), so a member released from
+  rest is held too. A member within a picometer of a face is stepping through it and is
+  asked which side it is going to a nanometer ahead, and its distance to the next face is
+  taken there. And a step that carried a member through a face anyway is refused after the
+  fact and cut short of the crossing.
+
+  | check | expected | measured |
+  | --- | --- | --- |
+  | six members far apart, one real ion between them, 0.37 / 1 / 3.25 turns | each on its orbit: radius m v / (q B), period 2 pi m / (q B) | 1.8e-11 / 3.8e-11 / 5.2e-10 of a radius; the same against the single-ion integrator |
+  | two like macroparticles 1 mm apart, center of mass on an orbit of its own | rigid rotation about the midpoint at W = -s (w_c / 2)(1 - sqrt(1 - 4 w_E^2 / w_c^2)), w_E^2 = 2 k Q^2 / (M d^3): -25,465.57 rad/s, clockwise for B along +z | -2.513274123 rad after 7.6 cyclotron periods against -2.513274123; separation to 9e-14; the mirror image for B along -z |
+  | 24 macroparticles pushing on each other, 20 cyclotron periods | kinetic plus mutual potential energy constant | 6.8e-9, with 27 percent of it traded |
+  | 180 degree hard-edge sector, four members, one in at 37 degrees | the mirror point, after 2 (15 mm) / v_x + (pi + 2a) / omega | 1.0e-11 of a radius, 3.0e-12 in time, no step refused |
+  | the cyclotron example as a packet, landing on its detector plane | (7/6) pi m / (q B) | 1.1e-10 to 1.6e-10 |
+  | at rest 5 mm in front of a 2 mm magnet, in a uniform E | v_y = -omega L = -964.853320 m/s | -964.853320 |
+  | the same in an E rising from zero, first step named as 40 mm of travel; from outside and from inside the magnet | the same | -964.853320 |
+  | head on at 43 km/s through the 2 mm magnet, tolerances 1e-12, 1e-6, 1e-2 | the same, speed unchanged | -964.853320; speed to 4e-13 |
+  | a magnet of zero flux density round a pushed packet | the flight with no magnet | equal, exactly |
+
+  The two-ion rotation is the exact solution and not the drift approximation: the weight is
+  chosen so the exact rate is 5.6 percent from E / B over d / 2, and the test asserts that
+  it is.
+
+  **A packet with no magnet is what it was.** Four pushed packets (a uniform field, a
+  half-space mirror, an RF quadrupole, free flight on a particle-in-cell grid) were flown on
+  the commit before and on this one and every member's time, position and velocity hashed
+  with the step counts: identical to the bit. That is a comparison of two builds on one
+  machine and is not in the suite, where pinned bits would differ between Windows and Linux
+  (`Math.Pow` in the step controller); what the suite holds is the zero-flux control. So the
+  solver-behavior version stays at 15: nothing that could be computed before comes out
+  different, and what is new was refused.
+
+  **Three things found by building it, each of which changed the design.**
+  - *A landing on a detector plane was on the chord.* The first run through the command
+    line put every ion of the cyclotron example 1.4e-5 late. The packet lands a member where
+    the straight line between a step's two ends meets the plane, exact for a straight flight
+    and a sagitta short on an arc. A member in a non-zero B is now landed by bisection along
+    the cubic through the step's ends with their velocities and accelerations: 1e-10. Only
+    there, so every other landing is unchanged. **The same error is in every packet landing
+    from an accelerated flight in an electric field, and is left**: fixing it moves every
+    published space-charge arrival time.
+  - *Particle-in-cell would have pushed along where the bunch used to lie.* It refreshes its
+    grid when the packet's RMS radius has moved, and a magnet turns a bunch with the beam at
+    constant radius. The integrator now tells the self-field when its field is magnetic
+    (`ISelfField.FollowOrientation`), and `ParticleInCell` then also solves again when the
+    packet's covariance has moved by more than the refresh tolerance times its trace. Never
+    called without a magnet.
+  - *The check after a step, and the cap on the step from a face, were each added because a
+    test did not fail.* A ramp test written to show a member carried through a magnet passed
+    with the check removed, and then failed with it in: a box is one surface, in and out, so
+    a member carried clean through changes no sign. The check now also asks the straight
+    line a member outside every magnet took. And the fast-ion test passed with the cap from
+    a face removed until its second member was moved away: a member about to arrive caps the
+    shared step for all of them. With it moved, the uncapped flight comes out at -8,152 and
+    -11,903 m/s against -964.85.
+
+  **Got wrong on the way.** The first ramp test had its ion arriving at the magnet at
+  220 m/s, where its cyclotron radius is half a millimeter: it does not cross 2 mm of half a
+  tesla at all, and the test failed for physics. The first command-line test wrote a
+  population as `2.4E+07`, which is not an integer. The mutation that takes B at one stage
+  only runs for minutes, and the first batch of mutations stalled on it with the source
+  tree still mutated; it is run apart under a time limit. And the energy test on the
+  parallel loop passed with B left out of that loop, since B does no work with or without
+  it; the orbit test now runs on both loops.
+
+  **Twenty-three mutations, each failing a test** once those were fixed; the table is in
+  `docs/magnetic-fields.md`. Two are worth their line here: `B x v` fails fourteen transport
+  cases and **no command-line case**, because the cyclotron example's mirror-image orbit
+  crosses its plane at the same instant; and stages that take B where they are, not on the
+  side the step started, make the same flight by refusing steps, which only a count of
+  refused steps sees.
+
+  **Not done.** Image charges, and the magnetic field of the packet's own motion. A density
+  in a magnet (no magnetized mobility), so no mean-field space charge there. A birth window
+  or recorded planes with space charge, refused whatever the field. A packet's landing on a
+  curved path in an electric field, as above. **Not tested**: a gas with space charge in a
+  magnet (the sides are retaken after a collision by the same function as after a step,
+  and no case runs it); a sequenced electric field beside a magnet with space charge
+  through the command line; particle-in-cell in a magnet against the direct sum on one
+  packet. **Not measured**: what crossing a face in some thirty steps costs a long run.

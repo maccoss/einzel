@@ -236,7 +236,7 @@ public static class ModelValidator
         var transport = ValidateTransport(document.Transport, p, modes, errors);
         var recordingPlanes = ValidateRecording(document.Record, document.Transport, modes, p, errors);
 
-        ValidateMagneticTransport(document.Fields, modes, transport, errors);
+        ValidateMagneticTransport(document.Fields, modes, errors);
 
         // A ramp in a diffusive phase used to be refused here, because the density solver
         // stepped through a field it held fixed within a phase. It re-samples the field
@@ -1072,10 +1072,11 @@ public static class ModelValidator
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>Only single-ion trajectory integration applies v x B.</b> The packet integrator
-    /// that space charge runs on, the drift-diffusion solve, and therefore a sequence phase
-    /// in the diffusive mode and the mode comparison all evaluate an electric field and
-    /// nothing else. Handed a magnet, each would answer - an ion that should have turned
+    /// <b>Only trajectory integration applies v x B</b> - the single-ion integrator, and the
+    /// packet integrator space charge (<c>direct</c> and <c>pic</c>) runs on, which evaluates
+    /// its stages through the same derivative. The drift-diffusion solve, and therefore a
+    /// sequence phase in the diffusive mode and the mode comparison, evaluate an electric field
+    /// and nothing else. Handed a magnet, each would answer - an ion that should have turned
     /// through a sector would fly straight, a density would drift as though B were zero - and
     /// nothing in the result would say the magnet had been skipped. That is the "capability
     /// wired into N-1 of N paths" defect, so each is refused here by name, at the element
@@ -1098,7 +1099,6 @@ public static class ModelValidator
     private static void ValidateMagneticTransport(
         IReadOnlyList<FieldDocument>? fields,
         HashSet<string> modes,
-        TransportValues? transport,
         List<EinzelError> errors)
     {
         if (fields is null)
@@ -1121,29 +1121,14 @@ public static class ModelValidator
                 {
                     Code = ErrorCodes.RegimeInvalid,
                     Path = path,
-                    Constraint = "a magnetic field is applied only by single-ion trajectory "
-                        + "integration, and this run uses the diffusive mode (as its transport "
+                    Constraint = "a magnetic field is applied only by trajectory integration "
+                        + "(single ions and space-charge packets), and this run uses the diffusive mode (as its transport "
                         + "mode or in a sequence phase), whose drift-diffusion solve evaluates "
                         + "the electric field alone",
                     Observed = new ObservedValue(0.0, "diffusion"),
                     Suggestion = "fly the model with \"mode\": \"trajectory\" in every phase, or "
                         + "remove the magnetic element; a magnetised drift-diffusion "
                         + "(anisotropic mobility) is not built",
-                });
-            }
-
-            if (transport is not null && transport.SpaceCharge is not "none")
-            {
-                errors.Add(new EinzelError
-                {
-                    Code = ErrorCodes.RegimeInvalid,
-                    Path = path,
-                    Constraint = $"a magnetic field is applied only by single-ion trajectory "
-                        + $"integration, and spaceCharge '{transport.SpaceCharge}' flies the "
-                        + "packet on the space-charge integrator, which evaluates the electric "
-                        + "field alone",
-                    Observed = new ObservedValue(0.0, transport.SpaceCharge),
-                    Suggestion = "set \"spaceCharge\": \"none\", or remove the magnetic element",
                 });
             }
         }

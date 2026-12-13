@@ -312,16 +312,69 @@ public sealed class ImportedMagneticModelTests(ITestOutputHelper output) : IDisp
             ErrorCodes.SchemaInvalid, "/fields/0/region", "may not declare a region");
     }
 
-    /// <summary>Space charge refuses a map by name, as it does a declared magnet.</summary>
+    /// <summary>
+    /// A map with space charge validates, and a pushed packet flies through it as through the
+    /// declared magnet: every ion of the cyclotron example, launched along +x from the plane
+    /// x = 0 at one speed in a map holding 0.5 T everywhere, first crosses the detector plane
+    /// half a radius behind seven twelfths of a turn later, (7/6) pi m / (q B). One real ion
+    /// spread over the trajectories, millimeters apart, so the mutual push is worth parts in
+    /// 1e9 of the time.
+    /// </summary>
     [Theory]
     [InlineData("direct")]
     [InlineData("pic")]
-    public void SpaceChargeRefusesAMap(string method)
+    public void APushedPacketFliesThroughAMap(string method)
     {
         var model = Cyclotron(Vti());
         model.Document["transport"]!["spaceCharge"] = method;
+        model.Document["source"]!["cloud"] = JsonNode.Parse(
+            """{ "ions": 24, "population": 1, "seed": 7, "transverseSpread": { "value": 5.0, "unit": "mm" } }""");
 
-        AssertRefused(Validate(model), ErrorCodes.RegimeInvalid, "/fields/0", "space-charge integrator");
+        var validation = Validate(model);
+        Assert.True(validation.IsValid, string.Join("; ", validation.Errors.Select(e => e.Constraint)));
+
+        var path = Path.Combine(model.Folder, "model.json");
+        File.WriteAllText(path, model.Document.ToJsonString());
+
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var previousOut = Console.Out;
+        var previousError = Console.Error;
+        int exit;
+
+        try
+        {
+            Console.SetOut(stdout);
+            Console.SetError(stderr);
+            exit = Program.Main(["run", path, "--json"]);
+        }
+        finally
+        {
+            Console.SetOut(previousOut);
+            Console.SetError(previousError);
+        }
+
+        Assert.True(exit == 0, stderr.ToString() + stdout);
+
+        var species = Einzel.Transport.IonSpecies.FromMassToCharge(100.0, 1);
+        var expectedUs = 1e6 * 7.0 * Math.PI * species.MassSi / (6.0 * species.ChargeSi * 0.5);
+
+        using var result = JsonDocument.Parse(stdout.ToString());
+        var ensemble = result.RootElement.GetProperty("ensemble");
+        var events = ensemble.GetProperty("events").EnumerateArray().ToList();
+
+        Assert.Equal(24, ensemble.GetProperty("arrived").GetInt32());
+        Assert.Contains("spacecharge.modelled", stdout.ToString(), StringComparison.Ordinal);
+
+        foreach (var one in events)
+        {
+            Assert.Equal("StopConditionMet", one.GetProperty("outcome").GetString());
+
+            // The grid's push, on 24 macroparticles of one real ion, is no larger than the direct
+            // sum's; both well under a part in 1e6 of the time. With the map's B ignored no ion
+            // arrives at all.
+            Assert.Equal(1.0, one.GetProperty("timeUs").GetDouble() / expectedUs, 6);
+        }
     }
 
     /// <summary>The diffusive mode, as the model's own or in a phase, refuses a map by name.</summary>

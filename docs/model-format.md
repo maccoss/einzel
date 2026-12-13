@@ -1290,11 +1290,15 @@ positive ion moving along +x in a B along +z is pushed toward -y.
   ramp that no magnet in vacuum makes. Every bounded magnet carries a Provenance
   note, `field.magnet-hard-edge`, saying so. Without a region the field fills all
   space.
-- **Only single-ion trajectory integration applies v x B.** A model declaring a
-  magnetic element is refused with `SCHEMA_INVALID` at the element when it also
-  asks for `spaceCharge` other than `none`, for the diffusive mode (as its own mode
-  or in any sequence phase), or when a sequence phase changes the flux density
-  (there is no time-varying B). `einzel compare` refuses it too.
+- **Trajectory integration applies v x B: single ions, and a packet flown with
+  `spaceCharge` `direct` or `pic`.** A model declaring a magnetic element is
+  refused at the element when it also asks for the diffusive mode, as its own mode
+  or in any sequence phase (`REGIME_INVALID`: no magnetized mobility is built), or
+  when a sequence phase changes the flux density (`SCHEMA_INVALID`: there is no
+  time-varying B). `einzel compare` refuses it too, since one of its two sides is
+  the diffusive mode. A magnet with space charge was refused until the packet
+  integrator was given the force; see [Magnetic fields](magnetic-fields.md) for
+  what a packet does at a hard edge.
 - **A magnet can turn an ion round but not start one moving.** A source launched
   away from its detector validates when a non-zero magnet is declared, because a
   180 degree sector does exactly that; an ion at rest in a pure magnet is refused,

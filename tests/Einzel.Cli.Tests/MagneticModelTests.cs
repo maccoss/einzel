@@ -129,17 +129,6 @@ public sealed class MagneticModelTests : IDisposable
         AssertRefusedAt(Validate(document), "/fields/0", "diffusive mode");
     }
 
-    [Theory]
-    [InlineData("direct")]
-    [InlineData("pic")]
-    public void SpaceChargeRefusesAMagnet(string method)
-    {
-        var document = Example("cyclotron");
-        document["transport"]!["spaceCharge"] = method;
-
-        AssertRefusedAt(Validate(document), "/fields/0", "space-charge integrator");
-    }
-
     [Fact]
     public void APhaseThatChangesBIsRefused()
     {

@@ -163,10 +163,6 @@ public static class PacketIntegrator
             throw new ArgumentException("a packet needs at least one macroparticle", nameof(launch));
         }
 
-        // B is applied by single-ion trajectory integration alone; dropping it here would
-        // fly the model as though the magnet were absent, with nothing to say so.
-        Einzel.Fields.Magnetic.MagneticRefusal.ThrowIfMagnetic(field, "the space-charge packet integrator");
-
         if (collisions is not null && collisions.Count != launch.Count)
         {
             throw new ArgumentException(
@@ -178,6 +174,29 @@ public static class PacketIntegrator
         var chargeToMass = species.ChargeSi / species.MassSi;
         var bounded = field as IConductorBounded;
         var driven = field as ITimeVaryingField;
+
+        // THE MAGNETIC HALF OF THE LORENTZ FORCE, q v x B, carried over from the single-ion path
+        // rather than written again: every stage's derivative is DormandPrince54.Derivative, the
+        // function that path steps with, so the cross product, its sign and the one
+        // multiplication by q/m are the same code. What this integrator adds is what a stage
+        // needs to be told (which side of each magnet face its step started on, per member) and
+        // the two step limits a magnet brings (a twentieth of a cyclotron turn where a member is
+        // in B, and stopping short of the first member to reach a magnet face). Without a magnet
+        // none of it is computed and every call below is the one it was.
+        var magnetic = field as Einzel.Fields.Magnetic.IMagneticField;
+        var sides = magnetic is null ? null : new Vec3[count];
+        var faceCount = magnetic?.MagneticDiscontinuityMembers ?? 0;
+        var turnsPerCoulombTesla = species.MassSi > 0.0 && species.ChargeSi != 0.0
+            ? Math.Abs(species.ChargeSi) / (2.0 * Math.PI * species.MassSi)
+            : 0.0;
+
+        // A magnet turns a packet as it turns the beam: a bunch that was long along x is long
+        // along y a quarter turn later, with the same RMS radius. A self-field that holds its
+        // answer between refreshes is told, so it refreshes on the packet's orientation as well.
+        if (magnetic is not null)
+        {
+            interaction?.FollowOrientation();
+        }
 
         var state = new PhaseState[count];
         var active = new bool[count];
@@ -232,8 +251,8 @@ public static class PacketIntegrator
         // member count alone cannot say whether spreading the loop across cores pays for
         // the twenty microseconds or so it costs to start one.
         var began = System.Diagnostics.Stopwatch.GetTimestamp();
-        Derivatives(
-            state, active, field, chargeToMass, interaction, time, scratch, work.Positions,
+        StartDerivatives(
+            state, active, field, magnetic, sides, chargeToMass, interaction, time, scratch, work.Positions,
             derivative, parallel: false, ref imbalance);
         var stageSeconds = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalSeconds;
 
@@ -259,8 +278,23 @@ public static class PacketIntegrator
             var fieldLimit = Math.Min(
                 Math.Min(resolutionCap, periodCap), ToCrossOneResolutionLength(state, derivative, active, field));
 
+            // A twentieth of a cyclotron turn, for the member in the strongest B: the single-ion
+            // path's cap and its number, for its reason - an error estimate comparing two
+            // solutions that both cut the chord. Part of what the field allows, so a turn faster
+            // than twenty smallest steps is an underflow here as there.
+            if (magnetic is not null)
+            {
+                fieldLimit = Math.Min(
+                    fieldLimit, TwentiethOfTheFastestTurn(state, active, magnetic, sides!, turnsPerCoulombTesla));
+            }
+
             step = Math.Min(step, Math.Min(fieldLimit, settings.MaximumFlightTime - time));
             step = Math.Min(step, ToNearestDiscontinuity(state, active, field));
+
+            if (magnetic is not null)
+            {
+                step = Math.Min(step, ToNearestMagnetFace(state, derivative, active, magnetic, sides!));
+            }
 
             // A sequencer switches state at known times, as on a single trajectory: the shared
             // step is cut to land on the switch rather than span it. A step across one samples
@@ -288,9 +322,9 @@ public static class PacketIntegrator
                 if (toEvent < settings.MinimumStep)
                 {
                     collided += ApplyDueCollisions(collisions, state, active, time, settings.MinimumStep);
-                    Derivatives(
-                        state, active, field, chargeToMass, interaction, time, scratch, work.Positions,
-                        derivative, work.Parallel, ref imbalance);
+                    StartDerivatives(
+                        state, active, field, magnetic, sides, chargeToMass, interaction, time, scratch,
+                        work.Positions, derivative, work.Parallel, ref imbalance);
                     continue;
                 }
 
@@ -319,7 +353,7 @@ public static class PacketIntegrator
             }
 
             var error = Advance(
-                state, active, derivative, step, field, chargeToMass, interaction, time,
+                state, active, derivative, step, field, sides, chargeToMass, interaction, time,
                 endsOnSwitch ? switchAt : double.NaN,
                 scratch, trial, work, out var trialDerivative, ref imbalance);
 
@@ -377,6 +411,27 @@ public static class PacketIntegrator
                 continue;
             }
 
+            // DID THE STEP CARRY A MEMBER THROUGH A MAGNET'S FACE. The cap that stops a step short
+            // of a face is a prediction too, from the speed and the acceleration at the step's
+            // start, and for the same member the travel cap is blind to - at rest in a field that
+            // is ramping up from nothing - it predicts no arrival at all. Every stage of that step
+            // took B from the side it started on, so a member carried into a magnet has felt none
+            // of it, and one carried clean through a thin magnet never will. So each magnet's
+            // surface is asked on which side each member started and ended, one magnet at a time
+            // (two crossed together cancel in a product of signs), the straight line a member
+            // that started outside every magnet took is asked whether it met one, and a step that
+            // put a member across a face it did not start on is refused and cut to end short of
+            // the crossing; the caps then have a speed to work with. A member within a picometer
+            // of a face is stepping through it, as it is meant to.
+            if (faceCount > 0 && step > settings.MinimumStep
+                && FirstFaceCrossed(state, trial, active, magnetic!, faceCount) is var crossedAt
+                && crossedAt < 1.0)
+            {
+                rejected++;
+                step = Math.Max(settings.MinimumStep, step * Math.Max(0.1, 0.9 * crossedAt));
+                continue;
+            }
+
             // ON THE SWITCH, EXACTLY, and on the ceiling: the step was the difference, but the sum
             // need not give the instant back to the bit. A clock an ulp short of a switch is
             // asked for the same switch next, and the derivatives below would be built from the
@@ -407,6 +462,53 @@ public static class PacketIntegrator
 
                 var before = stopWhenNegative(in state[k]);
                 var after = stopWhenNegative(in trial[k]);
+
+                if (before > 0.0 && after <= 0.0 && magnetic is not null
+                    && magnetic.MagneticFieldAt(state[k].Position, in sides![k]).LengthSquared > 0.0)
+                {
+                    // IN A MAGNET THE PATH BETWEEN TWO STEPS IS AN ARC, and the straight-line
+                    // landing below puts the member on the chord: a sagitta short, r (dtheta)^2 / 8,
+                    // which at four hundred steps a turn is thirty parts in a million of the
+                    // radius and a part in 1e5 of the flight time. So the crossing is looked for
+                    // along the cubic through both ends of the step with the velocity and the
+                    // acceleration each end already has (fourth order in the step), by bisection
+                    // on the stop surface's sign, as a detector of several planes is. Only for a
+                    // member this step turned - one in a magnetic field - so every other packet,
+                    // and a member outside a magnet or in one with no flux density, lands where
+                    // it did.
+                    var low = 0.0;
+                    var high = 1.0;
+
+                    for (var halving = 0; halving < 64; halving++)
+                    {
+                        var middle = 0.5 * (low + high);
+
+                        if (middle <= low || middle >= high)
+                        {
+                            break;
+                        }
+
+                        var probe = AlongTheStep(
+                            in state[k], in derivative[k], in trial[k], in trialDerivative[k], step, middle);
+
+                        if (stopWhenNegative(in probe) <= 0.0)
+                        {
+                            high = middle;
+                        }
+                        else
+                        {
+                            low = middle;
+                        }
+                    }
+
+                    active[k] = false;
+                    outcome[k] = TrajectoryOutcome.StopConditionMet;
+                    flightTime[k] = high >= 1.0 ? stepEnd : time + (high * step);
+                    state[k] = high >= 1.0
+                        ? trial[k]
+                        : AlongTheStep(in state[k], in derivative[k], in trial[k], in trialDerivative[k], step, high);
+                    continue;
+                }
 
                 if (before > 0.0 && after <= 0.0)
                 {
@@ -489,8 +591,8 @@ public static class PacketIntegrator
 
             // Every macroparticle that left took its charge with it, so the
             // interaction has changed and the derivatives are stale.
-            Derivatives(
-                state, active, field, chargeToMass, interaction, time, scratch, work.Positions,
+            StartDerivatives(
+                state, active, field, magnetic, sides, chargeToMass, interaction, time, scratch, work.Positions,
                 derivative, work.Parallel, ref imbalance);
 
             // A step cut to a switch closer than the smallest step says nothing about the scale of
@@ -683,6 +785,7 @@ public static class PacketIntegrator
         PhaseDerivative[] k1,
         double step,
         IElectrostaticField field,
+        Vec3[]? sides,
         double chargeToMass,
         ISelfField? interaction,
         double time,
@@ -704,25 +807,25 @@ public static class PacketIntegrator
         var parallel = work.Parallel;
 
         Stage(state, active, staged, step, work.Terms2);
-        Derivatives(staged, active, field, chargeToMass, interaction, time + (DormandPrince54.C2 * step), scratch, work.Positions, work.K2, parallel, ref imbalance);
+        Derivatives(staged, active, field, sides, chargeToMass, interaction, time + (DormandPrince54.C2 * step), scratch, work.Positions, work.K2, parallel, ref imbalance);
 
         Stage(state, active, staged, step, work.Terms3);
-        Derivatives(staged, active, field, chargeToMass, interaction, time + (DormandPrince54.C3 * step), scratch, work.Positions, work.K3, parallel, ref imbalance);
+        Derivatives(staged, active, field, sides, chargeToMass, interaction, time + (DormandPrince54.C3 * step), scratch, work.Positions, work.K3, parallel, ref imbalance);
 
         Stage(state, active, staged, step, work.Terms4);
-        Derivatives(staged, active, field, chargeToMass, interaction, time + (DormandPrince54.C4 * step), scratch, work.Positions, work.K4, parallel, ref imbalance);
+        Derivatives(staged, active, field, sides, chargeToMass, interaction, time + (DormandPrince54.C4 * step), scratch, work.Positions, work.K4, parallel, ref imbalance);
 
         Stage(state, active, staged, step, work.Terms5);
-        Derivatives(staged, active, field, chargeToMass, interaction, time + (DormandPrince54.C5 * step), scratch, work.Positions, work.K5, parallel, ref imbalance);
+        Derivatives(staged, active, field, sides, chargeToMass, interaction, time + (DormandPrince54.C5 * step), scratch, work.Positions, work.K5, parallel, ref imbalance);
 
         Stage(state, active, staged, step, work.Terms6);
         Derivatives(
-            staged, active, field, chargeToMass, interaction, end, scratch, work.Positions, work.K6, parallel, ref imbalance,
+            staged, active, field, sides, chargeToMass, interaction, end, scratch, work.Positions, work.K6, parallel, ref imbalance,
             before: endsOnSwitch);
 
         Stage(state, active, result, step, work.TermsResult);
         Derivatives(
-            result, active, field, chargeToMass, interaction, end, scratch, work.Positions, work.K7, parallel, ref imbalance,
+            result, active, field, sides, chargeToMass, interaction, end, scratch, work.Positions, work.K7, parallel, ref imbalance,
             before: endsOnSwitch);
 
         Stage(state, active, staged, step, work.TermsError);
@@ -787,6 +890,7 @@ public static class PacketIntegrator
         PhaseState[] state,
         bool[] active,
         IElectrostaticField field,
+        Vec3[]? sides,
         double chargeToMass,
         ISelfField? interaction,
         double time,
@@ -832,7 +936,7 @@ public static class PacketIntegrator
 
         if (parallel)
         {
-            AppliedInParallel(state, active, field, chargeToMass, time, before, scratch, into);
+            AppliedInParallel(state, active, field, sides, chargeToMass, time, before, scratch, into);
             return;
         }
 
@@ -853,7 +957,11 @@ public static class PacketIntegrator
                 continue;
             }
 
-            var applied = DormandPrince54.Derivative(in state[k], field, chargeToMass, time, before);
+            // With a magnet, B on the side of each magnet face this member's STEP started on
+            // (see MagneticSides); without one, the call this always was.
+            var applied = sides is null
+                ? DormandPrince54.Derivative(in state[k], field, chargeToMass, time, before)
+                : DormandPrince54.Derivative(in state[k], field, chargeToMass, time, in sides[k], before);
 
             into[k] = new PhaseDerivative(applied.Velocity, applied.Acceleration + scratch[k]);
         }
@@ -868,6 +976,7 @@ public static class PacketIntegrator
         PhaseState[] state,
         bool[] active,
         IElectrostaticField field,
+        Vec3[]? sides,
         double chargeToMass,
         double time,
         bool before,
@@ -881,10 +990,295 @@ public static class PacketIntegrator
                 return;
             }
 
-            var applied = DormandPrince54.Derivative(in state[k], field, chargeToMass, time, before);
+            var applied = sides is null
+                ? DormandPrince54.Derivative(in state[k], field, chargeToMass, time, before)
+                : DormandPrince54.Derivative(in state[k], field, chargeToMass, time, in sides[k], before);
 
             into[k] = new PhaseDerivative(applied.Velocity, applied.Acceleration + scratch[k]);
         });
+
+    /// <summary>
+    /// The derivatives a step starts from: each member's side of every magnet face is taken
+    /// afresh from where it is and where it is going, and then the derivatives are evaluated.
+    /// </summary>
+    /// <remarks>
+    /// One function for the two, so the sides a step's later stages are handed are the sides
+    /// its first stage was evaluated with, and a place that rebuilds the derivatives - after a
+    /// step, after a collision - cannot leave the sides of the state before it.
+    /// </remarks>
+    private static void StartDerivatives(
+        PhaseState[] state,
+        bool[] active,
+        IElectrostaticField field,
+        Einzel.Fields.Magnetic.IMagneticField? magnetic,
+        Vec3[]? sides,
+        double chargeToMass,
+        ISelfField? interaction,
+        double time,
+        Vec3[] scratch,
+        Vec3[] positions,
+        PhaseDerivative[] into,
+        bool parallel,
+        ref double imbalance)
+    {
+        if (magnetic is not null)
+        {
+            MagneticSides(state, active, field, magnetic, sides!);
+        }
+
+        Derivatives(
+            state, active, field, sides, chargeToMass, interaction, time, scratch, positions, into, parallel,
+            ref imbalance);
+    }
+
+    /// <summary>
+    /// How near a magnet's face a member is taken to be on it and going through: the distance
+    /// <see cref="ToNearestDiscontinuity"/> and <see cref="ToNearestMagnetFace"/> stop capping at.
+    /// </summary>
+    private const double OnTheFace = 1e-12;
+
+    /// <summary>
+    /// How far ahead along its velocity a member on a magnet's face is asked which side it is
+    /// going to: a nanometer, a thousand times <see cref="OnTheFace"/>, so a member that close
+    /// and crossing at any angle steeper than a twentieth of a degree is across.
+    /// </summary>
+    private const double AcrossTheFace = 1e-9;
+
+    /// <summary>
+    /// For each member, the point whose side of every magnet face its next step takes B from.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The single-ion rule (<c>DormandPrince54.SideOf</c>): every stage of a step takes B as it
+    /// is held on the side the step STARTED on, a hair ahead along the velocity, so a step whose
+    /// stages straddle a hard edge - Dormand-Prince stage 4 reaches outside the step - integrates
+    /// one smooth field.
+    /// </para>
+    /// <para>
+    /// <b>What differs here is how a face is crossed.</b> The single-ion path steps across a
+    /// face, sees the sign change and lands on it exactly, so the next step starts on the face
+    /// and a hair ahead is across. A shared step cannot land every member on a surface each
+    /// reaches at its own instant; it stops short of the first arrival, each step closing most
+    /// of what is left, until a member is within a picometer of the face, and then steps on
+    /// (<see cref="ToNearestDiscontinuity"/>). A hair ahead of a member a picometer short is
+    /// still short, and the step that carries it through would take the near side's B for its
+    /// whole length - no field at all for the first step inside a magnet. So a member that
+    /// close to a face is asked a nanometer ahead, which is across for a member going through
+    /// and on its own side for one going away.
+    /// </para>
+    /// </remarks>
+    private static void MagneticSides(
+        PhaseState[] state,
+        bool[] active,
+        IElectrostaticField field,
+        Einzel.Fields.Magnetic.IMagneticField magnetic,
+        Vec3[] sides)
+    {
+        for (var k = 0; k < state.Length; k++)
+        {
+            if (!active[k])
+            {
+                continue;
+            }
+
+            var side = DormandPrince54.SideOf(in state[k], field);
+            var speed = state[k].Speed;
+
+            if (speed > 0.0)
+            {
+                var position = state[k].Position;
+                var distance = Math.Abs(magnetic.SignedDistanceToMagneticDiscontinuity(in position));
+
+                if (distance <= OnTheFace)
+                {
+                    side = position + (state[k].Velocity * (AcrossTheFace / speed));
+                }
+            }
+
+            sides[k] = side;
+        }
+    }
+
+    /// <summary>
+    /// A twentieth of the cyclotron period of the member in the strongest B, in seconds, or
+    /// positive infinity where no member is in a magnetic field.
+    /// </summary>
+    /// <remarks>
+    /// From B where each member is, on the side its step will take it from, and not from a bound
+    /// on B anywhere: the single-ion path found that a global bound caps every step of a long
+    /// beamline at the period of a magnet the ion is not in.
+    /// </remarks>
+    private static double TwentiethOfTheFastestTurn(
+        PhaseState[] state,
+        bool[] active,
+        Einzel.Fields.Magnetic.IMagneticField magnetic,
+        Vec3[] sides,
+        double turnsPerCoulombTesla)
+    {
+        var strongest = 0.0;
+
+        for (var k = 0; k < state.Length; k++)
+        {
+            if (active[k])
+            {
+                var position = state[k].Position;
+                strongest = Math.Max(strongest, magnetic.MagneticFieldAt(in position, in sides[k]).Length);
+            }
+        }
+
+        var turnsPerSecond = turnsPerCoulombTesla * strongest;
+
+        return turnsPerSecond > 0.0
+            ? 1.0 / (turnsPerSecond * TrajectoryIntegrator.StepsPerCyclotronPeriod)
+            : double.PositiveInfinity;
+    }
+
+    /// <summary>
+    /// How long until the first member can have reached the face of a magnet, from the speed
+    /// and the acceleration it has now.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <see cref="ToNearestDiscontinuity"/> already stops a step short of every declared jump,
+    /// a magnet's faces among them, at the distance over the speed. That is not a bound for a
+    /// member that is speeding up, and it is no cap at all for one at rest: an ion released
+    /// from rest in an electric field and pulled into a magnet would be carried through the
+    /// face inside a step, and through the far face too if the magnet is thin - the case the
+    /// single-ion path keeps a step short of the middle of the next magnet for
+    /// (<c>ShortOfTheNextMagnet</c>). Here the step stops short of the entrance itself, so the
+    /// one cap does both jobs: the time to cover the distance to the nearest face with the
+    /// present speed and the present acceleration both along it, <c>2d / (v + sqrt(v^2 + 2 a
+    /// d))</c>, which is never longer than the true time to reach it.
+    /// </para>
+    /// <para>
+    /// Only for a magnet, so a packet with none takes the steps it took.
+    /// </para>
+    /// </remarks>
+    private static double ToNearestMagnetFace(
+        PhaseState[] state,
+        PhaseDerivative[] derivative,
+        bool[] active,
+        Einzel.Fields.Magnetic.IMagneticField magnetic,
+        Vec3[] sides)
+    {
+        var soonest = double.PositiveInfinity;
+
+        for (var k = 0; k < state.Length; k++)
+        {
+            if (!active[k])
+            {
+                continue;
+            }
+
+            var position = state[k].Position;
+            var distance = Math.Abs(magnetic.SignedDistanceToMagneticDiscontinuity(in position));
+
+            // ON A FACE AND GOING THROUGH IT, the member is no distance from the face it is
+            // on, and the next face is somewhere ahead: the far side of a magnet 2 mm thick, for
+            // one. Left uncapped, the first step inside went as far as the cyclotron cap lets
+            // it, 28 mm at these speeds, with the magnet's B applied all the way - past the far
+            // face and on. So the distance is taken where the member's side was taken, a
+            // nanometer ahead, and the step ends about that far in; from there the distance to
+            // the nearest face doubles each step until the next face is the nearer. A member
+            // that is still on the face a nanometer on is running along it, and capping that
+            // would hold it to a picometer a step for as long as it does.
+            if (distance <= OnTheFace)
+            {
+                distance = Math.Abs(magnetic.SignedDistanceToMagneticDiscontinuity(in sides[k]));
+
+                if (distance <= OnTheFace)
+                {
+                    continue;
+                }
+            }
+
+            if (!double.IsFinite(distance))
+            {
+                continue;
+            }
+
+            var speed = state[k].Speed;
+            var acceleration = derivative[k].Acceleration.Length;
+            var denominator = speed + Math.Sqrt((speed * speed) + (2.0 * acceleration * distance));
+
+            if (denominator > 0.0)
+            {
+                soonest = Math.Min(soonest, 2.0 * distance / denominator);
+            }
+        }
+
+        return soonest;
+    }
+
+    /// <summary>
+    /// The fraction of a trial step at which the first member crossed a magnet's face it did not
+    /// start on, by a straight line between the step's ends; one where none did.
+    /// </summary>
+    /// <remarks>
+    /// Two questions, because a magnet's box is one surface. Leaving a magnet, or entering one
+    /// and staying, changes the sign of that magnet's distance. Passing clean through one does
+    /// not, so a member that started outside every magnet is also asked how far its straight
+    /// line runs before B acts.
+    /// </remarks>
+    private static double FirstFaceCrossed(
+        PhaseState[] state,
+        PhaseState[] trial,
+        bool[] active,
+        Einzel.Fields.Magnetic.IMagneticField magnetic,
+        int faces)
+    {
+        var first = 1.0;
+
+        for (var k = 0; k < state.Length; k++)
+        {
+            if (!active[k])
+            {
+                continue;
+            }
+
+            var from = state[k].Position;
+            var to = trial[k].Position;
+
+            // One surface at a time and no buffer for them: this runs once a step, and a field
+            // has a handful of magnets.
+            for (var face = 0; face < faces; face++)
+            {
+                var b = magnetic.MagneticMemberDistanceToDiscontinuity(face, in from);
+                var a = magnetic.MagneticMemberDistanceToDiscontinuity(face, in to);
+
+                if (double.IsFinite(b) && double.IsFinite(a) && Math.Abs(b) > OnTheFace
+                    && ((b > 0.0 && a < 0.0) || (b < 0.0 && a > 0.0)))
+                {
+                    first = Math.Min(first, Math.Abs(b) / (Math.Abs(b) + Math.Abs(a)));
+                }
+            }
+
+            // A magnet's box is one surface, in and out, so a member carried clean through a
+            // thin one starts and ends outside it and no sign has changed. For a member that
+            // started where there is no B, the straight line to where it ended is asked how far
+            // it runs before any magnet (the slab method the analytic drift uses).
+            if (magnetic.MagneticFieldAt(in from).LengthSquared > 0.0)
+            {
+                continue;
+            }
+
+            var chord = to - from;
+            var length = chord.Length;
+
+            if (length > 0.0)
+            {
+                var direction = chord / length;
+                var run = magnetic.MagnetFreeRunLength(in from, in direction);
+
+                if (run > OnTheFace && run < length)
+                {
+                    first = Math.Min(first, run / length);
+                }
+            }
+        }
+
+        return first;
+    }
 
     private static double ErrorNorm(
         Vec3[] error, PhaseState[] trial, bool[] active, IntegrationSettings settings)
@@ -916,6 +1310,38 @@ public static class PacketIntegrator
         new(
             from.Position + ((to.Position - from.Position) * fraction),
             from.Velocity + ((to.Velocity - from.Velocity) * fraction));
+
+    /// <summary>
+    /// The state a fraction of the way through a step, on the cubic that has the step's two end
+    /// states and their rates of change.
+    /// </summary>
+    /// <remarks>
+    /// Hermite interpolation of the position from the two positions and velocities, and of the
+    /// velocity from the two velocities and accelerations. Its error goes as the fourth power of
+    /// the step where a straight line's goes as the second, which is what a landing on a curved
+    /// path needs: see where <see cref="Fly"/> lands a member in a magnet.
+    /// </remarks>
+    private static PhaseState AlongTheStep(
+        in PhaseState from,
+        in PhaseDerivative fromRate,
+        in PhaseState to,
+        in PhaseDerivative toRate,
+        double step,
+        double fraction)
+    {
+        var s = fraction;
+        var s2 = s * s;
+        var s3 = s2 * s;
+
+        var atFrom = (2.0 * s3) - (3.0 * s2) + 1.0;
+        var slopeFrom = (s3 - (2.0 * s2) + s) * step;
+        var atTo = (-2.0 * s3) + (3.0 * s2);
+        var slopeTo = (s3 - s2) * step;
+
+        return new PhaseState(
+            (from.Position * atFrom) + (fromRate.Velocity * slopeFrom) + (to.Position * atTo) + (toRate.Velocity * slopeTo),
+            (from.Velocity * atFrom) + (fromRate.Acceleration * slopeFrom) + (to.Velocity * atTo) + (toRate.Acceleration * slopeTo));
+    }
 
     private static bool AnyActive(bool[] active)
     {
@@ -960,7 +1386,7 @@ public static class PacketIntegrator
         // geometry this engine can represent - grids are micrometres at best - so
         // treating an ion this close as already across costs nothing and breaks the
         // deadlock.
-        const double AlreadyThere = 1e-12;
+        const double AlreadyThere = OnTheFace;
 
         var soonest = double.PositiveInfinity;
 

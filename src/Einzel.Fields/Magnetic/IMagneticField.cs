@@ -182,9 +182,9 @@ public static class MagneticRefusal
                 Code = Core.Errors.ErrorCodes.RegimeInvalid,
                 Path = "/fields",
                 Constraint = $"{consumer} cannot honour a magnetic field: the v x B force is "
-                    + "applied only by single-ion trajectory integration",
-                Suggestion = "fly the model with transport mode \"trajectory\", no space charge "
-                    + "and no diffusive phase, or remove the magnetic element",
+                    + "applied only by trajectory integration (single ions and space-charge packets)",
+                Suggestion = "fly the model with transport mode \"trajectory\" and no diffusive "
+                    + "phase, or remove the magnetic element",
             });
         }
     }
