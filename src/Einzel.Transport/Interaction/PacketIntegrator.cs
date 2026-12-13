@@ -186,8 +186,6 @@ public static class PacketIntegrator
         var magnetic = field as Einzel.Fields.Magnetic.IMagneticField;
         var sides = magnetic is null ? null : new Vec3[count];
         var faceCount = magnetic?.MagneticDiscontinuityMembers ?? 0;
-        var facesBefore = faceCount > 0 ? new double[faceCount] : null;
-        var facesAfter = faceCount > 0 ? new double[faceCount] : null;
         var turnsPerCoulombTesla = species.MassSi > 0.0 && species.ChargeSi != 0.0
             ? Math.Abs(species.ChargeSi) / (2.0 * Math.PI * species.MassSi)
             : 0.0;
@@ -425,8 +423,8 @@ public static class PacketIntegrator
             // put a member across a face it did not start on is refused and cut to end short of
             // the crossing; the caps then have a speed to work with. A member within a picometer
             // of a face is stepping through it, as it is meant to.
-            if (facesBefore is not null && step > settings.MinimumStep
-                && FirstFaceCrossed(state, trial, active, magnetic!, facesBefore, facesAfter!) is var crossedAt
+            if (faceCount > 0 && step > settings.MinimumStep
+                && FirstFaceCrossed(state, trial, active, magnetic!, faceCount) is var crossedAt
                 && crossedAt < 1.0)
             {
                 rejected++;
@@ -1227,8 +1225,7 @@ public static class PacketIntegrator
         PhaseState[] trial,
         bool[] active,
         Einzel.Fields.Magnetic.IMagneticField magnetic,
-        double[] before,
-        double[] after)
+        int faces)
     {
         var first = 1.0;
 
@@ -1242,13 +1239,12 @@ public static class PacketIntegrator
             var from = state[k].Position;
             var to = trial[k].Position;
 
-            magnetic.MagneticMemberDistancesToDiscontinuity(in from, before);
-            magnetic.MagneticMemberDistancesToDiscontinuity(in to, after);
-
-            for (var face = 0; face < before.Length; face++)
+            // One surface at a time and no buffer for them: this runs once a step, and a field
+            // has a handful of magnets.
+            for (var face = 0; face < faces; face++)
             {
-                var b = before[face];
-                var a = after[face];
+                var b = magnetic.MagneticMemberDistanceToDiscontinuity(face, in from);
+                var a = magnetic.MagneticMemberDistanceToDiscontinuity(face, in to);
 
                 if (double.IsFinite(b) && double.IsFinite(a) && Math.Abs(b) > OnTheFace
                     && ((b > 0.0 && a < 0.0) || (b < 0.0 && a > 0.0)))
