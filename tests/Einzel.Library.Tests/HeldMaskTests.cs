@@ -164,11 +164,13 @@ public sealed class HeldMaskTests(ITestOutputHelper output) : IDisposable
     [InlineData("a face moved a micrometer")]
     [InlineData("a radius a micrometer larger")]
     [InlineData("a sphere moved a micrometer")]
+    [InlineData("a sphere moved a micrometer along x")]
     [InlineData("a hole a micrometer wider")]
     [InlineData("a hole moved a micrometer")]
     [InlineData("a hole removed")]
     [InlineData("a finer cell")]
     [InlineData("a wider domain")]
+    [InlineData("a domain a micrometer narrower")]
     [InlineData("a part scaled by a thousandth")]
     [InlineData("a part moved a micrometer")]
     [InlineData("a part turned")]
@@ -212,6 +214,7 @@ public sealed class HeldMaskTests(ITestOutputHelper output) : IDisposable
     [InlineData("a vertex moved a micrometer")]
     [InlineData("a finer cell")]
     [InlineData("a wider domain")]
+    [InlineData("a domain a micrometer narrower")]
     [InlineData("axisymmetric")]
     public void AnEditThatMovesMetalInACrossSectionIsMeshedAgain(string edit)
     {
@@ -620,6 +623,11 @@ public sealed class HeldMaskTests(ITestOutputHelper output) : IDisposable
                 Electrode(model, "bead")["centreZ"]!["value"] = 4.3 + micrometer;
                 break;
 
+            // Each axis of a centre is its own number, so each is moved somewhere.
+            case "a sphere moved a micrometer along x":
+                Electrode(model, "bead")["centreX"]!["value"] = 4.1 + micrometer;
+                break;
+
             case "a hole a micrometer wider":
                 Electrode(model, "block")["subtract"]![0]!["radius"]!["value"] = 0.9 + micrometer;
                 break;
@@ -638,6 +646,11 @@ public sealed class HeldMaskTests(ITestOutputHelper output) : IDisposable
 
             case "a wider domain":
                 solve["maxY"]!["value"] = 16.5;
+                break;
+
+            // The same interval count from the same origin, so only the spacing differs.
+            case "a domain a micrometer narrower":
+                solve["maxY"]!["value"] = 16.0 - micrometer;
                 break;
 
             case "a part scaled by a thousandth":
@@ -774,6 +787,11 @@ public sealed class HeldMaskTests(ITestOutputHelper output) : IDisposable
 
             case "a wider domain":
                 solve["maxX"]!["value"] = 16.5;
+                break;
+
+            // The same interval count from the same origin, so only the spacing differs.
+            case "a domain a micrometer narrower":
+                solve["maxX"]!["value"] = 16.0 - micrometer;
                 break;
 
             case "axisymmetric":
