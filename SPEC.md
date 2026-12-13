@@ -2632,7 +2632,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-seven schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the travelling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost twenty-eight schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -2706,7 +2706,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `SC-1` | For Class T runs the space-charge approximation parameters are validated against the direct method on a reference population. | **Met** | Both methods are `ISelfField` peers and are validated against each other **at matched smoothing**, which is what the requirement needs and what an unmatched comparison cannot give: the sum taken to its own point limit (softening/100, worth 3.5%) against a grid cell of 0.92 mean macroparticle spacings agrees to **0.08%**. Both approximation parameters are declared (`spaceChargeGrid`) and both are reported. The direct sum itself is validated by third law to 1e-14 and the uniform-sphere closed form to 5%. |
+| `SC-1` | For Class T runs the space-charge approximation parameters are validated against the direct method on a reference population. | **Met** | Both methods are `ISelfField` peers and are validated against each other **at matched smoothing**, which is what the requirement needs and what an unmatched comparison cannot give: the sum taken to its own point limit (softening/100, worth 3.5%) against a grid cell of 0.92 mean macroparticle spacings agrees to **0.08%**. Both approximation parameters are declared (`spaceChargeGrid`) and both are reported. The direct sum itself is validated by third law to 1e-14 and the uniform-sphere closed form to 5%. Either method may add the charge the packet draws onto the electrodes of a volume solve (`"imageCharges": true`, schema 0.32), held to the method of images: the series between two grounded planes to 0.5% at 8 cells, the inversion in a spherical cavity to under 0.1% (`ImageChargeTests`). |
 
 ### Sequencer (§9)
 
@@ -3773,7 +3773,35 @@ three stages of `ViewportCommand.Execute` on a second and third call inside one
 `HeldSolves`; no test holds these numbers.
 
 **R6. Space charge that knows about the electrodes.** PIC solves in an earthed box round the
-packet: no image charge on a conductor, no continuous-beam mode.
+packet: ~~no image charge on a conductor~~, no continuous-beam mode.
+**Image charges are built for a volume solve (2026-12-12, schema 0.32).**
+`"transport": { "spaceCharge": "direct", "imageCharges": true }` (or `pic`). The potential of
+the charge a packet induces has no charge in the free space, so it is solved for directly: one
+Laplace solve on the element's own mesh, with minus the packet's free-space potential on
+every conductor surface - at each fixed node, and at the point each cut arm meets the
+surface - and on every grounded face of the domain. The packet's charge is never put on the
+mesh, so a packet far smaller than a cell is no difficulty; what limits it is the cells
+between the packet and the metal. Held to the method of images: between two grounded planes
+-8.5, -2.1 and -0.5 percent with the charge 2, 4 and 8 cells from a plane (second order); in
+a spherical cavity under 0.1 percent at 32 intervals; beside one plane in a grounded box
+0.73 percent at worst at 4 to 8 cells. The potential is held between solves and renewed,
+between steps, when the packet has moved a tenth of its clearance from the nearest conductor
+or changed size by five percent; held, it leaves the energy a falling charge gains short by
+6.8 percent of the image energy at that criterion and 1.2 at a fortieth. Renewing it between
+steps needed two members on `ISelfField` with defaults that do nothing, which is a change to
+the packet integrator the design had hoped to avoid and measurement asked for (38 solves and
+234 refused steps where 13 and 29 do). Evidence: `ImageChargeTests` (17 cases),
+`SpaceChargeImageChargeTests` (10), 19 deliberate breaks each failing a test, and the
+same direct and pic runs with images off equal to the build before it in every number. **Refused by name**: a cross-section
+or an axisymmetric solve (their images are a line's or a ring's), no volume element or more
+than one, a volume solved as half of a reflection, and any method but `direct` or `pic`.
+**Not built**: a coarser image mesh or the move criterion in the model format; a start from
+the last image potential; extrapolating the held potential along the path; a floating
+conductor. **Not measured**: any shipped template with images on, a driven volume (the image
+problem does not read the drive, and no test flies one), `pic` with images against a closed
+form, and a real packet's result with and without. `docs/numerics.md`, "Image charges: the
+charge a packet draws onto the electrodes". The measurement below is what it was ranked by,
+in a cross-section, which this does not cover.
 **What is being left out is now measured (2026-12-11), and in the linear ion trap it is
 small.** One Poisson solve on the trap's own cross-section mesh, every electrode earthed and
 a line packet's charge as the source, gives the packet's field with its images; at the middle

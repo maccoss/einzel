@@ -947,3 +947,15 @@ Carried forward from v26.1.0 until they change:
   unchanged in every number. `einzel-lens` still warns, on purpose (the first tutorial clears
   it), and so does the `paul-trap` template. Stored results of these models read as out of
   date, because the models changed.
+
+- **Image charges in a packet's self-field (schema 0.32).** `"imageCharges": true` beside
+  `"spaceCharge": "direct"` or `"pic"` adds the charge the packet draws onto the electrodes
+  of a volume (`solved3d`) model: a packet beside a conductor is pulled toward it, as one
+  ion is by its own image. It is solved on the model's own mesh and solved again as the
+  packet moves, so a run costs a field solve for about every tenth of the packet's clearance
+  from the nearest conductor that it travels; `einzel estimate` bills an estimate of that
+  and the run reports the count in `spacecharge.image-charges`. Accurate to about 9, 2 and
+  0.5 percent with the packet 2, 4 and 8 cells from a flat conductor. Refused, by name, for
+  cross-sections and axisymmetric models, for models with no volume element or several, and
+  for a reflected volume. A model without it runs exactly as before. `docs/model-format.md`,
+  `docs/numerics.md`.
