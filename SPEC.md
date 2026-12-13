@@ -4212,7 +4212,9 @@ the UI and render threads.
     0.250. The 32 ms rung has since been refined (38.80 at 512 intervals against 37.34 at
     256, about 39.7 extrapolated), and the sweep bends: the exponent is 0.300 then 0.205
     at 512 and about 0.24 then 0.19 extrapolated, on the law from 8 to 32 ms and flatter
-    than it from 32 to 128 ms, for a reason not established. A position, a transit or a transmission from these runs stands; a width or a
+    than it from 32 to 128 ms, for a reason not established. A 512 ms ramp at 512
+    intervals reads R = 66.93 where the law carried on from 128 ms gives 72.9, an exponent
+    of 0.188: the flat slope holds into Hernandez's ramp times. A position, a transit or a transmission from these runs stands; a width or a
     resolving power carries the caveat. The gap to Hernandez's 100-250 is now arithmetic: his ramps
     (×1.3-1.8), his flow (×1.3), and an accumulation plateau this tunnel lacks, leaving
     ~1.5 unresolved in the width. `mobilityResolvingPower` is a Class B figure of merit.
