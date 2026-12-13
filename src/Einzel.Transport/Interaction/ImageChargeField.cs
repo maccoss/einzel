@@ -180,6 +180,15 @@ public sealed class ImageChargeField : ISelfField
     /// <returns>The field; zero before the first solve and outside the solved box.</returns>
     public Vec3 ImageFieldAt(in Vec3 position) => _field?.ElectricFieldAt(in position) ?? Vec3.Zero;
 
+    /// <summary>Passes the magnet's notice on to the method the images are added to.</summary>
+    /// <remarks>
+    /// The images are solved from where the packet is, so they need no notice of their own; a
+    /// grid inside them that holds its answer between refreshes does. Without this a
+    /// particle-in-cell packet with images in a magnet would keep pushing along where the bunch
+    /// used to lie.
+    /// </remarks>
+    public void FollowOrientation() => _inner.FollowOrientation();
+
     /// <summary>The image potential at a point, from the potential held, in volts.</summary>
     /// <param name="position">Where, in meters.</param>
     /// <returns>The potential; zero before the first solve and outside the solved box.</returns>

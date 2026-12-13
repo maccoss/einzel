@@ -517,6 +517,36 @@ public sealed class ImageChargeTests(ITestOutputHelper output)
         Assert.True(Math.Abs(held + softened) < 1e-9 * softened, $"{held} held, {-softened} expected");
     }
 
+    /// <summary>
+    /// The notice a magnet gives a self-field reaches the method the images are added to, so a
+    /// grid under images in a magnet still re-solves when the packet turns.
+    /// </summary>
+    [Fact]
+    public void AMagnetsNoticeReachesTheFieldUnderTheImages()
+    {
+        var inner = new NoticedField();
+        var image = new ImageChargeField(inner, new ImageChargeSolver3D(Planes(16, sideGaps: 1.0)), Q, Mass, 1e-6);
+
+        Assert.False(inner.Noticed);
+        image.FollowOrientation();
+        Assert.True(inner.Noticed);
+    }
+
+    private sealed class NoticedField : ISelfField
+    {
+        public bool Noticed { get; private set; }
+
+        public double Weight => 1.0;
+
+        public string Method => "direct";
+
+        public void FollowOrientation() => Noticed = true;
+
+        public void Accumulate(ReadOnlySpan<Vec3> positions, ReadOnlySpan<bool> active, Span<Vec3> accelerations)
+        {
+        }
+    }
+
     // ------------------------------------------------------------------ when it is solved again
 
     /// <summary>A grounded box of sixteen cells with nothing in it: a solve takes milliseconds.</summary>
