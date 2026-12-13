@@ -1,0 +1,242 @@
+{
+ "commands": [
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "radius": 12,
+    "height": 30,
+    "base": [
+     0,
+     0,
+     0
+    ],
+    "axis": "X",
+    "operation": "new",
+    "body_name": "Entrance",
+    "name": "EntranceBlank"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "radius": 5,
+    "height": 32,
+    "base": [
+     -1,
+     0,
+     0
+    ],
+    "axis": "X",
+    "operation": "cut",
+    "targets": [
+     "Entrance"
+    ],
+    "name": "EntranceBore"
+   }
+  },
+  {
+   "command": "solid.fillet",
+   "params": {
+    "edges": [
+     [
+      30,
+      5,
+      0
+     ]
+    ],
+    "radius": 1,
+    "body": "Entrance",
+    "name": "EntranceMouth"
+   }
+  },
+  {
+   "command": "solid.chamfer",
+   "params": {
+    "edges": [
+     [
+      30,
+      12,
+      0
+     ]
+    ],
+    "distance": 1.5,
+    "body": "Entrance",
+    "name": "EntranceEdge"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "radius": 12,
+    "height": 24,
+    "base": [
+     36,
+     0,
+     0
+    ],
+    "axis": "X",
+    "operation": "new",
+    "body_name": "Centre",
+    "name": "CentreBlank"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "radius": 5,
+    "height": 26,
+    "base": [
+     35,
+     0,
+     0
+    ],
+    "axis": "X",
+    "operation": "cut",
+    "targets": [
+     "Centre"
+    ],
+    "name": "CentreBore"
+   }
+  },
+  {
+   "command": "solid.fillet",
+   "params": {
+    "edges": [
+     [
+      36,
+      5,
+      0
+     ],
+     [
+      60,
+      5,
+      0
+     ]
+    ],
+    "radius": 1,
+    "body": "Centre",
+    "name": "CentreMouth"
+   }
+  },
+  {
+   "command": "solid.chamfer",
+   "params": {
+    "edges": [
+     [
+      36,
+      12,
+      0
+     ],
+     [
+      60,
+      12,
+      0
+     ]
+    ],
+    "distance": 1.5,
+    "body": "Centre",
+    "name": "CentreEdge"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "radius": 12,
+    "height": 100,
+    "base": [
+     66,
+     0,
+     0
+    ],
+    "axis": "X",
+    "operation": "new",
+    "body_name": "Exit",
+    "name": "ExitBlank"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "radius": 5,
+    "height": 102,
+    "base": [
+     65,
+     0,
+     0
+    ],
+    "axis": "X",
+    "operation": "cut",
+    "targets": [
+     "Exit"
+    ],
+    "name": "ExitBore"
+   }
+  },
+  {
+   "command": "solid.fillet",
+   "params": {
+    "edges": [
+     [
+      66,
+      5,
+      0
+     ]
+    ],
+    "radius": 1,
+    "body": "Exit",
+    "name": "ExitMouth"
+   }
+  },
+  {
+   "command": "solid.chamfer",
+   "params": {
+    "edges": [
+     [
+      66,
+      12,
+      0
+     ]
+    ],
+    "distance": 1.5,
+    "body": "Exit",
+    "name": "ExitEdge"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 3,
+    "height": 30,
+    "base": [
+     48,
+     0,
+     -15
+    ],
+    "axis": "Z",
+    "operation": "cut",
+    "targets": [
+     "Centre"
+    ],
+    "name": "PumpZ"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 3,
+    "height": 30,
+    "base": [
+     48,
+     -15,
+     0
+    ],
+    "axis": "Y",
+    "operation": "cut",
+    "targets": [
+     "Centre"
+    ],
+    "name": "PumpY"
+   }
+  }
+ ]
+}

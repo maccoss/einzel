@@ -954,6 +954,36 @@ Carried forward from v26.1.0 until they change:
   field is identical to the last digit. On a single-processor machine a solve is 4 to 17
   percent slower than before.
 
+- **An electrode can be read from a STEP file (schema 0.29).** A 3-D `mesh` electrode's
+  `file` may be a STEP file from a CAD program as well as an STL file. The file's own unit
+  is used, so `fileUnit` is not needed. Faces on planes, cylinders, cones, spheres, tori and
+  B-spline surfaces are read (turned and milled parts, and free-form faces such as a
+  hyperbolic rod's); a surface of revolution or extrusion, or an assembly, is refused by
+  name, in which case export STL. `chordTolerance` sets how closely curved faces are
+  followed. Checked against parts written by SolidCraft; other CAD programs have not been
+  tried. `docs/model-format.md`.
+
+- **A magnetic field can be read from a file (schema 0.30).** A new field element,
+  `importedMagnetic`, reads a flux density sampled on a regular grid from a VTK ImageData
+  (`.vti`) file with ASCII data: a map from a magnet's own field solver, or a measured
+  one. `fileUnit` is required (`T`, `mT`, `uT`, `G` or `kG`), `offset` places the map, and
+  the path is relative to the model's own folder. The field is interpolated smoothly
+  between the samples and is zero outside the file's box; every run says how large the
+  samples on the box's faces are (`field.imported-magnet-edge`), since a field that has
+  not fallen to zero there is a jump the instrument does not have. The file is recorded
+  with the run, and `einzel verify` reports a result as out of date once the file changes.
+  Trajectory runs only, as for a declared magnet: not with space charge, a density phase
+  or a `birthWindow`. New example `magnetic-sector-imported`. `docs/model-format.md`,
+  `docs/magnetic-fields.md`.
+
+- **Several starting populations in one model (schema 0.31).** Each entry of `species` may
+  now carry its own `source` (position, direction, energy and `cloud`), used in place of the
+  model's for that species. Two species may be the same ion, so two clouds at two places, or
+  one on the axis and one off it, are one model and one run. A species with no `source`
+  starts from the model's as before, and existing models give the same results. Trajectory
+  runs only; a model whose species are stepped as densities refuses it and says so.
+  `docs/model-format.md`.
+
 - **Space charge runs in a magnetic field.** A model with a `uniformMagnetic` element and
   `"spaceCharge": "direct"` or `"pic"` was refused; it now runs, with the ions turned by the
   magnet and pushing on one another at once. Checked against closed forms: each ion's

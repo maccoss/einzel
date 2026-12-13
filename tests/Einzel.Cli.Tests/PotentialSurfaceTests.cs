@@ -1813,6 +1813,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
         {
             Einzel.Core.Model.CompiledFieldKind.FieldFree, Einzel.Core.Model.CompiledFieldKind.Uniform, Einzel.Core.Model.CompiledFieldKind.HalfSpaceUniform,
             Einzel.Core.Model.CompiledFieldKind.IdealQuadrupoleRf, Einzel.Core.Model.CompiledFieldKind.QuadroLogarithmic, Einzel.Core.Model.CompiledFieldKind.UniformMagnetic,
+            Einzel.Core.Model.CompiledFieldKind.ImportedMagnetic,
         };
 
         Assert.Equal(Enum.GetValues<Einzel.Core.Model.CompiledFieldKind>().Order(), solving.Concat(analytic).Order());

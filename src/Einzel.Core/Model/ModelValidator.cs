@@ -89,7 +89,7 @@ public static class ModelValidator
     /// a length and a date can both survive a re-export, and the manifest hashes the bytes. One
     /// entry a file and unit, so a part edited fifty times in a long session holds one surface.
     /// </remarks>
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string File, double Unit), (string Hash, Geometry.TriangleMesh Mesh)> Meshes = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string File, double Unit, double Tolerance), (string Hash, Geometry.TriangleMesh Mesh)> Meshes = new();
 
     /// <summary>Validates and compiles a document, the folder its files are in already set.</summary>
     private static ModelValidation Check(
@@ -177,7 +177,40 @@ public static class ModelValidator
         // a list.
         var canAccelerate = fieldErrors.Count > 0 || CanAccelerate(fields);
 
-        var source = ValidateSource(document.Source, p, errors, canAccelerate);
+        // Each species may start from a source of its own (schema 0.31), which then stands in
+        // place of the model's for that species. The model's is required unless every species
+        // carries one, and refused when every species does: a source nothing starts from is a
+        // document that thinks it said something.
+        var speciesSources = ValidateSpeciesSources(document, p, errors, canAccelerate, out var everySpeciesHasASource);
+
+        SourceValues? source;
+
+        if (!everySpeciesHasASource)
+        {
+            source = declaresSpecies && document.Source is null
+                ? MissingMixtureSource(document, errors)
+                : ValidateSource(document.Source, p, errors, canAccelerate);
+        }
+        else
+        {
+            if (document.Source is not null)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = "/source",
+                    Constraint = "every species declares a source of its own, so nothing starts from the model's",
+                    Suggestion = "remove the model's \"source\", or remove the \"source\" of each species that "
+                        + "should start from it",
+                });
+            }
+
+            // The model's own source fields are then the first species', as its mass and charge
+            // are: enough for a diagnostic that needs a source, and every species is flown from
+            // its own through CompiledModel.ForSpecies.
+            source = speciesSources[0];
+        }
+
         errors.AddRange(fieldErrors);
 
         var detector = ValidateDetector(document.Detector, p, errors);
@@ -218,7 +251,7 @@ public static class ModelValidator
 
         // After transport, because a species may derive its mobility from the gas - which is
         // the same ordering ValidateMobility already needed and for the same reason.
-        var mixture = ValidateSpecies(document, transport.Gas, modes, timeline, p, errors);
+        var mixture = ValidateSpecies(document, transport.Gas, modes, timeline, speciesSources, p, errors);
 
         if (errors.Count > 0)
         {
@@ -268,9 +301,38 @@ public static class ModelValidator
             Parameters = surface,
         };
 
-        ValidateGeometryConsistency(model, errors);
-        ValidateBeam(model, errors);
-        ValidateBirth(model, modes, errors);
+        // What is checked of the model's source. Where the model declares none, these fields
+        // are the first species' and an error about them is that species'.
+        var ofSource = new List<EinzelError>();
+
+        ValidateGeometryConsistency(model, ofSource);
+        ValidateBeam(model, ofSource);
+        ValidateBirth(model, modes, ofSource);
+
+        errors.AddRange(everySpeciesHasASource
+            ? ofSource.Select(error => IsAboutTheSource(error) ? AtSpecies(error, 0, mixture[0].Name) : error)
+            : ofSource);
+
+        // The same of every other source a species declares, asked of the model that species
+        // is flown as. Only what is said of the source is kept: everything else about that
+        // model is the mixture's own and has been said once already.
+        for (var i = everySpeciesHasASource ? 1 : 0; i < mixture.Count; i++)
+        {
+            if (mixture[i].Source is null)
+            {
+                continue;
+            }
+
+            var one = model.ForSpecies(i);
+            var ofThisSource = new List<EinzelError>();
+
+            ValidateGeometryConsistency(one, ofThisSource);
+            ValidateBeam(one, ofThisSource);
+            ValidateBirth(one, modes, ofThisSource);
+
+            errors.AddRange(ofThisSource.Where(IsAboutTheSource).Select(error => AtSpecies(error, i, mixture[i].Name)));
+        }
+
         ValidateFlownMixture(model, errors);
 
         return errors.Count > 0 ? new ModelValidation(null, errors) : new ModelValidation(model, errors);
@@ -375,7 +437,7 @@ public static class ModelValidator
                 "set \"spaceCharge\": \"none\", or remove the birth window");
         }
 
-        if (model.Fields.Any(field => field.Kind == CompiledFieldKind.UniformMagnetic))
+        if (model.Fields.Any(field => field.IsMagnetic))
         {
             Refuse(
                 ErrorCodes.RegimeInvalid,
@@ -495,6 +557,76 @@ public static class ModelValidator
     private sealed record SourceValues(
         Vec3 Position, Vec3 Direction, double Potential, double EnergyFraction, IonCloudSettings Cloud);
 
+    /// <summary>Whether an error is located in the model's <c>source</c>.</summary>
+    private static bool IsAboutTheSource(EinzelError error) =>
+        string.Equals(error.Path, "/source", StringComparison.Ordinal)
+        || error.Path.StartsWith("/source/", StringComparison.Ordinal);
+
+    /// <summary>
+    /// An error about a source, as an error about the source one species declares: located
+    /// under that species and naming it.
+    /// </summary>
+    /// <remarks>
+    /// A species' source is the same object the model's is and is held to the same checks by
+    /// the same code, which writes its paths against <c>/source</c>. Moved here afterwards, so
+    /// that there is one set of checks and not a second written against another path.
+    /// </remarks>
+    private static EinzelError AtSpecies(EinzelError error, int index, string? name) => error with
+    {
+        Path = $"/species/{index}{error.Path}",
+        Constraint = (string.IsNullOrWhiteSpace(name) ? $"species {index}: " : $"species '{name}': ") + error.Constraint,
+        Suggestion = error.Suggestion?
+            .Replace("/source/", $"/species/{index}/source/", StringComparison.Ordinal),
+    };
+
+    /// <summary>Validates the source each species declares for itself, where it declares one.</summary>
+    /// <returns>One entry a species, null where the species declares none or its source is in error.</returns>
+    private static SourceValues?[] ValidateSpeciesSources(
+        ModelDocument document,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors,
+        bool canAccelerate,
+        out bool everySpeciesHasASource)
+    {
+        var declared = document.Species ?? [];
+        var sources = new SourceValues?[declared.Count];
+
+        everySpeciesHasASource = declared.Count > 0 && declared.All(member => member.Source is not null);
+
+        for (var i = 0; i < declared.Count; i++)
+        {
+            if (declared[i].Source is not { } own)
+            {
+                continue;
+            }
+
+            var found = new List<EinzelError>();
+
+            sources[i] = ValidateSource(own, p, found, canAccelerate);
+            errors.AddRange(found.Select(error => AtSpecies(error, i, declared[i].Name)));
+        }
+
+        return sources;
+    }
+
+    /// <summary>The refusal of a mixture with no model source where some species has none of its own.</summary>
+    private static SourceValues? MissingMixtureSource(ModelDocument document, List<EinzelError> errors)
+    {
+        var without = document.Species!
+            .Select((member, index) => (member, index))
+            .Where(entry => entry.member.Source is null)
+            .Select(entry => string.IsNullOrWhiteSpace(entry.member.Name) ? $"species {entry.index}" : $"'{entry.member.Name}'");
+
+        errors.Add(Missing(
+            "/source",
+            "a model must declare where its ions start, and this one declares no \"source\" while "
+            + $"these species declare none of their own: {string.Join(", ", without)}",
+            "add a \"source\" object with \"position\", \"direction\", and \"accelerationPotential\" to the "
+            + "model, or to each of those species"));
+
+        return null;
+    }
+
     /// <summary>
     /// Whether any declared field could put energy into an ion that starts at rest.
     /// </summary>
@@ -537,7 +669,7 @@ public static class ModelValidator
         // B does no work: a magnet turns an ion and never changes its speed, so an ion at
         // rest in one stays at rest. It CAN turn an ion round, which is a different question
         // and is asked separately where the source-faces-away check needs it.
-        CompiledFieldKind.UniformMagnetic => false,
+        CompiledFieldKind.UniformMagnetic or CompiledFieldKind.ImportedMagnetic => false,
 
         // A solve with every electrode at the same potential has no gradient
         // anywhere, and grounded boundaries make that potential zero.
@@ -976,7 +1108,7 @@ public static class ModelValidator
 
         for (var index = 0; index < fields.Count; index++)
         {
-            if (fields[index].Type != "uniformMagnetic")
+            if (fields[index].Type is not ("uniformMagnetic" or "importedMagnetic"))
             {
                 continue;
             }
@@ -1048,6 +1180,24 @@ public static class ModelValidator
         // region is geometry, and the sequencer already refuses to let a stage move
         // geometry. Moving one would change which element is silent where, which is a
         // different instrument rather than a different setting of one.
+        if (field.Type == "importedMagnetic" && field.Region is not null)
+        {
+            // The file's own box is where the samples are, and B is zero outside it. A second
+            // box would be two statements of one extent, and where they differed the element
+            // would be silent inside its own data or asked for a field it has no samples of.
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"{path}/region",
+                Constraint = "an importedMagnetic element is bounded by the box its file's samples "
+                    + "cover, and may not declare a region as well",
+                Suggestion = "remove region; to use part of a map, export that part, and to move "
+                    + "the map give \"offset\"",
+            });
+
+            return null;
+        }
+
         var region = CompileRegion(field, path, p, errors);
 
         // An axis means one thing on one element kind. On any other it would be a
@@ -1207,16 +1357,16 @@ public static class ModelValidator
         // switching one would need a time-varying B interface this build does not have -
         // so following it would mean freezing it, which is the silent half-instrument the
         // model-level timeline exists to prevent.
-        if (moved && baseline.Kind == CompiledFieldKind.UniformMagnetic)
+        if (moved && baseline.IsMagnetic)
         {
             errors.Add(new EinzelError
             {
                 Code = ErrorCodes.SchemaInvalid,
-                Path = $"{path}/fluxDensity",
+                Path = baseline.Kind == CompiledFieldKind.ImportedMagnetic ? $"{path}/offset" : $"{path}/fluxDensity",
                 Constraint = "a sequence phase changes this magnetic field, and a magnetic field "
                     + "is static in this build: there is no time-varying B",
-                Suggestion = "keep the parameters the flux density is written over out of every "
-                    + "phase, or write the field with literal values",
+                Suggestion = "keep the parameters the flux density or the offset is written over out "
+                    + "of every phase, or write them with literal values",
             });
 
             return null;
@@ -1418,7 +1568,7 @@ public static class ModelValidator
     /// </remarks>
     private static bool NeedsPhases(string? type) =>
         type is "uniform" or "halfSpaceUniform" or "idealQuadrupoleRf"
-            or "quadroLogarithmic" or "uniformMagnetic";
+            or "quadroLogarithmic" or "uniformMagnetic" or "importedMagnetic";
 
     /// <summary>
     /// Refuses a property declared on an element kind that does not read it.
@@ -1430,7 +1580,7 @@ public static class ModelValidator
     /// </remarks>
     private static bool MisplacedProperty(FieldDocument field, string path, List<EinzelError> errors)
     {
-        if (field.Type is not ("fieldFree" or "uniform" or "uniformMagnetic" or "halfSpaceUniform"
+        if (field.Type is not ("fieldFree" or "uniform" or "uniformMagnetic" or "importedMagnetic" or "halfSpaceUniform"
             or "idealQuadrupoleRf" or "quadroLogarithmic" or "solved2d" or "solved3d"))
         {
             return false;
@@ -1440,6 +1590,10 @@ public static class ModelValidator
         [
             ("field", field.Field, "uniform"),
             ("fluxDensity", field.FluxDensity, "uniformMagnetic"),
+            ("file", field.File, "importedMagnetic"),
+            ("fileUnit", field.FileUnit, "importedMagnetic"),
+            ("array", field.Array, "importedMagnetic"),
+            ("offset", field.Offset, "importedMagnetic"),
             ("planePoint", field.PlanePoint, "halfSpaceUniform"),
             ("inwardNormal", field.InwardNormal, "halfSpaceUniform"),
             ("capPotential", field.CapPotential, "halfSpaceUniform"),
@@ -1468,13 +1622,13 @@ public static class ModelValidator
             {
                 Code = ErrorCodes.SchemaInvalid,
                 Path = $"{path}/{name}",
-                Constraint = $"{name} belongs to a {owner} element and a {field.Type} element does "
+                Constraint = $"{name} belongs to {Article(owner)} {owner} element and {Article(field.Type!)} {field.Type} element does "
                     + "not read it, so it would be accepted and ignored",
                 Observed = new ObservedValue(0.0, name),
                 Suggestion = owner == "uniformMagnetic"
                     ? "declare the magnet as an element of its own, {\"type\": \"uniformMagnetic\", "
                         + "\"fluxDensity\": ...}, beside this one; elements superpose"
-                    : $"remove {name}, or make the element a {owner}",
+                    : $"remove {name}, or make the element {Article(owner)} {owner}",
             });
 
             found = true;
@@ -1482,6 +1636,9 @@ public static class ModelValidator
 
         return found;
     }
+
+    // "an importedMagnetic element"; every other kind keeps the article its messages have had.
+    private static string Article(string kind) => kind == "importedMagnetic" ? "an" : "a";
 
     /// <summary>
     /// How many times this thread has compiled an analytic element: a test's way to see that a
@@ -1495,6 +1652,8 @@ public static class ModelValidator
         a.Kind == b.Kind
         && a.Field == b.Field
         && a.FluxDensity == b.FluxDensity
+        && ReferenceEquals(a.ImportedFlux, b.ImportedFlux)
+        && a.ImportedOffset == b.ImportedOffset
         && a.PlanePoint == b.PlanePoint
         && a.InwardNormal == b.InwardNormal
         && a.PotentialGradientSi.Equals(b.PotentialGradientSi)
@@ -1507,6 +1666,308 @@ public static class ModelValidator
         && a.CurvatureSi.Equals(b.CurvatureSi)
         && a.CharacteristicRadiusSi.Equals(b.CharacteristicRadiusSi)
         && a.Centre == b.Centre;
+
+    /// <summary>The samples last read from each file at each scale, with the hash of the bytes they were read from.</summary>
+    /// <remarks>
+    /// As <see cref="Meshes"/>: a study compiles its model once an evaluation and a sequenced
+    /// model once a phase, and a field map of a million nodes should be parsed once. The file
+    /// is read and hashed every time and parsed again only when its bytes differ, so an edited
+    /// file is never answered from here. One entry a file, array and unit.
+    /// </remarks>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string File, string Array, double Scale), ImportedFluxDensity> FluxMaps = new();
+
+    /// <summary>Reads the file an imported magnetic element names and compiles the element.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Read here, where the model is compiled</b>, as a mesh electrode's surface is, so the
+    /// compiled model holds the samples and no consumer can build its field without them. A
+    /// model that was not read from a file and names its map by a relative path has no folder
+    /// to look in and is refused: it is never compiled with the magnet left out.
+    /// </para>
+    /// <para>
+    /// <b>The unit is required</b>, for the reason a pressure field's is: a VTK file carries
+    /// none, and gauss read as tesla is a field ten thousand times too strong that still
+    /// looks like a field.
+    /// </para>
+    /// </remarks>
+    private static CompiledField? CompileImportedMagnetic(
+        FieldDocument field,
+        string path,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors)
+    {
+        if (string.IsNullOrWhiteSpace(field.File))
+        {
+            errors.Add(Missing(
+                $"{path}/file",
+                "an importedMagnetic element names the file its flux density is read from",
+                "add \"file\": \"magnet.vti\" and \"fileUnit\": \"T\", the file relative to this model. "
+                + "VTK ImageData with a three-component array and ASCII data, which is what ParaView "
+                + "saves with the Ascii box ticked"));
+
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(field.FileUnit))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.UnitsRequired,
+                Path = $"{path}/fileUnit",
+                Constraint = "an importedMagnetic element states what the numbers in its file are in: "
+                    + "a VTK file carries no unit",
+                Suggestion = "add \"fileUnit\": \"T\", or \"mT\", \"uT\", \"G\" or \"kG\". A map in gauss read "
+                    + "as tesla is ten thousand times too strong and still looks like a field",
+            });
+
+            return null;
+        }
+
+        if (!UnitRegistry.TryResolve(field.FileUnit!, out var unit) || unit is null)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.UnitsUnknown,
+                Path = $"{path}/fileUnit",
+                Constraint = $"'{field.FileUnit}' is not a unit this engine knows",
+                Suggestion = "use 'T', 'mT', 'uT', 'G' or 'kG'",
+            });
+
+            return null;
+        }
+
+        if (unit.Dimension != Dimension.MagneticFluxDensity)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.UnitsIncompatible,
+                Path = $"{path}/fileUnit",
+                Constraint = $"'{field.FileUnit}' is not a magnetic flux density",
+                Suggestion = "use 'T', 'mT', 'uT', 'G' or 'kG'",
+            });
+
+            return null;
+        }
+
+        var offset = Vec3.Zero;
+
+        if (field.Offset is not null)
+        {
+            var moved = TryVector(field.Offset, $"{path}/offset", Dimension.LengthDimension, p, errors);
+
+            if (moved is null)
+            {
+                return null;
+            }
+
+            offset = moved.Value;
+
+            if (!double.IsFinite(offset.X) || !double.IsFinite(offset.Y) || !double.IsFinite(offset.Z))
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = $"{path}/offset",
+                    Constraint = "every component of an offset must be finite",
+                    Suggestion = "check the expressions for a division by a parameter set to zero",
+                });
+
+                return null;
+            }
+        }
+
+        if (meshDirectory is null && !Path.IsPathRooted(field.File))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"{path}/file",
+                Constraint =
+                    "the element names its file relative to the model's folder, and this model was not read "
+                    + "from a file, so there is no folder to look in; it is not compiled with the magnet left out",
+                Suggestion = "load the model from its file, or give the file as a full path",
+            });
+
+            return null;
+        }
+
+        var file = Path.GetFullPath(Path.Combine(meshDirectory ?? string.Empty, field.File!));
+        var scale = unit.SiFactor;
+        ImportedFluxDensity flux;
+
+        try
+        {
+            if (!File.Exists(file))
+            {
+                throw new FileNotFoundException("there is no such file");
+            }
+
+            var bytes = File.ReadAllBytes(file);
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+            var key = (file, field.Array ?? string.Empty, scale);
+
+            if (FluxMaps.TryGetValue(key, out var held) && held.ContentHash == hash)
+            {
+                flux = held;
+            }
+            else
+            {
+                var read = ReadFluxMap(System.Text.Encoding.UTF8.GetString(bytes), file, hash, field.Array, scale, path, errors);
+
+                if (read is null)
+                {
+                    return null;
+                }
+
+                // Whichever thread parsed these bytes first is kept, so two compilations of one
+                // file hold one object and "did a phase change this element" can ask by reference.
+                flux = FluxMaps.AddOrUpdate(key, read, (_, old) => old.ContentHash == hash ? old : read);
+            }
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.IoRefused,
+                Path = $"{path}/file",
+                Constraint = $"the element reads its flux density from {file}, which could not be read: {failure.Message}",
+                Suggestion = "check the path, which is relative to the model's own folder and not to the "
+                    + "working directory, and that the file can be read",
+            });
+
+            return null;
+        }
+        catch (EinzelException refused)
+        {
+            // The reader's own refusals - not ImageData, a binary or appended payload, a
+            // missing array, a payload that disagrees with its extent - located at this
+            // element's file, and saying which file.
+            foreach (var error in refused.Errors)
+            {
+                errors.Add(error with { Constraint = $"{file}: {error.Constraint}" });
+            }
+
+            return null;
+        }
+
+        return new CompiledField
+        {
+            Kind = CompiledFieldKind.ImportedMagnetic,
+            ImportedFlux = flux,
+            ImportedOffset = offset,
+            Region = flux.Box(offset),
+        };
+    }
+
+    /// <summary>Parses a flux-density map and checks it is one this engine can fly through.</summary>
+    private static ImportedFluxDensity? ReadFluxMap(
+        string text,
+        string file,
+        string hash,
+        string? arrayName,
+        double scale,
+        string path,
+        List<EinzelError> errors)
+    {
+        var array = Numerics.ImageDataText.Read(text, arrayName, $"{path}/file");
+
+        if (array.Components != 3)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"{path}/array",
+                Constraint = $"{file}: array '{array.Name}' has {array.Components} component(s), and a "
+                    + "flux density needs three",
+                Observed = new ObservedValue(array.Components, "components"),
+                Suggestion = "name the vector array explicitly with \"array\": \"...\". A field solver's "
+                    + "export usually carries several, and the first one in the file is as likely to "
+                    + "be a scalar potential or |B| as B",
+            });
+
+            return null;
+        }
+
+        // Three nodes an axis is what the interpolant's grid needs, and a map one node thick
+        // says nothing about how B changes off its plane.
+        if (array.CountX < 3 || array.CountY < 3 || array.CountZ < 3)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = $"{path}/file",
+                Constraint = $"{file}: the map is {array.CountX} x {array.CountY} x {array.CountZ} nodes, and "
+                    + "a flux density is interpolated through at least three nodes along every axis",
+                Observed = new ObservedValue(Math.Min(array.CountX, Math.Min(array.CountY, array.CountZ)), "nodes"),
+                Suggestion = "export a volume: a single plane of samples does not say how B changes off it",
+            });
+
+            return null;
+        }
+
+        if (!(array.SpacingSi.X > 0.0 && array.SpacingSi.Y > 0.0 && array.SpacingSi.Z > 0.0)
+            || !double.IsFinite(array.SpacingSi.X + array.SpacingSi.Y + array.SpacingSi.Z)
+            || !double.IsFinite(array.OriginSi.X + array.OriginSi.Y + array.OriginSi.Z))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = $"{path}/file",
+                Constraint = $"{file}: the map's Spacing must be positive and its Origin finite along every axis",
+                Suggestion = "check the <ImageData> element's Origin and Spacing, which are read as meters",
+            });
+
+            return null;
+        }
+
+        var nodes = array.CountX * array.CountY * array.CountZ;
+        var bx = Numerics.GridArrays.New<double>(nodes);
+        var by = Numerics.GridArrays.New<double>(nodes);
+        var bz = Numerics.GridArrays.New<double>(nodes);
+
+        for (var n = 0; n < nodes; n++)
+        {
+            bx[n] = array.Values[3 * n] * scale;
+            by[n] = array.Values[(3 * n) + 1] * scale;
+            bz[n] = array.Values[(3 * n) + 2] * scale;
+
+            // "NaN" and "Infinity" parse as numbers, and a solver writes them where it has no
+            // answer - inside an iron yoke, outside its own mesh. One of them in a stencil is
+            // a force that is not a number, so the map is refused and the node named.
+            if (!double.IsFinite(bx[n]) || !double.IsFinite(by[n]) || !double.IsFinite(bz[n]))
+            {
+                var i = n % array.CountX;
+                var j = (n / array.CountX) % array.CountY;
+                var k = n / (array.CountX * array.CountY);
+
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = $"{path}/file",
+                    Constraint = $"{file}: every sample of a flux density must be a finite number, and node "
+                        + $"({i}, {j}, {k}) of array '{array.Name}' is not",
+                    Observed = new ObservedValue(n, "node"),
+                    Suggestion = "export the map over a box the solver has an answer everywhere in, or "
+                        + "replace the missing samples with zeros if the field really is zero there",
+                });
+
+                return null;
+            }
+        }
+
+        return new ImportedFluxDensity(
+            file,
+            hash,
+            array.Name,
+            array.CountX,
+            array.CountY,
+            array.CountZ,
+            new Vec3(array.OriginSi.X, array.OriginSi.Y, array.OriginSi.Z),
+            new Vec3(array.SpacingSi.X, array.SpacingSi.Y, array.SpacingSi.Z),
+            bx,
+            by,
+            bz);
+    }
 
     private static CompiledField? CompileOnce(
         FieldDocument field,
@@ -1564,6 +2025,9 @@ public static class ModelValidator
                     FluxDensity = b,
                 };
             }
+
+            case "importedMagnetic":
+                return CompileImportedMagnetic(field, path, p, errors);
 
             case "quadroLogarithmic":
             {
@@ -1754,7 +2218,7 @@ public static class ModelValidator
                     Path = $"{path}/type",
                     Constraint =
                         "a field element must declare one of: fieldFree, uniform, halfSpaceUniform, "
-                        + "idealQuadrupoleRf, quadroLogarithmic, uniformMagnetic, solved2d, solved3d",
+                        + "idealQuadrupoleRf, quadroLogarithmic, uniformMagnetic, importedMagnetic, solved2d, solved3d",
                     Observed = new ObservedValue(0.0, field.Type ?? "null"),
                     Suggestion = "use \"halfSpaceUniform\" for an ideal single-stage ion mirror",
                 });
@@ -2641,26 +3105,61 @@ public static class ModelValidator
     {
         if (string.IsNullOrWhiteSpace(electrode.File))
         {
-            errors.Add(Missing($"{path}/file", $"mesh '{name}' needs the STL file its surface is in",
+            errors.Add(Missing($"{path}/file", $"mesh '{name}' needs the STL or STEP file its surface is in",
                 "give \"file\", a path relative to this model's own folder"));
             return null;
         }
 
-        if (string.IsNullOrWhiteSpace(electrode.FileUnit))
+        EinzelError UnitRequired(string why) => new()
         {
-            errors.Add(new EinzelError
-            {
-                Code = ErrorCodes.UnitsRequired,
-                Path = $"{path}/fileUnit",
-                Constraint =
-                    $"mesh '{name}' must say what unit its file's coordinates are in: an STL file does not, "
-                    + "and a part read in the wrong one is a thousand times the wrong size",
-                Suggestion = "give \"fileUnit\", such as \"mm\" - what the program that wrote the file was set to",
-            });
+            Code = ErrorCodes.UnitsRequired,
+            Path = $"{path}/fileUnit",
+            Constraint =
+                $"mesh '{name}' must say what unit its file's coordinates are in: {why}, "
+                + "and a part read in the wrong one is a thousand times the wrong size",
+            Suggestion = "give \"fileUnit\", such as \"mm\" - what the program that wrote the file was set to",
+        };
+
+        // A STEP file says its own unit, so only a file that is not named as one must be
+        // given a unit before it is opened. What a file is is settled by its contents below.
+        var namedStep = Path.GetExtension(electrode.File).ToUpperInvariant() is ".STEP" or ".STP" or ".P21";
+
+        if (string.IsNullOrWhiteSpace(electrode.FileUnit) && !namedStep)
+        {
+            errors.Add(UnitRequired("an STL file does not"));
             return null;
         }
 
-        var unit = TryQuantity(new QuantityValue(1.0, electrode.FileUnit), $"{path}/fileUnit", Dimension.LengthDimension, p, errors);
+        Quantity? unit = string.IsNullOrWhiteSpace(electrode.FileUnit)
+            ? Quantity.Si(0.0, Dimension.LengthDimension)
+            : TryQuantity(new QuantityValue(1.0, electrode.FileUnit), $"{path}/fileUnit", Dimension.LengthDimension, p, errors);
+
+        var chord = 0.0;
+
+        if (electrode.ChordTolerance is not null)
+        {
+            var declared = TryQuantity(electrode.ChordTolerance, $"{path}/chordTolerance", Dimension.LengthDimension, p, errors);
+
+            if (declared is null)
+            {
+                return null;
+            }
+
+            if (!(declared.Value.SiValue > 0.0) || double.IsInfinity(declared.Value.SiValue))
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = $"{path}/chordTolerance",
+                    Constraint = $"mesh '{name}' is cut into triangles standing no further than a length above zero from its curved faces",
+                    Observed = new ObservedValue(declared.Value.SiValue, "m"),
+                    Suggestion = "give a chord tolerance above zero, or leave it out for a two-thousandth of the part's size",
+                });
+                return null;
+            }
+
+            chord = declared.Value.SiValue;
+        }
 
         Quantity? Offset(QuantityValue? declared, string property) =>
             declared is null
@@ -2761,6 +3260,7 @@ public static class ModelValidator
         var file = Path.GetFullPath(Path.Combine(meshDirectory ?? string.Empty, electrode.File));
 
         Geometry.TriangleMesh mesh;
+        var isStep = false;
 
         try
         {
@@ -2771,11 +3271,40 @@ public static class ModelValidator
 
             var bytes = File.ReadAllBytes(file);
             var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
-            var key = (file, unit.Value.SiValue);
+            var key = (file, unit.Value.SiValue, chord);
+            isStep = Geometry.StepReader.Looks(bytes);
+
+            if (!isStep && unit.Value.SiValue == 0.0)
+            {
+                errors.Add(UnitRequired("it is named as a STEP file and is not one, and an STL file does not say"));
+                return null;
+            }
+
+            if (!isStep && electrode.ChordTolerance is not null)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{path}/chordTolerance",
+                    Constraint =
+                        $"mesh '{name}' reads an STL file, whose triangles are already made, so a chord tolerance would change nothing",
+                    Suggestion = "remove it, and export the STL file more finely if the part is not round enough",
+                });
+                return null;
+            }
 
             if (Meshes.TryGetValue(key, out var held) && held.Hash == hash)
             {
                 mesh = held.Mesh;
+            }
+            else if (isStep)
+            {
+                var part = Geometry.StepReader.Read(
+                    bytes,
+                    unit.Value.SiValue == 0.0 ? null : unit.Value.SiValue,
+                    chord == 0.0 ? null : chord);
+                mesh = Geometry.TriangleMesh.FromTriangles(part.Corners);
+                Meshes[key] = (hash, mesh);
             }
             else
             {
@@ -2794,14 +3323,23 @@ public static class ModelValidator
             });
             return null;
         }
+        catch (Geometry.StepUnitException)
+        {
+            errors.Add(UnitRequired("this STEP file does not say"));
+            return null;
+        }
         catch (Exception failure) when (failure is FormatException or ArgumentException)
         {
             errors.Add(new EinzelError
             {
                 Code = ErrorCodes.SchemaInvalid,
                 Path = $"{path}/file",
-                Constraint = $"mesh '{name}' reads its surface from {file}, which is not an STL file this build reads: {failure.Message}",
-                Suggestion = "export the part as STL, text or binary",
+                Constraint = isStep
+                    ? $"mesh '{name}' reads its part from {file}, a STEP file this build could not read as a solid: {failure.Message}"
+                    : $"mesh '{name}' reads its surface from {file}, which is not an STL file this build reads: {failure.Message}",
+                Suggestion = isStep
+                    ? "export the part as STL, text or binary, which every CAD program writes and which holds any shape"
+                    : "export the part as STL, text or binary, or as STEP",
             });
             return null;
         }
@@ -2828,8 +3366,9 @@ public static class ModelValidator
                     $"mesh '{name}' is not a closed surface: {mesh.OpenEdges} of its edges are not shared by exactly two triangles, "
                     + "so it has no inside, and a conductor is its inside",
                 Observed = new ObservedValue(mesh.OpenEdges, "edges"),
-                Suggestion =
-                    "export a solid body and not a sheet, and with the corners of neighboring triangles written as "
+                Suggestion = isStep
+                    ? "export a solid body and not a sheet or a set of surfaces; if it is a solid, export it as STL instead"
+                    : "export a solid body and not a sheet, and with the corners of neighboring triangles written as "
                     + "the same numbers: most CAD programs do both when asked for a watertight or manifold STL",
             });
             return null;
@@ -2988,6 +3527,7 @@ public static class ModelValidator
                 : electrode.OffsetY is not null ? "offsetY"
                 : electrode.OffsetZ is not null ? "offsetZ"
                 : electrode.Scale is not null ? "scale"
+                : electrode.ChordTolerance is not null ? "chordTolerance"
                 : electrode.Rotate is not null ? "rotate"
                 : null;
 
@@ -6243,6 +6783,7 @@ public static class ModelValidator
         CompiledGas gas,
         IReadOnlyCollection<string> modes,
         IReadOnlyList<PhaseSurface> timeline,
+        SourceValues?[] sources,
         IReadOnlyDictionary<string, Quantity> p,
         List<EinzelError> errors)
     {
@@ -6354,6 +6895,39 @@ public static class ModelValidator
                 errors.Add(Missing($"{at}/name",
                     "every species needs a name, because a mixture's results are reported by it",
                     "add {\"name\": \"peptide-2+\"}"));
+                continue;
+            }
+
+            // A source of its own is where a species flown as trajectories starts. Stepped as
+            // densities, every population is seeded from the one shape the model's source
+            // gives, so a source here would be read by nothing: refused, not ignored.
+            if (member.Source is not null && !flown)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{at}/source",
+                    Constraint = $"species '{member.Name}' declares a source of its own, and this run steps "
+                        + "its species as densities, which are all seeded from the model's one source",
+                    Suggestion = "remove it and declare the model's \"source\"; a source for each species "
+                        + "is for a run that flies trajectories in every phase",
+                });
+                continue;
+            }
+
+            // The same statement as a population on the model's cloud beside species, made on
+            // this species' own cloud: how many ions there are is the species' \"population\".
+            if (member.Source?.Cloud?.Population is { } packet)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{at}/source/cloud/population",
+                    Constraint = $"species '{member.Name}': a mixture's populations are declared per species, "
+                        + "so the species' cloud cannot also declare one",
+                    Observed = new ObservedValue(packet, "1"),
+                    Suggestion = $"remove it, and say how many ions there are with {at}/population",
+                });
                 continue;
             }
 
@@ -6478,7 +7052,12 @@ public static class ModelValidator
                     Quantity.From(member.ChargeNumber, "e").SiValue,
                     ValidateMobility(member.Mobility, $"{at}/mobility", gas, p, errors),
                     member.Population,
-                    0.0));
+                    0.0)
+                {
+                    Source = sources[i] is { } own
+                        ? new CompiledSource(own.Position, own.Direction, own.Potential, own.EnergyFraction, own.Cloud)
+                        : null,
+                });
                 continue;
             }
 
@@ -6947,8 +7526,7 @@ public static class ModelValidator
             // launches away from its detector by design - so it counts here although it can
             // never accelerate an ion from rest.
             var hasMirror = CanAccelerate(model.Fields)
-                || model.Fields.Any(f => f.Kind == CompiledFieldKind.UniformMagnetic
-                    && f.FluxDensity.LengthSquared > 0.0);
+                || model.Fields.Any(f => f.TurnsAnIon);
 
             if (!hasMirror)
             {
