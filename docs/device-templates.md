@@ -1155,6 +1155,7 @@ alignment by about 1.5 per cent.
 | 8 ms | 21.906 | 25.611 | 27.355 | **1.169** | ~28.5 |
 | 32 ms | 37.306 | **38.80** | - | **1.039** | ~39.7 |
 | 128 ms | 51.124 | **51.544** | - | **1.008** | **51.80** |
+| 512 ms | - | **66.93** | - | - | - |
 
 **The long ramp is converged and the short one is not**, which the 8 ms ladder alone would
 not have predicted - its 30 per cent had been carried over the whole row as a caveat. Read
@@ -1200,6 +1201,18 @@ not to be leaned on; the 512 row is measured.
 **The 1024 rung at 128 ms was costed and not run.** 512 took **156,626 steps and 14.29
 hours**; 1024 is about fourfold that at twice the cells and twice the steps, and at the
 observed order of 1.41 it would move R by a further **0.31 per cent**, to 51.71.
+
+**A 512 ms ramp keeps the slow half flat.** Run at 512 intervals (main at 6e54e25, the
+same 100 V walked to zero, 326,131 steps, 16.1 hours, all 100,000 ions collected): mean
+arrival 147,538.5 µs, arrival sigma 2,314.48 µs, released at 71.24 V, **R = 66.93**. From
+128 ms that is an exponent of **0.188** - 1.139 a doubling against the law's 1.189, the
+same slope as the 32 to 128 ms half (0.205 at 512 intervals, about 0.19 extrapolated) -
+so the bend does not straighten again at the ramp times Hernandez runs at. The law carried
+on from 128 ms would give 72.9. No 256 or 1024 rung was run; the 512-interval mesh factor
+fell from 1.169 at 8 ms to 1.008 at 128 ms, so a mesh error of more than a few tenths of a
+per cent at 512 ms would be a surprise, but that is an inference and not a measurement.
+Whether the flattening is the parked packet's own width, the candidate named above, is
+still not tested.
 
 **And a declared ramp is not a simulated window.** The rate sets β and so the physics; how
 much of the sequence is computed is separate, and these runs declared both at full length -

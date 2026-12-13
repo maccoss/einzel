@@ -9105,3 +9105,17 @@ Two findings from Stage 1 that bear on the spec:
   equipotentials; cross-section electrodes are traced again; `render section`, `render
   animation` and the regime view still fly twice; and on the Astral a voltage redraw is now
   almost all the one 24-oscillation flight. No timing is held by a test.
+
+- **The TIMS scan-rate sweep, carried to a 512 ms ramp: the slow half stays flat.** The
+  refined sweep on Ridgeway's gas profile had bent at 32 ms - on the fourth-root law from 8 to
+  32 ms, flatter than it from 32 to 128 - and whether it straightened again at the 100 to
+  300 ms ramps Hernandez runs at was open. One run at 512 intervals, the same 100 V walked to
+  zero over 512 ms (326,131 steps, 16.1 hours on one machine, all 100,000 ions collected):
+  mean arrival 147,538.5 us, arrival sigma 2,314.48 us, released at 71.24 V, **R = 66.93**,
+  where the law carried on from 128 ms gives 72.9. That is an exponent of **0.188** from
+  128 ms, 1.139 a doubling against the law's 1.189 - the same slope as 32 to 128 ms. No other
+  mesh was run at 512 ms; the mesh factor had fallen to 1.008 by 128 ms, so a mesh error of
+  more than a few tenths of a percent here would be a surprise, but that is inferred and not
+  measured. Why the slow half is flat - the parked packet's own width is the untested
+  candidate - is still not established. A hand-run study: no code changed and no test holds
+  it. `docs/device-templates.md`, "The mesh is not the same at both ends of the ramp".
