@@ -2258,14 +2258,205 @@ pipe: with the gaps between them they draw 0.62 of a pipe's image field at a mil
 almost all of it near a rod.
 
 **So it is a small term where the trap's cloud lives**, and a large one in the last two
-millimeters before a rod, where an ion is on its way out. Nothing was built on this:
-`ImageChargeStudy` holds the measurement.
+millimeters before a rod, where an ion is on its way out. `ImageChargeStudy` holds the
+measurement. It was read in a cross-section, which the image charges built since (next
+section) do not cover.
 
 **Found on the way**: the engine carries two values of the vacuum permittivity,
 8.8541878128e-12 (the collision models) and 8.8541878188e-12 (the density's self-field) -
 two CODATA adjustments, seven parts in a billion apart. Not a number anything here resolves,
 and one constant too many.
 
+## Image charges: the charge a packet draws onto the electrodes
+
+`"imageCharges": true` puts the term measured above into the two methods that fly
+trajectories, for a model whose field is a volume solve.
+
+**The image potential is harmonic, and is solved for directly.** Write the packet's own
+potential in free space as `phi_free`: the sum over its macroparticles of
+`w q / (4 pi epsilon0 r)`, softened as the pairwise sum softens it. The charge the packet
+draws onto the metal has a potential of its own, `phi_img`, and that potential has no charge
+in the free space: its sources are on the conductors. The conductors stay at the potentials
+their supplies hold, so the packet and its induced charge together change nothing on them:
+
+- `phi_img` satisfies Laplace's equation in the free space;
+- `phi_img = -phi_free` on every conductor surface and every grounded face of the domain;
+- its normal derivative is zero on a mirror face.
+
+That is one Laplace solve on the element's own mesh, with the conductor mask and the cut
+links the applied field was solved with and **boundary values that vary from point to
+point**: each fixed node holds `-phi_free` at that node, and each cut arm holds it at the
+point where the arm meets the surface, the node plus the cut's fraction of a cell along the
+arm. The mask is rasterized once with every electrode at zero and only its values are
+written again for each solve (`ImageChargeSolver3D`). The force on a macroparticle is
+`-q grad(phi_img)` where it stands, read through the tricubic interpolant and the conductor
+continuation the applied field is read through, and added to what the inner method gives
+(`ImageChargeField`, an `ISelfField` round the inner one).
+
+**The packet's charge is never put on the mesh**, and that is the reason for solving it this
+way. A cooled packet is far smaller than a cell. Deposited, it would be smeared over a cell
+and its own field would be wrong - which the pairwise sum or the packet's own grid already
+has right. What is solved for here is smooth where the ions are, because its sources are in
+the metal, so the mesh resolves it however small the packet is. What limits it is the
+distance from the packet to the metal, in cells.
+
+**Each macroparticle feels the images of the whole packet, its own included.** Newton's
+third law holds for the inner sum and not for the images: the force on the packet is
+balanced by a force on the electrodes, which are not in the sum, so the packet's momentum is
+not conserved by it and the integrator's check of the mutual force's balance means nothing
+with images on.
+
+### Against closed forms
+
+Three geometries, cut three ways, each against the method of images written out in the test
+(`ImageChargeTests`).
+
+**Between two grounded planes**, the planes being faces of the domain, so every boundary
+value is a fixed node's. The reference is the series over the images in both planes and has
+no box in it: between grounded planes a charge's potential dies along them as
+`exp(-pi rho / H)`, so side walls 1.5 gaps away return 8e-5 of it. Error of the image field at
+the charge, as a fraction of the nearer plane's pull:
+
+| intervals across the gap | charge an eighth of the gap from a plane | a quarter | half way |
+| --- | --- | --- | --- |
+| 16 | -8.48 % (2 cells) | -2.08 % (4 cells) | 0 |
+| 32 | -2.12 % (4 cells) | -0.51 % (8 cells) | 0 |
+| 64 | -0.53 % (8 cells) | -0.11 % (16 cells) | 0 |
+
+Second order, and a function of one thing: how many cells lie between the charge and the
+plane. **About 9, 2 and 0.5 percent at 2, 4 and 8 cells.** Most of it is the interpolant: a
+tricubic's gradient at a node is a central difference, and the central difference of the
+potential of an image `2d` away is out by `(h / 2d)^2` times a number near one.
+
+**In a grounded spherical cavity**, cut from a block, so the surface is curved and every
+boundary value is a cut arm's. A charge `s` from the center of a cavity of radius `a` is
+pulled toward the nearest wall by `q^2 a s / (4 pi epsilon0 (a^2 - s^2)^2)`: the inversion in
+a sphere, image `-q a / s` at `a^2 / s`. The cavity is the solve's whole boundary, so this
+reference is exact for what is solved.
+
+| intervals across 40 mm (cavity radius 16 mm) | s = a/4 | a/2 | 3a/4 |
+| --- | --- | --- | --- |
+| 32 | -0.007 % | -0.088 % | -0.084 % |
+| 64 | -0.003 % | -0.005 % | +0.013 % |
+| 128 | +0.0001 % | +0.002 % | -0.016 % |
+
+The component across the radius, which should be nothing, is under 0.4 percent of the force
+at 32 intervals and under 0.04 at 64. The charge is along a direction that is no axis of the
+mesh; the 128 row was measured once and is not in the test.
+
+**Beside one grounded plane**, the face of a slab electrode lying between planes of nodes,
+so the boundary values are cut arms' and the plane is not on the mesh's lines. One image, and
+a pull of `q^2 / (16 pi epsilon0 d^2)`. A plane alone is not something a solve has: this one
+is in a grounded box 32 mm across, whose walls add up to 1.3 percent at the distances used
+(the estimate is in the test), so the closed form is met to that and no better.
+
+| intervals across 32 mm | d = 1.0 mm | 1.5 mm | 2.0 mm |
+| --- | --- | --- | --- |
+| 32 | -3.53 % (1 cell) | +4.18 % (1.5) | -0.47 % (2) |
+| 64 | +3.09 % (2 cells) | +1.17 % (3) | +0.92 % (4) |
+| 128 | -0.73 % (4 cells) | -0.13 % (6) | +0.32 % (8) |
+
+Not monotone distance by distance - where the charge stands in its cell changes with the
+mesh, and within two cells of the face the error changes sign with it - but the worst of
+the three falls 4.2, 3.1, 0.73 percent.
+
+### Held between solves, and what that costs
+
+A solve is the cost of the applied field's own, so the image potential is held and solved
+again only when the packet has changed: when its centroid has moved more than a tenth of its
+clearance from the nearest conductor at the last solve (never taken as less than a cell),
+when its RMS radius has changed by five percent, or when five percent of its members have
+been lost.
+
+**Held, it is the image of the packet where it was, read where the packet is.** Beside a
+plane a packet that has closed a tenth of its clearance is pulled about a tenth too weakly
+until the next solve, and one that has receded by as much, about a tenth too strongly.
+Measured on one macroparticle released between two grounded planes a quarter of the gap from
+one and stopped an eighth from it, against the image energy it gives up,
+`(q / 2)(phi(d0) - phi(d1))` with the series for `phi`:
+
+| move criterion | energy gained against the closed form | solves | steps taken, refused |
+| --- | --- | --- | --- |
+| 0.2 | -11.9 % | 4 | 36, 38 |
+| 0.1 (the default) | -6.8 % | 6 | 34, 24 |
+| 0.05 | -2.8 % | 13 | 45, 29 |
+| 0.025 | -1.2 % | 27 | 66, 11 |
+| 0.02 | -0.9 % | 34 | 80, 9 |
+
+The shortfall is 0.6 to 0.7 of the criterion, and the solves are the criterion's own count:
+closing the clearance twofold a tenth at a time is `ln 2 / 0.1`, seven. About one percent
+either way of each figure is the mesh, the charge being four to eight cells from the plane.
+**A tenth is the default**: it puts the image force out by a few percent of itself, where the
+image force is itself a correction of a percent or so to the self-field for a packet a few
+of its own widths from the metal. The criterion is not in the model format.
+
+**It is renewed between steps, and that was changed by measurement.** The first version
+renewed it inside whichever evaluation found the packet past the criterion, as the packet's
+own grid is renewed. A potential renewed in the middle of a step changes under the embedded
+error estimate, which reads the change as error and refuses the step; the retried step
+starts behind the place the new potential was solved at, finds itself past the criterion
+again, and solves again. On the fall above at a criterion of 0.05 that was 38 solves where
+the count is 14 (ln 2 / 0.05), with 118 steps taken and 234 refused; at 0.02, 127 solves
+with 645 steps refused, where renewing between steps makes 34 and refuses 9. (Measured again
+with the in-step renewal put back, on the same fall.) So
+`ISelfField` gained two members with defaults that do nothing: `StepTaken`, which the
+integrator calls after each step it accepts and where the potential is renewed, and
+`TravelLimit`, by which the integrator caps its step as it caps it by the applied field's
+resolution - half the criterion's distance, so a step ends near where the criterion is met
+and not well past it. An evaluation in the middle of a step solves only where the packet has
+gone twice the criterion's distance, which a capped step does not. The pairwise sum and the
+packet's own grid declare neither, and are stepped exactly as before.
+
+### A coarser image mesh, measured and not taken
+
+The image potential is smooth, so it could be solved on a mesh coarser than the applied
+field's. `ImageChargeSolver3D` takes a coarsening, and at a coarsening of two it is the mesh
+of the row above in the first table: **an eighth of the nodes and of the cost, and four times
+the error** - 2.1 percent where it was 0.5 with the packet 8 applied-field cells from a
+plane, 8.5 where it was 2.1 at 4 cells. The default is the applied field's own mesh. Images
+matter where a packet is near metal, and that is where the coarser mesh loses most; and a
+conductor the applied mesh resolves at a few cells is one a mesh twice as coarse may not
+hold a node of. Not in the model format.
+
+### What a solve costs
+
+One multigrid solve of the element's mesh from zero, on the hierarchy the applied field's
+solve takes, to a relative residual of 1e-8, plus the free potential at every fixed node and
+cut arm (one inverse square root for each of those and each macroparticle, vectorized, and
+across cores when there are more than two million of them). Measured, one charge, Release,
+one solve each after one unmeasured (two grounded planes, 7 or 8 cycles): 0.5 s on 139
+thousand nodes, 1.8 s on 549 thousand, 2.9 s on 1.08 million, 8.8 s on 4.3 million. One run of each on a
+workstation with other work running; read them as orders of magnitude, not as rates. Each solve starts from zero and not from the last image potential: the solver's
+tolerance is relative to the residual it starts from, and a start already close makes that a
+demand for digits the arithmetic does not have. Reading the held potential allocates nothing.
+
+### What it leaves out
+
+- **Cross-sections and axisymmetric solves.** Refused. A cross-section's conductors run on
+  along an axis, so the images it could solve for are those of a line of charge, and an
+  axisymmetric solve's those of a ring. A packet is neither.
+- **More than one volume element, and a volume solved as half of a reflection.** Refused.
+- **A mirror face** is given zero normal derivative, which is exact only for a packet
+  symmetric about that face. The run says so where a face is one.
+- **The domain's grounded faces are conductors.** A wall of the solve's box that stands for
+  "far away" draws charge like any other, so it should be far from the packet compared with
+  the electrodes.
+- **Analytic elements** beside the volume solve declare no conductor and draw nothing. A
+  `halfSpaceUniform` field implies a plate, and that plate has no image here.
+- **Inside an ideal grid** (`transparent`) the image potential is read from the nodes and
+  their continuation, which inside the metal is not the image field. Only an ion inside the
+  grid's own thickness reads it.
+- **A floating conductor**, whose potential the packet would move.
+- **The time the induced charge takes to arrive**: the conductors are perfect and the images
+  instantaneous.
+- **The softening of the packet's own grid.** With `pic` the free potential the conductors
+  cancel is softened as the pairwise sum would soften it, at the mean macroparticle spacing.
+- **A macroparticle near a wall** feels the image of all the charge it stands for as though
+  it were at one point, softened at the same spacing. Within about that spacing of a
+  conductor its own image is larger than the smooth packet's would be.
+- **Extrapolating the held potential** along the packet's path, which would take the bias
+  above from first order in the criterion to second, and **starting a solve from the last
+  one**. Neither is built.
 
 ## A threaded red-black sweep, measured
 

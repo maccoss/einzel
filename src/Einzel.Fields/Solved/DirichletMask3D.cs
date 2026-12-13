@@ -231,6 +231,23 @@ public sealed class CutLinks3D
     /// <param name="into">Where to write; <see cref="CutCount"/> long.</param>
     internal void ReadPotentials(Span<double> into) => _potential.AsSpan(0, CutCount).CopyTo(into);
 
+    /// <summary>
+    /// The potential each cut arm's surface holds, in (node, arm) order, to be written again for
+    /// the same cuts.
+    /// </summary>
+    /// <remarks>
+    /// For a second problem posed on the same surfaces - the image potential of a packet, whose
+    /// boundary values are the packet's own free-space potential at each surface point - where
+    /// the fractions stand and only what the surface holds changes. Nothing built from the old
+    /// values may be read afterwards.
+    /// </remarks>
+    internal Span<double> PotentialsForRevaluing => _potential.AsSpan(0, CutCount);
+
+    /// <summary>Where one cut arm sits in <see cref="PotentialsForRevaluing"/>.</summary>
+    /// <param name="node">The node's index, as <see cref="Grid3D.Index"/> gives it.</param>
+    /// <param name="arm">Which arm, as <c>(int)</c> of an <see cref="Arm3D"/>; it must be cut.</param>
+    internal int SlotOf(int node, int arm) => Slot(node, arm);
+
     /// <summary>Releases the packed arrays' unused capacity, once the last cut is recorded.</summary>
     /// <remarks>
     /// The arrays grow by doubling while cuts are recorded, so up to half of them can be
@@ -472,6 +489,16 @@ public sealed class DirichletMask3D : IReusableMask
     /// <summary>Whether a node holds a fixed potential, by its index in the grid.</summary>
     /// <param name="node">The node's index, as <see cref="Grid3D.Index"/> gives it.</param>
     internal bool IsFixedAt(int node) => _fixed[node];
+
+    /// <summary>
+    /// The value every node holds, by the node's index, to be written again for the same fixed
+    /// nodes; a free node's entry is not read.
+    /// </summary>
+    /// <remarks>
+    /// The fixed half of <see cref="CutLinks3D.PotentialsForRevaluing"/>: the same mask with
+    /// other values, without rasterizing the geometry again.
+    /// </remarks>
+    internal Span<double> ValuesForRevaluing => _value;
 
     /// <summary>The potential a fixed node holds.</summary>
     /// <param name="i">Node index along x.</param>

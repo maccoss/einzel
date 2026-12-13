@@ -297,6 +297,7 @@ public static class ModelValidator
             DensityGrid = transport.DensityGrid,
             SpaceChargeMode = transport.SpaceCharge,
             SpaceChargeGrid = transport.SpaceChargeGrid,
+            ImageCharges = document.Transport?.ImageCharges ?? false,
             DensityStep = transport.DensityStep,
             Parameters = surface,
         };
@@ -334,8 +335,113 @@ public static class ModelValidator
         }
 
         ValidateFlownMixture(model, errors);
+        ValidateImageCharges(model, errors);
 
         return errors.Count > 0 ? new ModelValidation(null, errors) : new ModelValidation(model, errors);
+    }
+
+    /// <summary>
+    /// Image charges are solved for on one volume solve's mesh, for a packet that pushes on
+    /// itself; refused where either is missing.
+    /// </summary>
+    /// <remarks>
+    /// Refused rather than ignored, each by name, because a model that asks for the electrodes'
+    /// share of its self-field and silently gets the free-space one reads exactly like one that
+    /// got it. A cross-section or an axisymmetric solve is not a smaller case of the same
+    /// thing: its conductors go on for ever along an axis or round it, so the images it could
+    /// solve for are those of a line or a ring of charge, and a packet is neither.
+    /// </remarks>
+    private static void ValidateImageCharges(CompiledModel model, List<EinzelError> errors)
+    {
+        if (!model.ImageCharges)
+        {
+            return;
+        }
+
+        const string Path = "/transport/imageCharges";
+
+        if (model.SpaceChargeMode is not ("direct" or "pic"))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = Path,
+                Constraint = "image charges are a part of the self-field of a packet whose ions push on one "
+                    + $"another, and \"spaceCharge\" is '{model.SpaceChargeMode}'",
+                Observed = new ObservedValue(0.0, model.SpaceChargeMode),
+                Suggestion = "set \"spaceCharge\" to \"direct\" or \"pic\", or remove \"imageCharges\"",
+            });
+
+            return;
+        }
+
+        for (var index = 0; index < model.Fields.Count; index++)
+        {
+            if (model.Fields[index].Kind == CompiledFieldKind.Solved2D)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = Path,
+                    Constraint = $"field {index} is a solved2d element: a cross-section's conductors run on for ever "
+                        + "along an axis and an axisymmetric solve's all the way round one, so the images such a "
+                        + "solve has are those of a line or a ring of charge, and a packet is a blob",
+                    Suggestion = "remove \"imageCharges\", or declare the geometry as a \"solved3d\" volume",
+                });
+
+                return;
+            }
+        }
+
+        var volumes = 0;
+        var reflected = -1;
+
+        for (var index = 0; index < model.Fields.Count; index++)
+        {
+            if (model.Fields[index].Solve3D is { } volume)
+            {
+                volumes++;
+
+                if (volume.ReflectAboutX is not null)
+                {
+                    reflected = index;
+                }
+            }
+        }
+
+        if (volumes != 1)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = Path,
+                Constraint = volumes == 0
+                    ? "image charges are solved for on the mesh of a solved3d element, and this model has none: "
+                        + "an analytic field declares no conductor surface to draw charge onto"
+                    : $"image charges are solved for on the mesh of one solved3d element, and this model has {volumes}: "
+                        + "the charge a packet draws onto the conductors of one element is not independent of the "
+                        + "conductors of another, and this build does not solve them together",
+                Observed = new ObservedValue(volumes, "solved3d elements"),
+                Suggestion = volumes == 0
+                    ? "remove \"imageCharges\", or declare the electrodes as a \"solved3d\" volume"
+                    : "remove \"imageCharges\", or declare the conductors near the packet in one \"solved3d\" element",
+            });
+
+            return;
+        }
+
+        if (reflected >= 0)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = Path,
+                Constraint = $"field {reflected} is solved as one half of a reflection (\"reflectAboutX\"): the "
+                    + "geometry is mirrored and the packet is not, so the half's mesh cannot hold the image "
+                    + "potential of a packet on one side",
+                Suggestion = "remove \"imageCharges\", or declare the whole geometry without \"reflectAboutX\"",
+            });
+        }
     }
 
     /// <summary>

@@ -480,7 +480,7 @@ public sealed class SpeciesSourceTests(ITestOutputHelper output) : IDisposable
         using var schema = JsonDocument.Parse(stdout);
         var root = schema.RootElement;
 
-        Assert.Equal("0.31", root.GetProperty("x-schemaVersion").GetString());
+        Assert.Equal(ModelSchema.CurrentVersion, root.GetProperty("x-schemaVersion").GetString());
 
         // A species' source is the model's own source object, by reference to the one definition.
         var species = root.GetProperty("$defs").GetProperty("SpeciesDocument").GetProperty("properties");
@@ -496,7 +496,6 @@ public sealed class SpeciesSourceTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void EarlierDocumentsRead()
     {
-        Assert.Equal("0.31", ModelSchema.CurrentVersion);
         Assert.Contains("0.28", ModelSchema.SupportedVersions);
         Assert.Contains("0.31", ModelSchema.SupportedVersions);
 

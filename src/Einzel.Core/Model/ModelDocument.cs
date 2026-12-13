@@ -203,7 +203,7 @@ public static class ModelSchema
     /// <remarks>
     /// 0.3 adds the source cloud, 0.5 the mutual Coulomb force, 0.6 the model-level
     /// sequence, 0.8 a tilt on a cross-section's extrusion axis, 0.9 the polygon
-    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence, 0.19 electrodes that collect, 0.20 a transparent electrode, 0.21 a shape cut out of a volume electrode, 0.22 an electrode read from an STL file, 0.23 that part's scale and turns, 0.24 further detector planes, 0.29 an electrode read from a STEP file, 0.30 a magnetic field read from a file, 0.31 a source on a species. All additive, so every
+    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence, 0.19 electrodes that collect, 0.20 a transparent electrode, 0.21 a shape cut out of a volume electrode, 0.22 an electrode read from an STL file, 0.23 that part's scale and turns, 0.24 further detector planes, 0.29 an electrode read from a STEP file, 0.30 a magnetic field read from a file, 0.31 a source on a species, 0.32 image charges in a packet's self-field. All additive, so every
     /// earlier document still reads - but a document whose ions push on each other
     /// genuinely is not a 0.4 document, and saying so is cheaper than an older build
     /// reading it, ignoring the field it does not know, and reporting a different flight
@@ -211,7 +211,7 @@ public static class ModelSchema
     /// case in a sharper form: an older build would solve the untilted cross-section and
     /// report a converging analyser as a parallel one.
     /// </remarks>
-    public const string CurrentVersion = "0.31";
+    public const string CurrentVersion = "0.32";
 
     /// <summary>Versions this build can read.</summary>
     /// <remarks>
@@ -221,7 +221,7 @@ public static class ModelSchema
     /// </remarks>
     public static IReadOnlyList<string> SupportedVersions { get; } =
         ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12",
-         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28", "0.29", "0.30", "0.31"];
+         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28", "0.29", "0.30", "0.31", "0.32"];
 }
 
 /// <summary>The ion being tracked.</summary>
@@ -1018,6 +1018,29 @@ public sealed record TransportDocument
     /// </remarks>
     public SpaceChargeGridDocument? SpaceChargeGrid { get; init; }
 
+    /// <summary>
+    /// Whether the charge a packet draws onto the electrodes beside it - its image charges -
+    /// is part of its self-field. Schema 0.32.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <c>direct</c> and <c>pic</c> treat the packet as alone in space. With this set, the
+    /// potential of the charge it induces on the conductors of the model's volume solve is
+    /// solved for on that solve's own mesh - Laplace's equation, with minus the packet's
+    /// free-space potential on every conductor surface and every grounded face of the domain -
+    /// and its force is added to each ion. Every conductor is taken to be held at its potential
+    /// by a supply. The solve is repeated as the packet moves, so a run costs a field solve
+    /// for about every tenth of its clearance from the nearest conductor that the packet travels.
+    /// </para>
+    /// <para>
+    /// Refused where it cannot act: without <c>direct</c> or <c>pic</c>; where the model has no
+    /// <c>solved3d</c> element or more than one; where an element is a <c>solved2d</c>
+    /// cross-section or axisymmetric solve, whose images are those of a line or a ring of
+    /// charge and not of a packet; and on a volume solve declared as one half of a reflection.
+    /// </para>
+    /// </remarks>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ImageCharges { get; init; }
 }
 
 /// <summary>Ion mobility as it appears in a model document.</summary>
