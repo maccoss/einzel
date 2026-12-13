@@ -9109,13 +9109,28 @@ Two findings from Stage 1 that bear on the spec:
 - **The TIMS scan-rate sweep, carried to a 512 ms ramp: the slow half stays flat.** The
   refined sweep on Ridgeway's gas profile had bent at 32 ms - on the fourth-root law from 8 to
   32 ms, flatter than it from 32 to 128 - and whether it straightened again at the 100 to
-  300 ms ramps Hernandez runs at was open. One run at 512 intervals, the same 100 V walked to
+  300 ms ramps Hernandez runs at was open. One run at 256 intervals (first recorded here as 512, which the study file and its step count contradict), the same 100 V walked to
   zero over 512 ms (326,131 steps, 16.1 hours on one machine, all 100,000 ions collected):
   mean arrival 147,538.5 us, arrival sigma 2,314.48 us, released at 71.24 V, **R = 66.93**,
-  where the law carried on from 128 ms gives 72.9. That is an exponent of **0.188** from
-  128 ms, 1.139 a doubling against the law's 1.189 - the same slope as 32 to 128 ms. No other
+  where the law carried on from the 256-interval 128 ms rung gives 72.3. That is an exponent
+  of **0.194** from that rung (0.188 against the refined one), 1.144 a doubling against the law's 1.189 - the same slope as 32 to 128 ms. No other
   mesh was run at 512 ms; the mesh factor had fallen to 1.008 by 128 ms, so a mesh error of
   more than a few tenths of a percent here would be a surprise, but that is inferred and not
   measured. Why the slow half is flat - the parked packet's own width is the untested
   candidate - is still not established. A hand-run study: no code changed and no test holds
   it. `docs/device-templates.md`, "The mesh is not the same at both ends of the ramp".
+
+- **The TIMS model's slow-ramp flattening is not in the published measurements.** The 512 ms
+  run left the model gaining resolving power as the 0.19 power of ramp time on the slow half,
+  against the fourth-root law's 0.25, and whether a real instrument does the same was open.
+  Read off the published figures (image-only scans, so to a few units of R): Michelmann 2015
+  Fig. 3 is a straight line against the fourth root of the scan time for all five tuning-mix
+  ions over a fifteenfold range of scan rate (about 56 to 117 and 81 to 167 at 3.1 mbar), and
+  Hernandez 2014 Fig. 8 rises without a ceiling to 450 ms ramps (m/z 2722, about 153 to 227).
+  The one published plateau, Silveira 2017 Fig. 4a at R about 60 past 30 ms in the dual tunnel,
+  comes with longer times storing more ions, and its authors attribute it to space charge
+  (their Fig. 4d: R about 88 to 62 at a fixed 120 ms as the load rises); the model runs carried
+  none. So the flattening is the model's. The likeliest cause is that this analyzer is one
+  linear field slope with no field plateau, where the theory's slow-ramp scaling comes from the
+  transit across a plateau; not tested. Recorded in `docs/device-templates.md`,
+  `docs/literature-targets.md` section 6 and `SPEC.md`. No code changed.
