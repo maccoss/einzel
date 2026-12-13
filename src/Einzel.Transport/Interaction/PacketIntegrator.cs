@@ -21,7 +21,9 @@ public readonly record struct PacketMember(
 /// <param name="RejectedSteps">Steps the error controller threw away.</param>
 /// <param name="MaximumInteractionImbalance">
 /// The largest relative imbalance of the mutual force, over every stage of every
-/// step. Zero when the ions were flown independently.
+/// step. Zero when the ions were flown independently. With image charges
+/// (<see cref="ImageChargeField"/>) it includes the image force, which the electrodes balance
+/// and the packet does not, so it is not small and is not a check of anything.
 /// </param>
 /// <remarks>
 /// <b>On the imbalance, and on the invariant it is not.</b> Newton's third law
@@ -259,6 +261,14 @@ public static class PacketIntegrator
             var fieldLimit = Math.Min(
                 Math.Min(resolutionCap, periodCap), ToCrossOneResolutionLength(state, derivative, active, field));
 
+            // And what the self-field allows, where it holds something a step may outrun.
+            // Infinite for the pairwise sum and the packet's own grid, so their steps are the
+            // steps they were.
+            if (interaction is not null && interaction.TravelLimit is var travel && travel < double.PositiveInfinity)
+            {
+                fieldLimit = Math.Min(fieldLimit, ToCross(state, derivative, active, travel));
+            }
+
             step = Math.Min(step, Math.Min(fieldLimit, settings.MaximumFlightTime - time));
             step = Math.Min(step, ToNearestDiscontinuity(state, active, field));
 
@@ -486,6 +496,19 @@ public static class PacketIntegrator
             step = Math.Min(
                 Math.Min(resolutionCap, settings.MaximumStep),
                 step * Math.Clamp(0.9 * Math.Pow(Math.Max(norm, 1e-10), -0.2), 0.2, 5.0));
+
+            // A self-field that holds something between evaluations renews it here, between
+            // steps, so the stages of one step read one field. Nothing for the pairwise sum
+            // and for the packet's own grid.
+            if (interaction is not null)
+            {
+                for (var k = 0; k < count; k++)
+                {
+                    work.Positions[k] = state[k].Position;
+                }
+
+                interaction.StepTaken(work.Positions, active);
+            }
 
             // Every macroparticle that left took its charge with it, so the
             // interaction has changed and the derivatives are stale.
@@ -1032,6 +1055,15 @@ public static class PacketIntegrator
             return double.PositiveInfinity;
         }
 
+        return ToCross(state, derivative, active, length);
+    }
+
+    /// <summary>
+    /// The soonest any active member can cover a length, from the speed and the acceleration it
+    /// has now: the rule of <see cref="ToCrossOneResolutionLength"/>, for a length given.
+    /// </summary>
+    private static double ToCross(PhaseState[] state, PhaseDerivative[] derivative, bool[] active, double length)
+    {
         var soonest = double.PositiveInfinity;
 
         for (var k = 0; k < state.Length; k++)

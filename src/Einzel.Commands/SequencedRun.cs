@@ -822,7 +822,8 @@ public static class SequencedRun
                 warnings.Add(found with { Message = FormattableString.Invariant($"phase {phaseIndex + 1}: {found.Message}") });
             }
 
-            var smoothing = interaction is CoulombInteraction direct
+            var alone = interaction is ImageChargeField withImages ? withImages.Inner : interaction;
+            var smoothing = alone is CoulombInteraction direct
                 ? FormattableString.Invariant($"Plummer softening {direct.SofteningLengthSi:G6} m")
                 : "a grid-smoothed self-field";
             // ONCE FOR THE RUN, not once per phase. The caveat is about the method

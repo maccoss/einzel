@@ -377,6 +377,12 @@ public sealed record CompiledModel
     /// </summary>
     public CompiledSpaceChargeGrid? SpaceChargeGrid { get; init; }
 
+    /// <summary>
+    /// Whether a packet's self-field includes the charge it draws onto the electrodes of the
+    /// model's volume solve.
+    /// </summary>
+    public bool ImageCharges { get; init; }
+
     /// <summary>How a diffusive run advances its density in time.</summary>
     public CompiledDensityStep DensityStep { get; init; } = new("explicit", 1.0);
 
