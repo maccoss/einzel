@@ -444,6 +444,46 @@ public sealed class DirichletMask : IReusableMask
         Cuts?.ReadPotentials(into[at..]);
     }
 
+    /// <summary>The same operator - mesh, edges, fixed nodes, cut fractions - applying other boundary data.</summary>
+    /// <param name="boundary">
+    /// What each fixed node and then each cut arm holds, in the order
+    /// <see cref="ReadBoundary"/> reads them; <see cref="BoundaryLength"/> long.
+    /// </param>
+    /// <returns>A mask sharing nothing with this one.</returns>
+    /// <remarks>
+    /// How a session that has meshed a geometry makes the mask of the same geometry at other
+    /// voltages without asking the geometry anything again (<see cref="HeldMasks"/>).
+    /// </remarks>
+    internal DirichletMask WithBoundary(ReadOnlySpan<double> boundary)
+    {
+        var copy = new DirichletMask(Grid)
+        {
+            LeftEdge = LeftEdge,
+            RightEdge = RightEdge,
+            BottomEdge = BottomEdge,
+            TopEdge = TopEdge,
+            Symmetry = Symmetry,
+            FixedCount = FixedCount,
+            InteriorFixedCount = InteriorFixedCount,
+        };
+
+        _fixed.CopyTo(copy._fixed, 0);
+
+        var at = 0;
+
+        for (var node = 0; node < _fixed.Length; node++)
+        {
+            if (_fixed[node])
+            {
+                copy._value[node] = boundary[at++];
+            }
+        }
+
+        copy.Cuts = Cuts?.WithPotentials(boundary[at..]);
+
+        return copy;
+    }
+
     /// <summary>Writes the fixed potentials into a field, leaving free nodes alone.</summary>
     /// <param name="field">The field to seed.</param>
     /// <exception cref="ArgumentNullException"><paramref name="field"/> is null.</exception>

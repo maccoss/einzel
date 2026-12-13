@@ -55,6 +55,13 @@ public sealed class TrajectoryRecorder
     private readonly List<TrajectorySample> _samples = [];
     private double _nextSampleTime;
 
+    // For a recorder that learns its cadence as it goes (ForPicture): whether each kept sample
+    // was forced, how many were not, and how many of those it holds before spacing them out.
+    private readonly List<bool>? _forced;
+    private readonly int _regularBudget;
+    private int _regular;
+    private double _interval;
+
     /// <summary>Creates a recorder sampling at the given cadence.</summary>
     /// <param name="intervalSeconds">Nominal interval between samples, in seconds.</param>
     /// <param name="capacity">
@@ -66,12 +73,64 @@ public sealed class TrajectoryRecorder
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(intervalSeconds);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
 
-        IntervalSeconds = intervalSeconds;
+        _interval = intervalSeconds;
         Capacity = capacity;
     }
 
-    /// <summary>The nominal sampling interval, in seconds.</summary>
-    public double IntervalSeconds { get; }
+    private TrajectoryRecorder(int regularBudget)
+    {
+        _forced = [];
+        _regularBudget = regularBudget;
+        Capacity = int.MaxValue;
+    }
+
+    /// <summary>
+    /// Creates a recorder for a path to be drawn in about a given number of points, of a
+    /// flight whose length is not known until it has been flown.
+    /// </summary>
+    /// <param name="samples">How many points the flight's length is to be divided into.</param>
+    /// <returns>The recorder; read the path with <see cref="Spaced"/> when the flight is over.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="samples"/> is not positive.</exception>
+    /// <remarks>
+    /// <para>
+    /// A cadence chosen for a picture is the flight's length over the points wanted, and the
+    /// length is what the flight is flown to find out. The way round that was to fly every
+    /// drawn ion twice: once to learn the length and once to record at the cadence it gives.
+    /// A recorder takes no part in a flight - it is offered accepted steps and keeps some -
+    /// so the second flight computed nothing the first had not, and for a model drawn as one
+    /// long path it was half of the wait for a picture.
+    /// </para>
+    /// <para>
+    /// This keeps every step it is offered until it holds <see cref="SpacingsHeld"/> times
+    /// the points wanted, then doubles its spacing and lets go of the samples nearer
+    /// together than that, and goes on. So at any moment it holds the flight so far at a
+    /// spacing between an eighth and a quarter of what a path of that length will be drawn
+    /// at, in a bounded number of points; <see cref="Spaced"/> then spaces them at the
+    /// flight's length over the points wanted. Samples the integrator forces - the ends of
+    /// an analytic advance, a collision, where an ion stops - are always kept, as they are
+    /// by a recorder with a fixed cadence.
+    /// </para>
+    /// <para>
+    /// Every sample is still a state the flight passed through. What differs from recording
+    /// at the final cadence from the start is which accepted steps are kept: a gap can be up
+    /// to a quarter longer than the cadence, never a point that was not flown.
+    /// </para>
+    /// </remarks>
+    public static TrajectoryRecorder ForPicture(int samples)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(samples);
+
+        return new TrajectoryRecorder(checked(SpacingsHeld * samples));
+    }
+
+    /// <summary>
+    /// How many times the points wanted a recorder made by <see cref="ForPicture"/> holds
+    /// before it doubles its spacing: after a doubling it holds between half this and this.
+    /// </summary>
+    public const int SpacingsHeld = 8;
+
+    /// <summary>The nominal sampling interval, in seconds: for a recorder made by <see cref="ForPicture"/>, the spacing it has reached.</summary>
+    public double IntervalSeconds => _interval;
 
     /// <summary>Ceiling on retained samples.</summary>
     public int Capacity { get; }
@@ -108,6 +167,96 @@ public sealed class TrajectoryRecorder
         }
 
         _samples.Add(new TrajectorySample(time, state.Position, state.Velocity));
-        _nextSampleTime = time + IntervalSeconds;
+        _nextSampleTime = time + _interval;
+
+        if (_forced is null)
+        {
+            return;
+        }
+
+        // The launch is a forced sample, so every regular one has a sample before it.
+        _forced.Add(force);
+
+        if (!force && ++_regular > _regularBudget)
+        {
+            // Twice the spacing reached, or where none has been yet, the spacing that would
+            // have kept half of what is held.
+            var flown = time - _samples[0].TimeSeconds;
+
+            _interval = _interval > 0.0 ? 2.0 * _interval : flown / (_regularBudget / 2);
+
+            Respace(_interval);
+            _nextSampleTime = _samples[^1].TimeSeconds + _interval;
+        }
+    }
+
+    /// <summary>
+    /// The path of a recorder made by <see cref="ForPicture"/>, spaced at the flight's
+    /// length over the points wanted.
+    /// </summary>
+    /// <param name="samples">How many points the flight's length is divided into.</param>
+    /// <returns>
+    /// The kept samples at least that far apart in time, with every forced sample among them
+    /// and the last sample kept whatever its spacing.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="samples"/> is not positive.</exception>
+    /// <exception cref="InvalidOperationException">The recorder has a fixed cadence.</exception>
+    public IReadOnlyList<TrajectorySample> Spaced(int samples)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(samples);
+
+        if (_forced is null)
+        {
+            throw new InvalidOperationException("only a recorder made by ForPicture is spaced after its flight");
+        }
+
+        if (_samples.Count < 2)
+        {
+            return _samples;
+        }
+
+        var spacing = (_samples[^1].TimeSeconds - _samples[0].TimeSeconds) / samples;
+
+        if (spacing > _interval)
+        {
+            _interval = spacing;
+            Respace(spacing, keepLast: true);
+        }
+
+        return _samples;
+    }
+
+    /// <summary>Lets go of every unforced sample nearer in time than a spacing to the sample kept before it.</summary>
+    private void Respace(double spacing, bool keepLast = false)
+    {
+        var kept = 1;
+        var regular = 0;
+        var next = _samples[0].TimeSeconds + spacing;
+        var last = _samples.Count - 1;
+
+        for (var k = 1; k < _samples.Count; k++)
+        {
+            var forced = _forced![k];
+
+            if (!forced && _samples[k].TimeSeconds < next && !(keepLast && k == last))
+            {
+                continue;
+            }
+
+            _samples[kept] = _samples[k];
+            _forced[kept] = forced;
+            kept++;
+
+            if (!forced)
+            {
+                regular++;
+            }
+
+            next = _samples[k].TimeSeconds + spacing;
+        }
+
+        _samples.RemoveRange(kept, _samples.Count - kept);
+        _forced!.RemoveRange(kept, _forced.Count - kept);
+        _regular = regular;
     }
 }

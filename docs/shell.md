@@ -782,9 +782,112 @@ It holds up to six solutions for each of four geometries and 512 MiB of node val
 all; past that the oldest go, and a single field larger than that is never held. Drawn
 paths in the two tests end within a nanometer of where a fresh solve puts them.
 
-**Not done**: the redraw still validates, extracts the conductors' meshes and flies the
-bundle every time, so a model whose redraw is mostly flights or mesh extraction gains
-little; the mesh of an unchanged geometry could be held the same way.
+**What that left**, measured afterwards, is the next section: the mask of every channel
+was still built from the geometry on every redraw, before the held fields could be asked
+anything, and every drawn ion was flown twice.
+
+## A redraw of unmoved metal asks the geometry nothing, and flies each ion once
+
+With the solves held, a redraw after a voltage edit still took 0.5 s on the C-trap, 4 s on
+the Astral and 6.6 s on the 3-D linear ion trap. Timed by phase (`PhaseClock`, read by
+`RedrawTimingHarness`), the time was in four places, none of them the solve:
+
+| voltage edit, ms | mask | continuation | mesh warnings | flights | drawn surfaces | whole redraw |
+| --- | --- | --- | --- | --- | --- | --- |
+| `einzel-lens`, before | 19 | 6 | 1 | 47 | 15 | 93 |
+| after | 1 | 8 | 0 | 22 | 15 | 51 |
+| `rectilinear-trap` (2,000 ions), before | 9 | 5 | 0 | 455 | 27 | 535 |
+| after | 1 | 5 | 0 | 264 | 31 | 374 |
+| `parallel-plate-gap-3d`, before | 12 | 218 | 7 | 2 | 49 | 304 |
+| after | 0 | 47 | 0 | 1 | 33 | 117 |
+| `c-trap`, before | 277 | 61 | 41 | 61 | 53 | 512 |
+| after | 0 | 0 | 4 | 85 | 29 | 154 |
+| `astral-3d`, before | 733 | 489 | 91 | 2600 | 160 | 4113 |
+| after | 8 | 0 | 22 | 1294 | 24 | 1370 |
+| `linear-ion-trap-3d`, before | 3022 | 1614 | 508 | 740 | 606 | 6586 |
+| after | 23 | 537 | 82 | 379 | 6 | 1103 |
+
+Release, on one machine, through `ViewportCommand` inside a `HeldSolves` as the shell
+redraws; each model in a fresh test process after a first draw, the quickest of three edits
+to one voltage, and the quickest of three such runs interleaved before, after, before.
+"Before" is this branch's base (`d91b636`) with the phase clock and the harness added and
+nothing else. A phase is the time to its end, so they need not add up to the whole. The
+C-trap's flight reads slower after only because those three edits are the second to fourth
+draws in a process and the flight code is not yet warm: a probe drawing the same edit five
+more times in the session reads 31 ms a flight with held fields and 31 without, and the path
+ends on the same bits.
+
+A first draw and a redraw after a geometry edit change by the one flight and nothing else:
+
+| ms, before / after | first draw | geometry edit |
+| --- | --- | --- |
+| `einzel-lens` | 583 / 549 | 157 / 141 |
+| `rectilinear-trap` | 1477 / 1284 | 577 / 394 |
+| `parallel-plate-gap-3d` | 1408 / 1356 | 1474 / 1476 |
+| `c-trap` | 3466 / 3417 | 2038 / 2012 |
+| `astral-3d` | 13316 / 12172 | 11308 / 9787 |
+| `linear-ion-trap-3d` | 27350 / 25705 | 25209 / 22493 |
+
+The flights phase halves where it is a visible part of the draw (rectilinear trap 903 to
+667 ms on a first draw, Astral 2690 to 1551); the rest is within the spread between runs,
+which on the three-dimensional linear ion trap is a few seconds.
+
+**The mesh is held, and recognized by where the metal is.** Nothing in a mask but the
+numbers it applies depends on what an electrode holds: which nodes are fixed, which arms
+are cut and where, and which of two electrodes wins a node are all decided from the
+geometry, and a potential is written into each fixed node and cut arm exactly as given.
+So inside a session a geometry is meshed once with electrode `k` holding `k + 1` volts,
+which makes the mask's boundary data the list of which electrode is behind each number,
+and the mask for any potentials - the declared ones, or one drive channel's pattern - is
+that operator with each owner replaced by what it holds (`HeldMasks`). A redraw, and every
+channel after the first, costs a copy. "The same metal" is `ElectrodePlacement.Same`, the
+question the validator already asks to refuse a stage that moves an electrode: the mesh,
+the edge conditions, and every electrode in order, number for number, with a part read
+from a file the same only while it is the same surface object. Anything not shown equal is
+meshed. A solve with a printed board is never held (a board applies its profile, which is
+not the name of an electrode), and a mask whose applied numbers do not decode as whole
+electrode numbers would not be either.
+
+**The same problem again is the held solution, and what was made from it.** A solve whose
+boundary data is exactly a held solution's is answered with that solution, not with a sum
+that comes to it: an element the edit did not reach, or a drive channel whose pattern did
+not change (an RF amplitude changes a weight and no pattern). Its continuation into the
+conductors, which is a function of the potential and the mask alone, is kept with it. That
+is the Astral's two mirror solves when the foil voltage is edited, and three of the trap's
+four channels.
+
+**Which arms pass beside a face** (`mesh.face-beside-node-plane`) is asked of the geometry
+and the mask's operator alone, so it is kept with the held mesh; what two conductors
+sharing a face hold is asked on every redraw, since a voltage decides it.
+
+**Each drawn ion is flown once.** The cadence a picture wants is the flight's length over
+the points drawn, and each ion was flown twice for it: once to learn the length, once to
+record. A recorder takes no part in a flight, so the second flight computed nothing new.
+`TrajectoryRecorder.ForPicture` keeps every accepted step until it holds eight times the
+points wanted, then doubles its spacing and lets go of what is nearer together than that,
+so one flight ends holding the path at up to a quarter of the final spacing, and is then
+spaced at the flight's length over the points wanted (`RecordedFlight.FlyOnce`). The flight
+is the run's flight to the bit, and the path always ends on its final state, in vacuum as
+in gas. What changed in the picture is which accepted steps are drawn: a gap can be up to a
+quarter longer than the cadence. A vacuum path with more forced points than a path carries
+is now thinned evenly (`render.path-thinned`), where it used to stop at its ceiling.
+`render section`, `render animation` and the regime view still fly twice.
+
+**A volume electrode that has not moved is drawn as the surface it was.** The extracted
+mesh of each 3-D electrode is kept beside the fields, by `ElectrodePlacement.Same`, and
+colored by what the electrode now holds.
+
+**All of it is inside the session and nowhere else.** With no `SolveReuse` in the flow the
+mask is built from the geometry, the continuation is made, and the surface is extracted,
+as before, and a solve is the same to the bit; only the one flight applies to every
+viewport draw, still and mesh export. Everything held counts toward the same 512 MiB: the
+held mask and its owners with its geometry, a continuation with its solution, and the
+surfaces in a list of their own that is let go first, least recently used first.
+
+**Not done**: the continuation of a field that is a sum of held ones is made again (most
+of what is left of the trap's redraw); a redraw still validates and re-contours the
+equipotentials; cross-section electrodes are traced again, since how far they are drawn
+depends on the flight; and on the Astral the redraw is now the one 24-oscillation flight.
 
 ## What is not built
 

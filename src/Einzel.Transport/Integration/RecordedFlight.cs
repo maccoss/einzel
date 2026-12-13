@@ -180,6 +180,84 @@ public sealed record RecordedFlight(
         };
     }
 
+    /// <summary>Flies the ion once and records its path for a picture.</summary>
+    /// <param name="launch">Where and how fast the ion starts.</param>
+    /// <param name="species">The ion.</param>
+    /// <param name="field">The field it flies through.</param>
+    /// <param name="settings">The integration settings.</param>
+    /// <param name="detector">The stop function.</param>
+    /// <param name="samples">How many points the flight's length is divided into.</param>
+    /// <param name="stream">
+    /// Makes the ion's collision stream from its start, or returns null in vacuum. Called once.
+    /// </param>
+    /// <returns>
+    /// The flight, with one path as both of its records; <see cref="Fine"/> is null where the
+    /// path has fewer than two points or no duration, as <see cref="Fly"/> leaves it.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The sample count is not positive.</exception>
+    /// <remarks>
+    /// <para>
+    /// <b>The same flight <see cref="Fly"/> flies first, and the only one.</b> A recorder is
+    /// offered the integrator's accepted steps and takes no part in choosing them, so the
+    /// result here - where the ion ended, when, on what - is the result of an unrecorded
+    /// flight of the same ion to the last bit, which is what <c>einzel run</c> reports. What
+    /// <see cref="Fly"/>'s second flight added was a record at a cadence chosen from the
+    /// first one's length; <see cref="TrajectoryRecorder.ForPicture"/> reaches that cadence
+    /// in the one flight, by spacing out what it holds as the flight lengthens.
+    /// </para>
+    /// <para>
+    /// <b>What may differ from <see cref="Fly"/> is which accepted steps are drawn, and
+    /// nothing else.</b> Every point is a state the flight passed through; a gap between two
+    /// may be up to a quarter longer than the cadence. Every forced sample is kept - each
+    /// collision, each end of a straight advance, where the ion stopped - with no ceiling to
+    /// fill, so a collisional path needs no second flight to make room either, and a vacuum
+    /// path with more forced points than a picture carries is whole where <see cref="Fly"/>'s
+    /// stops at its ceiling. A caller that draws fewer points thins it (<see cref="Thin"/>).
+    /// And the path always ends on the flight's final state, in vacuum as in gas, where
+    /// <see cref="Fly"/> leaves a vacuum path that ran out of time at its last regular sample.
+    /// </para>
+    /// <para>
+    /// The model's own sampling cadence takes no part. It is chosen for a file and not for a
+    /// picture, and <see cref="Fly"/> used it only to learn the flight's length.
+    /// </para>
+    /// </remarks>
+    public static RecordedFlight FlyOnce(
+        in PhaseState launch,
+        IonSpecies species,
+        IElectrostaticField field,
+        IntegrationSettings settings,
+        TrajectoryStopFunction detector,
+        int samples,
+        Func<CollisionSampler?> stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(samples);
+
+        var recorder = TrajectoryRecorder.ForPicture(samples);
+        var sampler = stream();
+
+        var result = TrajectoryIntegrator.Integrate(
+            launch, species, field, settings, detector, recorder, sampler);
+
+        IReadOnlyList<Core.Results.ValidityWarning> warnings = sampler is null
+            ? []
+            : FlightTimeStudy.CollisionWarnings(
+                sampler.BoundExceeded, sampler.SampledOutsideDensity, sampler.SampledOutsideFlow);
+
+        // Ended where the flight ended, in vacuum as in gas: an ion whose time runs out after
+        // an ordinary step is not forced a sample there, and a picture drawn for this flight
+        // alone has no earlier bits to keep to.
+        var path = EndedWhereFlown(recorder.Spaced(samples), result, collisional: true);
+
+        var drawn = path.Count >= 2 && path[^1].TimeSeconds - path[0].TimeSeconds > 0.0;
+
+        return new RecordedFlight(result, path, drawn ? path : null, sampler?.Collisions ?? 0)
+        {
+            CollisionWarnings = warnings,
+        };
+    }
+
     /// <summary>The path, ending where the flight ended.</summary>
     /// <param name="samples">The recorded path.</param>
     /// <param name="result">How the flight ended.</param>

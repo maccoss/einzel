@@ -201,6 +201,45 @@ internal static class DeclaredFlight
             stream: () => Collisions(model, gas, species, member));
     }
 
+    /// <summary>
+    /// Flies one member of the model's packet through the declared gas, once, and records its
+    /// path for a picture.
+    /// </summary>
+    /// <param name="model">The compiled model.</param>
+    /// <param name="gas">The gas, from <see cref="GasFor"/>.</param>
+    /// <param name="species">The ion.</param>
+    /// <param name="field">The assembled field.</param>
+    /// <param name="settings">The integration settings.</param>
+    /// <param name="detector">The stop function.</param>
+    /// <param name="launch">Where and how fast the member starts.</param>
+    /// <param name="member">Its index in the declared cloud; zero for a single ion.</param>
+    /// <param name="bornSeconds">When the member is born, on the instrument's clock; see <see cref="Fly"/>.</param>
+    /// <param name="samples">How many points the flight's length is divided into.</param>
+    /// <returns>The flight and its one path; see <see cref="RecordedFlight.FlyOnce"/>.</returns>
+    /// <remarks>
+    /// <see cref="Record"/> with one flight in place of two, for a picture, which needs the
+    /// path and not the model's own sampling of it. The member's stream is made once, from
+    /// its start, by the same function, so the ion is the run's ion of that index.
+    /// </remarks>
+    internal static RecordedFlight RecordOnce(
+        CompiledModel model,
+        BackgroundGas gas,
+        IonSpecies species,
+        IElectrostaticField field,
+        IntegrationSettings settings,
+        TrajectoryStopFunction detector,
+        in PhaseState launch,
+        int member,
+        double bornSeconds,
+        int samples)
+    {
+        var (met, limits) = Born(field, settings, bornSeconds);
+
+        return RecordedFlight.FlyOnce(
+            in launch, species, met, limits, detector, samples,
+            stream: () => Collisions(model, gas, species, member));
+    }
+
     /// <summary>REG-2's verdict on the flight a picture or a preview is about to show.</summary>
     /// <param name="model">The compiled model.</param>
     /// <param name="gas">The gas, from <see cref="GasFor"/>.</param>

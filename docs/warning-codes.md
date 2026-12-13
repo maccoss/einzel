@@ -1539,8 +1539,8 @@ Some drawn paths were thinned to the number of points a path carries.
 
 - **Severity:** Provenance
 - **Raised by:** viewport, `render still`
-- **When:** A path recorded more than four points per sample asked for, which happens in a gas: every collision is a kink that is recorded. Thinned evenly by index; the first and last points are kept.
-- **What to do:** Informational. Ask for more samples per path to keep more of the kinks.
+- **When:** A path recorded more than four points per sample asked for. That happens in a gas, where every collision is a kink that is recorded, and for a flight of very many straight advances through field-free regions, each end of which is recorded. Thinned evenly by index; the first and last points are kept.
+- **What to do:** Informational. Ask for more samples per path to keep more of the points.
 - **Source:** `src/Einzel.Commands/ViewportCommand.cs` (the bundle loop in `Execute`)
 
 ### render.phase

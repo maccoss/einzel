@@ -3829,6 +3829,21 @@ length, once to record it) through twenty-four oscillations. Measured once, by t
 three stages of `ViewportCommand.Execute` on a second and third call inside one
 `HeldSolves`; no test holds these numbers.
 
+**Both are built (2026-12-12).** Inside a session a geometry is meshed once and recognized
+afterwards by where its metal is (`HeldMasks`, by `ElectrodePlacement.Same`, the validator's
+own "has this electrode moved"): the mask for other potentials is the held operator with
+each electrode's number replaced by what it holds. A solve that is exactly a held one is
+that solution, with its continuation; each drawn ion is flown once
+(`RecordedFlight.FlyOnce`); and an unmoved volume electrode is drawn as the surface it was.
+A redraw after a voltage edit, on one machine against the branch's base: C-trap 0.51 to
+0.15 s, Astral 4.1 to 1.4 s, 3-D linear ion trap 6.6 to 1.1 s, parallel-plate gap 0.30 to
+0.12 s, rectilinear trap (2,000 ions) 0.54 to 0.37 s, einzel lens 93 to 51 ms.
+Held by `HeldMaskTests` (every shipped solved element's mask from a held mesh is the built
+mask to the bit; each of fourteen ways of moving metal is meshed again), `RedrawTests` and
+`RecordedOnceTests`; the times are `RedrawTimingHarness`'s and no test holds them. Still
+every redraw: validation, the equipotentials, the continuation of a field that is a sum,
+and the flight itself, which on the Astral is now the whole of it. `docs/shell.md`.
+
 **R6. Space charge that knows about the electrodes.** PIC solves in an earthed box round the
 packet: ~~no image charge on a conductor~~, no continuous-beam mode.
 **Image charges are built for a volume solve (2026-12-12, schema 0.32).**

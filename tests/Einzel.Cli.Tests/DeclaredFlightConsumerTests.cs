@@ -64,7 +64,7 @@ public sealed partial class DeclaredFlightConsumerTests(ITestOutputHelper output
     /// <c>FlyReported</c> is the figures of merit's own wrapper round the integrator, which
     /// keeps the stream's warnings; it takes its collisions as an argument like the rest.
     /// </remarks>
-    [GeneratedRegex(@"\b(TrajectoryIntegrator\.Integrate|PacketIntegrator\.Fly|FlightTimeStudy\.Run|RecordedFlight\.Fly|DeclaredFlight\.Fly|DeclaredFlight\.Record|FlyReported)\s*\(")]
+    [GeneratedRegex(@"\b(TrajectoryIntegrator\.Integrate|PacketIntegrator\.Fly|FlightTimeStudy\.Run|RecordedFlight\.Fly|RecordedFlight\.FlyOnce|DeclaredFlight\.Fly|DeclaredFlight\.Record|DeclaredFlight\.RecordOnce|FlyReported)\s*\(")]
     private static partial Regex FlightCall();
 
     /// <summary>A sampler constructed by name, or target-typed into a declared variable.</summary>
@@ -165,9 +165,10 @@ public sealed partial class DeclaredFlightConsumerTests(ITestOutputHelper output
 
     /// <summary>Every flight a consumer starts is handed a collision argument.</summary>
     /// <remarks>
-    /// <c>DeclaredFlight.Fly</c> and <c>DeclaredFlight.Record</c> have no way to be called
-    /// without the gas, so they are not checked for one. <c>RecordedFlight.Fly</c> requires
-    /// its stream too, and is checked anyway. Every other entry point defaults to vacuum.
+    /// <c>DeclaredFlight.Fly</c>, <c>DeclaredFlight.Record</c> and
+    /// <c>DeclaredFlight.RecordOnce</c> have no way to be called without the gas, so they are
+    /// not checked for one. <c>RecordedFlight.Fly</c> and <c>RecordedFlight.FlyOnce</c> require
+    /// their stream too, and are checked anyway. Every other entry point defaults to vacuum.
     /// </remarks>
     [Fact]
     public void EveryFlightIsHandedTheDeclaredCollisions()
@@ -186,7 +187,7 @@ public sealed partial class DeclaredFlightConsumerTests(ITestOutputHelper output
             {
                 calls++;
 
-                if (call.Groups[1].Value is "DeclaredFlight.Fly" or "DeclaredFlight.Record")
+                if (call.Groups[1].Value is "DeclaredFlight.Fly" or "DeclaredFlight.Record" or "DeclaredFlight.RecordOnce")
                 {
                     continue;
                 }

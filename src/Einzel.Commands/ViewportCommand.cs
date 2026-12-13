@@ -309,7 +309,7 @@ public static class ViewportCommand
         // The field's own warnings ride out with the picture, because a viewport is a
         // number a person reads with their eyes: a bundle drawn through a field that
         // never converged looks exactly like one drawn through a field that did.
-        var (field, built) = FieldAssembly.BuildReported(model);
+        var (field, built) = Assembled(model);
 
         warnings.AddRange(built);
 
@@ -405,17 +405,18 @@ public static class ViewportCommand
         // is said about them - the paths in their order, the tally, the warnings and how
         // many paths each was on - is made below on this thread in member order, so the
         // bundle is the one-thread bundle to the bit.
-        // Scouted at the model's own cadence to learn how long the flight is, then flown
-        // again at a cadence chosen from that. Drawing at the model's cadence is what gave
-        // an einzel lens a three-segment curve through a focusing element - it is chosen
-        // for VTU, not for a picture.
+        // FLOWN ONCE, at a cadence found as the flight goes. The cadence a picture wants is
+        // the flight's length over the points drawn, and each member used to be flown twice
+        // for it: scouted at the model's own cadence - chosen for VTU, which gave an einzel
+        // lens a three-segment curve through a focusing element - to learn the length, then
+        // flown again. A recorder takes no part in a flight, so the second computed nothing
+        // new, and for a model drawn as one long path it was most of a redraw. Now the
+        // recorder spaces out what it holds as the flight lengthens (RecordedFlight.FlyOnce).
         //
-        // Both flights go through the declared gas on this member's stream, and the second
-        // recorder has room for every collision the first one counted: every collision
-        // forces a point, so a ceiling chosen for a smooth path fills part way along a
-        // collisional one and the rest of the flight is dropped - a path ending short of
-        // where the ion went. The pair of flights is RecordedFlight's, shared with the
-        // section, the animation and the regime inspector, which each had a copy.
+        // The flight goes through the declared gas on this member's stream, and every
+        // collision's point is kept: a ceiling chosen for a smooth path fills part way along
+        // a collisional one, and the rest of the flight would be dropped - a path ending
+        // short of where the ion went. What is drawn is thinned to the ceiling below.
         var pointsAPath = PointsPerSample * samplesPerPath;
         var flown = new RecordedFlight?[cloud.Length];
         var failures = new System.Runtime.ExceptionServices.ExceptionDispatchInfo?[cloud.Length];
@@ -424,9 +425,9 @@ public static class ViewportCommand
         {
             try
             {
-                flown[member] = DeclaredFlight.Record(
+                flown[member] = DeclaredFlight.RecordOnce(
                     model, gas, species, field, settings, detector, in cloud[member], member,
-                    IonCloud.BirthTime(model.Cloud, member), samplesPerPath, pointsAPath);
+                    IonCloud.BirthTime(model.Cloud, member), samplesPerPath);
             }
             catch (Exception failure)
             {
@@ -438,16 +439,19 @@ public static class ViewportCommand
 
         var threads = FiguresOfMerit.CloudThreads(cloud.Length);
 
-        if (threads > 1)
+        using (PhaseClock.Time("flights"))
         {
-            Parallel.For(0, cloud.Length, new ParallelOptions { MaxDegreeOfParallelism = threads }, FlyOne);
-        }
-        else
-        {
-            for (var member = 0; member < cloud.Length; member++)
+            if (threads > 1)
             {
-                FlyOne(member);
-                failures[member]?.Throw();
+                Parallel.For(0, cloud.Length, new ParallelOptions { MaxDegreeOfParallelism = threads }, FlyOne);
+            }
+            else
+            {
+                for (var member = 0; member < cloud.Length; member++)
+                {
+                    FlyOne(member);
+                    failures[member]?.Throw();
+                }
             }
         }
 
@@ -499,9 +503,10 @@ public static class ViewportCommand
                 "render.path-thinned",
                 $"{thinned} of {cloud.Length} drawn paths recorded more points than a path "
                 + $"carries ({PointsPerSample * samplesPerPath}), because every collision is "
-                + "a kink that has to be recorded, and were thinned evenly to fit. Each still "
-                + "starts and ends where the ion did; the kinks between are a sample of the "
-                + "collisions and not all of them",
+                + "a kink that has to be recorded, as is each end of a straight advance "
+                + "through a region with no field, and were thinned evenly to fit. Each still "
+                + "starts and ends where the ion did; the points between are a sample of "
+                + "those recorded and not all of them",
                 WarningSeverity.Provenance));
         }
 
@@ -529,10 +534,20 @@ public static class ViewportCommand
 
         var (surfaces, floor, ceiling) = Geometry(model, field, warnings, paths);
 
+        using var contouring = PhaseClock.Time("levels");
+
         return new ViewportOutcome(
             absolute, paths, true, lowest, highest,
             surfaces, Levels(model, field, warnings, floor, ceiling, paths), floor, ceiling,
             [], null, null, Ends(model, paths), warnings);
+    }
+
+    /// <summary>The model's field and what its solves said, timed as a phase.</summary>
+    private static (IElectrostaticField Field, IReadOnlyList<ValidityWarning> Warnings) Assembled(CompiledModel model)
+    {
+        using var timed = PhaseClock.Time("field");
+
+        return FieldAssembly.BuildReported(model);
     }
 
     /// <summary>
@@ -1352,6 +1367,8 @@ public static class ViewportCommand
             List<ValidityWarning> warnings,
             IReadOnlyList<TrajectoryPath>? paths = null)
     {
+        using var timed = PhaseClock.Time("geometry");
+
         var surfaces = new List<ConductorSurface>();
         double? low = null;
         double? high = null;
@@ -1468,15 +1485,36 @@ public static class ViewportCommand
                     var padY = Pad(around.MaxY - around.MinY);
                     var padZ = Pad(around.MaxZ - around.MinZ);
 
-                    var mesh = Surfaces.FromSignedDistance(
-                        electrode.SignedDistance,
-                        around.MinX - padX, around.MinY - padY, around.MinZ - padZ,
-                        around.MaxX + padX, around.MaxY + padY, around.MaxZ + padZ,
-                        VolumeCells);
+                    // AN ELECTRODE THAT HAS NOT MOVED IS THE SURFACE IT WAS. The surface is made
+                    // from where the metal is and from nothing else, so where the flow holds
+                    // a session's fields - a window's redraw - the one extracted the first
+                    // time is drawn again, in whatever color the electrode now holds.
+                    // Asked by ElectrodePlacement, the question a stage that moves metal is
+                    // refused by, so "has not moved" means one thing. With no session in the
+                    // flow - every command line - it is extracted, as it always was.
+                    var kept = Fields.Solved.SolveReuse.Current;
+
+                    if (kept is null
+                        || !kept.TryKept<CompiledElectrode3D, SurfaceMesh>(electrode, ElectrodePlacement.Same, out var mesh))
+                    {
+                        using var extracting = PhaseClock.Time("surface-extracted");
+
+                        mesh = Surfaces.FromSignedDistance(
+                            electrode.SignedDistance,
+                            around.MinX - padX, around.MinY - padY, around.MinZ - padZ,
+                            around.MaxX + padX, around.MaxY + padY, around.MaxZ + padZ,
+                            VolumeCells);
+
+                        // Six doubles a vertex and three ints a triangle.
+                        kept?.KeepBeside(
+                            electrode, mesh,
+                            (mesh.Vertices.Count + mesh.Normals.Count) * (long)sizeof(double)
+                            + (mesh.Triangles.Count * (long)sizeof(int)));
+                    }
 
                     // Extracted whole from the electrode's own signed distance: a closed
                     // surface, so there is no open end to edge.
-                    if (mesh.TriangleCount > 0)
+                    if (mesh!.TriangleCount > 0)
                     {
                         drawn.Add(new Drawn(electrode.Name, electrode.Potential, electrode.DriveAmplitude, mesh, NoRims));
                     }

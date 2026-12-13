@@ -231,6 +231,32 @@ public sealed class CutLinks3D
     /// <param name="into">Where to write; <see cref="CutCount"/> long.</param>
     internal void ReadPotentials(Span<double> into) => _potential.AsSpan(0, CutCount).CopyTo(into);
 
+    /// <summary>The same cuts at the same fractions, holding other potentials.</summary>
+    /// <param name="potentials">
+    /// What each cut arm holds, in (node, arm) order; <see cref="CutCount"/> long.
+    /// </param>
+    /// <returns>A copy sharing nothing with these links, its packed arrays exactly as long as its cuts.</returns>
+    internal CutLinks3D WithPotentials(ReadOnlySpan<double> potentials)
+    {
+        var copy = new CutLinks3D(Grid)
+        {
+            CutCount = CutCount,
+            SmallestFraction = SmallestFraction,
+            _blocksCounted = _blocksCounted,
+        };
+
+        _arms.CopyTo(copy._arms, 0);
+        _before.CopyTo(copy._before, 0);
+
+        GridArrays.Resize(ref copy._fraction, CutCount);
+        GridArrays.Resize(ref copy._potential, CutCount);
+
+        _fraction.AsSpan(0, CutCount).CopyTo(copy._fraction);
+        potentials[..CutCount].CopyTo(copy._potential);
+
+        return copy;
+    }
+
     /// <summary>
     /// The potential each cut arm's surface holds, in (node, arm) order, to be written again for
     /// the same cuts.
@@ -402,6 +428,48 @@ public sealed class DirichletMask3D : IReusableMask
         }
 
         Cuts?.ReadPotentials(into[at..]);
+    }
+
+    /// <summary>The same operator - mesh, faces, fixed nodes, cut fractions - applying other boundary data.</summary>
+    /// <param name="boundary">
+    /// What each fixed node and then each cut arm holds, in the order
+    /// <see cref="ReadBoundary"/> reads them; <see cref="BoundaryLength"/> long.
+    /// </param>
+    /// <returns>A mask sharing nothing with this one.</returns>
+    /// <remarks>
+    /// How a session that has meshed a geometry makes the mask of the same geometry at other
+    /// voltages without asking the geometry anything again (<see cref="HeldMasks"/>).
+    /// </remarks>
+    internal DirichletMask3D WithBoundary(ReadOnlySpan<double> boundary)
+    {
+        var copy = new DirichletMask3D(Grid)
+        {
+            LowerX = LowerX,
+            UpperX = UpperX,
+            LowerY = LowerY,
+            UpperY = UpperY,
+            LowerZ = LowerZ,
+            UpperZ = UpperZ,
+            SmallestFeature = SmallestFeature,
+            FixedCount = FixedCount,
+            InteriorFixedCount = InteriorFixedCount,
+        };
+
+        _fixed.CopyTo(copy._fixed, 0);
+
+        var at = 0;
+
+        for (var node = 0; node < _fixed.Length; node++)
+        {
+            if (_fixed[node])
+            {
+                copy._value[node] = boundary[at++];
+            }
+        }
+
+        copy.Cuts = Cuts?.WithPotentials(boundary[at..]);
+
+        return copy;
     }
 
     /// <inheritdoc/>
