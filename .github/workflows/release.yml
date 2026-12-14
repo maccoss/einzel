@@ -481,8 +481,8 @@ jobs:
           } else {
             Write-Warning "No signing certificate configured; this build is unsigned and will trigger SmartScreen."
           }
-          # No --icon: the repository has no .ico, and one is not invented here. Velopack uses
-          # its default until one is added.
+          # The icon is the window's own (src/Einzel.Shell/Assets/einzel.ico, drawn by
+          # art/make.py), so the installer, its shortcuts and the window agree.
           # --noPortable: the framework-dependent archives are the portable form (DST-2), and a
           # Velopack portable copy would be a second, self-updating one (UPD-9 says portable
           # copies never self-update).
@@ -492,6 +492,7 @@ jobs:
             --packDir dist/installer `
             --mainExe einzel-shell.exe `
             --packTitle 'Einzel' `
+            --icon src/Einzel.Shell/Assets/einzel.ico `
             --packAuthors 'MacCoss Lab, University of Washington' `
             --releaseNotes '${{ steps.notes.outputs.notes }}' `
             --channel $env:CHANNEL `
