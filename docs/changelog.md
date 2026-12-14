@@ -9135,6 +9135,43 @@ Two findings from Stage 1 that bear on the spec:
   transit across a plateau; not tested. Recorded in `docs/device-templates.md`,
   `docs/literature-targets.md` section 6 and `SPEC.md`. No code changed.
 
+- **The Paul trap template's ring runs a cell past the grounded wall, and every edge it publishes
+  was measured again first.** The last template pinned by `mesh.node-on-shared-face` besides the
+  einzel lens: the ring's outer face was the solve's outer wall, so 35 nodes on that wall held
+  the ring's potential or zero by the last bit. It had been assessed and left because the ring
+  is an outline, and moving its outer vertices changes the solve by rounding (about 1.7e-15 V of
+  a volt), which re-draws the chaotic edges of the holed variants, most of whose tables were
+  measured by hand and are in no test. So the whole study was run again (a scratch test, one
+  hour, not kept): single-ion bisections at three tolerances, 0.25 V strips at 200, 800 and 2000
+  cycles, the 200-ion table, eight clouds, the tolerance, hold, mesh and cloud-size controls,
+  and the stretch series.
+
+  | | before | after |
+  | --- | --- | --- |
+  | ideal: effective radius, multipoles, secular lines, every edge | | unchanged |
+  | both holes, bisected at 1e-8 / 1e-9 / 1e-10 | 759.38 / 758.59 / 758.01 V | 759.38 / 757.62 / 758.59 V |
+  | holes + stretch, the same | 846.88 / 846.48 / 845.12 V | 845.90 / 845.12 / 846.88 V |
+  | both holes, strip at 200 / 800 / 2000 cycles | 2.25 / 0.75 / 0.75 V | 1.50 / 0.75 V / one step |
+  | holes + stretch, the same | 2.5 / 0.5 / 1.0 V | 3.0 / 2.5 / 3.75 V |
+  | 200 ions: ideal, one hole, holes + stretch, both holes | 0.9058, 0.9102, 0.9146, 0.9176 | 0.9058, 0.9102, 0.9147, 0.9177 |
+  | the stretch's recovery, eight clouds | 0.00299, s.e. 0.00006 | 0.00298, s.e. 0.00003 |
+  | its range over every control | 0.0027 to 0.0037 | 0.0028 to 0.0036 |
+  | stretch series, 0 to 0.214 | 0.9176 ... 0.9123 | 0.9177 ... 0.9122 |
+  | beta at a 1.6 mm launch, 600 V | 1.16453 | 1.16952 |
+
+  **The single-ion brackets reshuffled across the three tolerances**: the two-holed edge at 1e-9
+  now lies where 1e-10 did, and 1e-10 where 1e-9 did. That is what the write-up already said - with
+  holes the last part in a thousand of a bisected edge belongs to the arithmetic - shown once
+  more. The strips said something new: which strip closes at which hold is also a draw (the
+  two-holed one closes at 2000 cycles now, the stretched one widened to an island held at
+  848.75 V), while that a holed edge is a strip at 200 and 800 cycles did not change. The
+  cloud's edges and the stretch's step held to the last digit they are quoted to, and between
+  clouds the spread (0.00009) came out inside the bootstrap interval, where it had been half
+  again wider. No conclusion moved. `SharedFaceCorpusTests` pins the lens alone;
+  `PaulTrapEndcapHoleEdge` holds the 200-ion edges at their new values. The template is a
+  document and the solver-behaviour version is unchanged; stored results of it read as drifted
+  through the model hash.
+
 - **An icon and a logo, and the installer checked end to end on current `main`.** The repository had an
   `einzel.ico` that nothing used: the window had no `Icon`, the executable no `ApplicationIcon`, and
   the release workflow packed the installer without `--icon` on the stated grounds that there was no

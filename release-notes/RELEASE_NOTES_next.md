@@ -945,7 +945,7 @@ Carried forward from v26.1.0 until they change:
   axis where it left at 1.59, and that exit radius turns out to change with any sub-cell
   shift of the mesh, so treat it as one draw. The two Paul trap examples are also clean now,
   unchanged in every number. `einzel-lens` still warns, on purpose (the first tutorial clears
-  it), and so does the `paul-trap` template. Stored results of these models read as out of
+  it). Stored results of these models read as out of
   date, because the models changed.
 
 - **3-D field solves use every processor.** A volume solve's relaxation sweeps now run on
@@ -1014,6 +1014,14 @@ Carried forward from v26.1.0 until they change:
   re-meshes, as before. Stills and mesh exports also fly each ion once, so they are drawn in
   about half the flight time; a drawn path may place its points slightly differently along
   the same flight, and always ends exactly where the ion did.
+
+- **The `paul-trap` template no longer warns on every run.** Its ring's outer face was the
+  solve's grounded outer wall, so 35 mesh nodes there carried `mesh.node-on-shared-face`. The
+  ring now runs a cell past the wall. The field is the same to every printed digit, but the
+  solve differs by rounding, so every published edge of the holed variants was measured again:
+  the 200-ion edges moved by at most 0.0001 of q, single-ion edges moved within the strip they
+  were already known to lie in, and no conclusion changed. Stored results of this template read
+  as out of date, because the model changed.
 
 - **Einzel has an icon and a logo.** The window, its executable, the installer and its Start menu
   and desktop shortcuts now carry an icon: an einzel lens, three tubes with the middle one at high

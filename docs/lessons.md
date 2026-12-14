@@ -5681,6 +5681,14 @@ edge at a hold; and the bootstrap interval over one cloud was half again narrowe
 between eight clouds, which this project had already found once (a bootstrap over one
 realization is not an error bar in a chaotic ensemble) and met again.
 
+(Measured again on 2026-12-13, after the ring was carried a cell past the grounded wall, which
+changes the solve by rounding and nothing else: every single-ion bracket of a holed trap moved
+inside its strip, the two-holed strip closed to one step at 2000 cycles where it had stayed
+0.75 V wide, the stretched trap's widened, and the cloud's step read 0.00298 against 0.00299.
+This time the spread between clouds came out inside the bootstrap interval. Which details a
+strip shows is a draw of the arithmetic; that it is a strip, and where the cloud's edge is,
+are not.)
+
 **And that tolerance check had been run and reported clean - through a parameter the function
 ignored.** The flight helper took `relativeTolerance` and handed the integrator a constant, so
 "1e-8 or 1e-10 moves no edge" compared each run with itself. A sensitivity check needs its own
