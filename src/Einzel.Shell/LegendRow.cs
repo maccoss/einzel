@@ -39,6 +39,13 @@ public sealed class LegendRow
 
         Quantity = scale.Quantity;
 
+        // A bent scale is a different statement from a straight one with the same ends: the
+        // middle of the swatch is no longer the middle of the range. Said on the row, with
+        // the knee, rather than left to be inferred from contours bunched near earth.
+        Note = scale.Knee is { } knee
+            ? $"arcsinh scale: linear within about ±{ScaleText.One(knee)} {scale.Unit}, logarithmic beyond"
+            : string.Empty;
+
         if (scale.IsSingleValue)
         {
             // One value, drawn in the one color every path is painted with: a gradient here
@@ -69,6 +76,15 @@ public sealed class LegendRow
 
     /// <summary>What the colors stand for: energy, field, electrodes or potential.</summary>
     public string Quantity { get; }
+
+    /// <summary>
+    /// How the swatch maps to values when that is not linear: the arcsinh scale and its knee.
+    /// Empty for a linear scale.
+    /// </summary>
+    public string Note { get; }
+
+    /// <summary>Whether there is a <see cref="Note"/> to show.</summary>
+    public bool HasNote => Note.Length > 0;
 
     /// <summary>The value at the left end of the swatch, with no unit; empty for a single value.</summary>
     public string Low { get; }

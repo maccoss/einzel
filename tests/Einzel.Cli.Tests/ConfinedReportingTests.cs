@@ -109,6 +109,22 @@ public sealed class ConfinedReportingTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(0.0, ejected, 6);
     }
 
+    /// <summary>A held ion is printed as in flight at the time limit, not as lost.</summary>
+    /// <remarks>
+    /// The ledger lists every launched ion once, so a held ion sits there beside the ones
+    /// that struck metal. The terminal printed it as "lost 1 on still in flight at the time
+    /// limit" directly above "confined 100.0 %", which read as the trap losing its ion.
+    /// </remarks>
+    [Fact]
+    public void AHeldIonIsNotPrintedAsLost()
+    {
+        var run = Cli("run", Materialise("paul-trap-held"));
+
+        output.WriteLine(run.Stdout);
+        Assert.Contains("  in flight   1 at the time limit (100.0 %)", run.Stdout);
+        Assert.DoesNotContain("lost        1 on " + Einzel.Commands.FiguresOfMerit.StillInFlight, run.Stdout);
+    }
+
     /// <summary>The figure of merit and the run agree over a declared cloud.</summary>
     /// <remarks>
     /// <para>
