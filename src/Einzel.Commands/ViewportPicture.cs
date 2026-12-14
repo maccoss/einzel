@@ -63,6 +63,13 @@ public sealed record PictureLayer(
 /// sequential one. A caller drawing the swatch samples
 /// <see cref="ColorRamp.Diverging"/> or <see cref="ColorRamp.At"/> accordingly.
 /// </param>
+/// <param name="Knee">
+/// Null where the ramp is linear in the value. Otherwise the potential, in the row's unit, at
+/// which the scale bends from linear to logarithmic: a value <c>V</c> sits at
+/// <c>asinh(V / Knee) / asinh(High / Knee)</c> of the way from the middle to the end
+/// (<see cref="Shading.Knee"/>). A legend must say so, since the ends alone no longer tell a
+/// reader where a color falls.
+/// </param>
 /// <remarks>
 /// <para>
 /// <b>GRD-1's argument applied to a picture.</b> A trajectory bundle and a field are drawn
@@ -85,7 +92,8 @@ public sealed record ColorScale(
     string Unit,
     double Low,
     double High,
-    bool Diverging)
+    bool Diverging,
+    double? Knee = null)
 {
     /// <summary>True where the two ends are one value, as for a monoenergetic bundle.</summary>
     /// <remarks>
@@ -322,6 +330,10 @@ public static class ViewportPicture
 
         var field = outcome.Equipotentials.Count > 0 ? PotentialSpan(outcome) : 0.0;
 
+        // One knee for every potential row: the field and the metal are colored on the same
+        // scale, bent where the electrodes fall into groups a decade apart.
+        var knee = outcome.PotentialKneeVolts;
+
         // The TRUE widest rather than Shading.Span, whose fallback of one volt exists so the
         // fraction it feeds cannot divide by zero. A geometry entirely at earth has no
         // potential scale to state, and stating a one-volt one would invent a range. Over the
@@ -340,19 +352,19 @@ public static class ViewportPicture
 
         if (field > 0.0 && metal > 0.0 && Math.Abs(field - metal) <= 0.01 * wider)
         {
-            scales.Add(new ColorScale("potential", "V", -wider, wider, Diverging: true));
+            scales.Add(new ColorScale("potential", "V", -wider, wider, Diverging: true, knee));
 
             return scales;
         }
 
         if (field > 0.0)
         {
-            scales.Add(new ColorScale("field", "V", -field, field, Diverging: true));
+            scales.Add(new ColorScale("field", "V", -field, field, Diverging: true, knee));
         }
 
         if (metal > 0.0)
         {
-            scales.Add(new ColorScale("electrodes", "V", -metal, metal, Diverging: true));
+            scales.Add(new ColorScale("electrodes", "V", -metal, metal, Diverging: true, knee));
         }
 
         return scales;
@@ -378,14 +390,13 @@ public static class ViewportPicture
     private static List<PictureLine> Field(ViewportOutcome outcome)
     {
         var span = PotentialSpan(outcome);
+        var knee = outcome.PotentialKneeVolts;
 
         var lines = new List<PictureLine>();
 
         foreach (var level in outcome.Equipotentials)
         {
-            var fraction = span > 0.0
-                ? 0.5 + (0.5 * Math.Clamp(level.PotentialVolts / span, -1.0, 1.0))
-                : 0.5;
+            var fraction = Shading.Fraction(level.PotentialVolts, span, knee);
 
             var (r, g, b) = ColorRamp.Diverging(fraction);
 
@@ -737,6 +748,7 @@ public static class ViewportPicture
 
         var drawn = Drawn(outcome);
         var span = Shading.Span(drawn);
+        var knee = outcome.PotentialKneeVolts;
         var lines = new List<PictureLine>();
 
         foreach (var conductor in drawn)
@@ -746,7 +758,7 @@ public static class ViewportPicture
                 continue;
             }
 
-            var (r, g, b) = ColorRamp.Diverging(Shading.Fraction(conductor, span));
+            var (r, g, b) = ColorRamp.Diverging(Shading.Fraction(conductor, span, knee));
 
             foreach (var rim in conductor.RimsMm)
             {
@@ -762,18 +774,19 @@ public static class ViewportPicture
     }
 
     /// <summary>The conductors that have anything to draw: what both the paint and the legend span.</summary>
-    private static List<ConductorSurface> Drawn(ViewportOutcome outcome) =>
-        outcome.Conductors.Where(c => c.Triangles.Count > 0).ToList();
+    private static IReadOnlyList<ConductorSurface> Drawn(ViewportOutcome outcome) =>
+        ViewportOutcome.DrawnConductors(outcome.Conductors);
 
     private static List<PictureMesh> Conductors(ViewportOutcome outcome)
     {
         var drawn = Drawn(outcome);
         var span = Shading.Span(drawn);
+        var knee = outcome.PotentialKneeVolts;
         var meshes = new List<PictureMesh>();
 
         foreach (var conductor in drawn)
         {
-            var (r, g, b) = ColorRamp.Diverging(Shading.Fraction(conductor, span));
+            var (r, g, b) = ColorRamp.Diverging(Shading.Fraction(conductor, span, knee));
 
             meshes.Add(new PictureMesh(conductor.VerticesMm, conductor.Normals, conductor.Triangles, r, g, b));
         }

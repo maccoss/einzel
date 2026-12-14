@@ -272,6 +272,46 @@ and answers at t = 0 through it without failing — which is how a section, a so
 summed field and a diffusive run have each ended up describing an arbitrary moment of an RF
 cycle. Zero is still the instant drawn; what differs is that it is chosen.
 
+### A potential scale that bends where the electrodes do
+
+**Twelve levels spaced evenly across the potential range draw nothing of a low-voltage
+structure beside a kilovolt one.** The three-section linear ion trap holds 257 V of RF next to
+conversion dynodes at -15 kV, so its levels were 2.6 kV apart, none fell inside the trap, and
+the picture showed the detectors' field and not the instrument's. The rods were drawn a
+hundredth of the way from earth's white. Found by trying to use the template as the example of a
+user guide (`docs/guide-linear-ion-trap.md`).
+
+**Where the drawn electrodes fall into groups more than a decade apart** (`Shading.Knee`: their
+distinct nonzero peak potentials sorted, the widest ratio between neighbors past a factor of
+ten), two things change:
+
+- **Colors use an arcsinh scale.** A value `V` sits at `asinh(V / knee) / asinh(span / knee)` of
+  the way from earth to an end, with the knee a tenth of the potential just below the gap. That
+  is linear within a few knees of earth and logarithmic beyond, and odd, so earth stays the
+  neutral color and a rod pair in antiphase stays a pair of opposite colors. Field lines,
+  electrodes and their outlines are all colored on it, so a line and an electrode at one
+  potential are still one color, and **the legend says so** under each potential row ("arcsinh
+  scale: linear within about ±26 V, logarithmic beyond").
+- **The lower group gets lines of its own.** The twelve evenly spaced levels stay where they
+  were, and three more either side of earth are added inside the lower group, at a quarter, a
+  half and three quarters of its top (`ViewportCommand.LevelValues`). On the trap: ±65, ±130 and
+  ±195 V among the rods, beside the twelve 2.6 kV apart around the dynodes.
+
+**The first version respaced the twelve levels on the arcsinh scale instead, and that was
+wrong.** It drew the trap, and on the Astral analyzer - whose ion-foil stripes hold a few volts
+beside kilovolt mirrors, a knee of 2.2 V - it spent the lines on the mirrors' fringe in the drift
+region and left the mirrors' own focusing field with three. Which group a picture is about is not
+something the potentials say, so both are drawn. Found by rendering the Astral before and after,
+which is the comparison to make before changing a picture every model shares.
+
+The knee is read from the drawn conductors by `ViewportOutcome.PotentialKneeVolts` every time,
+never stored, so the levels and the colors cannot be on two scales. **The widest gap rather than
+the smallest potential**, because a graded ring stack (a funnel, a mobility tunnel) has rings at
+fractions of a volt beside rings at tens of volts in a continuous chain, with no gap anywhere,
+and is drawn as it always was. **A model whose electrodes lie within a decade of each other is
+drawn exactly as before** - the linear color branch is the expression every picture used, asserted
+to the bit, and its levels the evenly spaced ones. Which shipped models bend is in the changelog.
+
 ### One line geometry for the whole bundle
 
 §16's reason for requiring a DirectX path is 10⁴ trajectories drawn interactively, and 10⁴

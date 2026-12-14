@@ -16,6 +16,7 @@ states the intent and these pages state the reality; both are noted.
 | --- | --- |
 | [Living specification](../SPEC.md) | Every r06 requirement with its status and evidence, what changed and why, and what to do next |
 | [Tutorial: a first lens](tutorial-first-lens.md) | A first model, start to finish |
+| [Guide: the window, with a linear ion trap](guide-linear-ion-trap.md) | The window from a template to a packet of ions ejected onto a dynode, using the three-section linear ion trap |
 | [Coming from SIMION](coming-from-simion.md) | What maps to what, for someone who knows SIMION |
 | [Warning codes](warning-codes.md) | What each warning and error code means and what to do about it |
 | [Architecture](architecture.md) | Assemblies, layering, the four invariants, and why each exists |

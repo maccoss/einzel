@@ -4317,12 +4317,22 @@ public static class Program
 
             // ACC-5: never a bare percentage. A named surface says which one to
             // move; "transmission is 51 percent" says only that something is wrong.
+            //
+            // The ledger names an ion still flying when the time ran out beside the ones
+            // that struck something, because every launched ion appears in it once. In
+            // prose it is not "lost on" anything: for a trap it is the ion that was held,
+            // and the confined line below says so.
             foreach (var loss in ensemble.Losses)
             {
-                Console.Out.WriteLine(string.Create(
-                    invariant,
-                    $"  lost        {loss.Ions:N0} on {loss.Surface} "
-                    + $"({(double)loss.Ions / ensemble.Launched:P1})"));
+                Console.Out.WriteLine(loss.Surface == FiguresOfMerit.StillInFlight
+                    ? string.Create(
+                        invariant,
+                        $"  in flight   {loss.Ions:N0} at the time limit "
+                        + $"({(double)loss.Ions / ensemble.Launched:P1})")
+                    : string.Create(
+                        invariant,
+                        $"  lost        {loss.Ions:N0} on {loss.Surface} "
+                        + $"({(double)loss.Ions / ensemble.Launched:P1})"));
             }
 
             if (ensemble.EmittanceMmMrad is { } major)

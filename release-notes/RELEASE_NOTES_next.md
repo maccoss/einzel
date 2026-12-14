@@ -1027,3 +1027,20 @@ Carried forward from v26.1.0 until they change:
   and desktop shortcuts now carry an icon: an einzel lens, three tubes with the middle one at high
   voltage and a beam focused through a crossover. At 16 to 32 pixels a simplified version is used.
   The README opens with the logo. Both are drawn in VectorCraft from `art/make.py`.
+
+- **The window draws a low-voltage structure's field beside a kilovolt one.** The viewport drew
+  twelve equipotentials evenly across the whole potential range, so on the three-section linear
+  ion trap, whose -15 kV conversion dynodes sit beside 257 V of RF, the lines were 2.6 kV apart
+  and none fell inside the trap. Where a model's electrodes fall into groups more than a decade
+  apart, the picture now adds three equipotentials either side of earth inside the lower group
+  and colors everything on an arcsinh scale, so the trap's rods and field are drawn in color
+  rather than near-white; the legend says so, with the scale's knee. A model whose electrodes are
+  all within a decade of each other is drawn exactly as before. Of the shipped models that fly
+  ions, the two Astral analyzers and the 3-D linear ion trap change.
+- **A guide to the window, with the linear ion trap.** `docs/guide-linear-ion-trap.md` takes the
+  three-section linear ion trap from the template through looking at it, holding an ion, ejecting
+  it onto a conversion dynode, a packet of 24 ions, the results, the journal and the gas, with
+  pictures of each step.
+- **A held ion is no longer printed as lost.** `einzel run` on a trap printed its held ions as
+  "lost ... on still in flight at the time limit" above "confined 100.0 %"; it now prints them as
+  "in flight ... at the time limit". The `--json` ledger is unchanged.
