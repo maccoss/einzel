@@ -152,6 +152,13 @@ public sealed record FigureOfMeritInfo(
 /// </remarks>
 public static class FiguresOfMerit
 {
+    /// <summary>
+    /// The name an ion's loss-ledger entry carries when it was still flying, having struck
+    /// nothing, when the flight time ran out: a held ion in a trap, or one a beamline's
+    /// time limit cut short.
+    /// </summary>
+    public const string StillInFlight = "still in flight at the time limit";
+
     /// <summary>How wide an energy spread the ensemble figures sample, as a fraction.</summary>
     /// <remarks>
     /// <para>
@@ -1224,7 +1231,7 @@ public static class FiguresOfMerit
                 // the detector, so it is neither an arrival nor still in flight.
                 TrajectoryOutcome.StopConditionMet => tally.MissedChannelAt(result.FinalState.Position),
                 TrajectoryOutcome.StruckElectrode => result.StruckSurface ?? "an electrode",
-                TrajectoryOutcome.MaximumFlightTimeReached => "still in flight at the time limit",
+                TrajectoryOutcome.MaximumFlightTimeReached => StillInFlight,
                 TrajectoryOutcome.MaximumStepsExceeded => "step limit reached",
                 TrajectoryOutcome.StepSizeUnderflow => "step size underflow",
                 _ => "unknown",
@@ -1469,7 +1476,7 @@ public static class FiguresOfMerit
             {
                 TrajectoryOutcome.StopConditionMet => tally.MissedChannelAt(member.FinalState.Position),
                 TrajectoryOutcome.StruckElectrode => member.StruckSurface ?? "an electrode",
-                TrajectoryOutcome.MaximumFlightTimeReached => "still in flight at the time limit",
+                TrajectoryOutcome.MaximumFlightTimeReached => StillInFlight,
                 TrajectoryOutcome.MaximumStepsExceeded => "step limit reached",
                 TrajectoryOutcome.StepSizeUnderflow => "step size underflow",
                 _ => "unknown",

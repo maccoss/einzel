@@ -1036,4 +1036,6 @@ Carried forward from v26.1.0 until they change:
   three-section linear ion trap from the template through looking at it, holding an ion, ejecting
   it onto a conversion dynode, a packet of 24 ions, the results, the journal and the gas, with
   pictures of each step.
-
+- **A held ion is no longer printed as lost.** `einzel run` on a trap printed its held ions as
+  "lost ... on still in flight at the time limit" above "confined 100.0 %"; it now prints them as
+  "in flight ... at the time limit". The `--json` ledger is unchanged.

@@ -9207,5 +9207,8 @@ Two findings from Stage 1 that bear on the spec:
   **Typing into the window could not be scripted on this machine** - the session had no keyboard to
   send keys from - so the edits were made with `einzel outline --set`, which is what the window
   journals for a typed value; clicks, views and runs were driven through UI Automation and the
-  window screenshot is of this build. Also seen and not fixed: a held ion is listed by `einzel run`
-  as "lost 1 on still in flight at the time limit" beside "confined 100.0 %".
+  window screenshot is of this build. And `einzel run` printed a held ion as "lost 1 on still in flight at the
+  time limit" directly above "confined 100.0 %", which reads as the trap losing its ion; the
+  ledger is right to list it (every launched ion appears once), and the terminal now prints it as
+  "in flight 1 at the time limit". `ConfinedReportingTests.AHeldIonIsNotPrintedAsLost`, on the
+  shipped `paul-trap-held`, fails with the old wording.
