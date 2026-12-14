@@ -1014,3 +1014,8 @@ Carried forward from v26.1.0 until they change:
   re-meshes, as before. Stills and mesh exports also fly each ion once, so they are drawn in
   about half the flight time; a drawn path may place its points slightly differently along
   the same flight, and always ends exactly where the ion did.
+
+- **Einzel has an icon and a logo.** The window, its executable, the installer and its Start menu
+  and desktop shortcuts now carry an icon: an einzel lens, three tubes with the middle one at high
+  voltage and a beam focused through a crossover. At 16 to 32 pixels a simplified version is used.
+  The README opens with the logo. Both are drawn in VectorCraft from `art/make.py`.

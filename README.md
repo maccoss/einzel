@@ -1,5 +1,10 @@
 # Einzel
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/einzel-logo-dark.svg">
+  <img alt="einzel - open ion optics" src="art/einzel-logo-light.svg" width="420">
+</picture>
+
 An open-source, agent-native ion-optics platform: an open replacement for SIMION.
 
 Einzel models the ion optics of mass spectrometers — einzel lenses, quadrupole mass

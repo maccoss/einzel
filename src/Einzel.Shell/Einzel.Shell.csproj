@@ -22,6 +22,8 @@
 
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The icon Explorer, the taskbar and the installer's shortcuts show; drawn by art/make.py. -->
+    <ApplicationIcon>Assets\einzel.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
 
     <!--
@@ -58,6 +60,11 @@
       keeps the CLI and the MCP server off the network by keeping them away from this.
     -->
     <ProjectReference Include="..\Einzel.Update\Einzel.Update.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The same icon for the window's own title bar, which Avalonia reads as a resource. -->
+    <AvaloniaResource Include="Assets\einzel.ico" />
   </ItemGroup>
 
   <ItemGroup>

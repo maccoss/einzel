@@ -151,8 +151,10 @@ Facts a releaser needs:
   later is two repository secrets, not a workflow change: `SIGNING_CERT_BASE64` (a base64 `.pfx`)
   and `SIGNING_CERT_PASSWORD`. With them present, `vpk pack` signs every file and the installer;
   without them the step prints a warning.
-- **No icon.** The repository has no `.ico`, so `--icon` is not passed and Velopack's default is
-  used. Add `--icon <path>` to the pack step when there is one.
+- **The icon** is `src/Einzel.Shell/Assets/einzel.ico`, the window's own, passed as `--icon`, so the
+  installer, its shortcuts, the executable and the window's title bar agree. It is drawn in
+  VectorCraft by `art/make.py`, which also writes the logo; regenerate it there rather than editing
+  the `.ico`.
 - **Deltas.** The job downloads the previous release's full package from GitHub (`vpk download
   github`) as a delta base. On the first release there is none, which is expected: that step is
   allowed to fail, and the release has no delta.

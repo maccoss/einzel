@@ -4,6 +4,7 @@
         xmlns:shell="clr-namespace:Einzel.Shell"
         x:Class="Einzel.Shell.MainWindow"
         Width="1500" Height="860"
+        Icon="avares://einzel-shell/Assets/einzel.ico"
         Title="Einzel">
 
   <Window.Resources>

@@ -9134,3 +9134,24 @@ Two findings from Stage 1 that bear on the spec:
   linear field slope with no field plateau, where the theory's slow-ramp scaling comes from the
   transit across a plateau; not tested. Recorded in `docs/device-templates.md`,
   `docs/literature-targets.md` section 6 and `SPEC.md`. No code changed.
+
+- **An icon and a logo, and the installer checked end to end on current `main`.** The repository had an
+  `einzel.ico` that nothing used: the window had no `Icon`, the executable no `ApplicationIcon`, and
+  the release workflow packed the installer without `--icon` on the stated grounds that there was no
+  `.ico`. The new icon and logo are drawn in VectorCraft (ArtCraft's vector program) by
+  `art/make.py`, which drives its command-line tool through the same command catalogue its MCP server
+  serves and writes the editable `.vectorcraft` sources, SVGs with the text as outlines, and the
+  multi-size `.ico`. The motif is an einzel lens: grounded tubes either side of a high-voltage
+  center tube, faint equipotentials in the gaps, and a beam focused through a crossover. **At 16 to
+  32 pixels a simplified drawing is used** (three thick rays, no field lines): the full one is haze
+  at 16 pixels. The logo sets the wordmark in Inter, one of VectorCraft's bundled open fonts, and is
+  written as outlines so no font is needed to show it.
+
+  **The installer, built on this machine exactly as the release workflow builds it** (the three
+  self-contained publishes, the merge that refuses disagreeing files, the dependency and directory
+  checks, the CLI and MCP smoke test, and `vpk pack` 1.2.161), **installs and runs**: into
+  `%LocalAppData%\MacCossLab.Einzel` with 264 files, `einzel --version` answering from it, the user
+  PATH entry, Start menu and desktop shortcuts, an uninstall entry, and the window starting with the
+  new icon in its title bar. The last such check was the workflow's dry run on 2026-11-15, before
+  the STEP reader, the magnetic field and image charges. Not checked: the update path, which needs
+  two published releases, and a machine without the .NET SDK installed.
