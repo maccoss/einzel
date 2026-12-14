@@ -9192,3 +9192,7 @@ Two findings from Stage 1 that bear on the spec:
   new icon in its title bar. The last such check was the workflow's dry run on 2026-11-15, before
   the STEP reader, the magnetic field and image charges. Not checked: the update path, which needs
   two published releases, and a machine without the .NET SDK installed.
+
+- **Badges on the README**, after the lab's other repositories: CI, the latest release, downloads,
+  the Apache 2.0 license, .NET 10, the MCP live-session server and the two platforms CI runs on.
+  The release and download badges read "no releases" until 26.1.0 is published; it is still a draft.
