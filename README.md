@@ -5,6 +5,14 @@
   <img alt="einzel - open ion optics" src="art/einzel-logo-light.svg" width="420">
 </picture>
 
+[![CI](https://github.com/maccoss/einzel/actions/workflows/ci.yml/badge.svg)](https://github.com/maccoss/einzel/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/maccoss/einzel?display_name=tag&label=release)](https://github.com/maccoss/einzel/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/maccoss/einzel/total?label=downloads&color=success)](https://github.com/maccoss/einzel/releases)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4.svg)](https://dotnet.microsoft.com/)
+[![MCP server](https://img.shields.io/badge/MCP-live_session_server-1F4E9A.svg)](https://modelcontextprotocol.io)
+[![Platforms](https://img.shields.io/badge/platform-Windows_%7C_Linux-0078D6.svg)](docs/install.md)
+
 An open-source, agent-native ion-optics platform: an open replacement for SIMION.
 
 Einzel models the ion optics of mass spectrometers — einzel lenses, quadrupole mass

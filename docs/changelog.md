@@ -9251,3 +9251,7 @@ Two findings from Stage 1 that bear on the spec:
   carries the guessed stage depths and the printed sign of U2 that the reproduced mirror inside
   `astral-3d` corrected; and the 3-D flight carries `ENERGY_DRIFT_EXCEEDS_BUDGET` at 1.35e-5,
   which no page discusses.
+
+- **Badges on the README**, after the lab's other repositories: CI, the latest release, downloads,
+  the Apache 2.0 license, .NET 10, the MCP live-session server and the two platforms CI runs on.
+  The release and download badges read "no releases" until 26.1.0 is published; it is still a draft.
