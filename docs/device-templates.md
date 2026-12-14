@@ -632,7 +632,7 @@ published injection angle:
 | | model | published |
 | --- | --- | --- |
 | drift reversal | **336.06 mm** | 310-360 mm, mean 335 |
-| oscillations outbound | **24** | 24-26 |
+| oscillations | **12 out, 24 in all** (24 reflections out) | 12-13 out, 24-26 in all |
 | half-oscillation | 16.296 us, so `L_eff` 640.3 mm | 641 mm |
 | flight time | **784.90 us** at the shipped foil mesh; about 775 mesh-converged (below) | 783.2 us by `2 K L_eff / v` at K = 24; ~779 reported |
 | tilt term | 0.8299 | 0.84 |
@@ -704,9 +704,11 @@ published.** This model fitted it at 0.56 mm knowing only that the papers mentio
 spacer and not what it tilts over. The design paper's own table states the angle: it is
 196 um over the 250 mm mirror body, which is the spacer, and 503 um across the 641 mm
 effective separation, which is what was fitted. **The fit and the specification agree once
-the baseline is identified**, and the fit is what identified it. What still disagrees is the
-injection angle - published 1.78 degrees against a fitted 2.29 - and the reversal distance
-goes as its fourth power, so that is not a rounding difference.
+the baseline is identified**, and the fit is what identified it. The injection angle was
+fitted too, at 2.29 degrees against a published 1.78, and that one was two errors
+compensating: with the tilt baseline also wrong, requiring the reversal at 335 mm gave 2.29.
+The template now carries the published 1.78 degrees and the published 0.045 degrees between
+the mirrors, and the register below is flown at them.
 
 **The mirror is reproduced against its own published curve.** The electrode positions are
 published only as drawn blocks in a figure, and reading them off it - rather than guessing

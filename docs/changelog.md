@@ -9233,3 +9233,21 @@ Two findings from Stage 1 that bear on the spec:
   ledger is right to list it (every launched ion appears once), and the terminal now prints it as
   "in flight 1 at the time limit". `ConfinedReportingTests.AHeldIonIsNotPrintedAsLost`, on the
   shipped `paul-trap-held`, fails with the old wording.
+
+- **Three stale Astral statements corrected, found by building slides from the docs.** Checked
+  against the shipped template and a fresh run before changing anything. The injection angle was
+  still described as "published 1.78 degrees against a fitted 2.29 ... not reconciled" in
+  `docs/device-templates.md` and `docs/literature-targets.md` section 4; the template has carried
+  the published 1.78 degrees (tangent 0.0310766) since the design paper was read, and its own
+  description says the 2.29 compensated a tilt baseline that was also wrong. The register's
+  "24 oscillations outbound" was reflections: a half-oscillation is 16.296 us and the flight
+  784.90 us, so 48 reflections, 24 oscillations in all and 12 out, which is what the K = 24
+  flight-time arithmetic and the instrument paper's 12-13 out say. And `astral-3d.json`'s
+  description said the ion foil "is not included" two sentences before describing the foil's
+  volume solve; the first sentence is gone. **Left as found and recorded**: the tilt's share of the
+  drift pseudopotential is quoted as 0.8288, 0.8299 and 0.8504 in different places against a
+  published 0.83999; `tiltBaseline` is tagged fitted while its description calls it published,
+  and retagging it would change the template's fitted count from 18; `astral-mirror.json` still
+  carries the guessed stage depths and the printed sign of U2 that the reproduced mirror inside
+  `astral-3d` corrected; and the 3-D flight carries `ENERGY_DRIFT_EXCEEDS_BUDGET` at 1.35e-5,
+  which no page discusses.

@@ -751,7 +751,7 @@ now reproduced against the same figure's on-axis potential and period-slope curv
 
 | target | published | status |
 | --- | --- | --- |
-| oscillations / flight path | 24 / 30 m | **24 outbound**, flight time 784.90 us at the shipped foil mesh against 783.2 by arithmetic, and **about 775 us mesh-converged - 1 percent below**, inside the register test's 2 and 3.8 percent clear of K = 25. The 0.4 percent once recorded here was one draw from a 0.83 percent spread in where the 4 mm foil mesh sits, and at no shift three foil faces sat on nodes and made it a coin toss (`docs/device-templates.md`, "Where the foil's mesh sits") |
+| oscillations / flight path | 24 / 30 m | **24 in all, 12 out and 12 back** (24 reflections out), flight time 784.90 us at the shipped foil mesh against 783.2 by arithmetic, and **about 775 us mesh-converged - 1 percent below**, inside the register test's 2 and 3.8 percent clear of K = 25. The 0.4 percent once recorded here was one draw from a 0.83 percent spread in where the 4 mm foil mesh sits, and at no shift three foil faces sat on nodes and made it a coin toss (`docs/device-templates.md`, "Where the foil's mesh sits") |
 | drift reversal distance | 310-360 mm, mean 335 | **336.06 mm** (336.15 before the foil mesh was moved off the slice faces), on the reproduced mirror with the published stripe shape in the model. The tilt alone gives 404 mm; the stripe brings it to 336, which is [C]'s own account of the mechanism - tilt term plus stripe term |
 | resolving power, mirror alone | ~180,000 over ±2.5 per cent, from the published period-slope curve | **120,000-220,000** on the drawn layout at the paper's three-point condition (the range is a first-order residual at the 1e-4 level, the floor of the solve; log §73), slope amplitude ±0.034 against ±0.035 ppm/eV, on-axis potential to 0.16 kV rms; log §71 |
 | resolving power, drift alone | - | **73,500** over the full ±11 per cent angular acceptance, from the published stripe shape (log §55-56) |
@@ -759,7 +759,7 @@ now reproduced against the same figure's on-axis potential and period-slope curv
 | `(t\|e)` sensitivity to the C(1) perturbation | **~2.5 ppm/V at TE1 = 0.01** | **0.987 of published** - dc1/dTE1 measured at four depths, and C(2) reduces c2 as published; log §49 |
 | ion foil geometry | not stated in text | **measured off [A] figure 1** at 1.92 mm/px; shipped in `astral-3d.json` |
 | mirror convergence angle | stated in [C]'s table | **fitted at 0.56 mm before [C] was read**, which is 503 um across the 641 mm effective separation and 196 um over the 250 mm mirror body - the spacer. The fit and the specification agree once the baseline is identified, and the fit identified it |
-| nominal injection angle | 1.78 degrees | **2.29 degrees fitted**, and not reconciled. The reversal distance goes as its fourth power, so 29 per cent is not a rounding difference |
+| nominal injection angle | 1.78 degrees | **1.78 degrees, as published.** A fitted 2.29 was carried until the design paper was read; it compensated a tilt baseline that was also wrong, and the reversal distance goes as its fourth power, so the two errors had to cancel. Both are the published values now |
 
 **The C(1) row was run first because it is different in kind from the others.** Every
 other row needs the absolute geometry to be right, because it compares a number this model
