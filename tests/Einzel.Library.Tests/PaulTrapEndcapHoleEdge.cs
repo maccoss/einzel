@@ -42,12 +42,12 @@ public sealed class PaulTrapEndcapHoleEdge(ITestOutputHelper output)
     // The 200-ion edges, q_eff at 50 percent loss (docs/device-templates.md).
     private const double IdealEdge = 0.9058;
     private const double OneHoleEdge = 0.9102;
-    private const double StretchedEdge = 0.9146;
-    private const double HoledEdge = 0.9176;
+    private const double StretchedEdge = 0.9147;
+    private const double HoledEdge = 0.9177;
 
     private const double Margin = 0.0012;
 
-    // How far the stretch brings the two-holed edge back: 0.0030 measured, 0.0027 to 0.0037
+    // How far the stretch brings the two-holed edge back: 0.0030 measured, 0.0028 to 0.0036
     // over every control on 200 ions; the window adds the 64-ion sampling error, about 0.0005.
     private const double StepLow = 0.0020;
     private const double StepHigh = 0.0045;
@@ -129,14 +129,14 @@ public sealed class PaulTrapEndcapHoleEdge(ITestOutputHelper output)
     /// <para>
     /// Each window is the 200-ion value in <c>docs/device-templates.md</c> with 0.0012 of q
     /// either side, chosen before the 64-ion edges were measured: more than the half-width of
-    /// the widest 64-ion interval (0.0008), twice the largest move any control made in a holed
-    /// edge (0.0006, the hold), and less than half the 0.003 between the two holed
+    /// the widest 64-ion interval (0.0008), nearly twice the largest move any control made in a
+    /// holed edge (0.0007, the hold), and less than half the 0.003 between the two holed
     /// geometries, so a window cannot pass an edge that has become its neighbour's.
     /// </para>
     /// <para>
     /// The order is asserted as separated intervals, and the step between the two holed
-    /// geometries as a window: it was 0.0027 to 0.0037 on 200 ions under every control tried
-    /// (tolerance, cloud, hold, mesh), and 0.0030 with a standard deviation of 0.0002 across
+    /// geometries as a window: it was 0.0028 to 0.0036 on 200 ions under every control tried
+    /// (tolerance, cloud, hold, mesh), and 0.0030 with a standard deviation of 0.0001 across
     /// eight independent clouds.
     /// </para>
     /// </remarks>

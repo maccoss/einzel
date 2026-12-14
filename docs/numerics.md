@@ -429,11 +429,12 @@ is a different solve, and it moved numbers: the funnel's single ion, whose exit 
 never mesh-converged, most of all (`docs/pressure.md`); the changelog has every one. The
 two Paul trap examples, whose ring is a rectangle, carry it a cell past the wall and are the
 same solve and the same flight to the bit. The einzel lens is left as it is because the first
-tutorial teaches its reader to clear this warning on it, and the Paul trap template because
-its ring is an outline: carried past the wall it trips on nothing and solves 1.7e-15 V of a
-volt differently, which re-draws every edge its holed variants publish inside their own
-scatter. `SharedFaceCorpusTests` pins those two, so a new one, or one gone, fails
-until it is measured, and it holds each shifted document to tripping on exactly its old nodes
+tutorial teaches its reader to clear this warning on it. The Paul trap template's ring is an
+outline: carried past the wall it trips on nothing and solves 1.7e-15 V of a volt
+differently, which re-draws every edge its holed variants publish inside their own scatter,
+so it was carried past only once those edges had been measured again (2026-12-13;
+`docs/device-templates.md` has them). `SharedFaceCorpusTests` pins the lens, so a new one, or
+one gone, fails until it is measured, and it holds each shifted document to tripping on exactly its old nodes
 with the shift taken out.
 
 **Two traps in making the measurement, both worth keeping.**

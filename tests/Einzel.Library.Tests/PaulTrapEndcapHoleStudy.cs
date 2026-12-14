@@ -638,13 +638,12 @@ public sealed class PaulTrapEndcapHoleStudy(ITestOutputHelper output)
                 Math.Abs(At("exit hole only", cells).Weights[3]) > 10.0 * Math.Abs(At("ideal", cells).Weights[3]) + 1e-4,
                 "one hole should add a hexapole");
 
-            // No warning a hole or its stop adds. The ideal template already carries one - the
-            // ring's outer face lying in the grounded domain edge, recorded and harmless in
-            // docs/numerics.md - and its node count moves only with the domain's length, which
-            // the stretch changes; a bore adds nothing (one whose face is a hair clear of a node row
-            // adds mesh.face-beside-node-plane, which is not a shared-face warning), and neither do
-            // a grounded stop flush with the grounded edge and one outside the mesh.
-            Assert.Contains("'ring' meets the grounded top edge", At("ideal", cells).SharedFaceWarnings, StringComparison.Ordinal);
+            // No warning a hole or its stop adds. The ideal template carries none: its ring runs a
+            // cell past the grounded outer wall rather than ending on it. A bore adds nothing (one
+            // whose face is a hair clear of a node row adds mesh.face-beside-node-plane, which is
+            // not a shared-face warning), and neither do a grounded stop flush with the grounded
+            // edge and one outside the mesh.
+            Assert.Equal("", At("ideal", cells).SharedFaceWarnings);
             Assert.Equal(At("ideal", cells).SharedFaceWarnings, At("both holes", cells).SharedFaceWarnings);
             Assert.Equal(At("ideal", cells).SharedFaceWarnings, At("exit hole only", cells).SharedFaceWarnings);
             Assert.Equal(At("stretch only", cells).SharedFaceWarnings, At("holes + stretch", cells).SharedFaceWarnings);

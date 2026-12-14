@@ -300,8 +300,10 @@ four are cleared and eleven elements remain pinned in `SharedFaceCorpusTests`, s
 with three or four nodes where they had 59 to 234. **Those seven and the two Paul trap
 examples are cleared now** (2026-12-12): the ring stacks by moving their mesh a tenth of a cell
 (`meshShift`), which is a different solve and moved their numbers, and the examples by
-carrying their ring past the wall, which is not. Two remain pinned, the einzel lens on purpose
-and the Paul trap template. Item 11 of *What to do next* has what moved and what is left.
+carrying their ring past the wall, which is not. **The Paul trap template is cleared too**
+(2026-12-13): its ring's outline is carried a cell past the wall, which changes the solve by
+rounding, so every edge its holed variants publish was measured again first and no conclusion
+moved. One remains pinned, the einzel lens, on purpose. Item 11 of *What to do next* has what moved and what is left.
 
 **Two traps in measuring it, both general.** Moving the domain face itself moved the mesh: the
 ion funnel's radius is exactly 64 cells, and growing it by anything made it 128, which the first
@@ -4743,7 +4745,11 @@ the UI and render threads.
      - *The Paul trap's two examples, 35 each*: **done, 2026-12-12.** Their ring is a rectangle
        (the flat-annulus geometry), carried a cell past the wall: `einzel run --json` and the
        exported field are the same before and after, value for value, with the warning gone.
-     - *The Paul trap template, 35*: **assessed and left, with the measurement.** Its ring is
+     - *The Paul trap template, 35*: **done, 2026-12-13, after the measurement below was
+       repeated in full.** The 200-ion edges moved by 0.0001 of q_eff at most, the stretch's
+       recovery from 0.00299 to 0.00298 (standard error 0.00003 over eight clouds), and every
+       table in `docs/device-templates.md` now carries the new numbers. What was written when
+       it was assessed and left: Its ring is
        an outline; with the two outer vertices at `ringOuterRadius + cellSize` it trips on
        nothing, and the 28 Paul trap tests pass but for the one that asserts the warning is
        there. Of what the ideal trap prints, the effective radius, the multipoles, the
@@ -4755,8 +4761,8 @@ the UI and render threads.
        (the stretch's recovery 0.0030 to 0.0029). No conclusion changes. What stops it is
        that most of the endcap-hole write-up's tables (200-ion clouds, eight paired clouds,
        2000-cycle holds, three tolerances) were measured by hand and are in no test, so
-       clearing the warning honestly means re-running that study. **One pinned template
-       remains besides the lens.**
+       clearing the warning honestly means re-running that study. **That study has been
+       re-run, and the lens is the only pinned template left.**
    - **The single-conductor coin**: a face on a node plane makes the arms lying in that plane cut
      or graze on the last bit. Measure how common it is (the funnel's first and last rings have
      it; round-number geometry on round-number meshes will often), then decide whether it wants a
