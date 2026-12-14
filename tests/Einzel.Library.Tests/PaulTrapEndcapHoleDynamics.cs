@@ -261,7 +261,7 @@ public sealed class PaulTrapEndcapHoleDynamics(ITestOutputHelper output)
 
         // The edge in q_eff, at 800 cycles and the shipped mesh. With holes it is a strip and
         // not a step, and where a bisection lands in it moves with the integrator's tolerance
-        // and with a micrometre of launch: both holes 0.9176 to 0.9195 over tolerances of 1e-8,
+        // and with a micrometre of launch: both holes 0.9171 to 0.9195 over tolerances of 1e-8,
         // 1e-9 and 1e-10, holes plus stretch 0.9141 to 0.9162, one hole 0.9100 to 0.9105, the
         // ideal trap 0.9056 to 0.9058 at all three. Each window is that measured spread with
         // 0.0015 or more either side. The ideal trap, one hole, and the two-holed geometries
@@ -285,8 +285,8 @@ public sealed class PaulTrapEndcapHoleDynamics(ITestOutputHelper output)
     /// edge. It had been measured through a parameter the flight ignored, so it compared each
     /// run with itself. Measured for real, at 800 cycles and a 0.05 mm launch: the ideal trap
     /// brackets its edge at 740.43-740.62 V at all three tolerances, to the bit, and the trap
-    /// with both holes at 759.38-759.57, 758.59-758.79 and 758.01-758.20 V - q_eff 0.9194,
-    /// 0.9184 and 0.9177. So with holes the last part in a thousand of the edge is not a
+    /// with both holes at 759.38-759.57, 757.62-757.81 and 758.59-758.79 V - q_eff 0.9194,
+    /// 0.9172 and 0.9184. So with holes the last part in a thousand of the edge is not a
     /// property of the trap: the motion near it is sensitive to the last digits of the
     /// arithmetic, which is what a strip of interleaved held and lost amplitudes looks like
     /// from inside one flight.
@@ -346,7 +346,7 @@ public sealed class PaulTrapEndcapHoleDynamics(ITestOutputHelper output)
     /// <remarks>
     /// <para>
     /// Both holes, 0.25 V steps across the edge: amplitudes are held above the first one lost,
-    /// up to 2.25 V above it (759.25 and 761.50 V), so the edge is several crossings rather
+    /// up to 1.50 V above it (759.00 and 760.50 V), so the edge is several crossings rather
     /// than one, and a bisection lands on whichever its midpoints meet. On the bore this study
     /// first used, 12.5 micrometres larger, the strip ran to 762.50 V, which a bisection from
     /// 600 and 1000 V meets as its fifth midpoint: held there, the search climbed to
