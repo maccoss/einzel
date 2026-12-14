@@ -43,3 +43,5 @@ papers/
 
 # Agent worktrees: separate checkouts of this repository, never part of it.
 .claude/worktrees/
+dist/
+releases/
