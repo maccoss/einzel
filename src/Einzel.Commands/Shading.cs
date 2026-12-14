@@ -99,5 +99,124 @@ public static class Shading
     /// for first.
     /// </remarks>
     public static double Fraction(ConductorSurface conductor, double span) =>
-        span > 0.0 ? 0.5 + (0.5 * Math.Clamp(Peak(conductor) / span, -1.0, 1.0)) : 0.5;
+        Fraction(Peak(conductor), span, null);
+
+    /// <summary>Where a conductor falls on a diverging ramp, on the scale the picture uses.</summary>
+    /// <param name="conductor">The conductor to place.</param>
+    /// <param name="span">The widest excursion from earth in the scene.</param>
+    /// <param name="knee">The scale's knee, or null for a linear scale (<see cref="Knee"/>).</param>
+    /// <returns>Zero at the most negative, a half at earth, one at the most positive.</returns>
+    public static double Fraction(ConductorSurface conductor, double span, double? knee) =>
+        Fraction(Peak(conductor), span, knee);
+
+    /// <summary>Where a potential falls on a diverging ramp symmetric about earth.</summary>
+    /// <param name="volts">The potential to place.</param>
+    /// <param name="span">The widest excursion from earth in the scene: the ramp's ends.</param>
+    /// <param name="knee">
+    /// Null for a linear scale; otherwise the potential below which the scale is linear and
+    /// above which it is logarithmic (<see cref="Knee"/>).
+    /// </param>
+    /// <returns>Zero at <c>-span</c>, a half at earth, one at <c>+span</c>.</returns>
+    /// <remarks>
+    /// With a knee the position is <c>asinh(V / knee) / asinh(span / knee)</c>: proportional
+    /// to the potential within a few knees of earth and to its logarithm beyond, and odd, so
+    /// earth stays at the neutral color and a rod pair in antiphase stays a pair of opposite
+    /// colors. Without one it is <c>V / span</c>, which is what every picture used before the
+    /// knee existed - and what a picture whose electrodes all lie within a decade still uses,
+    /// to the bit.
+    /// </remarks>
+    public static double Fraction(double volts, double span, double? knee)
+    {
+        if (!(span > 0.0))
+        {
+            return 0.5;
+        }
+
+        var position = knee is { } k && k > 0.0
+            ? Math.Asinh(volts / k) / Math.Asinh(span / k)
+            : volts / span;
+
+        return 0.5 + (0.5 * Math.Clamp(position, -1.0, 1.0));
+    }
+
+    /// <summary>How far apart two neighboring electrode potentials must be for the scale to bend.</summary>
+    /// <remarks>
+    /// A decade. Below it, a linear scale draws every electrode's field: contour levels spaced
+    /// across the whole range still fall several to a group. Above it, the smaller group lies
+    /// between two levels or under one, and its field is not drawn at all - the three-section
+    /// linear ion trap's 257 V RF beside its -15 kV conversion dynodes, where twelve levels
+    /// 2.6 kV apart put none inside the trap.
+    /// </remarks>
+    public const double KneeGap = 10.0;
+
+    /// <summary>
+    /// The potential the scale bends at, where the drawn electrodes fall into groups more than
+    /// a decade apart; null where they do not and the scale stays linear.
+    /// </summary>
+    /// <param name="conductors">The conductors that are drawn.</param>
+    /// <returns>Volts, or null for a linear scale.</returns>
+    /// <remarks>
+    /// <para>
+    /// <b>The widest gap between neighbors, not the smallest potential.</b> The distinct
+    /// nonzero <c>|Peak|</c>s are sorted and the largest ratio between neighbors found; where
+    /// it exceeds <see cref="KneeGap"/> the knee is a tenth of the potential just below it,
+    /// which puts about three contour levels either way inside the lower group. Taking the
+    /// smallest potential instead would bend the scale for every graded ring stack - a funnel
+    /// or a mobility tunnel has rings at fractions of a volt beside rings at tens of volts, a
+    /// continuous chain with no gap in it, and is drawn as it always was.
+    /// </para>
+    /// <para>
+    /// Earth is not a potential here: grounded metal is at the middle of the ramp on any
+    /// scale. A value under a billionth of the widest counts as earth, so a potential that is a
+    /// rounding residue cannot set a knee.
+    /// </para>
+    /// </remarks>
+    public static double? Knee(IReadOnlyList<ConductorSurface> conductors)
+    {
+        ArgumentNullException.ThrowIfNull(conductors);
+
+        var widest = Widest(conductors);
+
+        if (!(widest > 0.0))
+        {
+            return null;
+        }
+
+        var levels = conductors
+            .Select(c => Math.Abs(Peak(c)))
+            .Where(v => v > widest * 1e-9)
+            .Distinct()
+            .OrderBy(v => v)
+            .ToList();
+
+        var below = 0.0;
+        var gap = 1.0;
+
+        for (var i = 1; i < levels.Count; i++)
+        {
+            var ratio = levels[i] / levels[i - 1];
+
+            if (ratio > gap)
+            {
+                gap = ratio;
+                below = levels[i - 1];
+            }
+        }
+
+        return gap > KneeGap ? below / 10.0 : null;
+    }
+
+    /// <summary>A potential's place on the scale, before it is divided by the span's.</summary>
+    /// <param name="volts">The potential.</param>
+    /// <param name="knee">The knee, or null for a linear scale.</param>
+    /// <returns><c>asinh(V / knee)</c>, or <c>V</c> itself without a knee.</returns>
+    public static double OnScale(double volts, double? knee) =>
+        knee is { } k && k > 0.0 ? Math.Asinh(volts / k) : volts;
+
+    /// <summary>The potential at a place on the scale: the inverse of <see cref="OnScale"/>.</summary>
+    /// <param name="position">A value <see cref="OnScale"/> returned, or one between two of them.</param>
+    /// <param name="knee">The knee, or null for a linear scale.</param>
+    /// <returns>Volts.</returns>
+    public static double FromScale(double position, double? knee) =>
+        knee is { } k && k > 0.0 ? k * Math.Sinh(position) : position;
 }

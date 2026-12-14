@@ -249,6 +249,26 @@ public sealed record ViewportOutcome(
     /// </remarks>
     public int ElectrodeCount() =>
         Conductors.Select(c => c.Name).Distinct(StringComparer.Ordinal).Count();
+
+    /// <summary>
+    /// Where the potential scale bends from linear to logarithmic, or null where it is linear.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Worked out from the drawn conductors by <see cref="Shading.Knee"/> every time it is
+    /// read, never stored, so the contour levels chosen when the outcome was made, the colors
+    /// the picture paints them and the electrodes in, and the legend that states the scale all
+    /// read one answer from one list. A stored value could be built by one constructor and
+    /// left at null by another, and the levels would be spaced on a scale the colors were not.
+    /// </para>
+    /// </remarks>
+    public double? PotentialKneeVolts => Shading.Knee(DrawnConductors(Conductors));
+
+    /// <summary>The conductors that have anything to draw: what the scale is taken over.</summary>
+    /// <param name="conductors">Every conductor surface.</param>
+    /// <returns>Those with at least one triangle.</returns>
+    public static IReadOnlyList<ConductorSurface> DrawnConductors(IReadOnlyList<ConductorSurface> conductors) =>
+        conductors.Where(c => c.Triangles.Count > 0).ToList();
 }
 
 /// <summary>
@@ -363,7 +383,7 @@ public static class ViewportCommand
 
             return new ViewportOutcome(
                 absolute, [], false, null, null,
-                conductors, Levels(model, field, warnings, low, high), low, high,
+                conductors, Levels(model, field, warnings, low, high, KneeOf(conductors)), low, high,
                 shells, peak, at, Ends(model, []), warnings);
         }
 
@@ -538,7 +558,7 @@ public static class ViewportCommand
 
         return new ViewportOutcome(
             absolute, paths, true, lowest, highest,
-            surfaces, Levels(model, field, warnings, floor, ceiling, paths), floor, ceiling,
+            surfaces, Levels(model, field, warnings, floor, ceiling, KneeOf(surfaces), paths), floor, ceiling,
             [], null, null, Ends(model, paths), warnings);
     }
 
@@ -665,7 +685,7 @@ public static class ViewportCommand
         // ONCE, AND SHARED BY EVERY FRAME. A stage may change what an electrode holds and
         // not where it is, so the meshes are the same at every instant of the run.
         var (conductors, low, high) = Geometry(model, field, warnings);
-        var levels = Levels(model, field, warnings, low, high);
+        var levels = Levels(model, field, warnings, low, high, KneeOf(conductors));
         var ends = Ends(model, []);
 
         var relay = new ViewportRelay(
@@ -1926,7 +1946,11 @@ public static class ViewportCommand
         return (Contours.Trace(sampled, plane.MinX, minV, stepU, stepV, 0.0), traced);
     }
 
-    /// <summary>Equipotentials on the section plane, at evenly spaced levels.</summary>
+    /// <summary>The scale's knee for these conductors, as the outcome will report it.</summary>
+    private static double? KneeOf(IReadOnlyList<ConductorSurface> conductors) =>
+        Shading.Knee(ViewportOutcome.DrawnConductors(conductors));
+
+    /// <summary>Equipotentials on the section plane, at the levels <see cref="LevelValues"/> gives.</summary>
     /// <remarks>
     /// <para>
     /// <b>Lines on a plane rather than surfaces in space</b>, which is the half of section
@@ -1938,6 +1962,12 @@ public static class ViewportCommand
     /// The levels are fixed from the same anchored range the conductors are coloured on,
     /// so a contour and an electrode at the same potential are the same colour.
     /// </para>
+    /// <para>
+    /// <b>Evenly spaced, with the lower group's own levels added</b> where the electrodes fall
+    /// into groups more than a decade apart (<see cref="LevelValues"/>): on the three-section
+    /// linear ion trap, whose 257 V RF sits beside -15 kV conversion dynodes, even levels 2.6 kV
+    /// apart put no line in the trap at all.
+    /// </para>
     /// </remarks>
     private static List<Equipotential> Levels(
         CompiledModel model,
@@ -1945,6 +1975,7 @@ public static class ViewportCommand
         List<ValidityWarning> warnings,
         double? low,
         double? high,
+        double? knee,
         IReadOnlyList<TrajectoryPath>? paths = null)
     {
         if (low is not { } floor || high is not { } ceiling || ceiling - floor <= 0.0
@@ -1979,9 +2010,8 @@ public static class ViewportCommand
 
         var levels = new List<Equipotential>();
 
-        for (var n = 1; n <= EquipotentialCount; n++)
+        foreach (var level in LevelValues(floor, ceiling, knee))
         {
-            var level = floor + ((ceiling - floor) * n / (EquipotentialCount + 1.0));
 
             var traced = new List<IReadOnlyList<double>>();
 
@@ -2013,6 +2043,64 @@ public static class ViewportCommand
         }
 
         return levels;
+    }
+
+    /// <summary>The potentials the equipotentials are drawn at, in ascending order.</summary>
+    /// <param name="floor">The lowest potential in the picture.</param>
+    /// <param name="ceiling">The highest.</param>
+    /// <param name="knee">The scale's knee (<see cref="Shading.Knee"/>), or null.</param>
+    /// <returns>
+    /// <see cref="EquipotentialCount"/> levels evenly spaced between the two, and where there is a
+    /// knee, the lower group's own levels as well.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// <b>The evenly spaced levels are always drawn, where they always were.</b> Where the
+    /// electrodes fall into groups more than a decade apart, a further
+    /// <see cref="LowerGroupLevels"/> either side of earth are added inside the lower group - at a
+    /// quarter, a half and three quarters of its top, which is ten knees - so the lower group's
+    /// field is drawn as well as the higher's. On the three-section linear ion trap that is
+    /// +-65, +-130 and +-195 V among the rods, beside twelve levels 2.6 kV apart around the dynodes.
+    /// </para>
+    /// <para>
+    /// <b>Added rather than respaced, because respacing lost the other picture.</b> The first
+    /// version of this spaced all twelve evenly in <c>asinh(V / knee)</c>, which drew the trap
+    /// and, on the Astral analyzer - whose few-volt ion-foil stripes sit beside kilovolt mirrors -
+    /// spent the lines on the mirrors' fringe in the drift region and left the mirrors' own
+    /// focusing field with three. Which group a picture is about is not something the potentials
+    /// say, so both are drawn.
+    /// </para>
+    /// </remarks>
+    internal static IReadOnlyList<double> LevelValues(double floor, double ceiling, double? knee)
+    {
+        var values = new List<double>(EquipotentialCount + (2 * LowerGroupLevels));
+
+        for (var n = 1; n <= EquipotentialCount; n++)
+        {
+            values.Add(floor + ((ceiling - floor) * n / (EquipotentialCount + 1.0)));
+        }
+
+        if (knee is { } k && k > 0.0)
+        {
+            var top = 10.0 * k;
+
+            for (var i = 1; i <= LowerGroupLevels; i++)
+            {
+                foreach (var level in new[] { -top * i / (LowerGroupLevels + 1.0), top * i / (LowerGroupLevels + 1.0) })
+                {
+                    // Only inside the picture's range, and not on top of an evenly spaced level.
+                    if (level > floor && level < ceiling
+                        && values.All(v => Math.Abs(v - level) > 1e-9 * Math.Max(1.0, Math.Abs(ceiling - floor))))
+                    {
+                        values.Add(level);
+                    }
+                }
+            }
+        }
+
+        values.Sort();
+
+        return values;
     }
 
     /// <summary>The potential sampled over the section plane, z = 0.</summary>
@@ -2220,6 +2308,9 @@ public static class ViewportCommand
 
     /// <summary>Equipotential levels drawn between the lowest and highest potential.</summary>
     private const int EquipotentialCount = 12;
+
+    /// <summary>Levels added either side of earth inside a lower group of electrodes (<see cref="LevelValues"/>).</summary>
+    private const int LowerGroupLevels = 3;
 
     /// <summary>Differencing step for the outward normal, in metres.</summary>
     /// <remarks>
