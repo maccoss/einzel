@@ -177,4 +177,18 @@ public sealed class LegendRowTests(ITestOutputHelper output)
 
         return brush.GradientStops.MinBy(s => Math.Abs(s.Offset - 0.5))!.Color;
     }
+
+    /// <summary>A bent potential scale says so on its row, with the knee; a straight one says nothing.</summary>
+    [Fact]
+    public void ABentScaleSaysSo()
+    {
+        var bent = new LegendRow(new ColorScale("field", "V", -15000, 15000, Diverging: true, Knee: 26.0));
+        var straight = new LegendRow(new ColorScale("field", "V", -500, 500, Diverging: true));
+
+        Assert.True(bent.HasNote);
+        Assert.Contains("arcsinh", bent.Note, StringComparison.Ordinal);
+        Assert.Contains("26 V", bent.Note, StringComparison.Ordinal);
+        Assert.False(straight.HasNote);
+        Assert.Equal(string.Empty, straight.Note);
+    }
 }

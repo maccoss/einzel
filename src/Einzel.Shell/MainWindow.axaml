@@ -237,7 +237,7 @@
       <ItemsControl x:Name="Legend" DockPanel.Dock="Bottom" Margin="10,6" IsVisible="False">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="shell:LegendRow">
-            <Grid ColumnDefinitions="78,Auto,*,Auto" Margin="0,2">
+            <Grid ColumnDefinitions="78,Auto,*,Auto" RowDefinitions="Auto,Auto" Margin="0,2">
               <TextBlock Grid.Column="0" Text="{Binding Quantity}" FontSize="11"
                          Foreground="#707880" VerticalAlignment="Center" />
               <TextBlock Grid.Column="1" Text="{Binding Low}" FontSize="11"
@@ -246,6 +246,9 @@
                       Background="{Binding Swatch}" VerticalAlignment="Center" />
               <TextBlock Grid.Column="3" Text="{Binding High}" FontSize="11"
                          Foreground="#303840" VerticalAlignment="Center" Margin="6,0,0,0" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding Note}"
+                         IsVisible="{Binding HasNote}" FontSize="10" Foreground="#707880"
+                         Margin="0,1,0,0" />
             </Grid>
           </DataTemplate>
         </ItemsControl.ItemTemplate>

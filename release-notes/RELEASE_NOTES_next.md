@@ -1014,3 +1014,18 @@ Carried forward from v26.1.0 until they change:
   re-meshes, as before. Stills and mesh exports also fly each ion once, so they are drawn in
   about half the flight time; a drawn path may place its points slightly differently along
   the same flight, and always ends exactly where the ion did.
+
+- **The window draws a low-voltage structure's field beside a kilovolt one.** The viewport drew
+  twelve equipotentials evenly across the whole potential range, so on the three-section linear
+  ion trap, whose -15 kV conversion dynodes sit beside 257 V of RF, the lines were 2.6 kV apart
+  and none fell inside the trap. Where a model's electrodes fall into groups more than a decade
+  apart, the picture now adds three equipotentials either side of earth inside the lower group
+  and colors everything on an arcsinh scale, so the trap's rods and field are drawn in color
+  rather than near-white; the legend says so, with the scale's knee. A model whose electrodes are
+  all within a decade of each other is drawn exactly as before. Of the shipped models that fly
+  ions, the two Astral analyzers and the 3-D linear ion trap change.
+- **A guide to the window, with the linear ion trap.** `docs/guide-linear-ion-trap.md` takes the
+  three-section linear ion trap from the template through looking at it, holding an ion, ejecting
+  it onto a conversion dynode, a packet of 24 ions, the results, the journal and the gas, with
+  pictures of each step.
+
