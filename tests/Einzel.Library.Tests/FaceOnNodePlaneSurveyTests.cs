@@ -69,7 +69,7 @@ public sealed class FaceOnNodePlaneSurveyTests(ITestOutputHelper output) : IDisp
     /// were cut. (The PNNL funnel was a second, one of whose ring faces was a rounding clear of
     /// its column of nodes, in 200 places, until its mesh was moved off its ring faces.) <b>Nodes on a face of the domain</b>, where a conductor's end and the
     /// last plane of nodes agree to a rounding: both Astral models' foil mesh at its upper z
-    /// face, and the Paul trap's ring at the outer wall. <b>Which half of one rod holds a seam
+    /// face (and the Paul trap's ring at the outer wall, until it was carried a cell past it). <b>Which half of one rod holds a seam
     /// node</b>, in the linear ion traps, where both halves hold the same thing.
     /// </remarks>
     private static readonly Dictionary<string, int> MovedByTheSlack = new(StringComparer.Ordinal)
@@ -82,7 +82,6 @@ public sealed class FaceOnNodePlaneSurveyTests(ITestOutputHelper output) : IDisp
         // seam between conductors at one potential.
         ["template linear-ion-trap-3d, field 1"] = 134,
         ["template linear-ion-trap-3d, field 2"] = 135,
-        ["template paul-trap, field 0"] = 12,
         ["template rectilinear-trap, field 0"] = 2,
         ["example linear-ion-trap-ejected, field 0"] = 85,
         ["example linear-ion-trap-held, field 0"] = 85,

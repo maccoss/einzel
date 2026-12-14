@@ -134,10 +134,12 @@ long as no face that crosses the wall does so on a line of nodes. A conductor me
 to *be* the edge - a cap lying in it - is an edge profile. The ring stacks and the
 Kingdon trap follow the rule now: each electrode that reaches a grounded wall is written
 as running one cell past it (`outerRadius + cellSize`), which is the same solve to the
-bit. Eleven shipped solved elements still break it and are measured harmless - three or
-four ring corners each on the funnels and the traveling-wave guide, the einzel lens
-(left for the tutorial, which teaches the fix on it) and the Paul trap; the two mirrors'
-end caps broke it harmfully and are edge profiles now (below).
+bit. The funnels and the traveling-wave guide, whose ring corners crossed the wall on a
+line of nodes, moved their mesh a tenth of a cell instead, and the Paul trap carries its
+ring's outline a cell past the wall, which changes its solve by rounding and was measured
+again ("Holes in the endcaps, and the stretched trap", below). One shipped solved element still
+breaks the rule, the einzel lens, left for the tutorial, which teaches the fix on it; the
+two mirrors' end caps broke it harmfully and are edge profiles now (below).
 
 **Write the description for someone who has never seen the platform.** There are
 no forum posts and no decades of example files to fall back on. Say what the
@@ -2200,6 +2202,20 @@ over every geometry, both meshes and holds up to 2000 cycles; that wider sweep w
 on this one.) So no result moved for that reason; the criterion is now the physical one
 regardless.
 
+**Every edge here was measured again when the ring was carried past the grounded wall**
+(2026-12-13). The ring's outer face had been the domain's outer wall, so 35 nodes on that wall
+held the ring's potential or zero by the last bit of the arithmetic (`mesh.node-on-shared-face`).
+Its two outer vertices now sit a cell past the wall and nothing trips. The field is the same to
+every printed digit - multipoles, effective radii, curvature ratios, secular lines and the
+Forbes comparison - but the solve differs by rounding, about 1.7e-15 V of a volt, and that is
+enough to re-draw every single-ion edge of a holed trap inside the strip it lies in: the
+two-holed bisection at 1e-9 went from 758.59-758.79 V to 757.62-757.81, the stretched one from
+846.48-846.68 to 845.12-845.31. The 200-ion edges moved by 0.0001 of q_eff at most and the
+stretch's recovery from 0.00299 to 0.00298. The ideal trap's edges did not move. One control
+moved more than its neighbors: beta at a 1.6 mm launch and 600 V, where the hyperboloids'
+truncation bites, 1.16453 to 1.16952. **No conclusion changed**, and the tables below are the
+new measurements.
+
 Measured at a 0.05 mm launch, shipped mesh, the edge held for **800 cycles**
 (`PaulTrapEndcapHoleDynamics.SecularFrequencyAndEdge`). `q_eff` uses the effective radius from
 the field's curvature; `q_nom` the declared 4 mm.
@@ -2207,9 +2223,9 @@ the field's curvature; `q_nom` the declared 4 mm.
 | geometry | beta_z at q_eff = 0.5, measured / Mathieu | edge (V), 800 cycles | edge, q_eff | edge, q_nom |
 | --- | --- | --- | --- | --- |
 | ideal | 0.37358 / 0.37374 (0.9996) | 740.43-740.62 | **0.9056-0.9058** | 0.905 |
-| both holes | 0.37387 / 0.37374 (1.0003) | 758.59-758.79 | **0.9183-0.9185** | 0.927 |
+| both holes | 0.37387 / 0.37374 (1.0003) | 757.62-757.81 | **0.9171-0.9174** | 0.926 |
 | exit hole only | 0.37387 / 0.37374 (1.0003) | 748.05-748.24 | 0.9102-0.9105 | 0.914 |
-| holes + stretch | 0.37387 / 0.37374 (1.0003) | 846.48-846.68 | 0.9156-0.9158 | **1.034** |
+| holes + stretch | 0.37387 / 0.37374 (1.0003) | 845.12-845.31 | 0.9141-0.9143 | **1.033** |
 
 Those brackets are one bisection each at a relative tolerance of 1e-9, and **for the holed
 geometries the last figure belongs to the tolerance, not to the trap**
@@ -2218,15 +2234,15 @@ geometries the last figure belongs to the tolerance, not to the trap**
 | geometry | edge (V) at 1e-8 | at 1e-9 | at 1e-10 | q_eff over the three |
 | --- | --- | --- | --- | --- |
 | ideal | 740.43-740.62 | 740.43-740.62 | 740.43-740.62 | 0.9056-0.9058 |
-| both holes | 759.38-759.57 | 758.59-758.79 | 758.01-758.20 | 0.9176-0.9195 |
+| both holes | 759.38-759.57 | 757.62-757.81 | 758.59-758.79 | 0.9171-0.9195 |
 | exit hole only | 747.85-748.05 | 748.05-748.24 | 748.05-748.24 | 0.9100-0.9105 |
-| holes + stretch | 846.88-847.07 | 846.48-846.68 | 845.12-845.31 | 0.9141-0.9162 |
+| holes + stretch | 845.90-846.09 | 845.12-845.31 | 846.88-847.07 | 0.9141-0.9162 |
 
 **The first write-up said a tolerance of 1e-8 or 1e-10 moved no edge. That was measured through
 a parameter the flight ignored** - the helper took a tolerance and passed the integrator a
 constant - so it compared each run with itself. Wired through and measured, the ideal trap's
-bracket is the same at all three to the bit, and the holed ones move by up to two parts in a
-thousand of q. A test now checks the tolerance reaches the integrator at all, by step count.
+bracket is the same at all three to the bit, and the holed ones move by up to two and a half
+parts in a thousand of q. A test now checks the tolerance reaches the integrator at all, by step count.
 
 - **The effective radius describes the small-amplitude motion in every geometry**, to four
   parts in ten thousand (asserted to one in a thousand): the holes and the stretch change the
@@ -2240,9 +2256,9 @@ thousand of q. A test now checks the tolerance reaches the integrator at all, by
   does, by 0.0030 of q_eff - a quarter of what the holes moved it.** Bisected, holes plus
   stretch eject at 0.914-0.916 against 0.917-0.920: the difference is the width of either strip,
   and the single-ion test asserts windows for the two that overlap rather than an order between
-  them. Measured on a cloud of 200 ions the edges are 0.9146 and 0.9176, separated under every
+  them. Measured on a cloud of 200 ions the edges are 0.9147 and 0.9177, separated under every
   control - "The edge measured on an ensemble", below.
-- **In nominal terms the stretched, holed trap ejects at q_nom 1.034** - 14 percent more volts
+- **In nominal terms the stretched, holed trap ejects at q_nom 1.033** - 14 percent more volts
   than the ideal trap of the same declared r0. A q scale taken from the drawing is wrong by that
   much.
 
@@ -2253,16 +2269,20 @@ Windows and Linux.** Scanned in 0.25 V steps at a tolerance of 1e-9
 | geometry, shipped mesh | 200 cycles: first lost / last held | 800 cycles | 2000 cycles |
 | --- | --- | --- | --- |
 | ideal | 740.50 / 740.25 V (one step) | same | same |
-| both holes | 759.25 / **761.50** V | 757.50 / 758.25 | 757.50 / 758.25 |
-| exit hole only | 748.50 / 750.50 | 748.00 / 747.75 (one step) | 747.75 / 747.50 (one step) |
-| holes + stretch | 846.25 / 848.75 | 845.50 / 846.00 | 845.00 / 846.00 |
+| both holes | 759.00 / **760.50** V | 758.50 / 759.25 | 758.00 / 757.75 (one step) |
+| exit hole only | 748.50 / 748.75 | 748.25 / 748.75 | 748.25 / 748.00 (one step) |
+| holes + stretch | 846.25 / 849.25 | 846.25 / 848.75 | 845.00 / 848.75 |
 
 With holes, amplitudes are held above the first one lost, so a bisection has several crossings to
 land on, and which it lands on is decided by one marginal flight. **A longer hold narrows the
-strip and does not close it for two holes**: 2.25 V at 200 cycles, 0.75 V at 800 and at 2000 -
-and finer than the scan there are still islands, since the 800-cycle bisection above holds an
-ion at 758.59 V between scan points lost at 758.50 and 758.75. One hole does come down to a
-single step at 800 cycles. So the honest statement of the two-holed edge for one ion is the
+strip for one hole and for two, and does not for the stretched trap**: two holes 1.50 V at 200
+cycles and 0.75 V at 800, one hole 0.25 V and 0.50 V, both down to a single step at 2000; holes
+plus stretch 3.0, 2.5 and 3.75 V, an island at 848.75 V held for 2000 cycles. Before the ring
+was carried past the grounded wall (*Every edge here was measured again*, above), the two-holed strip was still 0.75 V wide at 2000
+cycles and one hole came down to a step at 800, so *which* strip closes at *which* hold is itself
+decided by the solve's last digits; that a holed edge is a strip at 200 and 800 cycles is not.
+Finer than the scan there are still islands: the 800-cycle bisection above loses an ion at
+757.81 V between scan points held at 757.75 and 758.00. So the honest statement of the two-holed edge for one ion is the
 strip, q_eff 0.917 to 0.920 with tolerance and launch included, and not a bracket 0.2 V wide; the
 edge of a cloud is one number with an interval, below.
 
@@ -2273,8 +2293,8 @@ larger, where the strip ran 759.25 to 762.50 V). The study's bisection from 600 
 two results the two platforms gave, so **the whole difference was the verdict of one marginal
 flight**. Its outcome depends on last-bit arithmetic - flying the same trap by re-weighting one
 solved field instead of recompiling it per amplitude flipped it the same way - but the
-arithmetic could only matter because the edge offered two places to land. On the present bore the
-same 200-cycle bisection gives 759.96-760.16 V here, and 759.38-759.57 and 759.77-759.96 V with
+arithmetic could only matter because the edge offered two places to land. On the present bore,
+before the ring was carried past the wall, the same 200-cycle bisection gave 759.96-760.16 V here, and 759.38-759.57 and 759.77-759.96 V with
 the launch moved a micrometre either way; at 800 cycles a micrometre of launch moves the
 bisected edge by up to 1.0 V. The earlier note that "the last digits belong to the platform's
 arithmetic" was therefore half right and misleading: the edge of a holed trap is not one place
@@ -2312,9 +2332,9 @@ the edge is measured as a property of a cloud (`PaulTrapEdgeEnsemble`, asserted 
 | --- | --- | --- | --- | --- |
 | ideal | +0.90 % | **0.9058** [0.9054, 0.9062] | 0.9032-0.9078 | 740.6 |
 | stretch only | +1.52 % | 0.9050 [0.9043, 0.9055] | 0.9006-0.9079 | 829.2 |
-| exit hole only | -0.59 %, hexapole -0.89 % | 0.9102 [0.9099, 0.9105] | 0.9064-0.9118 | 748.0 |
-| holes + stretch | -0.50 % | **0.9146** [0.9144, 0.9148] | 0.9122-0.9162 | 845.5 |
-| both holes | -2.10 % | **0.9176** [0.9174, 0.9179] | 0.9147-0.9201 | 758.1 |
+| exit hole only | -0.59 %, hexapole -0.89 % | 0.9102 [0.9099, 0.9105] | 0.9065-0.9118 | 748.1 |
+| holes + stretch | -0.50 % | **0.9147** [0.9145, 0.9150] | 0.9121-0.9166 | 845.6 |
+| both holes | -2.10 % | **0.9177** [0.9174, 0.9180] | 0.9148-0.9198 | 758.1 |
 
 The 10 to 90 percent width, 0.004 to 0.007, is the cloud's own: where an ion is lost depends on
 where and at what phase it started, in the ideal trap too. It is not the strip, which is a
@@ -2324,46 +2344,47 @@ property of one ion.
 
 | changed | ideal | both holes | holes + stretch | step between the two holed |
 | --- | --- | --- | --- | --- |
-| nothing (cloud 1) | 0.90583 | 0.91764 | 0.91456 | 0.00308 |
-| tolerance 1e-8 | 0.90583 | 0.91763 | 0.91460 | 0.00303 |
-| tolerance 1e-10 | 0.90583 | 0.91758 | 0.91473 | 0.00285 |
-| cloud 2 | 0.90597 | 0.91770 | 0.91476 | 0.00294 |
-| cloud 3 | 0.90598 | 0.91772 | 0.91500 | 0.00272 |
-| clouds 4 to 8 | not run | 0.91802, 0.91779, 0.91795, 0.91800, 0.91787 | 0.91481, 0.91496, 0.91484, 0.91487, 0.91496 | 0.00321, 0.00283, 0.00311, 0.00313, 0.00291 |
-| hold 2000 cycles | 0.90583 | 0.91706 | 0.91405 | 0.00301 |
-| 40 cells per r0 | 0.90580 | 0.91785 | 0.91415 | 0.00370 |
-| ball 0.065 mm | 0.90703 | 0.91881 | 0.91556 | 0.00325 |
-| ball 0.26 mm | 0.90372 | 0.91447 | 0.91210 | 0.00237 |
+| nothing (cloud 1) | 0.90583 | 0.91765 | 0.91470 | 0.00295 |
+| tolerance 1e-8 | 0.90583 | 0.91760 | 0.91467 | 0.00293 |
+| tolerance 1e-10 | 0.90583 | 0.91757 | 0.91472 | 0.00285 |
+| cloud 2 | 0.90597 | 0.91779 | 0.91473 | 0.00306 |
+| cloud 3 | 0.90598 | 0.91780 | 0.91482 | 0.00298 |
+| clouds 4 to 8 | not run | 0.91783, 0.91795, 0.91783, 0.91792, 0.91781 | 0.91492, 0.91503, 0.91466, 0.91500, 0.91485 | 0.00291, 0.00292, 0.00317, 0.00292, 0.00296 |
+| hold 2000 cycles | 0.90581 | 0.91698 | 0.91409 | 0.00289 |
+| 40 cells per r0 | 0.90580 | 0.91778 | 0.91419 | 0.00359 |
+| ball 0.065 mm | 0.90703 | 0.91902 | 0.91564 | 0.00338 |
+| ball 0.26 mm | 0.90372 | 0.91433 | 0.91205 | 0.00228 |
 
 - **Tolerance: stable.** The ideal trap loses the same ions at all three (in the 64-ion test, 0
   of 896 flights change sides between 1e-8 and 1e-9). With holes individual flights do change
-  sides - 73 of 1024 for both holes, 41 of 896 with the stretch - and the edge moves 0.0002 or
+  sides - 65 of 1024 for both holes, 58 of 896 with the stretch - and the edge moves 0.0002 or
   less, inside its interval. That is the coin of the single-ion measurement, averaged.
-- **Cloud: stable, and the bootstrap interval is a little narrow.** Over eight independent
-  clouds the two-holed edge is 0.91784 with a standard deviation of 0.00015 and the stretched
-  one 0.91485 with 0.00014, against a bootstrap interval of about plus or minus 0.0002 at 95
-  percent: two standard deviations between clouds are 0.0003. **The between-cloud spread is the
-  error bar to use** for a 200-ion edge - this project's own finding about bootstraps over one
-  realization of a chaotic ensemble.
+- **Cloud: stable.** Over eight independent clouds the two-holed edge is 0.91782 with a
+  standard deviation of 0.00009 and the stretched one 0.91484 with 0.00014, against a bootstrap
+  interval of about plus or minus 0.0002 to 0.0003 at 95 percent. **The between-cloud spread is
+  the error bar to use** for a 200-ion edge - this project's own finding about bootstraps over
+  one realization of a chaotic ensemble. Here the two agree; on the solve before the ring was
+  carried past the wall the spread between clouds was 0.00015 and the bootstrap a little narrow
+  against it.
 - **Hold: not stable for the holed edges, and it moves them together.** From 800 to 2000 cycles
-  both fall, by 0.0006 and 0.0005, more than their intervals; the ideal trap's does not move in
-  the fifth figure. Slow growers just above the edge need longer than 800 cycles to reach an
-  endcap, so a holed edge quoted to better than 0.0006 is the edge *at that hold*. The step
-  between them is unchanged, 0.0030.
+  both fall, by 0.0007 and 0.0006, more than their intervals; the ideal trap's moves 0.00002.
+  Slow growers just above the edge need longer than 800 cycles to reach an endcap, so a holed
+  edge quoted to better than 0.0007 is the edge *at that hold*. The step between them is
+  unchanged, 0.0029.
 - **Mesh: the largest single move in the step.** At 40 cells per r0 the two-holed edge rises
-  0.0002 (inside two standard deviations) and the stretched one falls 0.0004 (outside), so the
-  step reads 0.0037. One cloud at the finer mesh; whether that is the mesh or the draw was not
+  0.0001 (inside two standard deviations) and the stretched one falls 0.0005 (outside), so the
+  step reads 0.0036. One cloud at the finer mesh; whether that is the mesh or the draw was not
   separated, and it is taken as the upper end of the step's uncertainty.
 - **Cloud size: every edge falls as the cloud grows**, the ideal trap's too (0.9070, 0.9058,
   0.9037 at 0.065, 0.13 and 0.26 mm), which is the edge's dependence on amplitude; the step is
-  0.0033, 0.0031 and 0.0024. The numbers here are for the 0.13 mm ball.
+  0.0034, 0.0030 and 0.0023. The numbers here are for the 0.13 mm ball.
 
 **So the question has an answer. The stretch brings the two-holed trap's edge back toward the
-ideal by 0.0030 of q_eff**: 0.00299 with a standard error of 0.00006 over eight paired clouds of
-200 ions (standard deviation between clouds 0.00017), and between 0.0027 and 0.0037 under every
+ideal by 0.0030 of q_eff**: 0.00298 with a standard error of 0.00003 over eight paired clouds of
+200 ions (standard deviation between clouds 0.00009), and between 0.0028 and 0.0036 under every
 control above at this cloud size. The holes move the edge out by 0.0120 (0.9058 to 0.9178), so
-**the stretch recovers a quarter of it** - 23 to 31 percent across the controls - and the
-stretched, holed trap still ejects 0.0088 above the ideal one. The two holed geometries'
+**the stretch recovers a quarter of it** - 24 to 30 percent across the controls at this cloud
+size - and the stretched, holed trap still ejects 0.0090 above the ideal one. The two holed geometries'
 intervals are separated in every row of the table, and the test asserts the order and the step
 on 64 ions and on a second cloud.
 
@@ -2372,11 +2393,11 @@ on 64 ions and on a second cloud.
 
 | stretch | A4/A2 | A6/A2 | r0_eff (mm) | edge, q_eff [95 %] | step from the row above |
 | --- | --- | --- | --- | --- | --- |
-| 0 | -2.10 % | -3.8 % | 4.0189 | 0.9176 [0.9174, 0.9179] | |
-| 0.0535 | -1.10 % | -2.9 % | 4.1337 | 0.9161 [0.9158, 0.9164] | -0.0015 |
-| 0.107 | -0.50 % | -1.8 % | 4.2516 | 0.9146 [0.9144, 0.9148] | -0.0016 |
-| 0.160 | -0.18 % | -0.5 % | 4.3704 | 0.9132 [0.9130, 0.9133] | -0.0014 |
-| 0.214 | -0.23 % | +0.5 % | 4.4934 | 0.9123 [0.9122, 0.9125] | -0.0009 |
+| 0 | -2.10 % | -3.8 % | 4.0189 | 0.9177 [0.9174, 0.9180] | |
+| 0.0535 | -1.10 % | -2.9 % | 4.1337 | 0.9161 [0.9158, 0.9163] | -0.0016 |
+| 0.107 | -0.50 % | -1.8 % | 4.2516 | 0.9147 [0.9145, 0.9150] | -0.0014 |
+| 0.160 | -0.18 % | -0.5 % | 4.3704 | 0.9132 [0.9130, 0.9133] | -0.0015 |
+| 0.214 | -0.23 % | +0.5 % | 4.4934 | 0.9122 [0.9120, 0.9123] | -0.0010 |
 
 (The 0.160 edge was flown at a stretch of 0.160 and its multipoles measured at 0.1605.) **The
 edge falls at every step, five separated intervals in order**, which is much stronger evidence
@@ -2384,8 +2405,8 @@ than two points that the stretch is what moves it. **It does not follow the octu
 the octupole stops rising at one and a half times the shipped stretch - the test was first
 written expecting it to rise at every step, and failed at the last - while the edge goes on
 falling, with the 12-pole, which crosses zero. The main table says the same: one hole and holes
-plus stretch have nearly the same octupole (-0.59 and -0.50 percent) and edges 0.0044 apart. And
-even twice the shipped stretch brings back under half of what the holes did (0.0053 of 0.0120);
+plus stretch have nearly the same octupole (-0.59 and -0.50 percent) and edges 0.0045 apart. And
+even twice the shipped stretch brings back under half of what the holes did (0.0055 of 0.0118);
 no stretch in this range restores the ideal trap's edge. The stretch alone, on the ideal shape,
 lowers the edge by 0.0008, which one cloud does not resolve (the intervals touch).
 

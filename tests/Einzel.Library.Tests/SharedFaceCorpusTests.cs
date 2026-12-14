@@ -50,13 +50,13 @@ namespace Einzel.Library.Tests;
 /// <see cref="WithItsMeshShiftRemovedARingStackTrips"/> is the control: with the shift taken
 /// out, each trips on exactly the nodes it did.
 /// The two Paul trap examples, whose ring is a rectangle, carry it a cell past the wall and
-/// solve and fly as they did, to the bit. Two are left as they were on purpose: the einzel
-/// lens, whose warning the first tutorial teaches a reader to clear, and the Paul trap
-/// template, whose ring is an outline: carried past the wall it trips on nothing and solves
-/// 1.7e-15 V of a volt differently, which is enough to move every edge its holed variants
-/// publish within their own scatter (the two-hole edge bisected at 758.59 to 758.79 V reads
-/// 757.62 to 757.81), and most of those were measured by hand. So the list is pinned, and any
-/// change to it - a new trip, or one gone - fails until somebody measures it.
+/// solve and fly as they did, to the bit. The Paul trap template's ring is an outline:
+/// carried past the wall it trips on nothing and solves about 1.7e-15 V of a volt
+/// differently, which moved edges its holed variants publish within their own scatter, so it
+/// was carried past only once those were measured again (the changelog has what moved). One
+/// is left on purpose: the einzel lens, whose warning the first tutorial teaches a reader to
+/// clear. So the list is pinned, and any change to it - a new trip, or one gone - fails until
+/// somebody measures it.
 /// </para>
 /// </remarks>
 public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposable
@@ -68,7 +68,6 @@ public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposabl
     private static readonly Dictionary<string, int> AgainstTheGroundedWall = new(StringComparer.Ordinal)
     {
         ["template einzel-lens, field 0"] = 148,
-        ["template paul-trap, field 0"] = 35,
     };
 
     /// <summary>The templates whose electrodes are carried past a grounded wall, and what each tripped flush with it.</summary>
