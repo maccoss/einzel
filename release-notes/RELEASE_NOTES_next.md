@@ -1022,3 +1022,8 @@ Carried forward from v26.1.0 until they change:
   the 200-ion edges moved by at most 0.0001 of q, single-ion edges moved within the strip they
   were already known to lie in, and no conclusion changed. Stored results of this template read
   as out of date, because the model changed.
+
+- **Einzel has an icon and a logo.** The window, its executable, the installer and its Start menu
+  and desktop shortcuts now carry an icon: an einzel lens, three tubes with the middle one at high
+  voltage and a beam focused through a crossover. At 16 to 32 pixels a simplified version is used.
+  The README opens with the logo. Both are drawn in VectorCraft from `art/make.py`.
