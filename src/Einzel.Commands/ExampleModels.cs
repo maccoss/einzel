@@ -58,7 +58,11 @@ public static class ExampleModels
     /// to say not in the EX-2 release gate that runs on every change.
     /// </para>
     /// <para>
-    /// Named <c>example.something.vti</c> and written under that whole name, so two
+    /// And geometry: a part drawn in a CAD program is a STEP file the model names, so an
+    /// example built from parts carries them the same way.
+    /// </para>
+    /// <para>
+    /// Named <c>example.something.vti</c> or <c>.step</c> and written under that whole name, so two
     /// examples cannot collide over a file called <c>pressure.vti</c> and a file
     /// carried out of the corpus keeps the name its model refers to. The model
     /// references it by file name alone, resolved against the model document's own
@@ -70,7 +74,7 @@ public static class ExampleModels
     [
         .. Assembly.GetManifestResourceNames()
             .Where(n => n.StartsWith(Prefix + name + ".", StringComparison.Ordinal)
-                && n.EndsWith(".vti", StringComparison.Ordinal))
+                && (n.EndsWith(".vti", StringComparison.Ordinal) || n.EndsWith(".step", StringComparison.Ordinal)))
             .Select(n => n[Prefix.Length..])
             .Order(StringComparer.Ordinal),
     ];

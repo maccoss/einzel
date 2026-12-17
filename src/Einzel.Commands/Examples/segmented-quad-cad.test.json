@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "0.1",
+  "name": "segmented-quad-cad",
+  "description": "Arithmetic. Every ion arrives, because the RF holds m/z 500 at q = 0.403 in the main section and 0.343 in the end ones, inside the tabulated limit of 0.908; and the time is 24.5 mm at 5 eV, 67 mm at 7 eV and 24.5 mm at 9 eV, 71.55 us, to two percent for the width of the steps between sections. With the RF off a 300 K beam spreads past the 4 mm detector on the way.",
+  "model": "../models/segmented-quad-cad.json",
+  "expect": [
+    {
+      "figureOfMerit": "transmission",
+      "value": 1.0,
+      "unit": "1",
+      "tolerance": 1e-09
+    },
+    {
+      "figureOfMerit": "flightTime",
+      "value": 71.545,
+      "unit": "us",
+      "tolerance": 0.02
+    }
+  ]
+}

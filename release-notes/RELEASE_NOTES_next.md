@@ -1044,3 +1044,6 @@ Carried forward from v26.1.0 until they change:
 - **A held ion is no longer printed as lost.** `einzel run` on a trap printed its held ions as
   "lost ... on still in flight at the time limit" above "confined 100.0 %"; it now prints them as
   "in flight ... at the time limit". The `--json` ledger is unchanged.
+- **New example, `segmented-quad-cad`**: a three-section RF quadrupole whose rods were drawn
+  in a CAD program and are read from STEP files. `einzel new models/quad.json --from-example
+  segmented-quad-cad` writes the model with its parts.

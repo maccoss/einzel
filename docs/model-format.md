@@ -801,6 +801,11 @@ volume and area. A three-tube lens from that program focuses within 0.13% of the
 tubes typed, and a quadrupole of four of its hyperbolic rods gives the field of the typed
 rods to 6 parts in 10,000. Files from other CAD programs have not been tried.
 
+The shipped example is `segmented-quad-cad`: `einzel new models/quad.json --from-example
+segmented-quad-cad` writes the model and its two parts, an end rod and a main rod, each used
+four times by `repeat` and `rotate` (and the end rod again at the exit, by `offsetZ`) to make
+the twelve rods of a three-section quadrupole.
+
 **It is exact for the triangles and no rounder than they are.** A cylinder exported as
 sixty flat facets is a sixty-sided prism here, and a finer solve converges on the prism. A
 sphere of 224 / 960 / 3,968 triangles solves to within 1.96 / 0.35 / 0.10 V of the true
