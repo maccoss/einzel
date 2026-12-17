@@ -816,9 +816,9 @@ hyperbolic rod into the three axial sections a linear ion trap is cut into. A `p
 
 ```json
 {
-  "name": "centreXPlusUpper", "shape": "prism", "axis": "z",
-  "lower": { "expression": "-centreHalfLength", "unit": "mm" },
-  "upper": { "expression": "centreHalfLength", "unit": "mm" },
+  "name": "centerXPlusUpper", "shape": "prism", "axis": "z",
+  "lower": { "expression": "-centerHalfLength", "unit": "mm" },
+  "upper": { "expression": "centerHalfLength", "unit": "mm" },
   "vertices": [ ...the same runs and corners a polygon takes... ],
   "potential": { "expression": "dcOffset", "unit": "V" },
   "taps": [ { "drive": "rf", "amplitude": { "expression": "-rfAmplitude", "unit": "V" } } ]

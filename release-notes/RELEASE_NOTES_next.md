@@ -1044,3 +1044,6 @@ Carried forward from v26.1.0 until they change:
 - **A held ion is no longer printed as lost.** `einzel run` on a trap printed its held ions as
   "lost ... on still in flight at the time limit" above "confined 100.0 %"; it now prints them as
   "in flight ... at the time limit". The `--json` ledger is unchanged.
+- The `linear-ion-trap-3d` template's own names use American spelling: `centreHalfLength` is
+  `centerHalfLength`, and the middle section's rods are `centerXPlusUpper` and so on. A model
+  made from the template earlier is unaffected.

@@ -896,7 +896,7 @@ z from -31.5 to 31.5 mm to the rods' ends:*
 `einzel render surface linear-ion-trap-3d.json --plane yz --offset-mm 0.3 --box-mm -14.25,-31.5,14.25,31.5 --cycle-mean`
 
 The picture is the template's axial well, read off the data (`--csv`) along the row nearest the
-axis (y = ±0.13 mm). The centre section's rods are plateaus at **0 V** and the end sections' at
+axis (y = ±0.13 mm). The center section's rods are plateaus at **0 V** and the end sections' at
 **3 V** (`endOffset`), each the median of over a thousand samples inside the rod. Along the axis
 the potential is **0.0005 V** at the trap's centre and stays under 0.04 V for |z| < 10 mm - the flat
 floor the ions sit on - then rises through 0.34 V at |z| = 15 mm and 1.4 V across the 1 mm gap

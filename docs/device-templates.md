@@ -3398,7 +3398,7 @@ the end sections' x pair and lowering their y pair is a change of Mathieu a, zer
 axis, and makes no well at all; the well comes from raising all four rods of a section
 together. Measured on the axis with the ends 3 V above the centre:
 
-| z from centre | 0 | 10 mm | 15 mm | 18 mm (centre section ends) | 22 mm | 26 mm |
+| z from center | 0 | 10 mm | 15 mm | 18 mm (center section ends) | 22 mm | 26 mm |
 | --- | --- | --- | --- | --- | --- | --- |
 | axis potential | 0.0006 V | 0.035 | 0.35 | 1.13 | 2.50 | 2.92 |
 
@@ -3432,7 +3432,7 @@ through the edge to 0.92, read on the cross-section's q scale of 0.8223:
 **The 0.27 % offset between the two is the field, not the sections.** The volume trap's
 quadrupole term at half the inscribed radius is **0.8207 of ideal at a 0.5 mm cell**
 (0.8109 at 1 mm) against the cross-section's 0.8223 - 0.19 % lower, converging upward
-with the mesh - and it is the same at the middle of the centre section and a quarter of the
+with the mesh - and it is the same at the middle of the center section and a quarter of the
 way to its end, so the end sections carrying the same RF do not weaken it inside the
 centre. A q per volt 0.19 % lower puts the resonance 0.19 % later on the ramp, which is
 the offset measured to within the twelve-ion sampling. The widths are not distinguishable

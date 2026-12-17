@@ -9255,3 +9255,14 @@ Two findings from Stage 1 that bear on the spec:
 - **Badges on the README**, after the lab's other repositories: CI, the latest release, downloads,
   the Apache 2.0 license, .NET 10, the MCP live-session server and the two platforms CI runs on.
   The release and download badges read "no releases" until 26.1.0 is published; it is still a draft.
+
+- **American spelling in `linear-ion-trap-3d`'s own names.** The parameter is
+  `centerHalfLength` (and `dynodeCenterX`), the middle section's rods are `centerXPlusUpper` and
+  its siblings, and the prose says center. A branch from September did this and was never
+  merged; the template has doubled since, so it was done again on the current one rather than
+  merged. Renamed in the generator and regenerated: the committed file was the old generator's
+  output byte for byte, and the new one with the spelling put back is the old one. The first
+  form of that check was vacuous - the generator writes to the working directory unless told
+  where, so it compared the committed file with itself. The format's own keys (`centreX`,
+  `centreY`, `centreZ`) are unchanged: they are the model format's and not this template's.
+  **Not done**: the same spelling in the names of eight other templates and in the format.

@@ -436,7 +436,7 @@ and 12 mm sections with a 2 mm-aperture plate lens at each end, which is the str
 
 | | measured on the axis |
 | --- | --- |
-| Well from the end sections 3 V above the centre | 0.0006 V at the centre, 0.35 at 15 mm, 1.13 at 18 mm (centre section's end), 2.92 at 26 mm |
+| Well from the end sections 3 V above the center | 0.0006 V at the center, 0.35 at 15 mm, 1.13 at 18 mm (center section's end), 2.92 at 26 mm |
 | Axial reach of a 300 K ion (kT = 26 mV) | **8.7 mm** with the end sections; 17.1 mm with 20 V lenses alone |
 | Excitation's transverse field over that reach | uniform to below 0.001 % (three sections); 0.2 % over the lens-confined cloud |
 | Excitation's axial component, centre 15 mm | 0.17 % of its transverse field |
