@@ -9255,3 +9255,11 @@ Two findings from Stage 1 that bear on the spec:
 - **Badges on the README**, after the lab's other repositories: CI, the latest release, downloads,
   the Apache 2.0 license, .NET 10, the MCP live-session server and the two platforms CI runs on.
   The release and download badges read "no releases" until 26.1.0 is published; it is still a draft.
+
+- **26.2.0 is cut as the first public release.** 26.1.0 was tagged and stayed a draft, so nobody
+  had it, and the notes accumulated since were a thousand lines written change by change against
+  a version nobody had used. The release's notes are written new, for a reader who has never
+  seen the program: what it is, how to install it, what it does, how it was checked, what it
+  does not do. This page is the change record. Bumping the version failed three tests, which was
+  worth a rehearsal: one had `26.1.0` typed into it and replaced nothing at the new version,
+  caught because it checks that its edit happened; it asks the build now.

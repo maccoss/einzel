@@ -3642,9 +3642,9 @@ What is true now (the findings are in `docs/changelog.md`, under "The pages a ne
   in `CLAUDE.md` and in `docs/architecture.md`, the electrode-shape lists, the shell's view
   count here and in `docs/shell.md`, the release pages' assets and checksum scope, and that no
   sentence names the WPF shell as a present fact.
-- **Still open.** No release is published (26.1.0 is a draft on GitHub): the installer and the
-  archives have been built by the workflow and installed by nobody, and the update check has
-  met a stub feed only. **The `UPD-1` to `UPD-12` register rows still read Not built** although
+- **Still open.** 26.2.0 is the first release cut for the public (26.1.0 was a draft and was
+  never published). The installer has been checked end to end on the machine it was developed on
+  and installed by nobody else, and the update check has met a stub feed only. **The `UPD-1` to `UPD-12` register rows still read Not built** although
   `Einzel.Update` and the window's notice exist; re-statusing them needs evidence row by row
   and was not done here. The tutorial test's first Linux run on CI found the report's
   warning count is the machine's (a convergence order fitted to noise), now held to the page's or

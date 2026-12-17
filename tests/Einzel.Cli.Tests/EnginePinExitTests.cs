@@ -33,7 +33,8 @@ public sealed class EnginePinExitTests : IDisposable
 
         var manifest = Path.Combine(_root, "extensions", "shortest", "extension.json");
         File.WriteAllText(manifest, File.ReadAllText(manifest).Replace(
-            "\"engineMinimum\": \"26.1.0\"", $"\"engineMinimum\": \"{engineMinimum}\"", StringComparison.Ordinal));
+            // Whatever version this build is: a version typed here broke at the next release.
+            $"\"engineMinimum\": \"{Einzel.Project.EngineBuild.Version.Split('+')[0]}\"", $"\"engineMinimum\": \"{engineMinimum}\"", StringComparison.Ordinal));
         Assert.Contains(engineMinimum, File.ReadAllText(manifest), StringComparison.Ordinal);
 
         var model = Path.Combine(_root, "models", "quad.json");
