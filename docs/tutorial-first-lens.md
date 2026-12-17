@@ -223,7 +223,6 @@ field 0  1025x65 at 0.1621 x 0.1875 mm (stretched)
           5 coarse level(s), 720 sweep(s), coarsest 99 node(s)
           peak |phi| 500 V
 solved in 271 ms
-  [Qualified] mesh.node-on-shared-face: field element 0 (solved2d): 148 mesh nodes on a grounded face of the solve domain lie on the surface of a conductor that holds something other than zero volts - for example the node at (36.1503906, 12) mm, where 'centre' meets the grounded top edge. ... Carry the conductor past the grounded face, so every node on the face is inside the conductor by any arithmetic, or stop it a fraction of a cell short, and keep any face that crosses the boundary off a line of nodes; ...
 ```
 
 How to read the report:
@@ -241,34 +240,26 @@ How to read the report:
 - **`peak |phi| 500 V`**: no potential exceeds the largest applied one. A higher
   peak would mean the solve had diverged.
 
-### The warning, and what to do about it
+### What a warning looks like
 
-Every warning has a severity. `Qualified` means the number is usable but carries a
-caveat you should know about. Warnings cannot be switched off; they travel with
-every number, file and figure the run produces.
+This model solves without a warning. Most real ones will show you one sooner or
+later, so it is worth causing one on purpose and then putting it right.
 
-This one says that the outer face of the centre tube lies exactly on the grounded
-edge of the solve domain. The domain edge is itself a 0 V electrode, so 148 nodes
-are claimed by both a 500 V conductor and a 0 V boundary, and which one wins is
-decided by the last bit of floating-point arithmetic. Refining the mesh cannot
-detect this, because a power-of-two mesh puts the same face on a node at every
-refinement.
-
-The fix it suggests is to carry the conductor past the edge. Open
-`models/einzel-lens.json` and find the `centre` electrode. Change its `maxY` from
+Open `models/einzel-lens.json` and find the `centre` electrode. Its outer face is
+carried one cell past the edge of the solve domain. Stop it exactly on the edge
+instead: change its `maxY` from
 
 ```json
-"maxY": { "expression": "outerRadius", "unit": "mm" },
+"maxY": { "expression": "outerRadius + cellSize", "unit": "mm" }
 ```
 
 to
 
 ```json
-"maxY": { "expression": "outerRadius + wallThickness", "unit": "mm" },
+"maxY": { "expression": "outerRadius", "unit": "mm" }
 ```
 
-Only the centre tube needs it, because the other two are at 0 V and agree with the
-grounded edge. Solve again:
+and solve again:
 
 ```
 $ einzel solve models/einzel-lens.json
@@ -278,12 +269,40 @@ field 0  1025x65 at 0.1621 x 0.1875 mm (stretched)
           5 coarse level(s), 720 sweep(s), coarsest 99 node(s)
           peak |phi| 500 V
 solved in 264 ms
+  [Qualified] mesh.node-on-shared-face: field element 0 (solved2d): 148 mesh nodes on a grounded face of the solve domain lie on the surface of a conductor that holds something other than zero volts - for example the node at (36.1503906, 12) mm, where 'centre' meets the grounded top edge. ... Carry the conductor past the grounded face, so every node on the face is inside the conductor by any arithmetic, or stop it a fraction of a cell short, and keep any face that crosses the boundary off a line of nodes; ...
 ```
 
-The warning is gone. In this lens it was harmless: the flight time in the next
-step is the same to every printed digit with and without the change, because the
-affected nodes are far from the beam. In a mirror whose end cap lies in the
-boundary it is not harmless, which is why it is reported every time.
+Every warning has a severity. `Qualified` means the number is usable but carries a
+caveat you should know about. Warnings cannot be switched off; they travel with
+every number, file and figure the run produces.
+
+This one says that the outer face of the centre tube now lies exactly on the
+grounded edge of the solve domain. The domain edge is itself a 0 V electrode, so
+148 nodes are claimed by both a 500 V conductor and a 0 V boundary, and which one
+wins is decided by a rule of the mesh and not by the geometry. Refining the mesh
+cannot detect this, because a power-of-two mesh puts the same face on a node at
+every refinement.
+
+The message ends with the fix: carry the conductor past the edge. Put the
+`centre` electrode back, from
+
+```json
+"maxY": { "expression": "outerRadius", "unit": "mm" }
+```
+
+to
+
+```json
+"maxY": { "expression": "outerRadius + cellSize", "unit": "mm" }
+```
+
+and the warning is gone. (The other two tubes do stop on the edge. They are at 0 V,
+the same as the edge, so there is nothing to disagree about.)
+
+In this lens it was harmless: the flight time in the next step is the same to every
+printed digit either way, because the affected nodes are far from the beam. In a
+mirror whose end cap lies in the boundary it is not harmless, which is why it is
+reported every time.
 
 ## 7. Fly an ion
 
@@ -364,8 +383,8 @@ The trajectory is simplified for drawing, but never by more than the tolerance
 printed on the figure (0.14 mm here). The ray bends by about a millimetre over
 160 mm, so three points draw it within that tolerance. Text stays text, so you can
 relabel the SVG, or a PDF (`--format pdf`), in a drawing program. A warning on the
-model goes onto the figure too: drawn before the fix in step 6, the same section
-carried a hatched band and a `QUALIFIED: mesh.node-on-shared-face` line.
+model goes onto the figure too: drawn with the edit in step 6 in place, the same
+section carried a hatched band and a `QUALIFIED: mesh.node-on-shared-face` line.
 
 A picture of the same scene as the 3-D viewport shows it:
 
@@ -391,8 +410,7 @@ $ einzel new models/lens-focus.json --from-template einzel-lens
 wrote ...\lens-tutorial\models\lens-focus.json from template:einzel-lens
 ```
 
-Make two edits in `models/lens-focus.json`. First, the same `maxY` change to the
-`centre` electrode as in step 6. Second, replace the detector
+In `models/lens-focus.json`, replace the detector
 
 ```json
 "detector": {

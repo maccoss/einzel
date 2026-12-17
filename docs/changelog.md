@@ -9255,3 +9255,16 @@ Two findings from Stage 1 that bear on the spec:
 - **Badges on the README**, after the lab's other repositories: CI, the latest release, downloads,
   the Apache 2.0 license, .NET 10, the MCP live-session server and the two platforms CI runs on.
   The release and download badges read "no releases" until 26.1.0 is published; it is still a draft.
+
+- **The einzel lens, the last shipped model with a warning on its first solve, has none.** Its
+  center tube ended exactly on the grounded edge of its solve, so 148 nodes were claimed by a
+  500 V conductor and a 0 V boundary, and the first thing a newcomer saw the program say was a
+  caveat. It had been left on purpose because the first tutorial taught a reader to clear it.
+  The tube is written a cell past the edge now, as the other templates' electrodes are, and it
+  is **the same solve to the bit**: none of 66,625 node values differs and the tutorial's
+  quoted numbers did not move. The tutorial keeps the lesson the other way round: the first
+  solve is clean, the reader stops the tube on the edge to see a warning, and puts it back.
+  `TutorialFirstLensTests` now requires the first solve to say nothing and the edited one to
+  warn. The list of shipped models on a grounded face is pinned empty
+  (`SharedFaceCorpusTests`), with the flush lens as one of its controls; two tests that
+  borrowed the lens's warning to check that warnings travel now make the flush lens themselves.

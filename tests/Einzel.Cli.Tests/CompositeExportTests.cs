@@ -141,7 +141,15 @@ public sealed class CompositeExportTests : IDisposable
     [Fact]
     public void AStaticFieldIsWrittenAsPotentialAndFieldAndMatchesTheProbeNodeByNode()
     {
+        // The center tube stopped exactly on the grounded edge, so that the solve has a finding
+        // for the file to carry; the template itself ends a cell past it and has none.
         var model = Model("template", "einzel-lens");
+        var text = File.ReadAllText(model);
+        var flush = text.Replace("outerRadius + cellSize", "outerRadius", StringComparison.Ordinal);
+
+        Assert.NotEqual(text, flush);
+        File.WriteAllText(model, flush);
+
         var volume = Read(Export(model, "--step-mm", "4"));
 
         Assert.Equal(volume.Counts[0] * volume.Counts[1] * volume.Counts[2], volume.Potential.Length);
