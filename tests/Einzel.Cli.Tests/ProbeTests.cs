@@ -256,10 +256,16 @@ public sealed class ProbeTests : IDisposable
     [Fact]
     public void TheAssembliesWarningsTravelOntoTheProbe()
     {
-        var model = Model("template", "einzel-lens");
-
         // The same finding `einzel solve` reports for this geometry: a mesh node on a face a
-        // conductor shares with the grounded boundary.
+        // conductor shares with the grounded boundary. The template ends its center tube a cell
+        // past that boundary and has none, so it is stopped on it here.
+        var model = Model("template", "einzel-lens");
+        var text = File.ReadAllText(model);
+        var flush = text.Replace("outerRadius + cellSize", "outerRadius", StringComparison.Ordinal);
+
+        Assert.NotEqual(text, flush);
+        File.WriteAllText(model, flush);
+
         using var document = Probe(model, "--at-mm", "50,0,0");
 
         Assert.Contains("mesh.node-on-shared-face", Codes(document));
