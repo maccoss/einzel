@@ -9255,3 +9255,18 @@ Two findings from Stage 1 that bear on the spec:
 - **Badges on the README**, after the lab's other repositories: CI, the latest release, downloads,
   the Apache 2.0 license, .NET 10, the MCP live-session server and the two platforms CI runs on.
   The release and download badges read "no releases" until 26.1.0 is published; it is still a draft.
+
+- **A field plateau does not cure the TIMS model's slow-ramp flattening.** The published
+  instruments gain resolving power as the fourth root of ramp time and the model gains it as
+  the 0.19 power on slow ramps; the likeliest reason on record was that its analyzer is one
+  linear field slope where the real tunnel has a plateau. Tested with the field rising over
+  the first half of the tunnel and constant over the second, everything else the same (256
+  intervals, Ridgeway's gas, 100 V, every ion collected): R = 20.17 / 39.17 / 57.03 / 74.65 at
+  8 / 32 / 128 / 512 ms against 21.91 / 37.31 / 51.12 / 66.93 for the single slope. **The
+  plateau is worth 12 per cent at both slow rungs and nothing in the slope: the exponent from
+  128 to 512 ms is 0.194 in both.** After three rungs the notes read "supports the plateau
+  explanation", on an exponent of 0.271 from 32 to 128 ms; the fourth rung, 17.2 hours, said
+  otherwise, so a slope still falling along a sweep is not evidence about where it settles.
+  Not established: the cause. Not run: a second mesh for the plateau model. No code or
+  template changed. `docs/device-templates.md`, "The mesh is not the same at both ends of the
+  ramp".
