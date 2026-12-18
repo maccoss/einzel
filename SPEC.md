@@ -187,7 +187,7 @@ before 0.33 may use the old keys, and reads to the same document; a stored manif
 result and an extension's manifest read whichever way they were written; the old verb and
 the old study words work and no help lists them. A model that declares 0.33 with an old key
 is refused, as any unknown property is, and the refusal gives the new spelling. The old
-spellings live in one file, `Einzel.Core/Model/LegacySpelling.cs`.
+spellings live in one file, `src/Einzel.Core/Model/LegacySpelling.cs`.
 
 **What does not**, stated: a template's own names changed with everything else, so a study
 or an `outline --set` naming a template's own parameter needs the new name; a script matching a
