@@ -51,7 +51,7 @@ public sealed class DeviceTemplateTests(ITestOutputHelper output)
         Assert.Contains(free, p => p.Name == "capToCap" && p.Minimum is not null && p.Maximum is not null);
         Assert.Contains(free, p => p.Name == "mirrorDepth" && p.Description is not null);
 
-        // Derived parameters are not free: an optimiser must not be handed a knob
+        // Derived parameters are not free: an optimizer must not be handed a knob
         // that is really a consequence of another knob.
         Assert.DoesNotContain(free, p => p.Name == "midPlane");
         Assert.True(model.Parameters.Parameters["midPlane"].IsDerived);

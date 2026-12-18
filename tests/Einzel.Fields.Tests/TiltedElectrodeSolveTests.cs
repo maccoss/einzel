@@ -10,17 +10,17 @@ namespace Einzel.Fields.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>This is the claim the capability rests on.</b> An asymmetric-track analyser's mirrors
-/// converge by a couple of hundred microns over a third of a metre — a sixth of a cell on
-/// the mesh such a thing is solved at. A rasterised boundary would round that to nothing in
+/// <b>This is the claim the capability rests on.</b> An asymmetric-track analyzer's mirrors
+/// converge by a couple of hundred microns over a third of a meter — a sixth of a cell on
+/// the mesh such a thing is solved at. A rasterized boundary would round that to nothing in
 /// every cell and the two mirrors would come out exactly parallel: the model would validate,
-/// solve, converge, and produce a drift that never reverses, which is the one behaviour the
+/// solve, converge, and produce a drift that never reverses, which is the one behavior the
 /// device exists for.
 /// </para>
 /// <para>
 /// Shortley–Weller stores how far a conductor is as a fraction of a cell, so it survives.
-/// The same property that made FLD-1's shape derivative legible — where a rasterised
-/// boundary made the discretisation a staircase function of electrode position, invisible
+/// The same property that made FLD-1's shape derivative legible — where a rasterized
+/// boundary made the discretization a staircase function of electrode position, invisible
 /// below one cell and percent-level above it — met again in a different place.
 /// </para>
 /// </remarks>
@@ -94,7 +94,7 @@ public sealed class TiltedElectrodeSolveTests(ITestOutputHelper output)
     private static double HalfTurnsFor(double convergence) =>
         Math.Atan(convergence / 0.008) / Math.PI;
 
-    /// <summary>A parallel pair is symmetric about its centre; a tilted one is not.</summary>
+    /// <summary>A parallel pair is symmetric about its center; a tilted one is not.</summary>
     /// <remarks>
     /// <para>
     /// <b>The control is the whole test.</b> With the plates parallel the geometry is
@@ -142,7 +142,7 @@ public sealed class TiltedElectrodeSolveTests(ITestOutputHelper output)
         Assert.True(
             tiltedAsymmetry > 1e-3,
             $"a {Convergence * 1e6:F0} um convergence — {Convergence * 0.5 / Cell:F3} of a cell "
-            + $"at each end — produced only {tiltedAsymmetry:E3} V of asymmetry. A rasterised "
+            + $"at each end — produced only {tiltedAsymmetry:E3} V of asymmetry. A rasterized "
             + "boundary rounds a sub-cell displacement to nothing; this needs the cut cell");
     }
 
@@ -151,8 +151,8 @@ public sealed class TiltedElectrodeSolveTests(ITestOutputHelper output)
     /// <para>
     /// <b>What separates a resolved boundary from a staircase.</b> The response to a small
     /// geometric perturbation is linear in it — that is FLD-1's whole premise — so a
-    /// discretisation carrying the tilt properly must report a proportional answer, while a
-    /// rasterised one is a step function of electrode position: identically zero below one
+    /// discretization carrying the tilt properly must report a proportional answer, while a
+    /// rasterized one is a step function of electrode position: identically zero below one
     /// cell, then percent-level, with nothing in between.
     /// </para>
     /// <para>
@@ -218,10 +218,10 @@ public sealed class TiltedElectrodeSolveTests(ITestOutputHelper output)
     /// the cure.
     /// </para>
     /// <para>
-    /// The practical consequence is a modelling rule: do not place a conductor face exactly
+    /// The practical consequence is a modeling rule: do not place a conductor face exactly
     /// on a cell boundary when the quantity of interest is a small geometric perturbation.
     /// Same shape as the parallel-plate example's two mistakes — the geometry, not the
-    /// discretisation, was what needed fixing.
+    /// discretization, was what needed fixing.
     /// </para>
     /// </remarks>
     [Fact]

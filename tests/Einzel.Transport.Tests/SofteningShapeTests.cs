@@ -33,8 +33,8 @@ public sealed class SofteningShapeTests(ITestOutputHelper output)
     /// <summary>
     /// The linear trap's line cloud: 10 mm along the axis, 50 um across, 40 macroparticles.
     /// The shape rule is an order of magnitude below the radius rule and is the closed form;
-    /// it is still above the transverse size, because forty points along ten millimetres
-    /// are a quarter of a millimetre apart, and the count the warning names brings it under.
+    /// it is still above the transverse size, because forty points along ten millimeters
+    /// are a quarter of a millimeter apart, and the count the warning names brings it under.
     /// </summary>
     [Fact]
     public void ALineCloudIsSoftenedAtItsOwnSpacingNotItsLength()

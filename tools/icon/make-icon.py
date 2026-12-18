@@ -1,7 +1,7 @@
 """Draws the Einzel application icon: an einzel lens in section, focusing a beam.
 
 Everything drawn is real. The electrodes are the tubes of the shipped `einzel-lens` template
-(coaxial, outer two earthed, centre at 850 V) cut along the axis, at their true proportions in
+(coaxial, outer two earthed, center at 850 V) cut along the axis, at their true proportions in
 mm, and the rays are trajectories the engine computed through the solved field. x and y share
 ONE scale (pixels per mm); nothing is stretched. Nothing is clipped: the whole outer radius
 fits in the frame. The rays are mirrored about the axis (the lens is axisymmetric), and the
@@ -12,13 +12,13 @@ HOW rays.json WAS PRODUCED (engine 26.1.0+f5810ae4986d13a0c37521650e4d7d53f848f0
     einzel init <dir>; cd <dir>
     einzel new models/lens.json --from-template einzel-lens
   then, per ray, a copy of lens.json with these parameters changed from the template default
-  (default in brackets): entranceLength 6 [30] mm, gap 2 [6] mm, centreLength 8 [24] mm,
-  driftLength 20 [100] mm, wallThickness 6 [7] mm, centrePotential 850 [500] V, and
+  (default in brackets): entranceLength 6 [30] mm, gap 2 [6] mm, centerLength 8 [24] mm,
+  driftLength 20 [100] mm, wallThickness 6 [7] mm, centerPotential 850 [500] V, and
   launchRadius = 0, 1, 2, 3 mm (one run each); boreRadius 5 mm, beamEnergy 1000 V, m/z 500
   and cellsPerRadius 24 unchanged; "transport.sampleInterval": 5 ns added so the path is
   finely sampled. Each run:
     einzel run models/<copy>.json --vtu
-  and the sampled path read from the Points of .einzel/<name>.trajectory.vtu (metres, in
+  and the sampled path read from the Points of .einzel/<name>.trajectory.vtu (meters, in
   the x-r half-plane; x along the axis, y the radius). Every run exited 0 and ended at the
   detector (x = 33 mm), not on an electrode. Ray crossing points of the axis come out at
   27.4 / 25.3 / 22.0 mm for r = 1 / 2 / 3 mm (outer rays focus sooner: spherical aberration).
@@ -52,7 +52,7 @@ def draw(size_hint):
     small = size_hint <= 32   # fewer, heavier rays where there are few pixels
     r_in, r_out = G["boreRadius"], G["outerRadius"]
     for tube in G["tubes"]:
-        color = CENTER if tube["name"] == "centre" else OUTER
+        color = CENTER if tube["name"] == "center" else OUTER
         for sign in (-1, 1):
             xa, ya = px(tube["x0"], sign * r_in)
             xb, yb = px(tube["x1"], sign * r_out)

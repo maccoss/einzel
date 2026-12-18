@@ -97,7 +97,7 @@ public sealed class VolumeOverlapTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The declaration changed and the discretisation did not, at any mesh - so every
+    /// The declaration changed and the discretization did not, at any mesh - so every
     /// Astral number measured from this template stands.
     /// </summary>
     /// <remarks>
@@ -125,7 +125,7 @@ public sealed class VolumeOverlapTests(ITestOutputHelper output)
     /// instead of 2 - far enough to leave the back of the board - fails it.
     /// </para>
     /// </remarks>
-    /// <param name="cellSize">The cell to compare the two declarations on, in metres.</param>
+    /// <param name="cellSize">The cell to compare the two declarations on, in meters.</param>
     [Theory]
     [InlineData(4e-3)]
     [InlineData(2e-3)]
@@ -153,7 +153,7 @@ public sealed class VolumeOverlapTests(ITestOutputHelper output)
         Assert.NotEqual(stripe.MaxY, was.First(e => e.Name == "foilNearAbove-0").MaxY);
 
         // A box around one stripe and the board behind it, which is where the two
-        // declarations differ - the rest of a 730 mm analyser is identical by
+        // declarations differ - the rest of a 730 mm analyzer is identical by
         // construction and costs a hundred times as much to compare.
         var grid = Grid3D.OverBox(
             stripe.MinX - 0.004,

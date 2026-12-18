@@ -56,10 +56,10 @@ namespace Einzel.Transport.Diffusion;
 public sealed class PonderomotiveField : IElectrostaticField
 {
     /// <summary>
-    /// Differencing step for a field with no resolution of its own, in metres.
+    /// Differencing step for a field with no resolution of its own, in meters.
     /// </summary>
     /// <remarks>
-    /// A micrometre: below anything this engine meshes and far above the scale where
+    /// A micrometer: below anything this engine meshes and far above the scale where
     /// cancellation in a double would start to matter.
     /// </remarks>
     private const double DefaultStepM = 1e-6;
@@ -89,7 +89,7 @@ public sealed class PonderomotiveField : IElectrostaticField
     /// </param>
     /// <param name="samplesPerCycle">
     /// How finely the drive cycle is sampled when averaging. Sixteen resolves a
-    /// sinusoid to well under a per cent and a rectangular wave to its duty cycle.
+    /// sinusoid to well under a percent and a rectangular wave to its duty cycle.
     /// </param>
     /// <param name="collisionRateAt">
     /// The momentum-transfer rate at a point, or null where the gas is uniform. A
@@ -165,9 +165,9 @@ public sealed class PonderomotiveField : IElectrostaticField
         var damped = (AngularFrequencySi * AngularFrequencySi) + (collisionRateSi * collisionRateSi);
 
         // Psi = q^2 E0^2 / (4 m (Omega^2 + nu^2)), and the mean square of the
-        // oscillating field over a cycle is E0^2 / 2 for a linear polarisation - so
+        // oscillating field over a cycle is E0^2 / 2 for a linear polarization - so
         // in terms of that mean square the coefficient is q^2 / (2 m (...)), which
-        // is also the right generalisation when the field traces an ellipse.
+        // is also the right generalization when the field traces an ellipse.
         _scale = chargeSi * chargeSi / (2.0 * massSi * damped);
 
         Suppression = AngularFrequencySi * AngularFrequencySi / damped;
@@ -207,7 +207,7 @@ public sealed class PonderomotiveField : IElectrostaticField
     public bool IsGraded => _rateAt is not null;
 
     /// <summary>How much collisions weaken the well at a point.</summary>
-    /// <param name="position">Where, in metres.</param>
+    /// <param name="position">Where, in meters.</param>
     /// <returns>Omega^2 / (Omega^2 + nu(x)^2), between zero and one.</returns>
     /// <remarks>
     /// One where the drive is far faster than the collisions and the textbook
@@ -274,10 +274,10 @@ public sealed class PonderomotiveField : IElectrostaticField
     public double ResolutionLength => _driven.ResolutionLength;
 
     /// <summary>
-    /// The central-difference step the effective field is taken over, in metres.
+    /// The central-difference step the effective field is taken over, in meters.
     /// </summary>
     /// <remarks>
-    /// Half the resolution of whatever is underneath, or a micrometre where that is
+    /// Half the resolution of whatever is underneath, or a micrometer where that is
     /// infinite. Reported because a caller that caches the well has to cache it at
     /// exactly the points the gradient asks about, and a step it guessed at would
     /// give a different answer from the one this class computes.
@@ -361,7 +361,7 @@ public sealed class PonderomotiveField : IElectrostaticField
     public double WellAt(in Vec3 position) =>
         ScaleAt(in position) * MeanSquareOscillating(in position) / _chargeSi;
 
-    /// <summary>The cycle mean square of the oscillating field, in volts squared per metre squared.</summary>
+    /// <summary>The cycle mean square of the oscillating field, in volts squared per meter squared.</summary>
     /// <remarks>
     /// Two passes rather than one because the oscillating part is defined relative to
     /// the cycle mean, and a structure with an asymmetric duty cycle has a mean that
@@ -394,7 +394,7 @@ public sealed class PonderomotiveField : IElectrostaticField
 
     /// <summary>The effective field: minus the gradient of the effective potential.</summary>
     /// <param name="position">Where to evaluate.</param>
-    /// <returns>The field vector, in volts per metre.</returns>
+    /// <returns>The field vector, in volts per meter.</returns>
     /// <remarks>
     /// By central differences rather than analytically, because the ponderomotive
     /// term is a cycle average of a superposed interpolant and its closed-form
@@ -418,7 +418,7 @@ public sealed class PonderomotiveField : IElectrostaticField
     }
 
     /// <summary>
-    /// How far the ion is swept back and forth by the drive at a point, in metres.
+    /// How far the ion is swept back and forth by the drive at a point, in meters.
     /// </summary>
     /// <param name="position">Where to evaluate.</param>
     /// <returns>The quiver amplitude.</returns>
@@ -436,7 +436,7 @@ public sealed class PonderomotiveField : IElectrostaticField
         // them is changed.
         var meanSquare = MeanSquareOscillating(in position);
 
-        // Amplitude of a linear polarisation carrying this mean square.
+        // Amplitude of a linear polarization carrying this mean square.
         var amplitude = Math.Sqrt(2.0 * meanSquare);
 
         // The rate here, not the rate at the reference density: the quiver is damped
@@ -464,7 +464,7 @@ public sealed class PonderomotiveField : IElectrostaticField
     /// </summary>
     /// <param name="chargeSi">The ion's charge, in coulombs.</param>
     /// <param name="massSi">The ion's mass, in kilograms.</param>
-    /// <param name="mobilitySi">Mobility, in square metres per volt second.</param>
+    /// <param name="mobilitySi">Mobility, in square meters per volt second.</param>
     /// <returns>The rate, or zero for an infinite mobility.</returns>
     /// <remarks>
     /// Drude: a steady field gives a drift q E / (m nu), so mu = q/(m nu). Using the

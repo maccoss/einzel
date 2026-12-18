@@ -45,7 +45,7 @@ public sealed class PotentialKneeTests(ITestOutputHelper output) : IDisposable
     public void ElectrodesWithinADecadeKeepALinearScale()
     {
         // A lens: one potential beside earth.
-        Assert.Null(Shading.Knee([Rod("entrance", 0, 0), Rod("centre", 500, 0), Rod("exit", 0, 0)]));
+        Assert.Null(Shading.Knee([Rod("entrance", 0, 0), Rod("center", 500, 0), Rod("exit", 0, 0)]));
 
         // A quadrupole in antiphase: one magnitude.
         Assert.Null(Shading.Knee([Rod("x", 0, 500), Rod("y", 0, -500)]));
@@ -72,7 +72,7 @@ public sealed class PotentialKneeTests(ITestOutputHelper output) : IDisposable
     {
         ConductorSurface[] trap =
         [
-            Rod("centreX", 0, 257), Rod("centreY", 0, -257),
+            Rod("centerX", 0, 257), Rod("centerY", 0, -257),
             Rod("endX", 3, 257), Rod("endY", 3, -257),
             Rod("lens", 20, 0), Rod("housing", 0, 0), Rod("shield", 0, 0),
             Rod("dynode", -15000, 0),

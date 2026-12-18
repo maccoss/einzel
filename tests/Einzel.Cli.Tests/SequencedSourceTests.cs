@@ -112,7 +112,7 @@ public sealed class SequencedSourceTests : IDisposable
     /// start-at-rest device on the grounds that nothing can move the ion.
     /// </remarks>
     [Fact]
-    public void AStageThatEnergisesTheGeometryLetsTheSourceStartAtRest()
+    public void AStageThatEnergizesTheGeometryLetsTheSourceStartAtRest()
     {
         var validation = Validate(Gap(
             "\"appliedVolts\": { \"value\": 0.0, \"unit\": \"V\" }",
@@ -125,7 +125,7 @@ public sealed class SequencedSourceTests : IDisposable
         Assert.Equal(2, validation.Model!.Fields[0].Solve!.Stages.Count);
     }
 
-    /// <summary>And a sequence that never energises anything is still refused.</summary>
+    /// <summary>And a sequence that never energizes anything is still refused.</summary>
     /// <remarks>
     /// The control. Widening a check until it accepts the case in front of you is easy
     /// and useless; what says the widening was correct is that the thing it was
@@ -134,7 +134,7 @@ public sealed class SequencedSourceTests : IDisposable
     /// exactly the outcome the check exists to prevent.
     /// </remarks>
     [Fact]
-    public void ASequenceThatNeverEnergisesAnythingIsStillRefused()
+    public void ASequenceThatNeverEnergizesAnythingIsStillRefused()
     {
         var validation = Validate(Gap(
             "\"appliedVolts\": { \"value\": 0.0, \"unit\": \"V\" }",
@@ -163,8 +163,8 @@ public sealed class SequencedSourceTests : IDisposable
     /// integration crosses the switch at every tolerance from 1e-8 to 1e-14;
     /// <c>FlightTimeStudy</c> does not, because it scaled the absolute position and
     /// velocity floors along with the relative tolerance. At its deepest level the
-    /// velocity floor reaches 1e-11 m/s - ten picometres per second, against thermal
-    /// speeds of hundreds of metres - and for an ion starting from rest the normalised
+    /// velocity floor reaches 1e-11 m/s - ten picometers per second, against thermal
+    /// speeds of hundreds of meters - and for an ion starting from rest the normalized
     /// velocity error is then unsatisfiable at any step size.
     /// </para>
     /// <para>
@@ -208,8 +208,8 @@ public sealed class SequencedSourceTests : IDisposable
         // that underflowed reports an interval built from a run that never happened.
         //
         // It did: the ladder scaled AbsoluteVelocityTolerance to 1e-11 m/s at its
-        // deepest rung - ten picometres per second - and for an ion starting from rest
-        // the normalised velocity error is then unsatisfiable at any step size, so the
+        // deepest rung - ten picometers per second - and for an ion starting from rest
+        // the normalized velocity error is then unsatisfiable at any step size, so the
         // step halved 63 times and reported StepSizeUnderflow. Only the velocity floor
         // does this; the relative tolerance and the position floor both cross the switch
         // on their own.
@@ -262,7 +262,7 @@ public sealed class SequencedSourceTests : IDisposable
         Assert.Equal(Transport.Integration.TrajectoryOutcome.StopConditionMet, run.Outcome);
 
         // 8 mm of the 10 mm gap at 1000 V, from rest: sqrt(2 d m / (q E)), plus the 2 us
-        // hold. A per cent, because the plates are finite and the grounded boundary is a
+        // hold. A percent, because the plates are finite and the grounded boundary is a
         // third electrode - the geometry's own departure from an infinite capacitor,
         // which the three-dimensional example measures at a few parts in a thousand.
         const double Expected = 2e-6 + 0.910572113e-6;

@@ -33,13 +33,13 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output)
         };
 
     private static CompiledElectrode3D Cylinder(
-        string name, double radius, double lower, double upper, double volts = 0.0, double centreX = 0.0) =>
+        string name, double radius, double lower, double upper, double volts = 0.0, double centerX = 0.0) =>
         new()
         {
             Name = name,
             Shape = Electrode3DShape.Cylinder,
             Axis = CylinderAxis.Z,
-            CentreX = centreX * Mm,
+            CenterX = centerX * Mm,
             Radius = radius * Mm,
             Lower = lower * Mm,
             Upper = upper * Mm,
@@ -459,15 +459,15 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output)
     public void ThePointAnElectrodeIsPinnedAtIsMetal()
     {
         var bored = BoredDisc(100.0);
-        var (x, y, z) = bored.Centre;
+        var (x, y, z) = bored.Center;
 
         output.WriteLine($"a bored disc is pinned at ({x / Mm:F3}, {y / Mm:F3}, {z / Mm:F3}) mm, {bored.SignedDistance(x, y, z) / Mm:F3} mm from its surface");
 
         Assert.True(bored.SignedDistance(x, y, z) < 0.0);
 
         // With no hole through the middle it is the middle, as it always was.
-        Assert.Equal((0.0, 0.0, 0.0), Cylinder("disc", 4, -0.5, 0.5).Centre);
-        Assert.Equal((0.0, 0.0, 0.0), (Cylinder("disc", 4, -0.5, 0.5) with { Holes = [Cylinder("off", 0.5, -1, 1, centreX: 3)] }).Centre);
+        Assert.Equal((0.0, 0.0, 0.0), Cylinder("disc", 4, -0.5, 0.5).Center);
+        Assert.Equal((0.0, 0.0, 0.0), (Cylinder("disc", 4, -0.5, 0.5) with { Holes = [Cylinder("off", 0.5, -1, 1, centerX: 3)] }).Center);
     }
 
     /// <summary>A hole smaller than its electrode is the electrode's smallest feature.</summary>
@@ -517,7 +517,7 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output)
     {
         var cut = SlottedPlate(0.0) with
         {
-            Holes = [Box("slot", -1, -5, -1, 1, 5, 1), Cylinder("bore", 0.5, -1, 1, centreX: 3)],
+            Holes = [Box("slot", -1, -5, -1, 1, 5, 1), Cylinder("bore", 0.5, -1, 1, centerX: 3)],
         };
 
         double Sweep()

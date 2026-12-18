@@ -7,7 +7,7 @@ namespace Einzel.Fields;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Built for the converging mirrors of an asymmetric-track analyser, and it is a
+/// Built for the converging mirrors of an asymmetric-track analyzer, and it is a
 /// correctness fix rather than a convenience. Declaring the tilt on the electrodes and
 /// solving the tilted geometry in three dimensions does not work at any affordable mesh:
 /// the whole signal is the field anisotropy <c>Ez/Ex = tan(alpha)</c>, which for a
@@ -21,7 +21,7 @@ namespace Einzel.Fields;
 /// A rotation is the exact answer instead of an approximated one, because rotations
 /// commute with the Laplacian: if the inner field solves Laplace's equation for some
 /// geometry, this field solves it exactly for the rotated geometry. Nothing is
-/// linearised in the angle, and <c>Ez</c> is <i>constructed</i> from the geometry rather
+/// linearized in the angle, and <c>Ez</c> is <i>constructed</i> from the geometry rather
 /// than resolved by differencing a solved field. A shear would have been the obvious
 /// spelling and is not equivalent - Laplace is not shear-invariant, and a shear of a
 /// mirror pair translates both mirrors the same way, which is no convergence at all.
@@ -39,11 +39,11 @@ public sealed class RotatedField : IElectrostaticField, IConductorBounded
     private readonly IElectrostaticField _inner;
     private readonly double _cos;
     private readonly double _sin;
-    private readonly double centreX;
-    private readonly double centreZ;
+    private readonly double centerX;
+    private readonly double centerZ;
 
     // A zero rotation must be exactly a no-op, not merely a small one. Without this,
-    // centreX + (x - centreX) does not round-trip to x in floating point, so wrapping an
+    // centerX + (x - centerX) does not round-trip to x in floating point, so wrapping an
     // untilted element would move every number this engine has validated in its last
     // bits. Asserted by ZeroRotationIsTheIdentity rather than assumed.
     private readonly bool _rotates;
@@ -56,16 +56,16 @@ public sealed class RotatedField : IElectrostaticField, IConductorBounded
     /// The rotation, in half turns, so that 1.0 is 180 degrees. Positive rotates the +x
     /// direction toward -z, matching <c>Electrode3D</c>'s tilt convention about y.
     /// </param>
-    /// <param name="centreX">The x coordinate of the rotation axis, in metres.</param>
-    /// <param name="centreZ">The z coordinate of the rotation axis, in metres.</param>
+    /// <param name="centerX">The x coordinate of the rotation axis, in meters.</param>
+    /// <param name="centerZ">The z coordinate of the rotation axis, in meters.</param>
     /// <exception cref="ArgumentNullException"><paramref name="inner"/> is null.</exception>
-    public RotatedField(IElectrostaticField inner, double halfTurns, double centreX, double centreZ)
+    public RotatedField(IElectrostaticField inner, double halfTurns, double centerX, double centerZ)
     {
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
         _cos = double.CosPi(halfTurns);
         _sin = double.SinPi(halfTurns);
-        this.centreX = centreX;
-        this.centreZ = centreZ;
+        this.centerX = centerX;
+        this.centerZ = centerZ;
         _rotates = halfTurns != 0.0;
         HalfTurns = halfTurns;
 
@@ -95,7 +95,7 @@ public sealed class RotatedField : IElectrostaticField, IConductorBounded
     public double Slope => _sin / _cos;
 
     /// <summary>A point in the world, in the unrotated field's frame.</summary>
-    /// <param name="p">The point, in metres.</param>
+    /// <param name="p">The point, in meters.</param>
     /// <returns>Where the unrotated field is asked about it.</returns>
     /// <remarks>
     /// Rotate by minus the tilt about the axis. The same convention and the same arithmetic as
@@ -110,16 +110,16 @@ public sealed class RotatedField : IElectrostaticField, IConductorBounded
             return p;
         }
 
-        var dx = p.X - centreX;
-        var dz = p.Z - centreZ;
+        var dx = p.X - centerX;
+        var dz = p.Z - centerZ;
         return new Vec3(
-            centreX + (dx * _cos) - (dz * _sin),
+            centerX + (dx * _cos) - (dz * _sin),
             p.Y,
-            centreZ + (dx * _sin) + (dz * _cos));
+            centerZ + (dx * _sin) + (dz * _cos));
     }
 
     /// <summary>A point in the unrotated field's frame, placed in the world.</summary>
-    /// <param name="p">The point, in metres.</param>
+    /// <param name="p">The point, in meters.</param>
     /// <returns>The world point <see cref="ToLocal"/> maps to <paramref name="p"/>.</returns>
     public Vec3 FromLocal(in Vec3 p)
     {
@@ -128,8 +128,8 @@ public sealed class RotatedField : IElectrostaticField, IConductorBounded
             return p;
         }
 
-        var offset = ToWorld(new Vec3(p.X - centreX, p.Y, p.Z - centreZ));
-        return new Vec3(centreX + offset.X, offset.Y, centreZ + offset.Z);
+        var offset = ToWorld(new Vec3(p.X - centerX, p.Y, p.Z - centerZ));
+        return new Vec3(centerX + offset.X, offset.Y, centerZ + offset.Z);
     }
 
     // The inverse rotation, applied to a vector rather than a point.
@@ -162,7 +162,7 @@ public sealed class RotatedField : IElectrostaticField, IConductorBounded
     public double FieldFreeRunLength(in Vec3 position, in Vec3 direction)
     {
         var local = ToLocal(in position);
-        // A direction is a vector, so it rotates without the centre offset.
+        // A direction is a vector, so it rotates without the center offset.
         var localDirection = !_rotates ? direction : new Vec3(
             (direction.X * _cos) - (direction.Z * _sin),
             direction.Y,

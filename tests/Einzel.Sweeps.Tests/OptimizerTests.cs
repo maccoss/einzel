@@ -12,7 +12,7 @@ namespace Einzel.Sweeps.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Analytic test functions rather than a device, deliberately. An optimiser tested
+/// Analytic test functions rather than a device, deliberately. An optimizer tested
 /// only on the problem it was written for passes by construction; the standard
 /// functions are chosen precisely because each defeats a naive method in a
 /// different way, and they cost microseconds rather than field solves.
@@ -20,12 +20,12 @@ namespace Einzel.Sweeps.Tests;
 /// <para>
 /// The model here is a shell: parameters with bounds, and an objective that
 /// ignores everything except the parameter values. That is not a cheat, it is the
-/// seam being tested - the optimiser is supposed to know nothing about what it is
-/// optimising, so an objective that is pure arithmetic exercises exactly the same
+/// seam being tested - the optimizer is supposed to know nothing about what it is
+/// optimizing, so an objective that is pure arithmetic exercises exactly the same
 /// path a mirror does.
 /// </para>
 /// </remarks>
-public sealed class OptimiserTests(ITestOutputHelper output)
+public sealed class OptimizerTests(ITestOutputHelper output)
 {
     private static ModelDocument Model(params (string Name, double Value, double Minimum, double Maximum)[] parameters)
     {
@@ -66,22 +66,22 @@ public sealed class OptimiserTests(ITestOutputHelper output)
 
     private static double At(CompiledModel model, string name) => model.Parameters[name].In("1");
 
-    private static (double Value, Measured Envelope) Read(OptimisationResult result, string name)
+    private static (double Value, Measured Envelope) Read(OptimizationResult result, string name)
     {
         var (value, _, _, _) = result.Best[name];
         return (value.In("1"), result.Best[name]);
     }
 
     [Theory]
-    [InlineData(OptimisationAlgorithm.NelderMead)]
-    [InlineData(OptimisationAlgorithm.CmaEs)]
-    public void RosenbrockIsFoundInTwoDimensions(OptimisationAlgorithm algorithm)
+    [InlineData(OptimizationAlgorithm.NelderMead)]
+    [InlineData(OptimizationAlgorithm.CmaEs)]
+    public void RosenbrockIsFoundInTwoDimensions(OptimizationAlgorithm algorithm)
     {
         // The standard hard case for a derivative-free method: a long curved
         // valley whose floor is nearly flat, with the minimum at (1, 1) inside it.
         // Getting into the valley is easy and following it to the end is not,
         // which is exactly the failure mode both of these are supposed to survive.
-        var result = Optimiser.Run(
+        var result = Optimizer.Run(
             Model(("x", -1.2, -3.0, 3.0), ("y", 1.0, -3.0, 3.0)),
             [new DesignVariable("x"), new DesignVariable("y")],
             model =>
@@ -90,9 +90,9 @@ public sealed class OptimiserTests(ITestOutputHelper output)
                 var y = At(model, "y");
                 return (100.0 * (y - (x * x)) * (y - (x * x))) + ((1.0 - x) * (1.0 - x));
             },
-            ObjectiveSense.Minimise,
+            ObjectiveSense.Minimize,
             algorithm,
-            new OptimisationSettings { MaximumEvaluations = 4000, ParameterTolerance = 1e-6 });
+            new OptimizationSettings { MaximumEvaluations = 4000, ParameterTolerance = 1e-6 });
 
         var (x, envelope) = Read(result, "x");
         var (y, _) = Read(result, "y");
@@ -108,19 +108,19 @@ public sealed class OptimiserTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData(OptimisationAlgorithm.NelderMead)]
-    [InlineData(OptimisationAlgorithm.CmaEs)]
-    public void ASixDimensionalSphereConvergesFromACorner(OptimisationAlgorithm algorithm)
+    [InlineData(OptimizationAlgorithm.NelderMead)]
+    [InlineData(OptimizationAlgorithm.CmaEs)]
+    public void ASixDimensionalSphereConvergesFromACorner(OptimizationAlgorithm algorithm)
     {
         // Easy in shape, harder in count: six variables is past where a simplex is
         // comfortable and squarely where section 13 points at CMA-ES. The optimum
-        // is deliberately not at the centre of any box, since a search started at
-        // the nominal and stopping at the centre would pass a centred test without
+        // is deliberately not at the center of any box, since a search started at
+        // the nominal and stopping at the center would pass a centered test without
         // doing anything.
         var offsets = new[] { 0.3, -0.7, 1.4, -1.9, 0.55, 2.2 };
         var names = Enumerable.Range(0, offsets.Length).Select(k => $"p{k}").ToArray();
 
-        var result = Optimiser.Run(
+        var result = Optimizer.Run(
             Model([.. names.Select(n => (n, -3.0, -4.0, 4.0))]),
             [.. names.Select(n => new DesignVariable(n))],
             model =>
@@ -135,9 +135,9 @@ public sealed class OptimiserTests(ITestOutputHelper output)
 
                 return total;
             },
-            ObjectiveSense.Minimise,
+            ObjectiveSense.Minimize,
             algorithm,
-            new OptimisationSettings { MaximumEvaluations = 6000, ParameterTolerance = 1e-7 });
+            new OptimizationSettings { MaximumEvaluations = 6000, ParameterTolerance = 1e-7 });
 
         var found = names.Select(n => Read(result, n).Value).ToArray();
         var worst = found.Select((v, k) => Math.Abs(v - offsets[k])).Max();
@@ -150,15 +150,15 @@ public sealed class OptimiserTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData(OptimisationAlgorithm.NelderMead)]
-    [InlineData(OptimisationAlgorithm.CmaEs)]
-    public void MaximisingIsNotMinimisingWithASignError(OptimisationAlgorithm algorithm)
+    [InlineData(OptimizationAlgorithm.NelderMead)]
+    [InlineData(OptimizationAlgorithm.CmaEs)]
+    public void MaximizingIsNotMinimizingWithASignError(OptimizationAlgorithm algorithm)
     {
         // The sense is a stated input rather than something a caller negates by
         // hand, because a sign error in an objective does not throw - it returns
         // the worst design in the box and looks like an answer. This is the test
         // that would fail if the sense were dropped anywhere along the path.
-        var result = Optimiser.Run(
+        var result = Optimizer.Run(
             Model(("x", 0.0, -5.0, 5.0)),
             [new DesignVariable("x")],
             model =>
@@ -166,9 +166,9 @@ public sealed class OptimiserTests(ITestOutputHelper output)
                 var x = At(model, "x");
                 return 10.0 - ((x - 2.0) * (x - 2.0));
             },
-            ObjectiveSense.Maximise,
+            ObjectiveSense.Maximize,
             algorithm,
-            new OptimisationSettings { MaximumEvaluations = 2000 });
+            new OptimizationSettings { MaximumEvaluations = 2000 });
 
         var (x, _) = Read(result, "x");
         var (objective, _, _, _) = result.Objective;
@@ -184,24 +184,24 @@ public sealed class OptimiserTests(ITestOutputHelper output)
         // the same reason a first-order focus is a broad optimum in separation.
         Assert.Equal(2.0, x, 1e-3);
 
-        // Reported in the caller's sense, not the minimiser's.
+        // Reported in the caller's sense, not the minimizer's.
         Assert.Equal(10.0, objective.In("1"), 1e-6);
     }
 
     [Fact]
     public void AnOptimumOnItsBoundSaysSo()
     {
-        // The most useful thing an optimiser can tell you and the easiest to miss.
+        // The most useful thing an optimizer can tell you and the easiest to miss.
         // The objective falls monotonically across the whole box, so what comes
         // back is the edge of the box - a perfectly good number that means
         // something entirely different from "the optimum".
-        var result = Optimiser.Run(
+        var result = Optimizer.Run(
             Model(("x", 0.0, -1.0, 1.0)),
             [new DesignVariable("x")],
             model => At(model, "x"),
-            ObjectiveSense.Minimise,
-            OptimisationAlgorithm.NelderMead,
-            new OptimisationSettings { MaximumEvaluations = 500 });
+            ObjectiveSense.Minimize,
+            OptimizationAlgorithm.NelderMead,
+            new OptimizationSettings { MaximumEvaluations = 500 });
 
         var (x, envelope) = Read(result, "x");
 
@@ -214,7 +214,7 @@ public sealed class OptimiserTests(ITestOutputHelper output)
 
         Assert.Equal(-1.0, x, 1e-6);
 
-        var atBound = Assert.Single(result.Warnings, w => w.Code == "optimiser.optimum-at-bound");
+        var atBound = Assert.Single(result.Warnings, w => w.Code == "optimizer.optimum-at-bound");
         Assert.False(atBound.IsSuppressible);
         Assert.Contains("x", atBound.Message, StringComparison.Ordinal);
 
@@ -225,7 +225,7 @@ public sealed class OptimiserTests(ITestOutputHelper output)
     [Fact]
     public void AnExhaustedBudgetIsNotSilentlyAnOptimum()
     {
-        var result = Optimiser.Run(
+        var result = Optimizer.Run(
             Model(("x", -1.2, -3.0, 3.0), ("y", 1.0, -3.0, 3.0)),
             [new DesignVariable("x"), new DesignVariable("y")],
             model =>
@@ -234,16 +234,16 @@ public sealed class OptimiserTests(ITestOutputHelper output)
                 var y = At(model, "y");
                 return (100.0 * (y - (x * x)) * (y - (x * x))) + ((1.0 - x) * (1.0 - x));
             },
-            ObjectiveSense.Minimise,
-            OptimisationAlgorithm.NelderMead,
-            new OptimisationSettings { MaximumEvaluations = 12, ParameterTolerance = 1e-9 });
+            ObjectiveSense.Minimize,
+            OptimizationAlgorithm.NelderMead,
+            new OptimizationSettings { MaximumEvaluations = 12, ParameterTolerance = 1e-9 });
 
         output.WriteLine($"{result.Evaluations} evaluations, converged {result.Converged}");
 
         Assert.False(result.Converged);
         Assert.True(result.Evaluations <= 12 + 1, $"the budget was overspent: {result.Evaluations}");
 
-        var exhausted = Assert.Single(result.Warnings, w => w.Code == "optimiser.budget-exhausted");
+        var exhausted = Assert.Single(result.Warnings, w => w.Code == "optimizer.budget-exhausted");
         Assert.False(exhausted.IsSuppressible);
     }
 
@@ -253,7 +253,7 @@ public sealed class OptimiserTests(ITestOutputHelper output)
         // A geometry that fails partway through a search is ordinary. Half the box
         // here returns nothing at all, and the minimum sits in the half that works,
         // just next to the boundary between them.
-        var result = Optimiser.Run(
+        var result = Optimizer.Run(
             Model(("x", 1.0, -2.0, 4.0)),
             [new DesignVariable("x")],
             model =>
@@ -261,9 +261,9 @@ public sealed class OptimiserTests(ITestOutputHelper output)
                 var x = At(model, "x");
                 return x < 0.5 ? null : (x - 0.6) * (x - 0.6);
             },
-            ObjectiveSense.Minimise,
-            OptimisationAlgorithm.NelderMead,
-            new OptimisationSettings { MaximumEvaluations = 800 });
+            ObjectiveSense.Minimize,
+            OptimizationAlgorithm.NelderMead,
+            new OptimizationSettings { MaximumEvaluations = 800 });
 
         var (x, _) = Read(result, "x");
 
@@ -276,7 +276,7 @@ public sealed class OptimiserTests(ITestOutputHelper output)
 
         Assert.Equal(0.6, x, 1e-3);
         Assert.True(result.Failures > 0, "the failing half of the box was never visited, so nothing was tested");
-        Assert.Single(result.Warnings, w => w.Code == "optimiser.failed-evaluations");
+        Assert.Single(result.Warnings, w => w.Code == "optimizer.failed-evaluations");
     }
 
     [Fact]
@@ -291,7 +291,7 @@ public sealed class OptimiserTests(ITestOutputHelper output)
         // finite number rather than an infinity, so the guard, which asked whether
         // the nominal came back finite, would never have fired. It has to ask
         // whether the evaluation was counted as a failure.
-        var failure = Assert.Throws<Core.Errors.EinzelException>(() => Optimiser.Run(
+        var failure = Assert.Throws<Core.Errors.EinzelException>(() => Optimizer.Run(
             Model(("x", 1.0, -2.0, 4.0)),
             [new DesignVariable("x")],
             _ => null));
@@ -307,7 +307,7 @@ public sealed class OptimiserTests(ITestOutputHelper output)
     {
         // PRJ-3: a run manifest fully determines its run. CMA-ES samples, so
         // without this the same study cannot be compared against itself.
-        OptimisationResult Run(int seed) => Optimiser.Run(
+        OptimizationResult Run(int seed) => Optimizer.Run(
             Model(("x", -1.2, -3.0, 3.0), ("y", 1.0, -3.0, 3.0)),
             [new DesignVariable("x"), new DesignVariable("y")],
             model =>
@@ -316,9 +316,9 @@ public sealed class OptimiserTests(ITestOutputHelper output)
                 var y = At(model, "y");
                 return (100.0 * (y - (x * x)) * (y - (x * x))) + ((1.0 - x) * (1.0 - x));
             },
-            ObjectiveSense.Minimise,
-            OptimisationAlgorithm.CmaEs,
-            new OptimisationSettings { MaximumEvaluations = 600, Seed = seed });
+            ObjectiveSense.Minimize,
+            OptimizationAlgorithm.CmaEs,
+            new OptimizationSettings { MaximumEvaluations = 600, Seed = seed });
 
         var first = Run(7);
         var again = Run(7);
@@ -365,7 +365,7 @@ public sealed class OptimiserTests(ITestOutputHelper output)
             Transport = new TransportDocument { MaximumFlightTime = new QuantityValue(1.0, "ms") },
         };
 
-        var failure = Assert.Throws<Core.Errors.EinzelException>(() => Optimiser.Run(
+        var failure = Assert.Throws<Core.Errors.EinzelException>(() => Optimizer.Run(
             model, [new DesignVariable("loose")], _ => 1.0));
 
         output.WriteLine(failure.Error.ToString());
@@ -378,7 +378,7 @@ public sealed class OptimiserTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ADerivedParameterCannotBeOptimisedDirectly()
+    public void ADerivedParameterCannotBeOptimizedDirectly()
     {
         var model = Model(("base", 2.0, 1.0, 5.0));
 
@@ -390,7 +390,7 @@ public sealed class OptimiserTests(ITestOutputHelper output)
             },
         };
 
-        var failure = Assert.Throws<Core.Errors.EinzelException>(() => Optimiser.Run(
+        var failure = Assert.Throws<Core.Errors.EinzelException>(() => Optimizer.Run(
             withDerived, [new DesignVariable("doubled", Quantity.From(1.0, "1"), Quantity.From(9.0, "1"))],
             _ => 1.0));
 

@@ -12,7 +12,7 @@ namespace Einzel.Library.Tests;
 /// <remarks>
 /// <para>
 /// <see cref="PaulTrapEndcapHoleDynamics"/> bisects one ion's fate and finds, with holes, a
-/// strip: the bracket moves with the integrator's tolerance and with a micrometre of launch, by
+/// strip: the bracket moves with the integrator's tolerance and with a micrometer of launch, by
 /// about as much as the two holed geometries differ. That could not say whether the stretch
 /// moves the edge. This class asks the question of <see cref="PaulTrapEdgeEnsemble"/> instead -
 /// the loss fraction of a seeded cloud against effective q, the 50 percent crossing, and a
@@ -23,7 +23,7 @@ namespace Einzel.Library.Tests;
 /// scaled by its own effective radius, taken from the curvature of its own solved field, so the
 /// linear Mathieu boundary is at the same q for all of them and the stretch's change of scale
 /// (r0_eff 4.019 to 4.252 mm, 11 percent in volts) is taken out. What is left is what the
-/// higher multipoles do to an ion on its way to an endcap. The cloud is the same in millimetres
+/// higher multipoles do to an ion on its way to an endcap. The cloud is the same in millimeters
 /// in every geometry, ion for ion; the hold is the same number of RF cycles; the loss criterion
 /// is the vertex plane of that geometry's own endcaps.
 /// </para>
@@ -131,7 +131,7 @@ public sealed class PaulTrapEndcapHoleEdge(ITestOutputHelper output)
     /// either side, chosen before the 64-ion edges were measured: more than the half-width of
     /// the widest 64-ion interval (0.0008), nearly twice the largest move any control made in a
     /// holed edge (0.0007, the hold), and less than half the 0.003 between the two holed
-    /// geometries, so a window cannot pass an edge that has become its neighbour's.
+    /// geometries, so a window cannot pass an edge that has become its neighbor's.
     /// </para>
     /// <para>
     /// The order is asserted as separated intervals, and the step between the two holed

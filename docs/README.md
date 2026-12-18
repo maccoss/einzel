@@ -20,10 +20,10 @@ states the intent and these pages state the reality; both are noted.
 | [Coming from SIMION](coming-from-simion.md) | What maps to what, for someone who knows SIMION |
 | [Warning codes](warning-codes.md) | What each warning and error code means and what to do about it |
 | [Architecture](architecture.md) | Assemblies, layering, the four invariants, and why each exists |
-| [Model format](model-format.md) | Schema 0.32 in full: parameters and their provenance, expressions, fields (including a uniform magnetic field and one read from a file), electrodes (rectangle, disc, polygon, prism, revolve, edge profile), detectors with an optional radius, source clouds, ion species, drives, sequences, bounded analytic elements |
+| [Model format](model-format.md) | Schema 0.33 in full: parameters and their provenance, expressions, fields (including a uniform magnetic field and one read from a file), electrodes (rectangle, disc, polygon, prism, revolve, edge profile), detectors with an optional radius, source clouds, ion species, drives, sequences, bounded analytic elements |
 | [Device templates](device-templates.md) | Writing a new device as data, and the shipped templates, each with what solving it bought |
 | [Numerics](numerics.md) | Integrator, field solver, interpolation, and the accuracy budget |
-| [Sweeps and optimisation](optimisation.md) | Tolerance studies, sensitivity fields, Nelder-Mead and CMA-ES |
+| [Sweeps and optimization](optimization.md) | Tolerance studies, sensitivity fields, Nelder-Mead and CMA-ES |
 | [Rendering](rendering.md) | Vector sections in SVG and PDF, conductor surfaces for the viewport, decimation bounds, and how a figure carries its own caveats, and `render surface`, the potential drawn as height |
 | [Gallery: an einzel lens](gallery-einzel-lens.md) | A published voltage series and pressure series reproduced qualitatively, with every choice listed and the defects it found |
 | [Pressure](pressure.md) | Collision models, regime validity, and what gas does to a funnel |
@@ -44,9 +44,9 @@ states the intent and these pages state the reality; both are noted.
 
 ## The two ideas everything follows from
 
-**Open and free.** No licence, no seat count, no barrier to a student or a
+**Open and free.** No license, no seat count, no barrier to a student or a
 collaborator running the same model. This is not only a licensing position: an
-agent working against a closed binary infers behaviour from documentation and
+agent working against a closed binary infers behavior from documentation and
 guesses the rest, while an agent working against Einzel can read the
 implementation.
 
@@ -59,7 +59,7 @@ These reinforce each other, and they share a danger. Agent-friendliness makes
 wrong answers cheaper to produce: an agent generating fifty plausible transmission
 numbers in an afternoon, three of them computed outside the validity of the model
 used, is worse than a slow tool that forces a human to look at each one. That is
-why the guardrails are engine behaviour rather than advice, and why
+why the guardrails are engine behavior rather than advice, and why
 [Numerics](numerics.md) and [Validation](validation.md) are as detailed as they
 are.
 
@@ -74,7 +74,7 @@ and is not a status page.
 Nothing here is released software: version 26.1.0 is in the tree and its GitHub release is a
 draft, so the way to get Einzel today is to build it from source (see the
 [README](../README.md)). Effort estimates, performance targets, and the numerical error
-budget in the specification are engineering judgement rather than measured values, except
+budget in the specification are engineering judgment rather than measured values, except
 where these pages quote a measurement.
 
 ## Where to start
@@ -82,6 +82,6 @@ where these pages quote a measurement.
 | You are | Read |
 | --- | --- |
 | **A user** trying it | [README](../README.md) for the build and a five-minute run, then [Tutorial: a first lens](tutorial-first-lens.md), then [CLI](cli.md). Coming from SIMION: [Coming from SIMION](coming-from-simion.md). When a warning appears: [Warning codes](warning-codes.md) |
-| **A model author** | [Model format](model-format.md), [Device templates](device-templates.md), [Pressure](pressure.md) for gas, [Sweeps and optimisation](optimisation.md), [Rendering](rendering.md), [Validation](validation.md) for what is and is not checked |
+| **A model author** | [Model format](model-format.md), [Device templates](device-templates.md), [Pressure](pressure.md) for gas, [Sweeps and optimization](optimization.md), [Rendering](rendering.md), [Validation](validation.md) for what is and is not checked |
 | **An agent** (or someone building one) | [CLI](cli.md) and the generated `AGENTS.md` in a project, [Live session](live-session.md) for the MCP server, [Extensions](extensions.md), [Agent acceptance](agent-acceptance.md), [Warning codes](warning-codes.md) |
 | **A contributor** | [`SPEC.md`](../SPEC.md), [Architecture](architecture.md), [Extending](extending.md) before adding a capability, [Numerics](numerics.md), [Lessons](lessons.md), [The shell](shell.md) |

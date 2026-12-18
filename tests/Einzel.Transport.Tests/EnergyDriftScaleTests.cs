@@ -17,7 +17,7 @@ namespace Einzel.Transport.Tests;
 /// The scale is the ion's total energy at launch. An ion released from rest at a point
 /// where the potential is zero has a total energy of exactly zero, so there is nothing to
 /// be relative to and the tracker does nothing — which used to leave the reported drift at
-/// the <c>0.0</c> it was initialised to, and print
+/// the <c>0.0</c> it was initialized to, and print
 /// <c>energy drift 0.00E+000 relative (ACC-4 budget 1e-6)</c>.
 /// </para>
 /// <para>

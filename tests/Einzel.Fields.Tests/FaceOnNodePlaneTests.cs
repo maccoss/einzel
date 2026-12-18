@@ -369,7 +369,7 @@ public sealed class FaceOnNodePlaneTests(ITestOutputHelper output)
             "cylinder cap" => new CompiledElectrode3D
             {
                 Name = shape, Shape = Electrode3DShape.Cylinder, Potential = Applied, Axis = CylinderAxis.Z,
-                CentreX = grid.X(8) + (0.13 * h), CentreY = grid.Y(8) + (0.21 * h), Radius = 3.3 * h,
+                CenterX = grid.X(8) + (0.13 * h), CenterY = grid.Y(8) + (0.21 * h), Radius = 3.3 * h,
                 Lower = plane, Upper = top,
             },
             "cylinder side" => new CompiledElectrode3D
@@ -380,7 +380,7 @@ public sealed class FaceOnNodePlaneTests(ITestOutputHelper output)
                 // planes, so the arm from below the lower cap meets the rim and is cut there
                 // or not according to the radius's last bit. A positive offset shrinks it.
                 Name = shape, Shape = Electrode3DShape.Cylinder, Potential = Applied, Axis = CylinderAxis.Z,
-                CentreX = grid.X(8), CentreY = grid.Y(8), Radius = (3.0 - cells) * h,
+                CenterX = grid.X(8), CenterY = grid.Y(8), Radius = (3.0 - cells) * h,
                 Lower = grid.Z(4) + (0.3 * h), Upper = top,
             },
             "prism cap" => new CompiledElectrode3D
@@ -408,7 +408,7 @@ public sealed class FaceOnNodePlaneTests(ITestOutputHelper output)
             "revolve flat face" => new CompiledElectrode3D
             {
                 Name = shape, Shape = Electrode3DShape.Revolve, Potential = Applied, Axis = CylinderAxis.Z,
-                CentreX = grid.X(8) + (0.13 * h), CentreY = grid.Y(8) + (0.21 * h),
+                CenterX = grid.X(8) + (0.13 * h), CenterY = grid.Y(8) + (0.21 * h),
                 Vertices = [(1.3 * h, plane), (3.6 * h, plane), (3.2 * h, top), (1.7 * h, top)],
                 FromHalfTurns = 0.0, ToHalfTurns = 2.0,
             },
@@ -417,7 +417,7 @@ public sealed class FaceOnNodePlaneTests(ITestOutputHelper output)
                 // A quarter turn about x from the +y direction: its first cap is the half-plane
                 // z = the axis's z, which is planted on the plane of nodes.
                 Name = shape, Shape = Electrode3DShape.Revolve, Potential = Applied, Axis = CylinderAxis.X,
-                CentreY = grid.Y(8) + (0.21 * h), CentreZ = plane,
+                CenterY = grid.Y(8) + (0.21 * h), CenterZ = plane,
                 Vertices =
                 [
                     (1.3 * h, grid.X(5) + (0.3 * h)), (4.6 * h, grid.X(5) + (0.3 * h)),

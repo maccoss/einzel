@@ -80,7 +80,7 @@ public sealed class DriftDiffusionTests(ITestOutputHelper output)
 
             // The grid is finite and the initial condition is a single cell rather
             // than a delta, so the measured width carries the cell width in
-            // quadrature. A few per cent at these times.
+            // quadrature. A few percent at these times.
             Assert.InRange(spreadX / expected, 0.92, 1.08);
         }
     }
@@ -306,9 +306,9 @@ public sealed class DriftDiffusionTests(ITestOutputHelper output)
         output.WriteLine(string.Empty);
         output.WriteLine($"worst departure over three decades of density: {Math.Exp(worst):F5}x");
 
-        // A per cent would be generous; this should be near machine precision away
+        // A percent would be generous; this should be near machine precision away
         // from the boundaries, and anything worse is a bug rather than a
-        // discretisation error.
+        // discretization error.
         Assert.True(Math.Exp(worst) < 1.01, $"the equilibrium moved by {Math.Exp(worst):F4}x");
 
         // The control that makes the above mean something: a density that is NOT the
@@ -413,7 +413,7 @@ public sealed class DriftDiffusionTests(ITestOutputHelper output)
             // Tight on purpose. Scharfetter-Gummel is exact for a drift that varies
             // linearly across a cell, and a uniform one trivially is, so the first
             // moment is not an approximation converging with the mesh - it is the
-            // scheme's own answer. A band wide enough for a discretisation error
+            // scheme's own answer. A band wide enough for a discretization error
             // would accept a term that is merely the right size.
             Assert.InRange(measured / speed, 0.999, 1.001);
         }
@@ -536,7 +536,7 @@ public sealed class DriftDiffusionTests(ITestOutputHelper output)
         // quietly gains or loses ions, which is exactly how the first version of the
         // *field* term failed while its conservation test passed on a uniform field.
         //
-        // So this one runs the gas across a field that varies, where a cell-centred
+        // So this one runs the gas across a field that varies, where a cell-centered
         // sample and a face-averaged one differ.
         var grid = Grid2D.OverBox(-0.02, -0.005, 0.02, 0.005, 128, 32);
         var species = IonSpecies.FromMassToCharge(500.0, 1);
@@ -829,7 +829,7 @@ public sealed class DriftDiffusionTests(ITestOutputHelper output)
     [Fact]
     public void TheDensityNeverGoesNegative()
     {
-        // What Scharfetter-Gummel is for. Centred differencing produces negative
+        // What Scharfetter-Gummel is for. Centered differencing produces negative
         // densities as soon as the cell Peclet number passes two, which in a funnel
         // is everywhere - and a negative density is not a small error, it is a
         // quantity that has stopped meaning anything.
@@ -840,7 +840,7 @@ public sealed class DriftDiffusionTests(ITestOutputHelper output)
         var mobility = Mobility.FromCrossSection(gas, species);
 
         // A field strong enough that drift dominates diffusion by two orders of
-        // magnitude across a cell, which is the regime that breaks a centred scheme.
+        // magnitude across a cell, which is the regime that breaks a centered scheme.
         var field = UniformField.Create(new Vec3(20_000.0, 0.0, 0.0));
 
         var diffusion = Mobility.DiffusionSi(
@@ -848,7 +848,7 @@ public sealed class DriftDiffusionTests(ITestOutputHelper output)
 
         var peclet = mobility.ZeroFieldSi * 20_000.0 * grid.SpacingX / diffusion;
 
-        output.WriteLine($"cell Peclet number {peclet:F1}, well past the 2 a centred scheme survives");
+        output.WriteLine($"cell Peclet number {peclet:F1}, well past the 2 a centered scheme survives");
 
         var result = DriftDiffusion.Run(
             PointSource(grid, 4, grid.CountY / 2), field, gas, mobility, species, 5e-5,

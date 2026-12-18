@@ -15,12 +15,12 @@ using Xunit.Abstractions;
 namespace Einzel.Library.Tests;
 
 /// <summary>
-/// Four ions of the same mass and different collision cross-section, held in the analyser
+/// Four ions of the same mass and different collision cross-section, held in the analyzer
 /// tunnel at once, and where each of them parks.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>This is what an ion mobility analyser is for.</b> Mobility depends on how large an ion
+/// <b>This is what an ion mobility analyzer is for.</b> Mobility depends on how large an ion
 /// is, not on how heavy it is - the mass enters only weakly, through the reduced mass of the
 /// ion-neutral pair - so four conformers of one peptide, identical to a mass spectrometer,
 /// separate here purely by their collision cross-section. Holding the mass fixed is what
@@ -33,7 +33,7 @@ namespace Einzel.Library.Tests;
 /// </para>
 /// <para>
 /// A dump rather than a test of the physics: the parking relation itself is checked to a
-/// micrometre in <c>TimsAnalyzerTests</c>. What this asserts is only what a reader of the
+/// micrometer in <c>TimsAnalyzerTests</c>. What this asserts is only what a reader of the
 /// figure would be misled by - that the four are ordered by size, resolved from one another,
 /// and all inside the usable length of the tunnel.
 /// </para>
@@ -129,7 +129,7 @@ public sealed class TimsSizeSeparationDump(ITestOutputHelper output)
         output.WriteLine($"{outcome.Result.Steps} shared steps, set by '{outcome.Result.StepSetBy}'");
         output.WriteLine("");
 
-        var centres = new List<double>();
+        var centers = new List<double>();
 
         // One axial profile per species, collapsed across the bore: what a detector reading
         // position along the tunnel would see.
@@ -152,11 +152,11 @@ public sealed class TimsSizeSeparationDump(ITestOutputHelper output)
             }
 
             var (cx, _) = member.Density.Centroid();
-            centres.Add(cx * 1e3);
+            centers.Add(cx * 1e3);
 
             var peak = profile.Max();
 
-            output.WriteLine($"# {member.Name}: centre {cx * 1e3:F3} mm, {total:G6} ions held");
+            output.WriteLine($"# {member.Name}: center {cx * 1e3:F3} mm, {total:G6} ions held");
             output.WriteLine($"mm,{member.Name}");
 
             for (var i = 0; i < grid.CountX; i++)
@@ -169,21 +169,21 @@ public sealed class TimsSizeSeparationDump(ITestOutputHelper output)
 
         output.WriteLine("summary: ccs_A2,K,parked_mm");
 
-        for (var i = 0; i < centres.Count; i++)
+        for (var i = 0; i < centers.Count; i++)
         {
-            output.WriteLine($"{CrossSectionsAngstromSq[i]:F0},{mobilities[i]:G6},{centres[i]:F3}");
+            output.WriteLine($"{CrossSectionsAngstromSq[i]:F0},{mobilities[i]:G6},{centers[i]:F3}");
         }
 
         // Ordered by size, and every one of them inside the tunnel's usable length.
-        for (var i = 1; i < centres.Count; i++)
+        for (var i = 1; i < centers.Count; i++)
         {
             Assert.True(
-                centres[i] > centres[i - 1],
-                $"CCS {CrossSectionsAngstromSq[i]:F0} parked at {centres[i]:F2} mm, not downstream of "
-                + $"CCS {CrossSectionsAngstromSq[i - 1]:F0} at {centres[i - 1]:F2}");
+                centers[i] > centers[i - 1],
+                $"CCS {CrossSectionsAngstromSq[i]:F0} parked at {centers[i]:F2} mm, not downstream of "
+                + $"CCS {CrossSectionsAngstromSq[i - 1]:F0} at {centers[i - 1]:F2}");
         }
 
-        Assert.True(centres[0] > 1.0, $"the smallest ion parked at {centres[0]:F2} mm, on the entrance");
-        Assert.True(centres[^1] < 41.0, $"the largest parked at {centres[^1]:F2} mm, past the field peak");
+        Assert.True(centers[0] > 1.0, $"the smallest ion parked at {centers[0]:F2} mm, on the entrance");
+        Assert.True(centers[^1] < 41.0, $"the largest parked at {centers[^1]:F2} mm, past the field peak");
     }
 }

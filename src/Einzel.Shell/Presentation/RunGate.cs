@@ -179,7 +179,7 @@ public sealed class RunLease : IDisposable
         Stopping = stopping.Token;
     }
 
-    /// <summary>Cancelled when somebody asks the run to stop.</summary>
+    /// <summary>Canceled when somebody asks the run to stop.</summary>
     public CancellationToken Stopping { get; }
 
     /// <summary>Whether the run has ended and the gate been given back.</summary>

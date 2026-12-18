@@ -43,17 +43,17 @@ public static class ProbeStatus
 
 /// <summary>One probed point.</summary>
 /// <param name="Index">Position in the request, from zero.</param>
-/// <param name="PositionMm">Where, in millimetres (x, y, z).</param>
+/// <param name="PositionMm">Where, in millimeters (x, y, z).</param>
 /// <param name="PotentialV">The potential in volts, or absent where the field refused.</param>
-/// <param name="FieldVPerM">The electric field vector in volts per metre, or absent where refused.</param>
-/// <param name="FieldMagnitudeVPerM">The field's magnitude in volts per metre, or absent where refused.</param>
+/// <param name="FieldVPerM">The electric field vector in volts per meter, or absent where refused.</param>
+/// <param name="FieldMagnitudeVPerM">The field's magnitude in volts per meter, or absent where refused.</param>
 /// <param name="Status">One of the <see cref="ProbeStatus"/> values.</param>
 /// <param name="Conductor">
 /// The nearest conductor's name, among the conductors of elements solved at the point where there
 /// are any (outside every domain, among all declared conductors); absent where the field knows none.
 /// </param>
 /// <param name="ConductorDistanceMm">
-/// Signed distance to that conductor's surface in millimetres, negative inside - so negative only
+/// Signed distance to that conductor's surface in millimeters, negative inside - so negative only
 /// with the status inside-conductor where any element was solved at the point; absent where the
 /// field declares no conductors.
 /// </param>
@@ -93,13 +93,13 @@ public sealed record ProbeSample(
 /// <param name="Basis">
 /// "analytic" - a closed form, exact to arithmetic - or "solved", a numerical solution on a grid.
 /// </param>
-/// <param name="CellMm">The solve's cell in millimetres, or absent for an analytic element.</param>
+/// <param name="CellMm">The solve's cell in millimeters, or absent for an analytic element.</param>
 /// <param name="HasDomain">Whether an outside-domain check can be made for it.</param>
 public sealed record ProbeElement(int Index, string Kind, string Basis, double? CellMm, bool HasDomain);
 
 /// <summary>Where and when to probe.</summary>
-/// <param name="FromMm">The point, or the start of the line, in millimetres.</param>
-/// <param name="ToMm">The end of the line in millimetres, or absent for a single point.</param>
+/// <param name="FromMm">The point, or the start of the line, in millimeters.</param>
+/// <param name="ToMm">The end of the line in millimeters, or absent for a single point.</param>
 /// <param name="Samples">Points along a line, both ends included; ignored for a single point.</param>
 /// <param name="AtUs">The instant, in microseconds, or absent when none was asked for.</param>
 public sealed record ProbeRequest(Vec3 FromMm, Vec3? ToMm = null, int Samples = 2, double? AtUs = null);
@@ -136,7 +136,7 @@ public sealed record ProbeOutcome
     /// </summary>
     public string Evidence { get; init; } =
         "evaluation of the assembled field, not a measurement: analytic elements are exact to "
-        + "arithmetic; a solved element's error is its discretisation, stated by its cell size and "
+        + "arithmetic; a solved element's error is its discretization, stated by its cell size and "
         + "by the warnings, and no interval is claimed";
 }
 
@@ -146,7 +146,7 @@ public sealed record ProbeOutcome
 /// </summary>
 /// <remarks>
 /// Built with <see cref="FieldAssembly.BuildReported"/>, the same assembly every run uses, so
-/// superposed elements, regions, mirrors, tilts and the axisymmetric mapping are all honoured and
+/// superposed elements, regions, mirrors, tilts and the axisymmetric mapping are all honored and
 /// the assembly's warnings come along. A driven or sequenced field is read through its
 /// time-varying interface at an explicit instant: reading it through the static one would answer
 /// at t = 0 without saying so, which is a defect this project has met six times.
@@ -159,13 +159,13 @@ public sealed record ProbeOutcome
 /// </remarks>
 public sealed class FieldProbe
 {
-    // The model's own factor for a millimetre (UnitRegistry: "mm" is 1e-3 of a metre, applied
+    // The model's own factor for a millimeter (UnitRegistry: "mm" is 1e-3 of a meter, applied
     // by multiplication). A face declared as 9 mm is the double 9 * 1e-3, which is not the
     // correctly rounded 0.009; converting a typed 9 mm the same way lands on that same double,
     // where a correctly rounded division would land an ulp inside or outside it. So the probe
-    // converts exactly as the document does, and DomainMm hands out millimetres that come back
+    // converts exactly as the document does, and DomainMm hands out millimeters that come back
     // to the SI bound under this very multiplication.
-    private const double MetresPerMm = 1e-3;
+    private const double MetersPerMm = 1e-3;
 
     private readonly IElectrostaticField _field;
     private readonly ITimeVaryingField? _driven;
@@ -324,7 +324,7 @@ public sealed class FieldProbe
         }
     }
 
-    // How near zero a signed distance is "on the surface", in metres: far below any cell and far
+    // How near zero a signed distance is "on the surface", in meters: far below any cell and far
     // above the rounding of a coordinate.
     private const double SurfaceTolerance = 1e-12;
 
@@ -394,7 +394,7 @@ public sealed class FieldProbe
     /// the elements answering there, of each one's range - a reflected solve's counted once for
     /// each of its halves that answers at the point.
     /// </summary>
-    /// <param name="pointMetres">The point, in metres.</param>
+    /// <param name="pointMeters">The point, in meters.</param>
     /// <param name="atSeconds">The instant; for a cycle mean, the operating point.</param>
     /// <param name="cycleMean">Whether the range is of the mean over one drive cycle.</param>
     /// <returns>The range in volts, earth included; null where <see cref="AppliedRange"/> is null.</returns>
@@ -407,7 +407,7 @@ public sealed class FieldProbe
     /// covers). Never under what the field can be: each half's sum is within its range wherever
     /// it answers, and it answers nowhere else.
     /// </remarks>
-    public (double Low, double High)? AppliedRangeAt(in Vec3 pointMetres, double atSeconds, bool cycleMean)
+    public (double Low, double High)? AppliedRangeAt(in Vec3 pointMeters, double atSeconds, bool cycleMean)
     {
         RefuseMeanWithoutCycle(atSeconds, cycleMean);
 
@@ -420,7 +420,7 @@ public sealed class FieldProbe
 
         foreach (var (index, elementLow, elementHigh) in ranges)
         {
-            var halves = HalvesAnswering(index, in pointMetres);
+            var halves = HalvesAnswering(index, in pointMeters);
             low += halves * elementLow;
             high += halves * elementHigh;
         }
@@ -689,7 +689,7 @@ public sealed class FieldProbe
         return new FieldProbe(model, field, warnings, leaves, absolute, Einzel.Commands.ModelHash.Of(modelText));
     }
 
-    /// <summary>The box the model's bounded elements occupy, in millimetres, when there is one.</summary>
+    /// <summary>The box the model's bounded elements occupy, in millimeters, when there is one.</summary>
     /// <returns>Min and max corners, or null when no element has a domain.</returns>
     /// <remarks>
     /// <para>
@@ -701,15 +701,15 @@ public sealed class FieldProbe
     /// its cylinder.
     /// </para>
     /// <para>
-    /// The corners come back to the SI bounds exactly under the probe's own millimetre
+    /// The corners come back to the SI bounds exactly under the probe's own millimeter
     /// conversion, so a point taken from them is on the face and not an ulp beyond it.
     /// </para>
     /// </remarks>
     public (Vec3 Min, Vec3 Max)? DomainMm() =>
         DomainSi() is { } si ? (ToMm(si.Min, inward: +1), ToMm(si.Max, inward: -1)) : null;
 
-    /// <summary>The same box as <see cref="DomainMm"/>, in metres, taken from the bounds themselves.</summary>
-    /// <returns>Min and max corners in metres, or null when no element has a domain.</returns>
+    /// <summary>The same box as <see cref="DomainMm"/>, in meters, taken from the bounds themselves.</summary>
+    /// <returns>Min and max corners in meters, or null when no element has a domain.</returns>
     public (Vec3 Min, Vec3 Max)? DomainSi()
     {
         double minX = double.PositiveInfinity, minY = double.PositiveInfinity, minZ = double.PositiveInfinity;
@@ -740,7 +740,7 @@ public sealed class FieldProbe
 
     /// <summary>Evaluates the field at a point.</summary>
     /// <param name="index">The row number.</param>
-    /// <param name="positionMm">Where, in millimetres.</param>
+    /// <param name="positionMm">Where, in millimeters.</param>
     /// <param name="atSeconds">The instant, used only by a time-varying field.</param>
     /// <returns>The sample; a refused point is a row with status refused, never an exception.</returns>
     public ProbeSample At(int index, Vec3 positionMm, double atSeconds) =>
@@ -798,7 +798,7 @@ public sealed class FieldProbe
 
     /// <summary>Evaluates the field at a point, optionally as its mean over one drive cycle.</summary>
     /// <param name="index">The row number.</param>
-    /// <param name="positionMm">Where, in millimetres.</param>
+    /// <param name="positionMm">Where, in millimeters.</param>
     /// <param name="atSeconds">
     /// The instant; for a cycle mean, the operating point the mean is taken at, and the opening of
     /// its window where a double can place the instant in the cycle (zero otherwise - a whole
@@ -820,7 +820,7 @@ public sealed class FieldProbe
     {
         RefuseMeanWithoutCycle(atSeconds, cycleMean);
 
-        var point = new Vec3(positionMm.X * MetresPerMm, positionMm.Y * MetresPerMm, positionMm.Z * MetresPerMm);
+        var point = new Vec3(positionMm.X * MetersPerMm, positionMm.Y * MetersPerMm, positionMm.Z * MetersPerMm);
         var position = new[] { positionMm.X, positionMm.Y, positionMm.Z };
         var outside = new List<int>();
 
@@ -855,20 +855,20 @@ public sealed class FieldProbe
     /// The same evaluation as <see cref="Sample(in Vec3, double, out double, out Vec3)"/>, with the
     /// magnetic flux density as well: zero where the model declares no magnet, NaN where refused.
     /// </summary>
-    /// <param name="pointMetres">Where, in metres.</param>
+    /// <param name="pointMeters">Where, in meters.</param>
     /// <param name="atSeconds">The instant, used only by a time-varying field.</param>
     /// <param name="potential">The potential in volts; NaN where the point was refused.</param>
-    /// <param name="field">The electric field in volts per metre; NaN components where refused.</param>
+    /// <param name="field">The electric field in volts per meter; NaN components where refused.</param>
     /// <param name="fluxDensity">B in tesla; NaN components where refused.</param>
     /// <returns>One of the <see cref="ProbeStatus"/> values.</returns>
     public string Sample(
-        in Vec3 pointMetres, double atSeconds, out double potential, out Vec3 field, out Vec3 fluxDensity)
+        in Vec3 pointMeters, double atSeconds, out double potential, out Vec3 field, out Vec3 fluxDensity)
     {
-        var status = Sample(in pointMetres, atSeconds, out potential, out field);
+        var status = Sample(in pointMeters, atSeconds, out potential, out field);
 
         fluxDensity = ReferenceEquals(status, ProbeStatus.Refused)
             ? new Vec3(double.NaN, double.NaN, double.NaN)
-            : FluxDensityAt(in pointMetres);
+            : FluxDensityAt(in pointMeters);
 
         return status;
     }
@@ -887,17 +887,17 @@ public sealed class FieldProbe
     }
 
     /// <summary>
-    /// Evaluates the field at a point given in metres, with no allocation: the path for sampling
+    /// Evaluates the field at a point given in meters, with no allocation: the path for sampling
     /// a whole grid, where only the potential, the field and the status are wanted.
     /// </summary>
-    /// <param name="pointMetres">Where, in metres.</param>
+    /// <param name="pointMeters">Where, in meters.</param>
     /// <param name="atSeconds">The instant, used only by a time-varying field.</param>
     /// <param name="potential">The potential in volts; NaN where the point was refused.</param>
-    /// <param name="field">The electric field in volts per metre; NaN components where refused.</param>
+    /// <param name="field">The electric field in volts per meter; NaN components where refused.</param>
     /// <returns>One of the <see cref="ProbeStatus"/> values, the same one <see cref="At(int, Vec3, double)"/> gives.</returns>
-    public string Sample(in Vec3 pointMetres, double atSeconds, out double potential, out Vec3 field) =>
+    public string Sample(in Vec3 pointMeters, double atSeconds, out double potential, out Vec3 field) =>
         SampleCore(
-            in pointMetres, atSeconds, cycleMean: false, outside: null, Resolve.None, wantField: true,
+            in pointMeters, atSeconds, cycleMean: false, outside: null, Resolve.None, wantField: true,
             out potential, out field, out _, out _, out _, out _, out _, out _);
 
     // The one evaluation every public sampler goes through: which domains the point is outside
@@ -1185,16 +1185,16 @@ public sealed class FieldProbe
     }
 
     /// <summary>
-    /// The potential at a point given in metres, with the conductor the point is inside and the
+    /// The potential at a point given in meters, with the conductor the point is inside and the
     /// element that conductor belongs to, and no allocation: the path for a surface, which asks
     /// at every node of a grid and wants neither the field vector nor a row.
     /// </summary>
-    /// <param name="pointMetres">Where, in metres.</param>
+    /// <param name="pointMeters">Where, in meters.</param>
     /// <param name="atSeconds">The instant; for a cycle mean, the operating point.</param>
     /// <param name="cycleMean">Whether to report the mean over one drive cycle, as <see cref="At(int, Vec3, double, bool)"/> does.</param>
     /// <param name="potential">The potential in volts; NaN where the point was refused.</param>
     /// <param name="conductorDistance">
-    /// Signed distance to the nearest conductor surface in metres, negative inside; null where
+    /// Signed distance to the nearest conductor surface in meters, negative inside; null where
     /// the field declares no conductors or the point was refused.
     /// </param>
     /// <param name="conductor">The conductor the point is inside; null unless the status is inside-conductor.</param>
@@ -1212,7 +1212,7 @@ public sealed class FieldProbe
     /// a conductor: nothing was solved there.
     /// </remarks>
     public string SamplePotential(
-        in Vec3 pointMetres,
+        in Vec3 pointMeters,
         double atSeconds,
         bool cycleMean,
         out double potential,
@@ -1224,7 +1224,7 @@ public sealed class FieldProbe
         RefuseMeanWithoutCycle(atSeconds, cycleMean);
 
         return SampleCore(
-            in pointMetres, atSeconds, cycleMean, outside: null, Resolve.Held, wantField: false,
+            in pointMeters, atSeconds, cycleMean, outside: null, Resolve.Held, wantField: false,
             out potential, out _, out conductorDistance, out _, out _, out conductor, out element, out held);
     }
 
@@ -1266,16 +1266,16 @@ public sealed class FieldProbe
             ]
             : [];
 
-    /// <summary>Converts a point typed in millimetres to metres the way the model's own lengths are.</summary>
-    /// <param name="mm">The point in millimetres.</param>
-    /// <returns>The point in metres.</returns>
-    public static Vec3 MillimetresToMetres(Vec3 mm) =>
-        new(mm.X * MetresPerMm, mm.Y * MetresPerMm, mm.Z * MetresPerMm);
+    /// <summary>Converts a point typed in millimeters to meters the way the model's own lengths are.</summary>
+    /// <param name="mm">The point in millimeters.</param>
+    /// <returns>The point in meters.</returns>
+    public static Vec3 MillimetersToMeters(Vec3 mm) =>
+        new(mm.X * MetersPerMm, mm.Y * MetersPerMm, mm.Z * MetersPerMm);
 
     private static bool CanCheckDomain(CompiledField element) =>
         element.Region is not null || element.Solve is not null || element.Solve3D is not null;
 
-    // Millimetres that come back to exactly `si` under * MetresPerMm, or failing that the nearest
+    // Millimeters that come back to exactly `si` under * MetersPerMm, or failing that the nearest
     // value on the inside of the face (`inward` is +1 for a lower corner, -1 for an upper one), so
     // a box taken from DomainMm never reaches past the domain it was taken from.
     private static Vec3 ToMm(Vec3 si, int inward) =>
@@ -1290,18 +1290,18 @@ public sealed class FieldProbe
 
         var mm = si * 1e3;
 
-        for (var step = 0; step < 8 && mm * MetresPerMm != si; step++)
+        for (var step = 0; step < 8 && mm * MetersPerMm != si; step++)
         {
-            mm = mm * MetresPerMm < si ? double.BitIncrement(mm) : double.BitDecrement(mm);
+            mm = mm * MetersPerMm < si ? double.BitIncrement(mm) : double.BitDecrement(mm);
         }
 
-        if (mm * MetresPerMm == si)
+        if (mm * MetersPerMm == si)
         {
             return mm;
         }
 
-        // No millimetre value lands on the face exactly; take the nearest one inside it.
-        while (inward > 0 ? mm * MetresPerMm < si : mm * MetresPerMm > si)
+        // No millimeter value lands on the face exactly; take the nearest one inside it.
+        while (inward > 0 ? mm * MetersPerMm < si : mm * MetersPerMm > si)
         {
             mm = inward > 0 ? double.BitIncrement(mm) : double.BitDecrement(mm);
         }
@@ -1309,7 +1309,7 @@ public sealed class FieldProbe
         return mm;
     }
 
-    // The boxes element `index` occupies in the world, in metres: none for an unbounded analytic
+    // The boxes element `index` occupies in the world, in meters: none for an unbounded analytic
     // element, one for a solve or a region, two for a reflected solve.
     private IEnumerable<(Vec3 Min, Vec3 Max)> Occupied(int index)
     {
@@ -1573,7 +1573,7 @@ public static class ProbeCommand
         {
             // At the flag that carried the number that is not one.
             var flag = request.ToMm is null ? "at-mm" : Finite(request.FromMm) ? "to-mm" : "line-mm";
-            throw Refusal(FlagPath.Of(flag), "coordinates must be finite numbers in millimetres");
+            throw Refusal(FlagPath.Of(flag), "coordinates must be finite numbers in millimeters");
         }
 
         CheckInstant(request.AtUs);

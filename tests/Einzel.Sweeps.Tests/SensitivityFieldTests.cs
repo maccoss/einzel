@@ -11,7 +11,7 @@ namespace Einzel.Sweeps.Tests;
 /// <remarks>
 /// Spec §23 recommends spiking the linearity assumption before Phase 2 commits.
 /// This is that spike: it measures how far a perturbation can go before the
-/// linearised field stops standing in for a re-solve, rather than assuming the
+/// linearized field stops standing in for a re-solve, rather than assuming the
 /// answer.
 /// </remarks>
 public sealed class SensitivityFieldTests(ITestOutputHelper output)
@@ -29,8 +29,8 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
     /// </para>
     /// <para>
     /// Two channels with known character. The potential is exactly proportional to
-    /// the applied voltage, so the linearisation should be exact. It goes as one
-    /// over the plate position, so the linearisation must fail somewhere and the
+    /// the applied voltage, so the linearization should be exact. It goes as one
+    /// over the plate position, so the linearization must fail somewhere and the
     /// question is where.
     /// </para>
     /// </remarks>
@@ -85,7 +85,7 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
                             // between them is one-dimensional and its potential is
                             // a straight ramp. Without that the field goes round
                             // the end of the plate and there is no closed form to
-                            // measure a linearisation against.
+                            // measure a linearization against.
                             MinY = new QuantityValue(-50.0, "mm"),
                             MaxY = new QuantityValue(50.0, "mm"),
                             Potential = new QuantityValue(groundVolts, "V"),
@@ -130,7 +130,7 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
             + $"{check.WorstRelativeResidual:E3}, worst field residual {check.WorstFieldResidual:E3}");
 
         Assert.True(check.Draws > 0, "no draws were re-solved, so the check proved nothing");
-        Assert.True(check.Passed, $"a linear dependency should linearise exactly; residual {check.WorstRelativeResidual:E3}");
+        Assert.True(check.Passed, $"a linear dependency should linearize exactly; residual {check.WorstRelativeResidual:E3}");
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
         var channels = new[] { Channel("applied", 200.0, "V") };
         var (nominal, fields, _) = SensitivityFields.Build(Model(), channels);
 
-        var linear = SensitivityFields.Linearise(
+        var linear = SensitivityFields.Linearize(
             nominal, fields, new Dictionary<string, double>(StringComparer.Ordinal) { ["applied"] = 150.0 });
 
         var (exact, _, _) = SensitivityFields.SolveAt(
@@ -162,7 +162,7 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
     {
         // This measurement used to be the most dangerous thing in the codebase,
         // and it was silent. The mesh here is 0.94 mm; a 0.2 mm plate move changed
-        // which nodes the rasterised plate occupied not at all, so the perturbed
+        // which nodes the rasterized plate occupied not at all, so the perturbed
         // solve came back bit-identical to the nominal and the derivative was
         // exactly zero. Residual 0.000E+000 — which reads as perfect linearity and
         // means the model never saw the perturbation. A tolerance study built on
@@ -207,14 +207,14 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void GeometryLinearisationIsSecondOrderInThePerturbation()
+    public void GeometryLinearizationIsSecondOrderInThePerturbation()
     {
         // The FLD-1 spike §23 asks for, run again now that the boundary moves
         // continuously. The answer has changed shape completely.
         //
         // Before, there was no step size that worked: below one cell the residual
         // was exactly zero because nothing moved, above one cell it was
-        // percent-level because a rasterised boundary moves in whole cells, and
+        // percent-level because a rasterized boundary moves in whole cells, and
         // the two failure modes met with nothing in between. The residual did not
         // even grow smoothly — it was a staircase.
         //
@@ -243,7 +243,7 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
         }
 
         // Doubling the perturbation should roughly quadruple the residual. A
-        // staircase does not do that, and neither does a discretisation error that
+        // staircase does not do that, and neither does a discretization error that
         // has nothing to do with the parameter.
         for (var k = 1; k < results.Count; k++)
         {
@@ -313,25 +313,25 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
 
         for (var d = 0; d < 500; d++)
         {
-            SensitivityFields.Linearise(nominal, fields, new Dictionary<string, double>(StringComparer.Ordinal)
+            SensitivityFields.Linearize(nominal, fields, new Dictionary<string, double>(StringComparer.Ordinal)
             {
                 ["plateX"] = 1e-3 * ((d % 7) - 3),
                 ["applied"] = 10.0 * ((d % 5) - 2),
             });
         }
 
-        var linearised = start.Elapsed;
+        var linearized = start.Elapsed;
         start.Restart();
         SensitivityFields.SolveAt(Model(), null);
         var oneSolve = start.Elapsed;
 
         output.WriteLine(
-            $"500 linearised draws in {linearised.TotalMilliseconds:F1} ms; one solve is "
+            $"500 linearized draws in {linearized.TotalMilliseconds:F1} ms; one solve is "
             + $"{oneSolve.TotalMilliseconds:F1} ms, so 500 solves would be about "
             + $"{oneSolve.TotalMilliseconds * 500 / 1000.0:F1} s");
 
         Assert.True(
-            linearised < oneSolve * 500,
+            linearized < oneSolve * 500,
             "superposition over 500 draws should cost far less than 500 solves");
     }
     /// <summary>

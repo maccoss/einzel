@@ -61,8 +61,8 @@ public sealed class StagePatternTests(ITestOutputHelper output)
         };
 
     /// <summary>The potential just under a plate, where that plate dominates.</summary>
-    private static double Under(ITimeVaryingField field, double xMetres, double atSeconds) =>
-        field.PotentialAt(new Vec3(xMetres, 1.5e-3, 0.0), atSeconds);
+    private static double Under(ITimeVaryingField field, double xMeters, double atSeconds) =>
+        field.PotentialAt(new Vec3(xMeters, 1.5e-3, 0.0), atSeconds);
 
     /// <summary>
     /// Two stages that move two electrodes by different factors: each stage gets its own

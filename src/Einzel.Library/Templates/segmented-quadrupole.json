@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.3",
   "name": "segmented-quadrupole",
-  "description": "A quadrupole cut into three axial sections - a short prefilter, a long main section, and a short postfilter - each at its own working point, solved in three dimensions. This is the geometry of Schrader, Anderson and Russell (JASMS 2024), where the prefilter is driven through a coupling capacitor so it sits at a lower q and a much lower a than the main section, and the ions are conditioned before they meet the analysing field. It cannot be modelled in a cross-section at any resolution: the whole point is that the field changes along the axis, which is the direction a cross-section is invariant in. The twelve rod segments reduce to a handful of basis solves, because segments driven from the same supply share a spatial pattern however many of them there are.",
+  "description": "A quadrupole cut into three axial sections - a short prefilter, a long main section, and a short postfilter - each at its own working point, solved in three dimensions. This is the geometry of Schrader, Anderson and Russell (JASMS 2024), where the prefilter is driven through a coupling capacitor so it sits at a lower q and a much lower a than the main section, and the ions are conditioned before they meet the analyzing field. It cannot be modeled in a cross-section at any resolution: the whole point is that the field changes along the axis, which is the direction a cross-section is invariant in. The twelve rod segments reduce to a handful of basis solves, because segments driven from the same supply share a spatial pattern however many of them there are.",
 
   "parameters": {
     "inscribedRadius": {
@@ -18,7 +18,7 @@
     },
     "mainLength": {
       "value": 24.0, "unit": "mm", "minimum": 5.0, "maximum": 400.0,
-      "description": "Axial length of the analysing section. The paper's is 159 mm. Much shorter here, because a three-dimensional solve costs the cube of its resolution and the length is the expensive axis - and because the physics this template exists for happens at the two joins rather than along the middle, which a longer main section only adds more of the same to."
+      "description": "Axial length of the analyzing section. The paper's is 159 mm. Much shorter here, because a three-dimensional solve costs the cube of its resolution and the length is the expensive axis - and because the physics this template exists for happens at the two joins rather than along the middle, which a longer main section only adds more of the same to."
     },
     "postfilterLength": {
       "value": 22.0, "unit": "mm", "minimum": 1.0, "maximum": 200.0,
@@ -42,7 +42,7 @@
     },
     "prefilterDcRatio": {
       "value": 0.0, "unit": "1", "minimum": -1.0, "maximum": 1.0,
-      "description": "What fraction of the main section's DC the prefilter and postfilter see. Zero by default, and that is the physics rather than a simplification: the coupling is a capacitor, which passes the RF and blocks the DC, so the entrance section is an RF-only guide sitting at a = 0. That is the whole reason a prefilter helps - ions meet a confining field before they meet the analysing one, instead of crossing the DC fringe on their way in. Set it non-zero to model a resistive tap instead, and note that the structure then costs a second basis solve, because the DC and RF no longer reach the electrodes in the same proportions."
+      "description": "What fraction of the main section's DC the prefilter and postfilter see. Zero by default, and that is the physics rather than a simplification: the coupling is a capacitor, which passes the RF and blocks the DC, so the entrance section is an RF-only guide sitting at a = 0. That is the whole reason a prefilter helps - ions meet a confining field before they meet the analyzing one, instead of crossing the DC fringe on their way in. Set it non-zero to model a resistive tap instead, and note that the structure then costs a second basis solve, because the DC and RF no longer reach the electrodes in the same proportions."
     },
     "driveFrequency": {
       "value": 1.0, "unit": "MHz", "minimum": 0.01, "maximum": 100.0,
@@ -50,7 +50,7 @@
     },
     "housingClearance": {
       "value": 1.4, "unit": "1", "minimum": 0.2, "maximum": 8.0,
-      "description": "Rod centre to the grounded wall, beyond the rod radius, as a multiple of the rod radius."
+      "description": "Rod center to the grounded wall, beyond the rod radius, as a multiple of the rod radius."
     },
     "cellsPerRadius": {
       "value": 5.0, "unit": "1", "minimum": 2.0, "maximum": 32.0,
@@ -66,8 +66,8 @@
     },
 
     "rodRadius": { "expression": "inscribedRadius * rodRatio", "unit": "mm" },
-    "rodCentre": { "expression": "inscribedRadius + rodRadius", "unit": "mm" },
-    "domainHalfWidth": { "expression": "rodCentre + rodRadius * housingClearance", "unit": "mm" },
+    "rodCenter": { "expression": "inscribedRadius + rodRadius", "unit": "mm" },
+    "domainHalfWidth": { "expression": "rodCenter + rodRadius * housingClearance", "unit": "mm" },
     "cellSize": { "expression": "inscribedRadius / cellsPerRadius", "unit": "mm" },
 
     "preEnd": { "expression": "prefilterLength", "unit": "mm" },
@@ -109,8 +109,8 @@
         "electrodes": [
           {
             "name": "preXPlus", "shape": "cylinder", "axis": "z",
-            "centreX": { "expression": "rodCentre", "unit": "mm" },
-            "centreY": { "value": 0, "unit": "mm" },
+            "centerX": { "expression": "rodCenter", "unit": "mm" },
+            "centerY": { "value": 0, "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "lower": { "value": 0, "unit": "mm" },
             "upper": { "expression": "preEnd", "unit": "mm" },
@@ -119,8 +119,8 @@
           },
           {
             "name": "preXMinus", "shape": "cylinder", "axis": "z",
-            "centreX": { "expression": "-rodCentre", "unit": "mm" },
-            "centreY": { "value": 0, "unit": "mm" },
+            "centerX": { "expression": "-rodCenter", "unit": "mm" },
+            "centerY": { "value": 0, "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "lower": { "value": 0, "unit": "mm" },
             "upper": { "expression": "preEnd", "unit": "mm" },
@@ -129,8 +129,8 @@
           },
           {
             "name": "preYPlus", "shape": "cylinder", "axis": "z",
-            "centreX": { "value": 0, "unit": "mm" },
-            "centreY": { "expression": "rodCentre", "unit": "mm" },
+            "centerX": { "value": 0, "unit": "mm" },
+            "centerY": { "expression": "rodCenter", "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "lower": { "value": 0, "unit": "mm" },
             "upper": { "expression": "preEnd", "unit": "mm" },
@@ -139,8 +139,8 @@
           },
           {
             "name": "preYMinus", "shape": "cylinder", "axis": "z",
-            "centreX": { "value": 0, "unit": "mm" },
-            "centreY": { "expression": "-rodCentre", "unit": "mm" },
+            "centerX": { "value": 0, "unit": "mm" },
+            "centerY": { "expression": "-rodCenter", "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "lower": { "value": 0, "unit": "mm" },
             "upper": { "expression": "preEnd", "unit": "mm" },
@@ -150,8 +150,8 @@
 
           {
             "name": "mainXPlus", "shape": "cylinder", "axis": "z",
-            "centreX": { "expression": "rodCentre", "unit": "mm" },
-            "centreY": { "value": 0, "unit": "mm" },
+            "centerX": { "expression": "rodCenter", "unit": "mm" },
+            "centerY": { "value": 0, "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "lower": { "expression": "mainStart", "unit": "mm" },
             "upper": { "expression": "mainEnd", "unit": "mm" },
@@ -160,8 +160,8 @@
           },
           {
             "name": "mainXMinus", "shape": "cylinder", "axis": "z",
-            "centreX": { "expression": "-rodCentre", "unit": "mm" },
-            "centreY": { "value": 0, "unit": "mm" },
+            "centerX": { "expression": "-rodCenter", "unit": "mm" },
+            "centerY": { "value": 0, "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "lower": { "expression": "mainStart", "unit": "mm" },
             "upper": { "expression": "mainEnd", "unit": "mm" },
@@ -170,8 +170,8 @@
           },
           {
             "name": "mainYPlus", "shape": "cylinder", "axis": "z",
-            "centreX": { "value": 0, "unit": "mm" },
-            "centreY": { "expression": "rodCentre", "unit": "mm" },
+            "centerX": { "value": 0, "unit": "mm" },
+            "centerY": { "expression": "rodCenter", "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "lower": { "expression": "mainStart", "unit": "mm" },
             "upper": { "expression": "mainEnd", "unit": "mm" },
@@ -180,8 +180,8 @@
           },
           {
             "name": "mainYMinus", "shape": "cylinder", "axis": "z",
-            "centreX": { "value": 0, "unit": "mm" },
-            "centreY": { "expression": "-rodCentre", "unit": "mm" },
+            "centerX": { "value": 0, "unit": "mm" },
+            "centerY": { "expression": "-rodCenter", "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "lower": { "expression": "mainStart", "unit": "mm" },
             "upper": { "expression": "mainEnd", "unit": "mm" },
@@ -191,8 +191,8 @@
 
           {
             "name": "postXPlus", "shape": "cylinder", "axis": "z",
-            "centreX": { "expression": "rodCentre", "unit": "mm" },
-            "centreY": { "value": 0, "unit": "mm" },
+            "centerX": { "expression": "rodCenter", "unit": "mm" },
+            "centerY": { "value": 0, "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "lower": { "expression": "postStart", "unit": "mm" },
             "upper": { "expression": "postEnd", "unit": "mm" },
@@ -201,8 +201,8 @@
           },
           {
             "name": "postXMinus", "shape": "cylinder", "axis": "z",
-            "centreX": { "expression": "-rodCentre", "unit": "mm" },
-            "centreY": { "value": 0, "unit": "mm" },
+            "centerX": { "expression": "-rodCenter", "unit": "mm" },
+            "centerY": { "value": 0, "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "lower": { "expression": "postStart", "unit": "mm" },
             "upper": { "expression": "postEnd", "unit": "mm" },
@@ -211,8 +211,8 @@
           },
           {
             "name": "postYPlus", "shape": "cylinder", "axis": "z",
-            "centreX": { "value": 0, "unit": "mm" },
-            "centreY": { "expression": "rodCentre", "unit": "mm" },
+            "centerX": { "value": 0, "unit": "mm" },
+            "centerY": { "expression": "rodCenter", "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "lower": { "expression": "postStart", "unit": "mm" },
             "upper": { "expression": "postEnd", "unit": "mm" },
@@ -221,8 +221,8 @@
           },
           {
             "name": "postYMinus", "shape": "cylinder", "axis": "z",
-            "centreX": { "value": 0, "unit": "mm" },
-            "centreY": { "expression": "-rodCentre", "unit": "mm" },
+            "centerX": { "value": 0, "unit": "mm" },
+            "centerY": { "expression": "-rodCenter", "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "lower": { "expression": "postStart", "unit": "mm" },
             "upper": { "expression": "postEnd", "unit": "mm" },

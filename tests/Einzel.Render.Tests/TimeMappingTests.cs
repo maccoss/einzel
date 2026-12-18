@@ -19,7 +19,7 @@ namespace Einzel.Render.Tests;
 /// <para>
 /// So what is tested here is arithmetic and refusals in equal measure. The arithmetic
 /// is exact — a rate is a division and a frame time is a multiplication, with nothing
-/// modelled — so anything worse than a part in 10^12 is a defect rather than a
+/// modeled — so anything worse than a part in 10^12 is a defect rather than a
 /// tolerance.
 /// </para>
 /// </remarks>

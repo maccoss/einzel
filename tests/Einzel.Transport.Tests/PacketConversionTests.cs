@@ -44,8 +44,8 @@ public sealed class PacketConversionTests(ITestOutputHelper output)
     /// <summary>The deposit conserves the packet exactly, whatever the positions.</summary>
     /// <remarks>
     /// The four bilinear weights sum to exactly one for any position, so the deposited
-    /// population is the declared one by construction rather than by a normalising pass.
-    /// Normalising afterwards would pass this same test while hiding a weighting error
+    /// population is the declared one by construction rather than by a normalizing pass.
+    /// Normalizing afterwards would pass this same test while hiding a weighting error
     /// rather than preventing one — the argument the cloud-in-cell deposit already makes.
     /// </remarks>
     [Fact]
@@ -83,7 +83,7 @@ public sealed class PacketConversionTests(ITestOutputHelper output)
     [Fact]
     public void AGaussianCloudKeepsItsCentroidAndSpread()
     {
-        const double CentreX = 0.010;
+        const double CenterX = 0.010;
         const double Sigma = 0.004;
         const int Ions = 20_000;
 
@@ -94,7 +94,7 @@ public sealed class PacketConversionTests(ITestOutputHelper output)
         for (var n = 0; n < Ions; n++)
         {
             states[n] = new PhaseState(
-                new Vec3(CentreX + (Sigma * Normal(random)), Sigma * Normal(random), 0.0),
+                new Vec3(CenterX + (Sigma * Normal(random)), Sigma * Normal(random), 0.0),
                 Vec3.Zero);
         }
 
@@ -104,13 +104,13 @@ public sealed class PacketConversionTests(ITestOutputHelper output)
         var (cx, cy) = density.Centroid();
         var (sx, sy) = density.Spread();
 
-        output.WriteLine($"centroid {cx * 1e3:F4}, {cy * 1e3:F4} mm (asked {CentreX * 1e3}, 0)");
+        output.WriteLine($"centroid {cx * 1e3:F4}, {cy * 1e3:F4} mm (asked {CenterX * 1e3}, 0)");
         output.WriteLine($"spread   {sx * 1e3:F4}, {sy * 1e3:F4} mm (asked {Sigma * 1e3})");
 
         // Sampling error on a mean of N is sigma/sqrt(N); three of those is the band.
         var band = 3.0 * Sigma / Math.Sqrt(Ions);
 
-        Assert.Equal(CentreX, cx, band);
+        Assert.Equal(CenterX, cx, band);
         Assert.Equal(0.0, cy, band);
 
         // The deposit smooths by up to a cell, so the spread comes out marginally wide.
@@ -170,8 +170,8 @@ public sealed class PacketConversionTests(ITestOutputHelper output)
         output.WriteLine($"2R/3 = {2.0 * Radius / 3.0 * 1e3:F4} mm  (population-weighted)");
         output.WriteLine($"R/2  = {Radius / 2.0 * 1e3:F4} mm  (density-weighted - wrong)");
 
-        // The grid's outermost occupied ring is centred at R, so it extends half a cell
-        // beyond; the closed form is for a sharp edge and lands a per cent or so below.
+        // The grid's outermost occupied ring is centered at R, so it extends half a cell
+        // beyond; the closed form is for a sharp edge and lands a percent or so below.
         Assert.Equal(2.0 * Radius / 3.0, mean, 0.02 * Radius);
 
         // And decisively not the wrong answer, which is a third away.
@@ -226,7 +226,7 @@ public sealed class PacketConversionTests(ITestOutputHelper output)
     [Fact]
     public void ADensityWhosePopulationOverflowsIsRefusedAsAnOverflow()
     {
-        // Cells of four square metres, so a density of the largest double holds more ions than
+        // Cells of four square meters, so a density of the largest double holds more ions than
         // a double can.
         var grid = new Grid2D(0.0, 0.0, 2.0, 2.0, 9, 9);
         var density = new DensityField(grid);

@@ -21,8 +21,8 @@ namespace Einzel.Fields;
 /// </remarks>
 public interface IElectrostaticField
 {
-    /// <summary>The electric field vector at a point, in volts per metre.</summary>
-    /// <param name="position">The point, in metres.</param>
+    /// <summary>The electric field vector at a point, in volts per meter.</summary>
+    /// <param name="position">The point, in meters.</param>
     /// <returns>The field vector.</returns>
     Vec3 ElectricFieldAt(in Vec3 position);
 
@@ -32,7 +32,7 @@ public interface IElectrostaticField
     /// and a field that cannot state its own potential cannot be checked for
     /// conservation.
     /// </summary>
-    /// <param name="position">The point, in metres.</param>
+    /// <param name="position">The point, in meters.</param>
     /// <returns>The potential.</returns>
     double PotentialAt(in Vec3 position);
 
@@ -40,10 +40,10 @@ public interface IElectrostaticField
     /// The distance from <paramref name="position"/> along
     /// <paramref name="direction"/> over which the field is exactly zero.
     /// </summary>
-    /// <param name="position">The starting point, in metres.</param>
+    /// <param name="position">The starting point, in meters.</param>
     /// <param name="direction">A unit vector along the direction of travel.</param>
     /// <returns>
-    /// The guaranteed field-free run length in metres, or zero when the field is
+    /// The guaranteed field-free run length in meters, or zero when the field is
     /// non-zero at <paramref name="position"/>.
     /// </returns>
     /// <remarks>
@@ -67,8 +67,8 @@ public interface IElectrostaticField
     /// A signed measure that changes sign across a discontinuity in the field,
     /// and is zero on it. Infinite when the field is smooth everywhere.
     /// </summary>
-    /// <param name="position">The point, in metres.</param>
-    /// <returns>The signed distance, in metres, or positive infinity.</returns>
+    /// <param name="position">The point, in meters.</param>
+    /// <returns>The signed distance, in meters, or positive infinity.</returns>
     /// <remarks>
     /// <para>
     /// Runge-Kutta assumes the derivative is smooth across the step. A step that
@@ -118,12 +118,12 @@ public interface IElectrostaticField
 
     /// <summary>One member's discontinuity measure (<see cref="DiscontinuityMembers"/>).</summary>
     /// <param name="member">Which, from zero.</param>
-    /// <param name="position">The point, in metres.</param>
-    /// <returns>Its signed distance, in metres, or positive infinity.</returns>
+    /// <param name="position">The point, in meters.</param>
+    /// <returns>Its signed distance, in meters, or positive infinity.</returns>
     double MemberDistanceToDiscontinuity(int member, in Vec3 position) => SignedDistanceToDiscontinuity(in position);
 
     /// <summary>Every member's discontinuity measure at once, in member order.</summary>
-    /// <param name="position">The point, in metres.</param>
+    /// <param name="position">The point, in meters.</param>
     /// <param name="distances">Filled with one measure per member; as long as <see cref="DiscontinuityMembers"/>.</param>
     /// <remarks>
     /// One pass: a sum fills each part's members in its slice, so asking for all of them costs one

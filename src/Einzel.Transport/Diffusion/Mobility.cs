@@ -18,12 +18,12 @@ namespace Einzel.Transport.Diffusion;
 /// The field dependence is stated rather than assumed constant because it is not.
 /// Above a few tens of townsend an ion is heated by the field, its collision rate
 /// rises, and the mobility falls; treating it as constant there overestimates the
-/// drift by tens of per cent. The two-term form here is the standard low-field
+/// drift by tens of percent. The two-term form here is the standard low-field
 /// expansion and it says where it stops applying.
 /// </para>
 /// </remarks>
 /// <param name="ZeroFieldSi">
-/// Mobility as the field goes to zero, in square metres per volt-second, at the
+/// Mobility as the field goes to zero, in square meters per volt-second, at the
 /// gas density it was measured at.
 /// </param>
 /// <param name="Alpha">
@@ -39,7 +39,7 @@ public readonly record struct Mobility(
     double Alpha = 0.0,
     double ValidToTownsend = 50.0)
 {
-    /// <summary>One townsend, in volt square metres.</summary>
+    /// <summary>One townsend, in volt square meters.</summary>
     public const double Townsend = 1e-21;
 
     /// <summary>
@@ -66,9 +66,9 @@ public readonly record struct Mobility(
     }
 
     /// <summary>Mobility at a given field strength and gas density.</summary>
-    /// <param name="fieldSi">Field magnitude, in volts per metre.</param>
-    /// <param name="numberDensitySi">Gas number density, in reciprocal cubic metres.</param>
-    /// <returns>The mobility, in square metres per volt-second.</returns>
+    /// <param name="fieldSi">Field magnitude, in volts per meter.</param>
+    /// <param name="numberDensitySi">Gas number density, in reciprocal cubic meters.</param>
+    /// <returns>The mobility, in square meters per volt-second.</returns>
     public double At(double fieldSi, double numberDensitySi)
     {
         if (Alpha == 0.0 || numberDensitySi <= 0.0)
@@ -80,17 +80,17 @@ public readonly record struct Mobility(
 
         // Clamped at zero rather than allowed to go negative. A fitted expansion
         // driven past its range is an extrapolation, and an extrapolation that
-        // changes the sign of a drift velocity is not one worth honouring.
+        // changes the sign of a drift velocity is not one worth honoring.
         return Math.Max(0.0, ZeroFieldSi * (1.0 + (Alpha * reduced * reduced)));
     }
 
     /// <summary>The mobility at a field, in a gas denser or thinner than the declared one.</summary>
-    /// <param name="fieldSi">Field magnitude, in volts per metre.</param>
-    /// <param name="numberDensitySi">Gas number density here, in reciprocal cubic metres.</param>
+    /// <param name="fieldSi">Field magnitude, in volts per meter.</param>
+    /// <param name="numberDensitySi">Gas number density here, in reciprocal cubic meters.</param>
     /// <param name="referenceNumberDensitySi">
     /// The density this mobility was declared or derived at.
     /// </param>
-    /// <returns>The mobility, in square metres per volt-second.</returns>
+    /// <returns>The mobility, in square meters per volt-second.</returns>
     /// <remarks>
     /// <para>
     /// <b>Mobility goes as the reciprocal of density, and nothing here did that
@@ -135,7 +135,7 @@ public readonly record struct Mobility(
     }
 
     /// <summary>
-    /// The diffusion coefficient that goes with a mobility, in square metres per second.
+    /// The diffusion coefficient that goes with a mobility, in square meters per second.
     /// </summary>
     /// <param name="temperatureK">Gas temperature, in kelvin.</param>
     /// <param name="chargeSi">Ion charge, in coulombs.</param>
@@ -151,8 +151,8 @@ public readonly record struct Mobility(
         mobilitySi * BackgroundGas.BoltzmannSi * temperatureK / Math.Abs(chargeSi);
 
     /// <summary>Whether a field is inside the range this mobility was fitted to.</summary>
-    /// <param name="fieldSi">Field magnitude, in volts per metre.</param>
-    /// <param name="numberDensitySi">Gas number density, in reciprocal cubic metres.</param>
+    /// <param name="fieldSi">Field magnitude, in volts per meter.</param>
+    /// <param name="numberDensitySi">Gas number density, in reciprocal cubic meters.</param>
     /// <returns><see langword="true"/> when the value is a fit rather than an extrapolation.</returns>
     public bool IsWithinFit(double fieldSi, double numberDensitySi) =>
         numberDensitySi <= 0.0

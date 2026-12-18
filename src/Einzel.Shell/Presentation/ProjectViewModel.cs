@@ -46,7 +46,7 @@ public sealed class ProjectRow
     /// <summary>Whether its state is a thing to fix.</summary>
     /// <remarks>
     /// The severity as yes-or-no questions, which is what a style selector can ask. Four
-    /// fixed colours keyed on the state word would paint "not run" like a problem, and it is
+    /// fixed colors keyed on the state word would paint "not run" like a problem, and it is
     /// where every model starts.
     /// </remarks>
     public bool Bad => Severity == "bad";
@@ -79,7 +79,7 @@ public sealed class ProjectRow
 /// <remarks>
 /// <para>
 /// §16 asks for model-drift and engine-drift state, which <c>einzel verify</c> computes
-/// and separates: an edited model or a changed solver-behaviour version invalidates a
+/// and separates: an edited model or a changed solver-behavior version invalidates a
 /// result, while a different engine build with identical numerics does not.
 /// </para>
 /// <para>

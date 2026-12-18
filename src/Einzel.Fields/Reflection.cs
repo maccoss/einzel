@@ -26,7 +26,7 @@ namespace Einzel.Fields;
 /// surfaces.</b> Each half's discontinuity members are its own measure, on both sides of the plane:
 /// the declared half's as it is, the image's that measure seen through the mirror. Neither declares
 /// anything the other does not mirror, and nothing is read at a representative point or held across
-/// a side - every such scheme either cancelled a surface at the rim or declared one the declared
+/// a side - every such scheme either canceled a surface at the rim or declared one the declared
 /// side does not have.
 /// </para>
 /// <para>
@@ -108,7 +108,7 @@ public sealed record Reflection(double PlaneX, bool? ImageAbove, bool EdgeIsCont
     /// <remarks>
     /// The image's conductors were gated on the declared side, and the declared half's were not on
     /// the image side: a declared electrode running past the plane still stopped ions there, and
-    /// was itemised as a loss, where the image's metal - its reflection of the near side - is what
+    /// was itemized as a loss, where the image's metal - its reflection of the near side - is what
     /// stands. Its field and potential follow the plane too: gated on the image's side as the
     /// image's are on the declared side, so a solve whose outside potential is not zero sums to
     /// the same value on both sides of its own mirror.
@@ -137,7 +137,7 @@ public sealed record Reflection(double PlaneX, bool? ImageAbove, bool EdgeIsCont
 
     /// <summary>The plane as a discontinuity measure: the signed distance from it, positive on the declared side.</summary>
     /// <param name="x">The x coordinate.</param>
-    /// <returns>The distance, in metres.</returns>
+    /// <returns>The distance, in meters.</returns>
     public double PlaneMeasure(double x) => ImageAbove == true ? PlaneX - x : x - PlaneX;
 
     /// <summary>An x coordinate seen through the mirror.</summary>

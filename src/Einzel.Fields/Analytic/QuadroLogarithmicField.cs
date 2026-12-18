@@ -45,32 +45,32 @@ public sealed class QuadroLogarithmicField : IElectrostaticField
 {
     private readonly double _curvatureSi;
     private readonly double _characteristicRadiusSi;
-    private readonly Vec3 _centre;
+    private readonly Vec3 _center;
 
-    private QuadroLogarithmicField(double curvatureSi, double characteristicRadiusSi, Vec3 centre)
+    private QuadroLogarithmicField(double curvatureSi, double characteristicRadiusSi, Vec3 center)
     {
         _curvatureSi = curvatureSi;
         _characteristicRadiusSi = characteristicRadiusSi;
-        _centre = centre;
+        _center = center;
     }
 
     /// <summary>Creates the field.</summary>
     /// <param name="curvature">
-    /// The axial field curvature <c>k</c>, of dimension volts per metre squared. It sets the
+    /// The axial field curvature <c>k</c>, of dimension volts per meter squared. It sets the
     /// axial frequency and nothing else: <c>omega = sqrt(q k / m)</c>.
     /// </param>
     /// <param name="characteristicRadius">
     /// The radius <c>Rm</c> at which the radial field vanishes. Bound orbits are inside it.
     /// </param>
-    /// <param name="centre">
-    /// The point the axial well is centred on, on the axis of symmetry. The axis runs along
+    /// <param name="center">
+    /// The point the axial well is centered on, on the axis of symmetry. The axis runs along
     /// x, matching the convention every other field here uses for the optical axis.
     /// </param>
     /// <returns>The field.</returns>
     /// <exception cref="Core.Errors.EinzelException">A quantity has the wrong dimension.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A quantity is not positive.</exception>
     public static QuadroLogarithmicField Create(
-        Quantity curvature, Quantity characteristicRadius, Vec3 centre)
+        Quantity curvature, Quantity characteristicRadius, Vec3 center)
     {
         var k = curvature.In("V/m^2");
         var radius = characteristicRadius.In("m");
@@ -78,13 +78,13 @@ public sealed class QuadroLogarithmicField : IElectrostaticField
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(k);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(radius);
 
-        return new QuadroLogarithmicField(k, radius, centre);
+        return new QuadroLogarithmicField(k, radius, center);
     }
 
-    /// <summary>The axial field curvature, in volts per metre squared.</summary>
+    /// <summary>The axial field curvature, in volts per meter squared.</summary>
     public double CurvatureSi => _curvatureSi;
 
-    /// <summary>The radius at which the radial field vanishes, in metres.</summary>
+    /// <summary>The radius at which the radial field vanishes, in meters.</summary>
     public double CharacteristicRadiusSi => _characteristicRadiusSi;
 
     /// <summary>
@@ -95,7 +95,7 @@ public sealed class QuadroLogarithmicField : IElectrostaticField
     /// <returns>Angular frequency, in radians per second.</returns>
     /// <remarks>
     /// Offered so a caller can check a measured frequency against the closed form without
-    /// rederiving it, and so the one number the field is characterised by is reachable
+    /// rederiving it, and so the one number the field is characterized by is reachable
     /// rather than implicit. It contains no radius and no amplitude, which is the point.
     /// </remarks>
     public double AxialAngularFrequency(double chargeSi, double massSi) =>
@@ -141,7 +141,7 @@ public sealed class QuadroLogarithmicField : IElectrostaticField
     /// </exception>
     private (double Axial, double Radial, Vec3 Outward) Cylindrical(in Vec3 position)
     {
-        var offset = position - _centre;
+        var offset = position - _center;
         var radial = Math.Sqrt((offset.Y * offset.Y) + (offset.Z * offset.Z));
 
         if (!(radial > 0.0))

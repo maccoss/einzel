@@ -73,7 +73,7 @@ public sealed class ColorScaleTests(ITestOutputHelper output)
         // inside the domain. Well short rather than a volt short, so the two are genuinely
         // different ramps rather than one ramp measured twice.
         var outcome = Outcome(
-            conductors: [Rod("entrance", 0.0, 0.0), Rod("centre", 500.0, 0.0), Rod("exit", 0.0, 0.0)],
+            conductors: [Rod("entrance", 0.0, 0.0), Rod("center", 500.0, 0.0), Rod("exit", 0.0, 0.0)],
             equipotentials: [Level(0.0), Level(200.0), Level(420.0)],
             lowVolts: 0.0,
             highVolts: 420.0);
@@ -272,7 +272,7 @@ public sealed class ColorScaleTests(ITestOutputHelper output)
             LowestPotentialVolts: lowVolts,
             HighestPotentialVolts: highVolts,
             Density: [],
-            PeakDensityPerCubicMetre: null,
+            PeakDensityPerCubicMeter: null,
             DensityAtUs: null,
             Ends: null,
             Warnings: []);

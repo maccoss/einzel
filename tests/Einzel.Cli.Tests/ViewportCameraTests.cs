@@ -165,9 +165,9 @@ public sealed class ViewportCameraTests(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// <para>
-    /// On a rod a hundred millimetres long and two across, because that is the shape a refit
+    /// On a rod a hundred millimeters long and two across, because that is the shape a refit
     /// would mistreat: seen side-on it fills the width, and refitted end-on it is two
-    /// millimetres across and would fill the screen. Turned by the mouse it must stay the
+    /// millimeters across and would fill the screen. Turned by the mouse it must stay the
     /// size it was, which is what "turning it" means to the person holding it.
     /// </para>
     /// <para>
@@ -291,7 +291,7 @@ public sealed class ViewportCameraTests(ITestOutputHelper output)
 
     private static DensityShell Shell(double low, double high) =>
         new(
-            DensityPerCubicMetre: 1e10,
+            DensityPerCubicMeter: 1e10,
             DecadesBelowPeak: 0,
             VerticesMm: [low, -1.0, -1.0, high, -1.0, -1.0, high, 1.0, 1.0, low, 1.0, 1.0],
             Normals: [.. Enumerable.Repeat(0.0, 12)],
@@ -322,7 +322,7 @@ public sealed class ViewportCameraTests(ITestOutputHelper output)
             LowestPotentialVolts: null,
             HighestPotentialVolts: null,
             Density: density is null ? [] : [density],
-            PeakDensityPerCubicMetre: null,
+            PeakDensityPerCubicMeter: null,
             DensityAtUs: null,
             Ends: null,
             Warnings: Array.Empty<ValidityWarning>());

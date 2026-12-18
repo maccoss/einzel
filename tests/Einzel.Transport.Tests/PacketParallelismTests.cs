@@ -17,7 +17,7 @@ public sealed class PacketParallelismTests(ITestOutputHelper output)
     private static TrajectoryStopFunction Never => (in PhaseState _) => 1.0;
 
     /// <summary>
-    /// A field whose evaluation is deliberately slow, so the run is worth parallelising
+    /// A field whose evaluation is deliberately slow, so the run is worth parallelizing
     /// and the arithmetic is still exact and reproducible. The busy loop is what a
     /// tricubic gather over a solved volume costs in practice.
     /// </summary>

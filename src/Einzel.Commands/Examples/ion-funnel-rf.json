@@ -22,14 +22,14 @@
       "unit": "mm",
       "minimum": 0.2,
       "maximum": 50.0,
-      "description": "Aperture of the last ring. The taper between this and the entrance is what does the compression, and taking it too fast loses ions on the rings rather than funnelling them."
+      "description": "Aperture of the last ring. The taper between this and the entrance is what does the compression, and taking it too fast loses ions on the rings rather than funneling them."
     },
     "ringPitch": {
       "value": 2.0,
       "unit": "mm",
       "minimum": 0.3,
       "maximum": 20.0,
-      "description": "Centre to centre along the axis. Together with the aperture it sets how deep the RF field reaches toward the axis: the penetration falls off over roughly a pitch, so a ring whose aperture is much larger than the pitch confines nothing."
+      "description": "Center to center along the axis. Together with the aperture it sets how deep the RF field reaches toward the axis: the penetration falls off over roughly a pitch, so a ring whose aperture is much larger than the pitch confines nothing."
     },
     "ringThickness": {
       "value": 0.5,

@@ -41,11 +41,11 @@ public sealed class PlaneElectrodeSubtractTests(ITestOutputHelper output) : IDis
     };
 
     /// <summary>A slot through the plate, a millimeter either side of the axis, carried past both faces.</summary>
-    private static JsonObject Slot(double halfHeight = 1.0, double centreY = 0.0) => new()
+    private static JsonObject Slot(double halfHeight = 1.0, double centerY = 0.0) => new()
     {
         ["shape"] = "rectangle",
         ["minX"] = Mm(-0.5), ["maxX"] = Mm(1.5),
-        ["minY"] = Mm(centreY - halfHeight), ["maxY"] = Mm(centreY + halfHeight),
+        ["minY"] = Mm(centerY - halfHeight), ["maxY"] = Mm(centerY + halfHeight),
     };
 
     /// <summary>The electrode with these shapes cut out of it.</summary>
@@ -60,7 +60,7 @@ public sealed class PlaneElectrodeSubtractTests(ITestOutputHelper output) : IDis
         var disc = new JsonObject
         {
             ["shape"] = "disc",
-            ["centreX"] = Mm(x), ["centreY"] = Mm(y), ["radius"] = Mm(radius),
+            ["centerX"] = Mm(x), ["centerY"] = Mm(y), ["radius"] = Mm(radius),
         };
 
         if (name is not null)
@@ -154,7 +154,7 @@ public sealed class PlaneElectrodeSubtractTests(ITestOutputHelper output) : IDis
         var run = Run(Slit((model, electrodes) =>
         {
             electrodes.Clear();
-            electrodes.Add(Cut(Plate(), Slot(centreY: 7.0)));
+            electrodes.Add(Cut(Plate(), Slot(centerY: 7.0)));
 
             // One ion, on the axis.
             model["source"]!.AsObject().Remove("cloud");
@@ -348,7 +348,7 @@ public sealed class PlaneElectrodeSubtractTests(ITestOutputHelper output) : IDis
     [Fact]
     public void ARepeatedPlateCarriesItsHole()
     {
-        string Stack(string slotCentre) => Slit((model, electrodes) =>
+        string Stack(string slotCenter) => Slit((model, electrodes) =>
         {
             electrodes.Clear();
             electrodes.Add(new JsonObject
@@ -363,7 +363,7 @@ public sealed class PlaneElectrodeSubtractTests(ITestOutputHelper output) : IDis
                 {
                     ["shape"] = "rectangle",
                     ["minX"] = MmOf("(4 * k - 0.5) * unit"), ["maxX"] = MmOf("(4 * k + 1.5) * unit"),
-                    ["minY"] = MmOf($"({slotCentre}) * unit - unit"), ["maxY"] = MmOf($"({slotCentre}) * unit + unit"),
+                    ["minY"] = MmOf($"({slotCenter}) * unit - unit"), ["maxY"] = MmOf($"({slotCenter}) * unit + unit"),
                 }),
             });
 

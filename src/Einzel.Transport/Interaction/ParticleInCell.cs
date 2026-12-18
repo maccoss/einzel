@@ -18,18 +18,18 @@ namespace Einzel.Transport.Interaction;
 /// </para>
 /// <para>
 /// <strong>The grid is the packet's, not the instrument's.</strong> A packet drifting
-/// down a metre-long analyzer cannot have a grid over the whole instrument at any
+/// down a meter-long analyzer cannot have a grid over the whole instrument at any
 /// resolution that resolves the packet, so the box is built around the packet itself
-/// and rebuilt as it changes. That makes the boundary condition a modelling choice
+/// and rebuilt as it changes. That makes the boundary condition a modeling choice
 /// rather than a physical one: a real packet in flight is in free space, and this
-/// puts it in an earthed box. Centring the box on the packet is what keeps that
-/// cheap - a centred charge distribution in a symmetric earthed box induces almost no
-/// field at its own centre, so the error is second order in how far the packet sits
-/// off centre and in how much the box departs from a sphere. <see cref="Padding"/>
+/// puts it in an earthed box. Centering the box on the packet is what keeps that
+/// cheap - a centered charge distribution in a symmetric earthed box induces almost no
+/// field at its own center, so the error is second order in how far the packet sits
+/// off center and in how much the box departs from a sphere. <see cref="Padding"/>
 /// buys it down and is reported.
 /// </para>
 /// <para>
-/// <strong>The grid lives in the packet's frame, centred on the centroid.</strong>
+/// <strong>The grid lives in the packet's frame, centered on the centroid.</strong>
 /// Every deposit and every gather is done at the position relative to the current
 /// centroid, so a packet in uniform translation is <em>exact</em> - its self-field
 /// really does travel with it - and translation never costs anything. What ages is
@@ -257,12 +257,12 @@ public sealed class ParticleInCell : ISelfField
         if (_mostChargeOutside > 0.0 || _gathersOutside > 0)
         {
             // A straggler is common and handled; a packet a tenth of which lies outside is not a
-            // packet this grid describes. One per cent is a choice, not a measurement.
+            // packet this grid describes. One percent is a choice, not a measurement.
             warnings.Add(new ValidityWarning(
                 "spacecharge.charge-outside-grid",
                 string.Create(
                     invariant,
-                    $"up to {_mostChargeOutside:P3} of the packet's charge lay outside the particle-in-cell grid at a solve, and {_gathersOutside} gather(s) of a member found it outside the box. Such a member is given the rest of the packet as a point charge at its centre, and the field inside the box is short of its charge. The box is {Padding} RMS radii, so this is a packet with stragglers or a shape the RMS radius does not describe"),
+                    $"up to {_mostChargeOutside:P3} of the packet's charge lay outside the particle-in-cell grid at a solve, and {_gathersOutside} gather(s) of a member found it outside the box. Such a member is given the rest of the packet as a point charge at its center, and the field inside the box is short of its charge. The box is {Padding} RMS radii, so this is a packet with stragglers or a shape the RMS radius does not describe"),
                 _mostChargeOutside > 0.01 ? WarningSeverity.ValidityViolation : WarningSeverity.Qualified));
         }
 
@@ -365,7 +365,7 @@ public sealed class ParticleInCell : ISelfField
         // seen as thin, where the least of the three axis variances called a line along (1,1,1)
         // round - against the cell of the grid actually held, so a packet that focuses between
         // solves is caught: squeezing one of three spreads to nothing moves the RMS radius by
-        // under five per cent and so prompts no solve.
+        // under five percent and so prompts no solve.
         //
         // About the shape, not the node count: compared only where that direction is at least
         // twice as thin as a ball of the same RMS radius would be (radius over root three). A
@@ -411,7 +411,7 @@ public sealed class ParticleInCell : ISelfField
                 // all. Growing the box to hold it was tried and is worse: one member fifty RMS
                 // radii out made the cell so coarse that the core's own field was smoothed away.
                 // So the box stays sized from the RMS radius, and a member past it feels the rest
-                // of the packet as a point charge at its centre, which is what a field a long way
+                // of the packet as a point charge at its center, which is what a field a long way
                 // from a compact charge is.
                 var r2 = at.LengthSquared;
                 var r = Math.Sqrt(r2);
@@ -604,8 +604,8 @@ public sealed class ParticleInCell : ISelfField
     /// <summary>Holds every face of the box at zero.</summary>
     /// <remarks>
     /// The approximation to free space, and the reason <see cref="Padding"/> exists.
-    /// A packet centred in a symmetric earthed box induces almost no field at its own
-    /// centre, so this is cheaper than it looks - but it is still a box, and the
+    /// A packet centered in a symmetric earthed box induces almost no field at its own
+    /// center, so this is cheaper than it looks - but it is still a box, and the
     /// residual is what a padding study measures.
     /// </remarks>
     private static void Ground(DirichletMask3D mask, Grid3D grid)

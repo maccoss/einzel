@@ -1,6 +1,6 @@
 namespace Einzel.Render;
 
-/// <summary>A triangle mesh, in metres, as something can draw it.</summary>
+/// <summary>A triangle mesh, in meters, as something can draw it.</summary>
 /// <param name="Vertices">Positions, as consecutive x, y, z triples.</param>
 /// <param name="Normals">Outward unit normals, one triple per vertex.</param>
 /// <param name="Triangles">Vertex indices, three per triangle.</param>
@@ -48,10 +48,10 @@ public sealed record SurfaceMesh(
 /// </remarks>
 public static class Surfaces
 {
-    /// <summary>A scalar over space, in metres in and metres out.</summary>
-    /// <param name="x">Position, in metres.</param>
-    /// <param name="y">Position, in metres.</param>
-    /// <param name="z">Position, in metres.</param>
+    /// <summary>A scalar over space, in meters in and meters out.</summary>
+    /// <param name="x">Position, in meters.</param>
+    /// <param name="y">Position, in meters.</param>
+    /// <param name="z">Position, in meters.</param>
     /// <returns>The signed distance: negative inside, positive outside.</returns>
     public delegate double SignedDistance(double x, double y, double z);
 
@@ -64,8 +64,8 @@ public static class Surfaces
     private const int MinimumCellsAcross = 4;
 
     /// <summary>How many cells one axis of a box gets.</summary>
-    /// <param name="span">This axis, in metres.</param>
-    /// <param name="longest">The longest axis of the same box, in metres.</param>
+    /// <param name="span">This axis, in meters.</param>
+    /// <param name="longest">The longest axis of the same box, in meters.</param>
     /// <param name="cells">The count the longest axis is asked to have.</param>
     /// <returns>The count for this axis, at least <see cref="MinimumCellsAcross"/>.</returns>
     private static int Resolution(double span, double longest, int cells) =>
@@ -74,12 +74,12 @@ public static class Surfaces
 
     /// <summary>Extracts the zero surface of a signed distance over a box.</summary>
     /// <param name="distance">Negative inside the conductor.</param>
-    /// <param name="minX">Box corner, in metres.</param>
-    /// <param name="minY">Box corner, in metres.</param>
-    /// <param name="minZ">Box corner, in metres.</param>
-    /// <param name="maxX">Box corner, in metres.</param>
-    /// <param name="maxY">Box corner, in metres.</param>
-    /// <param name="maxZ">Box corner, in metres.</param>
+    /// <param name="minX">Box corner, in meters.</param>
+    /// <param name="minY">Box corner, in meters.</param>
+    /// <param name="minZ">Box corner, in meters.</param>
+    /// <param name="maxX">Box corner, in meters.</param>
+    /// <param name="maxY">Box corner, in meters.</param>
+    /// <param name="maxZ">Box corner, in meters.</param>
     /// <param name="cells">Cells along the longest axis.</param>
     /// <returns>The surface, empty when the box holds none of it.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="distance"/> is null.</exception>
@@ -124,7 +124,7 @@ public static class Surfaces
         var longest = Math.Max(spanX, Math.Max(spanY, spanZ));
 
         // Counted per axis rather than taken from one step, because a box may be any
-        // shape. A uniform step from the LONGEST span loses anything thin - an analyser's
+        // shape. A uniform step from the LONGEST span loses anything thin - an analyzer's
         // stripe is 4 mm thick and 635 mm long, so 48 cells across the length gives 15 mm
         // cells and the metal falls between two sample planes, producing no surface at all
         // and saying nothing. That is the sub-cell failure the electrode's own bounding box
@@ -243,7 +243,7 @@ public static class Surfaces
 
         // The gradient is differenced at the SMALLEST spacing, since the cells need not be
         // cubes: a step longer than the thinnest direction of a slab would sample straight
-        // through it and normalise a gradient of nearly nothing.
+        // through it and normalize a gradient of nearly nothing.
         var finest = Math.Min(hx, Math.Min(hy, hz));
 
         return Orient(
@@ -251,7 +251,7 @@ public static class Surfaces
     }
 
     /// <summary>Revolves a closed profile in the half-plane about the x axis.</summary>
-    /// <param name="profile">Points as (x, radius), in metres.</param>
+    /// <param name="profile">Points as (x, radius), in meters.</param>
     /// <param name="segments">Facets around the turn.</param>
     /// <returns>The surface of revolution.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="profile"/> is null.</exception>
@@ -362,9 +362,9 @@ public static class Surfaces
             : [.. run.Points];
 
     /// <summary>Extrudes a profile in the section plane along z.</summary>
-    /// <param name="profile">Points as (x, y), in metres.</param>
-    /// <param name="minZ">Where the drawn prism starts, in metres.</param>
-    /// <param name="maxZ">Where it ends, in metres.</param>
+    /// <param name="profile">Points as (x, y), in meters.</param>
+    /// <param name="minZ">Where the drawn prism starts, in meters.</param>
+    /// <param name="maxZ">Where it ends, in meters.</param>
     /// <returns>The prism's sides, uncapped.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="profile"/> is null.</exception>
     /// <remarks>
@@ -414,7 +414,7 @@ public static class Surfaces
     /// <summary>Points every normal outward and winds every triangle to match.</summary>
     /// <param name="mesh">The mesh to orient.</param>
     /// <param name="distance">The signed distance the surface is the zero set of.</param>
-    /// <param name="step">Differencing step for the gradient, in metres.</param>
+    /// <param name="step">Differencing step for the gradient, in meters.</param>
     /// <returns>The same surface, oriented.</returns>
     /// <exception cref="ArgumentNullException">Either argument is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="step"/> is not positive.</exception>
@@ -429,7 +429,7 @@ public static class Surfaces
     /// <para>
     /// A vertex where the gradient vanishes is given the normal of the facets around it,
     /// and its triangles are left wound as they came. That is a genuine degeneracy - the
-    /// centre of a shape, a crease, or a sheet with no thickness, whose distance is
+    /// center of a shape, a crease, or a sheet with no thickness, whose distance is
     /// <c>|x - X|</c> and whose central difference on the sheet is exactly zero - and a
     /// flat-shaded facet is the honest drawing of it.
     /// </para>

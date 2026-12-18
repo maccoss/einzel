@@ -17,8 +17,8 @@ namespace Einzel.Fields.Tests;
 /// </remarks>
 public sealed class SequencedFieldTests(ITestOutputHelper output)
 {
-    private static UniformField Uniform(double voltsPerMetre) =>
-        UniformField.Create(new Vec3(voltsPerMetre, 0.0, 0.0));
+    private static UniformField Uniform(double voltsPerMeter) =>
+        UniformField.Create(new Vec3(voltsPerMeter, 0.0, 0.0));
 
     private static SequencedField Two() => new(
         [Uniform(100.0), Uniform(900.0)],
@@ -98,7 +98,7 @@ public sealed class SequencedFieldTests(ITestOutputHelper output)
     /// <remarks>
     /// A field-free run length is a promise about a whole straight segment. A switch
     /// part-way along one would break it silently, and the analytic drift is an
-    /// optimisation — so giving it up costs speed and never accuracy.
+    /// optimization — so giving it up costs speed and never accuracy.
     /// </remarks>
     [Fact]
     public void ItPromisesNoFieldFreeRun()

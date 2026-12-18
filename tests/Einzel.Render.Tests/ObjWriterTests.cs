@@ -59,7 +59,7 @@ public sealed class ObjWriterTests(ITestOutputHelper output)
     /// <summary>Every object arrives under the name the model author gave it.</summary>
     /// <remarks>
     /// The point of using OBJ rather than a format that merges everything: a loss
-    /// itemisation names <c>frontPlateRight</c>, and a figure in which that electrode is
+    /// itemization names <c>frontPlateRight</c>, and a figure in which that electrode is
     /// one anonymous lump among sixteen cannot be pointed at.
     /// </remarks>
     [Fact]
@@ -187,8 +187,8 @@ public sealed class ObjWriterTests(ITestOutputHelper output)
 
     /// <summary>The file says what unit it is in.</summary>
     /// <remarks>
-    /// OBJ carries no unit, and most renderers treat one unit as one metre — which would
-    /// make a 625 mm analyser 0.6 units long. §9 refuses an unlabelled quantity everywhere
+    /// OBJ carries no unit, and most renderers treat one unit as one meter — which would
+    /// make a 625 mm analyzer 0.6 units long. §9 refuses an unlabeled quantity everywhere
     /// else in this platform and a mesh file is not an exception.
     /// </remarks>
     [Fact]
@@ -199,7 +199,7 @@ public sealed class ObjWriterTests(ITestOutputHelper output)
         output.WriteLine(text.Split('\n')[0]);
         output.WriteLine(text.Split('\n')[1]);
 
-        Assert.Contains("# units: millimetres", text, StringComparison.Ordinal);
+        Assert.Contains("# units: millimeters", text, StringComparison.Ordinal);
         Assert.Contains("# model: probe", text, StringComparison.Ordinal);
     }
 }

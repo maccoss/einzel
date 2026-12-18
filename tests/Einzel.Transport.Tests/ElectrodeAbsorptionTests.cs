@@ -17,7 +17,7 @@ namespace Einzel.Transport.Tests;
 /// Until this, an electrode was a boundary condition on the potential and nothing
 /// else: an ion flew through a plate as readily as through the hole next to it,
 /// and transmission was 100% by construction. That makes an aperture scenery and
-/// a slot decorative, and it is the reason ACC-5's "transmission itemised by loss
+/// a slot decorative, and it is the reason ACC-5's "transmission itemized by loss
 /// surface" had no loss surfaces.
 /// </para>
 /// <para>
@@ -135,7 +135,7 @@ public sealed class ElectrodeAbsorptionTests(ITestOutputHelper output)
 
             output.WriteLine($"launched at y = {y * 1e3,+6:F2} mm, landed {distance * 1e9:+0.000;-0.000} nm from the surface");
 
-            // Nanometres, against a 0.5 mm plate. The sign is allowed either way:
+            // Nanometers, against a 0.5 mm plate. The sign is allowed either way:
             // the root-find brackets the surface and lands on whichever side of the
             // zero the last iterate fell.
             Assert.True(

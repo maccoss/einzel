@@ -84,7 +84,7 @@ public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposabl
         { "tims-tandem", 187, 0 },
         { "ion-funnel", 76, 0 },
         { "pnnl-ion-funnel", 233, 0 },
-        { "travelling-wave-guide", 175, 0 },
+        { "traveling-wave-guide", 175, 0 },
     };
 
     /// <summary>
@@ -228,7 +228,7 @@ public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposabl
 
         CompiledModel Moved(double by) => With(model, index, solve with
         {
-            Electrodes = [.. solve.Electrodes.Select(e => e.Name == "centre" ? e with { MaxY = e.MaxY + by } : e)],
+            Electrodes = [.. solve.Electrodes.Select(e => e.Name == "center" ? e with { MaxY = e.MaxY + by } : e)],
         });
 
         var grid = GeometryBuilder.BuildGrid(solve);
@@ -336,11 +336,11 @@ public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposabl
     [Theory]
     [InlineData("template", "ion-funnel", 4)]
     [InlineData("template", "pnnl-ion-funnel", 3)]
-    [InlineData("template", "travelling-wave-guide", 3)]
+    [InlineData("template", "traveling-wave-guide", 3)]
     [InlineData("example", "ion-funnel-rf", 4)]
     [InlineData("example", "ion-funnel-no-rf", 3)]
-    [InlineData("example", "travelling-wave-guide", 3)]
-    [InlineData("example", "travelling-wave-capture", 3)]
+    [InlineData("example", "traveling-wave-guide", 3)]
+    [InlineData("example", "traveling-wave-capture", 3)]
     public void WithItsMeshShiftRemovedARingStackTrips(string kind, string name, int unshifted)
     {
         var document = ModelJson.Parse(kind == "template" ? DeviceTemplates.Read(name) : ExampleModels.Read(name));

@@ -12,7 +12,7 @@ namespace Einzel.Transport.Diffusion;
 /// pairwise sum and a particle-in-cell method - and the density mode has had none: a density
 /// was stepped through whatever applied field it was handed and its own charge never entered
 /// that field. That is the missing half wherever charge capacity is the design question, which
-/// for a mobility analyser it is: the whole reason the second-generation TIMS tunnel is twice
+/// for a mobility analyzer it is: the whole reason the second-generation TIMS tunnel is twice
 /// as long is to hold more charge on its rising edge.
 /// </para>
 /// <para>
@@ -28,7 +28,7 @@ namespace Einzel.Transport.Diffusion;
 /// which is what a drift-diffusion description has to be consistent with - the same
 /// approximation that makes the density a density. It carries no correlations between ions and
 /// no discrete-charge fluctuations, so it is not the direct pairwise sum's answer with a
-/// coarser method: those are different physics, and above a few thousand ions in a millimetre
+/// coarser method: those are different physics, and above a few thousand ions in a millimeter
 /// the mean field is the right one. The name says which.
 /// </para>
 /// <para>
@@ -42,7 +42,7 @@ namespace Einzel.Transport.Diffusion;
 /// </remarks>
 public sealed class DensitySelfField
 {
-    /// <summary>The permittivity of vacuum, in farads per metre.</summary>
+    /// <summary>The permittivity of vacuum, in farads per meter.</summary>
     public const double VacuumPermittivitySi = 8.8541878188e-12;
 
     private readonly Grid2D _grid;
@@ -83,7 +83,7 @@ public sealed class DensitySelfField
     /// <b>Where the boundary conditions come from, and what they assume.</b> A conductor is an
     /// equipotential whose applied potential is already in the applied field, so the
     /// <em>self</em> potential vanishes on it: the metal screens. That is exact, and it is the
-    /// condition that matters, because a cloud in a bore is dominated by the wall a millimetre
+    /// condition that matters, because a cloud in a bore is dominated by the wall a millimeter
     /// away rather than by anything further off. A reflecting edge is a symmetry plane and gets
     /// Neumann, which is exact too. An edge ions leave through is earthed here, and that one is
     /// an approximation: the instrument continues past it and the real field leaks into

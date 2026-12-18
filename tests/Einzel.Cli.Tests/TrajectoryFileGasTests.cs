@@ -15,7 +15,7 @@ namespace Einzel.Cli.Tests;
 /// declared gas; the trajectory file came from a second integration in the same method
 /// that never attached the collision sampler. So a <c>--vtu</c> of any collisional run drew
 /// a vacuum flight beside a collisional result: on the PNNL funnel at 2.5 mbar, an ion
-/// crossing eighty millimetres on the axis in ten microseconds, next to a result of 589 us
+/// crossing eighty millimeters on the axis in ten microseconds, next to a result of 589 us
 /// and a strike on the exit plate. The drawing is the artifact most likely to be looked at
 /// without the numbers, which is what makes this the bad direction to be wrong in.
 /// </para>

@@ -208,7 +208,7 @@ public static class TrajectoryIntegrator
 
         // A LAUNCH SPEED TOO SMALL TO MATTER IS NO SPEED. Released where the potential is a
         // rounding residue rather than exactly zero - 1e-14 V inside a solved lens held at earth -
-        // the total energy gives a characteristic speed of a fraction of a millimetre a second.
+        // the total energy gives a characteristic speed of a fraction of a millimeter a second.
         // Neither resting-path guard then applied, and the turning-point cap, that speed over the
         // deceleration, held the flight to 4.8 million steps over 5 us. So a launch whose speed is
         // under a hundredth of what the field gives it across one resolution length is taken as
@@ -243,7 +243,7 @@ public static class TrajectoryIntegrator
         // UNLESS THE LAUNCH GIVES NO SPEED. Released at rest at zero potential the total energy is
         // zero, so is the characteristic speed, and the cap above is infinite for the whole flight:
         // 96 resolution lengths in one step from rest in a uniform field, and a review probe's ion
-        // held at earth then pushed through a solved lens arrived 4.6 per cent early. Then the cap
+        // held at earth then pushed through a solved lens arrived 4.6 percent early. Then the cap
         // is taken each step from the speed and acceleration the ion has now - what the space-
         // charge packet does (PacketIntegrator) - and a step that carried the ion more than two of
         // these lengths is refused after the fact, for a field ramping up from zero, where at the
@@ -282,7 +282,7 @@ public static class TrajectoryIntegrator
         // The turning-point cap is off for a driven field because an oscillating
         // ion is at a velocity minimum twice per cycle, so the cap fires
         // continuously and the step collapses. A collisional flight has the same
-        // shape for a different reason: an ion thermalising in gas spends its whole
+        // shape for a different reason: an ion thermalizing in gas spends its whole
         // life near a velocity minimum, and it is briefly at one after every
         // collision that reverses it.
         //
@@ -410,7 +410,7 @@ public static class TrajectoryIntegrator
             // sequencer switch and lands the same way: the time is known, so the
             // step is cut to it rather than root-found. A step that spanned one
             // would average the velocity before and after a discontinuity that is
-            // the entire physics being modelled.
+            // the entire physics being modeled.
             var collisionDue = false;
 
             if (collisions is not null && double.IsFinite(collisions.NextEventSeconds))
@@ -782,7 +782,7 @@ public static class TrajectoryIntegrator
     /// non-zero.
     /// </summary>
     /// <remarks>
-    /// One evaluation of B per step, and only for a magnetised field; every model without a
+    /// One evaluation of B per step, and only for a magnetized field; every model without a
     /// magnet takes the first return and is unchanged to the bit. A bounded magnet answers
     /// zero outside its box, so its edge is respected without being special-cased here.
     /// </remarks>
@@ -1268,7 +1268,7 @@ public static class TrajectoryIntegrator
     /// same starting state, so the landing carries the integrator's own accuracy
     /// rather than an interpolant's, and bisection cannot be defeated by the
     /// curvature near a turning point. It costs about fifty probes per landing,
-    /// which against two landings per flight is not worth optimising.
+    /// which against two landings per flight is not worth optimizing.
     /// </remarks>
     private static double LandingStep<TSurface>(
         in PhaseState start,
@@ -1412,9 +1412,9 @@ public static class TrajectoryIntegrator
         // Scaled by the larger of the launch's speed and the ion's own, now. The cap is for the
         // approach to a turning point, where the speed is falling toward zero; an ion moving
         // faster than it was launched is nowhere near one. A launch at a rounding-residue
-        // potential in an analytic field has a launch speed of a fraction of a millimetre a
+        // potential in an analytic field has a launch speed of a fraction of a millimeter a
         // second and no resolution length to be judged at rest by, and scaled by that alone the
-        // cap held it to femtosecond steps while it decelerated at kilometres a second - 4.8
+        // cap held it to femtosecond steps while it decelerated at kilometers a second - 4.8
         // million steps for a 5 us flight. Near a real turning point the ion's speed falls below
         // the launch's, so there the cap is what it always was.
         var speed = Math.Max(characteristicSpeed, state.Velocity.Length);
@@ -1631,7 +1631,7 @@ public static class TrajectoryIntegrator
     /// </para>
     /// <para>
     /// <b>The scale never shrinks.</b> It is the largest total energy the flight has had at a
-    /// reference: a thermalised ion in a field can have a total energy passing near zero, and a
+    /// reference: a thermalized ion in a field can have a total energy passing near zero, and a
     /// drift relative to that would report the arithmetic of a small denominator, not the
     /// integrator. An ion released at rest at zero potential, which has no scale until something
     /// gives it one, is measured from its first collision on rather than not at all.

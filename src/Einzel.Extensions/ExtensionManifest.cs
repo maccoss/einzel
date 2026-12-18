@@ -18,7 +18,7 @@ public enum ExtensionKind
     /// <summary>Computes a figure of merit from a result.</summary>
     Analysis,
 
-    /// <summary>A scalar an optimiser minimises.</summary>
+    /// <summary>A scalar an optimizer minimizes.</summary>
     Objective,
 
     /// <summary>Decides what a sequencer does next.</summary>
@@ -93,12 +93,12 @@ public sealed record ExtensionManifest
     public string? Description { get; init; }
 
     /// <summary>
-    /// The licence this extension is offered under, as an SPDX identifier where one
+    /// The license this extension is offered under, as an SPDX identifier where one
     /// applies.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// LIC-2: extensions carry their own licences and the extension manager surfaces
+    /// LIC-2: extensions carry their own licenses and the extension manager surfaces
     /// them. An extension is third-party code that runs against this engine, and LIC-1
     /// is absolute about what may enter the default build - so somebody deciding whether
     /// to install one needs to know what it is offered under before they install it,
@@ -106,7 +106,7 @@ public sealed record ExtensionManifest
     /// </para>
     /// <para>
     /// <b>Optional, and absent means UNKNOWN rather than permissive.</b> That is the
-    /// distinction the whole requirement rests on: a missing licence is the case where
+    /// distinction the whole requirement rests on: a missing license is the case where
     /// care is most needed, and defaulting it to anything - or omitting the line - would
     /// make the one extension worth asking about look like the ones that answered. It is
     /// the same rule this engine applies to an undefined measurement, and it matters more
@@ -114,12 +114,12 @@ public sealed record ExtensionManifest
     /// </para>
     /// <para>
     /// An SPDX identifier by convention rather than by validation. The engine does not
-    /// interpret this, and a checker that recognised some spellings and not others would
-    /// report an unrecognised licence as no licence - which is the failure this field
+    /// interpret this, and a checker that recognized some spellings and not others would
+    /// report an unrecognized license as no license - which is the failure this field
     /// exists to prevent.
     /// </para>
     /// </remarks>
-    public string? Licence { get; init; }
+    public string? License { get; init; }
 
     /// <summary>What it extends.</summary>
     public ExtensionKind Kind { get; init; } = ExtensionKind.Objective;
@@ -159,7 +159,7 @@ public sealed record ExtensionManifest
     /// Built-in figures of merit to compute and hand to an objective extension.
     /// </summary>
     /// <remarks>
-    /// Section 13 has an optimiser composing objectives from section 12, which may
+    /// Section 13 has an optimizer composing objectives from section 12, which may
     /// be Python extensions - so an extension trading resolving power against
     /// envelope needs both computed for it. Declared rather than inferred, because
     /// each ensemble figure flies a cloud, and computing all of them for every draw

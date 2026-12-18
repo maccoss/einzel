@@ -15,7 +15,7 @@ namespace Einzel.Transport.Tests;
 /// <em>launch</em> speed - the speed the ion would have at zero potential, from its total energy.
 /// Released at rest at zero potential, the total energy is zero, that speed is zero, and the cap
 /// was infinite for the whole flight. A review probe measured what that costs: an ion held at
-/// earth by a staged field, then pushed through a solved lens, arrived 4.6 per cent early at
+/// earth by a staged field, then pushed through a solved lens, arrived 4.6 percent early at
 /// 10,845 m/s where the potentials allow 5,564 - while the space-charge packet, given a per-step
 /// cap for the same case (PacketTimeGuardTests), was 3e-8 from a reference.
 /// </para>
@@ -182,7 +182,7 @@ public sealed class RestingIonResolutionTests(ITestOutputHelper output)
     public void AnIonAtANearlyZeroPotentialIsTreatedAsAtRest()
     {
         // From review: released where the potential is a rounding residue rather than exactly
-        // zero, the launch energy gives a characteristic speed of a fraction of a millimetre a
+        // zero, the launch energy gives a characteristic speed of a fraction of a millimeter a
         // second, so neither resting-path guard applied and the turning-point cap was that tiny
         // speed over the deceleration - a flight that stalls the first time the ion slows.
         var result = TrajectoryIntegrator.Integrate(
@@ -205,7 +205,7 @@ public sealed class RestingIonResolutionTests(ITestOutputHelper output)
     public void AResidueLaunchInAnAnalyticFieldIsNotStalledByTheTurningPointCap()
     {
         // An analytic field declares no resolution, so a launch at a rounding-residue potential
-        // is not judged at rest; its launch speed is a fraction of a millimetre a second, and the
+        // is not judged at rest; its launch speed is a fraction of a millimeter a second, and the
         // turning-point cap scaled by that alone held a 5 us flight to 4,789,999 steps.
         var result = TrajectoryIntegrator.Integrate(
             new PhaseState(Vec3.Zero, Vec3.Zero),

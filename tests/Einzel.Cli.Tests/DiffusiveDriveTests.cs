@@ -6,8 +6,8 @@ namespace Einzel.Cli.Tests;
 /// Asking for a density in a driven geometry, and what a density does not have.
 /// </summary>
 /// <remarks>
-/// Found by pointing the diffusive mode at the travelling-wave guide, which is a
-/// thing someone would obviously try: a real travelling-wave guide runs in a gas,
+/// Found by pointing the diffusive mode at the traveling-wave guide, which is a
+/// thing someone would obviously try: a real traveling-wave guide runs in a gas,
 /// and the diffusive mode is what this engine has for a gas. It ran, and produced
 /// a number - from the RF at t = 0, with no warning anywhere. It now runs through
 /// the cycle-averaged effective potential instead, which is what closed the
@@ -96,7 +96,7 @@ public sealed class DiffusiveDriveTests : IDisposable
     public void ADrivenGeometryRunsThroughItsEffectivePotential()
     {
         // The band this closes. Between about 1e-2 and 10 mbar - which is where ion
-        // funnels, travelling-wave guides and collision cells actually run -
+        // funnels, traveling-wave guides and collision cells actually run -
         // trajectory integration is outside its validity, and this mode could not
         // see a drive at all. It stepped a density through the RF at t = 0: a field
         // that exists for no length of time, reported with no warning anywhere.
@@ -108,7 +108,7 @@ public sealed class DiffusiveDriveTests : IDisposable
         var model = Path.Combine(_root, "models", "guide.json");
 
         Assert.Equal(
-            0, Run("new", model, "--from-template", "travelling-wave-guide").ExitCode);
+            0, Run("new", model, "--from-template", "traveling-wave-guide").ExitCode);
 
         // Replacing the declared mode rather than prepending a second one: a
         // duplicate key is legal JSON and the last one wins, so a first version of

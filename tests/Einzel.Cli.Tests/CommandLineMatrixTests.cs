@@ -1,3 +1,4 @@
+using Einzel.Core.Model;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -50,8 +51,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["probe"] = [Model, "--at-mm", "0,0,0"],
         ["run"] = [Model, "--progress", "0"],
         ["sweep"] = ["{root}/studies/sweep.json", "--dry-run"],
-        ["optimise"] = ["{root}/studies/optimise.json", "--dry-run"],
-        ["optimize"] = ["{root}/studies/optimise.json", "--dry-run"],
+        [LegacySpelling.OptimizeVerb] = ["{root}/studies/optimize.json", "--dry-run"],
+        ["optimize"] = ["{root}/studies/optimize.json", "--dry-run"],
         ["scan"] = ["{root}/studies/scan.json", "--dry-run"],
         ["boundary"] = ["{root}/studies/boundary.json", "--dry-run"],
         ["preview"] = [Model],
@@ -375,7 +376,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
             Study + """ "channels": [{ "parameter": "turningDepth", "halfWidth": 0.1, "unit": "mm", "distribution": "normal" }], "draws": 2, "seed": 1 }""");
 
         File.WriteAllText(
-            Path.Combine(_root, "studies", "optimise.json"),
+            Path.Combine(_root, "studies", "optimize.json"),
             Study + """ "variables": [{ "parameter": "turningDepth", "minimum": 45, "maximum": 55, "unit": "mm" }], "maximumEvaluations": 2 }""");
 
         File.WriteAllText(

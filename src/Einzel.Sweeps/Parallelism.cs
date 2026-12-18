@@ -11,7 +11,7 @@ namespace Einzel.Sweeps;
 /// function for a diffusive step.
 /// </para>
 /// <para>
-/// <see cref="Optimiser"/> and <see cref="BoundarySearch"/> evaluate one point at a time and do
+/// <see cref="Optimizer"/> and <see cref="BoundarySearch"/> evaluate one point at a time and do
 /// not use it.
 /// </para>
 /// </remarks>

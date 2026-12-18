@@ -18,8 +18,8 @@ namespace Einzel.Fields.Tests;
 /// reported since regions existed. For a confining RF the step is worse than an energy
 /// bookkeeping problem: an ion approaching the hard edge of a pseudopotential well meets
 /// the whole well at once, at whatever radius it arrives, and is held against it - the
-/// front-end template's funnel delivered its packet to the tunnel entrance and 42 per cent
-/// of it stopped in the last two millimetres before the RF began. A fringe squeezes the
+/// front-end template's funnel delivered its packet to the tunnel entrance and 42 percent
+/// of it stopped in the last two millimeters before the RF began. A fringe squeezes the
 /// packet toward the axis as the well grows under it, which is what a real electrode's
 /// decaying field does.
 /// </para>

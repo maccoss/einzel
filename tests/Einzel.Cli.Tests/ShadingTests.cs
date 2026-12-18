@@ -63,7 +63,7 @@ public sealed class ShadingTests(ITestOutputHelper output)
         ConductorSurface[] lens =
         [
             Rod("entrance", dc: 0.0, drive: 0.0),
-            Rod("centre", dc: 500.0, drive: 0.0),
+            Rod("center", dc: 500.0, drive: 0.0),
             Rod("exit", dc: 0.0, drive: 0.0),
         ];
 

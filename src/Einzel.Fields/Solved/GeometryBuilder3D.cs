@@ -3,13 +3,13 @@ using Einzel.Core.Model;
 namespace Einzel.Fields.Solved;
 
 /// <summary>A three-dimensional geometry to solve: a box, a mesh size, and electrodes.</summary>
-/// <param name="MinX">Lower x, in metres.</param>
-/// <param name="MinY">Lower y, in metres.</param>
-/// <param name="MinZ">Lower z, in metres.</param>
-/// <param name="MaxX">Upper x, in metres.</param>
-/// <param name="MaxY">Upper y, in metres.</param>
-/// <param name="MaxZ">Upper z, in metres.</param>
-/// <param name="CellSize">Requested node spacing, in metres.</param>
+/// <param name="MinX">Lower x, in meters.</param>
+/// <param name="MinY">Lower y, in meters.</param>
+/// <param name="MinZ">Lower z, in meters.</param>
+/// <param name="MaxX">Upper x, in meters.</param>
+/// <param name="MaxY">Upper y, in meters.</param>
+/// <param name="MaxZ">Upper z, in meters.</param>
+/// <param name="CellSize">Requested node spacing, in meters.</param>
 /// <param name="Electrodes">The electrodes.</param>
 /// <param name="Tolerance">Relative residual the solve must reach.</param>
 public sealed record Geometry3D(
@@ -37,7 +37,7 @@ public sealed record Geometry3D(
     /// <para>
     /// <b>Dirichlet by default, which is a grounded box and is a third electrode.</b> That
     /// is right for a device inside a housing and wrong for one whose geometry is invariant
-    /// along an axis - a stripe electrode running the length of an analyser's drift makes
+    /// along an axis - a stripe electrode running the length of an analyzer's drift makes
     /// the field independent of the drift direction, so grounding those faces imposes an
     /// axial field the real instrument does not have.
     /// </para>
@@ -49,13 +49,13 @@ public sealed record Geometry3D(
     /// </remarks>
     public IReadOnlyList<EdgeCondition> Faces { get; init; } = [];
 
-    /// <summary>Where to mirror the solved half, in metres along x, or null for none.</summary>
+    /// <summary>Where to mirror the solved half, in meters along x, or null for none.</summary>
     /// <remarks>
     /// <para>
-    /// <b>Solve half an instrument and reflect it.</b> An analyser symmetric about a plane
+    /// <b>Solve half an instrument and reflect it.</b> An analyzer symmetric about a plane
     /// costs twice what it needs to: the far half is the near half seen backwards, and a
     /// volume solve is the one place where halving the domain halves the dominant cost. On a
-    /// 3-D Astral, where the solve is 94 per cent of a run, that is the cheapest factor of
+    /// 3-D Astral, where the solve is 94 percent of a run, that is the cheapest factor of
     /// two available.
     /// </para>
     /// <para>
@@ -63,7 +63,7 @@ public sealed record Geometry3D(
     /// <see cref="ReflectedField"/> mirrors a coordinate of any field rather than knowing
     /// anything about how that field was meshed - so the two halves are identical by
     /// construction and no difference between them can come from their having been
-    /// discretised differently.
+    /// discretized differently.
     /// </para>
     /// <para>
     /// Declare the mid-plane face Neumann alongside it. A mirror plane is a symmetry plane,
@@ -247,7 +247,7 @@ public static class GeometryBuilder3D
         Assemble(geometry, grid, potentialOf, coarse: false, culling, slack);
 
     /// <summary>
-    /// A builder for the coarse levels of a multigrid hierarchy, memoised by grid.
+    /// A builder for the coarse levels of a multigrid hierarchy, memoized by grid.
     /// </summary>
     /// <param name="geometry">The geometry.</param>
     /// <param name="potentialOf">
@@ -269,10 +269,10 @@ public static class GeometryBuilder3D
     /// a node is pinned to its nearest free one so it does not drop out of the
     /// problem. The values are irrelevant on these levels - a V-cycle solves for the
     /// error, whose Dirichlet data is zero - so only the pattern of fixed nodes
-    /// matters, and the pattern is what has to stay recognisable.
+    /// matters, and the pattern is what has to stay recognizable.
     /// </para>
     /// <para>
-    /// Memoised because the hierarchy is rebuilt on every cycle otherwise: for the
+    /// Memoized because the hierarchy is rebuilt on every cycle otherwise: for the
     /// twelve-rod segmented quadrupole that is over a million <c>Contains</c> calls
     /// per cycle, producing a mask that is identical every time.
     /// </para>
@@ -372,8 +372,8 @@ public static class GeometryBuilder3D
             var potential = potentialOf?.Invoke(electrode) ?? electrode.Potential;
 
             var found = reach is null
-                ? Rasterise(mask, grid, electrode, potential, slack)
-                : Rasterise(mask, grid, electrode, potential, slack, reach[index]);
+                ? Rasterize(mask, grid, electrode, potential, slack)
+                : Rasterize(mask, grid, electrode, potential, slack, reach[index]);
 
             if (!found && coarse)
             {
@@ -384,14 +384,14 @@ public static class GeometryBuilder3D
         PinFaces(mask, grid);
 
         // After the faces, so a pin can never overwrite a grounded boundary, and
-        // only onto a free node, so two electrodes whose centres round together
+        // only onto a free node, so two electrodes whose centers round together
         // leave one of them present rather than both of them confused. An electrode
-        // that rasterises to nothing has stopped being part of the problem and the
+        // that rasterizes to nothing has stopped being part of the problem and the
         // coarse grid then solves a different one; keeping it at the smallest size
         // the level can express is the least-wrong thing available.
         foreach (var electrode in missed ?? [])
         {
-            var (cx, cy, cz) = electrode.Centre;
+            var (cx, cy, cz) = electrode.Center;
 
             var i = Math.Clamp((int)Math.Round((cx - grid.OriginX) / grid.SpacingX), 0, grid.CountX - 1);
             var j = Math.Clamp((int)Math.Round((cy - grid.OriginY) / grid.SpacingY), 0, grid.CountY - 1);
@@ -861,7 +861,7 @@ public static class GeometryBuilder3D
     /// </summary>
     /// <remarks>
     /// The same two rules <see cref="Assemble"/> applies on the finest level -
-    /// <c>Rasterise</c> by <c>Contains</c>, culled or reference alike, then
+    /// <c>Rasterize</c> by <c>Contains</c>, culled or reference alike, then
     /// <see cref="PinFaces"/> - asked of one node. The coarse-level pinning of an electrode too small to hold a node does not
     /// happen on the finest level, so it has no part here.
     /// </remarks>
@@ -1599,7 +1599,7 @@ public static class GeometryBuilder3D
     /// then z, y, x - which matters because the mask is written electrode by electrode and
     /// where two overlap at one potential the last one written wins.
     /// </remarks>
-    private static bool Rasterise(
+    private static bool Rasterize(
         DirichletMask3D mask, Grid3D grid, CompiledElectrode3D electrode, double potential, double slack, NodeBox box)
     {
         var any = false;
@@ -1632,7 +1632,7 @@ public static class GeometryBuilder3D
     /// written and reachable through <see cref="MaskCulling.None"/>, because it is what the
     /// culled loop is checked against and a reference nothing runs is one nobody can trust.
     /// </remarks>
-    private static bool Rasterise(
+    private static bool Rasterize(
         DirichletMask3D mask, Grid3D grid, CompiledElectrode3D electrode, double potential, double slack)
     {
         var any = false;
@@ -1794,7 +1794,7 @@ public static class GeometryBuilder3D
             }
 
             // A surface at zero puts the node itself on the conductor, where
-            // rasterisation should already have fixed it. The two tests are
+            // rasterization should already have fixed it. The two tests are
             // different arithmetic - a signed distance against a quadratic root -
             // so they can disagree by a rounding at a node that sits exactly on the
             // surface, and the disagreement is expensive: it makes an arm a

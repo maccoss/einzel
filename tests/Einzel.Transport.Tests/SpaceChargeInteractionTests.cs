@@ -64,7 +64,7 @@ public sealed class SpaceChargeInteractionTests
     }
 
     [Fact]
-    public void InternalForcesDoNotMoveTheCentreOfMass()
+    public void InternalForcesDoNotMoveTheCenterOfMass()
     {
         // The cheapest exact statement there is about a pairwise sum. Newton's
         // third law is built in - each pair is visited once and the equal and
@@ -109,7 +109,7 @@ public sealed class SpaceChargeInteractionTests
     {
         // Two independent routes to one number, which is the kind of check this
         // engine trusts most. The screening estimate models a packet as a
-        // uniformly charged sphere and uses the closed form for its centre-to-
+        // uniformly charged sphere and uses the closed form for its center-to-
         // surface potential; the direct sum knows nothing about spheres and adds
         // up point charges. They have to agree.
         const int Macroparticles = 4000;
@@ -122,25 +122,25 @@ public sealed class SpaceChargeInteractionTests
         Array.Fill(active, true);
 
         // Softening well below the mean spacing, because here it is a source of
-        // error rather than a modelling choice: the closed form has none.
+        // error rather than a modeling choice: the closed form has none.
         var interaction = new CoulombInteraction(
             Population, Macroparticles, Peptide.ChargeSi, Peptide.MassSi,
             softeningLengthSi: 1e-9);
 
-        var centre = interaction.PotentialAt(Vec3.Zero, positions, active);
+        var center = interaction.PotentialAt(Vec3.Zero, positions, active);
         var surface = interaction.PotentialAt(new Vec3(Radius, 0.0, 0.0), positions, active);
 
         var charge = Population * Peptide.ChargeSi;
 
-        // Centre 3Q/(8 pi eps0 R), surface Q/(4 pi eps0 R): the difference is
+        // Center 3Q/(8 pi eps0 R), surface Q/(4 pi eps0 R): the difference is
         // Q/(8 pi eps0 R), which is what the screening estimate calls the packet's
         // self-potential.
         var expected = charge / (8.0 * Math.PI * SpaceCharge.PermittivitySi * Radius);
-        var measured = centre - surface;
+        var measured = center - surface;
 
         // Four thousand points sampling a continuum: the disagreement is sampling
         // noise going as one over the square root of the count, not a systematic
-        // error, and three per cent at this count is what that predicts.
+        // error, and three percent at this count is what that predicts.
         Assert.Equal(expected, measured, expected * 0.05);
 
         // And the screen, driven through its own interface. It takes a cloud's

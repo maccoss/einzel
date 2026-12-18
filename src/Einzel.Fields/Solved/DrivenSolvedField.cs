@@ -66,7 +66,7 @@ public sealed class DrivenSolvedField : ITimeVaryingField, IConductorBounded, IH
         // operating point makes the ramp fraction NaN, every channel weight NaN, and every
         // potential and field this returns NaN - with nothing thrown and nothing warned.
         // This project has four times watched a non-finite double reach a result silently,
-        // and once taken a whole --json document down at the serialiser after the run had
+        // and once taken a whole --json document down at the serializer after the run had
         // succeeded, which is why the public constructors here validate their arguments.
         if (!double.IsFinite(operatingPoint))
         {
@@ -209,7 +209,7 @@ public sealed class DrivenSolvedField : ITimeVaryingField, IConductorBounded, IH
 
     // The same weights used by Weight(), evaluated at the held operating point.
     //
-    // MEMOISED, because the answer cannot change for the lifetime of this instance: the
+    // MEMOIZED, because the answer cannot change for the lifetime of this instance: the
     // operating point and every array it reads are immutable after construction. The
     // callers are the cache's own validity check and the spectrum, both of which run once
     // per channel per diffusive step - so projecting a fresh array each time put an
@@ -217,7 +217,7 @@ public sealed class DrivenSolvedField : ITimeVaryingField, IConductorBounded, IH
     // (CMP-1). Built on first use rather than in the constructor, since a field that is
     // never asked for its spectrum should not pay for one.
     //
-    // Unsynchronised deliberately. This type is sampled concurrently by the diffusive
+    // Unsynchronized deliberately. This type is sampled concurrently by the diffusive
     // coefficient sweep, but through `Weight` and the field accessors rather than through
     // here; and if a future caller did race, both racers would compute the same array from
     // the same immutable inputs, so the loser's work is discarded rather than a wrong
@@ -434,7 +434,7 @@ public sealed class DrivenSolvedField : ITimeVaryingField, IConductorBounded, IH
     /// </summary>
     /// <remarks>
     /// A geometry may carry several generators at once: a trap's main RF alongside
-    /// a supplementary excitation, or a guide's confining RF alongside a travelling
+    /// a supplementary excitation, or a guide's confining RF alongside a traveling
     /// wave. Where a single number is wanted - a collisions-per-cycle figure, a step
     /// cap - it is the fastest, because that is the timescale the field carries
     /// information on.
@@ -486,7 +486,7 @@ public sealed class DrivenSolvedField : ITimeVaryingField, IConductorBounded, IH
             // word: the regime report called it a 1 Hz drive, and the diffusive path's
             // pseudopotential wrapper - which gates on a finite period, because a ramp
             // is not an oscillation - saw a finite period and cycle-averaged a DC ramp
-            // over a one-second cycle, sweeping 97 per cent of a trapped density out of a
+            // over a one-second cycle, sweeping 97 percent of a trapped density out of a
             // TIMS tunnel that was holding it. The integrator's step cap and the regime
             // report both already treat infinity as "no drive", which is what it is.
             return shortest;

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.12",
   "name": "tims-front-end",
-  "description": "The timsTOF analyser with its entrance funnel and gate in front of it, as Hernandez 2014 draws them: a 50 mm funnel tapering from a 26 mm bore to the tunnel's 8 mm, plates 1.6 mm thick spaced 1.5 mm apart with the RF alternating plate to plate and a DC gradient pushing ions into the tunnel, then an entrance gate electrode, then the 46 mm tunnel with its quadrupolar RF and axial gradient. The operating sequence is the published one - fill, trap, ramp - written as phases: the gate is open while a packet released in the funnel is carried into the tunnel and parks against the gas, raised to hold what is inside, and the exit potential is then walked down to elute. Everything the analyser template measures still holds here; what this adds is the delivery of a wide, low-field packet into the tunnel through the funnel's effective wall.",
+  "description": "The timsTOF analyzer with its entrance funnel and gate in front of it, as Hernandez 2014 draws them: a 50 mm funnel tapering from a 26 mm bore to the tunnel's 8 mm, plates 1.6 mm thick spaced 1.5 mm apart with the RF alternating plate to plate and a DC gradient pushing ions into the tunnel, then an entrance gate electrode, then the 46 mm tunnel with its quadrupolar RF and axial gradient. The operating sequence is the published one - fill, trap, ramp - written as phases: the gate is open while a packet released in the funnel is carried into the tunnel and parks against the gas, raised to hold what is inside, and the exit potential is then walked down to elute. Everything the analyzer template measures still holds here; what this adds is the delivery of a wide, low-field packet into the tunnel through the funnel's effective wall.",
   "parameters": {
     "ringCount": {
       "value": 27,
@@ -35,7 +35,7 @@
       "unit": "mm",
       "minimum": 1,
       "maximum": 20,
-      "description": "Half the 8 mm tunnel bore, held constant along the analyser.",
+      "description": "Half the 8 mm tunnel bore, held constant along the analyzer.",
       "provenance": "published",
       "source": "Hernandez et al., Analyst 2014;139:1913"
     },
@@ -136,7 +136,7 @@
       "unit": "V",
       "minimum": 0,
       "maximum": 400,
-      "description": "Zero-to-peak RF on each segment about its DC. Ridgeway's 200 Vpp is read as each segment swinging +-100 V with its neighbours in antiphase, so adjacent segments differ by 200 V zero to peak; the other reading - 200 Vpp between neighbours - is half this and a quarter of the well depth. Zero switches the confinement off.",
+      "description": "Zero-to-peak RF on each segment about its DC. Ridgeway's 200 Vpp is read as each segment swinging +-100 V with its neighbors in antiphase, so adjacent segments differ by 200 V zero to peak; the other reading - 200 Vpp between neighbors - is half this and a quarter of the well depth. Zero switches the confinement off.",
       "provenance": "chosen"
     },
     "rfQuadrupoleFraction": {
@@ -257,7 +257,7 @@
       "unit": "mm",
       "minimum": 0,
       "maximum": 20,
-      "description": "Over what distance the tunnel's quadrupolar RF rises from nothing at the tunnel entrance to full strength inside. A hard edge held 42 per cent of the delivered packet against the well; a real segmented ring's field decays over about a bore radius, and that is the value taken.",
+      "description": "Over what distance the tunnel's quadrupolar RF rises from nothing at the tunnel entrance to full strength inside. A hard edge held 42 percent of the delivered packet against the well; a real segmented ring's field decays over about a bore radius, and that is the value taken.",
       "provenance": "guess"
     }
   },

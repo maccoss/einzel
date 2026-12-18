@@ -13,11 +13,11 @@ namespace Einzel.Library.Tests;
 /// anharmonic region to reach an endcap, and near the edge that motion is slow to grow and
 /// sensitive to the last digits of the arithmetic. One ion's fate there is a coin - the bisected
 /// edge of a holed trap moved two parts in a thousand of q with the integrator's tolerance and
-/// with a micrometre of launch - and a coin cannot order two geometries 0.003 apart.
+/// with a micrometer of launch - and a coin cannot order two geometries 0.003 apart.
 /// </para>
 /// <para>
 /// <b>The ensemble.</b> Ions released from rest, positions uniform in a ball of radius
-/// <see cref="BallRadiusMm"/> about the trap centre, each at its own RF phase, uniform over a
+/// <see cref="BallRadiusMm"/> about the trap center, each at its own RF phase, uniform over a
 /// cycle. The ball's rms is 0.058 mm an axis, against 0.060 mm for a 300 K cloud of m/z 500 in
 /// this trap's well at q = 0.5 (sqrt(kT/m) over the secular angular frequency), so it is the
 /// size of a cooled cloud; it is a stated ball and not a thermal distribution, and it carries

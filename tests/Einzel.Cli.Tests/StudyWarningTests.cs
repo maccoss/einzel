@@ -161,7 +161,7 @@ public sealed class StudyWarningTests : IDisposable
     }
 
     [Fact]
-    public void AnOptimisationCarriesThemToo()
+    public void AnOptimizationCarriesThemToo()
     {
         // The case that matters more: a search walks towards whatever scores best,
         // so a corner of the box where the field stops converging is somewhere it
@@ -175,14 +175,14 @@ public sealed class StudyWarningTests : IDisposable
           "variables": [
             { "parameter": "rodRatio", "minimum": 1.10, "maximum": 1.20, "unit": "1" }
           ],
-          "sense": "minimise", "algorithm": "nelderMead",
+          "sense": "minimize", "algorithm": "nelderMead",
           "maximumEvaluations": 3, "seed": 3
         }
         """);
 
         Assert.True(File.Exists(model));
 
-        var (_, stdout, _) = Run("optimise", study, "--project", _root, "--json");
+        var (_, stdout, _) = Run("optimize", study, "--project", _root, "--json");
 
         var warnings = JsonDocument.Parse(stdout).RootElement
             .GetProperty("warnings")

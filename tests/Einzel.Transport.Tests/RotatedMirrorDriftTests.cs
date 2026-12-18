@@ -27,7 +27,7 @@ namespace Einzel.Transport.Tests;
 /// For the Astral's own tilt the two differ by 8e-8.
 /// </para>
 /// <para>
-/// This is the mechanism an asymmetric-track analyser turns its drift around with, and the
+/// This is the mechanism an asymmetric-track analyzer turns its drift around with, and the
 /// closed form is worth having as a test because it settles a question the literature
 /// leaves open. The electrode geometry cannot be tuned to change the deceleration: it is
 /// fixed by the tilt alone. A model that reports otherwise has a defect, and one did -
@@ -79,7 +79,7 @@ public sealed class RotatedMirrorDriftTests(ITestOutputHelper output)
     /// The discriminating half. A model that merely got the magnitude right at one
     /// operating point would still fail here: changing the gradient eightfold moves the
     /// turning depth and the flight time by the same factor and must leave the impulse
-    /// alone. It is also the reason fitting an analyser's electrode depths against its
+    /// alone. It is also the reason fitting an analyzer's electrode depths against its
     /// drift reversal is void as a plan - there is nothing there to fit.
     /// </remarks>
     [Fact]

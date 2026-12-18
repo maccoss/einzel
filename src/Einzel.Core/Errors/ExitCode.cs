@@ -31,7 +31,7 @@ public enum ExitCode
     /// </summary>
     CostGateRefused = 3,
 
-    /// <summary>A solve, ensemble, or optimisation failed to converge.</summary>
+    /// <summary>A solve, ensemble, or optimization failed to converge.</summary>
     ConvergenceFailure = 4,
 
     /// <summary>

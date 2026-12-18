@@ -111,7 +111,7 @@ public static class HeldConductors
 /// <remarks>
 /// Handed out by the builder that made the field, which is the only place that knows a
 /// reflected solve is one solved half and its image. Reconstructing that afterwards from the
-/// assembled field meant recognising each wrapper type, and treated the declared half's shape
+/// assembled field meant recognizing each wrapper type, and treated the declared half's shape
 /// as metal in the image's half - an electrode declared running past the mirror plane drew a
 /// plateau over the part of it that the mirror replaces.
 /// </remarks>

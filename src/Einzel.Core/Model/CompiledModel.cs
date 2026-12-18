@@ -49,10 +49,10 @@ public sealed record CompiledModel
     /// <summary>Ion charge, in coulombs. Signed.</summary>
     public required double ChargeSi { get; init; }
 
-    /// <summary>Starting position, in metres.</summary>
+    /// <summary>Starting position, in meters.</summary>
     public required Vec3 SourcePosition { get; init; }
 
-    /// <summary>Direction of travel, normalised.</summary>
+    /// <summary>Direction of travel, normalized.</summary>
     public required Vec3 SourceDirection { get; init; }
 
     /// <summary>Accelerating potential, in volts.</summary>
@@ -64,7 +64,7 @@ public sealed record CompiledModel
     /// <summary>The field elements, superposed.</summary>
     public required IReadOnlyList<CompiledField> Fields { get; init; }
 
-    /// <summary>A point on the detector plane, in metres.</summary>
+    /// <summary>A point on the detector plane, in meters.</summary>
     public required Vec3 DetectorPoint { get; init; }
 
     /// <summary>The detector plane normal, pointing back into the flight volume.</summary>
@@ -354,7 +354,7 @@ public sealed record CompiledModel
 
     /// <summary>
     /// The resolved parameter surface this model was compiled from. What a sweep
-    /// perturbs and an optimiser searches.
+    /// perturbs and an optimizer searches.
     /// </summary>
     public required ParameterSurface Parameters { get; init; }
 
@@ -368,7 +368,7 @@ public sealed record CompiledModel
     /// </summary>
     public string SpaceChargeMode { get; init; } = "none";
 
-    /// <summary>Whether the mutual Coulomb force is being modelled.</summary>
+    /// <summary>Whether the mutual Coulomb force is being modeled.</summary>
     public bool ModelsSpaceCharge =>
         string.Equals(SpaceChargeMode, "direct", StringComparison.Ordinal)
         || string.Equals(SpaceChargeMode, "pic", StringComparison.Ordinal);
@@ -400,7 +400,7 @@ public sealed record CompiledModel
     /// <summary>How a diffusive run advances its density in time.</summary>
     public CompiledDensityStep DensityStep { get; init; } = new("explicit", 1.0);
 
-    /// <summary>The ion's launch speed, in metres per second.</summary>
+    /// <summary>The ion's launch speed, in meters per second.</summary>
     /// <returns>The speed after acceleration, including the energy offset.</returns>
     /// <remarks>
     /// Derived rather than stored, so the document cannot state an energy and a
@@ -432,8 +432,8 @@ public enum CompiledFieldKind
     /// The only <em>analytic</em> driven field the format offers, and it exists for the
     /// reason the analytic tier exists at all - a closed form to check a solved geometry
     /// against. Every other driven field here is solved, so an expectation written from
-    /// the ideal formula would have been asserting a modelling difference of a few per
-    /// cent as though it were arithmetic.
+    /// the ideal formula would have been asserting a modeling difference of a few
+    /// percent as though it were arithmetic.
     /// </remarks>
     IdealQuadrupoleRf,
 
@@ -461,7 +461,7 @@ public enum CompiledFieldKind
     /// <remarks>
     /// Named for the field rather than for any device - a sector, a Wien filter and a
     /// Penning cell are all this element beside others, which is invariant 2. It adds no
-    /// electric field and no potential, and only single-ion trajectory integration honours
+    /// electric field and no potential, and only single-ion trajectory integration honors
     /// it; every other transport path refuses a model that declares one.
     /// </remarks>
     UniformMagnetic,
@@ -574,7 +574,7 @@ public sealed record CompiledPhase(
 /// </remarks>
 public sealed record CompiledRamp(string Parameter, Quantity Start, Quantity End);
 
-/// <summary>An axis-aligned box in metres, outside which a field element is silent.</summary>
+/// <summary>An axis-aligned box in meters, outside which a field element is silent.</summary>
 /// <param name="MinX">Lower bound along x.</param>
 /// <param name="MaxX">Upper bound along x.</param>
 /// <param name="MinY">Lower bound along y.</param>
@@ -583,7 +583,7 @@ public sealed record CompiledRamp(string Parameter, Quantity Start, Quantity End
 /// <param name="MaxZ">Upper bound along z.</param>
 /// <param name="FringeSi">
 /// Depth inside every face over which the element rises from nothing to full strength, in
-/// metres; zero for a hard edge.
+/// meters; zero for a hard edge.
 /// </param>
 public sealed record FieldRegion(
     double MinX,
@@ -598,7 +598,7 @@ public sealed record FieldRegion(
     /// How much of the element applies at a point: one deep inside, nothing outside, and
     /// rising linearly through a band <see cref="FringeSi"/> deep inside every face.
     /// </summary>
-    /// <param name="position">Where to evaluate, in metres.</param>
+    /// <param name="position">Where to evaluate, in meters.</param>
     /// <returns>A factor between zero and one.</returns>
     /// <remarks>
     /// A region with no fringe is a step, and a step in the potential at the face is what a
@@ -609,7 +609,7 @@ public sealed record FieldRegion(
     /// the hard edge of a pseudopotential well at any radius meets the whole well at once
     /// and is held there, while one approaching a ramp is squeezed toward the axis as the
     /// well grows under it. It stands in for the decay of a real electrode's field over
-    /// about a bore radius, and is a modelling choice rather than anything solved.
+    /// about a bore radius, and is a modeling choice rather than anything solved.
     /// </remarks>
     public double Scale(in Vec3 position)
     {
@@ -627,8 +627,8 @@ public sealed record FieldRegion(
     /// The gradient of <see cref="Scale"/>: zero outside and deep inside, and one over the
     /// fringe along the inward normal of the nearest face across the fringe band.
     /// </summary>
-    /// <param name="position">Where to evaluate, in metres.</param>
-    /// <returns>The gradient, in inverse metres.</returns>
+    /// <param name="position">Where to evaluate, in meters.</param>
+    /// <returns>The gradient, in inverse meters.</returns>
     public Vec3 ScaleGradient(in Vec3 position)
     {
         if (FringeSi <= 0.0)
@@ -664,8 +664,8 @@ public sealed record FieldRegion(
     }
 
     /// <summary>Signed distance to the boundary: negative inside, positive outside.</summary>
-    /// <param name="position">Where to evaluate, in metres.</param>
-    /// <returns>The signed distance in metres.</returns>
+    /// <param name="position">Where to evaluate, in meters.</param>
+    /// <returns>The signed distance in meters.</returns>
     /// <remarks>
     /// The exact box distance rather than a cheaper approximation, because the
     /// integrator finds the boundary by bracketing this function's zero and lands on it:
@@ -694,7 +694,7 @@ public sealed record FieldRegion(
     }
 
     /// <summary>Whether a point is inside, boundary included.</summary>
-    /// <param name="position">Where to test, in metres.</param>
+    /// <param name="position">Where to test, in meters.</param>
     /// <returns>True when the point is within the box.</returns>
     public bool Contains(in Vec3 position) => SignedDistance(in position) <= 0.0;
 }
@@ -715,7 +715,7 @@ public sealed record CompiledField
     /// <summary>Drive frequency, in hertz.</summary>
     public double DriveFrequencySi { get; init; }
 
-    /// <summary>Axis to nearest electrode surface, in metres.</summary>
+    /// <summary>Axis to nearest electrode surface, in meters.</summary>
     public double InscribedRadiusSi { get; init; }
 
     /// <summary>
@@ -724,21 +724,21 @@ public sealed record CompiledField
     /// </summary>
     public CylinderAxis Axis { get; init; } = CylinderAxis.Z;
 
-    /// <summary>Axial potential curvature, in volts per metre squared.</summary>
+    /// <summary>Axial potential curvature, in volts per meter squared.</summary>
     /// <remarks>
-    /// The one number an orbital analyser's frequency comes from: the axial motion is
+    /// The one number an orbital analyzer's frequency comes from: the axial motion is
     /// <c>m z'' = -q k z</c>, so <c>omega = sqrt(q k / m)</c> and nothing else enters.
     /// </remarks>
     public double CurvatureSi { get; init; }
 
-    /// <summary>The radius at which the radial field vanishes, in metres.</summary>
+    /// <summary>The radius at which the radial field vanishes, in meters.</summary>
     public double CharacteristicRadiusSi { get; init; }
 
-    /// <summary>Where the axial well is centred, on the axis of symmetry.</summary>
-    public Vec3 Centre { get; init; }
+    /// <summary>Where the axial well is centered, on the axis of symmetry.</summary>
+    public Vec3 Center { get; init; }
 
     /// <summary>
-    /// A box outside which this element contributes nothing, in metres. Null when the
+    /// A box outside which this element contributes nothing, in meters. Null when the
     /// element is unbounded, which is what an analytic field is by default.
     /// </summary>
     public FieldRegion? Region { get; init; }
@@ -757,7 +757,7 @@ public sealed record CompiledField
     /// </para>
     /// <para>
     /// <b>Empty when the timeline does not reach this element</b>, which is a real
-    /// distinction rather than an optimisation. An element whose expressions do not
+    /// distinction rather than an optimization. An element whose expressions do not
     /// depend on any parameter a phase sets is genuinely static, and wrapping it in a
     /// switch would give the assembly extra switch instants to land on and make a
     /// static element answer a time-varying interface for no reason.
@@ -771,7 +771,7 @@ public sealed record CompiledField
     /// </summary>
     public IReadOnlyList<double> PhaseBoundariesSeconds { get; init; } = [];
 
-    /// <summary>Uniform only: the field vector, in volts per metre.</summary>
+    /// <summary>Uniform only: the field vector, in volts per meter.</summary>
     public Vec3 Field { get; init; }
 
     /// <summary>Uniform magnetic only: the flux density B, in tesla.</summary>
@@ -805,16 +805,16 @@ public sealed record CompiledField
         _ => false,
     };
 
-    /// <summary>Half-space only: a point on the boundary plane, in metres.</summary>
+    /// <summary>Half-space only: a point on the boundary plane, in meters.</summary>
     public Vec3 PlanePoint { get; init; }
 
     /// <summary>Half-space only: unit normal pointing into the field region.</summary>
     public Vec3 InwardNormal { get; init; }
 
-    /// <summary>Half-space only: potential gradient inside the region, in volts per metre.</summary>
+    /// <summary>Half-space only: potential gradient inside the region, in volts per meter.</summary>
     public double PotentialGradientSi { get; init; }
 
-    /// <summary>Half-space only: the turning depth the gradient was derived from, in metres.</summary>
+    /// <summary>Half-space only: the turning depth the gradient was derived from, in meters.</summary>
     public double TurningDepthSi { get; init; }
 
     /// <summary>Solved-3D only: the geometry to solve.</summary>
@@ -849,13 +849,13 @@ public sealed record CompiledGas
     /// <summary>Mass of one neutral, in kilograms.</summary>
     public double MassSi { get; init; }
 
-    /// <summary>Collision cross section, in square metres.</summary>
+    /// <summary>Collision cross section, in square meters.</summary>
     public double CrossSectionSi { get; init; }
 
-    /// <summary>Polarizability volume, in cubic metres.</summary>
+    /// <summary>Polarizability volume, in cubic meters.</summary>
     public double PolarizabilitySi { get; init; }
 
-    /// <summary>Bulk gas velocity, in metres per second.</summary>
+    /// <summary>Bulk gas velocity, in meters per second.</summary>
     public Vec3 DriftVelocitySi { get; init; }
 
     /// <summary>
@@ -906,7 +906,7 @@ public sealed record CompiledGas
 }
 
 /// <summary>Ion mobility, compiled to SI.</summary>
-/// <param name="ZeroFieldSi">Zero-field mobility, in square metres per volt-second.</param>
+/// <param name="ZeroFieldSi">Zero-field mobility, in square meters per volt-second.</param>
 /// <param name="Alpha">Quadratic coefficient of the reduced-field expansion.</param>
 /// <param name="ValidToTownsend">The reduced field the expansion was fitted to.</param>
 /// <param name="Derived">
@@ -967,10 +967,10 @@ public sealed record CompiledSource(
     Vec3 Position, Vec3 Direction, double AccelerationPotentialSi, double EnergyFraction, IonCloudSettings Cloud);
 
 /// <summary>The region a density is tracked over, compiled to SI.</summary>
-/// <param name="MinX">Lower x, in metres.</param>
-/// <param name="MinY">Lower y, in metres.</param>
-/// <param name="MaxX">Upper x, in metres.</param>
-/// <param name="MaxY">Upper y, in metres.</param>
+/// <param name="MinX">Lower x, in meters.</param>
+/// <param name="MinY">Lower y, in meters.</param>
+/// <param name="MaxX">Upper x, in meters.</param>
+/// <param name="MaxY">Upper y, in meters.</param>
 /// <param name="IntervalsX">Cells across x.</param>
 /// <param name="IntervalsY">Cells across y.</param>
 public sealed record CompiledDensityGrid(
@@ -1000,6 +1000,6 @@ public sealed record CompiledDetectorPlane(string Name, Vec3 Point, Vec3 Normal,
 
 /// <summary>A plane ions are recorded at as they cross it.</summary>
 /// <param name="Name">What its crossings are reported under.</param>
-/// <param name="Point">A point on the plane, in metres.</param>
+/// <param name="Point">A point on the plane, in meters.</param>
 /// <param name="Normal">Its unit normal: a crossing along it has direction +1.</param>
 public sealed record CompiledRecordingPlane(string Name, Vec3 Point, Vec3 Normal);

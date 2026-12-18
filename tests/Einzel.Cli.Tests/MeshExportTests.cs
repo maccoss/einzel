@@ -125,11 +125,11 @@ public sealed class MeshExportTests : IDisposable
 
     /// <summary>The conductors come out as a mesh, named, with their potentials.</summary>
     /// <remarks>
-    /// <b>The names are the point of the format.</b> A loss itemisation says
+    /// <b>The names are the point of the format.</b> A loss itemization says
     /// <c>bottomStripe</c>, and a mesh in which that electrode is one anonymous lump among
     /// sixteen is a picture nobody can be pointed at. The potential rides along as a comment
-    /// because a grey mesh of identical plates is not much use for a figure and the number a
-    /// reader wants to colour by is the one the model declared.
+    /// because a gray mesh of identical plates is not much use for a figure and the number a
+    /// reader wants to color by is the one the model declared.
     /// </remarks>
     [Fact]
     public void TheConductorsExportAsANamedMesh()
@@ -156,8 +156,8 @@ public sealed class MeshExportTests : IDisposable
         Assert.Contains("o bottomStripe", text, StringComparison.Ordinal);
 
         // GRD-12: the file states its unit, because OBJ carries none and a reader treating
-        // one unit as one metre gets an instrument forty thousandths of a unit long.
-        Assert.Contains("# units: millimetres", text, StringComparison.Ordinal);
+        // one unit as one meter gets an instrument forty thousandths of a unit long.
+        Assert.Contains("# units: millimeters", text, StringComparison.Ordinal);
         Assert.Contains("300 V", text, StringComparison.Ordinal);
     }
 
@@ -167,7 +167,7 @@ public sealed class MeshExportTests : IDisposable
     /// The stripes sit at |y| between 4 and 6 mm and the ion flies at y = 0, so the plane
     /// containing the trajectory - the one a section defaults to for a beamline - holds no
     /// metal at all. That is not a defect in the device: it is what any stripe-on-boards
-    /// analyser looks like, and the figure is correct and shows no instrument.
+    /// analyzer looks like, and the figure is correct and shows no instrument.
     /// </para>
     /// <para>
     /// <b>The distance is the actionable half.</b> "No conductor lies on this plane" sends a

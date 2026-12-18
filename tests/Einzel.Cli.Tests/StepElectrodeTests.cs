@@ -210,7 +210,7 @@ public sealed class StepElectrodeTests(ITestOutputHelper output) : IDisposable
         var folder = Path.Combine(_root, "models");
 
         Assert.Equal(0, Invoke("init", _root).Exit);
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "Data", "solidcraft", "Centre.step"), Path.Combine(folder, "Centre.step"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Data", "solidcraft", "Center.step"), Path.Combine(folder, "Center.step"));
 
         var path = Path.Combine(folder, "tube.json");
 
@@ -228,7 +228,7 @@ public sealed class StepElectrodeTests(ITestOutputHelper output) : IDisposable
                 "minY": { "value": -14, "unit": "mm" }, "maxY": { "value": 14, "unit": "mm" },
                 "minZ": { "value": -14, "unit": "mm" }, "maxZ": { "value": 14, "unit": "mm" },
                 "cellSize": { "value": 1, "unit": "mm" },
-                "electrodes": [ { "name": "tube", "shape": "mesh", "file": "Centre.step", "potential": { "value": 100, "unit": "V" } } ]
+                "electrodes": [ { "name": "tube", "shape": "mesh", "file": "Center.step", "potential": { "value": 100, "unit": "V" } } ]
               } } ]
             }
             """);

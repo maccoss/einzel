@@ -278,7 +278,7 @@ public sealed class ResultDocumentTests(ITestOutputHelper output) : IDisposable
     /// </para>
     /// <para>
     /// That is the shape of failure this repository keeps recording: a test whose
-    /// parameter sits on one side of the value the behaviour switches at is a test of a
+    /// parameter sits on one side of the value the behavior switches at is a test of a
     /// different regime. So this one launches a cloud into a flight that ends before the
     /// detector - an ordinary run, reporting what is still confined - and the four-path
     /// test above keeps a packet that arrives, so the pair straddles it.

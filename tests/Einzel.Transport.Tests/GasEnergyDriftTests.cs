@@ -132,7 +132,7 @@ public sealed class GasEnergyDriftTests(ITestOutputHelper output)
     [Fact]
     public void TheScaleDoesNotShrinkWhenACollisionLeavesTheTotalEnergyNearZero()
     {
-        // A thermalised ion's total energy can pass near zero after a collision. Measured against
+        // A thermalized ion's total energy can pass near zero after a collision. Measured against
         // that, a drift of a part per billion of the flight's energy would read as a part per
         // thousand - the arithmetic of a small denominator, not the integrator. So the scale is
         // the largest total energy the flight has had at a reference.

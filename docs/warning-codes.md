@@ -16,11 +16,11 @@ Defined in `src/Einzel.Core/Errors/ExitCode.cs`; the mapping from an error code 
 | 1 | `ValidationFailure` | Model or study failed validation: schema, units, bounds, solvability. Also the default for any error code without a special mapping, and for a missing file or directory. | every other code, including `GRID_TOO_LARGE`, `IO_REFUSED`, `COST_GATE_REFUSED`, `ENGINE_PIN_MISMATCH` |
 | 2 | `RegimeViolation` | The transport mode is outside its validity (REG-2). A completed `run` also exits 2 when its flight-time warnings include a `regime.*` ValidityViolation. | `REGIME_INVALID` |
 | 3 | `CostGateRefused` | `einzel estimate` found the cost above the threshold (GRD-8). The study itself is not blocked; `--threshold <seconds>` moves the gate. | none (returned by the estimate path directly) |
-| 4 | `ConvergenceFailure` | A solve, ensemble or optimisation failed to converge, or a `run` did not complete (the integrator gave up); and `solve`, `export` and `test` on a solve whose nodes leave the range of what was applied to it (`field.outside-applied-range`). | `CONVERGENCE_FAILED` |
+| 4 | `ConvergenceFailure` | A solve, ensemble or optimization failed to converge, or a `run` did not complete (the integrator gave up); and `solve`, `export` and `test` on a solve whose nodes leave the range of what was applied to it (`field.outside-applied-range`). | `CONVERGENCE_FAILED` |
 | 5 | `EnginePinMismatch` | Declared in the enum for UPD-5. **No code path returns it** at this commit. | none |
 | 6 | `InternalError` | A defect in the platform. Also returned for an unexpected `IOException` or `UnauthorizedAccessException`. | `INTERNAL_ERROR` |
 
-A run that finishes what it was asked to do exits 0 even if its ions were lost or held: a held trap, a thermalisation and a deliberate loss are successes. Only an integrator that gave up exits 4.
+A run that finishes what it was asked to do exits 0 even if its ions were lost or held: a held trap, a thermalization and a deliberate loss are successes. Only an integrator that gave up exits 4.
 
 ## How to read a warning
 
@@ -49,7 +49,7 @@ Prose elsewhere sometimes abbreviates a code (for example `mobility.outside` for
 
 ## Index
 
-[`animation.past-arrival`](#animationpast-arrival), [`animation.stops-short`](#animationstops-short), [`beam.continuous`](#beamcontinuous), [`beam.source-in-conductor`](#beamsource-in-conductor), [`boundary.below-acc6`](#boundarybelow-acc6), [`boundary.budget-exhausted`](#boundarybudget-exhausted), [`boundary.multiple-crossings`](#boundarymultiple-crossings), [`boundary.single-crossing-checked`](#boundarysingle-crossing-checked), [`collisions.rate-underestimated`](#collisionsrate-underestimated), [`collisions.sequence-leg`](#collisionssequence-leg), [`collisions.single-ion-interval`](#collisionssingle-ion-interval), [`convergence.at-resolution`](#convergenceat-resolution), [`CONVERGENCE_FAILED`](#convergence_failed), [`CONVERGENCE_ORDER_BELOW_NOMINAL`](#convergence_order_below_nominal), [`COST_GATE_REFUSED`](#cost_gate_refused), [`detector.arrivals-beyond-instrument`](#detectorarrivals-beyond-instrument), [`detector.arrived-at-further-plane`](#detectorarrived-at-further-plane), [`detector.missed`](#detectormissed), [`detector.radius-as-strip`](#detectorradius-as-strip), [`diffusion.implicit-not-paying`](#diffusionimplicit-not-paying), [`diffusion.implicit-step`](#diffusionimplicit-step), [`diffusion.implicit-unconverged`](#diffusionimplicit-unconverged), [`diffusion.packet-resolution`](#diffusionpacket-resolution), [`diffusion.packet-under-resolved`](#diffusionpacket-under-resolved), [`DRAWS_FAILED`](#draws_failed), [`DRAWS_FEW`](#draws_few), [`ENERGY_DRIFT_EXCEEDS_BUDGET`](#energy_drift_exceeds_budget), [`ENGINE_PIN_MISMATCH`](#engine_pin_mismatch), [`ensemble.degenerate`](#ensembledegenerate), [`ensemble.integration-incomplete`](#ensembleintegration-incomplete), [`ensemble.resampling-failed`](#ensembleresampling-failed), [`ensemble.small-sample`](#ensemblesmall-sample), [`ensemble.too-small-to-resample`](#ensembletoo-small-to-resample), [`ENSEMBLE_INCOMPLETE`](#ensemble_incomplete), [`ENSEMBLE_SMALL`](#ensemble_small), [`extension.attributed`](#extensionattributed), [`extension.isolation-incomplete`](#extensionisolation-incomplete), [`field.beyond-declared-depth`](#fieldbeyond-declared-depth), [`field.imported-magnet-edge`](#fieldimported-magnet-edge), [`field.magnet-hard-edge`](#fieldmagnet-hard-edge), [`field.not-converged`](#fieldnot-converged), [`field.outside-applied-range`](#fieldoutside-applied-range), [`field.region-fringe`](#fieldregion-fringe), [`field.region-potential-step`](#fieldregion-potential-step), [`field.reused`](#fieldreused), [`focusing.fit-residual`](#focusingfit-residual), [`focusing.indeterminate`](#focusingindeterminate), [`gas.flow-extrapolated`](#gasflow-extrapolated), [`gas.flow-imported`](#gasflow-imported), [`gas.flow`](#gasflow), [`gas.pressure-extrapolated`](#gaspressure-extrapolated), [`gas.pressure-imported`](#gaspressure-imported), [`gas.stationary-above-flow-threshold`](#gasstationary-above-flow-threshold), [`GRID_TOO_LARGE`](#grid_too_large), [`INTERNAL_ERROR`](#internal_error), [`IO_REFUSED`](#io_refused), [`mesh.face-beside-node-plane`](#meshface-beside-node-plane), [`mesh.node-on-shared-face`](#meshnode-on-shared-face), [`mesh.not-in-interval`](#meshnot-in-interval), [`mixture.flown-apart`](#mixtureflown-apart), [`mixture.populations`](#mixturepopulations), [`mixture.seed-overlaps-metal`](#mixtureseed-overlaps-metal), [`mobility.derived`](#mobilityderived), [`mobility.outside-fit`](#mobilityoutside-fit), [`mobility.peak-outside-ramp`](#mobilitypeak-outside-ramp), [`mobility.peak-unresolved`](#mobilitypeak-unresolved), [`mobility.resolving-power-definition`](#mobilityresolving-power-definition), [`NOTHING_TO_EXPORT`](#nothing_to_export), [`optimiser.budget-exhausted`](#optimiserbudget-exhausted), [`optimiser.failed-evaluations`](#optimiserfailed-evaluations), [`optimiser.optimum-at-bound`](#optimiseroptimum-at-bound), [`parameters.fitted`](#parametersfitted), [`parameters.guessed`](#parametersguessed), [`PEAK_MODEL_ASSUMED`](#peak_model_assumed), [`PEAK_UNRESOLVED`](#peak_unresolved), [`probe.field-at-instant`](#probefield-at-instant), [`probe.inside-conductor`](#probeinside-conductor), [`probe.outside-domain`](#probeoutside-domain), [`probe.refused`](#proberefused), [`project.nothing-run`](#projectnothing-run), [`project.orphaned-results`](#projectorphaned-results), [`regime.collisions-outrun-rf`](#regimecollisions-outrun-rf), [`regime.comparison-incomplete`](#regimecomparison-incomplete), [`regime.comparison-mismatched-mechanism`](#regimecomparison-mismatched-mechanism), [`regime.comparison-outside-band`](#regimecomparison-outside-band), [`regime.comparison-unmatched-boundaries`](#regimecomparison-unmatched-boundaries), [`regime.diffusion-below-validity`](#regimediffusion-below-validity), [`regime.knudsen-continuum`](#regimeknudsen-continuum), [`regime.model-above-validity`](#regimemodel-above-validity), [`regime.model-below-validity`](#regimemodel-below-validity), [`regime.no-gas`](#regimeno-gas), [`regime.no-path`](#regimeno-path), [`regime.no-trajectory`](#regimeno-trajectory), [`regime.overlap-band`](#regimeoverlap-band), [`regime.path-thinned`](#regimepath-thinned), [`regime.trajectory-above-validity`](#regimetrajectory-above-validity), [`REGIME_INVALID`](#regime_invalid), [`render.cycle-mean`](#rendercycle-mean), [`render.cycle-mean-window-moved`](#rendercycle-mean-window-moved), [`render.density-at-instant`](#renderdensity-at-instant), [`render.density-empty`](#renderdensity-empty), [`render.extruded-depth`](#renderextruded-depth), [`render.field-at-instant`](#renderfield-at-instant), [`render.first-species`](#renderfirst-species), [`render.instant-ignored`](#renderinstant-ignored), [`render.interpolant-overshoot`](#renderinterpolant-overshoot), [`render.mixed-sequence`](#rendermixed-sequence), [`render.no-density`](#renderno-density), [`render.no-path`](#renderno-path), [`render.no-space-charge`](#renderno-space-charge), [`render.no-trajectories`](#renderno-trajectories), [`render.path-thinned`](#renderpath-thinned), [`render.phase`](#renderphase), [`render.plane-misses-conductors`](#renderplane-misses-conductors), [`render.plateau-disagrees`](#renderplateau-disagrees), [`render.sequence-truncated`](#rendersequence-truncated), [`render.surface-flat`](#rendersurface-flat), [`report.manifest-without-result`](#reportmanifest-without-result), [`report.nothing-run`](#reportnothing-run), [`report.result-unreadable`](#reportresult-unreadable), [`report.run-interrupted`](#reportrun-interrupted), [`report.study-not-rendered`](#reportstudy-not-rendered), [`result.preview-tier`](#resultpreview-tier), [`results.no-cloud`](#resultsno-cloud), [`results.no-envelope`](#resultsno-envelope), [`rf.effective-potential`](#rfeffective-potential), [`rf.quiver-exceeds-mesh`](#rfquiver-exceeds-mesh), [`scan.no-figure-anywhere`](#scanno-figure-anywhere), [`scan.outside-declared-bounds`](#scanoutside-declared-bounds), [`SCHEMA_INVALID`](#schema_invalid), [`secular.no-drive`](#secularno-drive), [`sequence.last-phase-holds`](#sequencelast-phase-holds), [`sequence.mode-changes`](#sequencemode-changes), [`sequence.none`](#sequencenone), [`sequence.nothing-eluted`](#sequencenothing-eluted), [`sequence.switches-collapsed`](#sequenceswitches-collapsed), [`spacecharge.approaching`](#spacechargeapproaching), [`spacecharge.charge-outside-grid`](#spacechargecharge-outside-grid), [`spacecharge.grid-resolution`](#spacechargegrid-resolution), [`spacecharge.grid-thin`](#spacechargegrid-thin), [`spacecharge.image-charges`](#spacechargeimage-charges), [`spacecharge.ignored`](#spacechargeignored), [`spacecharge.macroparticle-collisions`](#spacechargemacroparticle-collisions), [`spacecharge.mean-field`](#spacechargemean-field), [`spacecharge.modelled`](#spacechargemodelled), [`spacecharge.point-packet`](#spacechargepoint-packet), [`spacecharge.self-field-unconverged`](#spacechargeself-field-unconverged), [`spacecharge.sequenced-packet`](#spacechargesequenced-packet), [`spacecharge.softening`](#spacechargesoftening), [`spacecharge.solve-unconverged`](#spacechargesolve-unconverged), [`spectrum.peak-at-band-edge`](#spectrumpeak-at-band-edge), [`spectrum.short-record`](#spectrumshort-record), [`study.dry-run`](#studydry-run), [`TILT_NOT_AVAILABLE`](#tilt_not_available), [`TRAJECTORY_INCOMPLETE`](#trajectory_incomplete), [`transport.azimuth-invented`](#transportazimuth-invented), [`transport.deposited-outside-grid`](#transportdeposited-outside-grid), [`transport.mode-changed-in-sequence`](#transportmode-changed-in-sequence), [`transport.mode-changed`](#transportmode-changed), [`transport.no-flight-time`](#transportno-flight-time), [`transport.sampled-density`](#transportsampled-density), [`transport.sequenced-no-flight-time`](#transportsequenced-no-flight-time), [`transport.velocity-assumed`](#transportvelocity-assumed), [`UNITS_INCOMPATIBLE`](#units_incompatible), [`UNITS_REQUIRED`](#units_required), [`UNITS_UNKNOWN`](#units_unknown), [`VALUE_OUT_OF_BOUNDS`](#value_out_of_bounds)
+[`animation.past-arrival`](#animationpast-arrival), [`animation.stops-short`](#animationstops-short), [`beam.continuous`](#beamcontinuous), [`beam.source-in-conductor`](#beamsource-in-conductor), [`boundary.below-acc6`](#boundarybelow-acc6), [`boundary.budget-exhausted`](#boundarybudget-exhausted), [`boundary.multiple-crossings`](#boundarymultiple-crossings), [`boundary.single-crossing-checked`](#boundarysingle-crossing-checked), [`collisions.rate-underestimated`](#collisionsrate-underestimated), [`collisions.sequence-leg`](#collisionssequence-leg), [`collisions.single-ion-interval`](#collisionssingle-ion-interval), [`convergence.at-resolution`](#convergenceat-resolution), [`CONVERGENCE_FAILED`](#convergence_failed), [`CONVERGENCE_ORDER_BELOW_NOMINAL`](#convergence_order_below_nominal), [`COST_GATE_REFUSED`](#cost_gate_refused), [`detector.arrivals-beyond-instrument`](#detectorarrivals-beyond-instrument), [`detector.arrived-at-further-plane`](#detectorarrived-at-further-plane), [`detector.missed`](#detectormissed), [`detector.radius-as-strip`](#detectorradius-as-strip), [`diffusion.implicit-not-paying`](#diffusionimplicit-not-paying), [`diffusion.implicit-step`](#diffusionimplicit-step), [`diffusion.implicit-unconverged`](#diffusionimplicit-unconverged), [`diffusion.packet-resolution`](#diffusionpacket-resolution), [`diffusion.packet-under-resolved`](#diffusionpacket-under-resolved), [`DRAWS_FAILED`](#draws_failed), [`DRAWS_FEW`](#draws_few), [`ENERGY_DRIFT_EXCEEDS_BUDGET`](#energy_drift_exceeds_budget), [`ENGINE_PIN_MISMATCH`](#engine_pin_mismatch), [`ensemble.degenerate`](#ensembledegenerate), [`ensemble.integration-incomplete`](#ensembleintegration-incomplete), [`ensemble.resampling-failed`](#ensembleresampling-failed), [`ensemble.small-sample`](#ensemblesmall-sample), [`ensemble.too-small-to-resample`](#ensembletoo-small-to-resample), [`ENSEMBLE_INCOMPLETE`](#ensemble_incomplete), [`ENSEMBLE_SMALL`](#ensemble_small), [`extension.attributed`](#extensionattributed), [`extension.isolation-incomplete`](#extensionisolation-incomplete), [`field.beyond-declared-depth`](#fieldbeyond-declared-depth), [`field.imported-magnet-edge`](#fieldimported-magnet-edge), [`field.magnet-hard-edge`](#fieldmagnet-hard-edge), [`field.not-converged`](#fieldnot-converged), [`field.outside-applied-range`](#fieldoutside-applied-range), [`field.region-fringe`](#fieldregion-fringe), [`field.region-potential-step`](#fieldregion-potential-step), [`field.reused`](#fieldreused), [`focusing.fit-residual`](#focusingfit-residual), [`focusing.indeterminate`](#focusingindeterminate), [`gas.flow-extrapolated`](#gasflow-extrapolated), [`gas.flow-imported`](#gasflow-imported), [`gas.flow`](#gasflow), [`gas.pressure-extrapolated`](#gaspressure-extrapolated), [`gas.pressure-imported`](#gaspressure-imported), [`gas.stationary-above-flow-threshold`](#gasstationary-above-flow-threshold), [`GRID_TOO_LARGE`](#grid_too_large), [`INTERNAL_ERROR`](#internal_error), [`IO_REFUSED`](#io_refused), [`mesh.face-beside-node-plane`](#meshface-beside-node-plane), [`mesh.node-on-shared-face`](#meshnode-on-shared-face), [`mesh.not-in-interval`](#meshnot-in-interval), [`mixture.flown-apart`](#mixtureflown-apart), [`mixture.populations`](#mixturepopulations), [`mixture.seed-overlaps-metal`](#mixtureseed-overlaps-metal), [`mobility.derived`](#mobilityderived), [`mobility.outside-fit`](#mobilityoutside-fit), [`mobility.peak-outside-ramp`](#mobilitypeak-outside-ramp), [`mobility.peak-unresolved`](#mobilitypeak-unresolved), [`mobility.resolving-power-definition`](#mobilityresolving-power-definition), [`NOTHING_TO_EXPORT`](#nothing_to_export), [`optimizer.budget-exhausted`](#optimizerbudget-exhausted), [`optimizer.failed-evaluations`](#optimizerfailed-evaluations), [`optimizer.optimum-at-bound`](#optimizeroptimum-at-bound), [`parameters.fitted`](#parametersfitted), [`parameters.guessed`](#parametersguessed), [`PEAK_MODEL_ASSUMED`](#peak_model_assumed), [`PEAK_UNRESOLVED`](#peak_unresolved), [`probe.field-at-instant`](#probefield-at-instant), [`probe.inside-conductor`](#probeinside-conductor), [`probe.outside-domain`](#probeoutside-domain), [`probe.refused`](#proberefused), [`project.nothing-run`](#projectnothing-run), [`project.orphaned-results`](#projectorphaned-results), [`regime.collisions-outrun-rf`](#regimecollisions-outrun-rf), [`regime.comparison-incomplete`](#regimecomparison-incomplete), [`regime.comparison-mismatched-mechanism`](#regimecomparison-mismatched-mechanism), [`regime.comparison-outside-band`](#regimecomparison-outside-band), [`regime.comparison-unmatched-boundaries`](#regimecomparison-unmatched-boundaries), [`regime.diffusion-below-validity`](#regimediffusion-below-validity), [`regime.knudsen-continuum`](#regimeknudsen-continuum), [`regime.model-above-validity`](#regimemodel-above-validity), [`regime.model-below-validity`](#regimemodel-below-validity), [`regime.no-gas`](#regimeno-gas), [`regime.no-path`](#regimeno-path), [`regime.no-trajectory`](#regimeno-trajectory), [`regime.overlap-band`](#regimeoverlap-band), [`regime.path-thinned`](#regimepath-thinned), [`regime.trajectory-above-validity`](#regimetrajectory-above-validity), [`REGIME_INVALID`](#regime_invalid), [`render.cycle-mean`](#rendercycle-mean), [`render.cycle-mean-window-moved`](#rendercycle-mean-window-moved), [`render.density-at-instant`](#renderdensity-at-instant), [`render.density-empty`](#renderdensity-empty), [`render.extruded-depth`](#renderextruded-depth), [`render.field-at-instant`](#renderfield-at-instant), [`render.first-species`](#renderfirst-species), [`render.instant-ignored`](#renderinstant-ignored), [`render.interpolant-overshoot`](#renderinterpolant-overshoot), [`render.mixed-sequence`](#rendermixed-sequence), [`render.no-density`](#renderno-density), [`render.no-path`](#renderno-path), [`render.no-space-charge`](#renderno-space-charge), [`render.no-trajectories`](#renderno-trajectories), [`render.path-thinned`](#renderpath-thinned), [`render.phase`](#renderphase), [`render.plane-misses-conductors`](#renderplane-misses-conductors), [`render.plateau-disagrees`](#renderplateau-disagrees), [`render.sequence-truncated`](#rendersequence-truncated), [`render.surface-flat`](#rendersurface-flat), [`report.manifest-without-result`](#reportmanifest-without-result), [`report.nothing-run`](#reportnothing-run), [`report.result-unreadable`](#reportresult-unreadable), [`report.run-interrupted`](#reportrun-interrupted), [`report.study-not-rendered`](#reportstudy-not-rendered), [`result.preview-tier`](#resultpreview-tier), [`results.no-cloud`](#resultsno-cloud), [`results.no-envelope`](#resultsno-envelope), [`rf.effective-potential`](#rfeffective-potential), [`rf.quiver-exceeds-mesh`](#rfquiver-exceeds-mesh), [`scan.no-figure-anywhere`](#scanno-figure-anywhere), [`scan.outside-declared-bounds`](#scanoutside-declared-bounds), [`SCHEMA_INVALID`](#schema_invalid), [`secular.no-drive`](#secularno-drive), [`sequence.last-phase-holds`](#sequencelast-phase-holds), [`sequence.mode-changes`](#sequencemode-changes), [`sequence.none`](#sequencenone), [`sequence.nothing-eluted`](#sequencenothing-eluted), [`sequence.switches-collapsed`](#sequenceswitches-collapsed), [`spacecharge.approaching`](#spacechargeapproaching), [`spacecharge.charge-outside-grid`](#spacechargecharge-outside-grid), [`spacecharge.grid-resolution`](#spacechargegrid-resolution), [`spacecharge.grid-thin`](#spacechargegrid-thin), [`spacecharge.image-charges`](#spacechargeimage-charges), [`spacecharge.ignored`](#spacechargeignored), [`spacecharge.macroparticle-collisions`](#spacechargemacroparticle-collisions), [`spacecharge.mean-field`](#spacechargemean-field), [`spacecharge.modeled`](#spacechargemodeled), [`spacecharge.point-packet`](#spacechargepoint-packet), [`spacecharge.self-field-unconverged`](#spacechargeself-field-unconverged), [`spacecharge.sequenced-packet`](#spacechargesequenced-packet), [`spacecharge.softening`](#spacechargesoftening), [`spacecharge.solve-unconverged`](#spacechargesolve-unconverged), [`spectrum.peak-at-band-edge`](#spectrumpeak-at-band-edge), [`spectrum.short-record`](#spectrumshort-record), [`study.dry-run`](#studydry-run), [`TILT_NOT_AVAILABLE`](#tilt_not_available), [`TRAJECTORY_INCOMPLETE`](#trajectory_incomplete), [`transport.azimuth-invented`](#transportazimuth-invented), [`transport.deposited-outside-grid`](#transportdeposited-outside-grid), [`transport.mode-changed-in-sequence`](#transportmode-changed-in-sequence), [`transport.mode-changed`](#transportmode-changed), [`transport.no-flight-time`](#transportno-flight-time), [`transport.sampled-density`](#transportsampled-density), [`transport.sequenced-no-flight-time`](#transportsequenced-no-flight-time), [`transport.velocity-assumed`](#transportvelocity-assumed), [`UNITS_INCOMPATIBLE`](#units_incompatible), [`UNITS_REQUIRED`](#units_required), [`UNITS_UNKNOWN`](#units_unknown), [`VALUE_OUT_OF_BOUNDS`](#value_out_of_bounds)
 
 ## Model validation and errors
 
@@ -89,7 +89,7 @@ The document does not satisfy the model schema, or states something inconsistent
 
 - **Severity:** Error
 - **Raised by:** Every verb that loads a model, study or render spec
-- **When:** Unparseable or non-object JSON; unrecognised property; wrong type; inconsistent declarations (both `drive` and `drives`, a repeated electrode name in one solve); an unknown transport mode name; a property that belongs to another element kind (`fluxDensity` on a `uniform` element, `capPotential` on anything but a `halfSpaceUniform`, and so on - refused at that property rather than accepted and ignored); a `fringe` on a magnetic element's region; a sequence phase that changes a flux density (B is static in this build).
+- **When:** Unparseable or non-object JSON; unrecognized property; wrong type; inconsistent declarations (both `drive` and `drives`, a repeated electrode name in one solve); an unknown transport mode name; a property that belongs to another element kind (`fluxDensity` on a `uniform` element, `capPotential` on anything but a `halfSpaceUniform`, and so on - refused at that property rather than accepted and ignored); a `fringe` on a magnetic element's region; a sequence phase that changes a flux density (B is static in this build).
 - **What to do:** Check spelling against `einzel schema` (generated from the document types). By far the commonest code (over 120 sites).
 - **Source:** `Einzel.Io/ModelJson.cs:74,90; Einzel.Core/Model/ModelValidator.cs:235`
 
@@ -147,13 +147,13 @@ A value falls outside its declared or physical bounds.
 
 ### CONVERGENCE_FAILED
 
-A solve, ensemble, study or optimisation did not converge.
+A solve, ensemble, study or optimization did not converge.
 
 - **Severity:** Error; exits 4
-- **Raised by:** `export`, field assembly, studies, optimiser, sequenced runs
+- **Raised by:** `export`, field assembly, studies, optimizer, sequenced runs
 - **When:** An unconverged solve is exported or built bare; the unperturbed or starting design of a study produces no figure of merit.
 - **What to do:** Run `einzel solve` for the residual and convergence factor per element and channel; for a study, check the objective at nominal parameters first.
-- **Source:** `Einzel.Fields/FieldAssembly.cs:248; Einzel.Commands/ExportCommand.cs:376; Einzel.Sweeps/ToleranceStudy.cs:169; Einzel.Sweeps/Optimisation.cs:304; Einzel.Commands/SequencedRun.cs:795`
+- **Source:** `Einzel.Fields/FieldAssembly.cs:248; Einzel.Commands/ExportCommand.cs:376; Einzel.Sweeps/ToleranceStudy.cs:169; Einzel.Sweeps/Optimization.cs:304; Einzel.Commands/SequencedRun.cs:795`
 
 ### field.beyond-declared-depth
 
@@ -182,7 +182,7 @@ A magnetic element is bounded by a region, which for a magnet is always a hard e
 - **Severity:** Provenance
 - **Raised by:** `run` and other field-building verbs
 - **When:** A `uniformMagnetic` element declares a `region`. B is the declared value inside the box and exactly zero outside, with no fringe field.
-- **What to do:** Informational. Place the box at the magnet's effective field boundary so the field integral is right; the extra focusing a real fringe gives at an inclined edge is not modelled.
+- **What to do:** Informational. Place the box at the magnet's effective field boundary so the field integral is right; the extra focusing a real fringe gives at an inclined edge is not modeled.
 - **Source:** `Einzel.Fields/FieldAssembly.cs:294`
 
 ### field.not-converged
@@ -260,7 +260,7 @@ A mesh node or stencil arm lies on a face shared by conductors that disagree, or
 The interval on a number computed through a solved field leaves out the mesh; the mesh's share was not estimated.
 
 - **Severity:** Qualified
-- **Raised by:** `run`, `preview`, `sweep`, `scan`, `optimise`, `boundary`, and the shell's results view
+- **Raised by:** `run`, `preview`, `sweep`, `scan`, `optimize`, `boundary`, and the shell's results view
 - **When:** A run normally solves each meshed element again at twice the cell size, flies the same ion through it and adds the movement to the flight time's interval. This is carried on the flight time instead where that difference would not measure the mesh: a flight in gas, a flight that did not end at the detector (on either mesh), an axis already at the two-interval minimum, an electrode thinner than the coarser mesh can hold (its smallest half-extent below that mesh's largest node spacing, so the difference would measure the lost electrode), a companion solve that failed, was refused or did not converge, a companion flight that reached the detector over the ACC-4 energy-drift budget, and every preview, which skips the companion solve. It is also carried on the figures of a cloud flown through a solved field (transmission, resolving power, a trap's confinement), on every figure `FiguresOfMerit.Measure` returns for such a model, and on every evaluation of a study, scan, optimization or boundary search through one, counted per evaluation in the study's warning ledger: none of these solves a second mesh.
 - **What to do:** Do not read the interval as the uncertainty of the number. Refine the cell size and compare; the message names the cell size the field was solved at.
 - **Source:** `Einzel.Commands/MeshUncertainty.cs:539,568,630`
@@ -304,7 +304,7 @@ An integration ended other than at the stopping surface.
 - **Severity:** Qualified if the run completed (struck an electrode, or still held at the time limit); ValidityViolation if the integrator gave up (step underflow, step budget)
 - **Raised by:** `run`, `test`, studies
 - **When:** `run.Outcome != StopConditionMet`; severity from `TrajectoryOutcome.Completed()`.
-- **What to do:** Qualified: read transmission, itemised losses and `confined`; that is the result. ValidityViolation: refine tolerances or investigate the step collapse; the numbers stop part way.
+- **What to do:** Qualified: read transmission, itemized losses and `confined`; that is the result. ValidityViolation: refine tolerances or investigate the step collapse; the numbers stop part way.
 - **Source:** `Einzel.Transport/Integration/FlightTimeStudy.cs:182`
 
 ### detector.arrivals-beyond-instrument
@@ -406,7 +406,7 @@ Some launched ions did not reach the detector.
 - **Severity:** Qualified
 - **Raised by:** `run`
 - **When:** `Arrived < Launched`; the resolving power describes survivors only.
-- **What to do:** Read the itemised losses; do not compare across runs with different survivors.
+- **What to do:** Read the itemized losses; do not compare across runs with different survivors.
 - **Source:** `Einzel.Analysis/ArrivalTimePeak.cs:190`
 
 ### ENSEMBLE_SMALL
@@ -425,7 +425,7 @@ The energy-scan fit for a focusing coefficient is poor.
 
 - **Severity:** Qualified
 - **Raised by:** focusing-coefficient figures
-- **When:** The coefficient's own standard error exceeds a tenth of its magnitude (so a cancelled coefficient, such as c1 at a first-order focus, is flagged too).
+- **When:** The coefficient's own standard error exceeds a tenth of its magnitude (so a canceled coefficient, such as c1 at a first-order focus, is flagged too).
 - **What to do:** Do not trust the binding order; narrow the energy range.
 - **Source:** `Einzel.Commands/FiguresOfMerit.cs:783`
 
@@ -506,7 +506,7 @@ Some figures are not reported by `results`.
 - **Severity:** Provenance
 - **Raised by:** `results`
 - **When:** The build computes them only as bare numbers for ranking.
-- **What to do:** Use `einzel sweep` or `einzel optimise`.
+- **What to do:** Use `einzel sweep` or `einzel optimize`.
 - **Source:** `Einzel.Commands/ResultsCommand.cs:196`
 
 ### spacecharge.charge-outside-grid
@@ -515,7 +515,7 @@ Part of the packet lay outside the particle-in-cell box.
 
 - **Severity:** Qualified up to 1 % of the charge outside at a solve, else ValidityViolation
 - **Raised by:** `run`, `test` and studies with `spaceCharge: pic`, and a sequenced phase that flies a packet
-- **When:** Any charge deposited outside the box at a solve, or any member gathered outside it; such members feel the rest of the packet as a point charge at its centre.
+- **When:** Any charge deposited outside the box at a solve, or any member gathered outside it; such members feel the rest of the packet as a point charge at its center.
 - **What to do:** Raise `spaceChargeGrid.padding`, or find why the packet has stragglers; `spaceCharge: direct` has no box.
 - **Source:** `Einzel.Transport/Interaction/ParticleInCell.cs:262`
 
@@ -977,10 +977,10 @@ PIC cell against mean macroparticle spacing.
 
 ### spacecharge.ignored
 
-Space charge is not modelled and the screen exceeds 1 ppm.
+Space charge is not modeled and the screen exceeds 1 ppm.
 
 - **Severity:** ValidityViolation
-- **Raised by:** `run` without space-charge modelling
+- **Raised by:** `run` without space-charge modeling
 - **When:** `TimingFraction > AccuracyBudget`.
 - **What to do:** Set `spaceCharge` to `direct` or `pic`, or reduce `population`.
 - **Source:** `Einzel.Commands/RunCommand.cs:1196`
@@ -1005,13 +1005,13 @@ Diffusive mean-field space charge was solved.
 - **What to do:** Informational (reports peak self-potential against kT/q).
 - **Source:** `Einzel.Commands/DiffusionRun.cs:856`
 
-### spacecharge.modelled
+### spacecharge.modeled
 
-Packet self-interaction is modelled.
+Packet self-interaction is modeled.
 
 - **Severity:** Provenance
 - **Raised by:** `run` with `direct` or `pic`
-- **When:** Always for modelled space charge; the screening estimate is reported as a cross-check.
+- **When:** Always for modeled space charge; the screening estimate is reported as a cross-check.
 - **What to do:** Informational.
 - **Source:** `Einzel.Commands/RunCommand.cs:1159`
 
@@ -1059,7 +1059,7 @@ Reports the direct-sum softening against the packet's thinnest extent.
 
 ### rf.effective-potential
 
-A drive is modelled as a collisional pseudopotential.
+A drive is modeled as a collisional pseudopotential.
 
 - **Severity:** Provenance
 - **Raised by:** diffusive `run`
@@ -1206,10 +1206,10 @@ Velocities were invented for a density-to-trajectory conversion.
 - **Severity:** ValidityViolation
 - **Raised by:** sequenced `run`
 - **When:** Always on that conversion; Maxwellian at the gas temperature plus the local drift.
-- **What to do:** Valid only while the ions are in the gas that thermalised them.
+- **What to do:** Valid only while the ions are in the gas that thermalized them.
 - **Source:** `Einzel.Transport/PacketConversion.cs:243`
 
-## Studies: sweep, scan, boundary, optimiser
+## Studies: sweep, scan, boundary, optimizer
 
 ### boundary.below-acc6
 
@@ -1271,35 +1271,35 @@ Fewer than 100 draws.
 - **What to do:** Raise the draw count.
 - **Source:** `Einzel.Sweeps/ToleranceStudy.cs:355`
 
-### optimiser.budget-exhausted
+### optimizer.budget-exhausted
 
-The optimiser stopped without meeting both convergence tests.
+The optimizer stopped without meeting both convergence tests.
 
 - **Severity:** Qualified
-- **Raised by:** `optimise`
+- **Raised by:** `optimize`
 - **When:** `!converged`; the message says which test was met.
 - **What to do:** Raise the budget or loosen the open tolerance.
-- **Source:** `Einzel.Sweeps/Optimisation.cs:446`
+- **Source:** `Einzel.Sweeps/Optimization.cs:446`
 
-### optimiser.failed-evaluations
+### optimizer.failed-evaluations
 
 Some evaluations produced no figure of merit.
 
 - **Severity:** Qualified above 25% failures, else Advisory
-- **Raised by:** `optimise`
+- **Raised by:** `optimize`
 - **When:** `Failures > 0`; the search treated them as very poor designs.
 - **What to do:** Check which designs fail and tighten the box.
-- **Source:** `Einzel.Sweeps/Optimisation.cs:462`
+- **Source:** `Einzel.Sweeps/Optimization.cs:462`
 
-### optimiser.optimum-at-bound
+### optimizer.optimum-at-bound
 
 The optimum sits on a bound.
 
 - **Severity:** Qualified
-- **Raised by:** `optimise`
+- **Raised by:** `optimize`
 - **When:** One or more variables ended at the box edge.
 - **What to do:** Widen the bound to find where the objective turns.
-- **Source:** `Einzel.Sweeps/Optimisation.cs:482`
+- **Source:** `Einzel.Sweeps/Optimization.cs:482`
 
 ### parameters.fitted
 
@@ -1418,7 +1418,7 @@ A potential surface shows the potential averaged over one drive cycle, not an in
 A cycle mean's window was opened at zero because the instant asked for could not be placed in the drive's cycle.
 
 - **Severity:** Provenance
-- **Raised by:** `render surface --cycle-mean --at-us <t>` with an instant so late that neighbouring doubles there are further apart than a thousandth of the fastest drive period.
+- **Raised by:** `render surface --cycle-mean --at-us <t>` with an instant so late that neighboring doubles there are further apart than a thousandth of the fastest drive period.
 - **When:** The instant still picks the operating point - the field is held there - and the mean is taken over a window of the stated length opened at t = 0. For one frequency the mean of a whole period does not depend on where the window opens; for several, the opening is a choice, and this names it.
 - **What to do:** Informational. Give an earlier `--at-us` inside the same phase to open the window at the instant itself.
 - **Source:** `src/Einzel.Commands/SurfaceCommand.cs`
@@ -1591,7 +1591,7 @@ An extension's declared engine range excludes the running engine.
 
 - **Severity:** Error (exits 1)
 - **Raised by:** Extension objectives (`ext:` figures in studies)
-- **When:** `ExtensionCatalogue.Incompatibility` reports the installed extension incompatible with this engine version.
+- **When:** `ExtensionCatalog.Incompatibility` reports the installed extension incompatible with this engine version.
 - **What to do:** Widen the extension's engine range after checking it still works, or pin the engine it was written against.
 - **Source:** `Einzel.Commands/ExtensionObjective.cs:125`
 

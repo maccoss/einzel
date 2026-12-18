@@ -58,13 +58,13 @@ public static class SurfaceHeight
 /// <summary>Where, when and how to draw a potential surface.</summary>
 /// <param name="Plane">"xy", "xz" or "yz", or absent for the model's own plane.</param>
 /// <param name="OffsetMm">
-/// How far along the plane's normal, in millimetres; absent for the middle of the model's domain
+/// How far along the plane's normal, in millimeters; absent for the middle of the model's domain
 /// along that normal. For a cross-section or an axisymmetric model drawn on its own plane, xy,
 /// that is z = 0, the plane the solve is declared in.
 /// </param>
 /// <param name="BoxMm">
 /// The sampled rectangle as four numbers in the plane's own axis order (for "xz": x0, z0, x1, z1),
-/// in millimetres; absent for the solve domain's extent in the plane.
+/// in millimeters; absent for the solve domain's extent in the plane.
 /// </param>
 /// <param name="Samples">Samples along the longer side.</param>
 /// <param name="DeepSamples">
@@ -79,7 +79,7 @@ public static class SurfaceHeight
 /// explicit scale is given.
 /// </param>
 /// <param name="HeightMmPerUnit">
-/// An explicit scale: millimetres of drawn height per volt (or per electronvolt for the energy).
+/// An explicit scale: millimeters of drawn height per volt (or per electronvolt for the energy).
 /// </param>
 /// <param name="AtUs">
 /// The instant, in microseconds, or absent when none was asked for. A static field is the same at
@@ -149,7 +149,7 @@ public sealed record PotentialSurface
     /// <summary>The plane, as two axis letters.</summary>
     public required string Plane { get; init; }
 
-    /// <summary>Its offset along the normal, in millimetres.</summary>
+    /// <summary>Its offset along the normal, in millimeters.</summary>
     public required double OffsetMm { get; init; }
 
     /// <summary>The model axis running across the picture: the box's longer side.</summary>
@@ -207,10 +207,10 @@ public sealed record PotentialSurface
     /// <summary>The highest value the field can take, as <see cref="AppliedLowest"/> is the lowest.</summary>
     public double? AppliedHighest { get; init; }
 
-    /// <summary>Sample positions along <see cref="AcrossAxis"/>, in millimetres.</summary>
+    /// <summary>Sample positions along <see cref="AcrossAxis"/>, in millimeters.</summary>
     public required IReadOnlyList<double> Across { get; init; }
 
-    /// <summary>Sample positions along <see cref="DeepAxis"/>, in millimetres.</summary>
+    /// <summary>Sample positions along <see cref="DeepAxis"/>, in millimeters.</summary>
     public required IReadOnlyList<double> Deep { get; init; }
 
     /// <summary>
@@ -303,7 +303,7 @@ public sealed record SurfaceOutcome
     /// <summary>The plane, as two axis letters.</summary>
     public required string Plane { get; init; }
 
-    /// <summary>Its offset along the normal, in millimetres.</summary>
+    /// <summary>Its offset along the normal, in millimeters.</summary>
     public required double OffsetMm { get; init; }
 
     /// <summary>The model axis across the picture.</summary>
@@ -312,17 +312,17 @@ public sealed record SurfaceOutcome
     /// <summary>The model axis that is the picture's depth.</summary>
     public required string DeepAxis { get; init; }
 
-    /// <summary>The sampled extent along the across axis, in millimetres.</summary>
+    /// <summary>The sampled extent along the across axis, in millimeters.</summary>
     public required IReadOnlyList<double> AcrossMm { get; init; }
 
-    /// <summary>The sampled extent along the deep axis, in millimetres.</summary>
+    /// <summary>The sampled extent along the deep axis, in millimeters.</summary>
     public required IReadOnlyList<double> DeepMm { get; init; }
 
     /// <summary>Samples along each axis, across then deep.</summary>
     public required IReadOnlyList<int> Samples { get; init; }
 
     /// <summary>
-    /// The spacing between samples along each axis, across then deep, in millimetres. The two
+    /// The spacing between samples along each axis, across then deep, in millimeters. The two
     /// differ when the box is long and thin; the picture is drawn at the true positions either
     /// way.
     /// </summary>
@@ -341,12 +341,12 @@ public sealed record SurfaceOutcome
     public double? ChargeNumber { get; init; }
 
     /// <summary>
-    /// The height scale: millimetres of drawn height per volt (or per electronvolt). Earth - zero -
+    /// The height scale: millimeters of drawn height per volt (or per electronvolt). Earth - zero -
     /// is drawn at the height of the plane itself.
     /// </summary>
     public required double HeightMmPerUnit { get; init; }
 
-    /// <summary>The same scale the other way up: volts (or electronvolts) per drawn millimetre.</summary>
+    /// <summary>The same scale the other way up: volts (or electronvolts) per drawn millimeter.</summary>
     public required double UnitsPerMm { get; init; }
 
     /// <summary>
@@ -424,7 +424,7 @@ public sealed record SurfaceOutcome
 /// <para>
 /// <b>Sampled by the probe, so it is the field a run flies through.</b> Every height comes from
 /// <see cref="FieldProbe"/>, which assembles the field as every run does - superposition,
-/// regions, mirrors and the axisymmetric mapping honoured, and the assembly's warnings carried.
+/// regions, mirrors and the axisymmetric mapping honored, and the assembly's warnings carried.
 /// A second sampler would be a second account of the field.
 /// </para>
 /// <para>
@@ -434,7 +434,7 @@ public sealed record SurfaceOutcome
 /// </para>
 /// <para>
 /// <b>A height with no scale is a shape, not a measurement.</b> The scale is in the outcome,
-/// in the PNG's text, and on the picture as a vertical bar labelled in volts.
+/// in the PNG's text, and on the picture as a vertical bar labeled in volts.
 /// </para>
 /// </remarks>
 public static class SurfaceCommand
@@ -447,7 +447,7 @@ public static class SurfaceCommand
 
     /// <summary>
     /// The fewest samples across the shorter side unless fewer were asked for along the longer:
-    /// with square cells a 947 by 30 mm analyser got nine rows, too few for a board or a gap.
+    /// with square cells a 947 by 30 mm analyzer got nine rows, too few for a board or a gap.
     /// </summary>
     public const int MinimumDeepSamples = 61;
 
@@ -561,10 +561,10 @@ public static class SurfaceCommand
     /// <param name="widthPx">The picture's width in pixels.</param>
     /// <returns>The bias, in clip-space depth.</returns>
     /// <remarks>
-    /// <see cref="MeshDepthBiasPx"/> pixels' worth of millimetres, converted to depth. A line
+    /// <see cref="MeshDepthBiasPx"/> pixels' worth of millimeters, converted to depth. A line
     /// lies exactly on the surface's own triangle edges, so what the bias has to cover is the
     /// line's own width on a sloping surface: a couple of pixels. A fixed number in clip space
-    /// is instead a fixed fraction of the scene's depth, which is two millimetres on a 600 mm
+    /// is instead a fixed fraction of the scene's depth, which is two millimeters on a 600 mm
     /// box and hundreds of pixels looking along a long one - enough for the mesh on the far
     /// side of a thin ridge to be drawn through it.
     /// </remarks>
@@ -579,11 +579,11 @@ public static class SurfaceCommand
     }
 
     /// <summary>
-    /// How much of its unlabelled size the surface must keep once room is made for the scale's
+    /// How much of its unlabeled size the surface must keep once room is made for the scale's
     /// labels. Below this the labels are taking most of a small picture and the surface is a
     /// smudge beside them, so the scale is left off and the surface drawn at full size.
     /// </summary>
-    public const double SmallestLabelledFraction = 0.5;
+    public const double SmallestLabeledFraction = 0.5;
 
     /// <summary>Samples a model's potential on a plane.</summary>
     /// <param name="modelPath">The model.</param>
@@ -662,8 +662,8 @@ public static class SurfaceCommand
         // The middle of the domain along the normal - except on a 2-D model's own plane, where
         // the normal is the axis the solve is invariant along (or rotated about) and z = 0 is the
         // plane it is declared in.
-        var centre = domain is { } d ? Component(Mid(d.Min, d.Max), n) : 0.0;
-        var offset = request.OffsetMm ?? (twoD && plane == "xy" ? 0.0 : centre);
+        var center = domain is { } d ? Component(Mid(d.Min, d.Max), n) : 0.0;
+        var offset = request.OffsetMm ?? (twoD && plane == "xy" ? 0.0 : center);
 
         double a0, b0, a1, b1;
 
@@ -737,7 +737,7 @@ public static class SurfaceCommand
             for (var j = 0; j < nv; j++)
             {
                 var k = (i * nv) + j;
-                var point = FieldProbe.MillimetresToMetres(PlanePoint(across, deep, n, us[i], vs[j], offset));
+                var point = FieldProbe.MillimetersToMeters(PlanePoint(across, deep, n, us[i], vs[j], offset));
                 var status = probe.SamplePotential(
                     in point, at, cycleMean, out raw[k], out var distance, out var conductor, out var element, out var volts);
 
@@ -1162,7 +1162,7 @@ public static class SurfaceCommand
     /// <summary>The height scale a surface is drawn at.</summary>
     /// <param name="surface">The sampled surface.</param>
     /// <param name="request">The request, for the relief or an explicit scale.</param>
-    /// <returns>Millimetres of drawn height per volt (or electronvolt).</returns>
+    /// <returns>Millimeters of drawn height per volt (or electronvolt).</returns>
     /// <remarks>
     /// The range is measured from earth as well as across the values, so a surface that never
     /// crosses zero is still drawn with zero at the plane - the height then reads as a potential
@@ -1183,13 +1183,13 @@ public static class SurfaceCommand
         var longer = Math.Max(
             surface.Across[^1] - surface.Across[0], surface.Deep[^1] - surface.Deep[0]);
 
-        // Flat everywhere: nothing to scale, so one millimetre per unit and the bar says so.
+        // Flat everywhere: nothing to scale, so one millimeter per unit and the bar says so.
         // And a range that is rounding noise beside the model's own potentials is not stretched
         // to the relief: it is drawn at the scale the noise floor would get, which is flat.
         return span > 0.0 ? request.Relief * longer / Math.Max(span, NoiseFloor * surface.ReferenceScale) : 1.0;
     }
 
-    /// <summary>Composes the surface as layers, in model millimetres with height up.</summary>
+    /// <summary>Composes the surface as layers, in model millimeters with height up.</summary>
     /// <param name="surface">The sampled surface.</param>
     /// <param name="mmPerUnit">The height scale.</param>
     /// <param name="meshLines">Mesh lines along the longer side.</param>
@@ -1254,7 +1254,7 @@ public static class SurfaceCommand
                 vertices[(3 * k) + 1] = double.IsFinite(y) ? y : 0.0;
                 vertices[(3 * k) + 2] = zs[j];
 
-                // Central differences, one-sided at the edges; a NaN neighbour contributes nothing.
+                // Central differences, one-sided at the edges; a NaN neighbor contributes nothing.
                 var il = Math.Max(0, i - 1);
                 var ih = Math.Min(nu - 1, i + 1);
                 var jl = Math.Max(0, j - 1);
@@ -1309,7 +1309,7 @@ public static class SurfaceCommand
             }
         }
 
-        // A plateau is flat, so it is lit as flat whatever the neighbouring slope.
+        // A plateau is flat, so it is lit as flat whatever the neighboring slope.
         var meshes = new List<PictureMesh> { new(vertices, normals, surfaceTriangles, 1.0, 1.0, 1.0, colors) };
         var plateaus = new List<PictureMesh>();
 
@@ -1479,8 +1479,8 @@ public static class SurfaceCommand
         if (scale)
         {
             // Room for the scale's labels, which sit left of the bar, and for the caption above
-            // it. Their sizes are in pixels and the frame is fitted in millimetres, and making
-            // room shrinks the picture, which makes the same pixels more millimetres: so the room
+            // it. Their sizes are in pixels and the frame is fitted in millimeters, and making
+            // room shrinks the picture, which makes the same pixels more millimeters: so the room
             // is fitted again until the scale stops moving, not once.
             var textHeight = ScaleIndicator.TextHeightFor(width, height);
             var widest = new[] { low, high, 0.0 }.Concat(surface.Plateaus.Select(p => p.Height))
@@ -1527,7 +1527,7 @@ public static class SurfaceCommand
                 / Math.Sqrt((matrix[0] * matrix[0]) + (matrix[4] * matrix[4]) + (matrix[8] * matrix[8]));
 
             if (BarShows(fitted, width, height)
-                && kept >= SmallestLabelledFraction
+                && kept >= SmallestLabeledFraction
                 && Fits(candidate, width, height))
             {
                 overlay = candidate;
@@ -1767,7 +1767,7 @@ public static class SurfaceCommand
         /// <returns>The choice, from the span the bar actually draws: earth to the farther end.</returns>
         /// <remarks>
         /// A surface's bar runs from <c>min(low, 0)</c> to <c>max(high, 0)</c>, and its labels are
-        /// read against that: precision taken from <c>high - low</c> alone labelled a 0 to 1234.5 V
+        /// read against that: precision taken from <c>high - low</c> alone labeled a 0 to 1234.5 V
         /// bar "1234.50003" for a range a few microvolts wide.
         /// </remarks>
         public static LabelScale OfBar(double low, double high) => Of(Math.Min(low, 0.0), Math.Max(high, 0.0));
@@ -1861,12 +1861,12 @@ public static class SurfaceCommand
     }
 
     /// <summary>
-    /// The slope at a node from its neighbours: central where both are finite, one-sided against
+    /// The slope at a node from its neighbors: central where both are finite, one-sided against
     /// the finite one beside a hole, and flat only where neither is.
     /// </summary>
     /// <remarks>
     /// A refused point is NaN, and a central difference across it is NaN; zeroing that lit every
-    /// node beside a hole as flat. The finite neighbour still says which way the surface slopes.
+    /// node beside a hole as flat. The finite neighbor still says which way the surface slopes.
     /// </remarks>
     internal static double Slope(double low, double here, double high, double lowAt, double hereAt, double highAt)
     {
@@ -2271,7 +2271,7 @@ public static class SurfaceCommand
     }
 
     /// <summary>
-    /// The scale's marks and what each is labelled: written with one notation and precision from
+    /// The scale's marks and what each is labeled: written with one notation and precision from
     /// the span the bar draws, and a label that would repeat one already written left off - its
     /// tick still drawn.
     /// </summary>
@@ -2307,7 +2307,7 @@ public static class SurfaceCommand
     }
 
     /// <summary>
-    /// The values labelled on the vertical scale, in the order they are chosen: earth, the two
+    /// The values labeled on the vertical scale, in the order they are chosen: earth, the two
     /// ends, then the plateaus by size - each kept only where its label has room.
     /// </summary>
     /// <param name="low">The lowest value of the surface.</param>
@@ -2319,7 +2319,7 @@ public static class SurfaceCommand
     /// <remarks>
     /// <b>Earth first, always.</b> The bar runs from the lower of the lowest value and zero to
     /// the higher of the highest and zero, so zero is on it; it is the level the picture is
-    /// drawn about and the one a reader looks for. Both ends used to be labelled whatever they
+    /// drawn about and the one a reader looks for. Both ends used to be labeled whatever they
     /// collided with and earth only if it had room, so a minimum a hair below zero took the
     /// foot's label and left <c>0 V</c> out. An end that would sit on top of earth gives way.
     /// </remarks>
@@ -2329,7 +2329,7 @@ public static class SurfaceCommand
         ArgumentNullException.ThrowIfNull(plateaus);
         ArgumentNullException.ThrowIfNull(rowOf);
 
-        var labelled = new List<double>();
+        var labeled = new List<double>();
         var rows = new List<double>();
 
         foreach (var value in new[] { 0.0, Math.Max(high, 0.0), Math.Min(low, 0.0) }.Concat(plateaus))
@@ -2347,10 +2347,10 @@ public static class SurfaceCommand
             }
 
             rows.Add(row);
-            labelled.Add(value);
+            labeled.Add(value);
         }
 
-        return labelled;
+        return labeled;
     }
 
     /// <summary>
@@ -2359,7 +2359,7 @@ public static class SurfaceCommand
     /// </summary>
     private static bool BarShows(double[] matrix, int width, int height)
     {
-        // A millimetre of height on screen against a millimetre across the screen. Asked of the
+        // A millimeter of height on screen against a millimeter across the screen. Asked of the
         // view, not of the bar's own length, so a flat surface - whose bar has no length in any
         // view - is still drawn with its one label from the side and still left out from above.
         var seen = Math.Sqrt(Math.Pow(matrix[4] * width / 2.0, 2) + Math.Pow(matrix[5] * height / 2.0, 2));
@@ -2510,7 +2510,7 @@ public static class SurfaceCommand
         var text = new List<(string, string)>
         {
             ("Title", $"{model}, {outcome.Height} surface on the {outcome.Plane} plane"),
-            ("Software", $"einzel {EngineBuild.Version}, solver behaviour {EngineBuild.SolverBehaviourVersion}"),
+            ("Software", $"einzel {EngineBuild.Version}, solver behavior {EngineBuild.SolverBehaviorVersion}"),
             ("Source", $"{model} {outcome.ModelHash}"),
             ("Description", string.Create(
                 invariant,
@@ -2667,14 +2667,14 @@ public static class SurfaceCommand
 
         if (request.OffsetMm is { } offset && !double.IsFinite(offset))
         {
-            throw Refusal(FlagPath.Of("offset-mm"), "the offset must be a finite number of millimetres");
+            throw Refusal(FlagPath.Of("offset-mm"), "the offset must be a finite number of millimeters");
         }
 
         if (request.BoxMm is { } box && (box.Count != 4 || box.Any(v => !double.IsFinite(v))))
         {
             throw Refusal(
                 FlagPath.Of("box-mm"),
-                "the rectangle is four finite numbers in millimetres, in the plane's own axis order (for xz: x0,z0,x1,z1)");
+                "the rectangle is four finite numbers in millimeters, in the plane's own axis order (for xz: x0,z0,x1,z1)");
         }
 
         // Each corner finite and the extent not: -1e308 to 1e308 is an infinite width, an
@@ -2683,7 +2683,7 @@ public static class SurfaceCommand
         {
             throw Refusal(
                 FlagPath.Of("box-mm"),
-                "the rectangle's width and height must be finite numbers of millimetres; these corners are finite and the distance between them is not");
+                "the rectangle's width and height must be finite numbers of millimeters; these corners are finite and the distance between them is not");
         }
 
         if (request.Samples < 3 || request.Samples > MaximumSamples)
@@ -2715,7 +2715,7 @@ public static class SurfaceCommand
             // Located at the flag that was given: the energy's scale is per electronvolt.
             throw Refusal(
                 request.Height == SurfaceHeight.Energy ? FlagPath.Of("height-mm-per-ev") : FlagPath.Of("height-mm-per-v"),
-                "the height scale must be a positive, finite number of millimetres per unit");
+                "the height scale must be a positive, finite number of millimeters per unit");
         }
 
         // The rule probe and render section apply: a model's clock starts at zero, so a negative

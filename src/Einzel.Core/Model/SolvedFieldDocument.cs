@@ -64,7 +64,7 @@ public enum ElectrodeShape
     /// Convexity is not required and the winding direction does not matter; the
     /// inside is decided by the even-odd rule. A curved face is a polyline, and the
     /// error is the sagitta of each chord, which for a hyperbolic quadrupole rod
-    /// sampled every quarter millimetre is about two microns - two orders below the
+    /// sampled every quarter millimeter is about two microns - two orders below the
     /// cell it sits in.
     /// </remarks>
     Polygon,
@@ -187,11 +187,11 @@ public sealed record ElectrodeDocument : ITappedElectrode
     /// <summary>Rectangle: upper y bound.</summary>
     public QuantityValue? MaxY { get; init; }
 
-    /// <summary>Disc: centre x.</summary>
-    public QuantityValue? CentreX { get; init; }
+    /// <summary>Disc: center x.</summary>
+    public QuantityValue? CenterX { get; init; }
 
-    /// <summary>Disc: centre y.</summary>
-    public QuantityValue? CentreY { get; init; }
+    /// <summary>Disc: center y.</summary>
+    public QuantityValue? CenterY { get; init; }
 
     /// <summary>Disc: radius.</summary>
     public QuantityValue? Radius { get; init; }
@@ -251,11 +251,11 @@ public sealed record ElectrodeDocument : ITappedElectrode
     /// <para>
     /// A fraction rather than radians or degrees, because every use of it is a
     /// fraction: a quadrupole pair is a half out, a three-phase guide is a third,
-    /// and a travelling wave is a ramp from zero to one along its length.
+    /// and a traveling wave is a ramp from zero to one along its length.
     /// </para>
     /// <para>
     /// <b>An expression, like every other placement.</b> It was a plain number
-    /// until a travelling-wave guide needed one, and that is precisely the case a
+    /// until a traveling-wave guide needed one, and that is precisely the case a
     /// ramp along the length exists for - a phase that cannot depend on the repeat
     /// index cannot ramp, so the device this field was documented for was the one
     /// device it could not express. Section 9 already says every placement is an
@@ -269,8 +269,8 @@ public sealed record ElectrodeDocument : ITappedElectrode
     /// Mutually exclusive with <c>driveAmplitude</c>.
     /// </summary>
     /// <remarks>
-    /// A ring in a travelling-wave guide carries a fast confining RF and a slow
-    /// travelling wave at once; a trap endcap carries a supplementary excitation
+    /// A ring in a traveling-wave guide carries a fast confining RF and a slow
+    /// traveling wave at once; a trap endcap carries a supplementary excitation
     /// while the ring carries the main drive. Neither is expressible with one
     /// amplitude and one phase.
     /// </remarks>
@@ -312,10 +312,10 @@ public sealed record PlaneHoleDocument
     public QuantityValue? MaxY { get; init; }
 
     /// <summary>A disc's center x.</summary>
-    public QuantityValue? CentreX { get; init; }
+    public QuantityValue? CenterX { get; init; }
 
     /// <summary>A disc's center y.</summary>
-    public QuantityValue? CentreY { get; init; }
+    public QuantityValue? CenterY { get; init; }
 
     /// <summary>A disc's radius.</summary>
     public QuantityValue? Radius { get; init; }
@@ -330,8 +330,8 @@ public sealed record PlaneHoleDocument
 /// <param name="Phase">Where in that drive's cycle it sits, as a fraction of one.</param>
 /// <remarks>
 /// A list rather than a single amplitude and phase, because a real electrode can be
-/// fed by more than one generator: a travelling-wave guide's rings carry a fast
-/// confining RF and a slow travelling wave at once, and a trap's endcaps carry a
+/// fed by more than one generator: a traveling-wave guide's rings carry a fast
+/// confining RF and a slow traveling wave at once, and a trap's endcaps carry a
 /// supplementary excitation while its ring carries the main drive.
 /// </remarks>
 public readonly record struct CompiledTap(int Drive, double Amplitude, double Phase);
@@ -348,25 +348,25 @@ public sealed record CompiledElectrode
     /// <summary>Which primitive this is.</summary>
     public required ElectrodeShape Shape { get; init; }
 
-    /// <summary>Rectangle bounds, in metres.</summary>
+    /// <summary>Rectangle bounds, in meters.</summary>
     public double MinX { get; init; }
 
-    /// <summary>Rectangle bounds, in metres.</summary>
+    /// <summary>Rectangle bounds, in meters.</summary>
     public double MinY { get; init; }
 
-    /// <summary>Rectangle bounds, in metres.</summary>
+    /// <summary>Rectangle bounds, in meters.</summary>
     public double MaxX { get; init; }
 
-    /// <summary>Rectangle bounds, in metres.</summary>
+    /// <summary>Rectangle bounds, in meters.</summary>
     public double MaxY { get; init; }
 
-    /// <summary>Disc centre, in metres.</summary>
-    public double CentreX { get; init; }
+    /// <summary>Disc center, in meters.</summary>
+    public double CenterX { get; init; }
 
-    /// <summary>Disc centre, in metres.</summary>
-    public double CentreY { get; init; }
+    /// <summary>Disc center, in meters.</summary>
+    public double CenterY { get; init; }
 
-    /// <summary>Disc radius, in metres.</summary>
+    /// <summary>Disc radius, in meters.</summary>
     public double Radius { get; init; }
 
     /// <summary>Edge profile: which edge.</summary>
@@ -376,7 +376,7 @@ public sealed record CompiledElectrode
     public IReadOnlyList<(double At, double Potential)> Profile { get; init; } = [];
 
     /// <summary>
-    /// Polygon: the vertices in order round the outline, in metres. For a polygon
+    /// Polygon: the vertices in order round the outline, in meters. For a polygon
     /// <see cref="MinX"/>, <see cref="MinY"/>, <see cref="MaxX"/> and <see cref="MaxY"/>
     /// hold its bounding box.
     /// </summary>
@@ -426,7 +426,7 @@ public sealed record CompiledElectrode
     public bool IsDriven => Taps.Any(t => t.Amplitude != 0.0);
 
     /// <summary>
-    /// The smallest half-extent of this electrode, in metres, or positive infinity for an
+    /// The smallest half-extent of this electrode, in meters, or positive infinity for an
     /// edge profile.
     /// </summary>
     /// <remarks>
@@ -469,16 +469,16 @@ public sealed record CompiledElectrode
     /// Signed distance to this electrode's surface: negative inside the
     /// conductor, positive outside, zero on it.
     /// </summary>
-    /// <param name="x">x, in metres.</param>
-    /// <param name="y">y, in metres.</param>
+    /// <param name="x">x, in meters.</param>
+    /// <param name="y">y, in meters.</param>
     /// <returns>
-    /// The signed distance, in metres, or positive infinity for a shape that has
+    /// The signed distance, in meters, or positive infinity for a shape that has
     /// no sub-cell surface to locate.
     /// </returns>
     /// <remarks>
     /// <para>
     /// What lets the solver place a boundary between nodes rather than snapping it
-    /// to the nearest one. A rasterised boundary moves in whole cells, which makes
+    /// to the nearest one. A rasterized boundary moves in whole cells, which makes
     /// the discrete operator a staircase function of electrode position — fatal
     /// for shape derivatives, and the reason the FLD-1 spike failed. With a signed
     /// distance the crossing point on each grid segment is known continuously, and
@@ -518,8 +518,8 @@ public sealed record CompiledElectrode
         {
             case ElectrodeShape.Disc:
             {
-                var dx = x - CentreX;
-                var dy = y - CentreY;
+                var dx = x - CenterX;
+                var dy = y - CenterY;
                 return Math.Sqrt((dx * dx) + (dy * dy)) - Radius;
             }
 
@@ -543,9 +543,9 @@ public sealed record CompiledElectrode
             case ElectrodeShape.Polygon:
             {
                 // Exact: the distance to the nearest edge, signed by the even-odd
-                // rule. Both are closed form, so a slot a quarter of a millimetre
+                // rule. Both are closed form, so a slot a quarter of a millimeter
                 // wide is located as sharply as a rod's face - which is what lets
-                // the cut cells resolve it below one cell rather than rasterising
+                // the cut cells resolve it below one cell rather than rasterizing
                 // it into whichever row of nodes it happens to fall on.
                 var count = Vertices.Count;
                 var nearest = double.PositiveInfinity;
@@ -585,8 +585,8 @@ public sealed record CompiledElectrode
     }
 
     /// <summary>Whether a point lies within this electrode's conductor.</summary>
-    /// <param name="x">x, in metres.</param>
-    /// <param name="y">y, in metres.</param>
+    /// <param name="x">x, in meters.</param>
+    /// <param name="y">y, in meters.</param>
     /// <returns><see langword="true"/> when inside or on the surface.</returns>
     public bool Contains(double x, double y) =>
         Holes.Count == 0 ? SolidDistance(x, y) <= 0.0 : Contains(x, y, 0.0);
@@ -709,10 +709,10 @@ public sealed record CompiledElectrode
     /// Where an axis-aligned segment first enters this electrode's conductor, as a
     /// fraction of the segment.
     /// </summary>
-    /// <param name="fromX">Segment start x, in metres.</param>
-    /// <param name="fromY">Segment start y, in metres.</param>
-    /// <param name="toX">Segment end x, in metres.</param>
-    /// <param name="toY">Segment end y, in metres.</param>
+    /// <param name="fromX">Segment start x, in meters.</param>
+    /// <param name="fromY">Segment start y, in meters.</param>
+    /// <param name="toX">Segment end x, in meters.</param>
+    /// <param name="toY">Segment end y, in meters.</param>
     /// <returns>
     /// The fraction along the segment at which the conductor is first met, or null
     /// when the segment misses it entirely.
@@ -914,8 +914,8 @@ public sealed record CompiledElectrode
             {
                 var dx = toX - fromX;
                 var dy = toY - fromY;
-                var px = fromX - CentreX;
-                var py = fromY - CentreY;
+                var px = fromX - CenterX;
+                var py = fromY - CenterY;
 
                 var a = (dx * dx) + (dy * dy);
                 var b = 2.0 * ((dx * px) + (dy * py));
@@ -1087,7 +1087,7 @@ public sealed record CompiledElectrode
     }
 
     /// <summary>The potential this electrode applies at a position along its edge.</summary>
-    /// <param name="along">Position along the edge, in metres.</param>
+    /// <param name="along">Position along the edge, in meters.</param>
     /// <returns>The potential, in volts, by linear interpolation between profile points.</returns>
     public double ProfileAt(double along)
     {
@@ -1131,7 +1131,7 @@ public sealed record SolvedFieldDocument
     /// <remarks>
     /// <para>
     /// A cross-section solve is a two-dimensional geometry extruded along z. This tilts
-    /// the direction it is extruded along, which is how an asymmetric-track analyser's
+    /// the direction it is extruded along, which is how an asymmetric-track analyzer's
     /// converging mirrors are built: a pair of cross-sections tilted oppositely, each
     /// carrying one mirror at potential with the other grounded.
     /// </para>
@@ -1147,14 +1147,14 @@ public sealed record SolvedFieldDocument
     /// </remarks>
     public QuantityValue? TiltHalfTurns { get; init; }
 
-    /// <summary>The x coordinate of the tilt axis. Defaults to the domain's centre.</summary>
-    public QuantityValue? TiltCentreX { get; init; }
+    /// <summary>The x coordinate of the tilt axis. Defaults to the domain's center.</summary>
+    public QuantityValue? TiltCenterX { get; init; }
 
     /// <summary>
     /// The z coordinate of the tilt axis. Defaults to zero, and matters because it sets
     /// where along the drift the geometry sits at its declared position.
     /// </summary>
-    public QuantityValue? TiltCentreZ { get; init; }
+    public QuantityValue? TiltCenterZ { get; init; }
 
     /// <summary>Lower x bound of the solve domain.</summary>
     public QuantityValue? MinX { get; init; }
@@ -1196,7 +1196,7 @@ public sealed record SolvedFieldDocument
     /// <remarks>
     /// <para>
     /// A real trap runs its main RF and a supplementary excitation at once; a real
-    /// travelling-wave guide superposes a fast confining RF on a slow travelling
+    /// traveling-wave guide superposes a fast confining RF on a slow traveling
     /// wave. Each electrode names which generators it taps, and with what amplitude
     /// and phase, through <c>taps</c>.
     /// </para>
@@ -1300,7 +1300,7 @@ public sealed record RepeatDocument
 /// </para>
 /// <para>
 /// It also means a stage costs no new vocabulary. The same override mechanism a
-/// sweep or an optimiser uses to perturb a design is what a sequence uses to
+/// sweep or an optimizer uses to perturb a design is what a sequence uses to
 /// operate one.
 /// </para>
 /// </remarks>
@@ -1351,8 +1351,8 @@ public sealed record StageDocument
     /// what a phase carries, alongside its duration and its excitation overrides.
     /// </para>
     /// <para>
-    /// That is a real instrument's ordinary behaviour rather than an exotic case: ions
-    /// are collected and thermalised in a gas-filled trap, where the description is a
+    /// That is a real instrument's ordinary behavior rather than an exotic case: ions
+    /// are collected and thermalized in a gas-filled trap, where the description is a
     /// density, then extracted into vacuum and flown, where it is trajectories.
     /// </para>
     /// <para>
@@ -1429,25 +1429,25 @@ public sealed record CompiledSolvedField
     /// <summary>The extrusion-axis tilt about y, in half turns. Zero leaves it along z.</summary>
     public double TiltHalfTurns { get; init; }
 
-    /// <summary>The x coordinate of the tilt axis, in metres.</summary>
-    public double TiltCentreX { get; init; }
+    /// <summary>The x coordinate of the tilt axis, in meters.</summary>
+    public double TiltCenterX { get; init; }
 
-    /// <summary>The z coordinate of the tilt axis, in metres.</summary>
-    public double TiltCentreZ { get; init; }
+    /// <summary>The z coordinate of the tilt axis, in meters.</summary>
+    public double TiltCenterZ { get; init; }
 
-    /// <summary>Solve domain, in metres.</summary>
+    /// <summary>Solve domain, in meters.</summary>
     public required double MinX { get; init; }
 
-    /// <summary>Solve domain, in metres.</summary>
+    /// <summary>Solve domain, in meters.</summary>
     public required double MinY { get; init; }
 
-    /// <summary>Solve domain, in metres.</summary>
+    /// <summary>Solve domain, in meters.</summary>
     public required double MaxX { get; init; }
 
-    /// <summary>Solve domain, in metres.</summary>
+    /// <summary>Solve domain, in meters.</summary>
     public required double MaxY { get; init; }
 
-    /// <summary>Node spacing, in metres.</summary>
+    /// <summary>Node spacing, in meters.</summary>
     public required double CellSize { get; init; }
 
     /// <summary>What the plane is a cross-section of (SYM-1).</summary>
@@ -1505,6 +1505,6 @@ public sealed record CompiledSolvedField
     /// <summary>Relative residual for the solve.</summary>
     public double Tolerance { get; init; }
 
-    /// <summary>Reflection plane, in metres, or null when the field is not reflected.</summary>
+    /// <summary>Reflection plane, in meters, or null when the field is not reflected.</summary>
     public double? ReflectAboutX { get; init; }
 }

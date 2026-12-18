@@ -428,7 +428,7 @@ public sealed class RunCheckpointTests(ITestOutputHelper output) : IDisposable
     /// </para>
     /// <para>
     /// <b>The guard for it existed, said so in its own comment, and could not fire.</b> A
-    /// checkpoint's stem was normalised to portable separators and a manifest's was taken
+    /// checkpoint's stem was normalized to portable separators and a manifest's was taken
     /// from the record as it stood, so on Windows the comparison was
     /// `results/name` against `results\name` - equal under no string comparison there is.
     /// The finished run was then reported twice, once as standing and once as a run that

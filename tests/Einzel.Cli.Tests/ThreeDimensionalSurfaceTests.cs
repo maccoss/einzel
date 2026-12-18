@@ -80,8 +80,8 @@ public sealed class ThreeDimensionalSurfaceTests : IDisposable
             "electrodes": [
               {
                 "name": "ring", "shape": "cylinder", "axis": "z",
-                "centreX": { "value": 0, "unit": "mm" },
-                "centreY": { "value": 0, "unit": "mm" },
+                "centerX": { "value": 0, "unit": "mm" },
+                "centerY": { "value": 0, "unit": "mm" },
                 "radius": { "value": 3.4, "unit": "mm" },
                 "lower": { "value": -2, "unit": "mm" },
                 "upper": { "value": 2, "unit": "mm" },

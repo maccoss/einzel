@@ -14,7 +14,7 @@ public static class ErrorCodes
     /// <summary>A quantity was supplied without a unit. Spec section 9.</summary>
     public const string UnitsRequired = "UNITS_REQUIRED";
 
-    /// <summary>A unit symbol was not recognised.</summary>
+    /// <summary>A unit symbol was not recognized.</summary>
     public const string UnitsUnknown = "UNITS_UNKNOWN";
 
     /// <summary>
@@ -35,7 +35,7 @@ public static class ErrorCodes
     /// </summary>
     public const string RegimeInvalid = "REGIME_INVALID";
 
-    /// <summary>A solve, ensemble, or optimisation failed to converge.</summary>
+    /// <summary>A solve, ensemble, or optimization failed to converge.</summary>
     public const string ConvergenceFailed = "CONVERGENCE_FAILED";
 
     /// <summary>An operation exceeding the cost threshold was refused. GRD-8.</summary>

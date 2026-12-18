@@ -9,13 +9,13 @@ using Einzel.Transport.Integration;
 namespace Einzel.Commands;
 
 /// <summary>One ion's path, as something can draw it.</summary>
-/// <param name="PointsMm">The path, in millimetres, in order.</param>
+/// <param name="PointsMm">The path, in millimeters, in order.</param>
 /// <param name="EnergyEv">Kinetic energy at each point, in electronvolts.</param>
 /// <param name="Fate">How it ended, named as the model author named the surface.</param>
 /// <remarks>
 /// Energy per point rather than per path, because §16 asks for trajectory bundles
-/// coloured by energy - and an ion that has crossed a mirror twice has had several
-/// energies, so one number per path would be a colour for a quantity that varied.
+/// colored by energy - and an ion that has crossed a mirror twice has had several
+/// energies, so one number per path would be a color for a quantity that varied.
 /// </remarks>
 public sealed record TrajectoryPath(
     IReadOnlyList<IReadOnlyList<double>> PointsMm,
@@ -53,13 +53,13 @@ public enum PathEnd
 /// <param name="Name">The name the model author gave it.</param>
 /// <param name="PotentialVolts">What it holds, in volts. The DC part where it is driven.</param>
 /// <param name="DriveAmplitudeVolts">Its drive amplitude, or zero where it is static.</param>
-/// <param name="VerticesMm">Positions, as consecutive x, y, z triples in millimetres.</param>
+/// <param name="VerticesMm">Positions, as consecutive x, y, z triples in millimeters.</param>
 /// <param name="Normals">Outward unit normals, one triple per vertex.</param>
 /// <param name="Triangles">Vertex indices, three per triangle.</param>
 /// <remarks>
 /// <b>The DC potential and the drive amplitude both, because reading only the first is a
 /// mistake this project has made five times.</b> A quadrupole's rods hold zero volts of DC
-/// and all of their potential as drive; an electrode coloured by its DC alone would paint
+/// and all of their potential as drive; an electrode colored by its DC alone would paint
 /// a mass filter as an earthed box.
 /// </remarks>
 public sealed record ConductorSurface(
@@ -98,18 +98,18 @@ public sealed record ConductorSurface(
 }
 
 /// <summary>Where a flight begins and where it is caught.</summary>
-/// <param name="SourceMm">The launch point, as x, y, z in millimetres.</param>
+/// <param name="SourceMm">The launch point, as x, y, z in millimeters.</param>
 /// <param name="LaunchDirection">Unit vector the ion sets off along.</param>
-/// <param name="DetectorMm">A point on the detector plane, in millimetres.</param>
+/// <param name="DetectorMm">A point on the detector plane, in millimeters.</param>
 /// <param name="DetectorNormal">The plane normal, pointing back into the flight volume.</param>
 /// <param name="SpanMm">
-/// How large to draw them, in millimetres - a fraction of the instrument, so a marker is
-/// visible on a 600 mm analyser and not overwhelming on a 20 mm lens.
+/// How large to draw them, in millimeters - a fraction of the instrument, so a marker is
+/// visible on a 600 mm analyzer and not overwhelming on a 20 mm lens.
 /// </param>
 /// <remarks>
 /// <para>
 /// <b>A drawing of an instrument with no beginning and no end is hard to read</b>, and this
-/// analyser made it obvious: ions launch 10 mm into a 350 mm drift, reverse, and are caught
+/// analyzer made it obvious: ions launch 10 mm into a 350 mm drift, reverse, and are caught
 /// on a plane behind where they started. Nothing in the picture said which end was which,
 /// so a viewer had to infer the direction of travel from the trajectory's own shape.
 /// </para>
@@ -133,7 +133,7 @@ public sealed record FlightEnds(
     IReadOnlyList<double> DetectorNormal,
     double SpanMm)
 {
-    /// <summary>The detector plane's declared radius, in millimetres, or null where it has none.</summary>
+    /// <summary>The detector plane's declared radius, in millimeters, or null where it has none.</summary>
     public double? DetectorRadiusMm { get; init; }
 
     /// <summary>The detector's further planes, in the order declared; empty where it has one plane.</summary>
@@ -142,18 +142,18 @@ public sealed record FlightEnds(
 
 /// <summary>One further plane of a detector, as a picture needs it.</summary>
 /// <param name="Name">The plane's declared name.</param>
-/// <param name="PointMm">A point on it, in millimetres.</param>
+/// <param name="PointMm">A point on it, in millimeters.</param>
 /// <param name="Normal">Its unit normal, toward the side ions arrive from.</param>
 /// <param name="RadiusMm">Its declared radius about that point, or null where it has none.</param>
 public sealed record DetectorPlaneMark(
     string Name, IReadOnlyList<double> PointMm, IReadOnlyList<double> Normal, double? RadiusMm);
 
 /// <summary>One shell of the density, at a stated level.</summary>
-/// <param name="DensityPerCubicMetre">The level this surface sits at, in ions per m3.</param>
+/// <param name="DensityPerCubicMeter">The level this surface sits at, in ions per m3.</param>
 /// <param name="DecadesBelowPeak">
 /// How far below the packet's peak it is, which is the number a reader actually uses.
 /// </param>
-/// <param name="VerticesMm">Consecutive x, y, z triples, in millimetres.</param>
+/// <param name="VerticesMm">Consecutive x, y, z triples, in millimeters.</param>
 /// <param name="Normals">One unit normal per vertex, outward.</param>
 /// <param name="Triangles">Vertex indices, three per triangle.</param>
 /// <remarks>
@@ -163,7 +163,7 @@ public sealed record DetectorPlaneMark(
 /// one spanning six.
 /// </remarks>
 public sealed record DensityShell(
-    double DensityPerCubicMetre,
+    double DensityPerCubicMeter,
     int DecadesBelowPeak,
     IReadOnlyList<double> VerticesMm,
     IReadOnlyList<double> Normals,
@@ -171,7 +171,7 @@ public sealed record DensityShell(
 
 /// <summary>One equipotential, as polylines on the section plane.</summary>
 /// <param name="PotentialVolts">The level, in volts.</param>
-/// <param name="PathsMm">Each path as consecutive x, y, z triples in millimetres.</param>
+/// <param name="PathsMm">Each path as consecutive x, y, z triples in millimeters.</param>
 public sealed record Equipotential(
     double PotentialVolts,
     IReadOnlyList<IReadOnlyList<double>> PathsMm);
@@ -195,7 +195,7 @@ public sealed record Equipotential(
 /// <param name="Density">
 /// The density, as nested shells, for a mode that computes one rather than trajectories.
 /// </param>
-/// <param name="PeakDensityPerCubicMetre">
+/// <param name="PeakDensityPerCubicMeter">
 /// The peak the shells are measured from, or absent where there is no density.
 /// </param>
 /// <param name="DensityAtUs">
@@ -207,8 +207,8 @@ public sealed record Equipotential(
 /// <remarks>
 /// <para>
 /// <b>The energy range is reported once for the whole bundle, and that is the point of
-/// its being here at all.</b> §16 asks for trajectory bundles coloured by energy, and a
-/// colour scale taken per path would give every ion the same colours whatever its energy
+/// its being here at all.</b> §16 asks for trajectory bundles colored by energy, and a
+/// color scale taken per path would give every ion the same colors whatever its energy
 /// - so two ions a kilovolt apart would look identical and the picture would say they
 /// were the same. The scale has to be anchored across everything being drawn.
 /// </para>
@@ -228,7 +228,7 @@ public sealed record ViewportOutcome(
     double? LowestPotentialVolts,
     double? HighestPotentialVolts,
     IReadOnlyList<DensityShell> Density,
-    double? PeakDensityPerCubicMetre,
+    double? PeakDensityPerCubicMeter,
     double? DensityAtUs,
     FlightEnds? Ends,
     IReadOnlyList<ValidityWarning> Warnings)
@@ -413,7 +413,7 @@ public static class ViewportCommand
         var thinned = 0;
         var flightWarnings = new Dictionary<string, (ValidityWarning Warning, int Paths)>(StringComparer.Ordinal);
 
-        // One tally over the whole bundle, so a picture labelling a crossing "arrived" says,
+        // One tally over the whole bundle, so a picture labeling a crossing "arrived" says,
         // as run does, when an unbounded plane counted it beyond the instrument's shadow.
         var tally = new DetectorTally(model);
 
@@ -847,7 +847,7 @@ public static class ViewportCommand
     /// <summary>Where the flight begins and ends, with a size to draw them at.</summary>
     /// <remarks>
     /// <b>The span is a fraction of what is drawn, not a fixed length.</b> A marker sized in
-    /// millimetres is invisible on a 600 mm analyser and swallows a 20 mm lens; taken from
+    /// millimeters is invisible on a 600 mm analyzer and swallows a 20 mm lens; taken from
     /// the extent, one number works for both. Measured over the trajectories where there are
     /// any and the geometry otherwise, which is the same extent the camera frames.
     /// </remarks>
@@ -914,9 +914,9 @@ public static class ViewportCommand
     /// <remarks>
     /// <para>
     /// <b>The half of TRN-2 the window was missing.</b> RND-8 says never to draw
-    /// trajectories through a diffusive region, which the viewport already honoured - and
+    /// trajectories through a diffusive region, which the viewport already honored - and
     /// on its own that is entirely negative. The mode's principal result could be
-    /// summarised into a transmission and a transit time and looked at in no other form,
+    /// summarized into a transmission and a transit time and looked at in no other form,
     /// so the honest picture of a funnel at a millibar was an empty box. The 2-D section
     /// has drawn density contours since the mode was wired up; the viewport drew nothing,
     /// while its own warning said the density "is drawn as contours".
@@ -1099,7 +1099,7 @@ public static class ViewportCommand
 
     /// <summary>How faint a density has to be before contouring it draws the round-off.</summary>
     /// <param name="density">The field to judge.</param>
-    /// <returns>A density per cubic metre below which there is nothing to draw.</returns>
+    /// <returns>A density per cubic meter below which there is nothing to draw.</returns>
     /// <remarks>
     /// Not merely positive: a run that collected everything leaves a residue orders below
     /// one ion in the whole domain, and contouring that draws the shape of the round-off.
@@ -1225,10 +1225,10 @@ public static class ViewportCommand
             // viewer is on. Negative inside, which is the convention a conductor's own
             // signed distance already uses, so Orient needs no second rule.
             //
-            // The step is the density's own cell, not the metre-scale one a conductor
+            // The step is the density's own cell, not the meter-scale one a conductor
             // uses. Orient differences the function it is given, and a signed distance
             // changes by the step itself while a density changes by whatever it happens
-            // to change by - so a 1 um step across a packet spanning millimetres lands on
+            // to change by - so a 1 um step across a packet spanning millimeters lands on
             // the rounding floor, the gradient comes back exactly zero, and Orient leaves
             // the normal at zero. That renders as a black facet, which reads as structure
             // in the density. Same shape as reading an analytic field's infinite
@@ -1251,12 +1251,12 @@ public static class ViewportCommand
         return (shells, peak, atSecondsDrawn * 1e6);
     }
 
-    /// <summary>The box the drawing covers, in metres.</summary>
+    /// <summary>The box the drawing covers, in meters.</summary>
     /// <remarks>
     /// The union of every solve domain and the flight itself. The flight matters because
     /// an analytic model declares no domain at all - the scaffolded reflectron's only
     /// declared points are its source and its detector, which in a reflectron are the same
-    /// point, and a page chosen from those alone put its turning point 105 metres off.
+    /// point, and a page chosen from those alone put its turning point 105 meters off.
     /// </remarks>
     private static (double MinX, double MinY, double MinZ, double MaxX, double MaxY, double MaxZ)?
         Extent(CompiledModel model, IReadOnlyList<TrajectoryPath> paths)
@@ -1376,7 +1376,7 @@ public static class ViewportCommand
     /// </para>
     /// <para>
     /// The potential range is anchored across every conductor and the sampled field at
-    /// once, for the same reason the energy scale is: a colour scale taken per electrode
+    /// once, for the same reason the energy scale is: a color scale taken per electrode
     /// would paint a rod at +500 V and one at -500 V identically.
     /// </para>
     /// </remarks>
@@ -1496,7 +1496,7 @@ public static class ViewportCommand
                     var around = electrode.Bounds;
 
                     // Padded per axis by a fraction of THAT axis, not of the largest.
-                    // A stripe 4 mm thick and 635 mm long was being padded by 8 per cent
+                    // A stripe 4 mm thick and 635 mm long was being padded by 8 percent
                     // of 635 - inflating its thinnest direction twenty-six-fold, so the
                     // metal occupied a fortieth of the box being sampled and disappeared.
                     // The padding exists to keep the surface strictly inside the box, and
@@ -1561,12 +1561,12 @@ public static class ViewportCommand
         return (surfaces, low, high);
     }
 
-    /// <summary>Where the ions reach along the invariant axis, in metres.</summary>
+    /// <summary>Where the ions reach along the invariant axis, in meters.</summary>
     /// <remarks>
     /// <para>
     /// The range they actually occupy, not a half-span about the origin: a flight running
     /// from zero to 400 mm would otherwise be drawn as a rod from -420 to +420, with half
-    /// its length somewhere no ion goes. Nothing says an instrument is centred on the
+    /// its length somewhere no ion goes. Nothing says an instrument is centered on the
     /// origin, and several are not.
     /// </para>
     /// <para>
@@ -1663,8 +1663,8 @@ public static class ViewportCommand
     }
 
     /// <summary>A mesh reflected about the plane <c>x = plane</c>.</summary>
-    /// <param name="mesh">The mesh, in metres.</param>
-    /// <param name="plane">Where the mirror plane crosses the x axis, in metres.</param>
+    /// <param name="mesh">The mesh, in meters.</param>
+    /// <param name="plane">Where the mirror plane crosses the x axis, in meters.</param>
     /// <returns>The image, with its winding and normals reversed to match.</returns>
     internal static SurfaceMesh Mirrored(SurfaceMesh mesh, double plane)
     {
@@ -1704,7 +1704,7 @@ public static class ViewportCommand
     /// <remarks>
     /// <para>
     /// <b>Over the whole edge, because that is what the solve holds.</b>
-    /// <c>RasteriseEdgeProfile</c> fixes every node of the edge from
+    /// <c>RasterizeEdgeProfile</c> fixes every node of the edge from
     /// <see cref="CompiledElectrode.ProfileAt"/>, which continues the end values past the
     /// first and last profile points - so a board drawn only between its knots would be
     /// shorter than the boundary condition actually applied.
@@ -1794,8 +1794,8 @@ public static class ViewportCommand
                 }
 
                 var mesh = cylindrical
-                    ? Surfaces.Orient(raw, (x, y, z) => distance(x, Math.Sqrt((y * y) + (z * z))), OrientStepMetres)
-                    : Surfaces.Orient(raw, (x, y, _) => distance(x, y), OrientStepMetres);
+                    ? Surfaces.Orient(raw, (x, y, z) => distance(x, Math.Sqrt((y * y) + (z * z))), OrientStepMeters)
+                    : Surfaces.Orient(raw, (x, y, _) => distance(x, y), OrientStepMeters);
 
                 // A sheet seen along z is a line, so its two end edges are all there is of
                 // it from there: each piece's own stretch of the edge, at both depths, which
@@ -1833,7 +1833,7 @@ public static class ViewportCommand
             rims.AddRange(Rims(run.Points, run.Closed, nearZ, farZ));
         }
 
-        return (Surfaces.Orient(mesh, (x, y, _) => distance(x, y), OrientStepMetres), rims);
+        return (Surfaces.Orient(mesh, (x, y, _) => distance(x, y), OrientStepMeters), rims);
     }
 
     /// <summary>An outline in the section plane as the edge of a prism's two ends.</summary>
@@ -1886,7 +1886,7 @@ public static class ViewportCommand
         return Surfaces.Orient(
             mesh,
             (x, y, z) => distance(x, Math.Sqrt((y * y) + (z * z))),
-            OrientStepMetres);
+            OrientStepMeters);
     }
 
     /// <summary>
@@ -1959,8 +1959,8 @@ public static class ViewportCommand
     /// viewport exists to show.
     /// </para>
     /// <para>
-    /// The levels are fixed from the same anchored range the conductors are coloured on,
-    /// so a contour and an electrode at the same potential are the same colour.
+    /// The levels are fixed from the same anchored range the conductors are colored on,
+    /// so a contour and an electrode at the same potential are the same color.
     /// </para>
     /// <para>
     /// <b>Evenly spaced, with the lower group's own levels added</b> where the electrodes fall
@@ -2158,7 +2158,7 @@ public static class ViewportCommand
         return new SurfaceMesh(vertices, new double[vertices.Count], triangles);
     }
 
-    /// <summary>A mesh in metres, as a conductor in millimetres.</summary>
+    /// <summary>A mesh in meters, as a conductor in millimeters.</summary>
     private static ConductorSurface Surface(
         string name, double potential, double amplitude, SurfaceMesh mesh, IReadOnlyList<double[]> rims) =>
         new(name,
@@ -2236,7 +2236,7 @@ public static class ViewportCommand
 
     /// <summary>How an ion ended, by the name the model author wrote where there is one.</summary>
     /// <remarks>
-    /// §16 asks for bundles coloured by fate, and "struck rodYPlus" is a thing to move
+    /// §16 asks for bundles colored by fate, and "struck rodYPlus" is a thing to move
     /// while "lost" is not - which is ACC-5's argument applied to a picture.
     /// </remarks>
     private static string Fate(TrajectoryResult result, bool arrived, string missed) => result.Outcome switch
@@ -2254,7 +2254,7 @@ public static class ViewportCommand
     /// <summary>Cells along the longest axis when extracting a volume conductor.</summary>
     private const int VolumeCells = 48;
 
-    /// <summary>How far to pad one axis of an electrode's box, in metres.</summary>
+    /// <summary>How far to pad one axis of an electrode's box, in meters.</summary>
     /// <remarks>
     /// A fraction of the axis's own span, with a floor so a degenerate axis still gets a
     /// box with something in it: a perfectly flat electrode has zero extent one way, and
@@ -2312,12 +2312,12 @@ public static class ViewportCommand
     /// <summary>Levels added either side of earth inside a lower group of electrodes (<see cref="LevelValues"/>).</summary>
     private const int LowerGroupLevels = 3;
 
-    /// <summary>Differencing step for the outward normal, in metres.</summary>
+    /// <summary>Differencing step for the outward normal, in meters.</summary>
     /// <remarks>
     /// A micron: small against any electrode this platform models and large against the
     /// rounding in a signed distance built from a chain of arithmetic.
     /// </remarks>
-    private const double OrientStepMetres = 1e-6;
+    private const double OrientStepMeters = 1e-6;
 
     /// <summary>How many phases must run for an instant to have happened.</summary>
     /// <param name="model">The model, whose phases carry the timeline.</param>

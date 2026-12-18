@@ -10,11 +10,11 @@ namespace Einzel.Transport;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Its own type, so that a caller recognises it by what it is.</b> The conversion is general
+/// <b>Its own type, so that a caller recognizes it by what it is.</b> The conversion is general
 /// and does not know which part of a document the density came from, so the error it carries is
 /// unlocated (<c>/</c>) and its suggestion says only what went wrong. A caller that knows - a
 /// sequence, which knows the phase that stepped the density - catches this type and locates it.
-/// Recognising it by its code and an unlocated path instead would couple the caller to a
+/// Recognizing it by its code and an unlocated path instead would couple the caller to a
 /// convention nothing states.
 /// </para>
 /// <para>
@@ -27,9 +27,9 @@ public sealed class NonFiniteDensityException : EinzelException
     /// <summary>Refuses a density by the cell it is not finite in.</summary>
     /// <param name="i">The cell's index along x.</param>
     /// <param name="j">The cell's index along y.</param>
-    /// <param name="x">The cell's x, in metres.</param>
-    /// <param name="y">The cell's y, in metres.</param>
-    /// <param name="value">What the density held there, per cubic metre.</param>
+    /// <param name="x">The cell's x, in meters.</param>
+    /// <param name="y">The cell's y, in meters.</param>
+    /// <param name="value">What the density held there, per cubic meter.</param>
     /// <param name="overflow">
     /// What overflowed where the density itself is finite, or <see cref="Overflow.None"/> where
     /// the density is not a number.

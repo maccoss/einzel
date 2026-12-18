@@ -283,10 +283,10 @@ public sealed class ShellUsabilityTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>
     /// A model started from a template is written by <c>einzel new</c>'s command object,
-    /// validates, and is journalled as that command line.
+    /// validates, and is journaled as that command line.
     /// </summary>
     [Fact]
-    public void ANewModelFromATemplateValidatesAndIsJournalledAsEinzelNew()
+    public void ANewModelFromATemplateValidatesAndIsJournaledAsEinzelNew()
     {
         var catalog = new ModelCatalog();
         Assert.Contains(catalog.Templates, e => e.Name == "einzel-lens");
@@ -309,7 +309,7 @@ public sealed class ShellUsabilityTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>An example is spelled <c>--from-example</c>, and validates too.</summary>
     [Fact]
-    public void ANewModelFromAnExampleIsJournalledWithItsOwnFlag()
+    public void ANewModelFromAnExampleIsJournaledWithItsOwnFlag()
     {
         var catalog = new ModelCatalog();
         Assert.Contains(catalog.Examples, e => e.Name == "free-flight");

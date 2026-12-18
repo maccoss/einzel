@@ -629,7 +629,7 @@ public sealed class MaximumPrincipleTests(ITestOutputHelper output)
                   "minY": { "value": -3.1, "unit": "mm" }, "maxY": { "value": -2.1, "unit": "mm" },
                   "potential": { "value": -2, "unit": "V" } },
                 { "name": "rf", "shape": "disc",
-                  "centreX": { "value": 10.6, "unit": "mm" }, "centreY": { "value": 0.1, "unit": "mm" },
+                  "centerX": { "value": 10.6, "unit": "mm" }, "centerY": { "value": 0.1, "unit": "mm" },
                   "radius": { "value": 0.5, "unit": "mm" },
                   {{(driven ? "\"driveAmplitude\": { \"value\": 1, \"unit\": \"V\" }," : string.Empty)}}
                   "potential": { "value": 0, "unit": "V" } }

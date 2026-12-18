@@ -1,7 +1,7 @@
 # Literature regression targets
 
 Published geometries reproduced against reported performance. With no SIMION
-licence the cross-code tier is unavailable, which promotes this from a
+license the cross-code tier is unavailable, which promotes this from a
 nice-to-have to **the main external check** — and it is the one tier that catches
 conceptual errors rather than numerical ones. Self-consistency cannot tell you
 the model is of the wrong thing.
@@ -19,15 +19,15 @@ capability that does not exist yet, and the specific numbers to hit.
 cancels the leading non-ideal multipole of a quadrupole built from round rods.
 1.1487 is also in circulation, from a different criterion.
 
-Reproduced by optimisation rather than by assertion: `Optimiser` minimises the
+Reproduced by optimization rather than by assertion: `Optimizer` minimizes the
 12-pole fraction A6/A2 over `rodRatio`, starting from the template's nominal, and
-converges in 45 evaluations to **1.14148 +/- 3.05e-6**, cancelling the 12-pole by
+converges in 45 evaluations to **1.14148 +/- 3.05e-6**, canceling the 12-pole by
 a factor of 880. The result is stable against the radius the multipoles are
 sampled on, moving by 0.0016 across 0.45 to 0.75 r0, which is what distinguishes
-a property of the field from an artefact of the measurement.
+a property of the field from an artifact of the measurement.
 
-**0.46% below the published value**, and the gap is discretisation rather than
-search error or a modelling mistake. Refining the mesh moves the answer toward
+**0.46% below the published value**, and the gap is discretization rather than
+search error or a modeling mistake. Refining the mesh moves the answer toward
 the published value and slows down doing it - 1.14148, 1.14426, 1.14487 at 16,
 32, 64 cells across the inscribed radius, which is second order and extrapolates
 to about **1.1451**. The grounded housing accounts for roughly the remaining
@@ -40,7 +40,7 @@ parameters precisely so that this kind of question is measurable rather than
 arguable.
 
 It is worth noting what made the measurement possible at all: the rod surfaces
-are cut cells. A rasterised circle is a staircase, and a staircase radiates
+are cut cells. A rasterized circle is a staircase, and a staircase radiates
 harmonics of its own into exactly the multipoles being measured - four parts in
 ten thousand of the main term at nominal, and a few parts in a hundred million at
 the optimum.
@@ -48,7 +48,7 @@ the optimum.
 ### The einzel lens, against an independent vendor's figures
 
 **Mass Spec Pro, "Einzel Lens"** (massspecpro.com/technology/ion-optics/einzel-lens-0)
-— three coaxial cylinders, outer two earthed, centre "uphill". Three parametric studies,
+— three coaxial cylinders, outer two earthed, center "uphill". Three parametric studies,
 each drawn as ray bundles with no numbers on the axes, and each therefore stating an
 **ordering** rather than a value. That is the useful kind of target: an ordering cannot
 be satisfied by a coincidence and is not a number this engine produced and then had
@@ -59,11 +59,11 @@ which is how a focus is measured in practice, and needed no new figure of merit.
 
 | study | the page's claim | measured |
 | --- | --- | --- |
-| Centre voltage, 50 eV beam | focusing improves as the potential approaches 50 eV | 0 V **0.000**, 20 V 0.003, 30 V 0.003, 40 V 0.123, 42 V **0.207** |
+| Center voltage, 50 eV beam | focusing improves as the potential approaches 50 eV | 0 V **0.000**, 20 V 0.003, 30 V 0.003, 40 V 0.123, 42 V **0.207** |
 | Kinetic energy spread, 0/+42/0 V | focusing falls apart as the spread widens | 50±0 **0.207**, ±5 0.107, ±10 0.093, ±15 **0.063** |
 | Pressure, 0/+42/0 V | collisions make focusing poor | UHV **0.207**, 5e-4 Torr 0.110, 1e-3 0.093, 2e-3 **0.033** |
 
-Monotone in all three, in the stated direction. The mechanism is legible in the itemised
+Monotone in all three, in the stated direction. The mechanism is legible in the itemized
 losses rather than only in the totals: at 0 V the beam dies on the **exit tube** (157 of
 300 ions), and at +42 V it survives to the **far aperture** (117). That shift is the
 focusing.
@@ -115,7 +115,7 @@ packet positioned against an extraction slot well enough to drive the injector
 directly, or is the processor's pressurized region genuinely needed?* It calls
 that the governing decision of the design.
 
-That makes **both** devices modelling targets, and the comparison between them the
+That makes **both** devices modeling targets, and the comparison between them the
 thing worth being able to run — which is a good argument for the geometry
 primitives staying general rather than growing a rectilinear-trap special case.
 
@@ -157,7 +157,7 @@ closed form to 0.5%: FWHM = 2√(2ln2)√(mkT)/qE. That scales as √m, so acros
 
 The paper reports 0.8–1.2 ns across the same range, which is roughly *constant*.
 Those cannot both be a simple thermal turn-around. Either "corrected" in that row
-means something specific (normalised by m/z, perhaps), or the extraction is not a
+means something specific (normalized by m/z, perhaps), or the extraction is not a
 uniform pulse, or another mechanism dominates. What is recorded here is a summary
 of the paper rather than the paper, so this is a question to settle against the
 source before either number is quoted as agreement or disagreement.
@@ -188,14 +188,14 @@ solve buys over the formula, and it is reusable.
 
 **Two things follow, and both bear on the reported 0.8-1.2 ns.**
 
-The modelled range spans **3.74x**, which is exactly sqrt(2722/195). It has to:
+The modeled range spans **3.74x**, which is exactly sqrt(2722/195). It has to:
 thermal turn-around goes as the square root of mass, and no choice of field or
 temperature changes that. The reported range spans **1.5x**. So the published row
 cannot be a raw turn-around FWHM plotted against m/z - the scaling is wrong in a
 way that no parameter fixes.
 
-Divide the modelled figures by sqrt(m/z) and they are **0.190, 0.190, 0.190** -
-flat to three figures. A quantity normalised that way would look "roughly
+Divide the modeled figures by sqrt(m/z) and they are **0.190, 0.190, 0.190** -
+flat to three figures. A quantity normalized that way would look "roughly
 constant" across the range, which is what the paper reports. That is a plausible
 reading of what "corrected" means in that row, and it is an inference rather than
 a finding: settle it against the source before quoting either agreement or
@@ -213,7 +213,7 @@ varies by 3.74x whatever the field. Scanning the extraction voltage with mass
 would fix it in principle - and 4x of voltage range is almost exactly the 3.74x
 needed, which is a suspicious coincidence - but the absolute voltages required
 run from 2.6 kV at m/z 195 to 9.7 kV at m/z 2722, and the upper half of that is
-outside the stated range. So the normalisation reading above remains the better
+outside the stated range. So the normalization reading above remains the better
 one.
 
 **Turn-around is also not what limits the peak.** Decomposing the arrival spread
@@ -226,7 +226,7 @@ geometry, or a corrected quantity.
 ### Extraction efficiency, and what a wider slot costs
 
 The paper reports **~84% extraction efficiency at m/z 1522**. At the shipped 1 mm
-slot this model gives 51.5%, itemised on the two halves of the front plate — so
+slot this model gives 51.5%, itemized on the two halves of the front plate — so
 the question is what would have to change, and the obvious candidate is the slot.
 Scanning it at m/z 1522 and a 4 kV push, 2000 ions:
 
@@ -246,7 +246,7 @@ statement about their geometry derived from ours.
 
 **And the trade is badly asymmetric, in a direction that is easy to miss.**
 Turn-around barely notices the slot — 1.821 ns at 1.0 mm against 1.878 ns at
-3.0 mm, three per cent over a threefold widening. Watch only turn-around and a
+3.0 mm, three percent over a threefold widening. Watch only turn-around and a
 wide slot looks free. It is not: the dipole grows **53-fold** across the same
 range, roughly as the square of the width, while the 12-pole stays flat at
 6.4e-3 to 7.9e-3. At 3 mm the dipole reaches 0.655 of the quadrupole term and the
@@ -255,7 +255,7 @@ trap is barely a trap on that side.
 That flat 12-pole column is also the cleanest confirmation of the attribution
 made when the template landed: **the 12-pole is what flat plates cost and the
 dipole is what the slot costs**, now measured across a sixfold range rather than
-at two points. A dipole displaces the trapping centre, which for a device whose
+at two points. A dipole displaces the trapping center, which for a device whose
 job is to present a packet against a slot is precisely the aberration that
 matters — so the efficiency is bought with the quantity the design is most
 sensitive to, and the figure that would have flagged it is not turn-around.
@@ -291,7 +291,7 @@ from "needs machinery" to "needs geometry".
 - ~~**Turn-around time and packet emittance as figures of merit.**~~ Both exist,
   both check against closed forms: turn-around to 0.5%, emittance to 0.8% against
   σ_x·√(kT/m)/v at 6,000 ions. Emittance is reported in both transverse planes
-  with its Twiss orientation, and in the normalised form, which is the one to quote
+  with its Twiss orientation, and in the normalized form, which is the one to quote
   for a source that feeds an accelerating stage — as this trap does.
 - ~~**Ensemble launching from a distribution.**~~ `IonCloud.Draw` samples position
   and per-component thermal velocity, and a model declares it in the `source`
@@ -334,7 +334,7 @@ So the 84% extraction efficiency and the ion-capacity figure are Phase 3 targets
    moved the answer: the closed form at the naive field is 19% wrong, at the solved
    field 0.7% wrong
 4. ~~Make electrodes stop ions~~ — done. Transmission is a measured quantity
-   itemised by named surface, checked against erf for a slit at 0.95 sigma
+   itemized by named surface, checked against erf for a slit at 0.95 sigma
 5. **Match the paper's extraction geometry** - slot width, packet size, and the
    second acceleration stage its 1-4 kV lift implies - and compare the ~84%
    efficiency at m/z 1522 directly
@@ -371,7 +371,7 @@ The paper gives the trap in one paragraph, and it is enough to draw it:
 | Field radius | 4.0 mm | 4 mm |
 | Stretch | **four-fold, 0.76 mm** - both rod pairs out | two-fold, 0.75 mm - the x pair out |
 | Slots | all four rods (the Velos design) | one x rod |
-| Helium | ~6 mTorr high-pressure cell, **0.5 mTorr** analysing cell | ~3 mTorr |
+| Helium | ~6 mTorr high-pressure cell, **0.5 mTorr** analyzing cell | ~3 mTorr |
 | Analysis scan rates | 33, 67, 125, 200 kDa/s | 5,555 Da/s |
 | Peak widths at m/z 622 | **~0.35, 0.5, 0.7, 1.0 Th** at those rates | unit resolution |
 | RF frequency, ejection q, excitation | not given | 1 MHz, 0.88, 3 V + 20 mV per m/z |
@@ -436,10 +436,10 @@ and 12 mm sections with a 2 mm-aperture plate lens at each end, which is the str
 
 | | measured on the axis |
 | --- | --- |
-| Well from the end sections 3 V above the centre | 0.0006 V at the centre, 0.35 at 15 mm, 1.13 at 18 mm (centre section's end), 2.92 at 26 mm |
+| Well from the end sections 3 V above the center | 0.0006 V at the center, 0.35 at 15 mm, 1.13 at 18 mm (center section's end), 2.92 at 26 mm |
 | Axial reach of a 300 K ion (kT = 26 mV) | **8.7 mm** with the end sections; 17.1 mm with 20 V lenses alone |
 | Excitation's transverse field over that reach | uniform to below 0.001 % (three sections); 0.2 % over the lens-confined cloud |
-| Excitation's axial component, centre 15 mm | 0.17 % of its transverse field |
+| Excitation's axial component, center 15 mm | 0.17 % of its transverse field |
 
 The excitation field is one solved pattern and the DC another, so the two configurations
 share it; what the end sections change is where the ions sit in it - the paper's figure 2
@@ -457,7 +457,7 @@ cross-section does.
 
 Thirteen runs against the 2002 paper's capacity argument, now with the axial well holding
 the cloud and the slot in front of it. Every pushed width lies inside the *no-push*
-realisation spread of its own configuration: cross-section 0.403 and 0.434 u with no push
+realization spread of its own configuration: cross-section 0.403 and 0.434 u with no push
 against 0.434 at 400× the population; volume 1.320, 1.531 and 1.597 against 1.421, 1.539 and
 1.575; and 1.401 at 660 macroparticles, the count that removes the softening violation. The
 median moves 0.005 u in the cross-section. The paper's argument - that spreading ions along
@@ -467,7 +467,7 @@ residual effect at the line densities an LTQ runs at.
 Two caveats stated rather than buried. The volume widths are **mesh-limited**: the
 cross-section at the volume's own 1 mm cell gives the same 1.39-1.56 u from a geometry with
 no axial motion, so a broadening below that could hide there; the cross-section's own mesh is
-converged and its null is correspondingly tighter. And the **error bar is realisation spread,
+converged and its null is correspondingly tighter. And the **error bar is realization spread,
 not a bootstrap** - a bootstrap over one draw called two no-push runs differing only in seed
 significantly different. `docs/device-templates.md` carries the full table.
 
@@ -475,9 +475,9 @@ significantly different. `docs/device-templates.md` carries the full table.
 
 A 1 mm slice of the cloud along the axis, 240 macroparticles, cooled 1.5 ms in the paper's
 helium and scanned at 16,700 u/s with the packet pushing on itself: at 480, 2,400 and
-9,600 ions per millimetre (an LTQ's 30 mm cloud at 1e4-1e5 ions is 300-3,000) the peak
+9,600 ions per millimeter (an LTQ's 30 mm cloud at 1e4-1e5 ions is 300-3,000) the peak
 moves -0.001, +0.001 and +0.011 u against the unpushed control and its interquartile width
-stays at 0.4-0.5 u. In a near-harmonic trap a dipole excitation drives the centre of mass,
+stays at 0.4-0.5 u. In a near-harmonic trap a dipole excitation drives the center of mass,
 which the mutual force cannot move (Kohn), so the paper's argument that a line cloud's low
 density spares the peak is reproduced; what sets a real instrument's capacity - ejection
 across the slot and the cloud's axial extent under the end well - is the volume trap's
@@ -527,14 +527,14 @@ the mass axis. Ions leave at an effective q of 0.862 to 0.869 rather than at the
 excitation's nominal 0.88 - the excitation captures them from below and pulls them out
 early, and a positive octupole (which the stretch supplies) is what lets an ion driven
 below its small-amplitude frequency stay in resonance as its amplitude grows - so a scan
-calibrated by the ideal formula would read 1.5 per cent low. Every instrument calibrates
+calibrated by the ideal formula would read 1.5 percent low. Every instrument calibrates
 its mass axis against known ions rather than from metal, so this is absorbed exactly as it
 is in practice; the drift of the ejection q with mass (0.8625 to 0.8687) is what a
 multi-point calibration curve is for. The figure is
 [`docs/figures/linear-ion-trap-spectrum.svg`](figures/linear-ion-trap-spectrum.svg).
 
 **The Velos claim, asked of the pressure alone, is not reproduced.** Second et al.
-attribute the Velos's higher resolution at a given scan rate to its analyser cell's lower
+attribute the Velos's higher resolution at a given scan rate to its analyzer cell's lower
 pressure (~4e-4 Torr, 5.3e-4 mbar). The same scan with only the helium pressure and the
 rate changed, twelve ions per species:
 
@@ -549,13 +549,13 @@ Less gas broadens every peak here at the 2002 excitation, because the gas is wha
 each ion's own thermal phase before the excitation grows it. **Retuning closes the gap**:
 at 5.3e-4 mbar, half the paper's excitation amplitude (6.7 V) gives 0.62 u at m/z 524 -
 the 3 mTorr width exactly - while the paper's 13.5 V gives 1.44 and twice it 1.46. The
-Velos paper compares two tuned instruments and does not itemise the retuning; this
+Velos paper compares two tuned instruments and does not itemize the retuning; this
 model says a gentler excitation is the part of it that matters for the width. Resolved
 as a working-point difference rather than a disagreement about the instrument.
 
 **What the model does not reproduce: ejection through the slot.** With the slot cut as a
 0.25 mm channel straight through the rod, three quarters of the ions ejected toward it
-strike the channel's walls within a few millimetres of the mouth - the slot mouth is a
+strike the channel's walls within a few millimeters of the mouth - the slot mouth is a
 diverging aperture lens for an ion leaving a 5e5 V/m RF field into a field-free channel -
 and almost none reach the detector. The paper does not give the slot's profile behind the
 face; the template now carries a channel depth and a relief behind it as named guesses,
@@ -611,7 +611,7 @@ hard-sphere-against-Langevin bracket applies.
 What it would need: time-domain RF, collisional damping at high-pressure-cell
 conditions, and Class B analysis for the secular frequency spectrum and ejection
 efficiency. All Phase 3 or later. The DC-only fraction is much smaller than for
-target 1, because a radial-ejection trap's behaviour is RF behaviour.
+target 1, because a radial-ejection trap's behavior is RF behavior.
 
 ---
 
@@ -676,7 +676,7 @@ than as an argument.
 
 ---
 
-## 4. The Astral analyser — asymmetric-track MR-TOF
+## 4. The Astral analyzer — asymmetric-track MR-TOF
 
 > Stewart, Grinfeld et al., *Parallelized Acquisition of Orbitrap and Astral Analyzers
 > Enables High-Throughput Quantitative Analysis*, Anal. Chem. 2023;95(42):15656-15664.
@@ -709,7 +709,7 @@ the ion foil and the narrative of the reconstruction are in `docs/astral-log.md`
 | effective mirror separation | 641 mm | C |
 | number of oscillations | 25 | C |
 | oscillations / flight path | 24 / >30 m | A, B |
-| flight path in the analyser | ~32 m | C |
+| flight path in the analyzer | ~32 m | C |
 | mirror convergence | a 200 um spacer; stated as an angle | B, C |
 | nominal injection angle | 1.78 degrees | C |
 | stripe bias | -13.8 V | C |
@@ -718,14 +718,14 @@ the ion foil and the narrative of the reconstruction are in `docs/astral-log.md`
 
 Two checks that [C]'s table is read correctly off a two-column extraction: twice 25 times
 641 mm is 32.05 m against the stated ~32 m, and the remark that the convergence is a few
-hundred micrometres over the entire drift length is what the stated angle gives over 335 mm.
+hundred micrometers over the entire drift length is what the stated angle gives over 335 mm.
 
 **A counting trap, written out once.** Three quantities in these papers are easy to conflate
 and two are numerically identical:
 
 | | |
 | --- | --- |
-| flight path | **>30 m** - metres, and the commonest thing to misremember as a count |
+| flight path | **>30 m** - meters, and the commonest thing to misremember as a count |
 | **total** oscillations, whole flight | **24 to 26** |
 | oscillations **outbound**, to the drift reversal | **12 to 13** ([A]: "the first 12-13 oscillations", then "the following 12-13") |
 | reflections per oscillation | **2** |
@@ -753,8 +753,8 @@ now reproduced against the same figure's on-axis potential and period-slope curv
 | --- | --- | --- |
 | oscillations / flight path | 24 / 30 m | **24 in all, 12 out and 12 back** (24 reflections out), flight time 784.90 us at the shipped foil mesh against 783.2 by arithmetic, and **about 775 us mesh-converged - 1 percent below**, inside the register test's 2 and 3.8 percent clear of K = 25. The 0.4 percent once recorded here was one draw from a 0.83 percent spread in where the 4 mm foil mesh sits, and at no shift three foil faces sat on nodes and made it a coin toss (`docs/device-templates.md`, "Where the foil's mesh sits") |
 | drift reversal distance | 310-360 mm, mean 335 | **336.06 mm** (336.15 before the foil mesh was moved off the slice faces), on the reproduced mirror with the published stripe shape in the model. The tilt alone gives 404 mm; the stripe brings it to 336, which is [C]'s own account of the mechanism - tilt term plus stripe term |
-| resolving power, mirror alone | ~180,000 over ±2.5 per cent, from the published period-slope curve | **120,000-220,000** on the drawn layout at the paper's three-point condition (the range is a first-order residual at the 1e-4 level, the floor of the solve; log §73), slope amplitude ±0.034 against ±0.035 ppm/eV, on-axis potential to 0.16 kV rms; log §71 |
-| resolving power, drift alone | - | **73,500** over the full ±11 per cent angular acceptance, from the published stripe shape (log §55-56) |
+| resolving power, mirror alone | ~180,000 over ±2.5 percent, from the published period-slope curve | **120,000-220,000** on the drawn layout at the paper's three-point condition (the range is a first-order residual at the 1e-4 level, the floor of the solve; log §73), slope amplitude ±0.034 against ±0.035 ppm/eV, on-axis potential to 0.16 kV rms; log §71 |
+| resolving power, drift alone | - | **73,500** over the full ±11 percent angular acceptance, from the published stripe shape (log §55-56) |
 | energy acceptance | period stationary at 4000 and 4000 ± 100 V | **met by construction** at the solved gap, U3 and U4: c1 = 0.00000, c3 at the fit's noise floor, c2 on the balance point; log §71 |
 | `(t\|e)` sensitivity to the C(1) perturbation | **~2.5 ppm/V at TE1 = 0.01** | **0.987 of published** - dc1/dTE1 measured at four depths, and C(2) reduces c2 as published; log §49 |
 | ion foil geometry | not stated in text | **measured off [A] figure 1** at 1.92 mm/px; shipped in `astral-3d.json` |
@@ -853,7 +853,7 @@ down. Where they differ, the paper is what shipped.
   ejects at whatever amplitude is declared, and its own measurement shows it matters: the drive
   left on moves the focus from 38.4 mm to 11-12 mm.
 - **No gas.** ~1 mTorr of nitrogen is what forms the thin thread the whole device depends on.
-  This template flies in vacuum, so its packet was never thermalised.
+  This template flies in vacuum, so its packet was never thermalized.
 - **No end lenses.** The gate and trap electrodes are what hold ions axially and then compress
   them with 200 V. Absent here.
 
@@ -881,7 +881,7 @@ a result.
 ## Why these matter more than they look
 
 An analytic test proves the integrator solves the equations it was given. A
-convergence test proves the discretisation is converging to something. Neither can
+convergence test proves the discretization is converging to something. Neither can
 tell you the model is of the wrong thing — that the geometry was misread, a
 symmetry misapplied, or an effect left out that matters. Only agreement with a
 real instrument does that, and short of building one, a published instrument is
@@ -905,10 +905,10 @@ the closest available.
 > earlier 28-electrode funnel, against the measured m/z transmission window. **[L]**
 
 **Why this device, and why these papers.** The §23 open decision — a published funnel
-geometry or one of ours — is settled here in favour of published, and this is the one:
+geometry or one of ours — is settled here in favor of published, and this is the one:
 one device whose dimensions are fully in print, two independent measured curves, a closed
 form for one of them, and a SIMION comparison on the same family for the cross-code check
-§19 asked for and could never have. Digitised curves and the theory's definitions are in
+§19 asked for and could never have. Digitized curves and the theory's definitions are in
 `papers/funnel/` (gitignored, like the rest of that directory).
 
 **The geometry, as published in [P] and [K]:** 100 ring electrodes of 0.5 mm brass on
@@ -921,7 +921,7 @@ adjacent rings through 10 nF; a 500 kΩ resistor chain for the DC gradient. Ship
 
 | target | published | conditions | status |
 | --- | --- | --- | --- |
-| transmission against RF amplitude [K] | threshold: 3% at 10 Vpp, 40% at 15, 85% at 20, plateau from 25; plateau 3.3 nA of 5 nA in (65%) | 1 Torr N₂, 0.7 MHz, 16 V/cm, gramicidin, 5 nA | **threshold reproduced** — diffusive mode, nothing tuned: 0.164 / 0.578 / 0.920 / 0.976 / 0.991 at 10 / 15 / 20 / 25 / 30 Vpp against 0.05 / 0.39 / 0.85 / 0.97 / 1.00 normalised; 50 % near 14 Vpp against 16. The plateau's absolute 65 % is not compared: space charge and the inlet are not modelled. **Re-measured after the template stopped running at all**: once diffusive collection was restricted to an aligned grid face, the shipped template's detector (101.5 mm) sat inside a grid ending at a literal 102 mm and every run was refused - the numbers were first taken before that rule and were re-taken on the corrected template, moving by at most 0.013, to 0.165 / 0.583 / 0.911 / 0.973 / 0.990. **Re-measured again after the face slack (issue 59)** moved ring-83's face onto its node column: 0.1652 / 0.5831 / 0.9109 / 0.9726 / 0.9902, the same to every digit of those; at 15 Vpp the build before gives 0.58275. **Re-measured again after the field mesh was moved a tenth of a cell off the plate faces (`meshShift`)**, which is a different solve: 0.16410 / 0.57755 / 0.91956 / 0.97624 / 0.99148, against 0.16548 / 0.58396 / 0.91111 / 0.97255 / 0.99020 on the same build before the move (15 Vpp had already drifted from 0.583 to 0.584 with engine changes in between). The largest move is 0.008, at 20 Vpp; the 50 % point is still near 14 Vpp, and the run no longer carries `mesh.node-on-shared-face`. **Two validity violations ride on every amplitude**: `mobility.outside-fit` (the field passes 100 Td somewhere on the grid, 1,250 to 1,650 Td at its worst point) and `rf.quiver-exceeds-mesh` (the drive sweeps the ion 0.20 to 0.61 mm against a 0.195 mm cell, growing with amplitude) - so the cycle-averaged description is marginal exactly where the curve is steep, and the agreement is stated with that attached. Handoff §78 |
+| transmission against RF amplitude [K] | threshold: 3% at 10 Vpp, 40% at 15, 85% at 20, plateau from 25; plateau 3.3 nA of 5 nA in (65%) | 1 Torr N₂, 0.7 MHz, 16 V/cm, gramicidin, 5 nA | **threshold reproduced** — diffusive mode, nothing tuned: 0.164 / 0.578 / 0.920 / 0.976 / 0.991 at 10 / 15 / 20 / 25 / 30 Vpp against 0.05 / 0.39 / 0.85 / 0.97 / 1.00 normalized; 50 % near 14 Vpp against 16. The plateau's absolute 65 % is not compared: space charge and the inlet are not modeled. **Re-measured after the template stopped running at all**: once diffusive collection was restricted to an aligned grid face, the shipped template's detector (101.5 mm) sat inside a grid ending at a literal 102 mm and every run was refused - the numbers were first taken before that rule and were re-taken on the corrected template, moving by at most 0.013, to 0.165 / 0.583 / 0.911 / 0.973 / 0.990. **Re-measured again after the face slack (issue 59)** moved ring-83's face onto its node column: 0.1652 / 0.5831 / 0.9109 / 0.9726 / 0.9902, the same to every digit of those; at 15 Vpp the build before gives 0.58275. **Re-measured again after the field mesh was moved a tenth of a cell off the plate faces (`meshShift`)**, which is a different solve: 0.16410 / 0.57755 / 0.91956 / 0.97624 / 0.99148, against 0.16548 / 0.58396 / 0.91111 / 0.97255 / 0.99020 on the same build before the move (15 Vpp had already drifted from 0.583 to 0.584 with engine changes in between). The largest move is 0.008, at 20 Vpp; the 50 % point is still near 14 Vpp, and the run no longer carries `mesh.node-on-shared-face`. **Two validity violations ride on every amplitude**: `mobility.outside-fit` (the field passes 100 Td somewhere on the grid, 1,250 to 1,650 Td at its worst point) and `rf.quiver-exceeds-mesh` (the drive sweeps the ion 0.20 to 0.61 mm against a 0.195 mm cell, growing with amplitude) - so the cycle-averaged description is marginal exactly where the curve is steep, and the agreement is stated with that attached. Handoff §78 |
 | the same, Tolmachev's simulation [K] | same threshold, plateau 3.3 nA | same, with space charge | comparison partner, not a target |
 | low-m/z cutoff against RF frequency, m/z 118.2 [P] Fig. 3 | 50% at 425 / 485 / 565 kHz for 9.0 / 19.1 / 29.1 V/cm | 1.9 Torr, 80 Vpp, singly charged betaine | **mechanism, shape and gradient ordering reproduced; 17–22 % low in frequency** — trajectory mode, hard-sphere collisions, 20 ions a point: 50 % at ~320 / ~380 / ~470 kHz, every loss below the cutoff on a tapered ring (a realization on the per-ion collision streams made independent later, not re-measured; nor re-measured on the mesh moved a tenth of a cell since). with Langevin collisions instead the 50 % point is ~500 kHz against the measured 485, rising too slowly above it (0.75 at 600 kHz against 0.97): the two limiting collision models bracket the measured curve; log §77 |
 | cutoff frequency against m/z, six ions [P] Fig. 4 | at 19.1 V/cm: 485, 290, 195, 170, 140, 130 kHz for m/z 118, 322, 622, 922, 1522, 2122 | 1.9 Torr, 80 Vpp | not yet attempted |
@@ -933,7 +933,7 @@ adjacent rings through 10 nF; a 500 kΩ resistor chain for the DC gradient. Ship
 carried 5 nA of ion current, so space charge is in it and Tolmachev's simulation included
 it; this model does not, and should match the threshold and the shape rather than the
 plateau. Both measurements sit behind a gas jet from the inlet capillary that neither paper
-characterises and this model omits, releasing the ions 20 mm in where the jet disrupter
+characterizes and this model omits, releasing the ions 20 mm in where the jet disrupter
 ends. And the cutoff is a breakdown of the averaged-field picture — a low-mass ion is pulled
 into a ring within one RF cycle — so the diffusive mode cannot see it by construction, and
 the measurement is a test of the collision-by-collision mode at a pressure above the band
@@ -941,7 +941,7 @@ it claims, which is REG-3's overlap-band comparison made on a published instrume
 
 ---
 
-## 6. Trapped ion mobility — the Bruker timsTOF analyser
+## 6. Trapped ion mobility — the Bruker timsTOF analyzer
 
 > Hernandez, DeBord, Ridgeway, Kaplan, Park, Fernandez-Lima, *Ion dynamics in a trapped ion
 > mobility spectrometer*, Analyst 2014;139:1913. <https://doi.org/10.1039/c3an02174b>
@@ -999,15 +999,15 @@ from 46 mm over a 1.6 + 0.125 mm pitch. And the storage and analysis regions sit
 
 | target | published | status |
 | --- | --- | --- |
-| elution field | `E_e = v_g / K` | **Met on the 46 mm tunnel.** The density parks where the solved field balances the gas to **1 micrometre**, and the position goes as 1/K to 0.17 per cent across three mobilities. `tims-analyzer`; `docs/device-templates.md` |
+| elution field | `E_e = v_g / K` | **Met on the 46 mm tunnel.** The density parks where the solved field balances the gas to **1 micrometer**, and the position goes as 1/K to 0.17 percent across three mobilities. `tims-analyzer`; `docs/device-templates.md` |
 | plateau transit | `t_p = sqrt(2 L_p / (K beta))`, beta the field scan rate | **Measured as the release lag**, with `L_p` taken as parking point to field peak since a linear-gradient tunnel has no plateau: 1.59 / 1.48 / 1.35 ms for K × 0.75 / 1.0 / 1.5 against the formula's 2.13 / 1.85 / 1.51 — same ordering, same `K^(-1/2)`, 0.75-0.9 of it. `docs/device-templates.md` |
-| resolving power | `R = v_g (2L_p/beta)^(1/4) K^(-3/4) sqrt(q / 16 ln2 kT)` — same form as Hill's drift-tube law with the effective path `v_g t_p` in place of the tube length | **Measured across ramps and gas speeds; the shape holds, the level is 0.4-0.7 of the law.** At 50 m/s and 7.5 V/ms R = 11 / 8 / 5 for K × 0.75 / 1.0 / 1.5 (law: 24 / 19 / 14 with `L_p` as parking point to field peak); slowing the ramp to 128 ms takes the reference ion to 25.7 (law 38.8). At Ridgeway's gas profile, imported as velocity and pressure fields, **R = 21.9 at 8 ms, 37.3 at 32 ms and 51.1 at 128 ms** — the last being the highest this model has produced, with every one of 100,000 ions collected, at a ramp duration inside Hernandez's own 100-300 ms. Extrapolating that point to his 300 ms at the same gas gives **63**, so the remaining factor to 100-250 is **1.6 to 4.0**: his faster flow (140 m/s against this profile's 75-130) and an accumulation plateau this tunnel lacks. The 1.6 at the bottom of his band is the ~1.5 this row previously attributed to the width's composition, now bounded by a measurement rather than estimated. **THE SHORT-RAMP FIGURES IN THIS ROW ARE MESH-LIMITED AND LOW; THE LONG-RAMP ONES ARE NOT, AND ONLY A LADDER AT EACH END SAYS SO.** All the study models declare **256 intervals** in x where the shipped template declares 512, which on this analyzer is 2.7 cells across the packet. Refining the 8 ms Ridgeway anchor gives sigma 93.48 / 79.99 / 74.90 us and **R = 21.906 / 25.611 / 27.355** at 256 / 512 / 1024, converging at an observed order of **1.41** to sigma 71.81 and **R about 28.5 - 1.30x the published 21.906**. The elution *voltage* is converged at all three (60.276, 60.300, 60.307 V, a spread of 0.05 per cent), so the error is in the width and nothing else: a position, a transit time or a transmission taken from these runs stands, and a width or a resolving power does not. `diffusion.packet-resolution` now reports cells per packet on every diffusive run and refuses below four. **And the 128 ms point is converged, which the 8 ms ladder does not predict.** Refining it the same way gives sigma 744.86 / 738.73 us and **R = 51.124 / 51.544** at 256 / 512 - a mesh factor of **1.008 against the 8 ms anchor's 1.169, twenty times smaller** - and extrapolating at the anchor's order of 1.41 puts the converged value at sigma 735.0 and **R 51.80**, so the 256 rung recorded above is **1.3 per cent low and the 512 rung 0.5 per cent**. **The mechanism is a variance, and it is worth writing as one**: taking the extrapolated widths as the physical ones, a 256-interval mesh adds 3,580 us^2 at 8 ms and 14,562 us^2 at 128 ms - four times *more* in absolute terms, because the packet spends longer in the analyzer - while the physical variance grows 105-fold, so the fractional inflation falls from **69 per cent to 2.7 per cent**. That is why a mesh ladder taken at one end of a ramp sweep cannot be carried to the other. **A 1024 rung was costed and not run**: 512 took 156,626 steps and 14.29 hours wall clock, 1024 is about fourfold that at twice the cells and twice the steps, and at the observed order of 1.41 it would move R by a further **0.31 per cent**, to 51.71. |
-| R against scan rate | R goes as `beta^(-1/4)` | **Recovered asymptotically.** Six ramps from 4 to 128 ms: R = 3.3 / 8.3 / 13.5 / 18.2 / 22.3 / 25.7, the ratio per halving of beta falling 2.52 → 1.63 → 1.35 → 1.23 → 1.15 onto the law's 1.19. Fast ramps fall short because the peak arrives after the exit potential has dropped well below the release value — the same settling lag as the parking runs, converging on the quasi-static release as the ramp slows. **And the law holds over four octaves where the release lag is small, which is the condition it needs.** On Ridgeway's profile the ladder is 21.906 / 37.306 / 51.124 at 8 / 32 / 128 ms, all three on the aligned grid, giving **1.305 then 1.171 per doubling** against the law's 1.189 - straddling it and converging from above, the same shape the 50 m/s series shows. **A prediction recorded before the 128 ms run landed shows what the anchor costs**: taken from the 8 ms point the law gives 43.8, which is 14 per cent low, and from the 32 ms point it gives 52.8, which is 3.2 per cent high. The fast anchor imports its own release-lag shortfall into the prediction, which is this row's own explanation for the overshoot at short ramps - and it is corroborated by the elution potential converging as the ramp slows, 60.276 to 67.328 to 70.056 V, extrapolating to a quasi-static release near 74 V. **This series stands under solver behaviour version 2**, which PR #37 bumped for its RF-spectrum, cache-keying and period corrections: the 8 ms Ridgeway anchor re-measured on the current build over the same tracked region gives **R = 21.572 against the recorded 21.57**, with sigma 94.757 against 94.76 - so the bump was correctly conservative rather than consequential for this measurement, and none of the figures in this row need restating. Aligning the density grid with the detector plane, which that PR requires, is worth a further **+1.5 per cent** (21.906). **And the exponent itself is inflated by the mesh as well as by the lag**: measured over 8 to 32 ms on a flat 50 m/s gas it reads **0.520 at 256 intervals and 0.394 at 1024**, against the law's 0.250. A coarse mesh inflates a narrow packet more than a wide one, so the short-ramp end of any such sweep is biased more than the long-ramp end - **and a bias that shrinks along a sweep makes the sweep look steeper than it is**. The 0.394 that survives refinement is the release lag, consistent with this row's own per-doubling ladder, which reads 0.426 at its own shortest step. **Now measured on the Ridgeway series as well, over the widest lever arm available.** From 8 to 128 ms - a factor of 16 in beta - the exponent reads **0.306 at 256 intervals, 0.252 at 512, and 0.215 once both ends are extrapolated**, against the law's 0.250. The prediction in the sentences above is met quantitatively on a second series and a second gas: the mesh bias is 16.9 per cent at the short end and 0.8 per cent at the long one, so refining flattens the sweep. **The apparent agreement at 512 is two unequal errors cancelling**, not convergence - the 8 ms rung is still 11 per cent below its own extrapolation there while the 128 ms rung is half a per cent below its. So the converged exponent is the least certain number here, and it is the short end that makes it so. **The middle of the series has since been refined too** (it had no mesh ladder when the sentences above were written): the 32 ms rung reads **38.80 at 512 intervals** against 37.34 at 256 on the same build, extrapolating to about 39.7. With it the exponent can be read in halves: **0.300 then 0.205 at 512 intervals and about 0.24 then 0.19 extrapolated**, so refined, the fast half of the sweep is on the law and the slow half is flatter than it - per doubling 1.18 then 1.14 against 1.189, where the coarse 1.305 then 1.171 read as closing on the law from above. Why the slow half is flat is not established.  **The published measurements do not bend.** Michelmann 2015 Fig. 3 is linear in `beta^(-1/4)` over a fifteenfold range of scan rate for five tuning-mix ions (about 56 to 117 and 81 to 167 at 3.1 mbar, read off the plot), and Hernandez 2014 Fig. 8 keeps rising to 450 ms ramps. A 512 ms ramp here (256 intervals) reads 66.93 against the law's 72.3 from the 128 ms rung on the same mesh, so the model's slow-half flattening (0.19) is not what the instrument does; the one published plateau, Silveira 2017 Fig. 4a at R about 60 past 30 ms, is attributed by its authors to space charge, which these runs did not include. The candidate is this template's lack of a field plateau. `docs/device-templates.md` |
+| resolving power | `R = v_g (2L_p/beta)^(1/4) K^(-3/4) sqrt(q / 16 ln2 kT)` — same form as Hill's drift-tube law with the effective path `v_g t_p` in place of the tube length | **Measured across ramps and gas speeds; the shape holds, the level is 0.4-0.7 of the law.** At 50 m/s and 7.5 V/ms R = 11 / 8 / 5 for K × 0.75 / 1.0 / 1.5 (law: 24 / 19 / 14 with `L_p` as parking point to field peak); slowing the ramp to 128 ms takes the reference ion to 25.7 (law 38.8). At Ridgeway's gas profile, imported as velocity and pressure fields, **R = 21.9 at 8 ms, 37.3 at 32 ms and 51.1 at 128 ms** — the last being the highest this model has produced, with every one of 100,000 ions collected, at a ramp duration inside Hernandez's own 100-300 ms. Extrapolating that point to his 300 ms at the same gas gives **63**, so the remaining factor to 100-250 is **1.6 to 4.0**: his faster flow (140 m/s against this profile's 75-130) and an accumulation plateau this tunnel lacks. The 1.6 at the bottom of his band is the ~1.5 this row previously attributed to the width's composition, now bounded by a measurement rather than estimated. **THE SHORT-RAMP FIGURES IN THIS ROW ARE MESH-LIMITED AND LOW; THE LONG-RAMP ONES ARE NOT, AND ONLY A LADDER AT EACH END SAYS SO.** All the study models declare **256 intervals** in x where the shipped template declares 512, which on this analyzer is 2.7 cells across the packet. Refining the 8 ms Ridgeway anchor gives sigma 93.48 / 79.99 / 74.90 us and **R = 21.906 / 25.611 / 27.355** at 256 / 512 / 1024, converging at an observed order of **1.41** to sigma 71.81 and **R about 28.5 - 1.30x the published 21.906**. The elution *voltage* is converged at all three (60.276, 60.300, 60.307 V, a spread of 0.05 percent), so the error is in the width and nothing else: a position, a transit time or a transmission taken from these runs stands, and a width or a resolving power does not. `diffusion.packet-resolution` now reports cells per packet on every diffusive run and refuses below four. **And the 128 ms point is converged, which the 8 ms ladder does not predict.** Refining it the same way gives sigma 744.86 / 738.73 us and **R = 51.124 / 51.544** at 256 / 512 - a mesh factor of **1.008 against the 8 ms anchor's 1.169, twenty times smaller** - and extrapolating at the anchor's order of 1.41 puts the converged value at sigma 735.0 and **R 51.80**, so the 256 rung recorded above is **1.3 percent low and the 512 rung 0.5 percent**. **The mechanism is a variance, and it is worth writing as one**: taking the extrapolated widths as the physical ones, a 256-interval mesh adds 3,580 us^2 at 8 ms and 14,562 us^2 at 128 ms - four times *more* in absolute terms, because the packet spends longer in the analyzer - while the physical variance grows 105-fold, so the fractional inflation falls from **69 percent to 2.7 percent**. That is why a mesh ladder taken at one end of a ramp sweep cannot be carried to the other. **A 1024 rung was costed and not run**: 512 took 156,626 steps and 14.29 hours wall clock, 1024 is about fourfold that at twice the cells and twice the steps, and at the observed order of 1.41 it would move R by a further **0.31 percent**, to 51.71. |
+| R against scan rate | R goes as `beta^(-1/4)` | **Recovered asymptotically.** Six ramps from 4 to 128 ms: R = 3.3 / 8.3 / 13.5 / 18.2 / 22.3 / 25.7, the ratio per halving of beta falling 2.52 → 1.63 → 1.35 → 1.23 → 1.15 onto the law's 1.19. Fast ramps fall short because the peak arrives after the exit potential has dropped well below the release value — the same settling lag as the parking runs, converging on the quasi-static release as the ramp slows. **And the law holds over four octaves where the release lag is small, which is the condition it needs.** On Ridgeway's profile the ladder is 21.906 / 37.306 / 51.124 at 8 / 32 / 128 ms, all three on the aligned grid, giving **1.305 then 1.171 per doubling** against the law's 1.189 - straddling it and converging from above, the same shape the 50 m/s series shows. **A prediction recorded before the 128 ms run landed shows what the anchor costs**: taken from the 8 ms point the law gives 43.8, which is 14 percent low, and from the 32 ms point it gives 52.8, which is 3.2 percent high. The fast anchor imports its own release-lag shortfall into the prediction, which is this row's own explanation for the overshoot at short ramps - and it is corroborated by the elution potential converging as the ramp slows, 60.276 to 67.328 to 70.056 V, extrapolating to a quasi-static release near 74 V. **This series stands under solver behavior version 2**, which PR #37 bumped for its RF-spectrum, cache-keying and period corrections: the 8 ms Ridgeway anchor re-measured on the current build over the same tracked region gives **R = 21.572 against the recorded 21.57**, with sigma 94.757 against 94.76 - so the bump was correctly conservative rather than consequential for this measurement, and none of the figures in this row need restating. Aligning the density grid with the detector plane, which that PR requires, is worth a further **+1.5 percent** (21.906). **And the exponent itself is inflated by the mesh as well as by the lag**: measured over 8 to 32 ms on a flat 50 m/s gas it reads **0.520 at 256 intervals and 0.394 at 1024**, against the law's 0.250. A coarse mesh inflates a narrow packet more than a wide one, so the short-ramp end of any such sweep is biased more than the long-ramp end - **and a bias that shrinks along a sweep makes the sweep look steeper than it is**. The 0.394 that survives refinement is the release lag, consistent with this row's own per-doubling ladder, which reads 0.426 at its own shortest step. **Now measured on the Ridgeway series as well, over the widest lever arm available.** From 8 to 128 ms - a factor of 16 in beta - the exponent reads **0.306 at 256 intervals, 0.252 at 512, and 0.215 once both ends are extrapolated**, against the law's 0.250. The prediction in the sentences above is met quantitatively on a second series and a second gas: the mesh bias is 16.9 percent at the short end and 0.8 percent at the long one, so refining flattens the sweep. **The apparent agreement at 512 is two unequal errors canceling**, not convergence - the 8 ms rung is still 11 percent below its own extrapolation there while the 128 ms rung is half a percent below its. So the converged exponent is the least certain number here, and it is the short end that makes it so. **The middle of the series has since been refined too** (it had no mesh ladder when the sentences above were written): the 32 ms rung reads **38.80 at 512 intervals** against 37.34 at 256 on the same build, extrapolating to about 39.7. With it the exponent can be read in halves: **0.300 then 0.205 at 512 intervals and about 0.24 then 0.19 extrapolated**, so refined, the fast half of the sweep is on the law and the slow half is flatter than it - per doubling 1.18 then 1.14 against 1.189, where the coarse 1.305 then 1.171 read as closing on the law from above. Why the slow half is flat is not established.  **The published measurements do not bend.** Michelmann 2015 Fig. 3 is linear in `beta^(-1/4)` over a fifteenfold range of scan rate for five tuning-mix ions (about 56 to 117 and 81 to 167 at 3.1 mbar, read off the plot), and Hernandez 2014 Fig. 8 keeps rising to 450 ms ramps. A 512 ms ramp here (256 intervals) reads 66.93 against the law's 72.3 from the 128 ms rung on the same mesh, so the model's slow-half flattening (0.19) is not what the instrument does; the one published plateau, Silveira 2017 Fig. 4a at R about 60 past 30 ms, is attributed by its authors to space charge, which these runs did not include. The candidate is this template's lack of a field plateau. `docs/device-templates.md` |
 | R against mobility | R goes as `K^(-3/4)` | **Trend present**: 1.34 : 1 : 0.60 measured against 1.24 : 1 : 0.74, three mobilities |
-| mobility calibration | `1/K` linear in elution voltage, with one instrument constant | **Linear to 2 per cent over three mobilities**, confined: exit potential at the median 30.7 / 20.9 / 11.3 V against 1/K of 1.333 / 1 / 0.667, slope 29.4 V, intercept −8.5 V. The intercept is the release lag in volts — the settling time `L²/2KV` is not small against the ramp — which is what the instrument constant absorbs. `docs/device-templates.md` |
+| mobility calibration | `1/K` linear in elution voltage, with one instrument constant | **Linear to 2 percent over three mobilities**, confined: exit potential at the median 30.7 / 20.9 / 11.3 V against 1/K of 1.333 / 1 / 0.667, slope 29.4 V, intercept −8.5 V. The intercept is the release lag in volts — the settling time `L²/2KV` is not small against the ramp — which is what the instrument constant absorbs. `docs/device-templates.md` |
 
-| R through the front end | - | **7.674 delivered down the funnel**, against **8** for the analyser alone at the same 50 m/s and 7.5 V/ms - so the front-end geometry costs about 4 per cent and the delivery itself costs nothing measurable. **99,666.7 of 99,954 ions**, peak **21.1843 V**, FWHM 368.047 us = 2.760 V. A packet *seeded* at the balance point gives the identical profile, to every printed digit. The profile FWHM and the Gaussian-equivalent of the second moment agree to **0.03 per cent**, so this peak is not skew - unlike the arrival-time peaks the reflectron work reports. Measured at solver behaviour version 2, after PR #37 aligned the template's density grid with the detector plane it had been collecting three millimetres short of; the same study gave 7.481 at 20.9878 V before that, and a ramp beginning 9.7 ms earlier on the instrument's clock landed on the same potential to five figures on that geometry |
-| arrival width, delivered vs parked | - | **The width is the analyser's, not the delivery's.** Entering the ramp **1.88x** apart (sigma_z 1.3404 mm delivered against 0.7118 parked, the latter the closed-form equilibrium), the two elute at **identical profiles**: same peak bin, same 368.047 us of half-maximum width, same R to every printed digit, weighted means agreeing to eight significant figures. The packet re-equilibrates to `sigma_z^2 = (kT/q)/\|dE/dx\|` before release, which that closed form requires since it carries nothing about the packet's history. **And the equilibrium width is 0.7118 mm on both sides of PR #37's geometry change**, to four decimals, while the peak moved 20.9878 to 21.1843 V - the control the closed form predicts, since it carries only the gas temperature and the axial gradient, neither of which moved. A *stepped* release is 12 per cent wider than a ramped one (sigma 178.0 / 179.9 against 159.16), measured on the earlier geometry |
+| R through the front end | - | **7.674 delivered down the funnel**, against **8** for the analyzer alone at the same 50 m/s and 7.5 V/ms - so the front-end geometry costs about 4 percent and the delivery itself costs nothing measurable. **99,666.7 of 99,954 ions**, peak **21.1843 V**, FWHM 368.047 us = 2.760 V. A packet *seeded* at the balance point gives the identical profile, to every printed digit. The profile FWHM and the Gaussian-equivalent of the second moment agree to **0.03 percent**, so this peak is not skew - unlike the arrival-time peaks the reflectron work reports. Measured at solver behavior version 2, after PR #37 aligned the template's density grid with the detector plane it had been collecting three millimeters short of; the same study gave 7.481 at 20.9878 V before that, and a ramp beginning 9.7 ms earlier on the instrument's clock landed on the same potential to five figures on that geometry |
+| arrival width, delivered vs parked | - | **The width is the analyzer's, not the delivery's.** Entering the ramp **1.88x** apart (sigma_z 1.3404 mm delivered against 0.7118 parked, the latter the closed-form equilibrium), the two elute at **identical profiles**: same peak bin, same 368.047 us of half-maximum width, same R to every printed digit, weighted means agreeing to eight significant figures. The packet re-equilibrates to `sigma_z^2 = (kT/q)/\|dE/dx\|` before release, which that closed form requires since it carries nothing about the packet's history. **And the equilibrium width is 0.7118 mm on both sides of PR #37's geometry change**, to four decimals, while the peak moved 20.9878 to 21.1843 V - the control the closed form predicts, since it carries only the gas temperature and the axial gradient, neither of which moved. A *stepped* release is 12 percent wider than a ramped one (sigma 178.0 / 179.9 against 159.16), measured on the earlier geometry |
 
 **The resolving-power law is the target that matters**, because it is a *shape* over two
 independent variables rather than a single number: R must fall as the fourth root of the
@@ -1085,8 +1085,8 @@ as a gas-speed effect, and a seven percent overshoot of the limit empties the tu
 five milliseconds.
 
 **And a resolving power computed above that limit is not one.** Scanning gas speed at the
-template's fixed 60 V gives R = **9.3, 31.2, 69.0** at 50, 100 and 140 m/s, with 100 per
-cent of the ions collected every time and a clean peak every time. What it is measuring is
+template's fixed 60 V gives R = **9.3, 31.2, 69.0** at 50, 100 and 140 m/s, with 100
+percent of the ions collected every time and a clean peak every time. What it is measuring is
 how coherently a packet crosses a tunnel that is not holding it, and it rises with gas speed
 because a faster sweep is a shorter one. The elution potential is the tell: 21.1 V at
 50 m/s, five sixths of the way down an 8 ms ramp, against **57.4 V at 140 m/s, which is
@@ -1194,15 +1194,15 @@ differ in geometry alone:
 | analyzer refined | 0.134 mm | 111.375 us | 10.753 |
 | front end refined | 0.113 mm | 109.470 us | **10.961** |
 
-On unmatched cells the front end looks 18 percent worse; **on matched cells it is 1.9 per
-cent better, which is nothing**, and the two agree on `sigma_t` to 1.7 percent. The whole
+On unmatched cells the front end looks 18 percent worse; **on matched cells it is 1.9
+percent better, which is nothing**, and the two agree on `sigma_t` to 1.7 percent. The whole
 apparent cost was the front end running on 1.68x coarser cells, which inflates its arrival
 peak more - in a study that had already established R as the one figure a coarse mesh
 distorts. A comparison of two models on two meshes measures the meshes.
 
 **And the delivered packet's tail is now established rather than inferred.** This register
 records the delivered packet relaxing 4.4x slower than `1/(2K|E'|)` and narrows the cause to
-"either a tail dominating a second moment or the linearisation failing", eliminating the
+"either a tail dominating a second moment or the linearization failing", eliminating the
 second by measuring a 1.67 mm parked packet relaxing at the predicted rate. Refinement
 eliminates the first from the other side: the front end's spatial second moment **grows**
 1.3082 -> 3.2665 mm while its arrival peak **narrows** 156.3 -> 109.5 us, and the analyzer's
@@ -1210,14 +1210,14 @@ moment does not move at all. A genuinely broad packet narrows under refinement; 
 tail-dominated moment grows, because a finer grid holds more of the tail. **It is the tail** -
 and `spreadMm` on a delivered packet is a second moment rather than a width.
 
-### The analyser's own resolution floor, in closed form
+### The analyzer's own resolution floor, in closed form
 
 **The width a parked packet settles to is `sqrt((kT/q) / |dE/dx|)`, and the mobility cancels
 out of it.** Near the balance point the net axial drift is linear in displacement -
 `v(x) = K E(x) - u`, zero at `x0` - so the stationary state of drift against diffusion is a
 Gaussian with `sigma^2 = D / (K |dE/dx|)`, and the Einstein relation turns `D/K` into `kT/q`.
 
-So the floor on a TIMS analyser's resolution depends on **the gas temperature and the axial
+So the floor on a TIMS analyzer's resolution depends on **the gas temperature and the axial
 field gradient and on nothing else**: not the ion, not the gas speed, not the pressure. Those
 set *where* each mobility parks, which is what separates two species; they do not set how wide
 either one is. The two knobs that narrow a packet are therefore a steeper gradient - more volts
@@ -1241,7 +1241,7 @@ so the equilibrium width is the scheme's exact answer rather than an approximati
 to one. `MobilityBalanceWidthTests` asserts the closed form on an analytic linear field, where
 it is exact to every printed digit and the two-mobility width ratio is 1.00000.
 
-**And the width's own relaxation time is confirmed to about one per cent.** The same
+**And the width's own relaxation time is confirmed to about one percent.** The same
 linearization gives the variance a single relaxation time, `tau = 1/(2 K |dE/dx|)`, which is
 half the centroid's - a variance relaxes at twice the rate of a first moment because it is a
 second one. For this analyzer at the 60 V hold that is **231 us**, and it is measured by
@@ -1257,7 +1257,7 @@ per-phase width added for this study is the instrument):
 
 A packet released 2 mm wide reaches **0.7117 mm** and stays there - the same equilibrium the
 closed form predicts, reached from four times that width - and the excess over it decays as a
-plain exponential at the predicted rate across four octaves of hold. The 2 per cent upward
+plain exponential at the predicted rate across four octaves of hold. The 2 percent upward
 drift in tau from the wide end to the narrow end is recorded as measured rather than
 explained.
 
@@ -1276,7 +1276,7 @@ longer run of the same shape.
 **What this is worth against the published resolving powers.** At the 60 V hold the width in
 volts is `sigma_z V / x0` = 1.945 V, so `R = V/(2.355 sigma_V)` = **13.1**, and at the 32 V
 quasi-static elution point 9.6. The engine's measured scan gives R = 8.3 at an 8 ms ramp, so
-the measured width sits close to the analyser's own thermal floor and there is little room in
+the measured width sits close to the analyzer's own thermal floor and there is little room in
 it for anything else - which is why Hernandez's 100-250 needs his 100-300 ms ramps and his
 140 m/s gas rather than a narrower packet.
 
@@ -1325,7 +1325,7 @@ model it was tried on. It runs a sequenced model through the sequencer, as `einz
 does — the figures of merit had been taking the plain diffusive path, which steps a snapshot
 of the field with the ramp ignored, so `run` and `test` disagreed on every sequenced
 diffusive model until they were made to share one path. The elution run also writes the
-profile itself (`<name>.arrivals.csv`), so the shape the figure summarises is there to look at.
+profile itself (`<name>.arrivals.csv`), so the shape the figure summarizes is there to look at.
 
 **The ramp runs, and the first thing it measured is why confinement comes before any of
 the resolving-power rows.** Without RF the density reaches the bore wall in the millisecond
@@ -1373,7 +1373,7 @@ Their closed form gives **61.68 V/m = 0.617 V/cm**, so their own arithmetic chec
 solver, in the real 4 mm grounded bore, gives **62.28 V/m — 1.010 of theirs**.
 
 **I predicted the bore would screen it and it does not.** The expectation was that a grounded
-wall two millimetres away would pull the field well below the free-space value, making their
+wall two millimeters away would pull the field well below the free-space value, making their
 estimate conservative by a computable factor. Moving the wall out over an eightfold range:
 
 | wall radius | field at 2 mm | of theirs | potential at 2 mm |
@@ -1392,7 +1392,7 @@ a potential that trebles says it did.
 the point being read, and a cylindrical shell of charge contributes exactly nothing inside
 itself — so the wall cannot alter the radial field at any smaller radius, however close it is.
 For a finite line the induced distribution is only nearly axisymmetric, which is the residual
-per cent. **Their neglect of the electrodes is therefore not an approximation for this
+percent. **Their neglect of the electrodes is therefore not an approximation for this
 quantity at all**, rather than being conservative.
 
 Which boundary condition applies is not a free choice, and swapping it is what shows the wall
@@ -1403,7 +1403,7 @@ image is not a shell.
 Two things about the measurement rather than the physics. A first version of the wall study
 reported a **non-monotone** approach that read as physics and was my own grid: at a fixed
 interval count the cells coarsen as the domain grows, so the four cases were not the same
-discretisation. And two mutations — solving the same problem as a plane, and unearthing the
+discretization. And two mutations — solving the same problem as a plane, and unearthing the
 wall — each fail both tests, which is what makes them tests rather than assertions that a
 file exists.
 
@@ -1424,12 +1424,12 @@ between 8 × 10^6 and 1.4 × 10^7 ions**, which is the top of their stated range
 solving the geometry rather than by bounding a free-space line charge, and therefore about as
 independent as two routes to a number get.
 
-The uncharged column is the control: with no charge the tunnel holds the same 81 per cent of
+The uncharged column is the control: with no charge the tunnel holds the same 81 percent of
 whatever it is given at every population, so what saturates is the charge and not the
-geometry. Where that 19 per cent goes is not established and is recorded as not established.
+geometry. Where that 19 percent goes is not established and is recorded as not established.
 
 **What this does not do is compare a resolving power.** The packets here are held, not
-eluted, so the ratio of their separation to their width is a millimetre ratio at equilibrium
+eluted, so the ratio of their separation to their width is a millimeter ratio at equilibrium
 and is one to two orders below a published resolving power by construction. Nothing in this
 comparison should be set beside their 100 to 250.
 
@@ -1468,12 +1468,12 @@ is the governing variable, and other masses with the same cycle count behave the
 
 | Quantity | Reported | Where |
 | --- | --- | --- |
-| Peak shape, hyperbolic against round, 48 cycles | round rods lower in height, with a long low-mass tail and a trailing edge shifted to lower mass; at eta = 0.985 peaks near 16 and 13 per cent transmission, flat topped; at eta = 0.9975 near 5.8 and 4.0, narrow | Fig. 2a, 2b |
+| Peak shape, hyperbolic against round, 48 cycles | round rods lower in height, with a long low-mass tail and a trailing edge shifted to lower mass; at eta = 0.985 peaks near 16 and 13 percent transmission, flat topped; at eta = 0.9975 near 5.8 and 4.0, narrow | Fig. 2a, 2b |
 | Peak width (m/z) against eta, 32 and 48 cycles | width falls with eta to a minimum near eta = 0.9975 to 1.000 then rises; round rods wider throughout; hyperbolic minimum about 0.35 (48 cycles) | Fig. 3 |
-| Transmission against eta, 32 and 48 cycles | from about 19 per cent (hyperbolic, 32 cycles) and 16 per cent (others) at eta = 0.980 falling to about 1 per cent near 1.005; curves may cross near eta = 1 because of the round-rod tail | Fig. 4 |
+| Transmission against eta, 32 and 48 cycles | from about 19 percent (hyperbolic, 32 cycles) and 16 percent (others) at eta = 0.980 falling to about 1 percent near 1.005; curves may cross near eta = 1 because of the round-rod tail | Fig. 4 |
 | Width against cycle count at eta = 0.9975 | hyperbolic falls from about 1.4 at 25 cycles to about 0.19 at 72; round rods plateau near 0.6 above about 50 cycles | Fig. 5 |
-| Transmission against cycle count at eta = 0.9975 | hyperbolic flat at about 6 per cent; round rods fall from about 5.4 at 25 cycles to about 3.7 at 72 | Fig. 6 |
-| Resolution at high cycle count | round rods typically halve the resolution at 10 per cent height; the penalty is smaller if width is taken at 25 or 50 per cent | text, Figs. 3 and 5 |
+| Transmission against cycle count at eta = 0.9975 | hyperbolic flat at about 6 percent; round rods fall from about 5.4 at 25 cycles to about 3.7 at 72 | Fig. 6 |
+| Resolution at high cycle count | round rods typically halve the resolution at 10 percent height; the penalty is smaller if width is taken at 25 or 50 percent | text, Figs. 3 and 5 |
 | Transmission at high resolution | reduced about twofold for round rods, varying strongly with eta | text |
 | Low-eta transmission | hyperbolic independent of cycle count; round rods lose a little as cycles grow | text |
 
@@ -1487,7 +1487,7 @@ plotting accuracy at best.
 reproduced above), sinusoidal RF and DC on the rod pairs in one basis solve, an ion
 launched anywhere across the entrance, and a two-dimensional treatment with no fringe
 field, which is exactly the paper's. The stability-band width against U/V is already
-measured by bisection (`docs/optimisation.md`, "transmission against resolution"), and the
+measured by bisection (`docs/optimization.md`, "transmission against resolution"), and the
 band edges are the same physics as the peak.
 
 **With a workaround.** The RF phase at entry has no ensemble spread: the cloud has no
@@ -1506,7 +1506,7 @@ transverse spread, but that is Gaussian where the paper's entrance is a disc.
   hyperbolic case exactly (no solve), so it is the quickest route to the hyperbolic curves,
   but it has no rods to strike.
 - *A peak-shape figure of merit.* `transmission` and the arrival-time `resolvingPower`
-  exist; there is no width at 10, 25 or 50 per cent of a mass peak, and no tail measure.
+  exist; there is no width at 10, 25 or 50 percent of a mass peak, and no tail measure.
   A scan returns a curve, so these can be computed outside the engine, not inside a study.
 - *The rejection rule.* The paper discards an ion when its radius exceeds r0; Einzel loses
   it on a rod surface, which is farther than r0 along the diagonals. A small difference at
@@ -1522,12 +1522,12 @@ Round rods at the paper's 1.148 r0 (the template's `rodRatio`), eta = 0.985, 48 
 paper's m/z 40 (cycles are the governing variable). One ion per point, launched at rest
 1 mm off axis on a diagonal, **40 entry phases** per mass point, **17 mass points** from
 q = 0.660 to 0.740 in steps of 0.005. Mean transmission over phase is zero below q = 0.690
-and above 0.710, with a single peak of 7.5 per cent (3 of 40 phases) at q = 0.700 and
-2.5 and 5.0 per cent either side. That places the peak where a filter at eta = 0.985
+and above 0.710, with a single peak of 7.5 percent (3 of 40 phases) at q = 0.700 and
+2.5 and 5.0 percent either side. That places the peak where a filter at eta = 0.985
 should put it and shows it a few grid points wide, which is consistent with the paper's
 width near 0.7 m/z at this eta (resolution of order 50 to 60), but the grid is too coarse
 to say more. **It is not a comparison**: one radius, zero transverse speed and 40 samples
-mean the 7.5 per cent is a count of 3, the paper's 13 per cent is for a 0.35 r0 disc, and
+mean the 7.5 percent is a count of 3, the paper's 13 percent is for a 0.35 r0 disc, and
 no width was extracted. It only shows the workaround runs in seconds.
 
 ### What a full reproduction would take
@@ -1547,7 +1547,7 @@ Forbes, Sharifi, Croley, Lausevic and March, "Simulation of ion trajectories in 
 trap: a comparison of three simulation programs", *J. Mass Spectrom.* **34**, 1219-1239 (1999).
 Full text in `papers/` (gitignored, Wiley). The only cross-code comparison for a quadrupole ion
 trap this project has, and the closest thing to the SIMION tier §19 asks for that is available
-without a licence: the same problem run in ITSIM 4.1 and ISIS (both evaluating the ideal
+without a license: the same problem run in ITSIM 4.1 and ISIS (both evaluating the ideal
 quadrupole directly) and SIMION 6.0 (a refined potential array at 0.044 mm per grid unit), with
 the results tabulated.
 
@@ -1564,7 +1564,7 @@ the results tabulated.
   (495 V zero-to-peak for q_z = 0.4 at m/z 100; 371.317 V for 0.3) agree with
   `q_z = 4eV / (m Omega² r0²)`.
 - **Collisional comparisons** (table 3, plates 2-3): one m/z 100 ion at q_z 0.4 in 15 mTorr of
-  helium for 1 ms, Langevin in ISIS and ITSIM (polarisability 0.20495 Å³, 493 K; 149 and 151
+  helium for 1 ms, Langevin in ISIS and ITSIM (polarizability 0.20495 Å³, 493 K; 149 and 151
   collisions), hard-sphere in ITSIM (50 Å²) against SIMION's velocity-damping model. Shown as
   plotted curves only.
 - **Injection** (table 4, table 5, figure 15): sixteen ions captured where SIMION flew them past
@@ -1598,9 +1598,9 @@ Run on the `paul-trap` template scaled whole to r0 = 10 mm (gap, ring and endcap
   resolve either difference (its resolution is 40 kHz) and the paper took its lines from a 1 ms
   record (figure 13).
 - **The tabulated excursions do not reproduce - and neither does the ideal field.** Integrating
-  the ideal quadrupole directly from table 1's starting point gives half a millimetre of axial
-  excursion and 0.54 eV peak energy; all three codes report about a millimetre and 1.5 eV, and
-  1.15 mm radially against 0.91. Einzel agrees with the ideal field to under a micrometre
+  the ideal quadrupole directly from table 1's starting point gives half a millimeter of axial
+  excursion and 0.54 eV peak energy; all three codes report about a millimeter and 1.5 eV, and
+  1.15 mm radially against 0.91. Einzel agrees with the ideal field to under a micrometer
   (worst excursion 0.26 um; asserted under 1 um). With the drive sign flipped the ideal field
   gives 0.78 mm and 0.85 eV - closer, and still not the table - and Einzel flown with that sign
   agrees with it too (0.36 um, asserted). So something in table 1 is not what the codes were given (the starting point, the
@@ -1616,7 +1616,7 @@ Run on the `paul-trap` template scaled whole to r0 = 10 mm (gap, ring and endcap
 ### What is not reproduced, and what is blocked
 
 - **The collisional comparisons** are plotted, not tabulated, apart from the collision counts;
-  the Langevin rate at the stated pressure, polarisability and temperature is a closed form this
+  the Langevin rate at the stated pressure, polarizability and temperature is a closed form this
   engine already checks (`pressure.md`), but matching curves read off a plate is not a
   comparison worth the name.
 - **The injection study** needs ions launched from *outside* the trap through the entrance hole

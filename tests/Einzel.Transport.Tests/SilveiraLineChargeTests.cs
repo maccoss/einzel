@@ -6,7 +6,7 @@ using Xunit.Abstractions;
 namespace Einzel.Transport.Tests;
 
 /// <summary>
-/// The published line-charge estimate for a trapped-ion-mobility analyser's stored population,
+/// The published line-charge estimate for a trapped-ion-mobility analyzer's stored population,
 /// and what the electrodes it neglects take out of it.
 /// </summary>
 /// <remarks>
@@ -22,7 +22,7 @@ namespace Einzel.Transport.Tests;
 /// <b>I expected the real bore to screen that, and it does not.</b> The prediction was that a
 /// grounded wall 4 mm from the axis would pull the field at 2 mm well below the free-space
 /// value, making their estimate conservative by a computable factor. It came out at 62.28 V/m
-/// against their 61.68 - the same to one per cent - and moving the wall out to 32 mm changed
+/// against their 61.68 - the same to one percent - and moving the wall out to 32 mm changed
 /// nothing beyond grid noise.
 /// </para>
 /// <para>
@@ -31,7 +31,7 @@ namespace Einzel.Transport.Tests;
 /// sits at larger radius than the point the field is read at, and a cylindrical shell of
 /// charge contributes exactly nothing to the field inside itself. So the wall cannot alter
 /// the radial field at any smaller radius, however close it is; for a finite line it is only
-/// nearly axisymmetric in its induced distribution, which is the residual per cent. What the
+/// nearly axisymmetric in its induced distribution, which is the residual percent. What the
 /// wall does set is the <em>potential</em>: at the very same 2 mm, moving the wall from 4 mm
 /// out to 32 mm trebles it while leaving the field alone. That pair is what these tests
 /// assert, because the field alone would leave it unclear whether the bore had entered the
@@ -80,28 +80,28 @@ public sealed class SilveiraLineChargeTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A thin uniform column of the given total charge, centred in the grid, one cell wide so
+    /// A thin uniform column of the given total charge, centered in the grid, one cell wide so
     /// it stands for a line.
     /// </summary>
     private static DensityField Line(Grid2D grid, double lengthM)
     {
         var density = new DensityField(grid, cylindrical: true);
-        var centre = 0.5 * (grid.OriginX + grid.X(grid.CountX - 1));
+        var center = 0.5 * (grid.OriginX + grid.X(grid.CountX - 1));
 
         // The innermost ring only, so the column's radius is one cell and small against the
-        // two millimetres the field is read at.
+        // two millimeters the field is read at.
         var occupied = 0.0;
 
         for (var i = 0; i < grid.CountX; i++)
         {
-            if (Math.Abs(grid.X(i) - centre) <= 0.5 * lengthM)
+            if (Math.Abs(grid.X(i) - center) <= 0.5 * lengthM)
             {
                 density[i, 0] = 1.0;
                 occupied += density.CellVolume(0);
             }
         }
 
-        // Normalised so the grid holds exactly the declared ion count, taken from the cell
+        // Normalized so the grid holds exactly the declared ion count, taken from the cell
         // volumes rather than from a formula: a column whose ends land between nodes must not
         // make the two sides of the comparison disagree about how much charge there is.
         for (var i = 0; i < grid.CountX; i++)
@@ -118,9 +118,9 @@ public sealed class SilveiraLineChargeTests(ITestOutputHelper output)
     /// <summary>The node on the line's bisector nearest a radius.</summary>
     private static (int I, int J) Bisector(Grid2D grid, double radiusM)
     {
-        var centre = 0.5 * (grid.OriginX + grid.X(grid.CountX - 1));
+        var center = 0.5 * (grid.OriginX + grid.X(grid.CountX - 1));
 
-        return (Enumerable.Range(0, grid.CountX).MinBy(k => Math.Abs(grid.X(k) - centre)),
+        return (Enumerable.Range(0, grid.CountX).MinBy(k => Math.Abs(grid.X(k) - center)),
                 Enumerable.Range(1, grid.CountY - 2).MinBy(k => Math.Abs(grid.Y(k) - radiusM)));
     }
 
@@ -139,7 +139,7 @@ public sealed class SilveiraLineChargeTests(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// The peak on the axis would not do: it sits in the innermost ring, whose radius is half
-    /// a cell rather than a dimension of the problem, so it carries the discretisation of a
+    /// a cell rather than a dimension of the problem, so it carries the discretization of a
     /// line that has been given a width. The node at 2 mm is resolved by sixteen cells, and is
     /// the radius the paper quotes.
     /// </remarks>
@@ -196,9 +196,9 @@ public sealed class SilveiraLineChargeTests(ITestOutputHelper output)
     /// <para>
     /// <b>Which boundary condition applies is not a free choice, and swapping it shows why.</b>
     /// Made no-flux instead of earthed - a mirror rather than a wall - the same bore takes 31
-    /// per cent out of the field at 2 mm, because a mirror images the line charge and an image
+    /// percent out of the field at 2 mm, because a mirror images the line charge and an image
     /// is not a shell. So the absence of screening is a property of a conductor held at a
-    /// fixed potential, which is what a real bore is, rather than an artefact of a boundary
+    /// fixed potential, which is what a real bore is, rather than an artifact of a boundary
     /// picked for convenience. Both mutations - that one, and solving the same problem as a
     /// plane - fail both tests in this class.
     /// </para>

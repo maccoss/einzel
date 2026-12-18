@@ -25,7 +25,7 @@ namespace Einzel.Cli.Tests;
 /// </remarks>
 public sealed class ViewportBoardTests(ITestOutputHelper output) : IDisposable
 {
-    // The planar mirror pair as shipped, in millimetres and volts.
+    // The planar mirror pair as shipped, in millimeters and volts.
     private const double CapX = -90.0;
     private const double FirstStageX = -31.5;
     private const double MidPlane = 383.5;
@@ -48,7 +48,7 @@ public sealed class ViewportBoardTests(ITestOutputHelper output) : IDisposable
     /// <summary>Each board is drawn across its whole edge, on the edge.</summary>
     /// <remarks>
     /// The whole edge rather than between its first and last knots, because that is what the
-    /// solve holds: <c>RasteriseEdgeProfile</c> fixes every node of the edge, continuing the
+    /// solve holds: <c>RasterizeEdgeProfile</c> fixes every node of the edge, continuing the
     /// end values past the profile's ends.
     /// </remarks>
     [Fact]

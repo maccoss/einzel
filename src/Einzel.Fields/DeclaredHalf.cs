@@ -82,7 +82,7 @@ internal sealed class DeclaredHalf(IElectrostaticField inner, Reflection reflect
     /// where the edge on the plane is not a mirror, the plane, as one member of its own, on both
     /// sides. Tracked separately, a surface of the half's own that lies on the plane and the plane
     /// itself are one landing there, never two that cancel; and the plane beyond the box, where
-    /// nothing jumps, costs a landing and cannot cancel a neighbouring element's surface there.
+    /// nothing jumps, costs a landing and cannot cancel a neighboring element's surface there.
     /// </remarks>
     public int DiscontinuityMembers => _own + (_plane ? 1 : 0);
 

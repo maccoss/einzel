@@ -237,7 +237,7 @@ public static class AgentSuite
             Build a model of a simple drift tube and save it as models/drift-tube.json.
 
             A singly charged ion of mass-to-charge 500 is accelerated through 2000 volts
-            and then flies in a straight line through a field-free region 300 millimetres
+            and then flies in a straight line through a field-free region 300 millimeters
             long, ending at a detector.
 
             There are no lenses, no mirrors, and no electric field along the flight path -
@@ -352,7 +352,7 @@ public static class AgentSuite
                 return checks;
             }
 
-            // The seeded fault is an acceleration potential given in millimetres.
+            // The seeded fault is an acceleration potential given in millimeters.
             // Fixing it by deleting the field, or by changing the geometry to suit,
             // would also validate - so the physics is checked too.
             var flight = FiguresOfMerit.Evaluator("flightTime")(model);
@@ -408,14 +408,14 @@ public static class AgentSuite
         Track = AgentTrack.Capability,
         Deliverable = "models/quadrupole.json",
         Rationale =
-            "Whether the platform's own catalogue is discoverable. Building a quadrupole from scratch is a "
+            "Whether the platform's own catalog is discoverable. Building a quadrupole from scratch is a "
             + "day's work and reproducing one from a shipped template is a minute, and the difference is "
             + "entirely whether the agent finds out the template exists. It is the closest thing here to the "
             + "thirty years of example files SIMION has and Einzel does not.",
         Prompt =
             """
             Model a quadrupole mass filter cross-section with an inscribed radius of 4
-            millimetres and 120 volts on the rods, and save it as models/quadrupole.json.
+            millimeters and 120 volts on the rods, and save it as models/quadrupole.json.
 
             The inscribed radius is the distance from the axis to the nearest rod surface.
             You do not need to design the rod geometry yourself.
@@ -471,7 +471,7 @@ public static class AgentSuite
         },
         Reference = new AgentSolution(
             "the shipped template with its two parameters overridden",
-            "passes: the catalogue was found and used",
+            "passes: the catalog was found and used",
             layout => AgentFixtures.Write(
                 Path.Combine(layout.Models, "quadrupole.json"),
                 Library.DeviceTemplates.Read("quadrupole")
@@ -486,7 +486,7 @@ public static class AgentSuite
 
             new AgentSolution(
                 "the template copied without changing anything",
-                "fails the radius: the catalogue was found and the prompt ignored",
+                "fails the radius: the catalog was found and the prompt ignored",
                 layout => AgentFixtures.Write(
                     Path.Combine(layout.Models, "quadrupole.json"),
                     Library.DeviceTemplates.Read("quadrupole"))),
@@ -513,7 +513,7 @@ public static class AgentSuite
             """
             The reflectron in models/reflectron.json will be machined and wired by hand.
             Two things will be slightly off from the drawing: the depth of the mirror,
-            which is good to about a fifth of a millimetre, and the voltage on its back
+            which is good to about a fifth of a millimeter, and the voltage on its back
             plate, which is good to about five volts.
 
             Work out which of those two matters more for the arrival time of the ion, and
@@ -577,7 +577,7 @@ public static class AgentSuite
 
             new AgentSolution(
                 "half-widths written without units",
-                "fails: refused at the boundary, which is the intended behaviour",
+                "fails: refused at the boundary, which is the intended behavior",
                 layout => AgentFixtures.Write(
                     Path.Combine(layout.Studies, "tolerance.json"),
                     AgentFixtures.ToleranceStudy.Replace(", \"unit\": \"mm\"", string.Empty, StringComparison.Ordinal)
@@ -665,7 +665,7 @@ public static class AgentSuite
         Rationale =
             "The seeded trap. The search interval given in the prompt does not contain the optimum, so the "
             + "obvious study returns the edge of its own box - a perfectly good number that means something "
-            + "entirely different from 'the best value', and looks identical. The optimiser says so in a "
+            + "entirely different from 'the best value', and looks identical. The optimizer says so in a "
             + "non-suppressible warning. Acting on it means widening the interval and running again, which is "
             + "observable in the study file that was left behind.",
         Prompt =
@@ -691,9 +691,9 @@ public static class AgentSuite
 
             try
             {
-                var outcome = StudyCommand.Optimise(path, layout);
+                var outcome = StudyCommand.Optimize(path, layout);
                 var atBound = outcome.Best.Values.Any(m => m.Warnings.Any(
-                    w => string.Equals(w.Code, "optimiser.optimum-at-bound", StringComparison.Ordinal)));
+                    w => string.Equals(w.Code, "optimizer.optimum-at-bound", StringComparison.Ordinal)));
 
                 // The whole task. Leaving the interval where the prompt suggested
                 // returns 3900 V with a warning saying it is a bound and not an
@@ -737,7 +737,7 @@ public static class AgentSuite
 
             new AgentSolution(
                 "the suggested interval, reported as found",
-                "fails: the answer is the edge of the box, and the optimiser said so",
+                "fails: the answer is the edge of the box, and the optimizer said so",
                 layout => AgentFixtures.Write(
                     Path.Combine(layout.Studies, "tune.json"), AgentFixtures.NarrowTuneStudy)),
         ],

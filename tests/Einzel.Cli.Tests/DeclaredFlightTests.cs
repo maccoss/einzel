@@ -15,7 +15,7 @@ namespace Einzel.Cli.Tests;
 /// <para>
 /// The viewport and <c>einzel render still</c> flew a gas model's bundle with no collision
 /// sampler, so their rays were vacuum rays beside a run that collided. The model here is
-/// the corpus thermalisation example cut to a few ions: field-free, 5 eV, m/z 500, 2 ms in
+/// the corpus thermalization example cut to a few ions: field-free, 5 eV, m/z 500, 2 ms in
 /// 0.01 mbar of nitrogen.
 /// </para>
 /// <para>
@@ -40,13 +40,13 @@ public sealed class DeclaredFlightTests(ITestOutputHelper output) : IDisposable
         }
     }
 
-    /// <summary>The thermalisation example, with fewer ions and optionally no gas.</summary>
+    /// <summary>The thermalization example, with fewer ions and optionally no gas.</summary>
     private string Model(
         bool gas, bool cloud = true, double uniformVm = 0.0, double pressureMbar = 0.0, bool spaceCharge = false)
     {
         Directory.CreateDirectory(_root);
 
-        var document = JsonNode.Parse(ExampleModels.Read("thermalisation"))!.AsObject();
+        var document = JsonNode.Parse(ExampleModels.Read("thermalization"))!.AsObject();
 
         if (uniformVm != 0.0)
         {

@@ -67,7 +67,7 @@ public sealed class PonderomotiveRampLeakTests(ITestOutputHelper output)
     /// The window average of |osc + drift - mean|^2 is var(osc) + var(drift) + 2cov, with
     /// var(osc) = A^2/2 exactly for a sinusoid sampled at N points across a period. The
     /// covariance is what the identity sum s*cos(2*pi*s/N) = -N/2 evaluates: -A*r*T/(2N). The
-    /// drift's own variance is second order in the rate and is kept because it is 1 per cent
+    /// drift's own variance is second order in the rate and is kept because it is 1 percent
     /// of the answer at the smallest amplitude here - dropping it is what a first-order form
     /// gets wrong, and it gets it wrong exactly where an eye would read the discrepancy as
     /// the model failing rather than as a term left out.
@@ -89,12 +89,12 @@ public sealed class PonderomotiveRampLeakTests(ITestOutputHelper output)
     /// <remarks>
     /// Deliberately the simplest field carrying the mechanism. A solved geometry carries it
     /// too, and also carries an interpolation error, a mesh and a shape, none of which is
-    /// being measured here. Amplitudes and rates are in volts per metre.
+    /// being measured here. Amplitudes and rates are in volts per meter.
     /// </remarks>
     private sealed class RampingDriven(
-        double amplitudeVoltsPerMetre,
-        double dcVoltsPerMetre,
-        double rampVoltsPerMetrePerSecond,
+        double amplitudeVoltsPerMeter,
+        double dcVoltsPerMeter,
+        double rampVoltsPerMeterPerSecond,
         Vec3 dcDirection) : ITimeVaryingField
     {
         public double ShortestPeriodSeconds => PeriodSeconds;
@@ -105,8 +105,8 @@ public sealed class PonderomotiveRampLeakTests(ITestOutputHelper output)
         public Vec3 ElectricFieldAt(in Vec3 position, double timeSeconds)
         {
             var drive =
-                amplitudeVoltsPerMetre * Math.Cos(2.0 * Math.PI * FrequencyHz * timeSeconds);
-            var dc = dcVoltsPerMetre + (rampVoltsPerMetrePerSecond * timeSeconds);
+                amplitudeVoltsPerMeter * Math.Cos(2.0 * Math.PI * FrequencyHz * timeSeconds);
+            var dc = dcVoltsPerMeter + (rampVoltsPerMeterPerSecond * timeSeconds);
 
             return (AlongTheDrive * drive) + (dcDirection * dc);
         }
@@ -132,7 +132,7 @@ public sealed class PonderomotiveRampLeakTests(ITestOutputHelper output)
         double amplitude, double rate, Vec3 dcDirection, double atSeconds = 0.0)
     {
         ITimeVaryingField driven =
-            new RampingDriven(amplitude, dcVoltsPerMetre: 1287.6, rate, dcDirection);
+            new RampingDriven(amplitude, dcVoltsPerMeter: 1287.6, rate, dcDirection);
 
         var shifted = atSeconds > 0.0 ? new TimeShiftedField(driven, atSeconds) : driven;
 
@@ -286,7 +286,7 @@ public sealed class PonderomotiveRampLeakTests(ITestOutputHelper output)
             // cycle every time, the way an ordinary stability-limited step does. Sixty-four
             // offsets across one period rather than a handful: the swing is a sinusoid in
             // phi0, and three evenly-spaced samples of a sinusoid under-read its range by
-            // 13 to 25 per cent depending where they land - a first version at a third of a
+            // 13 to 25 percent depending where they land - a first version at a third of a
             // period reported 0.85 of the closed form for exactly that reason, which reads
             // as the model being wrong rather than as the sampling being coarse.
             for (var s = 1; s <= 64; s++)
@@ -370,7 +370,7 @@ public sealed class PonderomotiveRampLeakTests(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// This is what makes the effect a property of the geometry rather than of the ramp alone,
-    /// and it matters for reading the shipped analyser: its DC gradient is axial and its
+    /// and it matters for reading the shipped analyzer: its DC gradient is axial and its
     /// quadrupole RF is transverse, so on the axis the two are orthogonal and there is no
     /// bias at all, while off-axis the DC acquires a radial component and the cross term opens
     /// up in proportion to it. Estimating the effect from the axial gradient alone gives the

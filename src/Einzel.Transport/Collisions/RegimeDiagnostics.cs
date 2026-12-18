@@ -7,8 +7,8 @@ namespace Einzel.Transport.Collisions;
 /// The dimensionless numbers that say whether the chosen description applies.
 /// </summary>
 /// <param name="PressureMbar">Gas pressure, in millibar.</param>
-/// <param name="MeanFreePathM">Ion mean free path, in metres.</param>
-/// <param name="ApertureM">The length the Knudsen number is taken against, in metres.</param>
+/// <param name="MeanFreePathM">Ion mean free path, in meters.</param>
+/// <param name="ApertureM">The length the Knudsen number is taken against, in meters.</param>
 /// <param name="Knudsen">Mean free path over that length.</param>
 /// <param name="CollisionsPerFlight">Expected collisions over the whole flight.</param>
 /// <param name="CollisionsPerRfCycle">Expected collisions per drive cycle, or NaN when undriven.</param>
@@ -27,7 +27,7 @@ public readonly record struct RegimeNumbers(
 /// <para>
 /// REG-2: the engine computes the governing dimensionless numbers along every path
 /// and raises a <em>non-suppressible</em> warning when the selected mode is outside
-/// validity. The point is that this is engine behaviour rather than documentation -
+/// validity. The point is that this is engine behavior rather than documentation -
 /// an agent producing fifty transmission numbers in an afternoon, three of them
 /// computed outside the validity of the model used, is the defining risk of the
 /// whole thesis.
@@ -57,10 +57,10 @@ public static class RegimeDiagnostics
     /// <summary>Computes the numbers for one flight.</summary>
     /// <param name="gas">The gas.</param>
     /// <param name="species">The ion.</param>
-    /// <param name="speedSi">A representative ion speed, in metres per second.</param>
+    /// <param name="speedSi">A representative ion speed, in meters per second.</param>
     /// <param name="flightSeconds">The flight duration, in seconds.</param>
     /// <param name="apertureM">
-    /// The smallest length the ion has to pass through, in metres. The Knudsen
+    /// The smallest length the ion has to pass through, in meters. The Knudsen
     /// number is meaningless without one, and the honest choice is the tightest
     /// constriction rather than the size of the whole instrument.
     /// </param>
@@ -91,11 +91,11 @@ public static class RegimeDiagnostics
     /// <summary>The same numbers, at one point on the path rather than at the worst.</summary>
     /// <param name="gas">The gas.</param>
     /// <param name="species">The ion.</param>
-    /// <param name="speedSi">Its speed there, in metres per second.</param>
+    /// <param name="speedSi">Its speed there, in meters per second.</param>
     /// <param name="flightSeconds">The flight duration, in seconds.</param>
-    /// <param name="apertureM">The length the Knudsen number is taken against, in metres.</param>
+    /// <param name="apertureM">The length the Knudsen number is taken against, in meters.</param>
     /// <param name="driveHz">The drive frequency, or zero when undriven.</param>
-    /// <param name="point">Where on the path, in metres.</param>
+    /// <param name="point">Where on the path, in meters.</param>
     /// <returns>The numbers there.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="gas"/> is null.</exception>
     /// <remarks>
@@ -105,7 +105,7 @@ public static class RegimeDiagnostics
     /// that fails somewhere has failed - and it is the wrong answer for a person asking
     /// where to change the instrument. §16's regime inspector wants the numbers <em>along a
     /// path</em>, so that "outside validity" becomes "outside validity between 12 and 31
-    /// millimetres, at the funnel entrance", which is a thing to fix rather than a verdict.
+    /// millimeters, at the funnel entrance", which is a thing to fix rather than a verdict.
     /// </para>
     /// <para>
     /// A uniform gas gives the same numbers at every point, and the same ones
@@ -130,8 +130,8 @@ public static class RegimeDiagnostics
 
     /// <summary>The reduced field, in townsend, at a point.</summary>
     /// <param name="gas">The gas.</param>
-    /// <param name="fieldSi">Field magnitude there, in volts per metre.</param>
-    /// <param name="point">Where, in metres.</param>
+    /// <param name="fieldSi">Field magnitude there, in volts per meter.</param>
+    /// <param name="point">Where, in meters.</param>
     /// <returns>E/N in townsend, or infinity where there is no gas.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="gas"/> is null.</exception>
     /// <remarks>

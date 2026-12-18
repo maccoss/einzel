@@ -1,7 +1,7 @@
 namespace Einzel.Sweeps;
 
 /// <summary>
-/// The Nelder-Mead simplex, in the normalised box.
+/// The Nelder-Mead simplex, in the normalized box.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -32,7 +32,7 @@ internal static class NelderMead
     /// <remarks>
     /// A quarter of the box. Small enough not to start by evaluating the extremes,
     /// large enough that a search does not spend its first iterations discovering
-    /// the objective's scale. The normalised box is what makes one number
+    /// the objective's scale. The normalized box is what makes one number
     /// defensible across a length, a voltage, and a ratio.
     /// </remarks>
     private const double InitialEdge = 0.25;
@@ -70,21 +70,21 @@ internal static class NelderMead
         return (problem.BestPoint, spread, iterations, converged && !problem.BudgetSpent);
     }
 
-    private static (double[][] Vertices, double[] Values) Build(SearchProblem problem, double[] centre)
+    private static (double[][] Vertices, double[] Values) Build(SearchProblem problem, double[] center)
     {
         var n = problem.Dimension;
         var vertices = new double[n + 1][];
         var values = new double[n + 1];
 
-        vertices[0] = [.. centre];
+        vertices[0] = [.. center];
 
         for (var k = 0; k < n; k++)
         {
-            var vertex = (double[])centre.Clone();
+            var vertex = (double[])center.Clone();
 
             // Step toward the middle of the box rather than always upward, so a
             // start near a face does not put the whole simplex outside it.
-            vertex[k] += centre[k] > 0.5 ? -InitialEdge : InitialEdge;
+            vertex[k] += center[k] > 0.5 ? -InitialEdge : InitialEdge;
             vertices[k + 1] = vertex;
         }
 
@@ -253,7 +253,7 @@ internal static class NelderMead
     /// <remarks>
     /// Relative to the magnitude of the values themselves, with an absolute floor,
     /// so an objective heading for zero - an aberration coefficient being
-    /// cancelled, which is the case this was written for - can still converge
+    /// canceled, which is the case this was written for - can still converge
     /// rather than chasing a relative tolerance it can never meet.
     /// </remarks>
     private static bool Converged(double[] values, double tolerance)

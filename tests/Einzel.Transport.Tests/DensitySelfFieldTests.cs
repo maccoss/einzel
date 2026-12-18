@@ -14,12 +14,12 @@ namespace Einzel.Transport.Tests;
 /// Space charge for the diffusive mode. Both checks are configurations Gauss's law solves
 /// exactly, so what is compared is a solved field against arithmetic this code had no part
 /// in - and the charge on each side is the <em>discrete</em> charge the grid actually holds,
-/// summed from the density, so the only error left is the discretisation of the Laplacian
+/// summed from the density, so the only error left is the discretization of the Laplacian
 /// rather than of the distribution.
 /// </para>
 /// <para>
 /// The cylindrical case is the one the instruments need: a column of ions on the axis of a
-/// grounded bore is what a mobility analyser holds, and the wall a millimetre away is what
+/// grounded bore is what a mobility analyzer holds, and the wall a millimeter away is what
 /// screens it. The Cartesian slab is the control, because the cylindrical operator carries a
 /// radial weighting that the plane one does not and a wrong weighting converges contentedly to
 /// the wrong answer.
@@ -46,7 +46,7 @@ public sealed class DensitySelfFieldTests(ITestOutputHelper output)
     {
         const double B = 4.0e-3;                       // bore radius
         const double A = 1.0e-3;                       // column radius, on a node by construction
-        const double NumberDensity = 1.0e13;           // ions per cubic metre
+        const double NumberDensity = 1.0e13;           // ions per cubic meter
 
         var grid = Grid2D.OverBox(0.0, 0.0, 32.0e-3, B, 256, 32);   // square cells, 1.25e-4 m
         var density = new DensityField(grid, cylindrical: true);
@@ -64,7 +64,7 @@ public sealed class DensitySelfFieldTests(ITestOutputHelper output)
             }
         }
 
-        // The charge the grid actually holds, per metre of column: one axial slice of ring
+        // The charge the grid actually holds, per meter of column: one axial slice of ring
         // volumes, divided by the slice's own thickness. Taken from the density rather than
         // from pi a squared, so a node sitting on the edge of the column cannot make the two
         // sides of the comparison disagree about how much charge there is.
@@ -86,7 +86,7 @@ public sealed class DensitySelfFieldTests(ITestOutputHelper output)
         var effectiveRadius = Math.Sqrt(perLength / (Math.PI * Charge * NumberDensity));
         var exact = perLength / (4.0 * Math.PI * Epsilon0) * (1.0 + (2.0 * Math.Log(B / effectiveRadius)));
 
-        output.WriteLine($"charge per metre {perLength:E4} C/m over an effective radius of {effectiveRadius * 1e3:F4} mm");
+        output.WriteLine($"charge per meter {perLength:E4} C/m over an effective radius of {effectiveRadius * 1e3:F4} mm");
         output.WriteLine($"on the axis: solved {onAxis:F5} V, Gauss {exact:F5} V ({(onAxis - exact) / exact:+0.00 %;-0.00 %})");
 
         Assert.Equal(exact, onAxis, Math.Abs(exact) * 0.02);
@@ -154,18 +154,18 @@ public sealed class DensitySelfFieldTests(ITestOutputHelper output)
         output.WriteLine($"solve: converged {self.Report!.Converged}, {self.Report.Cycles} cycles, residual {self.Report.FinalResidual:E3} from {self.Report.InitialResidual:E3}, factor {self.Report.ConvergenceFactor:F4}");
 
         var middle = grid.CountX / 2;
-        var centre = grid.CountY / 2;
-        var atCentre = self.Potential[(centre * grid.CountX) + middle];
+        var center = grid.CountY / 2;
+        var atCenter = self.Potential[(center * grid.CountX) + middle];
 
         output.WriteLine($"discrete half-width {half * 1e3:F4} mm against a declared {A * 1e3:F1} mm");
-        output.WriteLine($"at the mid-plane: solved {atCentre:F5} V, Gauss {exact:F5} V ({(atCentre - exact) / exact:+0.00 %;-0.00 %})");
+        output.WriteLine($"at the mid-plane: solved {atCenter:F5} V, Gauss {exact:F5} V ({(atCenter - exact) / exact:+0.00 %;-0.00 %})");
 
-        Assert.Equal(exact, atCentre, Math.Abs(exact) * 0.02);
+        Assert.Equal(exact, atCenter, Math.Abs(exact) * 0.02);
 
         // Outside the slab the potential is a straight line - the field is constant there -
         // which is the shape the plane operator must give and the cylindrical one must not.
-        var quarter = self.Potential[(((centre + grid.CountY) / 2) * grid.CountX) + middle];
-        var slope = perUnit(grid, self, middle, (centre + grid.CountY) / 2);
+        var quarter = self.Potential[(((center + grid.CountY) / 2) * grid.CountX) + middle];
+        var slope = perUnit(grid, self, middle, (center + grid.CountY) / 2);
 
         output.WriteLine($"outside the slab: {quarter:F5} V, local field {slope:F2} V/m against rho a / eps0 = {rho * half / Epsilon0:F2} V/m");
 
@@ -245,7 +245,7 @@ public sealed class DensitySelfFieldTests(ITestOutputHelper output)
         Assert.False(self.Refresh(density));
         Assert.Equal(1, self.Solves);
 
-        // A one per cent change is below the tolerance and is carried.
+        // A one percent change is below the tolerance and is carried.
         density[6, 0] *= 1.01;
         Assert.False(self.Refresh(density));
 

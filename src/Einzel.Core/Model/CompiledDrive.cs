@@ -35,15 +35,15 @@ public enum DriveWaveform
 /// electrodes tapped off it at various amplitudes and phases, and what each
 /// electrode does with it is on the electrode: an amplitude, and a phase as a
 /// fraction of a cycle. A quadrupole is one pair at phase zero and the other at a
-/// half; a travelling-wave guide is a ramp of phases along its length.
+/// half; a traveling-wave guide is a ramp of phases along its length.
 /// </para>
 /// <para>
 /// <strong>A geometry may have more than one, and the first version of this said it
-/// may not.</strong> The original note here read "one drive per solve ... modelling
+/// may not.</strong> The original note here read "one drive per solve ... modeling
 /// it the other way round would let a document declare two frequencies on one
 /// structure - which is a different instrument and almost always a mistake." Two
-/// devices refuted it. A real travelling-wave guide superposes a fast confining RF
-/// on a slow travelling wave, which is why the shipped template confines to about
+/// devices refuted it. A real traveling-wave guide superposes a fast confining RF
+/// on a slow traveling wave, which is why the shipped template confines to about
 /// 0.1 mm on a 2 mm bore; and a trap performing a stored-waveform isolation runs a
 /// low-frequency notched comb across its endcaps while the ring carries the main
 /// drive. Two frequencies on one structure is not a mistake, it is what a trap is.

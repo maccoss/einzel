@@ -23,8 +23,8 @@ public sealed class ElectrodeOverlapTests(ITestOutputHelper output)
         {
             Name = name,
             Shape = ElectrodeShape.Disc,
-            CentreX = x,
-            CentreY = y,
+            CenterX = x,
+            CenterY = y,
             Radius = radius,
             Potential = potential,
             Taps = drive == 0.0 ? [] : [new CompiledTap(0, drive, 0.0)],
@@ -36,8 +36,8 @@ public sealed class ElectrodeOverlapTests(ITestOutputHelper output)
         {
             Name = name,
             Shape = ElectrodeShape.Disc,
-            CentreX = x,
-            CentreY = 0.0,
+            CenterX = x,
+            CenterY = 0.0,
             Radius = 1.0e-3,
             Potential = 0.0,
             Taps = taps,

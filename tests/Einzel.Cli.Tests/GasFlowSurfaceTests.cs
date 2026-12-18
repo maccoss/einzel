@@ -262,7 +262,7 @@ public sealed class GasFlowSurfaceTests : IDisposable
         // which is the function that cannot read a file - so every caller without a
         // path gets it rather than only the ones somebody remembered to guard. This
         // test used to assert a phrase from the local guard; what it asserts now is
-        // that the behaviour survived being moved, which is the thing worth pinning.
+        // that the behavior survived being moved, which is the thing worth pinning.
         Assert.Equal(Core.Errors.ErrorCodes.SchemaInvalid, failure.Error.Code);
     }
 

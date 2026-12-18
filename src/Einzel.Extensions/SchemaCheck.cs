@@ -21,7 +21,7 @@ namespace Einzel.Extensions;
 /// network fetch inside a sandbox whose entire purpose is not having one.
 /// </para>
 /// <para>
-/// Anything unrecognised is <em>ignored rather than refused</em>, so a manifest
+/// Anything unrecognized is <em>ignored rather than refused</em>, so a manifest
 /// carrying a richer schema for a human reader still validates on the parts this
 /// understands. What is not allowed is silently passing something the schema
 /// forbids in a keyword that is supported.

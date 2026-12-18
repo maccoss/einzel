@@ -32,11 +32,11 @@ integrator, or the transport core.
 | C-trap | `asinPi`; a parametric launch `direction` | function; attribute |
 | C-trap, rebuilt | the `revolve` electrode | primitive |
 | ion funnel | `floor`, `mod`; `repeat` on an electrode | functions; attribute |
-| travelling-wave guide | `drivePhase` as an expression | attribute |
+| traveling-wave guide | `drivePhase` as an expression | attribute |
 | linear ion trap | the `polygon` electrode | primitive |
 | linear ion trap, in 3-D | the `prism` electrode | primitive |
 | Astral | a tilt on a box; Neumann faces on `solve3d` | attributes |
-| TIMS analyser | `axis` on the analytic RF element | attribute |
+| TIMS analyzer | `axis` on the analytic RF element | attribute |
 | TIMS front end | `fringe` on a bounded element's region | attribute |
 | rectilinear trap | start at rest; parametric vector placement; a dimensionless zero | attributes |
 
@@ -90,7 +90,7 @@ geometry — a function is best tested through something that would visibly brea
   occupying the same space at different potentials give a field of a geometry nobody described
   — the Dirichlet mask is written electrode by electrode, so the last one wins — and that check
   exists to refuse it. It switches on a *pair* of shapes, so a new cross-section shape adds a
-  row of cases rather than one. A pair it does not recognise is the failure this project
+  row of cases rather than one. A pair it does not recognize is the failure this project
   already met: a hexapole written with a quadrupole's rod ratio put its rods through one
   another, and the engine **solved it, converged in eight cycles, and returned a field**.
 
@@ -166,7 +166,7 @@ geometry — a function is best tested through something that would visibly brea
   and not kept as a test: `CompiledElectrode.SignedDistance` is defined for `Disc`,
   `Rectangle` and `Polygon`, exactly the three the plane switch already tests exactly, so the
   search shares the plane check's blind spot for an **edge profile** and could not have
-  caught it. The volume check has no matching gap, because there is no volume analogue of an
+  caught it. The volume check has no matching gap, because there is no volume analog of an
   edge profile.
 
 **The pattern.** A primitive carries a **closed-form signed distance** (negative inside) and a
@@ -178,8 +178,8 @@ drawn as the zero level set of its own signed distance.
 **The traps, both of which have bitten.**
 
 - **Every arm of every switch must be named, with a throw for the rest.** `Electrode3D`'s
-  switches once disagreed about their default arms — size fell through to a box and centre to a
-  sphere — so a fourth shape would have been sized as one thing and centred as another, with no
+  switches once disagreed about their default arms — size fell through to a box and center to a
+  sphere — so a fourth shape would have been sized as one thing and centered as another, with no
   diagnostic. Now a new shape fails to compile until every switch has decided about it, which
   is the point.
 - **A polygon is written once and repeated, not written out.** The first linear-ion-trap
@@ -272,7 +272,7 @@ device needs it to be an expression over the parameter surface, or to be permute
 softened. §9's rule — *every placement is a parametric expression, never a baked number* — is
 the test to apply. `drivePhase` was a `double` while every other placement was an expression,
 and a phase that cannot depend on the repeat index cannot ramp, so the one device the
-travelling-wave guide existed to model could not be expressed.
+traveling-wave guide existed to model could not be expressed.
 
 **What it owes, and this is the part most easily missed**: a **default that leaves every
 existing document computing what it did, to the bit**, asserted rather than assumed. `axis`
@@ -291,7 +291,7 @@ Rarer, larger, and each is a genuine design decision rather than vocabulary.
 | `ITransportMode` | `src/Einzel.Transport/ITransportMode.cs` | a third way to move ions. Declare `IsAvailable` and `ProducesTrajectories`; `REG-2` will ask about validity |
 | `IElectrostaticField` / `ITimeVaryingField` | `src/Einzel.Fields/ITimeVaryingField.cs` | a new kind of field. See below — the time-free interface is a trap |
 | `RfWaveform` | `src/Einzel.Fields/Analytic/RfWaveform.cs` | a new excitation shape. Needs a `Mean`, which the cycle average now asks for in closed form |
-| the figure-of-merit catalogue | `src/Einzel.Commands/FiguresOfMerit.cs` | a new measurable. Carries a unit, an accuracy class per §12, and a `FlightBasis` the cost gate asks |
+| the figure-of-merit catalog | `src/Einzel.Commands/FiguresOfMerit.cs` | a new measurable. Carries a unit, an accuracy class per §12, and a `FlightBasis` the cost gate asks |
 | `ISelfField` | `src/Einzel.Transport/Interaction/ISelfField.cs` | a space-charge method. The direct sum is the reference it is validated against |
 
 **One trap on the field seam is worth stating on its own, because this project has met it eight

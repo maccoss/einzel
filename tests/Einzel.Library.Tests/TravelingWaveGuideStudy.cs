@@ -9,7 +9,7 @@ using Xunit.Abstractions;
 namespace Einzel.Library.Tests;
 
 /// <summary>
-/// The travelling-wave guide: a stack of rings whose drive phase ramps along it.
+/// The traveling-wave guide: a stack of rings whose drive phase ramps along it.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -19,7 +19,7 @@ namespace Einzel.Library.Tests;
 /// believe it. Here it was right and narrow: <c>drivePhase</c> was a plain number
 /// while every other placement was an expression, so a phase could not depend on
 /// the repeat index - and a phase that cannot depend on the index cannot ramp. The
-/// field's own documentation had said "a travelling wave is a ramp from zero to one
+/// field's own documentation had said "a traveling wave is a ramp from zero to one
 /// along its length" since it was written; that was the one device it could not
 /// express.
 /// </para>
@@ -27,20 +27,20 @@ namespace Einzel.Library.Tests;
 /// Two claims are checked here, and they are separable. That the structure costs
 /// two solves however many distinct phases it carries, which is SYM-1's argument
 /// and the reason the device is affordable at all. And that what comes out is a
-/// wave travelling at the speed the geometry declares, which is a closed form
+/// wave traveling at the speed the geometry declares, which is a closed form
 /// rather than a picture.
 /// </para>
 /// </remarks>
-public sealed class TravellingWaveGuideStudy(ITestOutputHelper output)
+public sealed class TravelingWaveGuideStudy(ITestOutputHelper output)
 {
     /// <summary>Injection speeds the transit is scanned over, as fractions of the wave speed.</summary>
     private static readonly double[] SpeedRatios = [0.6, 0.8, 1.0, 1.2, 1.4];
 
     private static ModelDocument Whole() =>
-        Io.ModelJson.Parse(DeviceTemplates.Read("travelling-wave-guide"));
+        Io.ModelJson.Parse(DeviceTemplates.Read("traveling-wave-guide"));
 
     /// <summary>
-    /// The guide with its confining RF switched off, leaving the travelling wave
+    /// The guide with its confining RF switched off, leaving the traveling wave
     /// alone.
     /// </summary>
     /// <remarks>
@@ -119,7 +119,7 @@ public sealed class TravellingWaveGuideStudy(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ThePotentialIsAWaveTravellingAtTheDeclaredSpeed()
+    public void ThePotentialIsAWaveTravelingAtTheDeclaredSpeed()
     {
         var model = Compile(Template());
 
@@ -244,7 +244,7 @@ public sealed class TravellingWaveGuideStudy(ITestOutputHelper output)
     [Fact]
     public void TwoGeneratorsOnOneStructureCostThreeSolves()
     {
-        // What a real travelling-wave guide is, and what this template could not say
+        // What a real traveling-wave guide is, and what this template could not say
         // until a solve could declare more than one generator: a slow wave whose
         // phase ramps along the stack, and a fast confining RF on the same rings in
         // adjacent antiphase. Each ring taps both.
@@ -311,7 +311,7 @@ public sealed class TravellingWaveGuideStudy(ITestOutputHelper output)
     public void TheConfiningGeneratorReachesTheIonAndDoesNotYetHelpIt()
     {
         // The deficiency the second generator was built for, and an honest account of
-        // how far it got. A travelling wave has deep wells along the axis and almost
+        // how far it got. A traveling wave has deep wells along the axis and almost
         // no radial restoring force, so a real guide superposes a fast confining RF
         // on the same rings in adjacent antiphase - which this template could not say
         // at all until a solve could carry two generators.

@@ -22,13 +22,13 @@ namespace Einzel.Fields.Solved;
 /// </para>
 /// <para>
 /// <b>The convention is the smoother's own, deliberately.</b> A node's equation is
-/// <c>diagonal * phi_here - sum(arm * phi_neighbour) = -halfH2 * rhs</c>, exactly as
+/// <c>diagonal * phi_here - sum(arm * phi_neighbor) = -halfH2 * rhs</c>, exactly as
 /// <c>PoissonSolver3D.Smooth</c> writes it, so a smoother built on these coefficients
 /// can be checked against that one for bit-identical output. A second convention would
 /// have to be reconciled with the first every time either changed.
 /// </para>
 /// <para>
-/// <b>A cut arm and a fixed neighbour contribute to the diagonal and not to the
+/// <b>A cut arm and a fixed neighbor contribute to the diagonal and not to the
 /// off-diagonals</b>, because their potentials are known: they belong on the
 /// right-hand side. <see cref="Known"/> carries what they contribute there, so the
 /// matrix is over free nodes alone - which is what a coarse operator has to be.
@@ -72,7 +72,7 @@ public sealed class OperatorStencil3D
     /// <returns>The diagonal, which is positive for a free node and zero for a fixed one.</returns>
     public double Diagonal(int node) => _diagonal[node];
 
-    /// <summary>The coefficient on a free neighbour's value.</summary>
+    /// <summary>The coefficient on a free neighbor's value.</summary>
     /// <param name="node">The node index.</param>
     /// <param name="arm">Which arm, indexing <see cref="Directions"/>.</param>
     /// <returns>A non-negative coefficient, zero where the arm leads to a known value.</returns>
@@ -82,7 +82,7 @@ public sealed class OperatorStencil3D
     /// What the known values around a node contribute to its right-hand side.
     /// </summary>
     /// <param name="node">The node index.</param>
-    /// <returns>The sum of coefficient times potential over cut arms and fixed neighbours.</returns>
+    /// <returns>The sum of coefficient times potential over cut arms and fixed neighbors.</returns>
     public double Known(int node) => _known[node];
 
     /// <summary>
@@ -97,7 +97,7 @@ public sealed class OperatorStencil3D
     /// <exception cref="ArgumentNullException"><paramref name="mask"/> is null.</exception>
     /// <remarks>
     /// <para>
-    /// <b>A fixed neighbour's value comes from the field, not the mask</b>, because that
+    /// <b>A fixed neighbor's value comes from the field, not the mask</b>, because that
     /// is what the smoother reads and the two differ where it matters most: a coarse
     /// level solves for the <em>error</em>, whose value on a conductor is zero rather
     /// than the electrode's potential. Reading the mask there would inject the applied
@@ -125,7 +125,7 @@ public sealed class OperatorStencil3D
         // Hoisted: a stackalloc inside a loop grows the frame every iteration.
         Span<double> fraction = stackalloc double[Arms];
         Span<double> surface = stackalloc double[Arms];
-        Span<int> neighbour = stackalloc int[Arms];
+        Span<int> neighbor = stackalloc int[Arms];
 
         for (var k = 0; k < grid.CountZ; k++)
         {
@@ -147,7 +147,7 @@ public sealed class OperatorStencil3D
                     {
                         var (di, dj, dk) = directions[arm];
 
-                        neighbour[arm] = Reach(
+                        neighbor[arm] = Reach(
                             mask, potential, cuts, i, j, k, di, dj, dk, arm,
                             out fraction[arm], out surface[arm]);
                     }
@@ -166,13 +166,13 @@ public sealed class OperatorStencil3D
 
                         diagonal += coefficient;
 
-                        if (neighbour[arm] >= 0)
+                        if (neighbor[arm] >= 0)
                         {
                             built._arm[(node * Arms) + arm] = coefficient;
                         }
                         else
                         {
-                            // A cut surface or a fixed neighbour: a known potential, so
+                            // A cut surface or a fixed neighbor: a known potential, so
                             // it belongs on the right-hand side rather than in the row.
                             known += coefficient * surface[arm];
                         }
@@ -190,7 +190,7 @@ public sealed class OperatorStencil3D
     /// <summary>
     /// Finds what an arm reaches: a free node, or a known potential.
     /// </summary>
-    /// <returns>The free neighbour's index, or -1 where the value is known.</returns>
+    /// <returns>The free neighbor's index, or -1 where the value is known.</returns>
     private static int Reach(
         DirichletMask3D mask,
         ScalarField3D? potential,

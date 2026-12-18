@@ -14,7 +14,7 @@ namespace Einzel.Transport.Tests;
 /// <remarks>
 /// <para>
 /// The relaxation time <c>tau = eps0 / (q mu n)</c> is how fast a dense packet's own charge
-/// reorganises it, and an explicit scheme coupled to Poisson is often said to need a step below
+/// reorganizes it, and an explicit scheme coupled to Poisson is often said to need a step below
 /// it. The mean-field path has no such limit written down, and does not need one: the drift limit
 /// is taken from the total field, the packet's own included, and recomputed at every refresh, and
 /// a packet's own field is of order <c>q n R / eps0</c>, so the drift limit <c>h / (mu E)</c> is

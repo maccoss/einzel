@@ -146,7 +146,7 @@ public sealed class SolveMemoryTests(MeasuredBuilds builds, ITestOutputHelper ou
 
     /// <summary>
     /// A rediscretized solve on a grid thin on two axes, whose levels shrink by much less than an
-    /// eighth, holds every memoised coarse mask from its second cycle on.
+    /// eighth, holds every memoized coarse mask from its second cycle on.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -171,7 +171,7 @@ public sealed class SolveMemoryTests(MeasuredBuilds builds, ITestOutputHelper ou
     /// is nothing to miss.
     /// </para>
     /// <para>
-    /// Two cycles, because the second level's mask is memoised during the first and is held at
+    /// Two cycles, because the second level's mask is memoized during the first and is held at
     /// the fine restriction from the second on; <see cref="DirectSlope"/> fails if the solve
     /// stops before it has run them.
     /// </para>
@@ -601,7 +601,7 @@ public sealed class SolveMemoryTests(MeasuredBuilds builds, ITestOutputHelper ou
         return reading;
     }
 
-    /// <summary>A sphere at the centre of a cube, at one cell size.</summary>
+    /// <summary>A sphere at the center of a cube, at one cell size.</summary>
     internal static Geometry3D Ball(double length, double radius, double cell) => new(
         -0.5 * length, -0.5 * length, -0.5 * length, 0.5 * length, 0.5 * length, 0.5 * length, cell,
         [
@@ -659,9 +659,9 @@ public sealed class SolveMemoryTests(MeasuredBuilds builds, ITestOutputHelper ou
             {
                 Name = "ball",
                 Shape = Electrode3DShape.Sphere,
-                CentreX = 0.0,
-                CentreY = 0.0,
-                CentreZ = 0.0,
+                CenterX = 0.0,
+                CenterY = 0.0,
+                CenterZ = 0.0,
                 Radius = 0.003,
                 Potential = 100.0,
             },
@@ -686,8 +686,8 @@ public sealed class SolveMemoryTests(MeasuredBuilds builds, ITestOutputHelper ou
     {
         Name = name,
         Shape = ElectrodeShape.Disc,
-        CentreX = x,
-        CentreY = y,
+        CenterX = x,
+        CenterY = y,
         Radius = 0.002,
         Potential = volts,
     };

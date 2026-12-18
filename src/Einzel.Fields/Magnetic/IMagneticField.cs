@@ -12,7 +12,7 @@ namespace Einzel.Fields.Magnetic;
 /// for the reason <see cref="ITimeVaryingField"/> is separate: code that has been taught
 /// about a magnetic field asks for it by type, and code that has not keeps its fast path
 /// and cannot be handed a B it will quietly ignore through a default member. Every engine
-/// path that consumes a field and cannot honour a velocity-dependent force asks
+/// path that consumes a field and cannot honor a velocity-dependent force asks
 /// <c>field is IMagneticField</c> and refuses (see <see cref="MagneticRefusal"/>).
 /// </para>
 /// <para>
@@ -31,7 +31,7 @@ namespace Einzel.Fields.Magnetic;
 public interface IMagneticField
 {
     /// <summary>The magnetic flux density at a point, in tesla.</summary>
-    /// <param name="position">Position, in metres.</param>
+    /// <param name="position">Position, in meters.</param>
     /// <returns>B, in tesla.</returns>
     Vec3 MagneticFieldAt(in Vec3 position);
 
@@ -39,7 +39,7 @@ public interface IMagneticField
     /// The flux density at a point as the field holds it on the side of every magnetic surface
     /// that <paramref name="side"/> is on, in tesla.
     /// </summary>
-    /// <param name="position">Position, in metres.</param>
+    /// <param name="position">Position, in meters.</param>
     /// <param name="side">
     /// A point whose side of each declared jump in B is used in place of
     /// <paramref name="position"/>'s; the integrator passes the start of the step.
@@ -76,9 +76,9 @@ public interface IMagneticField
 
     /// <summary>
     /// How far an ion may travel in a straight line from <paramref name="position"/> along
-    /// <paramref name="direction"/> before any magnetic field acts on it, in metres.
+    /// <paramref name="direction"/> before any magnetic field acts on it, in meters.
     /// </summary>
-    /// <param name="position">Start of the ray, in metres.</param>
+    /// <param name="position">Start of the ray, in meters.</param>
     /// <param name="direction">Unit direction of the ray.</param>
     /// <returns>
     /// Zero where B acts at the start point; positive infinity where the ray never meets a
@@ -93,9 +93,9 @@ public interface IMagneticField
 
     /// <summary>
     /// How far along a straight ray from <paramref name="position"/>, which is outside every
-    /// magnet, to the middle of the first magnet it enters, in metres.
+    /// magnet, to the middle of the first magnet it enters, in meters.
     /// </summary>
-    /// <param name="position">Start of the ray, in metres.</param>
+    /// <param name="position">Start of the ray, in meters.</param>
     /// <param name="direction">Unit direction of the ray.</param>
     /// <returns>Positive infinity where the ray meets no magnet, and by default.</returns>
     /// <remarks>
@@ -106,10 +106,10 @@ public interface IMagneticField
     double MagnetHalfwayLength(in Vec3 position, in Vec3 direction) => double.PositiveInfinity;
 
     /// <summary>
-    /// Signed distance to the nearest surface across which B jumps, in metres; positive
+    /// Signed distance to the nearest surface across which B jumps, in meters; positive
     /// infinity for a smooth field.
     /// </summary>
-    /// <param name="position">Position, in metres.</param>
+    /// <param name="position">Position, in meters.</param>
     /// <returns>The signed distance; the sign changes on crossing.</returns>
     double SignedDistanceToMagneticDiscontinuity(in Vec3 position) => double.PositiveInfinity;
 
@@ -128,13 +128,13 @@ public interface IMagneticField
 
     /// <summary>One magnetic member's measure (<see cref="MagneticDiscontinuityMembers"/>).</summary>
     /// <param name="member">Which, from zero.</param>
-    /// <param name="position">The point, in metres.</param>
-    /// <returns>Its signed distance, in metres, or positive infinity.</returns>
+    /// <param name="position">The point, in meters.</param>
+    /// <returns>Its signed distance, in meters, or positive infinity.</returns>
     double MagneticMemberDistanceToDiscontinuity(int member, in Vec3 position) =>
         SignedDistanceToMagneticDiscontinuity(in position);
 
     /// <summary>Every magnetic member's measure at once, in member order.</summary>
-    /// <param name="position">The point, in metres.</param>
+    /// <param name="position">The point, in meters.</param>
     /// <param name="distances">Filled with one measure per member; as long as <see cref="MagneticDiscontinuityMembers"/>.</param>
     void MagneticMemberDistancesToDiscontinuity(in Vec3 position, Span<double> distances)
     {
@@ -150,7 +150,7 @@ public interface IMagneticField
     void MagneticDiscontinuityMemberGates(Span<int> gates) => gates.Fill(-1);
 }
 
-/// <summary>The refusal every path that cannot honour a magnetic field raises.</summary>
+/// <summary>The refusal every path that cannot honor a magnetic field raises.</summary>
 /// <remarks>
 /// <para>
 /// One function, so the message is the same wherever it is met and so the guard is a
@@ -181,7 +181,7 @@ public static class MagneticRefusal
             {
                 Code = Core.Errors.ErrorCodes.RegimeInvalid,
                 Path = "/fields",
-                Constraint = $"{consumer} cannot honour a magnetic field: the v x B force is "
+                Constraint = $"{consumer} cannot honor a magnetic field: the v x B force is "
                     + "applied only by trajectory integration (single ions and space-charge packets)",
                 Suggestion = "fly the model with transport mode \"trajectory\" and no diffusive "
                     + "phase, or remove the magnetic element",

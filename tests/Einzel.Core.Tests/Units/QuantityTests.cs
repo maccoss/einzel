@@ -110,7 +110,7 @@ public sealed class QuantityTests
     }
 
     [Fact]
-    public void GreekMuNormalisesToTheMicroSign()
+    public void GreekMuNormalizesToTheMicroSign()
     {
         var withGreekMu = Quantity.From(1.0, "μs");
         var withMicroSign = Quantity.From(1.0, "µs");
@@ -121,7 +121,7 @@ public sealed class QuantityTests
     [Fact]
     public void EveryRegisteredUnitResolves()
     {
-        // Also proves the registry initialised without a duplicate-key collision.
+        // Also proves the registry initialized without a duplicate-key collision.
         Assert.All(UnitRegistry.KnownSymbols, symbol => Assert.NotNull(UnitRegistry.Resolve(symbol)));
         Assert.NotEmpty(UnitRegistry.All);
     }

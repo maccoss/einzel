@@ -34,12 +34,12 @@ public sealed class ElectrodeSubtractTests(ITestOutputHelper output) : IDisposab
     /// Every length is a parameter, because the expression grammar has no unit literals: a
     /// bare 2 is a number and not two millimeters.
     /// </remarks>
-    private static JsonObject Bore(string radius = "boreRadius", string shape = "cylinder", string centreX = "0") => new()
+    private static JsonObject Bore(string radius = "boreRadius", string shape = "cylinder", string centerX = "0") => new()
     {
         ["shape"] = shape,
         ["axis"] = "z",
-        ["centreX"] = Length(centreX),
-        ["centreY"] = Length("0"),
+        ["centerX"] = Length(centerX),
+        ["centerY"] = Length("0"),
         ["radius"] = Length(radius),
         ["lower"] = Length("halfGap - clear"),
         ["upper"] = Length("halfGap + plateThickness + clear"),
@@ -113,7 +113,7 @@ public sealed class ElectrodeSubtractTests(ITestOutputHelper output) : IDisposab
     public void AHoleOffTheIonsLineLeavesThePlateInItsWay()
     {
         var run = Run(Plates((_, electrodes) =>
-            Upper(electrodes)["subtract"] = new JsonArray(Bore(centreX: "offLine"))));
+            Upper(electrodes)["subtract"] = new JsonArray(Bore(centerX: "offLine"))));
 
         Assert.Equal("StruckElectrode", run.GetProperty("outcome").GetString());
         Assert.Equal(5.0, run.GetProperty("finalPositionMm")[2].GetDouble(), 6);
@@ -133,7 +133,7 @@ public sealed class ElectrodeSubtractTests(ITestOutputHelper output) : IDisposab
     public void AHoleThatDoesNotReachItsElectrodeIsRefused()
     {
         var errors = Errors(Validate(Plates((_, electrodes) =>
-            Upper(electrodes)["subtract"] = new JsonArray(Bore(centreX: "plateHalfWidth + offLine")))));
+            Upper(electrodes)["subtract"] = new JsonArray(Bore(centerX: "plateHalfWidth + offLine")))));
 
         Assert.Contains(errors, e => e.Path.EndsWith("/electrodes/1/subtract/0", StringComparison.Ordinal)
             && e.Constraint.Contains("does not reach it", StringComparison.Ordinal));
@@ -245,8 +245,8 @@ public sealed class ElectrodeSubtractTests(ITestOutputHelper output) : IDisposab
             ["name"] = "rod",
             ["shape"] = "cylinder",
             ["axis"] = "z",
-            ["centreX"] = Length("offLine"),
-            ["centreY"] = Length("0"),
+            ["centerX"] = Length("offLine"),
+            ["centerY"] = Length("0"),
             ["radius"] = Length("rodRadius"),
             ["lower"] = Length("halfGap - clear - clear"),
             ["upper"] = Length("halfGap + plateThickness + clear + clear"),
@@ -255,7 +255,7 @@ public sealed class ElectrodeSubtractTests(ITestOutputHelper output) : IDisposab
 
         var through = Validate(Plates((_, electrodes) =>
         {
-            Upper(electrodes)["subtract"] = new JsonArray(Bore(radius: "wideBore", centreX: "offLine"));
+            Upper(electrodes)["subtract"] = new JsonArray(Bore(radius: "wideBore", centerX: "offLine"));
             electrodes.Add(Rod());
         }));
 

@@ -19,8 +19,8 @@ namespace Einzel.Transport.Tests;
 /// <em>except</em> a notch at the one ion to keep. Everything in the comb is
 /// resonantly pumped until it leaves; the ion in the notch is not driven and stays.
 /// The design variable is the notch width, and the trade it buys is the figure:
-/// <strong>too narrow and the ion of interest is excited by its neighbours' lines,
-/// too wide and its neighbours survive.</strong>
+/// <strong>too narrow and the ion of interest is excited by its neighbors' lines,
+/// too wide and its neighbors survive.</strong>
 /// </para>
 /// <para>
 /// An ion's secular frequency in a quadrupole is set by its Mathieu q, and q goes as
@@ -69,7 +69,7 @@ public sealed class NotchIsolationTests(ITestOutputHelper output)
     private static Quantity Radius => Quantity.From(4.0, "mm");
 
     /// <summary>
-    /// The excitation amplitude that just ejects a resonant ion, in volts per metre.
+    /// The excitation amplitude that just ejects a resonant ion, in volts per meter.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -175,10 +175,10 @@ public sealed class NotchIsolationTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ANotchedCombEjectsTheNeighboursAndKeepsTheTarget()
+    public void ANotchedCombEjectsTheNeighborsAndKeepsTheTarget()
     {
         // The measurement. The target at m/z 500 sits at q = 0.4, whose secular
-        // frequency is about 146 kHz - comb order 29. Neighbours at other masses sit
+        // frequency is about 146 kHz - comb order 29. Neighbors at other masses sit
         // at other orders. A notch over orders 28 to 30 leaves the target undriven
         // and everything else driven.
         const double TargetQ = 0.4;
@@ -219,7 +219,7 @@ public sealed class NotchIsolationTests(ITestOutputHelper output)
         output.WriteLine($"ejected {string.Join(", ", ejected)}");
 
         // The target survives, and the masses well away from it do not. That is
-        // isolation: not that every neighbour is ejected - the ones inside the notch
+        // isolation: not that every neighbor is ejected - the ones inside the notch
         // by construction are not - but that the notch selects.
         Assert.Contains(TargetMass, kept);
         Assert.Contains(420.0, ejected);
@@ -231,12 +231,12 @@ public sealed class NotchIsolationTests(ITestOutputHelper output)
     {
         // The figure section 12 actually asks for. What makes it a trade rather than
         // a parameter to turn up is that BOTH failure modes are reachable, and they
-        // pull opposite ways: widen the notch and neighbours inside it survive an
+        // pull opposite ways: widen the notch and neighbors inside it survive an
         // ejection meant for them; narrow it and the target is driven by the lines
         // that used to be notched out.
         //
         // Reaching both needs two amplitudes, and that is a finding rather than a
-        // test artefact. At the amplitude that just ejects a resonant ion, the
+        // test artifact. At the amplitude that just ejects a resonant ion, the
         // narrow end is free - the target's off-resonance response is 1.5 mm against
         // a 4 mm aperture, so a notch one line wide costs nothing and efficiency is
         // simply monotone in width. Push the excitation harder and the narrow end
@@ -249,7 +249,7 @@ public sealed class NotchIsolationTests(ITestOutputHelper output)
 
         // Chosen so two sit within a couple of orders of the target and two do not,
         // which is what lets a widening notch spare some and not others.
-        var neighbours = new[] { 470.0, 485.0, 515.0, 535.0 };
+        var neighbors = new[] { 470.0, 485.0, 515.0, 535.0 };
 
         output.WriteLine(
             $"target order {order}, comb 30 to 120, fundamental {CombFundamentalHz / 1e3:F2} kHz");
@@ -264,7 +264,7 @@ public sealed class NotchIsolationTests(ITestOutputHelper output)
                  })
         {
             output.WriteLine($"\n{label}, {amplitude:F1} V/m");
-            output.WriteLine(" half-width   target kept   neighbours ejected   efficiency");
+            output.WriteLine(" half-width   target kept   neighbors ejected   efficiency");
 
             var rows = new List<(int Width, bool Kept, int Ejected, double Efficiency)>();
 
@@ -273,12 +273,12 @@ public sealed class NotchIsolationTests(ITestOutputHelper output)
                 var comb = RfWaveform.Harmonic.NotchedComb(30, 120, order - half, order + half);
 
                 var kept = Fly(TargetMass, TargetQ, comb, amplitude, Cycles).Survived;
-                var gone = neighbours.Count(m => !Fly(m, TargetQ, comb, amplitude, Cycles).Survived);
+                var gone = neighbors.Count(m => !Fly(m, TargetQ, comb, amplitude, Cycles).Survived);
 
                 // An isolation that lost the ion it was isolating has efficiency
-                // zero however many neighbours it ejected. That is not a scoring
+                // zero however many neighbors it ejected. That is not a scoring
                 // convention - a purified sample of nothing is not a purification.
-                var efficiency = kept ? gone / (double)neighbours.Length : 0.0;
+                var efficiency = kept ? gone / (double)neighbors.Length : 0.0;
 
                 output.WriteLine(string.Create(
                     CultureInfo.InvariantCulture,
@@ -308,7 +308,7 @@ public sealed class NotchIsolationTests(ITestOutputHelper output)
         Assert.Equal(0.0, gentle[^1].Efficiency, 1e-12);
 
         // At the harder amplitude both arms are present and the optimum is interior:
-        // the target is lost at the narrowest notch and the neighbours survive the
+        // the target is lost at the narrowest notch and the neighbors survive the
         // widest, so there is a width and it is neither end.
         var hard = curves["three times that"];
 
@@ -321,7 +321,7 @@ public sealed class NotchIsolationTests(ITestOutputHelper output)
             $"\nbest at half-width {best.Width}, efficiency {best.Efficiency:F2}");
 
         // Strictly inside the range tested, with both ends worse: the narrow end
-        // loses the target and the wide end spares the neighbours. That is the
+        // loses the target and the wide end spares the neighbors. That is the
         // trade, and an optimum at either end would mean only one arm was reached.
         Assert.True(
             best.Width > hard[0].Width && best.Width < hard[^1].Width,

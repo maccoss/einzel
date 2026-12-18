@@ -78,13 +78,13 @@ internal sealed class IdealSingleStageReflectron
     /// <summary>Nominal acceleration voltage, in volts.</summary>
     public double AccelerationVoltage { get; }
 
-    /// <summary>Penetration depth at the nominal energy, in metres.</summary>
+    /// <summary>Penetration depth at the nominal energy, in meters.</summary>
     public double PenetrationDepth { get; }
 
-    /// <summary>One-way field-free path, in metres. The total is twice this.</summary>
+    /// <summary>One-way field-free path, in meters. The total is twice this.</summary>
     public double DriftLength { get; }
 
-    /// <summary>Mirror potential gradient, in volts per metre.</summary>
+    /// <summary>Mirror potential gradient, in volts per meter.</summary>
     public double GradientSi { get; }
 
     public HalfSpaceUniformField Field { get; }
@@ -110,7 +110,7 @@ internal sealed class IdealSingleStageReflectron
         return (in PhaseState state) => state.Position.X - plane;
     }
 
-    /// <summary>Deceleration inside the mirror, in metres per second squared.</summary>
+    /// <summary>Deceleration inside the mirror, in meters per second squared.</summary>
     public double MirrorDeceleration => Math.Abs(Species.ChargeSi) * GradientSi / Species.MassSi;
 
     /// <summary>

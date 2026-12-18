@@ -27,7 +27,7 @@ public sealed class StdoutTally : IDisposable
     private static readonly object Gate = new();
 
     // The counter last installed, if any: the console wraps whatever it is given in a synchronized
-    // writer, so the counter is recognised by the writer the console handed back for it.
+    // writer, so the counter is recognized by the writer the console handed back for it.
     private static Counter? _installed;
 
     private readonly StdoutTally? _outer;

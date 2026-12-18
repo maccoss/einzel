@@ -19,7 +19,7 @@ namespace Einzel.Core.Model;
 /// <para>
 /// Found by building a multipole guide. Denison's rod ratio of 1.1468 is the
 /// classical value for a <em>quadrupole</em>, and applying it to six or eight rods
-/// puts them through one another - the rods at 1.1468 need a centre circle 9.17 mm
+/// puts them through one another - the rods at 1.1468 need a center circle 9.17 mm
 /// across and a hexapole gives them 8.59 mm. That solved, converged in eight cycles,
 /// and produced an acceptance measurement that was really a measurement of rods
 /// closing in on the axis.
@@ -278,8 +278,8 @@ public static class ElectrodeOverlap
     /// <summary>The box round a shape that has an inside.</summary>
     private static (double MinX, double MinY, double MaxX, double MaxY) Box(CompiledElectrode electrode) =>
         electrode.Shape == ElectrodeShape.Disc
-            ? (electrode.CentreX - electrode.Radius, electrode.CentreY - electrode.Radius,
-                electrode.CentreX + electrode.Radius, electrode.CentreY + electrode.Radius)
+            ? (electrode.CenterX - electrode.Radius, electrode.CenterY - electrode.Radius,
+                electrode.CenterX + electrode.Radius, electrode.CenterY + electrode.Radius)
             : (electrode.MinX, electrode.MinY, electrode.MaxX, electrode.MaxY);
 
     /// <summary>Whether the two shapes as declared, their holes not yet cut, overlap.</summary>
@@ -302,11 +302,11 @@ public static class ElectrodeOverlap
         [(rectangle.MinX, rectangle.MinY), (rectangle.MaxX, rectangle.MinY), (rectangle.MaxX, rectangle.MaxY), (rectangle.MinX, rectangle.MaxY)];
 
     /// <summary>
-    /// Whether a disc's interior reaches into a polygon: its centre is nearer the
+    /// Whether a disc's interior reaches into a polygon: its center is nearer the
     /// polygon than its radius. Tangency is allowed, as for two discs.
     /// </summary>
     private static bool PolygonDisc(CompiledElectrode polygon, CompiledElectrode disc) =>
-        polygon.SolidDistance(disc.CentreX, disc.CentreY) < disc.Radius * (1.0 - 1e-12);
+        polygon.SolidDistance(disc.CenterX, disc.CenterY) < disc.Radius * (1.0 - 1e-12);
 
     /// <summary>
     /// Whether two polygons share interior: an edge of one crosses an edge of the
@@ -368,8 +368,8 @@ public static class ElectrodeOverlap
 
     private static bool DiscDisc(CompiledElectrode a, CompiledElectrode b)
     {
-        var dx = a.CentreX - b.CentreX;
-        var dy = a.CentreY - b.CentreY;
+        var dx = a.CenterX - b.CenterX;
+        var dy = a.CenterY - b.CenterY;
         var reach = a.Radius + b.Radius;
 
         // Strictly inside, so two rods exactly touching are allowed: tangency is a
@@ -383,11 +383,11 @@ public static class ElectrodeOverlap
 
     private static bool DiscRectangle(CompiledElectrode disc, CompiledElectrode rectangle)
     {
-        var x = Math.Clamp(disc.CentreX, rectangle.MinX, rectangle.MaxX);
-        var y = Math.Clamp(disc.CentreY, rectangle.MinY, rectangle.MaxY);
+        var x = Math.Clamp(disc.CenterX, rectangle.MinX, rectangle.MaxX);
+        var y = Math.Clamp(disc.CenterY, rectangle.MinY, rectangle.MaxY);
 
-        var dx = disc.CentreX - x;
-        var dy = disc.CentreY - y;
+        var dx = disc.CenterX - x;
+        var dy = disc.CenterY - y;
 
         return (dx * dx) + (dy * dy) < disc.Radius * disc.Radius * (1.0 - 1e-12);
     }

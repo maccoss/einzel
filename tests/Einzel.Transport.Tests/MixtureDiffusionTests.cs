@@ -60,8 +60,8 @@ public sealed class MixtureDiffusionTests(ITestOutputHelper output)
     private static readonly DriftDiffusion.DomainEdges Bore = new(
         Escape.Reflecting, Escape.Reflecting, Escape.Absorbing, Escape.Absorbing);
 
-    /// <summary>A Gaussian blob of the given population, centred where asked.</summary>
-    private static DensityField Blob(Grid2D grid, double centreXm, double widthM, double ions)
+    /// <summary>A Gaussian blob of the given population, centered where asked.</summary>
+    private static DensityField Blob(Grid2D grid, double centerXm, double widthM, double ions)
     {
         var density = new DensityField(grid);
         var total = 0.0;
@@ -72,7 +72,7 @@ public sealed class MixtureDiffusionTests(ITestOutputHelper output)
 
             for (var i = 0; i < grid.CountX; i++)
             {
-                var dx = grid.X(i) - centreXm;
+                var dx = grid.X(i) - centerXm;
                 var dy = grid.Y(j);
                 var value = Math.Exp(-((dx * dx) + (dy * dy)) / (2.0 * widthM * widthM));
 
@@ -81,7 +81,7 @@ public sealed class MixtureDiffusionTests(ITestOutputHelper output)
             }
         }
 
-        // Normalised from the cell volumes rather than from a formula, so a blob whose tail
+        // Normalized from the cell volumes rather than from a formula, so a blob whose tail
         // runs off the grid still holds exactly the population declared.
         for (var j = 0; j < grid.CountY; j++)
         {
@@ -104,14 +104,14 @@ public sealed class MixtureDiffusionTests(ITestOutputHelper output)
     /// v_gas / (K slope) and the ratio between two species is the ratio of their mobilities,
     /// with nothing fitted and no geometry in the way.
     /// </remarks>
-    private sealed class LinearRamp(double slopeVoltsPerMetreSquared) : IElectrostaticField
+    private sealed class LinearRamp(double slopeVoltsPerMeterSquared) : IElectrostaticField
     {
         public Vec3 ElectricFieldAt(in Vec3 position) =>
-            new(slopeVoltsPerMetreSquared * position.X, 0.0, 0.0);
+            new(slopeVoltsPerMeterSquared * position.X, 0.0, 0.0);
 
         // The potential whose negative gradient is that field.
         public double PotentialAt(in Vec3 position) =>
-            -0.5 * slopeVoltsPerMetreSquared * position.X * position.X;
+            -0.5 * slopeVoltsPerMeterSquared * position.X * position.X;
     }
 
     /// <summary>
@@ -254,7 +254,7 @@ public sealed class MixtureDiffusionTests(ITestOutputHelper output)
     /// Two mobilities in one gas come to rest at their own balance points, not at an average.
     /// </summary>
     /// <remarks>
-    /// The separation a mobility analyser exists for, reduced to its arithmetic: with the gas
+    /// The separation a mobility analyzer exists for, reduced to its arithmetic: with the gas
     /// pushing one way at a fixed speed and the field pushing back with a strength that rises
     /// along the axis, an ion stops where <c>mu E = v_gas</c>. On <c>E = slope x</c> that puts
     /// it at <c>v_gas / (K slope)</c>, so the ratio of two parking points is the inverse ratio
@@ -324,7 +324,7 @@ public sealed class MixtureDiffusionTests(ITestOutputHelper output)
     /// <b>The direction is predicted, not merely the difference.</b> The second population sits
     /// to the right of the first, so it pushes the first to the left. The first species' own
     /// charge is in there too and pushes it outward symmetrically, which spreads it and cannot
-    /// move its centre - so a centroid shift is the neighbour's doing and its sign is not a
+    /// move its center - so a centroid shift is the neighbor's doing and its sign is not a
     /// coin toss.
     /// </para>
     /// <para>
@@ -378,7 +378,7 @@ public sealed class MixtureDiffusionTests(ITestOutputHelper output)
 
         output.WriteLine($"self-field off: {blindDifferences} of {grid.CountX * grid.CountY} nodes of "
             + "'left' differ when 'right' is added");
-        output.WriteLine($"self-field on:  'left' centred at {aloneX * 1e6:F2} um alone, "
+        output.WriteLine($"self-field on:  'left' centered at {aloneX * 1e6:F2} um alone, "
             + $"{pairX * 1e6:F2} um with 'right' present - displaced {(pairX - aloneX) * 1e6:F2} um");
         output.WriteLine($"peak self-potential {aloneCharged.PeakSelfPotentialVolts:G4} V alone, "
             + $"{pairCharged.PeakSelfPotentialVolts:G4} V as a pair; net charge "
@@ -390,7 +390,7 @@ public sealed class MixtureDiffusionTests(ITestOutputHelper output)
             $"'left' moved to {pairX * 1e6:F2} um from {aloneX * 1e6:F2} um with a like charge sitting to "
             + "its right, which should have pushed it the other way");
 
-        // Large enough to be the neighbour rather than the arithmetic.
+        // Large enough to be the neighbor rather than the arithmetic.
         Assert.True(
             Math.Abs(pairX - aloneX) > 1e-6,
             $"'left' moved only {(pairX - aloneX) * 1e9:F2} nm, which is too little to be a force");
@@ -560,7 +560,7 @@ public sealed class MixtureDiffusionTests(ITestOutputHelper output)
     /// wrong when it is not, and the answer is not the one I expected. <b>An overlong explicit
     /// step does not drive this density negative - it creates ions.</b> Told to take the
     /// sluggish member's step, the mixture finishes with 1.010e6 of the 1e6 ions the quick
-    /// member was launched with, a per cent conjured out of nothing, while the lowest density
+    /// member was launched with, a percent conjured out of nothing, while the lowest density
     /// anywhere stays at zero. A first version of this test asserted non-negativity, which is
     /// the textbook failure mode of an unstable explicit scheme, and it <b>passed with the
     /// wrong-step mutation restored</b>: no teeth at all.

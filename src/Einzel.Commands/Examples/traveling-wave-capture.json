@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.5",
-  "name": "travelling-wave-guide",
-  "description": "A stacked-ring guide whose drive phase ramps along its length, so the potential is a wave that travels rather than a field that oscillates in place. An ion is caught in a well and carried at the wave speed, which is the signature of the device: transit stops depending on how fast the ion was injected. The decomposition is worth noticing - however many distinct phases the structure carries it reduces to two basis solves, because a sinusoid at any phase is a fixed combination of a sine and a cosine, and 96 rings that would otherwise need 21 supplies need two.",
+  "name": "traveling-wave-capture",
+  "description": "An ion injected into a traveling-wave guide at HALF the wave speed, and carried at the wave speed anyway. That is the signature of capture, and it is what makes this an arithmetic expectation rather than a simulation result: a captured ion sits in a moving well, so its transit is the distance over the WAVE's speed and does not depend on how fast it was injected.\n\nThe wave speed is ringsPerWave x ringPitch x driveFrequency = 6 x 1 mm x 0.5 MHz = 3000 m/s, and the ion crosses 27 mm from the source to the detector, so the transit is 9.0 microseconds. Injected at half that speed it would take 18 microseconds ballistically - run this beside traveling-wave-ballistic, which switches the wave off and does exactly that. Together they say the ion is being carried rather than flying.\n\nThe confining generator is at zero volts: this guide can declare a second drive and no amplitude tried improves its acceptance, so the example does not use one. See the template's confineAmplitude for the measurements.",
   "parameters": {
     "boreRadius": {
       "value": 2.0,
@@ -29,7 +29,7 @@
       "unit": "mm",
       "minimum": 0.1,
       "maximum": 10.0,
-      "description": "Centre-to-centre spacing along the axis. With ringsPerWave this sets the wavelength, and with the frequency it sets the wave velocity."
+      "description": "Center-to-center spacing along the axis. With ringsPerWave this sets the wavelength, and with the frequency it sets the wave velocity."
     },
     "ringCount": {
       "value": 24.0,
@@ -57,7 +57,7 @@
       "unit": "V",
       "minimum": 0.0,
       "maximum": 500.0,
-      "description": "Zero-to-peak amplitude on every ring. The same on all of them; only the phase differs along the stack. This is the parameter that decides whether the guide works: it sets the depth of the travelling well, and the well has to be deep enough to hold an ion against its own velocity mismatch. Measured on this geometry, 20 V only pulls an ion part way towards the wave, 60 V carries it, and 120 V drives ions into the rings. The window is real and narrower than it looks."
+      "description": "Zero-to-peak amplitude on every ring. The same on all of them; only the phase differs along the stack. This is the parameter that decides whether the guide works: it sets the depth of the traveling well, and the well has to be deep enough to hold an ion against its own velocity mismatch. Measured on this geometry, 20 V only pulls an ion part way towards the wave, 60 V carries it, and 120 V drives ions into the rings. The window is real and narrower than it looks."
     },
     "driveFrequency": {
       "value": 0.5,
@@ -65,6 +65,20 @@
       "minimum": 0.001,
       "maximum": 50.0,
       "description": "Drive frequency. With ringsPerWave and ringPitch this fixes the wave velocity, which is the quantity the device is designed around."
+    },
+    "confineFrequency": {
+      "value": 3.0,
+      "unit": "MHz",
+      "minimum": 0.05,
+      "maximum": 50.0,
+      "description": "Frequency of the confining RF, the second generator. Far above the traveling wave's, because the two do different jobs on different timescales: the wave has to move slowly enough for an ion to ride it, and the confinement has to oscillate fast enough that the ion sees only its cycle average. A confinement at the wave's own frequency would not confine, it would be part of the wave."
+    },
+    "confineAmplitude": {
+      "value": 0.0,
+      "unit": "V",
+      "minimum": 0.0,
+      "maximum": 2000.0,
+      "description": "Amplitude of the confining RF, applied to adjacent rings in antiphase - the axis-restoring pseudopotential a real stacked-ring guide runs on. Declarable since a solve can carry two generators, and it defaults to ZERO because on this geometry no value tried improved anything. Measured, as the fraction of entry radii from 0.1 to 1.2 mm that arrive: 5/12 with none, 2/12 at 100 V, 5/12 at 200 V, 2/12 at 400 V, 2/12 at 800 V; and 2/12 at 200 V and 1/12 at 400 V with the frequency halved to deepen the well. The usable window is narrow at both ends - the confining drive's own Mathieu q reaches about 0.9 near 200 V, so above that the ion is RF-unstable and is ejected rather than held, while below it the well is shallow against a 60 V wave. Finding a working point needs a two-dimensional study over wave and confinement amplitude together, which is a design study rather than a default."
     },
     "entryGap": {
       "value": 2.0,
@@ -78,7 +92,7 @@
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 5.0,
-      "description": "How far off axis the ion starts. A travelling wave has deep wells along the axis and a weak radial restoring force, so the radial acceptance is small: about 0.1 mm on a 2 mm bore at 20 V. A real travelling-wave guide superimposes a fast alternating RF for radial confinement on top of the slow travelling wave, which this format cannot express because an electrode carries one drive tap rather than two."
+      "description": "How far off axis the ion starts. A traveling wave has deep wells along the axis and a weak radial restoring force, so the radial acceptance is small: about 0.1 mm on a 2 mm bore at 20 V. A real traveling-wave guide superimposes a fast alternating RF for radial confinement on top of the slow traveling wave, which this format cannot express because an electrode carries one drive tap rather than two."
     },
     "entryX": {
       "expression": "entryGap * 0.5",
@@ -103,7 +117,7 @@
       "description": "One elementary charge, so the matching condition below can be written dimensionally. The expression grammar has no unit literals, so a constant that carries a unit has to be a parameter."
     },
     "speedRatio": {
-      "value": 1.0,
+      "value": 0.5,
       "unit": "1",
       "minimum": 0.05,
       "maximum": 5.0,
@@ -196,13 +210,24 @@
           "unit": "mm"
         },
         "boundaryIsDiscontinuous": false,
-        "drive": {
-          "frequency": {
-            "expression": "driveFrequency",
-            "unit": "MHz"
+        "drives": [
+          {
+            "name": "wave",
+            "frequency": {
+              "expression": "driveFrequency",
+              "unit": "MHz"
+            },
+            "waveform": "sinusoid"
           },
-          "waveform": "sinusoid"
-        },
+          {
+            "name": "confine",
+            "frequency": {
+              "expression": "confineFrequency",
+              "unit": "MHz"
+            },
+            "waveform": "sinusoid"
+          }
+        ],
         "electrodes": [
           {
             "name": "ring",
@@ -233,14 +258,30 @@
               "value": 0,
               "unit": "V"
             },
-            "driveAmplitude": {
-              "expression": "rfAmplitude",
-              "unit": "V"
-            },
-            "drivePhase": {
-              "expression": "-waveDirection * ring / ringsPerWave",
-              "unit": "1"
-            }
+            "taps": [
+              {
+                "drive": "wave",
+                "amplitude": {
+                  "expression": "rfAmplitude",
+                  "unit": "V"
+                },
+                "phase": {
+                  "expression": "-waveDirection * ring / ringsPerWave",
+                  "unit": "1"
+                }
+              },
+              {
+                "drive": "confine",
+                "amplitude": {
+                  "expression": "confineAmplitude",
+                  "unit": "V"
+                },
+                "phase": {
+                  "expression": "mod(ring, 2) / 2",
+                  "unit": "1"
+                }
+              }
+            ]
           }
         ]
       }
@@ -265,10 +306,10 @@
   },
   "transport": {
     "mode": "trajectory",
-    "relativeTolerance": 1e-09,
     "maximumFlightTime": {
-      "value": 1,
-      "unit": "ms"
-    }
+      "value": 200,
+      "unit": "us"
+    },
+    "relativeTolerance": 1e-09
   }
 }

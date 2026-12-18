@@ -54,12 +54,12 @@ public sealed class MaskAllocationTests(ITestOutputHelper output)
             new()
             {
                 Name = "sphere", Shape = Electrode3DShape.Sphere, Potential = 6.0,
-                CentreX = 6.0 * Mm, CentreY = 6.0 * Mm, CentreZ = -6.0 * Mm, Radius = 1.5 * Mm,
+                CenterX = 6.0 * Mm, CenterY = 6.0 * Mm, CenterZ = -6.0 * Mm, Radius = 1.5 * Mm,
             },
             new()
             {
                 Name = "cylinder", Shape = Electrode3DShape.Cylinder, Potential = 7.0, Axis = CylinderAxis.X,
-                CentreY = -6.0 * Mm, CentreZ = 0.0, Radius = 1.0 * Mm, Lower = -2.0 * Mm, Upper = 2.0 * Mm,
+                CenterY = -6.0 * Mm, CenterZ = 0.0, Radius = 1.0 * Mm, Lower = -2.0 * Mm, Upper = 2.0 * Mm,
             },
         ];
 
@@ -78,7 +78,7 @@ public sealed class MaskAllocationTests(ITestOutputHelper output)
                 {
                     for (var i = 0; i <= 16; i++)
                     {
-                        // A millimetre lattice, offset so that no node or arm lies on a face.
+                        // A millimeter lattice, offset so that no node or arm lies on a face.
                         var x = (i - 8.0 + 0.3) * Mm;
                         var y = (j - 8.0 + 0.2) * Mm;
                         var z = (k - 8.0 + 0.1) * Mm;

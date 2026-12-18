@@ -48,8 +48,8 @@ internal readonly record struct StepTotals(double Collected, int Sweeps, double 
 /// <remarks>
 /// <para>
 /// Both schemes use the same assembled <see cref="FaceCoefficients"/>, which is what
-/// makes them comparable: a disagreement between them is the time discretisation and
-/// nothing else, because the space discretisation is not merely equivalent but the
+/// makes them comparable: a disagreement between them is the time discretization and
+/// nothing else, because the space discretization is not merely equivalent but the
 /// same arrays.
 /// </para>
 /// <para>
@@ -64,7 +64,7 @@ internal readonly record struct StepTotals(double Collected, int Sweeps, double 
 /// <para>
 /// <b>Positivity survives a partial solve, which is what makes this usable.</b> The
 /// backward-Euler update solved by Gauss-Seidel is
-/// <c>n' = (n + dt sum b n'_neighbour) / (1 + dt sum a)</c>, and every term in it is
+/// <c>n' = (n + dt sum b n'_neighbor) / (1 + dt sum a)</c>, and every term in it is
 /// non-negative. So each sweep is a non-negative combination of non-negative numbers
 /// and the iterate is a valid density however far from converged it is. A scheme that
 /// went negative on the way would be unusable however stable, because a negative
@@ -92,7 +92,7 @@ public static class DensityStepper
     /// <param name="next">Where the new density is written.</param>
     /// <param name="faces">The assembled flux operator.</param>
     /// <param name="absorbers">Cells inside a conductor.</param>
-    /// <param name="scheme">Which time discretisation to use.</param>
+    /// <param name="scheme">Which time discretization to use.</param>
     /// <param name="dt">The step, in seconds.</param>
     /// <param name="tolerance">Relative sweep change the implicit solve stops at.</param>
     /// <returns>What the step did.</returns>
@@ -118,7 +118,7 @@ public static class DensityStepper
     /// <param name="next">Where the new density is written.</param>
     /// <param name="faces">The assembled flux operator.</param>
     /// <param name="absorbers">Cells inside a conductor.</param>
-    /// <param name="scheme">Which time discretisation to use.</param>
+    /// <param name="scheme">Which time discretization to use.</param>
     /// <param name="dt">The step, in seconds.</param>
     /// <param name="ledger">
     /// Emptied and filled with what each surface took this step, and good until the next step is
@@ -210,14 +210,14 @@ public static class DensityStepper
                 {
                     // A leaving face reads the far density as zero, which is what the
                     // old code said by assigning there = 0 for an open edge or a
-                    // neighbour inside metal.
-                    var neighbour = faces.Leaves(cell, face)
+                    // neighbor inside metal.
+                    var neighbor = faces.Leaves(cell, face)
                         ? -1
-                        : faces.Neighbour(cell, face, grid.CountY);
+                        : faces.Neighbor(cell, face, grid.CountY);
 
-                    var there = neighbour < 0
+                    var there = neighbor < 0
                         ? 0.0
-                        : density[neighbour % grid.CountX, neighbour / grid.CountX];
+                        : density[neighbor % grid.CountX, neighbor / grid.CountX];
 
                     outward += faces.Flux(cell, face, here, there);
                 }
@@ -261,18 +261,18 @@ public static class DensityStepper
         var change = 0.0;
 
         // Red-black rather than lexicographic, for the same reason the Poisson
-        // smoother is: the two colours are independent within a sweep, so the update
+        // smoother is: the two colors are independent within a sweep, so the update
         // does not depend on the order cells are visited and the result is
         // reproducible whatever the loop does.
         while (sweeps < MaximumSweeps)
         {
             change = 0.0;
 
-            for (var colour = 0; colour < 2; colour++)
+            for (var color = 0; color < 2; color++)
             {
                 for (var j = 0; j < grid.CountY; j++)
                 {
-                    for (var i = (j + colour) % 2; i < grid.CountX; i += 2)
+                    for (var i = (j + color) % 2; i < grid.CountX; i += 2)
                     {
                         var cell = (j * grid.CountX) + i;
 
@@ -290,12 +290,12 @@ public static class DensityStepper
                                 continue;
                             }
 
-                            var neighbour = faces.Neighbour(cell, face, grid.CountY);
+                            var neighbor = faces.Neighbor(cell, face, grid.CountY);
 
-                            if (neighbour >= 0)
+                            if (neighbor >= 0)
                             {
                                 gathered += dt * faces.In(cell, face)
-                                    * next[neighbour % grid.CountX, neighbour / grid.CountX];
+                                    * next[neighbor % grid.CountX, neighbor / grid.CountX];
                             }
                         }
 

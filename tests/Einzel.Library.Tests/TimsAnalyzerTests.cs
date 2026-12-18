@@ -9,7 +9,7 @@ using Xunit.Abstractions;
 namespace Einzel.Library.Tests;
 
 /// <summary>
-/// The trapped-ion-mobility analyser tunnel: an ion is held where the electric force
+/// The trapped-ion-mobility analyzer tunnel: an ion is held where the electric force
 /// balances the drag of a counterflowing gas, so each mobility parks at its own position.
 /// </summary>
 /// <remarks>
@@ -23,11 +23,11 @@ namespace Einzel.Library.Tests;
 /// field the ring potentials imply is a question about the <em>geometry</em>, and it is
 /// asked here against the closed form. Whether the density settles where that field balances
 /// the gas is a question about the <em>physics</em>, and it is asked against the solved
-/// field's own balance point rather than against the closed form - so a discretisation error
+/// field's own balance point rather than against the closed form - so a discretization error
 /// in the first cannot be absorbed into the second, or hide there.
 /// </para>
 /// <para>
-/// This stage carries no RF, so nothing confines the density radially and about 99 per cent
+/// This stage carries no RF, so nothing confines the density radially and about 99 percent
 /// of it reaches the bore wall over three milliseconds. That does not move the parking point,
 /// which is an axial balance - and Hernandez is explicit that the elution voltage is
 /// independent of the ramp while the peak <em>width</em> is what the radial confinement sets.
@@ -53,8 +53,8 @@ public sealed class TimsAnalyzerTests(ITestOutputHelper output)
     }
 
     /// <summary>Axial field magnitude on the axis, sampled from the solved field.</summary>
-    private static double AxialField(IElectrostaticField field, double xMetres) =>
-        Math.Abs(field.ElectricFieldAt(new Vec3(xMetres, 0.0, 0.0)).X);
+    private static double AxialField(IElectrostaticField field, double xMeters) =>
+        Math.Abs(field.ElectricFieldAt(new Vec3(xMeters, 0.0, 0.0)).X);
 
     /// <summary>Where the solved field holds an ion of the given mobility against the gas.</summary>
     /// <remarks>
@@ -156,7 +156,7 @@ public sealed class TimsAnalyzerTests(ITestOutputHelper output)
     /// instead, the balance is unstable and an ion displaced downstream keeps going.
     /// </para>
     /// <para>
-    /// <b>It stops rising about five millimetres short of the tunnel exit</b>, because the
+    /// <b>It stops rising about five millimeters short of the tunnel exit</b>, because the
     /// exit element stands in for the exit funnel at a single potential and flattens the
     /// gradient as it is approached. That is a property of the device rather than of the
     /// solve - a real exit funnel does the same - and it means the usable mobility range is
@@ -199,7 +199,7 @@ public sealed class TimsAnalyzerTests(ITestOutputHelper output)
         Assert.True(
             peakAt > 0.75 * length,
             $"the field peaks at {peakAt * 1e3:F1} mm of a {length * 1e3:F1} mm tunnel, so most "
-            + "of the analyser cannot hold anything");
+            + "of the analyzer cannot hold anything");
 
         // And the reference ion must sit inside the rising part, or its balance is unstable.
         Assert.True(parked < peakAt, "the reference ion parks past the field maximum");

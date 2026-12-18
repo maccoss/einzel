@@ -42,7 +42,7 @@ public sealed record ExportOutcome
 /// <remarks>
 /// <para>
 /// Spec section 21 puts VTU export in Phase 1 deliberately, so ParaView supplies
-/// the whole visualisation story a year before the shell exists. That argument
+/// the whole visualization story a year before the shell exists. That argument
 /// only works if export is reachable without running an ion through anything -
 /// looking at a field is the commonest reason to want a picture, and it is the
 /// step before a trajectory is worth computing.
@@ -60,9 +60,9 @@ public static class ExportCommand
     /// <summary>Exports the composite field an ion sees, sampled on a regular grid.</summary>
     /// <param name="modelPath">Path to the model file.</param>
     /// <param name="project">Where artifacts belong.</param>
-    /// <param name="boxMinMm">One corner of the box, in millimetres, or null for the solve domains' union.</param>
+    /// <param name="boxMinMm">One corner of the box, in millimeters, or null for the solve domains' union.</param>
     /// <param name="boxMaxMm">The opposite corner, or null.</param>
-    /// <param name="stepMm">The node spacing in millimetres, or null for a 64th of the longest side.</param>
+    /// <param name="stepMm">The node spacing in millimeters, or null for a 64th of the longest side.</param>
     /// <param name="atUs">The instant, in microseconds, for a driven or sequenced field.</param>
     /// <param name="dryRun">Report what would be written and write nothing (CLI-4).</param>
     /// <returns>The outcome.</returns>
@@ -105,15 +105,15 @@ public static class ExportCommand
         var text = File.ReadAllText(absolute);
         var probe = FieldProbe.Open(absolute, text);
 
-        // The grid is carried in metres. A box taken from the model comes from the SI bounds
-        // themselves, so its last node IS the domain's face rather than a millimetre round trip of
-        // it; a box typed in millimetres is converted the way the model's own lengths are.
+        // The grid is carried in meters. A box taken from the model comes from the SI bounds
+        // themselves, so its last node IS the domain's face rather than a millimeter round trip of
+        // it; a box typed in millimeters is converted the way the model's own lengths are.
         Core.Geometry.Vec3 min;
         Core.Geometry.Vec3 max;
 
         if (boxMinMm is { } given0 && boxMaxMm is { } given1)
         {
-            (min, max) = (FieldProbe.MillimetresToMetres(given0), FieldProbe.MillimetresToMetres(given1));
+            (min, max) = (FieldProbe.MillimetersToMeters(given0), FieldProbe.MillimetersToMeters(given1));
         }
         else if (probe.DomainSi() is { } domain)
         {
@@ -124,7 +124,7 @@ public static class ExportCommand
             throw Refuse(
                 "/box",
                 "this model has no bounded element (a solve or a declared region) to take a box from",
-                "give --box-mm x0,y0,z0,x1,y1,z1, the two corners of the region to sample, in millimetres");
+                "give --box-mm x0,y0,z0,x1,y1,z1, the two corners of the region to sample, in millimeters");
         }
 
         double[] low = [Math.Min(min.X, max.X), Math.Min(min.Y, max.Y), Math.Min(min.Z, max.Z)];
@@ -143,7 +143,7 @@ public static class ExportCommand
         {
             throw Refuse(
                 "/step",
-                string.Create(invariant, $"the step must be a positive number of millimetres; got {stepMm}"),
+                string.Create(invariant, $"the step must be a positive number of millimeters; got {stepMm}"),
                 "give --step-mm greater than zero");
         }
 
@@ -175,12 +175,12 @@ public static class ExportCommand
         }
 
         // A flat axis gets the nominal spacing the per-channel cross-section export writes for its
-        // own flat axis (one metre): with one layer it places nothing, and VTK wants it non-zero.
+        // own flat axis (one meter): with one layer it places nothing, and VTK wants it non-zero.
         var spacing = new double[3];
 
         for (var axis = 0; axis < 3; axis++)
         {
-            spacing[axis] = counts[axis] > 1 ? (high[axis] - low[axis]) / (counts[axis] - 1) : FlatAxisSpacingMetres;
+            spacing[axis] = counts[axis] > 1 ? (high[axis] - low[axis]) / (counts[axis] - 1) : FlatAxisSpacingMeters;
         }
 
         var stem = Path.GetFileNameWithoutExtension(absolute);
@@ -298,10 +298,10 @@ public static class ExportCommand
                 ? string.Create(invariant, $"instant: t = {atUs ?? 0.0:G8} us (the field varies with time; this file is one frame of it)")
                 : "instant: none - the field does not vary with time",
             flux is null
-                ? "units: potential_V in volts, E_V_per_m in volts per metre (E = -grad phi); the grid itself is in metres"
-                : "units: potential_V in volts, E_V_per_m in volts per metre (E = -grad phi), B_T the magnetic "
+                ? "units: potential_V in volts, E_V_per_m in volts per meter (E = -grad phi); the grid itself is in meters"
+                : "units: potential_V in volts, E_V_per_m in volts per meter (E = -grad phi), B_T the magnetic "
                     + "flux density in tesla (it adds nothing to phi or E, and turns every ion through it); "
-                    + "the grid itself is in metres",
+                    + "the grid itself is in meters",
             "valid: 1 where the field answered, 0 where it refused the point; a refused node's values are "
             + "written as nan (the lower-case spelling VTK itself writes), so read valid rather than relying on nan parsing",
             "resampled: nodes are where this box puts them, not where the solves put theirs; " + elements,
@@ -353,10 +353,10 @@ public static class ExportCommand
     }
 
     /// <summary>
-    /// The spacing written for an axis with one layer of nodes, in metres: the value the
+    /// The spacing written for an axis with one layer of nodes, in meters: the value the
     /// per-channel cross-section export writes for its flat axis.
     /// </summary>
-    private const double FlatAxisSpacingMetres = 1.0;
+    private const double FlatAxisSpacingMeters = 1.0;
 
     /// <summary>
     /// Refuses a field that a solve found outside the range of what was applied to it: the one
@@ -406,8 +406,8 @@ public static class ExportCommand
     /// </para>
     /// <para>
     /// <b>Each electrode keeps its own name and its potential travels with it</b> as a comment,
-    /// because a grey mesh of eleven identical-looking plates is not much use for a figure and
-    /// the number a reader wants to colour by is the one the model declared. The drive
+    /// because a gray mesh of eleven identical-looking plates is not much use for a figure and
+    /// the number a reader wants to color by is the one the model declared. The drive
     /// amplitude is written too where there is one: an electrode holding zero DC and all of its
     /// potential as RF reads as earthed otherwise, which is the mistake this project has made
     /// six times.

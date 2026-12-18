@@ -133,7 +133,7 @@ public sealed class DrivenSuperposedField : ITimeVaryingField, IConductorBounded
     /// <inheritdoc/>
     /// <remarks>
     /// Held member by member, because a superposition is exactly where this matters: the
-    /// shipped TIMS analyser is a ramped SOLVED gradient plus an analytic quadrupole RF, so
+    /// shipped TIMS analyzer is a ramped SOLVED gradient plus an analytic quadrupole RF, so
     /// one member carries the operating point and the other carries the oscillation. Returns
     /// this instance when no member had anything to hold, so an unsequenced beamline is
     /// bit-identical.
@@ -367,7 +367,7 @@ public sealed class DrivenSuperposedField : ITimeVaryingField, IConductorBounded
     /// <inheritdoc/>
     /// <remarks>
     /// The first member whose conductor contains the point, as it always has been: this names
-    /// the surface an ion strikes in a loss itemisation (ACC-5), so it is not changed under a
+    /// the surface an ion strikes in a loss itemization (ACC-5), so it is not changed under a
     /// drawing. The surface and the probe pick a conductor by their own rule.
     /// </remarks>
     public string? ConductorAt(in Vec3 position)

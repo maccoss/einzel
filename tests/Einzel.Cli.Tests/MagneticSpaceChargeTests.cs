@@ -132,7 +132,7 @@ public sealed class MagneticSpaceChargeTests : IDisposable
 
         // And the run says the packet was pushed: the magnet did not quietly send it down the
         // independent-ion path.
-        Assert.Contains("spacecharge.modelled", run.Stdout, StringComparison.Ordinal);
+        Assert.Contains("spacecharge.modeled", run.Stdout, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class MagneticSpaceChargeTests : IDisposable
         document["sequence"] = JsonNode.Parse(
             """
             [
-              { "name": "thermalise", "duration": { "value": 1, "unit": "us" }, "mode": "diffusion" },
+              { "name": "thermalize", "duration": { "value": 1, "unit": "us" }, "mode": "diffusion" },
               { "name": "fly", "duration": { "value": 49, "unit": "us" }, "mode": "trajectory" }
             ]
             """);

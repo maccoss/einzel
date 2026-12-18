@@ -3,7 +3,7 @@ using Einzel.Render;
 namespace Einzel.Commands;
 
 /// <summary>One colored triangle mesh in a composed picture.</summary>
-/// <param name="VerticesMm">Positions as consecutive x, y, z triples, in millimetres.</param>
+/// <param name="VerticesMm">Positions as consecutive x, y, z triples, in millimeters.</param>
 /// <param name="Normals">Unit normals, one triple per vertex.</param>
 /// <param name="Triangles">Vertex indices, three per triangle.</param>
 /// <param name="R">Red, zero to one.</param>
@@ -23,7 +23,7 @@ public sealed record PictureMesh(
     IReadOnlyList<double>? Colors = null);
 
 /// <summary>One colored polyline in a composed picture.</summary>
-/// <param name="PointsMm">Consecutive x, y, z triples, in millimetres.</param>
+/// <param name="PointsMm">Consecutive x, y, z triples, in millimeters.</param>
 /// <param name="R">Red, zero to one.</param>
 /// <param name="G">Green, zero to one.</param>
 /// <param name="B">Blue, zero to one.</param>

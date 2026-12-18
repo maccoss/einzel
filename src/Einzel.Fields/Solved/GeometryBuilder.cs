@@ -18,7 +18,7 @@ namespace Einzel.Fields.Solved;
 /// change below Einzel.Library — which is exactly the test LIB-1 sets.
 /// </para>
 /// <para>
-/// Nothing here knows what any arrangement is for. It rasterises shapes onto a
+/// Nothing here knows what any arrangement is for. It rasterizes shapes onto a
 /// grid and hands the result to the solver.
 /// </para>
 /// </remarks>
@@ -109,9 +109,9 @@ public static class GeometryBuilder
         };
     }
 
-    /// <summary>Rasterises the declared electrodes onto a mask.</summary>
+    /// <summary>Rasterizes the declared electrodes onto a mask.</summary>
     /// <param name="solve">The declared geometry.</param>
-    /// <param name="grid">The grid to rasterise onto.</param>
+    /// <param name="grid">The grid to rasterize onto.</param>
     /// <param name="potentialOf">
     /// Optional override of each electrode's potential, by name. Used to build
     /// basis fields, where one electrode sits at one volt and the rest at zero.
@@ -165,19 +165,19 @@ public static class GeometryBuilder
             switch (electrode.Shape)
             {
                 case ElectrodeShape.Rectangle:
-                    RasteriseRectangle(mask, grid, electrode, potential, slack);
+                    RasterizeRectangle(mask, grid, electrode, potential, slack);
                     break;
 
                 case ElectrodeShape.Disc:
-                    RasteriseDisc(mask, grid, electrode, potential, slack);
+                    RasterizeDisc(mask, grid, electrode, potential, slack);
                     break;
 
                 case ElectrodeShape.Polygon:
-                    RasterisePolygon(mask, grid, electrode, potential, slack);
+                    RasterizePolygon(mask, grid, electrode, potential, slack);
                     break;
 
                 case ElectrodeShape.EdgeProfile:
-                    RasteriseEdgeProfile(mask, grid, electrode, potential);
+                    RasterizeEdgeProfile(mask, grid, electrode, potential);
                     break;
 
                 default:
@@ -330,7 +330,7 @@ public static class GeometryBuilder
     /// factor of 0.84 — poor, but not obviously a bug.
     /// </para>
     /// <para>
-    /// Electrodes are rasterised first and are not overwritten, so a plate that
+    /// Electrodes are rasterized first and are not overwritten, so a plate that
     /// reaches the edge of the domain still holds the edge. Which edge nodes it reaches
     /// is decided by rasterization, so a plate whose face is <em>flush</em> with the edge
     /// holds the nodes on that face - within the face slack, by a rule rather than by the
@@ -373,8 +373,8 @@ public static class GeometryBuilder
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Deliberately independent of which nodes were rasterised. Asking "is my
-    /// neighbour a fixed node?" would tie the sub-cell boundary back to the
+    /// Deliberately independent of which nodes were rasterized. Asking "is my
+    /// neighbor a fixed node?" would tie the sub-cell boundary back to the
     /// staircase it exists to remove, and would miss an electrode thinner than a
     /// cell entirely — which is every coarse multigrid level of a thin plate.
     /// Asking the geometry directly finds the surface whether or not any node
@@ -458,7 +458,7 @@ public static class GeometryBuilder
             }
 
             // A surface at zero would put the node itself on the conductor, where
-            // rasterisation should already have fixed it. Ignoring it keeps a
+            // rasterization should already have fixed it. Ignoring it keeps a
             // rounding disagreement between the two from producing a stencil with
             // no extent at all.
             if (entry <= 0.0)
@@ -865,8 +865,8 @@ public static class GeometryBuilder
                 (electrode.MinX, electrode.MinY, electrode.MaxX, electrode.MaxY),
 
             ElectrodeShape.Disc => (
-                electrode.CentreX - electrode.Radius, electrode.CentreY - electrode.Radius,
-                electrode.CentreX + electrode.Radius, electrode.CentreY + electrode.Radius),
+                electrode.CenterX - electrode.Radius, electrode.CenterY - electrode.Radius,
+                electrode.CenterX + electrode.Radius, electrode.CenterY + electrode.Radius),
 
             ElectrodeShape.EdgeProfile => null,
 
@@ -877,7 +877,7 @@ public static class GeometryBuilder
     private static EdgeCondition Translate(BoundaryKind kind) =>
         kind == BoundaryKind.Neumann ? EdgeCondition.Neumann : EdgeCondition.Dirichlet;
 
-    private static void RasteriseRectangle(
+    private static void RasterizeRectangle(
         DirichletMask mask, Grid2D grid, CompiledElectrode electrode, double potential, double slack)
     {
         // Inclusive in coordinate space: a node lying on the boundary of the
@@ -971,25 +971,25 @@ public static class GeometryBuilder
         return (low, high);
     }
 
-    private static void RasteriseDisc(
+    private static void RasterizeDisc(
         DirichletMask mask, Grid2D grid, CompiledElectrode electrode, double potential, double slack)
     {
         var radiusSquared = electrode.Radius * electrode.Radius;
 
-        var i0 = Math.Max(0, (int)Math.Floor((electrode.CentreX - electrode.Radius - grid.OriginX) / grid.SpacingX));
+        var i0 = Math.Max(0, (int)Math.Floor((electrode.CenterX - electrode.Radius - grid.OriginX) / grid.SpacingX));
         var i1 = Math.Min(grid.CountX - 1,
-            (int)Math.Ceiling((electrode.CentreX + electrode.Radius - grid.OriginX) / grid.SpacingX));
-        var j0 = Math.Max(0, (int)Math.Floor((electrode.CentreY - electrode.Radius - grid.OriginY) / grid.SpacingY));
+            (int)Math.Ceiling((electrode.CenterX + electrode.Radius - grid.OriginX) / grid.SpacingX));
+        var j0 = Math.Max(0, (int)Math.Floor((electrode.CenterY - electrode.Radius - grid.OriginY) / grid.SpacingY));
         var j1 = Math.Min(grid.CountY - 1,
-            (int)Math.Ceiling((electrode.CentreY + electrode.Radius - grid.OriginY) / grid.SpacingY));
+            (int)Math.Ceiling((electrode.CenterY + electrode.Radius - grid.OriginY) / grid.SpacingY));
 
         for (var j = j0; j <= j1; j++)
         {
-            var dy = grid.Y(j) - electrode.CentreY;
+            var dy = grid.Y(j) - electrode.CenterY;
 
             for (var i = i0; i <= i1; i++)
             {
-                var dx = grid.X(i) - electrode.CentreX;
+                var dx = grid.X(i) - electrode.CenterX;
 
                 if ((dx * dx) + (dy * dy) <= radiusSquared && !electrode.InHole(grid.X(i), grid.Y(j), slack))
                 {
@@ -1005,7 +1005,7 @@ public static class GeometryBuilder
     /// polygon's own signed distance, so the raster and the cut links that follow it
     /// agree about where the surface is.
     /// </summary>
-    private static void RasterisePolygon(
+    private static void RasterizePolygon(
         DirichletMask mask, Grid2D grid, CompiledElectrode electrode, double potential, double slack)
     {
         var i0 = Math.Max(0, (int)Math.Floor((electrode.MinX - grid.OriginX) / grid.SpacingX));
@@ -1036,7 +1036,7 @@ public static class GeometryBuilder
     /// A profile is one electrode even though it spans many nodes, because that is
     /// how it is driven: one supply feeding a resistive divider.
     /// </remarks>
-    private static void RasteriseEdgeProfile(
+    private static void RasterizeEdgeProfile(
         DirichletMask mask, Grid2D grid, CompiledElectrode electrode, double scale)
     {
         switch (electrode.Edge)
@@ -1444,7 +1444,7 @@ public static class GeometryBuilder
         // Decided by the plane edge's own condition, and by nothing else: boundaryIsDiscontinuous
         // speaks for the box's far edges as a group, and cannot vouch for the edge on the mirror,
         // which is interior to the union - a grounded edge there gives E to -E across it whatever
-        // the far edges do (a half einzel lens cut at its centre electrode). Not read here at all,
+        // the far edges do (a half einzel lens cut at its center electrode). Not read here at all,
         // so a compiled solve built without it - false by default - cannot lose the plane.
         var continuous = edge == BoundaryKind.Neumann || stopsShort;
 
@@ -1659,7 +1659,7 @@ public static class GeometryBuilder
             var group = groups[index];
 
             // The channel's relative potentials, and zero on every electrode it
-            // does not reach. The scale was taken out during normalisation and put
+            // does not reach. The scale was taken out during normalization and put
             // back on the weight, so this solve is in units of that weight. Solved in a
             // frame of its own, which lets go of the mask - see SolvePattern.
             var (potential, report, _, _, warnings, extension) =
@@ -1866,7 +1866,7 @@ public static class GeometryBuilder
     /// An <b>edge profile carries its volts in its profile</b> rather than in a scalar
     /// potential, and every shipped one leaves that scalar null. So asking the electrode
     /// what it holds returns zero, the decomposition gives it no supply, and the channel
-    /// weights it at zero - which <see cref="RasteriseEdgeProfile"/> then multiplies
+    /// weights it at zero - which <see cref="RasterizeEdgeProfile"/> then multiplies
     /// through, so the board is not there at all. Silently: the solve converges, reports
     /// its other channels, and a mirror simply has no field.
     /// </para>

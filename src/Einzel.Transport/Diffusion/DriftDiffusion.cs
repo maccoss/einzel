@@ -57,7 +57,7 @@ public sealed record DiffusionResult(
 
     /// <summary>
     /// How many times the density's own self-potential was solved, or zero where space
-    /// charge was not modelled.
+    /// charge was not modeled.
     /// </summary>
     /// <remarks>
     /// Reported for the same reason the assembly count is. A held packet's self-field is the
@@ -69,7 +69,7 @@ public sealed record DiffusionResult(
 
     /// <summary>
     /// The largest self-potential anywhere in the tracked region, in volts, or zero where
-    /// space charge was not modelled.
+    /// space charge was not modeled.
     /// </summary>
     /// <remarks>
     /// Against the potential the applied field drops across the same region, this is what says
@@ -136,7 +136,7 @@ public sealed record DiffusionResult(
     /// </remarks>
     public IReadOnlyList<DensitySnapshot> Snapshots { get; init; } = [];
 
-    /// <summary>Which time discretisation was used.</summary>
+    /// <summary>Which time discretization was used.</summary>
     public StepScheme Scheme { get; init; } = StepScheme.Explicit;
 
     /// <summary>The step actually taken, in seconds.</summary>
@@ -197,7 +197,7 @@ public enum Escape
 /// The flux between two cells uses the Scharfetter-Gummel form, which is the
 /// exponentially-fitted upwind scheme and is <em>exact for a potential that varies
 /// linearly across the cell</em>. That matters for the same reason cut cells did in
-/// the field solver: centred differencing here is not merely less accurate, it
+/// the field solver: centered differencing here is not merely less accurate, it
 /// oscillates and produces negative densities as soon as drift outruns diffusion,
 /// which in a funnel it does everywhere. A negative density is not a small error, it
 /// is a quantity that has stopped meaning anything.
@@ -234,7 +234,7 @@ public static class DriftDiffusion
     /// </param>
     /// <param name="maximumSteps">A runaway guard.</param>
     /// <param name="scheme">
-    /// Which time discretisation to use. The explicit one is bounded by the faster of
+    /// Which time discretization to use. The explicit one is bounded by the faster of
     /// diffusion and Courant; the implicit one has no stability bound at all.
     /// </param>
     /// <param name="stepGain">
@@ -582,7 +582,7 @@ public static class DriftDiffusion
     /// The step a run will take, from the mesh and the coefficients alone.
     /// </summary>
     /// <param name="grid">The grid the density is tracked on.</param>
-    /// <param name="diffusionSi">The diffusion coefficient, in square metres per second.</param>
+    /// <param name="diffusionSi">The diffusion coefficient, in square meters per second.</param>
     /// <param name="fastestCrossingRateSi">
     /// The largest value of |vx|/hx + |vy|/hy anywhere, in reciprocal seconds, or
     /// zero when the field is not known. A <em>rate</em> rather than a speed,
@@ -679,8 +679,8 @@ public static class DriftDiffusion
 
     /// <summary>How fast a drift crosses a cell, in reciprocal seconds.</summary>
     /// <param name="grid">The grid.</param>
-    /// <param name="driftXSi">Drift along x, in metres per second.</param>
-    /// <param name="driftYSi">Drift along y, in metres per second.</param>
+    /// <param name="driftXSi">Drift along x, in meters per second.</param>
+    /// <param name="driftYSi">Drift along y, in meters per second.</param>
     /// <returns>The Courant rate.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="grid"/> is null.</exception>
     public static double CrossingRate(Fields.Solved.Grid2D grid, double driftXSi, double driftYSi)
@@ -789,7 +789,7 @@ public static class DriftDiffusion
 
 
         // On the axis of a cylindrical solve there is no radial direction, so a
-        // radial drift there is a discretisation artefact rather than a velocity.
+        // radial drift there is a discretization artifact rather than a velocity.
         // The same argument applies to the gas: a neutral flow with a radial
         // component on the axis is describing a jet emerging from the axis itself.
         if (cylindrical)
@@ -814,7 +814,7 @@ public static class DriftDiffusion
     /// <remarks>
     /// Verified by being forced to <b>1</b> for a whole suite run, so every diffusive test took
     /// the parallel path: the Boltzmann equilibrium still held to 8.9e-16, the ion ledger to
-    /// 100.0000 per cent and the corpus drift tube to L/(mu E). That found one defect and it
+    /// 100.0000 percent and the corpus drift tube to L/(mu E). That found one defect and it
     /// was in a test's own counter rather than in the physics - a non-atomic increment losing
     /// counts once the loop it instrumented was threaded.
     /// </remarks>
@@ -827,7 +827,7 @@ public static class DriftDiffusion
     /// moved out of the loop <b>verbatim</b>. A numerical core is the wrong place to retype
     /// arithmetic that is already known to be right, and a long parameter list is the cheaper
     /// price - the same trade the 3-D solver made by being written beside the 2-D one rather
-    /// than by generalising it.
+    /// than by generalizing it.
     /// </para>
     /// <para>
     /// And a method rather than a local function or a lambda, because a lambda's captures are

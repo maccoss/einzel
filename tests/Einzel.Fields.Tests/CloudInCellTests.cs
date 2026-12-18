@@ -16,7 +16,7 @@ namespace Einzel.Fields.Tests;
 /// <para>
 /// <strong>Charge is conserved by construction.</strong> The eight weights sum to one
 /// whatever the position, so what goes on the grid is what was handed in - not
-/// normalised afterwards, which would hide a weighting error rather than prevent one.
+/// normalized afterwards, which would hide a weighting error rather than prevent one.
 /// </para>
 /// <para>
 /// <strong>The self-force cancels because the gather uses the deposit's weights.</strong>
@@ -63,7 +63,7 @@ public sealed class CloudInCellTests(ITestOutputHelper output)
     {
         // Not "close to". The eight weights sum to exactly one whatever the position,
         // so the total is exact up to the order the additions happen in - and a
-        // deposit that normalised afterwards would pass this while hiding a weighting
+        // deposit that normalized afterwards would pass this while hiding a weighting
         // error rather than preventing one.
         var grid = Box(10.0e-3, 32);
         var random = new Random(20260828);
@@ -194,10 +194,10 @@ public sealed class CloudInCellTests(ITestOutputHelper output)
         // contribution cancels in the sum.
         //
         // Not to zero, and saying so matters. The cancellation is exact on a uniform
-        // periodic grid with centred differences; here the box is earthed, which
+        // periodic grid with centered differences; here the box is earthed, which
         // breaks the symmetry slightly through its images, and the difference stencil
         // is one-sided at the faces. What is asserted is therefore the RATIO to the
-        // field a neighbour one cell away would feel - the scale the self-force would
+        // field a neighbor one cell away would feel - the scale the self-force would
         // have to reach to matter - and the comparison against a gather that does not
         // share the deposit's weights.
         const double Charge = Elementary * 1.0e6;
@@ -207,11 +207,11 @@ public sealed class CloudInCellTests(ITestOutputHelper output)
 
         Ground(mask, grid);
 
-        // What a neighbour at one cell feels. Everything below is a fraction of this.
+        // What a neighbor at one cell feels. Everything below is a fraction of this.
         var scale = Charge
             / (4.0 * Math.PI * CloudInCell.VacuumPermittivitySi * grid.SpacingX * grid.SpacingX);
 
-        output.WriteLine($"a neighbour one cell away feels {scale:E3} V/m");
+        output.WriteLine($"a neighbor one cell away feels {scale:E3} V/m");
         output.WriteLine("     offset      matched       ratio        nearest-node      ratio");
 
         var worstMatched = 0.0;
@@ -244,7 +244,7 @@ public sealed class CloudInCellTests(ITestOutputHelper output)
         // A thousandth of the scale that would matter, and the mismatched gather is
         // orders of magnitude worse. The second half is what makes the first a
         // property of the symmetry rather than of the grid being fine.
-        Assert.True(worstMatched < 1e-3, $"self-force is {worstMatched:E2} of the neighbour scale");
+        Assert.True(worstMatched < 1e-3, $"self-force is {worstMatched:E2} of the neighbor scale");
 
         Assert.True(
             worstMismatched > 100.0 * worstMatched,
@@ -285,7 +285,7 @@ public sealed class CloudInCellTests(ITestOutputHelper output)
     {
         // The accuracy check, against the field of a uniformly charged ball - which is
         // Q r / (4 pi eps0 R^3) inside and Q / (4 pi eps0 r^2) outside. Sampled with
-        // enough macroparticles that the discreteness is below the discretisation.
+        // enough macroparticles that the discreteness is below the discretization.
         const int Particles = 20000;
         const double RadiusM = 1.0e-3;
         const double TotalCoulombs = 1.0e6 * Elementary;
@@ -339,7 +339,7 @@ public sealed class CloudInCellTests(ITestOutputHelper output)
 
             output.WriteLine($"{rMm,11:F2}   {measured:E4}   {exact:E4}   {measured / exact,8:F4}");
 
-            // Ten per cent, and the reason it is not tighter is the grounded box:
+            // Ten percent, and the reason it is not tighter is the grounded box:
             // the closed form is for a sphere alone in space, and this one sits in a
             // 8 mm earthed cube whose image charge pulls the potential down. That is
             // a boundary condition rather than a solver error, and tightening it

@@ -108,13 +108,13 @@ public sealed class PolygonSolveTests(ITestOutputHelper output)
     /// <summary>
     /// Four truncated hyperbolic rods against four round rods at unit ratio: the
     /// hyperbola's 12-pole is smaller, and the quadrupole term is the same to a few
-    /// per cent.
+    /// percent.
     /// </summary>
     /// <remarks>
     /// Not a claim that truncated hyperbolic rods are ideal - truncation puts a
     /// 12-pole back - only that the polygon path produces the field its geometry
     /// implies. Round rods at a ratio of one carry a well-known 12-pole of about
-    /// two per cent of the quadrupole; a hyperbola truncated at one and a half
+    /// two percent of the quadrupole; a hyperbola truncated at one and a half
     /// inscribed radii carries far less.
     /// </remarks>
     [Fact]
@@ -157,7 +157,7 @@ public sealed class PolygonSolveTests(ITestOutputHelper output)
         };
 
         static CompiledElectrode Disc(string name, double x, double y, double potential) =>
-            new() { Name = name, Shape = ElectrodeShape.Disc, CentreX = x, CentreY = y, Radius = R0, Potential = potential };
+            new() { Name = name, Shape = ElectrodeShape.Disc, CenterX = x, CenterY = y, Radius = R0, Potential = potential };
 
         var round = hyperbolic with
         {

@@ -7,7 +7,7 @@ namespace Einzel.Analysis;
 /// <summary>One line in a secular-motion spectrum.</summary>
 /// <param name="FrequencyHz">Where the line sits.</param>
 /// <param name="Power">
-/// Normalised Lomb-Scargle power, between 0 and 1. One means the sinusoid at this
+/// Normalized Lomb-Scargle power, between 0 and 1. One means the sinusoid at this
 /// frequency accounts for the whole variance of the signal.
 /// </param>
 public readonly record struct SpectralLine(double FrequencyHz, double Power);
@@ -223,7 +223,7 @@ public sealed record SecularSpectrum
             warnings.Add(new ValidityWarning(
                 "spectrum.short-record",
                 $"the record is {RecordSeconds:G4} s, so the resolution is {ResolutionHz:G4} Hz - "
-                + $"more than five per cent of the {best.FrequencyHz:G6} Hz line it is measuring. "
+                + $"more than five percent of the {best.FrequencyHz:G6} Hz line it is measuring. "
                 + "Fewer than about twenty cycles were observed, and a line cannot be located more "
                 + "finely than the record containing it",
                 WarningSeverity.Qualified));
@@ -287,7 +287,7 @@ public sealed record SecularSpectrum
     {
         var omega = 2.0 * Math.PI * frequency;
 
-        // The time offset that orthogonalises the basis: tan(2 omega tau) is the
+        // The time offset that orthogonalizes the basis: tan(2 omega tau) is the
         // ratio of the summed sine and cosine of twice the phase.
         var sum2 = 0.0;
         var cos2 = 0.0;
@@ -329,7 +329,7 @@ public sealed record SecularSpectrum
             power += sinNumerator * sinNumerator / sinDenominator;
         }
 
-        // Normalised so a pure sinusoid gives exactly 1. For y = A cos(omega(t - tau))
+        // Normalized so a pure sinusoid gives exactly 1. For y = A cos(omega(t - tau))
         // over many cycles the cosine term collects A^2 N / 2 and the sine term
         // nothing, while the sum of squares is also A^2 N / 2 - so dividing by it
         // puts the power on a scale where 1 means "this one sinusoid accounts for

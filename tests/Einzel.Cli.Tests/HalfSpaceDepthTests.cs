@@ -170,7 +170,7 @@ public sealed class HalfSpaceDepthTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
-    /// A cloud is measured at its energy tail, not at its centre.
+    /// A cloud is measured at its energy tail, not at its center.
     /// </summary>
     /// <remarks>
     /// The tail is the population that overshoots first, and while only the tail is past the
@@ -180,11 +180,11 @@ public sealed class HalfSpaceDepthTests(ITestOutputHelper output) : IDisposable
     /// whole range.
     /// </remarks>
     [Fact]
-    public void ACloudIsMeasuredAtItsEnergyTailRatherThanItsCentre()
+    public void ACloudIsMeasuredAtItsEnergyTailRatherThanItsCenter()
     {
         var path = Reflectron();
 
-        // Nominal 4000 V against a 4200 V cap: the centre of the distribution is inside the
+        // Nominal 4000 V against a 4200 V cap: the center of the distribution is inside the
         // plate by 5%. Three sigma of a 3% spread is 9%, so the tail is not.
         Set(path, "capPotential", 4.2);
 

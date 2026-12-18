@@ -577,7 +577,7 @@ public sealed class StepReaderTests(ITestOutputHelper output)
     /// </remarks>
     [Theory]
     [InlineData("Entrance", 11127.153962315318, 3869.905765164888, 6)]
-    [InlineData("Centre", 8596.859792177323, 3356.3065104703237, 12)]
+    [InlineData("Center", 8596.859792177323, 3356.3065104703237, 12)]
     [InlineData("Exit", 37296.620766718304, 11346.896280708595, 6)]
     public void APartWrittenByACadProgramIsReadToItsOwnMeasure(string name, double volume, double area, int faces)
     {

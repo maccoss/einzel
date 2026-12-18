@@ -262,10 +262,10 @@ public sealed class MagneticEdgeTests(ITestOutputHelper output)
             Bounded(mirror.Field, Vec3.Zero, Box(-0.006, 0.010)),
         })
         {
-            var magnetised = TrajectoryIntegrator.Integrate(
+            var magnetized = TrajectoryIntegrator.Integrate(
                 mirror.LaunchState(), mirror.Species, field, settings, mirror.DetectorPlane());
 
-            AssertSameFlight(plain, magnetised);
+            AssertSameFlight(plain, magnetized);
         }
     }
 
@@ -286,14 +286,14 @@ public sealed class MagneticEdgeTests(ITestOutputHelper output)
             new FieldRegion(-0.5, -0.2, -0.01, 0.01, -0.01, 0.01),
         })
         {
-            var magnetised = TrajectoryIntegrator.Integrate(
+            var magnetized = TrajectoryIntegrator.Integrate(
                 mirror.LaunchState(), mirror.Species, Bounded(mirror.Field, b, region), settings, mirror.DetectorPlane());
 
-            AssertSameFlight(plain, magnetised);
+            AssertSameFlight(plain, magnetized);
         }
     }
 
-    /// <summary>A metre of uniform accelerating field along x: no analytic drift, every step integrated.</summary>
+    /// <summary>A meter of uniform accelerating field along x: no analytic drift, every step integrated.</summary>
     private static TrajectoryResult Beamline(IElectrostaticField? withMagnet, out IonSpecies species)
     {
         species = IonSpecies.FromMassToCharge(50.0, 1);
@@ -313,7 +313,7 @@ public sealed class MagneticEdgeTests(ITestOutputHelper output)
     {
         // A strong magnet beside the beamline, and a short one on it whose B lies along the
         // velocity and so exerts nothing. A cyclotron cap taken once from the magnet's |B| and
-        // applied to every step costs hundreds of steps over the metre (a twentieth of a 3.3 us
+        // applied to every step costs hundreds of steps over the meter (a twentieth of a 3.3 us
         // period, on a 50 us flight); taken from B where the ion is, it costs nothing beside
         // the beamline and only the magnet's own few steps on it.
         var plain = Beamline(null, out _);
@@ -338,7 +338,7 @@ public sealed class MagneticEdgeTests(ITestOutputHelper output)
     [Fact]
     public void AStepFromOutsideDoesNotCarryTheIonCleanThroughAThinMagnet()
     {
-        // The uniform field lets the controller grow a step to most of the metre, and a 2 mm
+        // The uniform field lets the controller grow a step to most of the meter, and a 2 mm
         // magnet in the middle is then crossed in and out within one step. B along z turns the
         // ion: dv_y/dt = -omega v_x, so the transverse kick is exactly -omega times the 2 mm
         // crossed, whatever E along x does to v_x meanwhile.

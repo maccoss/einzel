@@ -33,7 +33,7 @@ public static class PathList
     /// <param name="directory">The directory to add.</param>
     /// <param name="expand">
     /// Expands environment variables in an entry before comparing, so an entry written as
-    /// <c>%LOCALAPPDATA%\...</c> is recognised. Null compares entries as written.
+    /// <c>%LOCALAPPDATA%\...</c> is recognized. Null compares entries as written.
     /// </param>
     /// <returns>The new value and whether it changed.</returns>
     /// <remarks>Appended rather than prepended: Einzel must not shadow a tool the user already has.</remarks>
@@ -89,11 +89,11 @@ public static class PathList
 
     private static bool Same(string entry, string directory, Func<string, string>? expand)
     {
-        var a = Normalise(expand is null ? entry : expand(entry));
+        var a = Normalize(expand is null ? entry : expand(entry));
 
-        return a.Length > 0 && string.Equals(a, Normalise(directory), StringComparison.OrdinalIgnoreCase);
+        return a.Length > 0 && string.Equals(a, Normalize(directory), StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string Normalise(string entry) =>
+    private static string Normalize(string entry) =>
         entry.Trim().Trim('"').Trim().TrimEnd('\\', '/');
 }

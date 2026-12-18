@@ -8,7 +8,7 @@ does that SIMION does not.
 Two things to know first.
 
 - **There has been no cross-validation against SIMION.** The project has no SIMION
-  licence. Einzel's numbers are checked against closed-form solutions, published
+  license. Einzel's numbers are checked against closed-form solutions, published
   instrument results, refinement studies and conservation laws instead. See
   [Validation](validation.md).
 - **Einzel is driven from files and a command line.** A project is a folder of JSON
@@ -35,7 +35,7 @@ Two things to know first.
 | Dielectrics | None | Conductors in vacuum or gas only |
 | PE view, contours | `einzel render surface` (PNG), `render section` (SVG/PDF), `render still` (PNG), the shell's viewport | The PE surface is headless and static (named views, coordinate planes); not yet in the window |
 | Trajectory quality (T.Qual) | Adaptive Dormand-Prince 5(4), tolerance ladder, energy drift | Tolerance-controlled, with the interval reported |
-| Simplex optimiser, batch mode | Study files: `scan`, `sweep`, `boundary`, `optimise` (Nelder-Mead, CMA-ES) | Every verb is batch; studies are declarative files |
+| Simplex optimizer, batch mode | Study files: `scan`, `sweep`, `boundary`, `optimize` (Nelder-Mead, CMA-ES) | Every verb is batch; studies are declarative files |
 | STL / CAD import | A `mesh` electrode reads an STL or a STEP file (3-D) | A closed solid, with a scale, turns about the axes and an offset; STEP faces on planes, cylinders, cones, spheres, tori and B-spline surfaces; no assemblies, no IGES |
 
 ## Potential arrays and Refine
@@ -52,7 +52,7 @@ solves it again before flying. See [Model format](model-format.md#solved-fields)
 What differs:
 
 - **Electrode surfaces are not snapped to the grid.** Einzel uses a cut-cell
-  (Shortley-Weller) discretisation: where a surface falls between two nodes, the
+  (Shortley-Weller) discretization: where a surface falls between two nodes, the
   stencil uses the exact fractional distance. A planar boundary swept across a cell
   solves to 3e-10 of the applied potential at every offset, and curved boundaries
   converge at second order (measured orders 2.00 and 1.95 on a coaxial pair). A
@@ -86,7 +86,7 @@ voltages between phases, and how a ramp sweeps them, all without re-solving insi
 a run. A four-rod quadrupole is one basis solve; a 48-ring funnel is two.
 
 What differs: **nothing is cached between runs.** Each `einzel run`, and each
-evaluation of a scan or optimisation, compiles the model and solves its field
+evaluation of a scan or optimization, compiles the model and solves its field
 again. There is no saved `.PA0` to fast-adjust from the command line. For 2-D and
 small 3-D models a solve takes well under a second to seconds; for large 3-D models
 it is the dominant cost, and `einzel estimate` tells you how much.
@@ -114,7 +114,7 @@ Einzel electrodes are primitives declared in the model file:
 
 Every coordinate and potential can be an expression over named parameters with
 units and bounds (`"boreRadius + wallThickness"`). Change one parameter and
-everything that depends on it moves; a scan or optimiser can vary it.
+everything that depends on it moves; a scan or optimizer can vary it.
 
 What Einzel does not have: **no general CSG** (no intersection, and no subtraction of an
 arbitrary solid; a union is simply electrodes at one potential
@@ -195,7 +195,7 @@ you:
   `Advisory`, `Qualified` and `ValidityViolation`, and appear on the terminal, in the
   JSON, in exported files and on figures. See [Warning codes](warning-codes.md).
 - **A manifest records how the result was made**: the model hash, engine version,
-  solver-behaviour version, seeds and machine. `einzel verify` tells you which
+  solver-behavior version, seeds and machine. `einzel verify` tells you which
   stored results no longer match their model.
 - **Regime checks.** With a gas declared, every run reports the Knudsen number,
   mean free path and collisions per flight, and gives a non-suppressible warning
@@ -243,7 +243,7 @@ each time step, adding forces, killing ions, recording data.
 Einzel has **no per-step user code, by design.** Extensions are Python programs
 that take a whole input and return a whole output, once per run, in a sandboxed
 subprocess. Their main use today is as a study objective (`"figureOfMerit":
-"ext:name"`), so an optimiser can drive a figure you compute yourself from the
+"ext:name"`), so an optimizer can drive a figure you compute yourself from the
 model's parameters and built-in figures. See [Extensions](extensions.md).
 
 Time-varying voltages are declared instead of programmed:
@@ -251,7 +251,7 @@ Time-varying voltages are declared instead of programmed:
 - **Drives:** a sinusoidal or rectangular (with duty cycle) generator on a solve,
   each electrode tapping it with a signed amplitude and a phase. Several named
   generators can drive one geometry. Phase can be an expression, which gives a
-  travelling wave.
+  traveling wave.
 - **Sequences:** ordered phases, each with a duration, setting parameters. A phase
   can change the transport mode (for example a gas-filled trap, then a vacuum
   flight).
@@ -268,7 +268,7 @@ Einzel's trajectory mode has two event-driven collision models, set in
 
 - `hardSphere`: elastic collisions off a declared cross-section, for residual gas
   up to about 1e-5 mbar.
-- `langevin`: polarisation capture from a declared polarisability, up to about
+- `langevin`: polarization capture from a declared polarizability, up to about
   1e-2 mbar.
 
 Above about 1e-2 mbar Einzel switches description rather than slowing down: the
@@ -280,7 +280,7 @@ can switch between the two modes. The gas can carry an imported velocity field a
 pressure field (VTK ImageData). See [Pressure](pressure.md).
 
 What differs: there is **no simple viscous drag term** and nothing equivalent to
-SDS's random-jump trajectories. Thermalisation, mobility drift and the trajectory
+SDS's random-jump trajectories. Thermalization, mobility drift and the trajectory
 versus density cross-check (`einzel compare`) are measured against closed forms.
 
 ## Charge repulsion and space charge
@@ -357,7 +357,7 @@ tolerances and the observed convergence order is reported. Energy drift is repor
 on every run against a budget of 1e-6. Steps are also capped by the field's own
 grid spacing, so an ion cannot step over a feature.
 
-## Optimisation and batch mode
+## Optimization and batch mode
 
 Every Einzel verb runs from the command line, so batch mode is the normal mode.
 Studies are JSON files naming a model, a figure of merit and what to vary
@@ -367,11 +367,11 @@ Studies are JSON files naming a model, a figure of merit and what to vary
 - `einzel sweep`: tolerance Monte Carlo over declared parameters, with
   one-at-a-time attribution of which parameter binds first.
 - `einzel boundary`: bisection onto a stability or transmission boundary.
-- `einzel optimise`: Nelder-Mead or CMA-ES over declared parameters, in a
-  normalised box, with warnings when the optimum sits on a bound.
+- `einzel optimize`: Nelder-Mead or CMA-ES over declared parameters, in a
+  normalized box, with warnings when the optimum sits on a bound.
 
 Scans and sweeps run their evaluations in parallel. `einzel estimate` gives the
-cost of a study before you run it. See [Optimisation](optimisation.md).
+cost of a study before you run it. See [Optimization](optimization.md).
 
 ## STL and CAD import
 
@@ -402,4 +402,4 @@ the version of the part it was made from. IGES is not read. See
   checked against closed forms on every change.
 - **An agent surface**: every command takes `--json`, and an MCP server
   (`einzel-mcp`) lets an agent share a live model with a person in the shell.
-- **Apache-2.0 licence**, no GPL dependency in the default build.
+- **Apache-2.0 license**, no GPL dependency in the default build.

@@ -16,7 +16,7 @@ Engine outward. Each references only what is above it in this list.
 | `Einzel.Project` | Project layout, run manifests, content hashing |
 | `Einzel.Extensions` | Extension manifest, schema check, and the sandboxed subprocess runner |
 | `Einzel.Render` | Projection, contouring, decimation, and the SVG and PDF writers |
-| `Einzel.Commands` | Command objects: every operation as one serialisable thing |
+| `Einzel.Commands` | Command objects: every operation as one serializable thing |
 | `Einzel.Cli` | The primary surface |
 | `Einzel.Mcp` | The live-session server, over one shared attributed journal |
 | `Einzel.Update` | The installed window's update check: the release feed, version policy, and the install and uninstall hooks. Referenced by the shell alone |
@@ -36,13 +36,13 @@ the command layer, and the others get it for free.
 
 **All three now exist, and the peer relationship is asserted rather than
 described.** Every MCP tool returns `CommandJson.Write` of the same outcome record
-the CLI serialises for `--json`, and a test compares the two **byte for byte**.
-One serialiser, one command object, so the surfaces cannot drift — and a warning
+the CLI serializes for `--json`, and a test compares the two **byte for byte**.
+One serializer, one command object, so the surfaces cannot drift — and a warning
 added to a result reaches an MCP client by being on the record rather than by
 anyone remembering to copy it across.
 
 **The shell is the third, and it is the one that tests the direction the invariant is
-really about.** Every action it takes is journalled as the `einzel` invocation that
+really about.** Every action it takes is journaled as the `einzel` invocation that
 would reproduce it (Amendment 25), so a capability with no command spelling cannot be
 added to the window. Twice a view has been blocked until a command existed — the model
 tree on `einzel outline`, the viewport on `ViewportCommand` — and both times the command
@@ -127,7 +127,7 @@ Where GPL functionality is genuinely useful it is invoked out of process as a to
 the user supplies, and its absence degrades a feature rather than blocking the
 platform. Note the distinction that makes this workable: parsing a *format*
 carries no obligation; linking a *library* does. `Directory.Packages.props`
-carries a licence note on every entry.
+carries a license note on every entry.
 
 ## The result envelope
 
@@ -147,7 +147,7 @@ To be exact about what is enforced: a caller can still write
 greppable rather than the path of least resistance.
 
 The rule survives to the wire. `MeasuredJson` is built *only* by deconstructing a
-`Measured`, so no serialiser here can emit a number alone even if someone tried.
+`Measured`, so no serializer here can emit a number alone even if someone tried.
 
 Preview status, extension attribution, and defect taint ride in the warning list
 at a non-suppressible severity rather than as separate fields, because they
@@ -171,7 +171,7 @@ constraint violated, the value observed, and a suggested correction.
 
 Validation collects *every* error rather than throwing on the first, because the
 recovery an agent wants is the whole list — fixing one unit per round trip is the
-behaviour this avoids.
+behavior this avoids.
 
 Codes are a compatibility surface that callers branch on. They are added, never
 reworded or repurposed.
@@ -184,12 +184,12 @@ AGENTS.md                                       generated + hand-written guidanc
 .einzel/                                        caches and trajectories; regenerable
 ```
 
-Everything defining a modelling effort is small, text, and diffable; everything
+Everything defining a modeling effort is small, text, and diffable; everything
 large is derived and discardable. `.einzel/` can be deleted without losing
 anything, because the run manifest fully determines the run.
 
 Nothing touches version control. A plain folder is the default and fully
-supported; `--vcs git` writes an ignore file and changes no behaviour anywhere
+supported; `--vcs git` writes an ignore file and changes no behavior anywhere
 else. Requiring a repository would reinstate exactly the barrier the project
 exists to remove.
 

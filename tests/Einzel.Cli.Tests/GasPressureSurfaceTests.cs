@@ -249,7 +249,7 @@ public sealed class GasPressureSurfaceTests : IDisposable
             ",\n      \"pressureField\": { \"path\": \"half.vti\", \"array\": \"pressure\", "
             + "\"unit\": \"mbar\" }")));
 
-        // Two per cent: the packet also diffuses, and the transit is a mean over an
+        // Two percent: the packet also diffuses, and the transit is a mean over an
         // arriving distribution rather than a single ion's flight.
         Assert.Equal(0.5, thinned / uniform, 0.02);
     }
@@ -345,7 +345,7 @@ public sealed class GasPressureSurfaceTests : IDisposable
     /// the same as reporting it, and the shortest spelling still loses it.
     /// </para>
     /// <para>
-    /// Outside the imported extent the edge density is continued. That is a modelling
+    /// Outside the imported extent the edge density is continued. That is a modeling
     /// choice rather than a measurement, and a pressure gradient is steepest at the ends
     /// of a pumped region — which is exactly where continuing the last plane is most
     /// likely to be wrong.
@@ -564,7 +564,7 @@ public sealed class GasPressureSurfaceTests : IDisposable
     /// It could not, and the refusal was correct at the time: resolving a referenced
     /// file needs the model document's own directory, and the seam between a study and
     /// the transport is a <c>Func&lt;CompiledModel, double?&gt;</c> with nowhere to put
-    /// a path. So a sweep, scan, optimisation or boundary search over a model declaring
+    /// a path. So a sweep, scan, optimization or boundary search over a model declaring
     /// a gas field was refused rather than run in a gas the document does not describe.
     /// </para>
     /// <para>
@@ -695,7 +695,7 @@ public sealed class GasPressureSurfaceTests : IDisposable
     /// <remarks>
     /// <para>
     /// GRD-8 gates on a number available without doing the work, and for the diffusive
-    /// mode that number is not modelled: the step is set by two stability limits
+    /// mode that number is not modeled: the step is set by two stability limits
     /// computable from the mesh, the mobility and the field, and <c>estimate</c> and
     /// <c>run</c> call the same function. A graded gas moves the mobility, so it moves
     /// both limits, and the two have to keep agreeing.

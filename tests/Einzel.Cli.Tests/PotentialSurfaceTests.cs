@@ -101,12 +101,12 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
         var (surface, _, _) = SurfaceCommand.Sample(
             model, new SurfaceRequest(BoxMm: [14, -10, 82, 10], Samples: 121));
 
-        var centre = surface.Plateaus.Single(p => p.Conductor == "centre");
-        Assert.Equal(500.0, centre.PotentialV, 9);
+        var center = surface.Plateaus.Single(p => p.Conductor == "center");
+        Assert.Equal(500.0, center.PotentialV, 9);
         Assert.Equal(0.0, surface.Plateaus.Single(p => p.Conductor == "entrance").PotentialV, 9);
         Assert.Equal(0.0, surface.Plateaus.Single(p => p.Conductor == "exit").PotentialV, 9);
 
-        var inside = Enumerable.Range(0, surface.Values.Count).Where(k => surface.Inside[k] == "centre").ToList();
+        var inside = Enumerable.Range(0, surface.Values.Count).Where(k => surface.Inside[k] == "center").ToList();
         Assert.NotEmpty(inside);
         Assert.All(inside, k => Assert.Equal(500.0, surface.Values[k], 9));
 
@@ -395,11 +395,11 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
         }
 
         var (cr, cg, cb) = brightest;
-        output.WriteLine($"centre: ({cr}, {cg}, {cb})");
+        output.WriteLine($"center: ({cr}, {cg}, {cb})");
         Assert.True(cr + cg + cb > 450 && cr + cg + cb < 765, $"the saddle's middle is the pale surface, got ({cr}, {cg}, {cb})");
     }
 
-    /// <summary>The scale is on the picture: a labelled bar is drawn left of the surface.</summary>
+    /// <summary>The scale is on the picture: a labeled bar is drawn left of the surface.</summary>
     [Fact]
     public void TheScaleIsDrawnOnThePictureUnlessAskedNotTo()
     {
@@ -582,7 +582,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     /// </summary>
     /// <remarks>
     /// The einzel lens's labels are "500 V" and "-3 V". Room for them used to be reserved once,
-    /// in millimetres at the first framing's scale, and the refit that made the room shrank the
+    /// in millimeters at the first framing's scale, and the refit that made the room shrank the
     /// scale under them.
     /// </remarks>
     [Fact]
@@ -648,7 +648,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
 
     /// <summary>
     /// Two elements that each have a conductor of one name are two plateaus, each at its own
-    /// potential, labelled by element.
+    /// potential, labeled by element.
     /// </summary>
     /// <remarks>
     /// A name is unique within one solve and no further. Keyed by name alone, the two were one
@@ -1085,12 +1085,12 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     }
 
     /// <summary>The wire mesh's depth bias is two pixels' worth, whatever the scene's size or shape.</summary>
-    /// <param name="across">The scene's extent across, in millimetres.</param>
+    /// <param name="across">The scene's extent across, in millimeters.</param>
     /// <param name="deep">Its extent in depth.</param>
     /// <param name="view">The named view.</param>
     /// <remarks>
-    /// Worked out here from what a framing is - so many pixels per millimetre across the screen,
-    /// so much depth per millimetre along the view - as a distance on screen. The fixed 4e-3 of
+    /// Worked out here from what a framing is - so many pixels per millimeter across the screen,
+    /// so much depth per millimeter along the view - as a distance on screen. The fixed 4e-3 of
     /// clip depth it replaces was a fraction of the scene's depth: about six pixels in the iso
     /// view and hundreds looking along a long box, which draws the mesh on the far side of a
     /// thin ridge through it.
@@ -1107,7 +1107,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
         var matrix = Framing.Around(corners, azimuth, elevation).Matrix(1.6);
         const int Width = 1600;
 
-        // Two points a millimetre apart along the screen's horizontal, and two a millimetre apart
+        // Two points a millimeter apart along the screen's horizontal, and two a millimeter apart
         // along the line of sight: the first pair says what a pixel is, the second what depth is.
         double Clip(int row, (double X, double Y, double Z) p) =>
             (matrix[row] * p.X) + (matrix[4 + row] * p.Y) + (matrix[8 + row] * p.Z) + matrix[12 + row];
@@ -1145,8 +1145,8 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
         foreach (var mm in new[] { new Einzel.Core.Geometry.Vec3(1.0, 0.5, 0.0), new Einzel.Core.Geometry.Vec3(8.5, 0.0, 0.0), new Einzel.Core.Geometry.Vec3(500.0, 0.0, 0.0) })
         {
             var row = probe.At(0, mm, 0.0);
-            var metres = FieldProbe.MillimetresToMetres(mm);
-            var status = probe.SamplePotential(in metres, 0.0, cycleMean: false, out var potential, out var distance, out var conductor, out var element, out _);
+            var meters = FieldProbe.MillimetersToMeters(mm);
+            var status = probe.SamplePotential(in meters, 0.0, cycleMean: false, out var potential, out var distance, out var conductor, out var element, out _);
 
             output.WriteLine($"({mm.X}, {mm.Y}) mm: {status}, {potential} V, {conductor}");
 
@@ -1464,8 +1464,8 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
             Assert.NotEqual(ProbeStatus.InsideConductor, row.Status);
             Assert.Equal(ProbeStatus.InsideConductor, probe.At(0, new Einzel.Core.Geometry.Vec3(15.0, 5.0, 0.0), 0.0).Status);
 
-            var metres = FieldProbe.MillimetresToMetres(new Einzel.Core.Geometry.Vec3(25.0, 5.0, 0.0));
-            probe.SamplePotential(in metres, 0.0, cycleMean: false, out _, out _, out var conductor, out _, out var held);
+            var meters = FieldProbe.MillimetersToMeters(new Einzel.Core.Geometry.Vec3(25.0, 5.0, 0.0));
+            probe.SamplePotential(in meters, 0.0, cycleMean: false, out _, out _, out var conductor, out _, out var held);
             Assert.Null(conductor);
             Assert.Null(held);
         }
@@ -1480,7 +1480,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     /// image. The probe once took every sum apart and mapped the pieces by position against the
     /// assembly's one-entry-per-element list, so the mirror image had no element: every point in
     /// it read as free space and its conductors drew no plateau - the planar mirror pair and both
-    /// Astral analysers among them. Checked in a cross-section and in a volume.
+    /// Astral analyzers among them. Checked in a cross-section and in a volume.
     /// </remarks>
     [Fact]
     public void BothHalvesOfAReflectedSolveAreConductors()
@@ -1538,7 +1538,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     /// <summary>The element a point's conductor belongs to is given only for a point in metal.</summary>
     /// <remarks>
     /// It used to answer for any point near a conductor - the vacuum on the axis of the einzel
-    /// lens's centre tube had element 0, against the method's own documentation.
+    /// lens's center tube had element 0, against the method's own documentation.
     /// </remarks>
     [Fact]
     public void AnElementIsGivenOnlyForAPointInMetal()
@@ -1593,12 +1593,12 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
         Assert.Equal([100.0, -100.0], leaves.Select(l => l.Held.HeldPotentialOf("plate", 0.0) ?? double.NaN));
 
         // Each conductor's label is one string, shared by every sample inside it: a name two
-        // elements share is labelled with its element, and that label was built per sample.
-        var (labelled, _, _) = SurfaceCommand.Sample(path, new SurfaceRequest(Plane: "xy", BoxMm: [-20, -10, 60, 10], Samples: 161));
+        // elements share is labeled with its element, and that label was built per sample.
+        var (labeled, _, _) = SurfaceCommand.Sample(path, new SurfaceRequest(Plane: "xy", BoxMm: [-20, -10, 60, 10], Samples: 161));
 
         foreach (var label in new[] { "plate (element 0)", "plate (element 1)" })
         {
-            var inside = labelled.Inside.Where(l => l == label).ToList();
+            var inside = labeled.Inside.Where(l => l == label).ToList();
 
             Assert.True(inside.Count > 1, $"{label}: {inside.Count} samples");
             Assert.All(inside, l => Assert.Same(inside[0], l));
@@ -1626,10 +1626,10 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
         // plane it has no metal. It was built with no side and named the reflected jaw, 20 mm
         // away beyond the plane, from a point the field's image does not answer at all.
         Assert.True(halves[1].Image!.ImageAbove);
-        var declaredSide = FieldProbe.MillimetresToMetres(new Einzel.Core.Geometry.Vec3(10.0, 5.0, 0.0));
+        var declaredSide = FieldProbe.MillimetersToMeters(new Einzel.Core.Geometry.Vec3(10.0, 5.0, 0.0));
         Assert.Equal(double.PositiveInfinity, halves[1].Shape.NearestConductor(in declaredSide, out var phantom));
         Assert.Null(phantom);
-        var imageSide = FieldProbe.MillimetresToMetres(new Einzel.Core.Geometry.Vec3(30.0, 5.0, 0.0));
+        var imageSide = FieldProbe.MillimetersToMeters(new Einzel.Core.Geometry.Vec3(30.0, 5.0, 0.0));
         Assert.True(double.IsFinite(halves[1].Shape.NearestConductor(in imageSide, out var real)));
         Assert.Equal("slitUpper", real);
     }
@@ -1642,7 +1642,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     /// <para>
     /// The declared half is solved in the declared box, and what lies beyond the plane is that
     /// box's image. A conductor declared from 18 mm to 40 mm against a mirror at 20 mm is
-    /// therefore metal from 18 to 22: the two millimetres on the near side, and their image.
+    /// therefore metal from 18 to 22: the two millimeters on the near side, and their image.
     /// </para>
     /// <para>
     /// The probe asked whether a conductor's ELEMENT was solved at a point, and a reflected
@@ -1703,11 +1703,11 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
 
             // The ion sees what the probe sees: the assembled field's absorber has no metal there.
             // The declared half's conductors were not gated at the plane, so the electrode declared
-            // past it stopped ions in the image's vacuum and was itemised as a loss.
+            // past it stopped ions in the image's vacuum and was itemized as a loss.
             var metal = (Einzel.Fields.IConductorBounded)Einzel.Fields.FieldAssembly.Build(probe.Model);
-            var beyondMetres = FieldProbe.MillimetresToMetres(beyond);
-            Assert.True(metal.SignedDistanceToConductor(in beyondMetres) > 0.0, "an ion would be stopped in vacuum");
-            Assert.True(metal.SignedDistanceToConductor(FieldProbe.MillimetresToMetres(image)) < 0.0, "the image's metal still stops it");
+            var beyondMeters = FieldProbe.MillimetersToMeters(beyond);
+            Assert.True(metal.SignedDistanceToConductor(in beyondMeters) > 0.0, "an ion would be stopped in vacuum");
+            Assert.True(metal.SignedDistanceToConductor(FieldProbe.MillimetersToMeters(image)) < 0.0, "the image's metal still stops it");
 
             // And the plateau stops where the image does.
             var (surface, _, _) = SurfaceCommand.Sample(path, new SurfaceRequest(Plane: planeName, BoxMm: box, Samples: 161));
@@ -1778,10 +1778,10 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
         // The same picture height at every sampling: the scale is made from the stated range.
         Assert.All(scales, scale => Assert.Equal(scales[0], scale, 12));
 
-        // A sample on the centre tube's face at the domain's edge is the tube's.
+        // A sample on the center tube's face at the domain's edge is the tube's.
         var (surface, probe, _) = SurfaceCommand.Sample(lens, new SurfaceRequest(Samples: 241));
         var onFace = Enumerable.Range(0, surface.Across.Count)
-            .Where(i => surface.Inside[i * surface.Deep.Count] == "centre")
+            .Where(i => surface.Inside[i * surface.Deep.Count] == "center")
             .ToList();
 
         Assert.Equal(-12.0, surface.Deep[0], 9);
@@ -1855,7 +1855,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     /// </summary>
     /// <remarks>
     /// A point on the plane is its own image, and both halves of the solve answered for it: the
-    /// 500 V centre tube of a lens written as one half and its mirror read 999.5 V on the plane,
+    /// 500 V center tube of a lens written as one half and its mirror read 999.5 V on the plane,
     /// in <c>probe</c> and at the middle column of a surface's default sampling.
     /// </remarks>
     [Fact]
@@ -2069,22 +2069,22 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     }
 
     /// <summary>
-    /// Earth is always labelled on the scale; an end that would sit on top of it gives way.
+    /// Earth is always labeled on the scale; an end that would sit on top of it gives way.
     /// </summary>
     /// <remarks>
-    /// Both ends were labelled whatever they collided with and earth only if it had room, so a
+    /// Both ends were labeled whatever they collided with and earth only if it had room, so a
     /// minimum a hair below zero took the foot's label and <c>0 V</c> was left out.
     /// </remarks>
     [Fact]
-    public void EarthIsAlwaysLabelledOnTheScale()
+    public void EarthIsAlwaysLabeledOnTheScale()
     {
         // 500 V over 500 pixels, text 20 pixels tall.
         static double Row(double volts) => 600.0 - volts;
 
-        // A minimum a hair below earth: earth is labelled, the minimum is not.
+        // A minimum a hair below earth: earth is labeled, the minimum is not.
         Assert.Equal([0.0, 500.0], SurfaceCommand.ScaleTicks(-0.4, 500.0, [], Row, 20.0));
 
-        // The control: a minimum clear of earth is labelled with it.
+        // The control: a minimum clear of earth is labeled with it.
         Assert.Equal([0.0, 500.0, -200.0], SurfaceCommand.ScaleTicks(-200.0, 500.0, [], Row, 20.0));
 
         // A surface wholly above earth still has earth at its foot, and a plateau where it fits.
@@ -2584,11 +2584,11 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
 
         // What the transport names when an ion strikes there is NOT this rule, and is left as
         // it was: the driven sum names the first member containing the point, the jaw. Loss
-        // itemisation (ACC-5) is not changed under a drawing; the probe picks by its own rule.
+        // itemization (ACC-5) is not changed under a drawing; the probe picks by its own rule.
         var (field, _, _) = Einzel.Fields.FieldAssembly.BuildMapped(b.Model);
         var sum = Assert.IsType<Einzel.Fields.DrivenSuperposedField>(field);
-        var metres = FieldProbe.MillimetresToMetres(point);
-        Assert.Equal("slitUpper", sum.ConductorAt(in metres));
+        var meters = FieldProbe.MillimetersToMeters(point);
+        Assert.Equal("slitUpper", sum.ConductorAt(in meters));
 
         // Under a cycle mean the held value comes from the field held at the operating point,
         // piece by piece, and each piece is still the element it was: the slit's jaws, the block
@@ -2788,7 +2788,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     public void TheProbeAnswersTheSameFromManyThreads()
     {
         var probe = FieldProbe.Open(Model("template", "quadrupole-rf"));
-        var point = FieldProbe.MillimetresToMetres(new Einzel.Core.Geometry.Vec3(1.0, 0.5, 0.0));
+        var point = FieldProbe.MillimetersToMeters(new Einzel.Core.Geometry.Vec3(1.0, 0.5, 0.0));
         var instants = Enumerable.Range(0, 64).Select(i => i * 0.0173e-6).ToArray();
 
         double Mean(double at)
@@ -2850,8 +2850,8 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     // The element the conductor a point is in belongs to, as the surface asks the probe for it.
     private static int? ElementAt(FieldProbe probe, Einzel.Core.Geometry.Vec3 positionMm)
     {
-        var metres = FieldProbe.MillimetresToMetres(positionMm);
-        probe.SamplePotential(in metres, 0.0, cycleMean: false, out _, out _, out _, out var element, out _);
+        var meters = FieldProbe.MillimetersToMeters(positionMm);
+        probe.SamplePotential(in meters, 0.0, cycleMean: false, out _, out _, out _, out var element, out _);
 
         return element;
     }
@@ -2974,11 +2974,11 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     }
 
     /// <summary>
-    /// The scale's marks are labelled against the span the bar draws, from earth, and a repeated
+    /// The scale's marks are labeled against the span the bar draws, from earth, and a repeated
     /// label is merged while every requested mark keeps its tick.
     /// </summary>
     [Fact]
-    public void EveryRequestedMarkIsKeptAndLabelledOnTheBarsSpan()
+    public void EveryRequestedMarkIsKeptAndLabeledOnTheBarsSpan()
     {
         // Earth, the top, and a plateau a rounding below it, on a bar from 0 to 1234.50003 V.
         var marks = SurfaceCommand.ScaleMarks(1234.5, 1234.50003, [0.0, 1234.50003, 1234.50001], "V");
@@ -3097,10 +3097,10 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
 
         var normals = SurfaceCommand.Compose(surface, 1.0, 2)[0].Meshes[0].Normals;
 
-        // Node (1, 1): across, the neighbour at x = 0 is the hole; the slope toward x = 2 is 20.
+        // Node (1, 1): across, the neighbor at x = 0 is the hole; the slope toward x = 2 is 20.
         Assert.Equal(-20.0, normals[3 * ((1 * 3) + 1)], 12);
 
-        // The control: a node with both neighbours finite has its central slope, (30 - 0) / 2.
+        // The control: a node with both neighbors finite has its central slope, (30 - 0) / 2.
         Assert.Equal(-15.0, normals[3 * ((1 * 3) + 0)], 12);
     }
 
@@ -3191,7 +3191,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
         Assert.Equal("ring", labels[3]);
 
         // And on a surface: three solves side by side, the first holding a conductor literally
-        // named as the second's plateau would be labelled.
+        // named as the second's plateau would be labeled.
         var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Model("example", "slit-transmission")))!;
         var fields = node["fields"]!.AsArray();
         var template = fields[0]!.DeepClone();

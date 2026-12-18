@@ -46,7 +46,7 @@ public sealed class DensityField
     /// <summary>Whether y is a radius.</summary>
     public bool Cylindrical { get; }
 
-    /// <summary>Density at a node, in ions per cubic metre.</summary>
+    /// <summary>Density at a node, in ions per cubic meter.</summary>
     /// <param name="i">Column.</param>
     /// <param name="j">Row.</param>
     /// <returns>The density.</returns>
@@ -60,7 +60,7 @@ public sealed class DensityField
     public double[] Values => _values;
 
     /// <summary>
-    /// The volume a node's cell occupies, in cubic metres.
+    /// The volume a node's cell occupies, in cubic meters.
     /// </summary>
     /// <param name="j">Row.</param>
     /// <returns>The volume.</returns>
@@ -77,8 +77,8 @@ public sealed class DensityField
 
         if (!Cylindrical)
         {
-            // A metre of depth in the invariant direction, so a "volume" here is an
-            // area per metre and every integral below is per metre of device.
+            // A meter of depth in the invariant direction, so a "volume" here is an
+            // area per meter and every integral below is per meter of device.
             return area;
         }
 
@@ -172,9 +172,9 @@ public sealed class DensityField
     }
 
     /// <summary>
-    /// The density at a point, in ions per cubic metre.
+    /// The density at a point, in ions per cubic meter.
     /// </summary>
-    /// <param name="x">Axial coordinate, in metres.</param>
+    /// <param name="x">Axial coordinate, in meters.</param>
     /// <param name="y">The other coordinate, or the radius in a cylindrical solve.</param>
     /// <returns>The density, and zero anywhere outside the tracked region.</returns>
     /// <remarks>
@@ -219,7 +219,7 @@ public sealed class DensityField
             + (fu * fv * this[i + 1, j + 1]);
     }
 
-    /// <summary>The largest density anywhere, in ions per cubic metre.</summary>
+    /// <summary>The largest density anywhere, in ions per cubic meter.</summary>
     public double Peak()
     {
         var peak = 0.0;
@@ -251,7 +251,7 @@ public sealed class DensityField
         return total;
     }
 
-    /// <summary>The population-weighted mean position, in metres.</summary>
+    /// <summary>The population-weighted mean position, in meters.</summary>
     /// <returns>Mean x and mean y.</returns>
     public (double X, double Y) Centroid()
     {
@@ -277,7 +277,7 @@ public sealed class DensityField
         return total > 0.0 ? (sumX / total, sumY / total) : (0.0, 0.0);
     }
 
-    /// <summary>The population-weighted standard deviation of position, in metres.</summary>
+    /// <summary>The population-weighted standard deviation of position, in meters.</summary>
     /// <returns>Spread in x and in y.</returns>
     /// <remarks>
     /// What replaces a packet's size when there are no particles to take a variance

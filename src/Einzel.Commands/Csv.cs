@@ -45,14 +45,14 @@ public static class Csv
         }
 
         // Quoted wherever it holds a comma, a quote, or any line break ReplaceLineEndings
-        // recognises - the set a comment is broken at - so a reader that splits rows at NEL, LS, PS
+        // recognizes - the set a comment is broken at - so a reader that splits rows at NEL, LS, PS
         // or FF does not split one inside a field.
         return field.AsSpan().IndexOfAny(Quoted) < 0
             ? field
             : "\"" + field.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
     }
 
-    // The line breaks string.ReplaceLineEndings recognises: CR, LF, NEL, LS, PS and FF.
+    // The line breaks string.ReplaceLineEndings recognizes: CR, LF, NEL, LS, PS and FF.
     private static readonly char[] LineBreaks = ['\r', '\n', '\u0085', '\u2028', '\u2029', '\f'];
 
     // What makes a field quoted: a comma, a quote, or one of those line breaks.
@@ -72,7 +72,7 @@ public static class Csv
         ArgumentNullException.ThrowIfNull(text);
 
         // A message ending in a line break would otherwise end in an empty "# " line - any line break
-        // ReplaceLineEndings recognises, so a trailing one of those is no "# " line either.
+        // ReplaceLineEndings recognizes, so a trailing one of those is no "# " line either.
         return "# " + text.TrimEnd(LineBreaks).ReplaceLineEndings("\n# ") + "\n";
     }
 

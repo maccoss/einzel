@@ -5,8 +5,8 @@ namespace Einzel.Transport;
 /// <summary>
 /// An ion's position and velocity: the integrated state, in SI.
 /// </summary>
-/// <param name="Position">Position, in metres.</param>
-/// <param name="Velocity">Velocity, in metres per second.</param>
+/// <param name="Position">Position, in meters.</param>
+/// <param name="Velocity">Velocity, in meters per second.</param>
 /// <remarks>
 /// Time is not a member. It is accumulated separately with Neumaier compensation
 /// (<see cref="Core.Numerics.CompensatedSum"/>) because it is the one scalar in

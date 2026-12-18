@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.3",
   "name": "multipole-guide",
-  "description": "An RF multipole guide of any even order, written once. poleCount rods sit on a circle at equal angles, alternating in drive phase, which is a quadrupole at 4, a hexapole at 6 and an octupole at 8 with nothing changed but that number. What separates them is the shape of the effective potential: a 2n-pole's pseudopotential goes as r^(2n-2), so a quadrupole's well is parabolic and confines tightly about the axis while an octupole's is nearly flat across the middle and steep at the wall. That is why a guide meant to hold a wide mass range is rarely a quadrupole. Note what the rods are sized by: rodFill is a fraction of the largest radius that fits without neighbours intersecting, because that largest radius depends on the pole count and a ratio carried over from a quadrupole puts a hexapole's rods through one another. At poleCount 4 the default reproduces Denison's classical 1.1468.",
+  "description": "An RF multipole guide of any even order, written once. poleCount rods sit on a circle at equal angles, alternating in drive phase, which is a quadrupole at 4, a hexapole at 6 and an octupole at 8 with nothing changed but that number. What separates them is the shape of the effective potential: a 2n-pole's pseudopotential goes as r^(2n-2), so a quadrupole's well is parabolic and confines tightly about the axis while an octupole's is nearly flat across the middle and steep at the wall. That is why a guide meant to hold a wide mass range is rarely a quadrupole. Note what the rods are sized by: rodFill is a fraction of the largest radius that fits without neighbors intersecting, because that largest radius depends on the pole count and a ratio carried over from a quadrupole puts a hexapole's rods through one another. At poleCount 4 the default reproduces Denison's classical 1.1468.",
   "parameters": {
     "poleCount": {
       "value": 6,
@@ -22,7 +22,7 @@
       "unit": "1",
       "minimum": 0.05,
       "maximum": 1.0,
-      "description": "Rod thickness as a fraction of the largest that fits without the rods touching. One means neighbouring rods are tangent. This is the knob rather than the rod ratio itself because the largest ratio that fits depends on the pole count - 2.414 for four rods, 1.000 for six, 0.620 for eight - so a ratio carried from a quadrupole to a hexapole puts the rods through one another. 0.475 reproduces Denison's classical quadrupole ratio of 1.1468 at poleCount 4."
+      "description": "Rod thickness as a fraction of the largest that fits without the rods touching. One means neighboring rods are tangent. This is the knob rather than the rod ratio itself because the largest ratio that fits depends on the pole count - 2.414 for four rods, 1.000 for six, 0.620 for eight - so a ratio carried from a quadrupole to a hexapole puts the rods through one another. 0.475 reproduces Denison's classical quadrupole ratio of 1.1468 at poleCount 4."
     },
     "rfAmplitude": {
       "value": 300,
@@ -69,7 +69,7 @@
     "maximumRodRatio": {
       "expression": "sinPi(1 / poleCount) / (1 - sinPi(1 / poleCount))",
       "unit": "1",
-      "description": "The largest rod radius, in inscribed radii, that leaves neighbouring rods tangent rather than intersecting. From the geometry: rod centres sit on a circle of r0 + rodRadius, adjacent centres are 2(r0 + rodRadius) sin(pi/N) apart, and that must be at least twice the rod radius."
+      "description": "The largest rod radius, in inscribed radii, that leaves neighboring rods tangent rather than intersecting. From the geometry: rod centers sit on a circle of r0 + rodRadius, adjacent centers are 2(r0 + rodRadius) sin(pi/N) apart, and that must be at least twice the rod radius."
     },
     "rodRatio": {
       "expression": "rodFill * maximumRodRatio",
@@ -81,13 +81,13 @@
       "unit": "mm",
       "description": "Derived from the ratio, so a scan of the ratio moves the rods rather than leaving them behind."
     },
-    "rodCentre": {
+    "rodCenter": {
       "expression": "inscribedRadius + rodRadius",
       "unit": "mm",
-      "description": "Radius of the circle the rod centres sit on: the inscribed radius plus one rod radius, so the nearest surface is at r0 whatever the ratio is."
+      "description": "Radius of the circle the rod centers sit on: the inscribed radius plus one rod radius, so the nearest surface is at r0 whatever the ratio is."
     },
     "domainHalfWidth": {
-      "expression": "rodCentre + rodRadius * housingClearance",
+      "expression": "rodCenter + rodRadius * housingClearance",
       "unit": "mm",
       "description": "Half-width of the solve domain, whose edge is the grounded housing."
     },
@@ -167,12 +167,12 @@
               },
               "index": "pole"
             },
-            "centreX": {
-              "expression": "rodCentre * cosPi(2 * pole / poleCount)",
+            "centerX": {
+              "expression": "rodCenter * cosPi(2 * pole / poleCount)",
               "unit": "mm"
             },
-            "centreY": {
-              "expression": "rodCentre * sinPi(2 * pole / poleCount)",
+            "centerY": {
+              "expression": "rodCenter * sinPi(2 * pole / poleCount)",
               "unit": "mm"
             },
             "radius": {

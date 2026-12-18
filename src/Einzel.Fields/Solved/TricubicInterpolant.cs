@@ -57,9 +57,9 @@ public sealed class TricubicInterpolant
     public static bool PermittedOnTrajectories => true;
 
     /// <summary>The interpolated value.</summary>
-    /// <param name="x">x, in metres.</param>
-    /// <param name="y">y, in metres.</param>
-    /// <param name="z">z, in metres.</param>
+    /// <param name="x">x, in meters.</param>
+    /// <param name="y">y, in meters.</param>
+    /// <param name="z">z, in meters.</param>
     /// <returns>The value.</returns>
     public double Value(double x, double y, double z)
     {
@@ -77,12 +77,12 @@ public sealed class TricubicInterpolant
     }
 
     /// <summary>The interpolated gradient.</summary>
-    /// <param name="x">x, in metres.</param>
-    /// <param name="y">y, in metres.</param>
-    /// <param name="z">z, in metres.</param>
-    /// <param name="gradX">Rate of change along x, per metre.</param>
-    /// <param name="gradY">Rate of change along y, per metre.</param>
-    /// <param name="gradZ">Rate of change along z, per metre.</param>
+    /// <param name="x">x, in meters.</param>
+    /// <param name="y">y, in meters.</param>
+    /// <param name="z">z, in meters.</param>
+    /// <param name="gradX">Rate of change along x, per meter.</param>
+    /// <param name="gradY">Rate of change along y, per meter.</param>
+    /// <param name="gradZ">Rate of change along z, per meter.</param>
     /// <remarks>
     /// Differentiated analytically rather than by finite differences of the
     /// interpolant. A difference would reintroduce a step size and with it a second

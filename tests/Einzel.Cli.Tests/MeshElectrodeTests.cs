@@ -333,8 +333,8 @@ public sealed class MeshElectrodeTests(ITestOutputHelper output) : IDisposable
             {
                 ["shape"] = "cylinder",
                 ["axis"] = "z",
-                ["centreX"] = new JsonObject { ["expression"] = "0", ["unit"] = "mm" },
-                ["centreY"] = new JsonObject { ["expression"] = "0", ["unit"] = "mm" },
+                ["centerX"] = new JsonObject { ["expression"] = "0", ["unit"] = "mm" },
+                ["centerY"] = new JsonObject { ["expression"] = "0", ["unit"] = "mm" },
                 ["radius"] = new JsonObject { ["expression"] = "boreRadius", ["unit"] = "mm" },
                 ["lower"] = new JsonObject { ["expression"] = "halfGap - clear", ["unit"] = "mm" },
                 ["upper"] = new JsonObject { ["expression"] = "halfGap + plateThickness + clear", ["unit"] = "mm" },

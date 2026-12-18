@@ -42,12 +42,12 @@ public sealed class SectionHoleTests(ITestOutputHelper output)
                 "minY": { "value": -8, "unit": "mm" }, "maxY": { "value": 8, "unit": "mm" },
                 "potential": { "value": 0, "unit": "V" },
                 "subtract": [
-                  { "shape": "disc", "centreX": { "value": 0, "unit": "mm" }, "centreY": { "value": 0, "unit": "mm" }, "radius": { "value": 5, "unit": "mm" } }
+                  { "shape": "disc", "centerX": { "value": 0, "unit": "mm" }, "centerY": { "value": 0, "unit": "mm" }, "radius": { "value": 5, "unit": "mm" } }
                 ]
               },
               {
                 "name": "rod", "shape": "disc",
-                "centreX": { "value": 0, "unit": "mm" }, "centreY": { "value": 0, "unit": "mm" },
+                "centerX": { "value": 0, "unit": "mm" }, "centerY": { "value": 0, "unit": "mm" },
                 "radius": { "value": 1.5, "unit": "mm" },
                 "potential": { "value": 100, "unit": "V" }
               }

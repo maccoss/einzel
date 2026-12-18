@@ -17,7 +17,7 @@ namespace Einzel.Transport.Collisions;
 /// <para>
 /// <b>Extracted rather than copied.</b> A computation duplicated across a seam is
 /// how a declared gas came to take part in a run and not in a figure of merit, and
-/// how <c>driftVelocity</c> came to be honoured by one transport mode and dropped
+/// how <c>driftVelocity</c> came to be honored by one transport mode and dropped
 /// by the other. The same reasoning applies to a coverage rule whose three cases
 /// took two attempts to get right.
 /// </para>
@@ -37,8 +37,8 @@ public sealed class SampledGrid
     /// <param name="countX">Nodes along x, at least one.</param>
     /// <param name="countY">Nodes along y.</param>
     /// <param name="countZ">Nodes along z.</param>
-    /// <param name="originSi">Position of node (0,0,0), in metres.</param>
-    /// <param name="spacingSi">Node spacing, in metres. Zero on an axis with one node.</param>
+    /// <param name="originSi">Position of node (0,0,0), in meters.</param>
+    /// <param name="spacingSi">Node spacing, in meters. Zero on an axis with one node.</param>
     /// <param name="values">
     /// The samples, x fastest then y then z - the order VTK reads an extent in and
     /// the order this engine writes one.
@@ -95,20 +95,20 @@ public sealed class SampledGrid
     /// <summary>Nodes along z.</summary>
     public int CountZ => _countZ;
 
-    /// <summary>Node spacing, in metres. Zero on an axis with one node.</summary>
+    /// <summary>Node spacing, in meters. Zero on an axis with one node.</summary>
     public Vec3 SpacingSi => _spacing;
 
-    /// <summary>The lower corner of the sampled region, in metres.</summary>
+    /// <summary>The lower corner of the sampled region, in meters.</summary>
     public Vec3 MinimumSi => _origin;
 
-    /// <summary>The upper corner, in metres.</summary>
+    /// <summary>The upper corner, in meters.</summary>
     public Vec3 MaximumSi => new(
         _origin.X + (_spacing.X * (_countX - 1)),
         _origin.Y + (_spacing.Y * (_countY - 1)),
         _origin.Z + (_spacing.Z * (_countZ - 1)));
 
     /// <summary>Interpolates every component at a point, into a caller's buffer.</summary>
-    /// <param name="point">Where, in metres.</param>
+    /// <param name="point">Where, in meters.</param>
     /// <param name="into">
     /// Where to write the result. At least <see cref="Components"/> long.
     /// </param>
@@ -174,7 +174,7 @@ public sealed class SampledGrid
     }
 
     /// <summary>Interpolates a one-component grid at a point.</summary>
-    /// <param name="point">Where, in metres.</param>
+    /// <param name="point">Where, in meters.</param>
     /// <returns>The value.</returns>
     /// <exception cref="InvalidOperationException">This grid is not a scalar one.</exception>
     public double ScalarAt(in Vec3 point)
@@ -193,7 +193,7 @@ public sealed class SampledGrid
     }
 
     /// <summary>Whether a point lies inside the sampled region.</summary>
-    /// <param name="point">The point, in metres.</param>
+    /// <param name="point">The point, in meters.</param>
     /// <returns><see langword="true"/> where the samples are data rather than an edge value.</returns>
     public bool Covers(in Vec3 point)
     {
@@ -208,7 +208,7 @@ public sealed class SampledGrid
     /// <summary>
     /// How much of a box lies outside the sampled region, as a volume fraction.
     /// </summary>
-    /// <param name="minimumSi">Lower corner of the box, in metres.</param>
+    /// <param name="minimumSi">Lower corner of the box, in meters.</param>
     /// <param name="maximumSi">Upper corner.</param>
     /// <returns>Zero when the box is wholly inside, one when it is wholly outside.</returns>
     /// <remarks>

@@ -21,16 +21,16 @@ namespace Einzel.Render;
 public static class Contours
 {
     /// <summary>A contour, in the plane's own coordinates.</summary>
-    /// <param name="Points">The vertices, in metres.</param>
+    /// <param name="Points">The vertices, in meters.</param>
     /// <param name="Closed">Whether the run closes on itself.</param>
     public sealed record Run(IReadOnlyList<(double U, double V)> Points, bool Closed);
 
     /// <summary>Traces one level of a scalar sampled on a regular grid.</summary>
     /// <param name="values">Samples, indexed [column, row].</param>
-    /// <param name="minU">Coordinate of column zero, in metres.</param>
-    /// <param name="minV">Coordinate of row zero, in metres.</param>
-    /// <param name="stepU">Column spacing, in metres.</param>
-    /// <param name="stepV">Row spacing, in metres.</param>
+    /// <param name="minU">Coordinate of column zero, in meters.</param>
+    /// <param name="minV">Coordinate of row zero, in meters.</param>
+    /// <param name="stepU">Column spacing, in meters.</param>
+    /// <param name="stepV">Row spacing, in meters.</param>
     /// <param name="level">The value to trace.</param>
     /// <returns>The contour runs, in no particular order.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="values"/> is null.</exception>
@@ -48,7 +48,7 @@ public static class Contours
         {
             for (var i = 0; i + 1 < columns; i++)
             {
-                // Corners anticlockwise from the bottom left, which is the ordering
+                // Corners counterclockwise from the bottom left, which is the ordering
                 // the case table below is written against.
                 var bottomLeft = values[i, j];
                 var bottomRight = values[i + 1, j];
@@ -113,9 +113,9 @@ public static class Contours
                     // one that keeps a saddle from being drawn as a crossing.
                     case 5:
                     {
-                        var centre = 0.25 * (bottomLeft + bottomRight + topRight + topLeft);
+                        var center = 0.25 * (bottomLeft + bottomRight + topRight + topLeft);
 
-                        if (centre > level)
+                        if (center > level)
                         {
                             segments.Add((Left(), Top()));
                             segments.Add((Bottom(), Right()));
@@ -131,9 +131,9 @@ public static class Contours
 
                     case 10:
                     {
-                        var centre = 0.25 * (bottomLeft + bottomRight + topRight + topLeft);
+                        var center = 0.25 * (bottomLeft + bottomRight + topRight + topLeft);
 
-                        if (centre > level)
+                        if (center > level)
                         {
                             segments.Add((Left(), Bottom()));
                             segments.Add((Right(), Top()));
@@ -157,10 +157,10 @@ public static class Contours
 
     /// <summary>Samples a scalar over a plane on a regular grid.</summary>
     /// <param name="plane">The plane.</param>
-    /// <param name="minU">Lower in-plane u, in metres.</param>
-    /// <param name="minV">Lower in-plane v, in metres.</param>
-    /// <param name="stepU">Column spacing, in metres.</param>
-    /// <param name="stepV">Row spacing, in metres.</param>
+    /// <param name="minU">Lower in-plane u, in meters.</param>
+    /// <param name="minV">Lower in-plane v, in meters.</param>
+    /// <param name="stepU">Column spacing, in meters.</param>
+    /// <param name="stepV">Row spacing, in meters.</param>
     /// <param name="columns">Sample columns.</param>
     /// <param name="rows">Sample rows.</param>
     /// <param name="scalar">What to sample, given a point in space.</param>

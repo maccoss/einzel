@@ -30,7 +30,7 @@ namespace Einzel.Render;
 /// </remarks>
 public static class SectionRenderer
 {
-    /// <summary>Ink colours, kept together so a figure reads as one drawing.</summary>
+    /// <summary>Ink colors, kept together so a figure reads as one drawing.</summary>
     private const string Ink = "#1a1a1a";
     private const string ConductorFill = "#c9ccd1";
     private const string ConductorEdge = "#4a4f57";
@@ -46,16 +46,16 @@ public static class SectionRenderer
     /// <summary>How far an extension line runs past the dimension line, in page mm.</summary>
     private const double ExtensionOvershootMm = 1.5;
 
-    /// <summary>Arrowhead length, in page millimetres.</summary>
+    /// <summary>Arrowhead length, in page millimeters.</summary>
     private const double ArrowLengthMm = 2.0;
 
-    /// <summary>Arrowhead half-width, in page millimetres.</summary>
+    /// <summary>Arrowhead half-width, in page millimeters.</summary>
     private const double ArrowHalfWidthMm = 0.6;
 
-    /// <summary>How far the text sits off the dimension line, in page millimetres.</summary>
+    /// <summary>How far the text sits off the dimension line, in page millimeters.</summary>
     private const double TextLiftMm = 1.8;
 
-    /// <summary>Radius of the marker showing where the ion is, in page millimetres.</summary>
+    /// <summary>Radius of the marker showing where the ion is, in page millimeters.</summary>
     private const double HeadRadiusMm = 0.9;
 
     /// <summary>Sides of the polygon standing in for that marker's circle.</summary>
@@ -67,7 +67,7 @@ public static class SectionRenderer
     /// <param name="Scene">The figure.</param>
     /// <param name="Warnings">Warnings carried onto the drawing, per GRD-2.</param>
     /// <param name="DecimationToleranceMm">
-    /// The bound every decimated polyline in the figure respects, in page millimetres.
+    /// The bound every decimated polyline in the figure respects, in page millimeters.
     /// </param>
     /// <param name="TrajectoryPoints">Points the trajectory kept after decimation.</param>
     /// <param name="TrajectoryPointsBeforeDecimation">Points it had before.</param>
@@ -253,9 +253,9 @@ public static class SectionRenderer
         // Flown before the extent is chosen, not after, because an analytic model has
         // no declared domain and the flight is then the only thing that says how big
         // the instrument is. The scaffolded reflectron launches and is caught within a
-        // few millimetres of the same place while the ion travels 1.3 m into the mirror
+        // few millimeters of the same place while the ion travels 1.3 m into the mirror
         // and back - so an extent taken from the source and the detector alone put the
-        // turning point 105 metres off a 160 mm page. It is one flight either way: this
+        // turning point 105 meters off a 160 mm page. It is one flight either way: this
         // is the same scout the trajectory drawing needed.
         var mode = Transport.TransportModes.All.FirstOrDefault(
             m => string.Equals(m.Name, model.TransportMode, StringComparison.OrdinalIgnoreCase));
@@ -316,7 +316,7 @@ public static class SectionRenderer
                 Path = "/widthMm",
                 Constraint = $"the page width must exceed twice the margin, {2.0 * spec.MarginMm:G3} mm, to leave any drawing area",
                 Observed = new ObservedValue(spec.WidthMm, "mm"),
-                Suggestion = "widthMm is the width of the page in millimetres of paper, not a window in the model; "
+                Suggestion = "widthMm is the width of the page in millimeters of paper, not a window in the model; "
                     + "160 mm is a full-page figure and 80 mm a column. To show part of a model, choose the "
                     + "section plane and offset rather than a narrower page",
             });
@@ -405,7 +405,7 @@ public static class SectionRenderer
                     + "instrument in it." + gap
                     + " Move the plane onto the metal with a render spec's 'plane' block - a "
                     + "device whose electrodes all sit off the beam plane, which is any "
-                    + "stripe-on-boards analyser, has nothing to draw on the plane the ion "
+                    + "stripe-on-boards analyzer, has nothing to draw on the plane the ion "
                     + "flies in",
                     WarningSeverity.Provenance),
             ];
@@ -510,7 +510,7 @@ public static class SectionRenderer
         if (densityLevels.Length > 0)
         {
             lines.Add(
-                "density contours, ions per cubic metre: "
+                "density contours, ions per cubic meter: "
                 + string.Join(", ", densityLevels.Select(v => v.ToString("G4", System.Globalization.CultureInfo.InvariantCulture))));
         }
 
@@ -652,8 +652,8 @@ public static class SectionRenderer
             // From the extent actually gathered, not from the separation of source and
             // detector. Those two coincide in any instrument that catches the ion where
             // it launched - the scaffolded reflectron does exactly that - and a pad
-            // taken from their separation is then a tenth of a millimetre around a
-            // flight of 1.3 metres.
+            // taken from their separation is then a tenth of a millimeter around a
+            // flight of 1.3 meters.
             var pad = 0.1 * Math.Max(1e-3, Math.Max(maxU - minU, maxV - minV));
 
             minU -= pad;
@@ -740,7 +740,7 @@ public static class SectionRenderer
     /// The density, as contour lines at decades below its peak.
     /// </summary>
     /// <returns>
-    /// The levels actually drawn, in ions per cubic metre, highest first - empty
+    /// The levels actually drawn, in ions per cubic meter, highest first - empty
     /// when there was no density left to draw.
     /// </returns>
     /// <remarks>
@@ -951,7 +951,7 @@ public static class SectionRenderer
         return (declared, cut, nearest);
     }
 
-    /// <summary>The smallest signed distance anywhere on the sampled plane, in metres.</summary>
+    /// <summary>The smallest signed distance anywhere on the sampled plane, in meters.</summary>
     /// <remarks>
     /// <b>This is the actionable half of the warning.</b> "No conductor lies on this plane"
     /// sends a reader looking for a bug; "the nearest conductor is 1.0 mm away" tells them
@@ -1013,7 +1013,7 @@ public static class SectionRenderer
                 continue;
             }
 
-            // Anticlockwise perpendicular, so a positive offset is consistently one side
+            // Counterclockwise perpendicular, so a positive offset is consistently one side
             // of the span whichever way round the ends were given.
             var nx = -dy / length;
             var ny = dx / length;
@@ -1312,7 +1312,7 @@ public static class SectionRenderer
         // The drawn trajectory has to be the one the run computes, and before this it
         // was not: both integrations went through the `collisions` parameter's default,
         // so a figure of a model declaring a gas drew the vacuum flight. On the
-        // thermalisation example that is 2778 mm against the 155 mm the ion reaches -
+        // thermalization example that is 2778 mm against the 155 mm the ion reaches -
         // eighteen times too far, silently, in the artifact most likely to be shown
         // detached from the result that would have contradicted it.
         //
@@ -1411,7 +1411,7 @@ public static class SectionRenderer
             return;
         }
 
-        // A round number of millimetres that occupies roughly a fifth of the
+        // A round number of millimeters that occupies roughly a fifth of the
         // drawing. A scale bar of 23.7 mm is arithmetically correct and useless.
         var wanted = 0.2 * (maxU - minU) * 1e3;
         var decade = Math.Pow(10.0, Math.Floor(Math.Log10(wanted)));

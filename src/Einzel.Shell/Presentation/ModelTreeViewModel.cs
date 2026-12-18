@@ -18,7 +18,7 @@ namespace Einzel.Shell.Presentation;
 /// <b>The unit is not decoration.</b> §16 asks for units on every field, and §9's rule
 /// that <c>{"energy": 4000}</c> is a validation error exists because unit ambiguity is
 /// the commonest source of silent wrongness. A row that showed 7 without saying
-/// millimetres would be reintroducing exactly that at the point of entry.
+/// millimeters would be reintroducing exactly that at the point of entry.
 /// </para>
 /// </remarks>
 public sealed class ParameterRow(ParameterOutline outline)
@@ -86,7 +86,7 @@ public sealed class ParameterRow(ParameterOutline outline)
     /// <para>
     /// The unit and the bounds, because those are what the label and the line beneath it show
     /// a sighted reader and neither is part of the box. A value read out as "50" without
-    /// "millimetres" is the unit ambiguity §9 refuses in a document, met at the keyboard.
+    /// "millimeters" is the unit ambiguity §9 refuses in a document, met at the keyboard.
     /// </para>
     /// <para>
     /// A ratio's unit is written <c>1</c>, which is right in a document and reads as "in 1"

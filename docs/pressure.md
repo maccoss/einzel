@@ -48,9 +48,9 @@ that exceeded it would bias the rate low, so `BoundExceeded` reports it rather t
 hiding it. The null fraction is reported too, because it is the cost of the method.
 
 Scattering is exact elastic kinematics — relative speed unchanged, isotropic in the
-centre of mass — rather than a drag coefficient. The polar angle is drawn from a
+center of mass — rather than a drag coefficient. The polar angle is drawn from a
 uniform **cosine**, not a uniform angle; the latter is the classic mistake and
-concentrates directions at the poles, which shows up as too little randomisation of
+concentrates directions at the poles, which shows up as too little randomization of
 transverse motion.
 
 ## What was checked, against what
@@ -61,7 +61,7 @@ Three targets, none of which this code produced.
 | --- | --- |
 | Langevin rate coefficient vs its closed form | exact to 1e-12 |
 | Scheduled collision rate vs n·σ·⟨g⟩ | **0.9966** over 12,041 collisions |
-| Thermalisation to (3/2)kT after 290 collisions | **1.0176** |
+| Thermalization to (3/2)kT after 290 collisions | **1.0176** |
 | Low-field mobility vs Mason–Schamp | **1.0323 ± 0.0380**, a 0.85σ discrepancy |
 | A vacuum flight, with and without a sampler attached | bit-identical |
 
@@ -73,7 +73,7 @@ sampling error, and the equipartition figure moved from 4.8% low to 1.8% high.
 **Equipartition is the sharpest of these** because it is exact and is not something
 the code knows: an ion left in a gas must arrive at (3/2)kT whatever it started
 with. It tests the scattering kinematics, the Maxwellian draw, and the isotropy all
-at once — get the centre-of-mass share wrong and the ion settles at the wrong
+at once — get the center-of-mass share wrong and the ion settles at the wrong
 temperature.
 
 **Mason–Schamp is the literature regression.** The ions get their drift by
@@ -92,7 +92,7 @@ rather than against a band chosen to fit.
 **A collision is an instant**, so it is the same kind of event as a sequencer switch
 — a known time — and lands the same way: the step is cut to it, with no root-find
 and no new machinery. A step that spanned one would average the velocity either side
-of the discontinuity that is the entire physics being modelled.
+of the discontinuity that is the entire physics being modeled.
 
 **The analytic field-free drift had to be bounded by it, not disabled.** A drift
 advances the ion in one shot and jumped straight over every scheduled collision —
@@ -102,14 +102,14 @@ two collisions the motion really is a straight line, so the analytic advance is 
 an approximation a gas invalidates, it is the exact solution over a shorter interval.
 
 **The turning-point step cap is fatal in a gas, for the same reason it is fatal in a
-driven field.** An ion thermalising in gas spends its whole life near a velocity
+driven field.** An ion thermalizing in gas spends its whole life near a velocity
 minimum, so the cap fires continuously. The symptom is not a slow run but a *wrong
 outcome*: an ion drifting in 1 mbar of nitrogen underflowed after eight steps and
 32 ns of a 300 µs flight and reported `StepSizeUnderflow` — a numerical failure
 standing in for ordinary physics. It is now off whenever collisions are present, as
 it already was for a driven field.
 
-## REG-2 is engine behaviour, not documentation
+## REG-2 is engine behavior, not documentation
 
 Every run with a declared gas reports its governing numbers, whether or not any of
 them crosses a threshold — a reader who sees a Knudsen number of 40 knows the run
@@ -251,7 +251,7 @@ trajectories in it to draw even if something wanted to, which is what RND-8 need
 be checkable rather than merely stated.
 
 **The flux uses Scharfetter–Gummel**, the exponentially-fitted upwind form. That
-matters for the same reason cut cells did in the field solver: centred differencing
+matters for the same reason cut cells did in the field solver: centered differencing
 here is not merely less accurate, it oscillates and produces negative densities as
 soon as drift outruns diffusion, which in a funnel it does everywhere. A negative
 density is not a small error — it is a quantity that has stopped meaning anything.
@@ -268,14 +268,14 @@ density is not a small error — it is a quantity that has stopped meaning anyth
 *built* so that its zero-flux state is exactly the Boltzmann factor: setting the flux
 to zero gives n_there/n_here = B(−P)/B(P) = exp(P), and P is precisely qΔφ/kT. So the
 discrete equilibrium is the continuous one, not an approximation converging to it —
-and anything worse than a per cent is a bug.
+and anything worse than a percent is a bug.
 
-**It found one.** A first version sampled the drift at the *cell centre* and used it
+**It found one.** A first version sampled the drift at the *cell center* and used it
 for both of that cell's faces. Where the field is uniform that is the same thing;
 where it varies, the two cells sharing a face disagree about how much crossed it, and
 the scheme stops conserving. A seeded equilibrium in a well drained from the middle
 at 4.7× per millisecond. The conservation test **passed throughout**, because its
-field was uniform — a test that passed for a reason that did not generalise.
+field was uniform — a test that passed for a reason that did not generalize.
 Everything about a face is now a property of the face: the exponent from the
 potential difference between the two nodes, the diffusivity from their average.
 
@@ -324,7 +324,7 @@ planes only. Internal and oblique planes are refused rather than silently reloca
 Moving a detector therefore requires moving the corresponding grid boundary too.
 
 `"mode": "diffusion"` now runs. A source becomes an initial density — a Gaussian at
-the source position with the cloud's declared spreads, normalised to the declared
+the source position with the cloud's declared spreads, normalized to the declared
 population — a detector becomes a collecting boundary, and an electrode becomes a
 region ions flow into and do not come back from.
 
@@ -378,7 +378,7 @@ which `mobility.outside-fit` says on the same report.
 ## What a diffusive run costs, before it starts
 
 GRD-8 gates on a number that has to be available without doing the work. For a
-diffusive run that number is **exact**, not modelled: the step is set by two
+diffusive run that number is **exact**, not modeled: the step is set by two
 stability limits, both computable from the mesh, the mobility and the field.
 
 | | predicted | actual |
@@ -409,8 +409,8 @@ worked around rather than understood.
 Between about 1e-2 and 10 mbar neither transport mode could describe a driven
 structure. Trajectory integration is outside its validity there; the diffusive
 mode steps a density through one static field, and a driven structure has none.
-That band is where ion funnels, travelling-wave guides and collision cells run,
-so the funnel's acceptance figures were a lower bound and the travelling-wave
+That band is where ion funnels, traveling-wave guides and collision cells run,
+so the funnel's acceptance figures were a lower bound and the traveling-wave
 guide could not be operated the way a real one is.
 
 `PonderomotiveField` wraps a driven field as the cycle average a slow ion feels.
@@ -560,7 +560,7 @@ samples whatever the ramp moves. Total evaluations fall 2.72x, and the wall cloc
 3.7x on an analytic drive — more than the count ratio, because a field evaluation
 costs more than a potential lookup, and more still where the field is solved.
 
-**And on the shipped TIMS analyser the cache does not hold, for a reason that is
+**And on the shipped TIMS analyzer the cache does not hold, for a reason that is
 not the cache's.** Its `walk` phase rebuilt the well at **30 of 30** assemblies,
 because the well at a fixed point genuinely moves between successive instants of
 the ramped field — by a relative 1.8e-5 at the median. Deterministic (asking the
@@ -620,7 +620,7 @@ ramp perpendicular to the drive has no covariance to enter through and biases
 nothing (5.96e-7 against 2.36e-4, four hundredfold). In this tunnel the DC
 gradient is axial and the quadrupole RF transverse, so on the axis they are
 orthogonal and there is no bias at all, and off-axis only the DC's radial
-component couples — which puts the shipped analyser's bias at **2e-6 or below**,
+component couples — which puts the shipped analyzer's bias at **2e-6 or below**,
 and that figure is an upper bound assuming full parallelism.
 
 ### And the jitter is the same term, carrying the phase the window opens at
@@ -638,8 +638,8 @@ against that closed form to every digit at 25, 100 and 400 V/m.
 
 A diffusive step is set by a stability limit, not by the drive, so it is never a
 whole number of RF periods and every assembly opens its window somewhere else in
-the cycle. **That is the jitter.** For the shipped analyser — 60 V over 46.6 mm in
-8 ms, 850 kHz, and the quadrupole field about a millimetre off axis — the closed
+the cycle. **That is the jitter.** For the shipped analyzer — 60 V over 46.6 mm in
+8 ms, 850 kHz, and the quadrupole field about a millimeter off axis — the closed
 form gives **1.94e-5 against the measured 1.8e-5**.
 
 **Refining the cycle sampling does not fix it.** As N grows `cot(π/N) → N/π`, so
@@ -648,7 +648,7 @@ property of averaging a ramp across a window rather than an under-sampled
 integral, and it says the fix is to keep the ramp out of the average rather than
 to average harder. Detrending the window instead of de-meaning it is also wrong:
 the least-squares slope of a sinusoid sampled over one period is not zero, so
-detrending removes `6/(N²−1)` of the well — 2.4 per cent at N = 16, five thousand
+detrending removes `6/(N²−1)` of the well — 2.4 percent at N = 16, five thousand
 times the jitter it would remove.
 
 What the pseudopotential is defined at is an *operating point*. The ramp sets the
@@ -682,7 +682,7 @@ implementer at once and the one that needs to disagree gets no compiler error. I
 `PonderomotiveField` is built, and the instant is a **required** parameter: a
 caller that does not know which operating point it means has no safe guess.
 
-Measured on the shipped analyser with an elution ramp, with the unfrozen path in
+Measured on the shipped analyzer with an elution ramp, with the unfrozen path in
 the same run as its control — because "the well no longer moves" is also what a
 field nobody sampled would report:
 
@@ -702,7 +702,7 @@ green, so nothing crossed a tolerance.
 `AnAmplitudeRampRebuildsTheWellAndADirectRampDoesNot` asserts a DC ramp rebuilds
 the well once, and its harness builds a *fresh field per instant*, baking the DC
 in as a constant. It was holding the operating point by hand. That is why it said
-"once" while the shipped analyser said thirty of thirty: it asserted the intended
+"once" while the shipped analyzer said thirty of thirty: it asserted the intended
 design and not the implementation, and the fix makes production do what it had
 always assumed.
 
@@ -711,7 +711,7 @@ larger than a variation nobody has explained is caching over that variation, and
 the same measurement says something a reader should know anyway: a ramped driven
 diffusive run's well is not the well to better than about 1e-5, so the number to
 settle is the jitter and not the tolerance. Until it is settled the saving is
-realised on ramps whose well is genuinely held and not on that model.
+realized on ramps whose well is genuinely held and not on that model.
 
 
 ## Electrodes absorb for the whole run, not only the seed
@@ -744,7 +744,7 @@ makes.
 
 **The seed's own overlap now joins the same ledger.** It used to be deleted after
 the launched population had already been counted, so launched, collected, remaining
-and the named losses did not add up — and an itemisation that does not add up is
+and the named losses did not add up — and an itemization that does not add up is
 worse than none, because it reads as complete.
 
 ## The gas can move, and the diffusive mode now sees it
@@ -754,7 +754,7 @@ models landed, and the event-driven side has always used it: a moving gas shifts
 the Maxwellian the ion scatters off. **The diffusive mode ignored it entirely** —
 declared, validated, carried through compilation, and dropped at the solver. That
 is the same shape as the two evidence-discarding bugs already recorded here: a
-declared input that one path honours and another silently does not.
+declared input that one path honors and another silently does not.
 
 Advection by a moving neutral **is not the gradient of anything**, so it cannot
 enter as a potential difference. It enters the Scharfetter–Gummel exponent
@@ -763,9 +763,9 @@ is — by the Einstein relation `q(phi_here - phi_there)/kT` *is* `v h / D` — 
 two simply add and the scheme stays exact for a linearly varying total drift.
 
 **Sampled at the face, averaged over its two nodes.** That is what keeps it
-conservative: the neighbouring cell computes the same average with the opposite
+conservative: the neighboring cell computes the same average with the opposite
 sign, so the two cells sharing a face agree about how much crossed it. Sampling the
-gas at the cell centre instead would repeat, exactly, the bug that made a seeded
+gas at the cell center instead would repeat, exactly, the bug that made a seeded
 Boltzmann equilibrium drain from the middle at 4.7x per millisecond.
 
 | Check | Result |
@@ -778,7 +778,7 @@ Boltzmann equilibrium drain from the middle at 4.7x per millisecond.
 Tight on purpose. Scharfetter–Gummel is exact for a drift that varies linearly
 across a cell and a uniform one trivially is, so the first moment is not an
 approximation converging with the mesh — it is the scheme's own answer, and a band
-wide enough for a discretisation error would accept a term that is merely the right
+wide enough for a discretization error would accept a term that is merely the right
 size. The reversed gas is the control: a sign error is invisible when the gas and
 the field push the same way.
 
@@ -787,7 +787,7 @@ that says which is carrying its ions — at 50 V/m and 30 m/s of gas, `gas.flow`
 says 6.5 and "the gas is carrying these ions, not the field". A model that declares
 *none*, above the 10⁻² mbar where spec figure 4 makes a velocity field a
 requirement rather than a benefit, gets `gas.stationary-above-flow-threshold`.
-A stationary gas is a modelling choice and it does not look like one in the output.
+A stationary gas is a modeling choice and it does not look like one in the output.
 
 **The event-driven mode refuses a flow field rather than ignoring one.**
 `CollisionSampler` schedules and draws without a position — `Collide` takes a time
@@ -820,12 +820,12 @@ Two things about finding it are worth more than the fix.
 
 **It was invisible until the ledger was made to close.** Before interior electrodes
 absorbed continuously and the seed's own overlap was accounted for, launched,
-collected, remaining and the named losses never had to add up — so a four per cent
+collected, remaining and the named losses never had to add up — so a four percent
 leak had nowhere to show.
 
 **Every conservation test in the suite was Cartesian**, where the weight is
-identically one. They passed for a reason that did not generalise, which is the same
-failure mode as the uniform-field conservation test that hid the cell-centred drift
+identically one. They passed for a reason that did not generalize, which is the same
+failure mode as the uniform-field conservation test that hid the cell-centered drift
 sample. The new test is cylindrical, and it is backed by an exact assertion on the
 weights — 4 on the axis, `1 ± h/2r` off it — because a conservation figure can be
 nearly right with a wrong weight and an exact 4 cannot.
@@ -852,7 +852,7 @@ is not uniform across a ring stack.
 ```
 
 **VTK ImageData, which is what this engine already writes.** No format to decide
-and no dependency to take: reading a *format* carries no licence obligation, and
+and no dependency to take: reading a *format* carries no license obligation, and
 linking a library would (RND-13). The path resolves against the **model document's
 own directory**, not the working directory, so a model means the same thing
 wherever the command is run from.
@@ -864,7 +864,7 @@ deliberate subset as EXT-7's JSON Schema one — the alternative is base64 and z
 inside a reader whose whole job is to get a few thousand numbers into an array.
 
 **Einzel consumes a velocity field and does not compute one.** That boundary is the
-same one §17 draws around visualisation. A compressible flow through a
+same one §17 draws around visualization. A compressible flow through a
 differentially pumped stack is a CFD problem, and a half-hearted one inside an
 ion-optics engine would be worse than none, because it would look like an answer.
 
@@ -890,7 +890,7 @@ inherent to sampling and is not something a reader can fix.
 **A caller that cannot resolve the path is refused, not run in a still gas.**
 Resolving needs the model file's directory, and a study or a figure of merit meets
 the transport without one. That is precisely the shape of the bug where
-`driftVelocity` was honoured by the event-driven mode and silently dropped by the
+`driftVelocity` was honored by the event-driven mode and silently dropped by the
 diffusive one, so the transport refuses rather than substituting a gas that stands
 still.
 
@@ -941,7 +941,7 @@ sitting conservatively under it.
 
 ## Crossing between the two modes (SEQ-1)
 
-Trajectory legs honour the declared gas with separate reproducible collision streams
+Trajectory legs honor the declared gas with separate reproducible collision streams
 per member and phase. With `direct` or `pic` space charge, they advance collectively
 through `PacketIntegrator`, using the surviving population and the packet's actual
 positions. The self-field is rebuilt at a phase boundary; the result names this and
@@ -955,8 +955,8 @@ excitation overrides, **transport mode**, and transition conditions", and SEQ-1
 adds that "a phase boundary may change transport mode; the conversion is explicit,
 reported, and named as a source of uncertainty".
 
-That is a real instrument's ordinary behaviour, not an exotic case. Ions are
-collected and thermalised in a gas-filled trap, where the description is a
+That is a real instrument's ordinary behavior, not an exotic case. Ions are
+collected and thermalized in a gas-filled trap, where the description is a
 density; then extracted into vacuum and flown, where it is trajectories. Until
 now the two modes were peers that could not hand anything to each other.
 
@@ -974,8 +974,8 @@ carrying a quantity the model assumes away. Also gone: which ion was where, so
 nothing downstream can correlate an outcome with a starting condition.
 
 Bilinear deposit, and the population is conserved **by construction** — the four
-weights sum to exactly one whatever the position, so no normalising pass is
-needed. Normalising afterwards would pass the same test while hiding a weighting
+weights sum to exactly one whatever the position, so no normalizing pass is
+needed. Normalizing afterwards would pass the same test while hiding a weighting
 error rather than preventing one, which is the argument the cloud-in-cell deposit
 already makes.
 
@@ -990,7 +990,7 @@ assumed is the assumption the diffusive description already made — a Maxwellia
 the gas temperature, plus the local drift μE.
 
 That is the right assumption and it is still an assumption. It is exactly right
-while the ions are in the gas that thermalised them, and wrong the moment anything
+while the ions are in the gas that thermalized them, and wrong the moment anything
 has happened faster than the momentum-transfer time. `transport.velocity-assumed`
 is a **validity violation** for that reason: a caller reading a flight time
 computed from invented velocities, who does not know they were invented, has been
@@ -1049,11 +1049,11 @@ converts, which a sequenced run that stays in one description does not.
 
 `SequencedRun` walks the phases. Each is an ordinary run of its own mode over its
 own duration, and the orchestration is the boundaries. On the shipped test
-instrument — launch, thermalise, extract:
+instrument — launch, thermalize, extract:
 
 ```
 settle       trajectory  ends    1.0 us  population 200  centroid x  11.370 mm
-thermalise   diffusion   ends   21.0 us  population 200  centroid x  11.370 mm  converted
+thermalize   diffusion   ends   21.0 us  population 200  centroid x  11.370 mm  converted
 extract      trajectory  ends   26.0 us  population 200  centroid x  11.380 mm  converted
 ```
 
@@ -1067,7 +1067,7 @@ outside. Position, the one thing both descriptions carry, survives to the fourth
 decimal.
 
 **The first phase may be the trap**, which is the ordering the requirement was
-written about — ions are collected and thermalised in a gas, and only then extracted.
+written about — ions are collected and thermalized in a gas, and only then extracted.
 Seeded through `DiffusionRun.Seed`, the same function a wholly diffusive `einzel run`
 uses, rather than a second implementation: `run` and `test` once computed one flight
 time two ways and disagreed by 1.3e-10, and the fix was to collapse them.
@@ -1097,7 +1097,7 @@ mode, because a model may declare `diffusion` and still have a sequence that lea
 it — the sequence is the more specific statement.
 
 ```
-packet centre 9.999117 mm
+packet center 9.999117 mm
 
   trap         diffusion   to    20.00 us   200 ions in     - trajectories  x  10.000 mm
   extract      trajectory  to    25.00 us   200 ions in   200 trajectories  x   9.999 mm  converted
@@ -1106,7 +1106,7 @@ sequence      1 mode conversion(s), 0 ions arrived
 ```
 
 **The dash is not a zero.** A diffusive phase has no trajectories at all, which is a
-different statement from having none left. And `packet centre` rather than
+different statement from having none left. And `packet center` rather than
 `final x`, because a sequenced run has no single ion whose final position it could
 be.
 
@@ -1157,7 +1157,7 @@ confinement test on a geometry that cannot confine measures nothing.
 
 **Found by a study, not by a test, which is why the check now exists.** Every study model in
 this project declares **256 intervals** in x while the shipped `tims-analyzer` template
-declares 512. On the analyser's own operating point 256 is **2.7 cells across the packet**,
+declares 512. On the analyzer's own operating point 256 is **2.7 cells across the packet**,
 and refining it moves the answer:
 
 | intervals | cell / mm | cells per sigma | arrival sigma / us | elution peak / V |
@@ -1167,11 +1167,11 @@ and refining it moves the answer:
 | 1024 | 0.067 | 10.6 | 107.31 | 21.149 |
 
 Richardson on the three gives an **observed order of 1.39** extrapolating to **102.8 us**, so
-256 intervals is about **30 per cent wide** and every resolving power taken from such a run is
-about 30 per cent low. The implicit step at a gain of 64 adds a further 3.4 per cent.
+256 intervals is about **30 percent wide** and every resolving power taken from such a run is
+about 30 percent low. The implicit step at a gain of 64 adds a further 3.4 percent.
 
 **The fourth column is what makes this reportable as a number rather than a caution.** The
-elution *voltage* is converged at all three meshes - 0.14 per cent across a fourfold
+elution *voltage* is converged at all three meshes - 0.14 percent across a fourfold
 refinement - so the error is in the width and nowhere else. A figure that is a position, a
 transit time or a transmission is not at risk; a width, a resolving power or anything derived
 from one is. `diffusion.packet-resolution` says which, on every run (REG-2), and
@@ -1179,7 +1179,7 @@ from one is. `diffusion.packet-resolution` says which, on every run (REG-2), and
 the measured error passes a fifth.
 
 **What the check cannot see, stated on it.** The packet is measured at its seed and at the end
-of the run, and a TIMS analyser's is narrowest **in between** - parked at its balance point,
+of the run, and a TIMS analyzer's is narrowest **in between** - parked at its balance point,
 at the equilibrium `sigma_z^2 = (kT/q)/|dE/dx|`, which is narrower than either. So passing is
 a floor on the coarseness rather than a certificate. Sampling every step would cost a full
 grid pass per step, which is why it is not done.
@@ -1204,13 +1204,13 @@ in one piece.
 TRN-2 makes a density the output of this mode the way a trajectory is the output of
 integration, and RND-8 forbids drawing lines through one. Until recently the
 prohibition had nothing on the other side of it: the mode's principal result could
-not be looked at in any form, only summarised into a transmission and a transit
+not be looked at in any form, only summarized into a transmission and a transit
 time.
 
 `einzel run --vtu` on a diffusive model now writes `<model>.density.vti` — VTK
-ImageData on the density grid, ions per cubic metre at the nodes, with the
+ImageData on the density grid, ions per cubic meter at the nodes, with the
 warnings recorded in the file's own header per GRD-2. Section 21's argument for
-VTU in Phase 1, that ParaView supplies the whole visualisation story before any
+VTU in Phase 1, that ParaView supplies the whole visualization story before any
 shell exists, applies to a density at least as strongly as to a field.
 
 `einzel render section` draws it too, as contour lines at **decades** below the
@@ -1235,7 +1235,7 @@ same assembled Scharfetter-Gummel coefficients the explicit path uses, and the
 load-bearing property is not the stability:
 
 > **Positivity survives a partial solve.** The update is
-> `n' = (n + dt Σ b n'_neighbour) / (1 + dt Σ a)`, and every term in it is
+> `n' = (n + dt Σ b n'_neighbor) / (1 + dt Σ a)`, and every term in it is
 > non-negative — the densities, the flux coefficients and the step. Each sweep is a
 > non-negative combination of non-negative numbers, so the iterate is a valid density
 > however far from converged it is. A scheme that went negative on the way would be
@@ -1261,8 +1261,8 @@ against a diffusion limit of 747 ns, a factor of 3,800:
 | implicit | 256 | 101 | 4.0 | 3.90 s | 17.7× | 0.427% |
 | implicit | 1024 | 26 | 4.9 | 3.22 s | 21.4× | 1.673% |
 
-**The error is exactly linear in the step** — 0.008 / 0.028 / 0.108 / 0.427 / 1.673 per
-cent for gains rising fourfold — which is textbook first-order backward Euler and is
+**The error is exactly linear in the step** — 0.008 / 0.028 / 0.108 / 0.427 / 1.673
+percent for gains rising fourfold — which is textbook first-order backward Euler and is
 itself a check that the implicit path is right rather than merely stable.
 
 **And it does not accumulate over a longer flight; it falls.** The same comparison over
@@ -1301,15 +1301,15 @@ that took hours takes minutes.
 Stability and positivity are cheap to satisfy and cannot see a wrong operator. What can
 is the **Boltzmann equilibrium**: Scharfetter-Gummel is built so that its zero-flux
 state is exactly `n_there/n_here = B(-P)/B(P) = exp(P)`, with P precisely `q dφ/kT`. That
-is a property of the *space* discretisation, so backward Euler must hold it at any step
+is a property of the *space* discretization, so backward Euler must hold it at any step
 — the right-hand side is already the fixed point.
 
 **It holds to 8.9e-16 in log density over three decades, at a step a thousand times the
 explicit limit, in two steps and two sweeps.** One sweep per step, because the previous
-density *is* the answer and Gauss-Seidel recognises it immediately.
+density *is* the answer and Gauss-Seidel recognizes it immediately.
 
 The test was verified by breaking the solve the way a real mistake would — gathering a
-neighbour with this cell's outward coefficient instead of its inward one. That stays
+neighbor with this cell's outward coefficient instead of its inward one. That stays
 non-negative and stays stable, and **the non-negativity tests still passed**; the
 equilibrium moved by factors of 6 to 18.
 
@@ -1445,12 +1445,12 @@ that.
 
 `"pressureField": { "path": "...", "array": "...", "unit": "mbar" }` on the gas block,
 read as VTK ImageData like the velocity field and for the same reasons: it is the format
-this engine already writes, reading a *format* carries no licence obligation where
+this engine already writes, reading a *format* carries no license obligation where
 linking a library would (RND-13), and ASCII only, refused by name rather than misread.
 
 ### The unit is required, and that is section 9's rule rather than a new one
 
-The velocity field has no unit field because a CFD velocity is metres per second
+The velocity field has no unit field because a CFD velocity is meters per second
 essentially always. A pressure is not: vacuum work is quoted in mbar and torr at least
 as often as in pascals, and **a file read as pascals when it holds mbar is a gas a
 hundred times too thin**, which looks entirely plausible and never announces itself.
@@ -1502,7 +1502,7 @@ would be exceeded wherever the field is denser than declared, and **an exceeded 
 biases the rate low**.
 
 The thinning is short-circuited on `IsGraded`, and that is load-bearing rather than an
-optimisation: with a uniform density it would accept with probability exactly one and
+optimization: with a uniform density it would accept with probability exactly one and
 *still consume a random draw*, moving every subsequent number in the stream. A seeded run
 has to be bit-identical to what it was before a pressure field could be declared.
 
@@ -1537,7 +1537,7 @@ ratio.
 The first version of the equivalence test used Langevin only, and **a mutation that made
 the local density read return the declared scalar did not fail it** — because the
 Langevin branch short-circuits its thinning where the density is uniform, so a *flat*
-imported field never reads a position at all. Correct behaviour, and no test of the read.
+imported field never reads a position at all. Correct behavior, and no test of the read.
 Running the same test under both collision models fixed it.
 
 The graded-gas test had the same weakness in a different form. It asserted that a ramp
@@ -1554,7 +1554,7 @@ tests fail, and treat the ones that did not as untested rather than as corrobora
 ### The cost gate had to be re-derived, and the first version was 50% out
 
 GRD-8 gates on a number available without doing the work, and for the diffusive mode
-that number is not modelled: the step is set by two stability limits computable from the
+that number is not modeled: the step is set by two stability limits computable from the
 mesh, the mobility and the field, and `estimate` and `run` call the same function. A
 graded gas moves the mobility, so it moves both limits.
 
@@ -1635,10 +1635,10 @@ set by every loader, so any consumer can resolve a referenced file the same way
 `einzel run` does. **Null stays the safe value.** A model compiled from a string has no
 directory and its consumer is refused rather than handed a uniform stationary gas, so a
 loader that forgets degrades to the refusal — the direction a mistake here should fail
-in. It is never serialised, so no absolute machine path reaches a manifest.
+in. It is never serialized, so no absolute machine path reaches a manifest.
 
 All four study drivers take the directory alongside the document now, so a **sweep,
-scan, optimisation or boundary search over a model with an imported field runs**. The
+scan, optimization or boundary search over a model with an imported field runs**. The
 warning survives that seam too — the ledger reports `gas.pressure-imported` with its
 per-evaluation count, which is what distinguishes "on a corner of the box" from "on
 every draw".
@@ -1699,7 +1699,7 @@ width follows `sqrt(seed^2 + 2 D t)` with `D = mu kT / q` from the Einstein rela
 
 **And the width does not care about the drift**, which is the stronger half: 1.0865935 mm
 with no field, 1.0865873 at 2 kV/m, and the same at 5 kV/m - identical to the seventh digit
-while the packet is carried a hundred millimetres downstream. Diffusion is isotropic and a
+while the packet is carried a hundred millimeters downstream. Diffusion is isotropic and a
 uniform drift does not broaden a packet; a scheme that let it would fail here while passing
 every arrival-time check there is.
 
@@ -1709,7 +1709,7 @@ window so the width is of the whole packet rather than of whatever survived.
 **And the driven half ships too**, once the format gap it was blocked on was closed. The
 equilibrium width in a harmonic effective well is `sqrt(kT / (m omega_sec^2))` - a closed
 form - but the well of a *solved* rod geometry is not the ideal one, so writing the ideal
-formula against it would assert a few per cent of modelling difference as though it were
+formula against it would assert a few percent of modeling difference as though it were
 arithmetic. What was missing was an **analytic** driven field: the format offered
 `fieldFree`, `uniform`, `halfSpaceUniform`, `solved2d` and `solved3d`, and every driven
 field was solved. `idealQuadrupoleRf` closes that - the class had existed in
@@ -1719,7 +1719,7 @@ field was solved. `idealQuadrupoleRf` closes that - the class had existed in
 `m(v' + nu v) = q E0 cos(Omega t)` the depth is `q E0^2 / (4 m (Omega^2 + nu^2))` rather
 than Dehmelt's `q E0^2 / (4 m Omega^2)`, with `nu = q / (m mu)` from the declared mobility.
 At 1 mbar and 1 MHz that is `nu/Omega = 0.34` and a suppression of **0.896**, so the
-collisionless formula is ten per cent away - and the measurement lands on the collisional
+collisionless formula is ten percent away - and the measurement lands on the collisional
 one to **1.2e-6**:
 
 | drive | measured | closed form | |
@@ -1774,7 +1774,7 @@ Re-solved only when the density has moved, against a declared tolerance, and the
 and peak potential are reported on every such run — REG-2's rule applied to a new quantity.
 A reader who sees a peak of a millivolt against a thermal `kT/q` of 26 mV knows the packet's
 own charge was asked about and did not matter; one who sees nothing cannot tell that from its
-never having been modelled. Both numbers are **absent rather than zero** where none was asked
+never having been modeled. Both numbers are **absent rather than zero** where none was asked
 for, and a sequenced run reports them per phase, because a hold and the pulse after it carry
 the same ions at very different densities.
 
@@ -1799,7 +1799,7 @@ by exactly one quantity, the potential their total charge raises, and that is wh
 | two mobilities parking, against `v_gas / (K·slope)` | 3.19 mm against 3.19, 6.38 against 6.38 |
 | the position ratio, against the mobility ratio | **2.000 against 2.000** |
 | a second population present, mean field **off** | **0 of 4257 nodes** of the first differ |
-| the same, mean field **on** | first displaced **−91.6 µm**, away from its neighbour |
+| the same, mean field **on** | first displaced **−91.6 µm**, away from its neighbor |
 | equal and opposite polarities | **exactly 0 V and 0 C**, against 0.652 V for one alone |
 | the shared step | 1.509 ns, set by the quicker species, **10.0×** shorter than the sluggish one needed |
 
@@ -1840,7 +1840,7 @@ for whichever ion it came from, silently, so that case is refused by name.
 Nothing chooses the refresh tolerance, and a driven mixture with a mean field recomputes the
 cycle-averaged well over the whole grid at every re-sample: the well cache exists only on the
 ramped path, so a re-sample driven by the density's own charge rebuilds it from scratch. That
-is the dominant cost of a driven mean-field run and the obvious next optimisation.
+is the dominant cost of a driven mean-field run and the obvious next optimization.
 
 
 ## What a driven diffusive step costs, decomposed
@@ -1986,7 +1986,7 @@ beam alone, to 0 in the last digit, since everything is linear in the density.
 | a tube fed at one end, collecting at the other, held after eight transits | rate x L/(mu E) | 1.0045 of it |
 | the same, delivered to the collector | the rate | 1.000 |
 | its ledger: held + collected + lost against injected | equal | to 3e-14 |
-| the corpus drift tube through `einzel run`, held | 211.1 us of beam (closed form) | 212.9 us, 0.86 per cent over, as its own packet's transit is |
+| the corpus drift tube through `einzel run`, held | 211.1 us of beam (closed form) | 212.9 us, 0.86 percent over, as its own packet's transit is |
 
 **What it does not do.** The beam has one shape and one rate for the whole run - it is on in
 every diffusive phase, and a gate that shuts turns it away by its field, not by switching the

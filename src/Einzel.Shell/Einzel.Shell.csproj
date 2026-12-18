@@ -44,7 +44,7 @@
       the shell owns layout, input, the interactive viewport and the update check, and
       owns no physics, no validation rules, no file format knowledge and no render
       output. Amendment 25 adds the constructive half - every action here must be
-      expressible as a CLI invocation and journalled as one, so a capability with no
+      expressible as a CLI invocation and journaled as one, so a capability with no
       command spelling cannot be added to the window, and a person's session hands over
       to an agent in the same vocabulary.
     </Description>

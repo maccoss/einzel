@@ -16,7 +16,7 @@ For the three things anyone usually wants, go elsewhere:
 | --- | --- |
 | **What the model currently claims, and what is guessed** | `docs/device-templates.md` |
 | **What the papers say**, paraphrased and cited | `docs/literature-targets.md` §4 |
-| **The traps that generalise beyond this device** | `docs/lessons.md` |
+| **The traps that generalize beyond this device** | `docs/lessons.md` |
 
 What this page is still good for: the raw measurements, recorded so they need not be
 recomputed; the wrong turns, with what each cost and what caught it; and the pixel
@@ -58,8 +58,8 @@ reproduced on one flight (§20). The 10% in flight time is the guessed mirror de
 not on the full track**, where the same designs give R = 60-70 at the acceptance with a first-order
 coefficient 25x the half-oscillation one (§23). The mirrors carry to the full track exactly (c1 = -0.012
 with the foil off, against the half-oscillation's 0.012); **the foil adds c1 ≈ -0.27 on its own** and is
-the whole gap. Either the real mirrors cancel it or the real foil shape lacks it (§23). `einzel optimise` over
-three electrode depths, maximising resolving power at the published ±2.5% acceptance, takes
+the whole gap. Either the real mirrors cancel it or the real foil shape lacks it (§23). `einzel optimize` over
+three electrode depths, maximizing resolving power at the published ±2.5% acceptance, takes
 the model from **R = 1,086 to 47,657** at that acceptance and to **150,036 at ±0.5%** and
 **317,944 at ±0.25%** — 44× the shipped design, from a three-minute search (§18). The
 published potentials were always compatible with the published resolving power; what was
@@ -69,7 +69,7 @@ missing was a geometry fitted to them, and the seam to fit it through.
 amplitude; the published requirement is that it be constant to **5e-6**, and the ion foil's
 stated job is to "counter ToF aberrations induced by the converging ion mirrors" — exactly
 that. The dedicated paper on it (Grinfeld et al., Nucl. Instrum. Methods Phys. Res. A 1060 (2024) 169017) **is in `papers/`** - obtained by interlibrary loan, text extracted, and read into §1a. The other half is that these mirrors have no
-time-energy focus and cannot have one, because Thermo's optimised potential coefficients are
+time-energy focus and cannot have one, because Thermo's optimized potential coefficients are
 applied here to guessed electrode depths — which is what finally makes the depth fit
 well-posed (§16).
 
@@ -77,7 +77,7 @@ well-posed (§16).
 
 | | | where |
 | --- | --- | --- |
-| the ion flies the analyser | 120.058 µs against a predicted 120.1 — *on the earlier 3-D skeleton* | §3 |
+| the ion flies the analyzer | 120.058 µs against a predicted 120.1 — *on the earlier 3-D skeleton* | §3 |
 | drift rate | 1374 m/s against `v·sinθ` = 1374 | §3 |
 | a z-invariant geometry exerts no axial force | v_z held at 1371.2 m/s over 20 reflections and 411 mm of drift, **exactly** | §13 |
 | drift impulse per reflection | **V·sin(2α) exactly** — ratio 1.000000000 at three tilts, and unchanged by an eightfold change of mirror gradient | §13 |
@@ -90,13 +90,13 @@ well-posed (§16).
 
 The controls carry more weight than the values. A parallel pair reporting the same drift
 rate in every segment *to the last digit* is what says the deceleration is the convergence
-and not a numerical artefact; the tilted case is meaningless without it.
+and not a numerical artifact; the tilted case is meaningless without it.
 
 ### Where the two numbers stand
 
 **Reversal: reproduced.** The drift impulse of one reflection is `V·sin(2α)` exactly, from
 three conservation facts and with no reference to the electrode design (§13) — 22.4519 m/s
-at the published spacer, confirmed to 0.05% on the drift distance. That is 31 to 38 per cent
+at the published spacer, confirmed to 0.05% on the drift distance. That is 31 to 38 percent
 of what the published reversal needs, and the ion foil supplies the rest: measured, a graded
 foil closes it (§15).
 
@@ -112,19 +112,19 @@ m/z 200; these are m/z 500.
 | | model R | scaling |
 | --- | --- | --- |
 | as shipped, mirrors unfitted | 760 at ±2.5% | **`21.5/s`** — first-order limited |
-| `d2` = 36 mm, `c1` cancelled | 2,044 at ±2.5%; **1,138,010 at ±0.1%** | **`1.2/s²`** — second-order limited |
+| `d2` = 36 mm, `c1` canceled | 2,044 at ±2.5%; **1,138,010 at ±0.1%** | **`1.2/s²`** — second-order limited |
 | with a 300 K thermal cloud on top | 1.31 | the drift, not the mirror (§16) |
 
-| **optimised over `d1`, `d2`, `d3`** | **47,657 at ±2.5%; 317,944 at ±0.25%** | `~800/s` — first-order limited with `c1` 27× smaller |
+| **optimized over `d1`, `d2`, `d3`** | **47,657 at ±2.5%; 317,944 at ±0.25%** | `~800/s` — first-order limited with `c1` 27× smaller |
 
 **The scaling is what identifies the binding order**, and `R·s` or `R·s²` holding constant
 across a 25-fold range of spread is how each row above was established rather than asserted.
 
 Three things follow, all of which cost a wrong turn to learn. **`|c1|` is the wrong thing to
-minimise** — R does not peak where `c1` is cancelled, because `c2` binds at the acceptance.
-**The spread you optimise at picks the geometry** — at ±2.5% a scan prefers `d2` = 44 mm and
-by ±0.1% that choice is six-fold worse than `d2` = 36. And **maximising R balances the orders
-rather than cancelling one**, so it buys a resolving power at an operating point but not a
+minimize** — R does not peak where `c1` is canceled, because `c2` binds at the acceptance.
+**The spread you optimize at picks the geometry** — at ±2.5% a scan prefers `d2` = 44 mm and
+by ±0.1% that choice is six-fold worse than `d2` = 36. And **maximizing R balances the orders
+rather than canceling one**, so it buys a resolving power at an operating point but not a
 change of scaling; changing the scaling is what [B]'s "third-order temporal focus" and its
 two `TE` correction vectors are for (§18).
 
@@ -151,16 +151,16 @@ two `TE` correction vectors are for (§18).
    §17 at the published pair and see whether the reversal still lands in 310-360 mm.
 2. ~~**Get Grinfeld, Stewart, Makarov, Nucl. Instrum. Methods Phys. Res. A 1060 (2024)
    169017**~~ — **it is in `papers/` and its Table 1 is now in §1a.** What is left of this
-   item is the *stripe shape*: the paper gives the optimisation as a five-coefficient
+   item is the *stripe shape*: the paper gives the optimization as a five-coefficient
    polynomial, and §16's requirement (drift period constant to 5e-6) is what it is solved
-   against. Read that section before optimising the foil blind.
-3. **Optimise the foil's 16-slice profile for drift isochronicity**, if (2) does not simply
+   against. Read that section before optimizing the foil blind.
+3. **Optimize the foil's 16-slice profile for drift isochronicity**, if (2) does not simply
    give the answer. 16 parameters, and the first thing here that genuinely wants
    `Einzel.Sweeps`.
 4. **Fit `d1..d4` against the energy focus.** The figure of merit is **`R × spread`**,
    measured at 21.5 and constant across a 25-fold range of spread, which says the
-   first-order energy term is uncancelled. §13 forbids fitting the depths against the
-   reversal; this is the target they do control, and cancelling first order should move
+   first-order energy term is uncanceled. §13 forbids fitting the depths against the
+   reversal; this is the target they do control, and canceling first order should move
    `R × spread` by orders rather than per cents.
 5. **Table 1's `C⁽¹⁾` perturbation**, ~2.5 ppm/V per unit `TE1` — differential, so it
    does not wait on (4).
@@ -184,7 +184,7 @@ marker before trusting any number in them. The three corrections that matter mos
 
 ## 1. What this is trying to be
 
-A three-dimensional model of the **Thermo Astral** analyser: an asymmetric-track
+A three-dimensional model of the **Thermo Astral** analyzer: an asymmetric-track
 multi-reflection time-of-flight instrument. Published, and used here:
 
 ### 1a. The design paper's principal parameters
@@ -199,7 +199,7 @@ in `papers/` and is not tracked.
 | nominal drift length | 335 mm | 334.76 mm, **fitted** and matching |
 | effective mirror separation | 641 mm | 625 mm cap-to-cap, from a different source |
 | number of oscillations | 25 | 25, **fitted** and matching |
-| flight path in the analyser | ~32 m | 31.27 m flown |
+| flight path in the analyzer | ~32 m | 31.27 m flown |
 | ion acceleration voltage | 4000 V | 4000 V, used |
 | **mirror convergence angle** | **stated as an angle** | 0.56 mm, **fitted** |
 | **nominal injection angle** | **1.78°** | **2.29°, fitted** |
@@ -232,7 +232,7 @@ sources carry almost all of it:
   drawn to scale and is measured in §11.
 - **[B]** Stewart et al., *J. Mass Spectrom.* **2024**;59(4):e5006 -
   <https://doi.org/10.1002/jms.5006>. "Crowd control of ions in the Astral analyzer." Space
-  charge, and by far the most detailed published account of how the analyser is *operated*.
+  charge, and by far the most detailed published account of how the analyzer is *operated*.
 
 A third, the ion processor, is the source of the injected packet and is registered
 separately in `docs/literature-targets.md`: Stewart, Grinfeld et al., *J. Am. Soc. Mass
@@ -245,7 +245,7 @@ identical, so this is written out once and referred to throughout.
 
 | | |
 | --- | --- |
-| flight path | **>30 m** — metres, and the commonest thing to misremember as an oscillation count |
+| flight path | **>30 m** — meters, and the commonest thing to misremember as an oscillation count |
 | **total** oscillations, whole flight | **24 to 26** |
 | oscillations **outbound**, to the drift reversal | **12 to 13** ([A]: "the first 12–13 oscillations", then "the following 12–13") |
 | reflections per oscillation | **2** — 30 m / 24 = 1.25 m, and the turning points are 625 mm apart, so a round trip is 1.25 m |
@@ -256,7 +256,7 @@ comparison in §§13 to 15 is against *reflections outbound*, and the drift-per-
 figure the published set implies is 335 / 25 = **13.40 mm**. A measurement reported in
 oscillations must be halved before it is compared with anything here.
 
-#### The analyser
+#### The analyzer
 
 | | | |
 | --- | --- | --- |
@@ -270,7 +270,7 @@ oscillations must be halved before it is compared with anything here.
 
 #### What [A] says, verbatim, about the track
 
-Checked against the PMC full text rather than recalled. Each of these bears on a modelling
+Checked against the PMC full text rather than recalled. Each of these bears on a modeling
 decision and the wording matters:
 
 > After the first reflection, the inclination angle of ion packets is adjusted by the
@@ -312,7 +312,7 @@ attributes to the foil. Recorded as open rather than resolved.
 > to the ion processor**.
 
 And from [B], the second prism is also the *drift focusing* control: detuning it by ±5 V
-moved the analyser "slightly detuned from its apex" and made space-charge overtones
+moved the analyzer "slightly detuned from its apex" and made space-charge overtones
 appear sooner. So the second prism sets both the drift angle and where the drift focus
 lands, which is one knob and not two.
 
@@ -332,7 +332,7 @@ where `e0` is the nominal ion energy. Table 1 of [B]:
 | U3 | 0.916 | -0.715 | 0.032 |
 | U4 | 1.503 | -2.963 | -0.361 |
 
-- **C(0)** was optimised for flat oscillation time versus energy over **4000 ± 100 V**. This
+- **C(0)** was optimized for flat oscillation time versus energy over **4000 ± 100 V**. This
   is the set the template carries.
 - **TE1 = 0.01 shifts the `(t|e)` dependence by a constant ~2.5 ppm/V** across the populated
   energy range, "correspondingly sparing the spatial focusing of the mirrors".
@@ -352,14 +352,14 @@ Note also that the design condition is a **third-order** temporal focus, not fir
 
 #### The injection chain [B]
 
-Ions arrive already bunched. None of this is modelled yet (§7).
+Ions arrive already bunched. None of this is modeled yet (§7).
 
 | | |
 | --- | --- |
 | Extraction from the ion processor | **±900 V pulsed "push and pull"** on opposing halves of the trapping structure, through an extraction slot |
 | Trap axial confinement | auxiliary DC electrodes, **wedged**, **4 mm long**, biased **-5 V**, hosted in the equatorial splits of the RF electrodes |
 | Trap RF | **4.5 MHz**; amplitudes used 1000 Vp-p and 1400 V, **1800 V maximum** |
-| On entry to the analyser | accelerated to **4 keV**, shaped by **a pair of rectangular einzel lenses** (Lens 1, Lens 2) |
+| On entry to the analyzer | accelerated to **4 keV**, shaped by **a pair of rectangular einzel lenses** (Lens 1, Lens 2) |
 | Injection angle set by | **a pair of prism-shaped deflectors** - plate electrodes above and below the beam, where the angle of the plate against the trajectory induces the deflection |
 
 #### What happens to the packet in the drift [B]
@@ -391,7 +391,7 @@ Three things follow that the model must eventually satisfy and does not:
 
 #### Space charge [B]
 
-Not modelled here, and it is not an excuse for the resolving-power gap - space charge only
+Not modeled here, and it is not an excuse for the resolving-power gap - space charge only
 degrades, and this model has none. Recorded because it bounds what "good" means.
 
 | | |
@@ -399,7 +399,7 @@ degrades, and this model has none. Recorded because it bounds what "good" means.
 | Resonant (in-peak, similar m/z) effects become strong | **~1e3 ions in peak** |
 | Self-bunching and coalescence | **~1e4 charges in peak** |
 | 50 k resolving power crossing, isolated MRFA | **2500 ions in peak** |
-| the same, with the trapped cloud broadened by other calibrants | **5000** - broadening the *trap* population makes the analyser more tolerant |
+| the same, with the trapped cloud broadened by other calibrants | **5000** - broadening the *trap* population makes the analyzer more tolerant |
 | Trapped charges within the device's linear capacity | 30 k yes; **100 k and 300 k beyond it** |
 | Primary effect of a space charge load | **shifts the focal plane**, roughly correctable by adjusting a single potential (TE1) |
 | m/z dependence | low m/z loses the most resolution (deeper RF well, higher charge density); high m/z shows a positive m/z shift |
@@ -408,7 +408,7 @@ degrades, and this model has none. Recorded because it bounds what "good" means.
 knowing before comparing any simulated number against a measured one.
 
 **Not published: the electrode lengths and apertures.** They are what the published
-coefficients were optimised against, so they are the free parameters of an inverse problem
+coefficients were optimized against, so they are the free parameters of an inverse problem
 — find a geometry consistent with the published potentials *and* the published acceptance
 window. If patent literature later gives real dimensions, they check what this found, which
 is a stronger result than being handed them.
@@ -424,7 +424,7 @@ wearing the right dimensions.
 ### Committed and green (1,101 tests)
 
 - **`astral-mirror.json`** — the 2-D five-electrode mirror at published potentials, with
-  `d1..d4` as free lengths. `AstralMirrorStudy` drives the shipped optimiser over them.
+  `d1..d4` as free lengths. `AstralMirrorStudy` drives the shipped optimizer over them.
 - **Tilted boxes** (`tiltAxis`, `tiltHalfTurns`) — the convergence is now expressible.
   Measured proportional down to **a thousandth of a cell**. Half turns, so `1.0` is 180°
   and a right angle is `0.5`; the Astral's 200 µm over 350 mm is `1.8e-4`.
@@ -473,7 +473,7 @@ Depth must be measured from each mirror's **mouth** inward, so U4 (+6012 V, the 
 sits *furthest* from the beam and U1 (−7360 V, accelerating) nearest it. The first generator
 measured depth from x = 0, which put the reflector at the mouth — the ion met +6012 V on
 arrival instead of being accelerated in. Combined with bug 1 it escaped to **x = 4643 mm**
-in a 635 mm analyser and then coasted, which is where the 20 M steps went.
+in a 635 mm analyzer and then coasted, which is where the 20 M steps went.
 
 ### It is a shipped template now, and parametric
 
@@ -483,14 +483,14 @@ einzel new models/astral.json --from-template astral-3d
 
 The hand-written generator this page used to carry is gone: the geometry is a template with a
 **declared parameter surface**, so `convergence`, `injectionAngle`, `driftLength`, `boardGap`
-and the four electrode depths are things a study can scan, sweep or optimise rather than
+and the four electrode depths are things a study can scan, sweep or optimize rather than
 numbers to regenerate a file for. It reproduces the hand-written skeleton exactly — 128.3455
 µs, x = 508.35, z = 340.00, both ways.
 
 Two things about writing it are worth knowing before you edit it:
 
 - **Every length must be a declared parameter.** The grammar has no unit literals, so
-  `mouth - 20` is metres minus a pure number and is refused. That is why `vacuumPad`,
+  `mouth - 20` is meters minus a pure number and is refused. That is why `vacuumPad`,
   `boardThickness` and `detectorInset` exist as parameters rather than as constants.
 - **Use unary minus, not `0 - x`.** A dimensionless zero satisfies any dimension in some
   positions and not as the left operand of a subtraction; `-halfGap` always works.
@@ -517,10 +517,10 @@ First, the tilt reaches the solved field, and proportionally — the potential o
 | 200 µm | **7.417 V** |
 | 800 µm | **30.91 V** |
 
-4.167x for a 4x tilt: proportional, as the cut-cell measurement predicted at millimetre
+4.167x for a 4x tilt: proportional, as the cut-cell measurement predicted at millimeter
 scale and this confirms at instrument scale.
 
-Then the drift velocity along the analyser, per 40 mm segment:
+Then the drift velocity along the analyzer, per 40 mm segment:
 
 | segment | parallel boards | converging 800 µm |
 | --- | --- | --- |
@@ -531,7 +531,7 @@ Then the drift velocity along the analyser, per 40 mm segment:
 | 320 → 340 | **1374.34** | **1174.03** |
 
 **The parallel control is constant to the last digit printed**, which is what a
-translationally invariant analyser must do — there is no axial force for it to feel. The
+translationally invariant analyzer must do — there is no axial force for it to feel. The
 converging case decelerates monotonically, and the decrements grow: 11, 30, 38, 48, 73 m/s.
 
 **And pushed further, it reverses.** At 12.8 mm of convergence the ion never reaches the
@@ -541,23 +541,23 @@ detector: it goes out to z = 314 mm, stops, and comes back to z = 64 mm.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | z mm | 198.6 | 231.8 | 258.1 | 291.0 | **313.9** | 281.1 | 250.6 | 224.3 | 64.4 |
 
-That is the asymmetric track's defining behaviour, and it is what a generic MR-TOF cannot do.
+That is the asymmetric track's defining behavior, and it is what a generic MR-TOF cannot do.
 
 ### Two things this measurement is NOT
 
-> **Partly settled.** The Neumann-face caveat below is real and has since been measured: it is worth about 11 per cent, converged at 50 mm of z padding, and grounding those faces instead pins the ion in z entirely. See *The drift faces are worth 11 per cent*.
+> **Partly settled.** The Neumann-face caveat below is real and has since been measured: it is worth about 11 percent, converged at 50 mm of z padding, and grounding those faces instead pins the ion in z entirely. See *The drift faces are worth 11 percent*.
 
 
 **It is not quantitative near the z boundaries, and the reason is a boundary condition that
 is now wrong.** The skeleton declares both z faces Neumann because stripe electrodes make
 the geometry repeat along the drift — which was true while the boards were parallel and is
 **false the moment they converge**. A Neumann face is a mirror, so beyond z = 350 the gap
-widens again and beyond z = 0 likewise: the modelled instrument is a bowtie, not a wedge.
+widens again and beyond z = 0 likewise: the modeled instrument is a bowtie, not a wedge.
 The returning velocities above (−2045 m/s against +1180 outbound) are larger than a
 conservative axial well should give, and that asymmetry is the most likely place the wrong
 boundary shows.
 
-**Fixing it is a modelling question, not an engine one.** A real analyser ends in deflectors
+**Fixing it is a modeling question, not an engine one.** A real analyzer ends in deflectors
 and an ion foil, not in a symmetry plane. Until those exist, take the deceleration and the
 reversal as demonstrated and the numbers as indicative.
 
@@ -587,8 +587,8 @@ reverses. The 1.0° profile:
 | z mm | 207.8 | 264.3 | **321.3** | 305.2 | 233.8 | 134.1 | 7.7 | −118.8 | −245.2 |
 | drift m/s | +656 | +565 | +380 | **−108** | −476 | −664 | −843 | −843 | −843 |
 
-**The turn-around happens inside the modelled region** — at z ≈ 321 mm of a 350 mm domain —
-so it is not an artefact of the boundary. The flat −843 m/s at the end is the ion having
+**The turn-around happens inside the modeled region** — at z ≈ 321 mm of a 350 mm domain —
+so it is not an artifact of the boundary. The flat −843 m/s at the end is the ion having
 left the solve box, where the field is now zero and it genuinely coasts; before the
 out-of-domain fix it would have been flung by a fabricated field instead.
 
@@ -624,7 +624,7 @@ convergence rather than an accumulating error.
 every convergence including zero — a window shorter than the phenomenon measures the window.
 The ceiling is now 2.5x each angle's own ballistic transit.
 
-**Qualifications the search itself reports**: `boundary.below-acc6` (bisected to 1 per cent,
+**Qualifications the search itself reports**: `boundary.below-acc6` (bisected to 1 percent,
 where ACC-6 asks for 1/500), `TRAJECTORY_INCOMPLETE` on the reversed side, which is what a
 reversed ion *is*, and `ENERGY_DRIFT_EXCEEDS_BUDGET` at this 4 mm cell.
 
@@ -638,13 +638,13 @@ from PubMed Central) measures it:
 | --- | --- |
 | beam spatial profile | Gaussian, **6σ = 2.4 mm**, so **σ = 0.4 mm** |
 | and it matches | the 2.5 mm length of the negative auxiliary DC trapping electrodes |
-| temperature | the room temperature of the buffer gas it thermalised in |
+| temperature | the room temperature of the buffer gas it thermalized in |
 | extraction | orthogonal, after a 4 kV lift, RF quenched at a zero crossing, ±900 V push/pull |
 | slot | 8 mm long × 0.8 mm wide |
 | tuning | acceleration voltages set to the **first time-focus** |
 
 **Substituting the measured packet changes nothing**, and the arithmetic said so first: a
-20 per cent change in a term worth 742 ns cannot move a total dominated by 41,423 ns of
+20 percent change in a term worth 742 ns cannot move a total dominated by 41,423 ns of
 thermal spread. R went 6.56 → 6.51.
 
 | | invented 0.5 mm | measured 0.4 mm |
@@ -665,20 +665,20 @@ The run raises `spacecharge.ignored` as a non-suppressible violation, and the ef
 "Crowd control of ions in the Astral analyzer" (Stewart et al., *J. Mass Spectrom.* 2024;
 59(4):e5006, doi:10.1002/jms.5006 — full text now extracted and registered in §1) calls
 space charge "the Achilles' heel of all high-resolution ion optical devices" and identifies
-two mechanisms for this analyser: a **resonant effect between ions of similar m/z in flight**,
+two mechanisms for this analyzer: a **resonant effect between ions of similar m/z in flight**,
 and **expansion of trapped packets prior to extraction**. The remedies described are
 operational — optimum operating points and compensated ion mirror calibration.
 
 **But it cannot explain the gap here, and the direction is the reason.** Space charge only
 degrades resolving power. This model does not include it, so **R = 6.5 is an upper bound on
 what this geometry can do** — while the instrument reaches beyond 100,000 *with* space charge
-present. The optics modelled here are therefore wrong by more than four orders, not fewer.
+present. The optics modeled here are therefore wrong by more than four orders, not fewer.
 
 **And one phrase in that abstract is independent confirmation of where the focusing lives:**
-it describes the analyser as "incorporating ion focusing via a pair of converging ion
+it describes the analyzer as "incorporating ion focusing via a pair of converging ion
 mirrors". The convergence is not only the drift-reversal mechanism measured above — it is the
 focusing element. That is the same conclusion the acceptance decomposition reached from the
-other direction, and it puts `d1..d4` at the centre of both.
+other direction, and it puts `d1..d4` at the center of both.
 
 ### What was wrong with all three measurements below
 
@@ -710,7 +710,7 @@ same as one never emitted.
 **2. It was a scan along a trade, and was written up as a scan in one variable.**
 `mouth = d4`, so the mirror's back sits at the cap and its mouth at depth `d4` — which is
 **physically right for a fixed envelope**, since a deeper mirror must reach further toward
-the centre. What it is not is a free depth axis: at a fixed 625 mm cap-to-cap, depth and
+the center. What it is not is a free depth axis: at a fixed 625 mm cap-to-cap, depth and
 field-free length are one degree of freedom, not two, and scaling `d1..d4` walks the
 mirrors together:
 
@@ -723,7 +723,7 @@ mirrors together:
 So the far ends of that scan are not deeper versions of one instrument, they are different
 points on the depth-against-drift trade, and comparing them needs saying which. **Varying
 depth at fixed field-free length is a different question and needs a bigger envelope**, not
-a different parameterisation — `mouth` freed from `d4` would just put the mirror's back
+a different parameterization — `mouth` freed from `d4` would just put the mirror's back
 outside the cap.
 
 **3. A bisection is only comparable across runs that share a bracket.** The confirming
@@ -747,15 +747,15 @@ and the deceleration constant:
 | reversal convergence `v_z0²/(2kZ)` | 1.4145 mm |
 | the same, bisected in 11 evaluations | 1.2513 mm |
 
-**Two runs against eleven, agreeing to 14 per cent**, and what comes back is a physical
-constant rather than a bracket that means nothing outside its own range. The 14 per cent
+**Two runs against eleven, agreeing to 14 percent**, and what comes back is a physical
+constant rather than a bracket that means nothing outside its own range. The 14 percent
 is the deceleration not being quite uniform; a bracket cannot report that at all.
 
-### The drift faces are worth 11 per cent, and the alternative is catastrophic
+### The drift faces are worth 11 percent, and the alternative is catastrophic
 
 §4 recorded the Neumann drift faces as the leading caveat — a mirror face says the
 structure repeats along z, which is true of parallel boards and **false the moment they
-converge**, so the modelled instrument is a bowtie rather than a wedge. That is still
+converge**, so the modeled instrument is a bowtie rather than a wedge. That is still
 true, and it is now *measured* rather than feared. Padding the domain in z while holding
 the ion's drift fixed at 10 → 325 mm:
 
@@ -765,8 +765,8 @@ the ion's drift fixed at 10 → 325 mm:
 | 50 mm | 1.5535e-3 | 1.5665 mm |
 | 150 mm | 1.5473e-3 | 1.5778 mm |
 
-**7.4 per cent from none to 50 mm, then 0.4 per cent** — converged. So the shipped
-template's zero padding costs about 11 per cent of the answer, and the caveat is real but
+**7.4 percent from none to 50 mm, then 0.4 percent** — converged. So the shipped
+template's zero padding costs about 11 percent of the answer, and the caveat is real but
 an order of magnitude too small to matter for the question this model exists to ask.
 
 **And grounding those faces instead is not a slightly different answer, it is a different
@@ -843,7 +843,7 @@ it ran out of time.
 | c | outcome | |
 | --- | --- | --- |
 | 0.26 mm | arrives, 616.66 µs | |
-| 0.28 mm | reversed, ends at z = −782.7 mm | driven back out of the analyser |
+| 0.28 mm | reversed, ends at z = −782.7 mm | driven back out of the analyzer |
 
 so **c_rev = 0.267 mm, bracketed [0.26, 0.28]**. The transit at 0.26 is 616.66 µs against
 377.43 at 0.05 — the divergence is what makes the threshold sharp.
@@ -902,7 +902,7 @@ behind the launch point to catch the return:
 | --- | --- |
 | predicted out-and-back time, `2·v_z0/(k·c)` | 1275 µs |
 | measured | **1356.96 µs** |
-| | 6.0 per cent |
+| | 6.0 percent |
 
 `v_z0` and `k` come from the two-run fit at a *different* convergence and a *different*
 drift length, and the detector geometry took no part in either.
@@ -933,10 +933,10 @@ flying a different trajectory each time:
 | 0.50 | 1354.31 µs | 0.998 |
 | 0.35 | 1364.07 µs | 1.005 |
 
-**Invariant to 0.5 per cent over a threefold range of both parameters**, with the turning
+**Invariant to 0.5 percent over a threefold range of both parameters**, with the turning
 point moving by the same factor of three. Scaled *down* rather than up on purpose: the
 turning point goes as `α²/c`, so doubling both would put it 600 mm past the launch and
-outside the padded domain, where the field is zero and the ion would never come back. The 6 per cent is the
+outside the padded domain, where the field is zero and the ion would never come back. The 6 percent is the
 deceleration not being quite uniform — the mirrors are closer at the far end, so the
 oscillation period shortens as the ion drifts, and a constant-`a_z` model reverses the ion
 slightly too late.
@@ -961,17 +961,17 @@ runs and the period counted from a trajectory at each:
 | 100 mm | 425 mm | 32.29 µs | **0.587** | 0.2871 mm |
 | 130 mm | 365 mm | 29.53 µs | **0.578** | 0.2666 mm |
 
-**η is flat to 1.5 per cent across a 30 per cent change in depth**, so the impulse
+**η is flat to 1.5 percent across a 30 percent change in depth**, so the impulse
 efficiency is a property of the mirror's *shape* — the stage proportions and potentials,
 held fixed here — rather than of its scale.
 
 What does move is the period, and it moves **down** with depth: at a fixed envelope the
 field-free gap shrinks faster than the penetration grows, so a deeper mirror is a *shorter*
 oscillation. Since `c_rev ∝ T/η` and `η` is flat, **the whole depth dependence of the
-reversal convergence runs through the period** — 7.7 per cent in `c_rev` against 9.3 per
-cent in `T`, which is the relation closing on itself.
+reversal convergence runs through the period** — 7.7 percent in `c_rev` against 9.3
+percent in `T`, which is the relation closing on itself.
 
-**So depth is a weak lever: about 8 per cent of `c_rev` for 30 per cent of depth.** That is
+**So depth is a weak lever: about 8 percent of `c_rev` for 30 percent of depth.** That is
 the honest replacement for the retracted power law, and it is one more reason the tilt axis
 rather than the depths had to be the 6× — nothing available in `d1..d4` at this envelope
 comes close.
@@ -994,7 +994,7 @@ The two runs the fit combined are not the same kind of trajectory at all:
 
 At a 305 mm field-free gap between two 160 mm mirrors the ion stops behaving like a
 drifting oscillator and is pushed *along* the drift instead. Whether that is a real
-property of a deep, closely-spaced pair or an artefact of a 4 mm cell in a now-crowded
+property of a deep, closely-spaced pair or an artifact of a 4 mm cell in a now-crowded
 domain is **not established here**, and it is the reason the depth table above stops at two
 points rather than three. Fitting a rate to two trajectories of different kinds produces a
 number rather than an error, which is the whole argument for checking `v_z0` against its
@@ -1005,7 +1005,7 @@ closed form on every fit.
 **It does not establish that the real instrument tilts its mirrors rather than its
 boards.** What it establishes is that *this* model, with mirror convergence, needs a
 spacer of 0.27 mm where the published instrument uses 0.200, and with board convergence
-needs 1.58 mm. A drift reversal is what an asymmetric-track analyser is for, and only one
+needs 1.58 mm. A drift reversal is what an asymmetric-track analyzer is for, and only one
 of the two mechanisms produces it at the published scale — which is evidence, not proof,
 and the template records it as such.
 
@@ -1035,7 +1035,7 @@ At that design condition the reversal threshold is:
 | predicted by the angle scaling law | ~1.4 mm |
 | published spacer | 0.200 mm |
 
-**The scaling law was right to 12 per cent at an angle it was never fitted on**, which is
+**The scaling law was right to 12 percent at an angle it was never fitted on**, which is
 what makes it a law rather than a curve through two points.
 
 > **The 1.28° is wrong and so is the 6.3× and the later 1.33×.** Stewart et al. give the
@@ -1092,7 +1092,7 @@ At 3.5% the ion crosses the 350 mm drift in **3.77 oscillations**, not 24. Getti
 310–360 mm drift needs `sinθ ≈ 0.011` one-way, or ≈0.022 if the drift **reverses** and comes
 back. The published prism angle is ~2° (0.035), which is consistent with the reversing case.
 
-**The reversal is what the mirror convergence provides**, and it is not modelled yet. So the
+**The reversal is what the mirror convergence provides**, and it is not modeled yet. So the
 oscillation count is the first real test of the convergence — see step 3 of §9.
 
 ---
@@ -1175,7 +1175,7 @@ new machine's speed and the Release speed-up without being told.
 ### The solve dominates, and refining makes it worse
 
 **Corrected.** An earlier reading of this page said the flight dominated the solve about
-20:1. That was measured on the **broken** skeleton, whose ion escaped the analyser and
+20:1. That was measured on the **broken** skeleton, whose ion escaped the analyzer and
 coasted for 20,000,000 steps. With a working model:
 
 | 4 mm cell, Release | | |
@@ -1237,7 +1237,7 @@ the shard count. At 34 M nodes (1.6 GiB) twelve shards need ~20 GiB. At 4.4 M no
 (199 MiB) they need 2.4 GiB. **This is another reason to sit at the cheap side of the mesh
 cliff.**
 
-**An optimisation cannot be sharded this way** — Nelder–Mead and CMA-ES are sequential.
+**An optimization cannot be sharded this way** — Nelder–Mead and CMA-ES are sequential.
 Shard *across starting points* instead and take the best, which is a restart strategy rather
 than parallelism.
 
@@ -1248,7 +1248,7 @@ than parallelism.
    `ToleranceStudy.Run` take a `maxParallelism`, a study file declares it, and results are
    bit-identical at any setting. What the prediction got wrong is measured below.
 2. **A multi-threaded red-black smoother.** Red-black Gauss–Seidel is the textbook parallel
-   case — every node of one colour is independent of the others. This is what helps a
+   case — every node of one color is independent of the others. This is what helps a
    *single* solve, which evaluation parallelism cannot. **But the measurement below says to
    expect little**: the solve is already bandwidth-saturated at eight threads, and threading
    *inside* one solve competes for the same bandwidth rather than adding any.
@@ -1289,7 +1289,7 @@ like: same binary, same study file, only the degree of parallelism moving.
 
 ---
 
-## 7. What is not modelled
+## 7. What is not modeled
 
 Named so nobody rediscovers them as bugs:
 
@@ -1342,7 +1342,7 @@ Named so nobody rediscovers them as bugs:
 
   Converged, and the full curve at an 8 mm gap runs **72.2% at w/gap 0.125** through 85.5%
   at 0.5 to **99.9% at w/gap 4** — so the foil saturates as a *level* by about four gaps
-  wide, which is why the first parameterisation at w/gap 42 produced nothing at all.
+  wide, which is why the first parameterization at w/gap 42 produced nothing at all.
 
   **The swing, which is what the physics needs, is not a property of the foil alone.**
   Between a wide end at w/gap 2 and a narrow end at w/gap 0.375, moving the grounded wall
@@ -1357,18 +1357,18 @@ Named so nobody rediscovers them as bugs:
 
   It halves as the surroundings recede. **The required 2.9–3.7 V sits inside that range**, so
   a foil of entirely plausible size can supply the missing returning impulse — but which
-  point on it is the real one is set by the analyser's own structure, not by a box chosen for
+  point on it is the real one is set by the analyzer's own structure, not by a box chosen for
   the study. The mirrors are 170 mm away in x and there is no grounded surface near the foil,
   which argues for the open end of the range and therefore for a narrower far end than
   w/gap 0.375.
 
   **So the 2-D study picks candidates and cannot settle the value.** That has to come from
-  the foil solved inside the full analyser, which is what the template now carries. The
+  the foil solved inside the full analyzer, which is what the template now carries. The
   earlier version of this section quoted 80.6% / 98.3% / 3.54 V from a 4 mm cell in the
-  volume solve; those were **not mesh-converged** and were 36 per cent high. They are
+  volume solve; those were **not mesh-converged** and were 36 percent high. They are
   withdrawn.
 
-  **The published figures settle the shape class, and it is not a wedge.** The analyser
+  **The published figures settle the shape class, and it is not a wedge.** The analyzer
   panel shows the foil as **leaf shapes — broad at mid-drift and tapering to points at both
   ends of it.** That is a different thing from a monotonic taper, and the difference is the
   whole mechanism:
@@ -1376,10 +1376,10 @@ Named so nobody rediscovers them as bugs:
   | shape | on-axis potential | what it does |
   | --- | --- | --- |
   | monotonic wedge | a ramp | a constant returning force, and no focusing |
-  | **leaf, widest in the middle** | **a well centred in the drift** | **focuses the drift and returns it** |
+  | **leaf, widest in the middle** | **a well centered in the drift** | **focuses the drift and returns it** |
 
   Wider means more negative on axis, so a leaf puts a potential *well* at mid-drift and a
-  positive ion displaced either way along the drift is pulled back toward the centre. One
+  positive ion displaced either way along the drift is pulled back toward the center. One
   shape therefore does both jobs the sources describe — the focusing Stewart names, and the
   "refraction on the ion foil" the paper credits for part of the reversal — where a wedge
   can only do the second and does it without focusing.
@@ -1393,8 +1393,8 @@ Named so nobody rediscovers them as bugs:
 
   The template's profile is a parabola peaking at mid-drift — `foilMidHalfWidth` and
   `foilEndHalfWidth`, needing only multiplication and so no new grammar. Verified from the
-  mesh as symmetric, 4.57 mm at the first and last slice centres rising to 15.93 mm at the
-  middle, which is the parabola evaluated exactly at those centres rather than an
+  mesh as symmetric, 4.57 mm at the first and last slice centers rising to 15.93 mm at the
+  middle, which is the parabola evaluated exactly at those centers rather than an
   approximation to it.
 
   **Two electrodes, where the figures show four.** Two is the minimum that produces the well,
@@ -1454,7 +1454,7 @@ when this was fixed, so no published number depended on it.
 - **A grounded domain boundary is a third electrode.** §4. Cost 3 orders of magnitude in
   the parallel-plate example and the backwards drift here.
 - **The gap in a closed form is between the facing surfaces.** Putting a 1 mm plate's
-  *centre* on the gap boundary makes a 10 mm gap into 9 mm — an 11.1% error that looks like
+  *center* on the gap boundary makes a 10 mm gap into 9 mm — an 11.1% error that looks like
   a solver problem and is not.
 - **Do not place a conductor face exactly on a cell boundary** when the quantity of interest
   is a small geometric perturbation. It makes the response affine rather than proportional,
@@ -1497,7 +1497,7 @@ changed the plan and one of them is written here incorrectly.
    reproduced (R = 2,600 on energy spread alone).
 5. ~~**Ion foil**~~ — built, and then rebuilt from a pixel measurement of the published
    figure. Its shape is no longer a free parameter. **Prisms and the rest of the injection
-   optics are still not modelled** (§7).
+   optics are still not modeled** (§7).
 
 Estimate before each of 2 and 4, and read the basis line rather than only the number.
 
@@ -1525,11 +1525,11 @@ flight time the engine itself has qualified.
 
 ## 11. The foil shape, measured off the published schematic
 
-The shape carried above — two leaves centred on the axis, a parabola in width peaking at
+The shape carried above — two leaves centered on the axis, a parabola in width peaking at
 mid-drift — was inferred from a low-resolution figure and is wrong in four separate ways.
 The figure is drawn to scale and the shape can be *measured* from it rather than guessed.
 
-**Source:** Anal. Chem. 2023;95(42):15656–15664, figure 1, Astral analyser panel
+**Source:** Anal. Chem. 2023;95(42):15656–15664, figure 1, Astral analyzer panel
 (<https://doi.org/10.1021/acs.analchem.3c02856>), image `ac3c02856_0001.jpg`, 666 × 358.
 Pixel classification of the pale-blue foil regions against the white gaps.
 
@@ -1544,7 +1544,7 @@ Pixel classification of the pale-blue foil regions against the white gaps.
 
 The mid-plane-to-mouth distance measures **182 mm** and the template computes
 `midPlane - mouth` = **182.5 mm**, from geometry that was never fitted to this figure. That
-agreement is what licenses placing the foil in absolute millimetres.
+agreement is what licenses placing the foil in absolute millimeters.
 
 **What the figure shows.** Each plate has a **straight outer edge** — flat to within one
 pixel over the whole drift, at 146 mm from the mid-plane — and a **contoured inner edge**
@@ -1569,7 +1569,7 @@ plane for the packet to pass between them. Two × two.
 **The dark teal shape between them is not an electrode.** It is the ion envelope: it is
 pointed at the left where the injector prism is, which no electrode would be, and the
 `Ion Foil` leader line in the figure lands on the pale-blue band and not on it. Reading it
-as a third and fourth electrode is what produced the axis-centred leaf shape.
+as a third and fourth electrode is what produced the axis-centered leaf shape.
 
 **Mounted flush with the boards.** `foilGap` puts the foil's inner face at 20 mm against a
 20.715 mm board half-gap, making the foil a shaped conductive region on the inner face of
@@ -1628,7 +1628,7 @@ no such ramp in either sign of bias:
   flank — at φ = 4.872 V, which the table puts at **z ≈ 105 mm**, against a published
   310–360 mm. And a hill is a *defocusing* lens in z, an unstable equilibrium at its top.
 
-**A well centred at two-thirds of the drift is a lens, not a decelerator** - and here the
+**A well centered at two-thirds of the drift is a lens, not a decelerator** - and here the
 two papers pull in different directions. [A] says the drift "is eventually reversed by a
 returning electrostatic potential formed by mirror tilt **as well as refraction on the ion
 foil**", naming the foil as a contributor to reversal. [B] describes what the well does: the convergence "reduced the drift rate of each ion, and its drift was
@@ -1665,11 +1665,11 @@ low-resolution and someone should be able to disagree with the reading without r
 
 **Classifier.** A pixel is foil if `b>222 && g>200 && r>145 && r<228 && b>=g && g>=r` -
 the pale blue fill, distinguished from the white gaps, the dark blue mirror stripes, the
-grey housings and the teal ion envelope. The dashed red trajectory crosses both bands and
+gray housings and the teal ion envelope. The dashed red trajectory crosses both bands and
 punches holes in the runs; columns where it did are dropped rather than interpolated, which
 is why the sampling below is uneven.
 
-**Vertical structure**, median colour over drift columns x 540-600:
+**Vertical structure**, median color over drift columns x 540-600:
 
 | feature | y |
 | --- | --- |
@@ -1677,7 +1677,7 @@ is why the sampling below is uneven.
 | white gap | 90-105 |
 | **upper foil band** | **108-135** |
 | white gap | 137-154 |
-| ion envelope (teal and grey) | 155-198 |
+| ion envelope (teal and gray) | 155-198 |
 | white gap | 199-226 |
 | **lower foil band** | **229-254** |
 | white gap | 257-277 |
@@ -1702,7 +1702,7 @@ Inner edges, by drift column x:
 | lower | **228** | **228** | 229 | 229 | 230 | 231 | - | 233 | - | - | 236 | 239 |
 
 The two bands are mirror images about y = 184 to within a pixel throughout, which is the
-internal check that the classifier is finding electrode edges and not trajectory artefacts.
+internal check that the classifier is finding electrode edges and not trajectory artifacts.
 
 **Reduction.** Distance from the mid-plane, in units of the 95 px mid-plane-to-mouth reach,
 at the four turning points of the contour:
@@ -1721,13 +1721,13 @@ A cosine `mid + amp * cos(pi * (s - thinAt) / (thickAt - thinAt))` with `mid = 0
 `amp = 0.063`, `thinAt = 0.41`, `thickAt = 0.67` reproduces all four to ±0.024, worst at the
 0.245 end. Those are exactly the template's `foilInnerMid`, `foilInnerAmplitude`,
 `foilThinAt` and `foilThickAt`. Its wavelength, `2 * (0.67 - 0.41)` = **0.52 of the drift**,
-is a physical statement rather than a fitting artefact and is the number to challenge first
+is a physical statement rather than a fitting artifact and is the number to challenge first
 if the shape turns out wrong.
 
 ## 12. The tilt was invisible to the solver, and its sign was backwards
 
 **Every convergence-dependent number in this document was measured on a mirror tilted by
-about eight per cent of what was declared, in the wrong direction.** Found on 2026-09-01 by
+about eight percent of what was declared, in the wrong direction.** Found on 2026-09-01 by
 asking the simplest question not yet asked: what z-kick does one reflection off the tilted
 mirror deliver, against the specular `2·α·v`?
 
@@ -1753,7 +1753,7 @@ the control.
 
 ### The field itself, with no ion
 
-`E_z/E_x` inside the far mirror at the strips' rotation centre, where a rigid tilt gives
+`E_z/E_x` inside the far mirror at the strips' rotation center, where a rigid tilt gives
 exactly α:
 
 | x | strip | fraction of α, 4 mm | fraction, 2 mm |
@@ -1776,14 +1776,14 @@ not where this lives.
 mirror strips abut on a flat board: rotating them about y leaves the board surface at
 y = 20 exactly where it was and slides only the **metal-to-metal edges** between strips.
 Cut cells resolve a metal-to-vacuum surface to a thousandth of a cell; an edge with
-Dirichlet nodes on both sides has **no cut-cell representation at all** and is rasterised at
+Dirichlet nodes on both sides has **no cut-cell representation at all** and is rasterized at
 node resolution. At 0.3 mm of convergence the edges move 0.075 mm — 3% of a cell — and the
 solver cannot see it. The ~8% that leaks through is the one metal-to-vacuum face that does
 tilt: the mouth. At a 2 mm cell the 0.75 mm displacement (3.0 mm conv) crosses nodes at
 arbitrary z, and the field is a staircase with the wrong sign.
 
 **This is FLD-1's staircase in a new guise.** The Stage 3 fix — Shortley–Weller cut cells —
-covered the metal-to-vacuum boundary, which is the only kind a rasterised electrode has.
+covered the metal-to-vacuum boundary, which is the only kind a rasterized electrode has.
 Abutting electrodes have a second kind, and the tilt ladder that reported "proportional to a
 thousandth of a cell" was run on parallel plates, whose tilted faces are metal-to-vacuum.
 
@@ -1803,7 +1803,7 @@ goes +z. The analytic control with its face tilted toward the mid-plane gives a 
 kick. Working `ToLocal` through for the template's `near = −mirrorTilt, far = +mirrorTilt`:
 the near mouth face sits at `x = maxX − (z − z_c)·α` and the far at `x = minX + (z − z_c)·α`,
 so **both mouths recede from the mid-plane as z increases**. The declared geometry
-*diverges* along the drift. The 8% artefact happened to carry the decelerating sign, which
+*diverges* along the drift. The 8% artifact happened to carry the decelerating sign, which
 is what made every "convergence works" demonstration look like convergence.
 
 **Confirmed by swapping the sign on the gapped geometry: efficiency −1.045**, the exact mirror
@@ -1825,8 +1825,8 @@ measurement before the bias-dependent well of §11 is interpreted further.
 ### What it takes down
 
 - **η = 0.578 was never a property of the mirror.** It is the fraction of the declared tilt
-  the discretisation let through, with the wrong sign, plus a mesh-dependent staircase.
-- The deceleration and reversal demonstrations in §3 were produced by that artefact. Every
+  the discretization let through, with the wrong sign, plus a mesh-dependent staircase.
+- The deceleration and reversal demonstrations in §3 were produced by that artifact. Every
   convergence quoted there (0.267 mm, 0.5397 mm, the 1.33×, the fourth-power law,
   `N = α·L/(η·c)`) is withdrawn. **The true gap to the published spacer is unmeasured.**
 - The "specular mirror needs ~0.49 mm at 2°" arithmetic stands, since it uses no solve.
@@ -1835,7 +1835,7 @@ measurement before the bias-dependent well of §11 is interpreted further.
 
 Single-reflection efficiency against the specular `Δz = α·V·T`, on the corrected template
 (sign fixed, 3 mm strip gaps), at a 4 mm cell. Zero injection angle, so the ion sits at the
-strips' rotation centre and samples only the tilt's gradient. The foil at 0 V is subtracted
+strips' rotation center and samples only the tilt's gradient. The foil at 0 V is subtracted
 as a control (it kicks −0.537 mm on its own, of which more below).
 
 | convergence | mirrors only | with the foil |
@@ -1857,7 +1857,7 @@ under-delivers by a constant 10%. That is a systematic deficit, not staircase no
 `Δz ≈ 0.747·c + 0.72·c²` mm, so the quadratic term equals the linear one at c = 1 mm. It
 cannot be physics: a genuine second-order geometric term goes as α², and α at c = 1 mm is
 1.4e-3, so matching the linear term would need a coefficient near 700. It is the
-discretisation again, and it is **outside the operating point** — which is why the physics
+discretization again, and it is **outside the operating point** — which is why the physics
 below is worth doing on this build.
 
 **The likely cause of both, not yet confirmed.** The gap is 3 mm against `hx` = 2.488 mm,
@@ -1870,7 +1870,7 @@ predict opposite things about gap width, which makes it a clean experiment: swee
 at a fixed convergence, and refine the cell at a fixed gap.
 
 **Either way the shear is still the right destination**, because both candidates are
-artefacts of representing a rigid rotation on a fixed grid, and a sheared 2-D solve has
+artifacts of representing a rigid rotation on a fixed grid, and a sheared 2-D solve has
 neither.
 
 ### The fix, and what shipped
@@ -1883,13 +1883,13 @@ Three routes were possible. **The second was built.**
    Exact, because rotations commute with the Laplacian: if the inner field solves Laplace
    for some geometry, the rotated field solves it exactly for the rotated geometry. The
    anisotropy is *constructed* from the geometry rather than resolved by differencing, so
-   it carries no discretisation error at all. **A shear would not do** - Laplace is not
+   it carries no discretization error at all. **A shear would not do** - Laplace is not
    shear-invariant, and a shear of a mirror pair translates both mirrors the same way,
    which is no convergence.
 3. Refine to 0.075 mm cells. Not available.
 
 **Shipped as `RotatedField` plus a `tiltHalfTurns` on a `solved2d` element** (schema 0.8,
-with `tiltCentreX` and `tiltCentreZ`). Measured:
+with `tiltCenterX` and `tiltCenterZ`). Measured:
 
 | | Ez/Ex against tan(alpha) |
 | --- | --- |
@@ -1990,36 +1990,36 @@ measuring the solve.
 *single-reflection* efficiency measured 0.903. Two measurements of one quantity disagreeing
 by 4× is the signature of a field that is not the field of a rigidly tilted structure. The
 geometry itself is rigid — every strip's z-dependent face displacement is `(z − z_c)·tan α`
-independent of its own centre, and the `1/cos α` stretch is 2e-6 mm — so this is entirely
-discretisation.
+independent of its own center, and the `1/cos α` stretch is 2e-6 mm — so this is entirely
+discretization.
 
 **The two cases differ in whether the ion drifts.** The single-reflection probe sat at the
-rotation centre with no drift and sampled one z; this one travels 91 mm in z while
+rotation center with no drift and sampled one z; this one travels 91 mm in z while
 reflecting, and samples the staircase the tilted boundary makes as it slides across nodes.
 
 ### What the foil would have to be, and what it is
 
 The same factorial measures the foil, and at c = 0 nothing is tilted, so that row carries no
-tilt artefact:
+tilt artifact:
 
 | per reflection, at θ = 2° | Δv_z | of the invariant |
 | --- | --- | --- |
 | reversal in 25 reflections requires | −54.8 m/s | 2.44 |
 | mirror tilt, exact | −22.45 | 1.00 |
 | **so the foil must supply** | **−32.4** | **1.44** |
-| **foil as modelled, measured** | **−185.3** | **8.25** |
+| **foil as modeled, measured** | **−185.3** | **8.25** |
 
-**The modelled foil is 5.7× too strong** — while grounded, so this is pure geometric
+**The modeled foil is 5.7× too strong** — while grounded, so this is pure geometric
 asymmetry rather than anything about its bias. It reverses the drift in 7 reflections
 against a published 24–26.
 
 **The likeliest cause is `zPad`, which was never a physical parameter.** The template pads
 the mirrors 150 mm beyond the drift at each end so the ion does not see their ends, and the
 foil spans only z = 87.5 to 350 mm. That leaves a 650 mm mirror with a 262 mm grounded patch
-in the middle of it, and the patch's two edges are strong z-asymmetries. The real analyser
+in the middle of it, and the patch's two edges are strong z-asymmetries. The real analyzer
 has no such padding. Raising `zPad` to 550 mm for one experiment made the foil force worse
 (−185 → −247 m/s per reflection equivalent), which is the direction that hypothesis
-predicts. **`zPad` must be treated as a modelling parameter with a measured effect, not as
+predicts. **`zPad` must be treated as a modeling parameter with a measured effect, not as
 numerical headroom.**
 
 ### On the shipped template, measured
@@ -2036,7 +2036,7 @@ Against 3.543 and 0.903 for the same geometry solved with the tilt in three dime
 
 **Constant to six figures across a fourfold range of cell size and a fifteenfold range of
 convergence**, which is the signature of an anisotropy that is constructed rather than
-resolved - and which also says the residual 1.15e-4 is not discretisation.
+resolved - and which also says the residual 1.15e-4 is not discretization.
 
 **The residual is the superposition, and it is measured rather than guessed at.** Flying
 the same ion through the far mirror's solve *alone* gives **0.9999983**. The two elements
@@ -2053,11 +2053,11 @@ and 1.0 mm cells).
 ## 14. What the published numbers imply, now that the mirror is exact
 
 > **Partly superseded by §17.** The closed-form reproduction and the `D/N` inversion stand.
-> The conclusion that the ion foil supplies 58 to 69 per cent of the returning impulse does
+> The conclusion that the ion foil supplies 58 to 69 percent of the returning impulse does
 > not: it rested on a convergence too small by a factor of 2.8.
 
 
-With the mirror law exact and the analyser length re-derived, the published figures can be
+With the mirror law exact and the analyzer length re-derived, the published figures can be
 inverted rather than merely compared against. Three published quantities, one exact law,
 and the arithmetic closes.
 
@@ -2075,7 +2075,7 @@ drift:
 0.05% on the drift distance and exact on the count. **The mirror is no longer a suspect in
 anything.** (Predictions use the pre-correction `t_r`; with `capToCap` at 716.6 mm the
 0.200 mm case measures 714.81 mm and the count is unchanged at 61, which is itself a check
-- N depends on the angle and the tilt and not at all on how long the analyser is.)
+- N depends on the angle and the tilt and not at all on how long the analyzer is.)
 
 ### The published drift distance and oscillation count fix the injection angle
 
@@ -2093,7 +2093,7 @@ degrees the two published numbers cannot both be met** - the count needs k = 2.4
 distance needs k = 2.14 - so 2 degrees is a rounded figure and `D/N` recovers the
 unrounded one.
 
-### So the ion foil supplies 58 to 69 per cent of the returning impulse
+### So the ion foil supplies 58 to 69 percent of the returning impulse
 
 The mirror tilt delivers `V sin(2 alpha)` = 22.4519 m/s per reflection at the published
 spacer, exactly and unimprovably. The published reversal needs 2.4 to 3.3 times that.
@@ -2103,13 +2103,13 @@ tilt **as well as refraction on the ion foil**".
 
 In energy terms the whole returning job is `(v_z0/V)^2 · 4000 eV` = **6.4 eV**, of which
 the foil must supply about **4.1 eV** as a rise in the on-axis potential along the drift.
-Against a foil biased between 0 and -20 V that is a penetration of about 20 per cent, which
+Against a foil biased between 0 and -20 V that is a penetration of about 20 percent, which
 is entirely ordinary - and the well measured in section 11 swings 2.19 V at -20 V, the same
 order.
 
 **An earlier estimate in section 3 put the foil's share at "between 59% and 76%".** That
 number was reached through the impulse efficiency eta, which section 13 shows was the
-discretisation rather than the mirror, so the reasoning was void. The conclusion happens to
+discretization rather than the mirror, so the reasoning was void. The conclusion happens to
 have been right, and is now derived from an exact law instead.
 
 ### The requirement, as one number
@@ -2136,7 +2136,7 @@ exactly parabolic and why `D = t_r N v_z0 / 2` came out right to 0.05%:
 
 So the whole of the remaining question is: **can the ion foil, biased somewhere between 0
 and -20 V, raise the cycle-averaged on-axis potential by about 4 V monotonically across the
-drift?** Four volts from a 20 V electrode is a penetration near 20 per cent, which is
+drift?** Four volts from a 20 V electrode is a penetration near 20 percent, which is
 unremarkable - the well measured in section 11 already swings 2.19 V at -20 V. What is not
 unremarkable is the *monotonicity*, and that is where the measured contour fails.
 
@@ -2193,7 +2193,7 @@ of bias it fails:
 So one of three things is true, and none is established: the four plates are **biased
 independently** rather than at one potential, which would let a non-monotone geometry make a
 monotone on-axis profile; the contour's **drift-fraction calibration** is wrong by more than
-its stated 5 per cent; or the reversal is shaped by something not yet in this model at all.
+its stated 5 percent; or the reversal is shaped by something not yet in this model at all.
 **Independent biases are the cheapest to test and the most likely** - [A] describes the foil
 as "electrodes", plural, and four of them were counted.
 
@@ -2325,7 +2325,7 @@ injection end to zero at the far end, which is a resistor chain.
 Three properties of that element are asserted in `AstralMirrorDecompositionTests`, because
 each was got wrong on the way there: the mirror strips must be present **and grounded**, the
 foil must **span the whole drift**, and the bias must be **graded**. None of the three
-announces itself when wrong - each produces a plausible converging analyser.
+announces itself when wrong - each produces a plausible converging analyzer.
 
 **Not done:** a corpus example pinning 342.74 mm. The flight is 468 microseconds and the
 volume solve another 25 seconds, which would roughly double the release gate that currently
@@ -2399,20 +2399,20 @@ which conflated two things. Energy spread alone, 9 ions, 0 K, no spatial extent,
 
 **`R x spread` is constant over a 25-fold range**, so `R` goes exactly as one over the
 spread and the flight time is **first-order** limited in energy. The mirrors are doing no
-focusing whatever - which is what applying Thermo's optimised `C(0)` coefficients to guessed
+focusing whatever - which is what applying Thermo's optimized `C(0)` coefficients to guessed
 electrode depths should be expected to give, and it makes the diagnostic sharp: the figure
-of merit for a depth fit is **`R x spread`**, currently 21.5, and cancelling the first-order
+of merit for a depth fit is **`R x spread`**, currently 21.5, and canceling the first-order
 term should move it by orders rather than per cents.
 
 **And the earlier ±2.5% figure was pessimistic in two ways worth naming.** That is the
-mirrors' *acceptance window* - the interval `C(0)` was optimised to keep the oscillation
+mirrors' *acceptance window* - the interval `C(0)` was optimized to keep the oscillation
 time flat across, per §1 - not a beam's actual energy spread, and using it as a cloud width
 asks the model to fly the worst case the design tolerates. Pure energy spread at that width
 gives R = 760, not the 20 first reported; the 20 came from adding 0.4 mm of spatial spread
 on top. Both are the model's numbers, not the instrument's.
 
-**A consistency check that the published figure is the first-order-cancelled one.** With the
-first-order term uncancelled this model gives `R = 21.5 / spread`. A first-order focus
+**A consistency check that the published figure is the first-order-canceled one.** With the
+first-order term uncanceled this model gives `R = 21.5 / spread`. A first-order focus
 replaces that with `R = k / spread^2`, and reaching about 100,000 across the stated ±2.5%
 acceptance needs `k` near 0.06 - a small second-order coefficient, i.e. some second-order
 correction as well, which is exactly what §1's `TE2` parameter tunes and what [B] means by
@@ -2425,17 +2425,17 @@ which is the demanding end - turn-around time goes as the square root of mass, s
 ion is harder. Any comparison of these numbers against the published one should say which
 mass it means.
 
-### The isochronicity requirement is 5e-6, and it is an optimisation not a guess
+### The isochronicity requirement is 5e-6, and it is an optimization not a guess
 
 **The prediction above was tested and failed.** Biasing the foil as `foilVolts (1 - u^2)`
 to make the on-axis potential quadratic gave an arrival width of 258 microseconds against
-the linear grade's 355 - a 27 per cent improvement where the argument predicted orders of
+the linear grade's 355 - a 27 percent improvement where the argument predicted orders of
 magnitude. And the *uniform* bias was the best of the three at 84.9 microseconds.
 
 **Two things were wrong with the reasoning, and both are worth keeping.**
 
 **The constant-force estimate was 4.4 times low.** A constant force gives a return time
-linear in `v_z0`, so a plus or minus 5.1 per cent thermal spread should give plus or minus
+linear in `v_z0`, so a plus or minus 5.1 percent thermal spread should give plus or minus
 39 microseconds - about 80 wide, not 355. The period is therefore not merely linear in
 `v_z0`, it is strongly *amplitude*-dependent, which means the well is far from harmonic.
 
@@ -2448,10 +2448,10 @@ and reporting the worst residual as a fraction of the swing:
 | quadratic `1 - u^2` | +5.31 V | **15%** |
 | uniform | +1.12 V | 53% |
 
-**And the well's centre is not the launch point.** All three profiles dip to a minimum
+**And the well's center is not the launch point.** All three profiles dip to a minimum
 around z = 40 to 61 mm and rise after it. That dip is the foil's own leading-edge fringe,
 which reaches about 40 mm inward - the board gap - and is unavoidable at any bias. The ion
-is launched on the inner flank of a well whose centre is 60 mm downstream of it, so the
+is launched on the inner flank of a well whose center is 60 mm downstream of it, so the
 motion is not a harmonic oscillation about the launch point even where the potential is
 locally quadratic.
 
@@ -2464,18 +2464,18 @@ width must be a fixed fraction of the flight:
 | 50,000 | 7.8 ns | 1.0e-5 |
 | **100,000** | **3.9 ns** | **5.0e-6** |
 
-So **the drift period must be constant to about 5e-6 across a plus or minus 5.1 per cent
+So **the drift period must be constant to about 5e-6 across a plus or minus 5.1 percent
 spread in `v_z0`**, which needs the well harmonic to roughly 1e-4 of its depth. The best of
-the three profiles above is 15 per cent - five orders short.
+the three profiles above is 15 percent - five orders short.
 
 **That is not something a bias grade will reach, and it is the right shape of problem for
 the machinery this project already has.** The foil is built from 16 slices along the drift,
 each with its own potential expression, so the profile is a 16-parameter surface and making
 the drift period amplitude-independent is an objective over it. `Einzel.Sweeps` has both
-optimisers and §13's figure-of-merit registry is where such an objective registers. **This
-is the first thing in the Astral work that genuinely wants the optimiser** rather than a
+optimizers and §13's figure-of-merit registry is where such an objective registers. **This
+is the first thing in the Astral work that genuinely wants the optimizer** rather than a
 derivation, and it is also the most likely reason the published contour is "specially
-shaped" rather than a simple taper: a shape optimised for high-order isochronicity is not a
+shaped" rather than a simple taper: a shape optimized for high-order isochronicity is not a
 shape anybody would guess.
 
 ### Limit two: these mirrors have no time-energy focus, and cannot have one
@@ -2484,7 +2484,7 @@ Even at 0 K the arrival width is 19.2 µs, which caps R at 20 by itself. That is
 spread, and removing it is what the mirrors' `(t|e)` tuning exists for.
 
 **But this model cannot be energy-focused as it stands, for a reason worth stating plainly.**
-The published `C(0)` coefficients (§1) were optimised against Thermo's electrode geometry.
+The published `C(0)` coefficients (§1) were optimized against Thermo's electrode geometry.
 `d1..d4` here are guesses. Applying their potentials to different depths gives a mirror that
 is *not* at its own focus - there is no reason it should be. So the 19.2 µs is the expected
 consequence of an unfitted geometry rather than a defect.
@@ -2492,12 +2492,12 @@ consequence of an unfitted geometry rather than a defect.
 **This is what makes `d1..d4` a well-posed fit at last.** §13 forbids fitting them against the
 drift reversal, because the impulse law has no free parameter there. The energy focus is the
 opposite case: it depends on the mirror's field shape and on nothing else, so the depths are
-exactly what moves it. Fit them by minimising the arrival width of an energy-spread cloud at
+exactly what moves it. Fit them by minimizing the arrival width of an energy-spread cloud at
 zero temperature, and the target is a number the mirrors alone control.
 
 **And it makes Table 1's perturbation vectors the right check.** `C(1)` shifts `(t|e)` by a
 published ~2.5 ppm/V per unit `TE1`; comparing this model's response to that perturbation
-tests the mirrors' energy behaviour *differentially*, without needing the absolute focus to
+tests the mirrors' energy behavior *differentially*, without needing the absolute focus to
 be right first. It was already the sharpest available literature regression; it is now also
 the natural companion to the depth fit.
 
@@ -2511,7 +2511,7 @@ A fourth paper settles this, and it arrived after §§14 and 15 were written.
 > power** with 10 keV postacceleration, focal-plane correction and an integrated tilt
 > corrector.
 
-Its description of the analyser is unambiguous, and it is quoted rather than paraphrased
+Its description of the analyzer is unambiguous, and it is quoted rather than paraphrased
 because it contradicts what this document previously concluded:
 
 > **Asymmetry, or tilting of the mirrors relative to one another, applies a counter force
@@ -2550,7 +2550,7 @@ baseline**, tilting each mirror by 200 µm rather than closing the gap by it. Wh
 the hardware means is not stated in any of the three papers, and it is now the single most
 consequential unpublished number in this model.
 
-**So §14's conclusion that the foil supplies 58 to 69 per cent of the returning impulse is
+**So §14's conclusion that the foil supplies 58 to 69 percent of the returning impulse is
 withdrawn**, along with §15's search for a foil configuration to deliver it. Both were built
 on a convergence too small by 2.8x, and the deficit they attributed to a missing mechanism
 was the geometry. §15's graded-foil result stands as a measurement - a graded foil *does*
@@ -2588,14 +2588,14 @@ reversal this template reproduces is unambiguously the tilt's and not a foil con
 standing in for a geometry error - which is precisely the mistake that produced the
 superseded §§14 and 15. The geometry is kept because countering the mirrors' time-of-flight
 aberration is the foil's published job and the profile that does it is an unrun
-optimisation.
+optimization.
 
 ### What this does to the resolving power
 
 It makes §16 sharper rather than obsolete. The foil's published job is exactly the problem
 §16 identified and quantified: the drift period must be constant to **5e-6** across the
 thermal spread in `v_z0`, the constant force of a tilted mirror pair makes it
-amplitude-dependent instead, and closing that is a shape optimisation over the foil's
+amplitude-dependent instead, and closing that is a shape optimization over the foil's
 profile. [C] calls that "countering ToF aberrations induced by the converging ion mirrors",
 and Grinfeld et al. 2024 is a whole paper about it.
 
@@ -2611,22 +2611,22 @@ route out, and it corrects the obvious first answer.
 
 ### What was missing was a seam, not a capability
 
-A mirror focuses when the first-order time-energy coefficient is cancelled - `c1` in
+A mirror focuses when the first-order time-energy coefficient is canceled - `c1` in
 `T/T0 = 1 + c1 d + c2 d^2 + ...`, with `d` the fractional energy offset.
 `FocusingAnalysis.Fit` has computed those coefficients since Stage 4 and §12 asks for them
-by name. **They were not exposed as figures of merit**, so no study or optimiser could name
+by name. **They were not exposed as figures of merit**, so no study or optimizer could name
 one - the same "exists only in an assembly description" state `ITransportMode` and the
 journal were once in.
 
 `focusingC1` and `focusingC2` are now in the registry, taking it from 18 nameable figures to
 20. Three decisions in them:
 
-- **Reported as magnitudes.** The target is zero from either side, and an optimiser
-  minimising a *signed* coefficient would drive it to minus infinity.
+- **Reported as magnitudes.** The target is zero from either side, and an optimizer
+  minimizing a *signed* coefficient would drive it to minus infinity.
 - **The fit's own residual is the GRD-1 uncertainty**, divided by the scan's half-width: a
   coefficient multiplies `d`, so a relative flight-time residual of `r` across a scan of
   half-width `s` constrains it to about `r/s`. A residual not small against the coefficient
-  raises `focusing.fit-residual`, because a cubic that did not capture the behaviour reports
+  raises `focusing.fit-residual`, because a cubic that did not capture the behavior reports
   a binding order that should not be believed.
 - **A declared cloud is deliberately ignored.** Every other ensemble figure flies the cloud
   when there is one, because those are properties of a packet. A focusing coefficient is a
@@ -2652,19 +2652,19 @@ Scanning `d2` on one reflection, mirrors only, +/-2.5% energy:
 `|c1|` falls **210-fold** below its nominal 0.0189, and the minimum is identical at 11 and
 21 ions per point, so it is deterministic rather than fit noise.
 
-### But R does not peak where c1 is cancelled
+### But R does not peak where c1 is canceled
 
 **This is the finding, and it corrects the obvious plan.** `|c1|` bottoms at `d2` = 36 mm
 with R = 2044, and R goes on climbing to **5674 at 40 mm** where `c1` is thirty times
 larger. The reason is that `c2` falls monotonically across the whole scan and **`c2` is what
 binds at this acceptance**: at `d2` = 36 the second-order term is
 `0.75 x 0.025^2` = 4.7e-4 against the first-order term's 2.6e-6, so `c2` dominates by 180.
-Cancelling `c1` there buys almost nothing.
+Canceling `c1` there buys almost nothing.
 
 **So `resolvingPower` is the objective and the coefficients are diagnostics.** That is what
 `FocusingOrder`'s own remarks say - "the coefficients say which term is responsible, and
 therefore whether the fix is a longer flight path, a different mirror, or a narrower energy
-acceptance" - and it is worth stating because minimising `|c1|` is the plan anybody would
+acceptance" - and it is worth stating because minimizing `|c1|` is the plan anybody would
 reach for first, including this document an hour before it was measured. The coefficients
 earn their place by saying *which* term to attack; they are the wrong thing to attack
 directly.
@@ -2674,7 +2674,7 @@ directly.
 Scanning the energy spread at each depth separates the two regimes, and the scaling settles
 which order binds without any appeal to the fit:
 
-| `d2` = 36 mm, `c1` cancelled | R | **R x s^2** |
+| `d2` = 36 mm, `c1` canceled | R | **R x s^2** |
 | --- | --- | --- |
 | ±2.50% | 2,044 | 1.278 |
 | ±1.00% | 12,330 | 1.233 |
@@ -2695,29 +2695,29 @@ range. So 36 mm is genuinely first-order focused and second-order limited, while
 still first-order limited with a `c1` merely 6.8 times smaller than nominal - and
 0.01885/0.00276 = 6.8 accounts for its whole gain. **44 mm is not a focus.**
 
-**Which depth is better depends on the spread you optimise at, and that is the trap.** At
+**Which depth is better depends on the spread you optimize at, and that is the trap.** At
 ±2.5% the scan picks 44 mm, 9,552 against 2,044. At ±0.1% the ordering reverses six-fold,
-1,138,010 against 175,552, because `1/s^2` overtakes `1/s`. **Optimising at the acceptance
+1,138,010 against 175,552, because `1/s^2` overtakes `1/s`. **Optimizing at the acceptance
 window rather than at the beam's actual spread selects the wrong geometry** - and ±2.5% is
 the acceptance, per §1.
 
-**One parameter reaches the published figure.** With `c1` cancelled, `R x s^2` = 1.2, so
+**One parameter reaches the published figure.** With `c1` canceled, `R x s^2` = 1.2, so
 R = 100,000 at an energy spread of **±0.35%**, and better than that below it.
 
 ### Why the paper says "third-order temporal focus"
 
-The scaling makes the design legible. Each order cancelled costs one degree of freedom and
+The scaling makes the design legible. Each order canceled costs one degree of freedom and
 buys one power of the energy spread:
 
-| orders cancelled | free parameters needed | scaling | R at ±2.5% |
+| orders canceled | free parameters needed | scaling | R at ±2.5% |
 | --- | --- | --- | --- |
 | none | - | `1/s` | 760, measured |
 | `c1` | 1 | `1/s^2` | 2,044, measured |
-| `c1`, `c2` | 2 | `1/s^3` | **not what an R-maximising search produces** — it balances the two instead; see below |
+| `c1`, `c2` | 2 | `1/s^3` | **not what an R-maximizing search produces** — it balances the two instead; see below |
 | **`c1`, `c2`, `c3`** | **3** | **`1/s^4`** | **>1e5** |
 
 So reaching the published resolving power *across the published ±2.5% acceptance* needs
-three orders cancelled, which is exactly what [B] describes: "Such regime generates the
+three orders canceled, which is exactly what [B] describes: "Such regime generates the
 **third-order temporal focus** and provides, correspondingly, the best possible resolving
 power of the analyzer." And it is why the calibration has **two** correction vectors,
 `TE1` and `TE2`, on top of the electrode geometry - `d1..d4` supply the geometric degrees of
@@ -2728,25 +2728,25 @@ simultaneously over two depths and check that `R x s^3` goes constant. Two param
 objective each, and the prediction is a scaling law rather than a number - which is the kind
 of target that cannot be hit by accident.
 
-### The optimiser, run over three depths
+### The optimizer, run over three depths
 
-`einzel optimise` over `d1`, `d2` and `d3`, maximising `resolvingPower` at the published
+`einzel optimize` over `d1`, `d2` and `d3`, maximizing `resolvingPower` at the published
 ±2.5% acceptance, Nelder-Mead, 120 evaluations, 3 minutes. The acceptance is the right
-place to optimise *because it is the design condition* - the mirrors are specified flat
-across it - and optimising at a narrower spread would prefer a `c1`-only cancellation, which
+place to optimize *because it is the design condition* - the mirrors are specified flat
+across it - and optimizing at a narrower spread would prefer a `c1`-only cancellation, which
 the section above shows is the wrong geometry.
 
 | design | `d1` | `d2` | `d3` | R at ±2.5% |
 | --- | --- | --- | --- | --- |
 | shipped | 20 | 50 | 90 | 1,096 |
 | best one-parameter scan | 20 | 44 | 90 | 9,552 |
-| **optimiser, three parameters** | **19.596** | **43.073** | **89.862** | **48,311** |
+| **optimizer, three parameters** | **19.596** | **43.073** | **89.862** | **48,311** |
 
 **Forty-four times the shipped design and five times what one parameter reached**, and
 within a factor of two of the published >100,000 at the same acceptance.
 
 **Two qualifications the run reported itself, neither suppressible.**
-`optimiser.budget-exhausted`: the search stopped at its 120-evaluation ceiling with a final
+`optimizer.budget-exhausted`: the search stopped at its 120-evaluation ceiling with a final
 simplex spread of 0.0102 of the box against a `parameterTolerance` of 1e-4, so **this is the
 best design found and not an optimum** - the number should be expected to improve. And
 `ENSEMBLE_SMALL`: at R = 48,311 the arrival peak is 8 ns wide and fifteen ions is a thin
@@ -2759,34 +2759,34 @@ turning depth that §14's `capToCap` derivation rests on. What it establishes is
 published resolving power is reachable from the published potentials by fitting the geometry,
 which was the open question - not what the geometry is.
 
-### Confirmed with 41 ions, and the design balances orders rather than cancelling one
+### Confirmed with 41 ions, and the design balances orders rather than canceling one
 
 | design | spread | R | `\|c1\|` | `\|c2\|` | **R x s** |
 | --- | --- | --- | --- | --- | --- |
-| optimised | ±2.50% | **47,657** | 0.00069 | 0.0447 | 1191 |
-| optimised | ±1.00% | **86,419** | 0.00069 | 0.0493 | 864 |
-| optimised | ±0.50% | **150,036** | 0.00067 | 0.0509 | 750 |
-| optimised | ±0.25% | **317,944** | 0.00063 | 0.0409 | 795 |
+| optimized | ±2.50% | **47,657** | 0.00069 | 0.0447 | 1191 |
+| optimized | ±1.00% | **86,419** | 0.00069 | 0.0493 | 864 |
+| optimized | ±0.50% | **150,036** | 0.00067 | 0.0509 | 750 |
+| optimized | ±0.25% | **317,944** | 0.00063 | 0.0409 | 795 |
 | shipped | ±2.50% | 1,086 | 0.0189 | 0.4465 | 27 |
 
 **R exceeds 100,000** at ±0.5% and below, and 47,657 at the acceptance with 41 ions confirms
 the 48,311 measured with 15, so the thin-ensemble warning did not bite.
 
 **But `R x s` is roughly constant at about 800 across the three narrower spreads**, so the
-optimised design is *still first-order limited* - `c1` is merely 27 times smaller than
-shipped, not cancelled, and `R x s` went from 27 to 800 by exactly that. The table above in
+optimized design is *still first-order limited* - `c1` is merely 27 times smaller than
+shipped, not canceled, and `R x s` went from 27 to 800 by exactly that. The table above in
 this section predicted a two-order cancellation would give `1/s^3`; that is **not** what
-maximising R at a fixed spread produces.
+maximizing R at a fixed spread produces.
 
 **Why, and it is the more useful statement.** At ±2.5% the two terms are comparable:
-`c1 s` = 1.7e-5 against `c2 s^2` = 2.8e-5. An optimiser maximising R at one spread will
-**balance** the orders there rather than cancel either, because cancelling `c1` alone costs
+`c1 s` = 1.7e-5 against `c2 s^2` = 2.8e-5. An optimizer maximizing R at one spread will
+**balance** the orders there rather than cancel either, because canceling `c1` alone costs
 more in `c2` than it gains - which is exactly what the `d2` = 36 against `d2` = 44
 comparison showed with one parameter. So:
 
-- **to reach a given R at a given spread**, maximise R at that spread and accept a balance;
-- **to change the scaling**, cancel orders explicitly - minimise `\|c1\|`, then `\|c2\|` on the
-  locus where `c1` stays cancelled, which needs a constrained search or a Python objective
+- **to reach a given R at a given spread**, maximize R at that spread and accept a balance;
+- **to change the scaling**, cancel orders explicitly - minimize `\|c1\|`, then `\|c2\|` on the
+  locus where `c1` stays canceled, which needs a constrained search or a Python objective
   combining them, and is what [B]'s two `TE` correction vectors do on top of the geometry.
 
 The second is what the published instrument does, and it is why "third-order temporal focus"
@@ -2800,7 +2800,7 @@ refined mesh before being quoted as an optical limit rather than a numerical one
 
 **Two things not to read into the numbers yet.** This is **one reflection**, so it measures
 a mirror in isolation rather than twenty-five of them compounding. And `d1..d4` are four
-parameters against one condition, so cancelling anything leaves a three-parameter family -
+parameters against one condition, so canceling anything leaves a three-parameter family -
 `c2`, the spatial focus, and the turning depth that §14's `capToCap` derivation rests on are
 what pick a point in it. R was still rising at the edge of the scan above; where it turns
 over, and what it reaches, is the next measurement.
@@ -2848,7 +2848,7 @@ property of the mirror *and* the drift together - which is physically right, sin
 focus is the condition that the mirror's positive `dT/dE` cancels the free flight's negative
 one. A mirror is focused *for* a given path.
 
-**So §18's optimised depths are the right answer to the wrong question.** They focus a free
+**So §18's optimized depths are the right answer to the wrong question.** They focus a free
 path of about 530 mm - one reflection with a 10 mm offset - where the Astral's is about
 1.08 m per oscillation. The scaling laws stand (they are about which order binds); the
 particular depths, and every R quoted from them, are for a measurement geometry rather than
@@ -2951,9 +2951,9 @@ Same full track as §20, injection angle scaled ±5% so `v_z0` varies at fixed `
 axial force gives (round trip `2 v_z0 / a`, with the reversal point scaling as `v_z0^2`). Not
 isochronous. At 300 K the thermal `v_z` spread is about 4.5%, so **the drift alone caps R near
 11** with the mirrors perfect. That is the foil's published job, now quantified: make the return
-time independent of `v_z0`. A harmonic axial well *centred at the injection point* does exactly
+time independent of `v_z0`. A harmonic axial well *centered at the injection point* does exactly
 that, since its period is amplitude-independent; §15's quadratic attempt reached 27% rather than
-orders because its well centre landed at z ≈ 61 mm.
+orders because its well center landed at z ≈ 61 mm.
 
 **And the published foil is a contoured plate at a uniform voltage, not a graded one.** Its inner
 edge follows the cosine measured from the pixels in §11 - thin at 41% of the drift, thick at 67% -
@@ -2981,7 +2981,7 @@ at `d2` = 36 was inside the floor - the scaling law there still holds, since `c2
 `c1` for spreads above 0.003 either way, but the cancellation was not resolved to that figure.
 The FLD-1 floor of Amendment 36, met in a new place: a first-order time-energy coefficient is
 a small difference of large flight times, and the strips' cut cells set how small a difference
-survives. Refining the mesh did not move it, so it is not simple discretisation of the
+survives. Refining the mesh did not move it, so it is not simple discretization of the
 Laplacian; the fit's sensitivity to the scan endpoints is the next suspect.
 
 ## 22. The published foil does the published job
@@ -3027,7 +3027,7 @@ voltage will. That is the same structure as the mirrors' `c1`/`c2` story, in the
 | -6 V | 756.35 | 756.82 | 727.44 | -0.382 |
 | -8 V | 739.56 | 731.97 | 698.14 | -0.566 |
 
-**At -4 V the return time is peaked at the nominal angle** - both neighbours are shorter - so
+**At -4 V the return time is peaked at the nominal angle** - both neighbors are shorter - so
 the first-order dependence on `v_z0` is nearly gone (slope a tenth of ballistic) and what shows
 is the *second-order* term. The zero of the first-order slope is near -3.6 V by interpolation
 against the 0 V row. **And the flight time at -4 V is 784.85 µs against the published ~779**,
@@ -3047,7 +3047,7 @@ why -20 V overshoots and a fifth of it is about right. The well has the foil's s
 lobes at 63 and 233 mm with a saddle at 155, the cosine's thick-thin-thick - and is not
 harmonic, which is what will set the second-order term.
 
-### Five points at -3 and -4 V: first order cancelled 22-fold, second order is what remains
+### Five points at -3 and -4 V: first order canceled 22-fold, second order is what remains
 
 Fitting `T/T0 = 1 + a(f-1) + b(f-1)^2` over five injection angles on the full track:
 
@@ -3057,7 +3057,7 @@ Fitting `T/T0 = 1 + a(f-1) + b(f-1)^2` over five injection angles on the full tr
 | **-3 V** | **800.4 µs** | 335.6 mm | **+0.046** | -6.2 |
 | -4 V | 784.9 µs | 335.8 mm | -0.149 | -7.0 |
 
-**At -3 V the first-order dependence on `v_z0` is cancelled 22-fold**, with the zero near
+**At -3 V the first-order dependence on `v_z0` is canceled 22-fold**, with the zero near
 -3.2 V. Two things about it matter more than the number.
 
 **The reversal point does not move.** 335.6 mm with the foil against 334.6 without, at either
@@ -3081,7 +3081,7 @@ arrangement - and the test that pinned the foil at zero now pins it here, with t
 
 ### The two fits on the true path agree in R and disagree in geometry
 
-`einzel optimise` over `d1`, `d2`, `d3` and `te1`, maximising R at ±2.5% on the true
+`einzel optimize` over `d1`, `d2`, `d3` and `te1`, maximizing R at ±2.5% on the true
 per-oscillation path, 300 evaluations each:
 
 | | `d1` | `d2` | `d3` | `te1` | R at ±2.5% | |
@@ -3090,7 +3090,7 @@ per-oscillation path, 300 evaluations each:
 | Nelder-Mead | 22.47 | 42.53 | 89.53 | -0.0027 | **36,707** | 2 of 15 ions lost |
 | CMA-ES | 10.47 | 34.68 | 83.99 | +0.0290 | **36,532** | |
 
-**Same objective to half a per cent, designs 12 mm apart in `d1`** - the degenerate family
+**Same objective to half a percent, designs 12 mm apart in `d1`** - the degenerate family
 §18 predicted, one balancing condition against four parameters. Neither converged at 300
 evaluations. The Nelder-Mead design loses the two extreme-energy ions on one reflection, which
 on fifty is a transmission problem, so the CMA design is the one to carry forward. Both are now
@@ -3124,7 +3124,7 @@ Energy-spread resolving power, 25 oscillations, foil at -4 V, 11 ions, three mir
 0.29.** Twenty-five times larger, and the two fitted designs - each at R ≈ 36,500 on the half
 oscillation - are *no better than shipped* here. So something on the full track adds a
 first-order time-energy dependence of order 0.3 that the mirrors' x-focusing does not touch,
-and the mirror fit was optimising a quantity the instrument's resolving power does not depend
+and the mirror fit was optimizing a quantity the instrument's resolving power does not depend
 on. **The fitted depths therefore stay out of the template.** The shipped 20/50/90 is kept, as
 a guess that is not worse than the fits.
 
@@ -3177,12 +3177,12 @@ the naive fixed-well argument predicts the wrong sign, so the sign is not unders
 
 **What this leaves, and it is a fork with two prongs that can be told apart.** The instrument
 reaches 100,000 with a foil, so one of two things is true. **Either the mirrors are deliberately
-over-focused** to `c1_x` ≈ +0.27, cancelling the foil's term - which is precisely what a
+over-focused** to `c1_x` ≈ +0.27, canceling the foil's term - which is precisely what a
 first-order correction vector like `TE1` exists to do, though the paper's `TE1` = 0.01 example
 moves `c1` by only 0.01-0.02 and the depths would have to carry most of it; **or the real foil
 shape has no energy term**, the drift being made isochronous in speed and energy at once by a
 contour this model's pixel measurement does not reproduce - which is what a paper called
-"isochronous drift" would be about. The discriminating experiment is a foil-shape optimisation
+"isochronous drift" would be about. The discriminating experiment is a foil-shape optimization
 against *both* conditions on the full track; the discriminating reading is reference [D].
 
 **So the mirror fit was not wasted, and it was not the instrument.** §18 and §22 measure the
@@ -3191,7 +3191,7 @@ the foil's energy term is now the one number between this model and the register
 
 ## 24. The drift's effective potential, derived and then corrected
 
-The two prongs of §23 were to be discriminated by a foil-shape optimisation on the full track.
+The two prongs of §23 were to be discriminated by a foil-shape optimization on the full track.
 Before spending hours of flights on a blind search, the problem turned out to have a
 derivation - which then turned out to be wrong in an instructive way.
 
@@ -3210,7 +3210,7 @@ is `U ∝ z²`**. A harmonic well about the injection point, and nothing else. T
 claim: energy-isochronicity would not be one option among many but a single computable shape.
 
 It also explains the bare-tilt result exactly. With `U = 0` the round trip is
-`T_z = τ_x sinθ / sin 2α`, in which every energy has cancelled - which is why §23 measured
+`T_z = τ_x sinθ / sin 2α`, in which every energy has canceled - which is why §23 measured
 `c1` = -0.012 with the foil off, the mirrors' own value and nothing more.
 
 ### Tested by quadrature, and the averaging that had to be fixed
@@ -3268,7 +3268,7 @@ That is a 2x2 Jacobian, and it is measurable directly.
 ## 25. Both prongs fail, and the reason is structural
 
 §23 offered two ways the instrument might reach its resolving power. Both were measured
-tonight, and both fail in the shipped parameterisation - which is the useful outcome, because
+tonight, and both fail in the shipped parameterization - which is the useful outcome, because
 the reason they fail is the same reason and it is forced.
 
 ### The two conditions are nearly collinear in the foil's knobs
@@ -3295,7 +3295,7 @@ simultaneous zero asks for `foilOuterFrac` = **1.40** - a plate extending past t
 mouth - and an inner-edge amplitude 4.6 times the measured one. Neither is the published
 geometry, and a linear extrapolation that far is not to be believed anyway.
 
-### And the mirrors cannot supply what the foil needs cancelled
+### And the mirrors cannot supply what the foil needs canceled
 
 Walking `d2` from 30 to 74 mm at the published voltages, on the true per-oscillation path:
 
@@ -3304,7 +3304,7 @@ Walking `d2` from 30 to 74 mm at the published voltages, on the true per-oscilla
 | `\|c1\|` | 0.0218 | 0.0062 | 0.0038 | 0.0124 | 0.0265 | 0.0278 | 0.0026 | 0.0871 |
 | `\|c2\|` | 1.459 | 0.769 | 0.040 | 0.448 | 0.742 | 0.988 | 1.353 | 2.279 |
 
-**The mirrors' whole range along this axis is ±0.09 and the foil needs +0.24 cancelled** -
+**The mirrors' whole range along this axis is ±0.09 and the foil needs +0.24 canceled** -
 a third of the way. `TE1` can supply the rest arithmetically (at the measured sensitivity,
 `TE1` ≈ 0.11), but the `te1` scan of §21 shows `c2` climbing monotonically as it does, reaching
 0.83 by `te1` = 0.02, so the cancellation is bought at a second-order cost that is worse than
@@ -3362,7 +3362,7 @@ difference would read the sign flip as signal:
 | `d3` | 78 → 90 → 104 mm | 3.414 → 2.670 → diverges (`\|c2\|` = 22.6) |
 | `d4` | 112 → 130 → 150 mm | 19.399 → 2.670 → 2.523 |
 
-**`d1` is inert** - three per cent across a 2.5-fold change - so it does not control this
+**`d1` is inert** - three percent across a 2.5-fold change - so it does not control this
 quantity at all. `d3` and `d4` move it but destructively, `d3` into a solve whose `c2` is
 22.6 and `d4` into 19.4 at 112 mm. **`d2` is the knob**, monotonic and steep, and it reaches
 the published 1.0 near **40 mm** against the guessed 50. `|c2|` there is 0.310, better than
@@ -3375,7 +3375,7 @@ depth was chosen, and the depth follows from it.
 **What it is worth depends on the next measurement.** The foil's energy term arises from how
 each oscillation divides between mirror and drift (§25), and `d2` moves the penetration - so
 the geometry the published number selects may or may not also shrink the -0.24 that has to be
-cancelled. Those are logically independent, and measuring `c1_foil = c1(foil on) - c1(foil
+canceled. Those are logically independent, and measuring `c1_foil = c1(foil on) - c1(foil
 off)` at both depths on the full track settles it. If the term shrinks, the two published
 constraints agree with each other and the reconstruction closes; if it does not, `d2` = 40 mm
 is a correct depth in an instrument that still cannot reach its resolving power, and the
@@ -3392,13 +3392,13 @@ Refining `d2` against `dc1/dTE1` = 1.0, on the true per-oscillation path:
 | `dc1/dTE1` | 0.736 | 0.909 | **1.022** | 1.116 | 1.444 | 2.130 |
 | `\|c2\|` | 0.979 | 0.769 | 0.530 | 0.310 | **0.142** | 0.201 |
 
-**`d2` = 38.0 mm reproduces the published sensitivity to 2 per cent**, against a guess of
+**`d2` = 38.0 mm reproduces the published sensitivity to 2 percent**, against a guess of
 50 mm. Taking the paper's "about 2.5 ppm/V" as good to a fifth puts the constraint at
 **38 +2.5 / -3 mm**. This is the only unpublished dimension in the whole reconstruction fixed
 by a published number with no fitting anywhere in the chain: the sensitivity was measured
 before the depth was chosen, and the depth follows.
 
-`|c2|` falls monotonically across the same range and bottoms at 42 mm, four millimetres away.
+`|c2|` falls monotonically across the same range and bottoms at 42 mm, four millimeters away.
 That tension is not a problem but a use for the other three depths, which have so far been
 held at their guesses - `d1` is inert for this quantity (§26), so `d3` and `d4` are where the
 second condition has to be met.
@@ -3421,7 +3421,7 @@ more, and arrives sooner. Negative, and larger.
 
 - it explains why the fixed-well quadrature of §24 got -0.100 where the measurement is -0.231
   and the energy-dependent well took it to -0.212 - the corrections are not independent
-  contributions to be added but partly cancelling ones;
+  contributions to be added but partly canceling ones;
 - it means a **harmonic well would kill the dominant term and leave the secondary**, whose
   sign is opposite - so the energy-isochronous foil is not simply `U ∝ z²` but `U ∝ z²`
   detuned enough to leave a small negative residue against the time-split's positive one;
@@ -3454,7 +3454,7 @@ in `y` over the length of the track.
 `c1` = +3.80 and `c1_foil` = +1.90; both are meaningless. The tell was in the same table and I
 should have read it first: the bare-tilt speed ratio came out **1.95** where §13's closed form
 requires exactly 1.0, and a ratio that is not 1.0 for a bare tilt says the flight is not the
-flight being modelled. `half.json` and `full.json` were checked afterwards and agree in every
+flight being modeled. `half.json` and `full.json` were checked afterwards and agree in every
 geometry parameter, so this is physics and not a script mismatch.
 
 ### What it means for everything measured on a half oscillation
@@ -3470,7 +3470,7 @@ That adds a third constraint on the four depths, and it is a hard one rather tha
 preference:
 
 1. `dc1/dTE1` = 1.0, published, and `d2` is the only depth that controls it (§26);
-2. `c2` small, a design requirement, minimised near `d2` = 42;
+2. `c2` small, a design requirement, minimized near `d2` = 42;
 3. **transverse confinement over 50 reflections**, physically necessary, and satisfied at
    `d2` = 50 but not at 38 or 40 with the other three depths left at their guesses.
 
@@ -3489,7 +3489,7 @@ flight each, foil off:
 | 20/38/90/130 | 439.1 us | -20.0 mm | struck |
 | **20/38/84/130** | **855.0** | **-0.0** | **arrives, 50 reflections** |
 | 20/38/78/130 | 627.0 | +20.0 | struck |
-| 20/38/96/130 | - | -3362.6 | escaped the analyser |
+| 20/38/96/130 | - | -3362.6 | escaped the analyzer |
 | 20/38/104/130 | 210.8 | -20.0 | struck |
 | 12 / 16 / 26 / 32 for `d1` | - | -20 / +20 / -7089 / -21.4 | struck, struck, escaped, struck |
 | 115 / 122 / 140 / 152 for `d4` | - | -2553 / -20 / +20 / +20 | escaped, struck, struck, struck |
@@ -3498,7 +3498,7 @@ And the survival boundary along `d2` alone, with the others at their guesses: st
 arriving at 42, 44, 46, 48 and 50.
 
 **`d3` is the only one of the three that rescues it**, and only in a narrow window - 84 mm
-works, 78 and 104 strike, 96 lets the ion out of the analyser entirely. `d1` fails at every
+works, 78 and 104 strike, 96 lets the ion out of the analyzer entirely. `d1` fails at every
 value tried, which is consistent with §26 finding it inert for the timing sensitivity as well:
 `d1` is the shallowest strip and the ion barely reaches it.
 
@@ -3508,9 +3508,9 @@ Whether it still satisfies the published constraint after `d3` moved - the sensi
 on all four depths, and `d3` = 90 gave 2.67 at `d2` = 50 - is the measurement in flight, along
 with the `c1_foil` the whole fork turns on.
 
-**The methodological lesson generalises past this instrument.** A figure of merit measured on
+**The methodological lesson generalizes past this instrument.** A figure of merit measured on
 a fraction of the device is a statement about that fraction. Where the device's whole point is
-that a small per-pass effect accumulates - which is what a multi-reflection analyser is - the
+that a small per-pass effect accumulates - which is what a multi-reflection analyzer is - the
 accumulated failure modes are invisible to the per-pass measurement, and they are not
 subtleties: here it is the difference between an instrument and a beam dump.
 
@@ -3527,7 +3527,7 @@ reconstruction to do so:
 | bare-tilt speed ratio | **0.9949** | the closed form's exact 1.0 |
 
 That last row is the check section 28 added and it passes here, so unlike the `d2` = 40 flights
-this one is the flight being modelled. Moving `d3` from 90 to 84 mm did not cost the published
+this one is the flight being modeled. Moving `d3` from 90 to 84 mm did not cost the published
 sensitivity; it improved second order fivefold *and* restored the track.
 
 ### But the foil's energy term is indifferent to the mirrors
@@ -3537,7 +3537,7 @@ sensitivity; it improved second order fivefold *and* restored the track.
 | 20/50/90/130, shipped | -0.0118 | -0.2428 | **-0.2310** |
 | 20/38/84/130, flyable | -0.0322 | -0.2558 | **-0.2236** |
 
-**Unchanged to 3 per cent** across a geometry change that moved two depths by 12 and 6 mm,
+**Unchanged to 3 percent** across a geometry change that moved two depths by 12 and 6 mm,
 improved `c2` fivefold and halved the timing sensitivity. So the foil's energy term is a
 property of the foil and the drift, not of the mirror - which is the cleanest evidence yet
 that the mirrors are not where the resolving power is lost.
@@ -3545,7 +3545,7 @@ that the mirrors are not where the resolving power is lost.
 **And it is the whole limit.** With `|c1|` = 0.256 the acceptance-wide resolving power is
 about 77 whatever `c2` does, since `c1 s` = 6.4e-3 against `c2 s^2` = 5.9e-5, a factor of 108.
 Reaching 100,000 across the published +/-2.5% needs `|c1| < 2e-4`: **the foil's term must be
-cancelled to one part in a thousand of itself.** Nothing measured tonight can do that - the
+canceled to one part in a thousand of itself.** Nothing measured tonight can do that - the
 mirrors' whole range is 0.09, the foil's own shape knobs are 9.6 degrees from opposed, and
 `TE1` buys `c1` only at a `c2` cost.
 
@@ -3577,14 +3577,14 @@ linear controls:
 
 **The energy term changes sign with the voltage law**, from -0.366 uniform to +0.109 linear.
 That is the finding: a zero lies between them, so a foil with no energy term exists inside
-this parameterisation and does not need a plate past the mirror mouth or an inner edge 4.6
+this parameterization and does not need a plate past the mirror mouth or an inner edge 4.6
 times the measured one. The speed ratio changes sign over the same span, from -0.339 to
 +1.019.
 
 Two things are worth noting before the search. **The measured contour was helping**: a flat
 uniform plate gives -0.366 where the pixel-measured contour at the same bias gives -0.224, so
-the published shape is already doing part of this job - which is a point in favour of the
-contour being the real instrument's answer rather than an artefact of my pixel reading. And a
+the published shape is already doing part of this job - which is a point in favor of the
+contour being the real instrument's answer rather than an artifact of my pixel reading. And a
 *quadratic* law does not by itself zero the term - it overshoots to +0.079 - which is the
 expected consequence of section 27's correction: the harmonic well kills the dominant term and
 leaves the smaller, opposite-signed time-split residue, so the profile that zeroes the total
@@ -3661,7 +3661,7 @@ pixel-measured contour removed, with the voltage law doing the work the shape di
 - a flat uniform plate is worse than a contoured one at the same bias. So this is a
 demonstration that a foil law exists which meets both conditions, not a claim about how the
 real instrument is built. Combining the measured contour with a graded law is the obvious next
-parameterisation and has not been tried.
+parameterization and has not been tried.
 
 ## 32. Both conditions nearly closed, at the published maximum bias
 
@@ -3720,13 +3720,13 @@ counts, both below the hundred that `ENSEMBLE_SMALL` warns at, and my practice o
 absolute terms disagrees with the cloud in **both directions** - it predicted 22 for the
 shipped case that measured 70, and 56 for this one that measured 30. So the estimator is not
 calibrated and a twelve-ion peak cannot separate 30 from 70. An equal-ion-count comparison is
-the only honest way to say whether the optimised law is better or worse, and it has not been
+the only honest way to say whether the optimized law is better or worse, and it has not been
 run.
 
 **Why `b` is hard to remove, and it is structural.** A purely harmonic well has `b` = 0
 exactly, because a harmonic oscillator's period is amplitude-independent. But the drift's
 total potential is the tilt's *linear* term plus the foil's, and linear-plus-quadratic is
-simple harmonic motion about a **shifted** centre - the ion starts away from that centre, and
+simple harmonic motion about a **shifted** center - the ion starts away from that center, and
 its return time to the starting plane then does depend on amplitude. `b` vanishes only if the
 foil dominates the reversal outright, and section 22 established it does not: the reversal
 point is 335 mm with the foil and without it, so the tilt sets the turning point and the foil
@@ -3760,7 +3760,7 @@ scans on `20/38/84/130` with `te1` = 0.05:
 between 12 and 8 mm - so `b` = 0 is reachable two independent ways. But **every route raises
 `a` fourteenfold**, and the three knobs move `(a, b)` within 5 degrees of a single direction:
 `g` at 86.2, the gap at 84.5, the bias at 89.2. The total drift spread is therefore
-*minimised near the starting point*, and neither extreme helps.
+*minimized near the starting point*, and neither extreme helps.
 
 **That is the third time a near-collinear Jacobian has appeared in the foil's parameters**
 (section 25 over the shape knobs, section 31 over bias against quadratic fraction, and now
@@ -3772,13 +3772,13 @@ every geometric or electrical parameter merely scales it.
 
 The law tested throughout was `phi = V (1 - g f^2)`, whose **force is zero at the injection
 plane** - the derivative of `f^2` vanishes at `f` = 0. So the tilt's constant force is
-uncancelled there, and the total potential is constant-plus-linear-force: simple harmonic
-motion about a centre **displaced to negative z**, with the ion starting away from that centre.
+uncanceled there, and the total potential is constant-plus-linear-force: simple harmonic
+motion about a center **displaced to negative z**, with the ion starting away from that center.
 The return time to the starting plane then depends on amplitude, which is exactly `b` not equal
-to zero, and pushing the quadratic term harder moves the centre without ever putting the ion
+to zero, and pushing the quadratic term harder moves the center without ever putting the ion
 at it.
 
-**Inject at the well's centre and both terms vanish together.** If the total axial force is
+**Inject at the well's center and both terms vanish together.** If the total axial force is
 zero at `z` = 0 and linear in `z`, the drift is simple harmonic *about the injection plane*,
 the return to `z` = 0 is exactly half a period, and a half period is amplitude-independent -
 so `a` = 0 and `b` = 0 are the same condition rather than a trade. The requirement is a
@@ -3806,7 +3806,7 @@ plane and make `a` and `b` vanish together. Scanned at `V` = -20:
 
 **Every point is worse than `c` = 0, and `a` grew tenfold instead of vanishing.** The flight
 time is the tell: 661 us at `c` = 0 falling to 398 as `c` rises, so the added term is
-*decelerating* the ion further rather than cancelling anything. With `phi = V (1 - c f)` and
+*decelerating* the ion further rather than canceling anything. With `phi = V (1 - c f)` and
 `V` negative, `phi` **rises** along the drift for positive `c`, and a rising potential
 decelerates a positive ion - the same direction the tilt already pushes. **The linear term
 needs the opposite sign.**
@@ -3818,14 +3818,14 @@ supply that with the opposite sign at `z` = 0, and the x-average costs a factor 
 (section 24), so `c` should be of order **-1.6 to -2.5** on the plate. That scan is running.
 
 **Two things worth keeping from getting it wrong.** The physical argument in section 34 is
-untouched - injecting at the well's centre still makes `a` and `b` the same condition, and the
-scan did not test that claim, it tested a law that moved the centre *further away*. And the
+untouched - injecting at the well's center still makes `a` and `b` the same condition, and the
+scan did not test that claim, it tested a law that moved the center *further away*. And the
 diagnostic that caught it was the flight time, not the coefficients: a term meant to cancel a
-decelerating force should lengthen the flight, and this one shortened it by 40 per cent. **When
+decelerating force should lengthen the flight, and this one shortened it by 40 percent. **When
 a knob is supposed to oppose something, check the sign of its first-order effect on the
 simplest observable before reading its second-order effect on the interesting one.**
 
-## 36. Centring the well works: the trade breaks
+## 36. Centering the well works: the trade breaks
 
 With the linear term's sign corrected, at `V` = -20 on `20/38/84/130`:
 
@@ -3845,7 +3845,7 @@ from 8.3e-3 to 3.06e-3, which is the first real improvement in the drift since t
 introduced.
 
 That is section 34's argument confirmed with the sign fixed: putting the ion nearer the well's
-centre makes `a` and `b` stop opposing each other, because a half period is
+center makes `a` and `b` stop opposing each other, because a half period is
 amplitude-independent whatever the amplitude is. It also confirms the argument was right about
 *mechanism* while wrong about *implementation*, which is worth separating - the physics was
 sound and the algebra was not.
@@ -3861,7 +3861,7 @@ at injection to `V (1 - c - g)` = **+64 V** at the far end. That is a graded ele
 84 V, not a plate at a bias inside the published 0 to -20 V window, so this is no longer the
 published foil in either shape or excitation. What it demonstrates is that the drift's timing
 *can* be made nearly isochronous to both orders by an axial potential of the right form; how
-the real instrument realises that form is a separate question, and the published bias range
+the real instrument realizes that form is a separate question, and the published bias range
 says it is not by this route.
 
 ## 37. A first-order term that nearly vanishes, and a scan edge I built myself
@@ -3907,11 +3907,11 @@ Rescanned with the bounds fixed, at `V` = -20 on `20/38/84/130`:
 **Both terms change sign between `c` = -1.5 and -1.9**: `a` from +0.0060 to -0.0039, `b` from
 -0.712 to +0.826. Interpolating, `a` = 0 at **`c` = -1.74** and `b` = 0 at **`c` = -1.68**.
 
-**They are the same condition, to four per cent in `c`.** That is section 34's argument
-confirmed quantitatively rather than in sign only: when the ion sits at the well's centre the
+**They are the same condition, to four percent in `c`.** That is section 34's argument
+confirmed quantitatively rather than in sign only: when the ion sits at the well's center the
 return is half a period, a half period is amplitude-independent, and both orders of the
 amplitude expansion vanish together. Every earlier attempt traded them because the well's
-centre was elsewhere; here there is a single value of one parameter at which both go to zero.
+center was elsewhere; here there is a single value of one parameter at which both go to zero.
 
 **Also, `g` = 3.0 is best at every `c`, so the optimum in `g` is at or below 3.** The previous
 section's claim that it lay beyond the scan edge was wrong twice over - wrong because the edge
@@ -3940,11 +3940,11 @@ whole interval it sits at -0.03 plus or minus 0.01 and is **non-monotonic**, and
 points where a smooth dependence would move steadily.
 
 **These coefficients are at the numerical floor of the solve.** A quadratic fitted over
-plus or minus 5 per cent of injection angle turns a flight-time error `d` into
+plus or minus 5 percent of injection angle turns a flight-time error `d` into
 `a` about `d/(T x 0.05)` and `b` about `d/(T x 0.0025)`. The observed scatter needs only
 **1 ns on a 500 microsecond flight** - 2e-6 relative, which is exactly the energy drift this
 4 mm-cell Astral solve already reports. So section 38's coincident zeros were an
-interpolation through noise, and its claim that the two conditions meet "to four per cent in
+interpolation through noise, and its claim that the two conditions meet "to four percent in
 `c`" is withdrawn.
 
 **The solve is deterministic, so this is not randomness.** Repeating a configuration gives the
@@ -3954,7 +3954,7 @@ time in this work, now in a quantity two derivatives removed from the field.
 
 **What survives, and what does not.** The reduction from the baseline's 8.3e-3 to about
 2e-3 is far above the floor and stands: the drift spread really did improve three- to
-fourfold, and the mechanism - centring the well on the injection plane - is real, since it was
+fourfold, and the mechanism - centering the well on the injection plane - is real, since it was
 confirmed by the sign of `T`'s response as well as by the coefficients. What does **not**
 survive is any ranking among the configurations clustered at 1.7e-3 to 3.1e-3, or any claim
 that a particular `c` zeroes either order. The measurement cannot separate them.
@@ -3964,7 +3964,7 @@ of 2e-6 relative is `R` = 250,000 as a *ceiling on measurability*, and the drift
 read against it: at 2e-3 there are three orders of headroom, which is why the improvement was
 visible, but a foil law aiming at the published `R` would need coefficients ten times below the
 floor. **Refining the mesh and tightening the integrator is therefore a prerequisite for the
-next round of foil optimisation, not an afterthought** - and a test at 4, 3 and 2 mm cells plus
+next round of foil optimization, not an afterthought** - and a test at 4, 3 and 2 mm cells plus
 a tighter tolerance is running to establish how much refinement buys.
 
 ### A note on the harness rather than the physics
@@ -4032,7 +4032,7 @@ the thing being measured.
 **The arithmetic explains it.** `a` is read from `T(+5%) - T(-5%)`, which at `a` = 0.0066 is
 **330 ns**, sitting on a mesh error in T of about **3000 ns**. It is measurable at all only
 because that error largely cancels between the two angles - but the cancellation is about 60
-per cent effective, and the residual pins `a` at plus or minus 0.02 whatever the cell size.
+percent effective, and the residual pins `a` at plus or minus 0.02 whatever the cell size.
 **Every configuration called "best" in sections 36 to 38 - 1.66e-3, 9.46e-4, 1.74e-3 - sits at
 that floor**, and the reduction from 8.3e-3 is real only because it is four times above it.
 
@@ -4042,23 +4042,23 @@ The measurement is limited by *differencing large flight times*. The quadrature 
 is not: it extracts the adiabatic well from one trajectory and integrates the drift equation
 directly, so its accuracy is set by the well's own sampling rather than by cancellation
 between two nearly equal microsecond quantities. It already reproduced the measured flight
-time to **0.05 per cent** and both derivatives to within 10 per cent at the shipped
+time to **0.05 percent** and both derivatives to within 10 percent at the shipped
 configuration, and it costs one flight per configuration instead of five.
 
-So the next round of foil optimisation should run **against the quadrature, not against
+So the next round of foil optimization should run **against the quadrature, not against
 full-track flights** - with full-track flights kept for confirmation at the handful of
 candidates the quadrature nominates. That is a thousandfold reduction in cost and an
 improvement in precision at the same time, which is unusual enough to be worth stating twice.
 
 **What this leaves standing from tonight**, stated so the morning does not have to reconstruct
 it: the drift spread fell from 8.3e-3 to the measurement floor of about 2e-3, the mechanism
-(centring the well on the injection plane) is confirmed by two independent observables, and
+(centering the well on the injection plane) is confirmed by two independent observables, and
 no finer ranking than that is available from full-track flights at any mesh this machine can
 afford.
 
 ## 41. A fast evaluator for foil laws, and the assumption that had to be dropped
 
-Section 40 concluded that foil optimisation should run against the section 24 quadrature
+Section 40 concluded that foil optimization should run against the section 24 quadrature
 rather than against full-track flights, because flight-time differencing is floored at about
 plus or minus 0.02 in `a` by mesh error at any cell size. Building that evaluator took three
 attempts and the failures are the useful part.
@@ -4070,15 +4070,15 @@ the adiabatic well is a linear functional of the field, so
 
 and any voltage law costs no solve at all once the sixteen basis wells `W_k` are known. The
 drift's coefficients then come from quadrature of the drift equation against `W`, which is
-what section 24 validated to 0.05 per cent on flight time.
+what section 24 validated to 0.05 percent on flight time.
 
 **First attempt: one kernel, translated.** If the slices are identical and the ion's x-motion
 is barely perturbed by the foil, one slice's well serves for all sixteen by translation - one
 solve instead of sixteen. Validated against a directly measured flat-plate well at -20 V
-uniform, it reproduces the **depth to 5.1 per cent** and the quantity the drift actually feels,
-`phi(z) - phi(0)`, to only **43 per cent of its span**, with the error concentrated at the ends:
+uniform, it reproduces the **depth to 5.1 percent** and the quantity the drift actually feels,
+`phi(z) - phi(0)`, to only **43 percent of its span**, with the error concentrated at the ends:
 +0.49 V at `z` = 26 mm and +0.26 V at 334 mm against +0.04 V in the middle. The kernel's
-support is 112 mm against a 21.9 mm slice pitch, so a slice's well overlaps five neighbours
+support is 112 mm against a 21.9 mm slice pitch, so a slice's well overlaps five neighbors
 and the end slices are genuinely not translates of the middle one. **Rejected**: the drift
 coefficients depend on exactly the shape it got wrong.
 
@@ -4087,11 +4087,11 @@ made again.** The first kernel was averaged **uniformly over x**, which section 
 overstates the well 4.9-fold; weighting it over a full x-period along the real trajectory
 instead took the peak from 0.1313 V to 0.0725 V. And the first validation compared a
 flat-plate convolution against a **contoured-plate** measurement - two different geometries -
-which showed up as a flat model against a two-lobed measurement and looked like a modelling
+which showed up as a flat model against a two-lobed measurement and looked like a modeling
 failure rather than a mismatched control.
 
 **What the geometry check bought.** With the trajectory weighting, slice 8's well peaks at
-187.6 mm against a slice centre of 185.9 mm - a 1.7 mm agreement that confirms the basis is
+187.6 mm against a slice center of 185.9 mm - a 1.7 mm agreement that confirms the basis is
 indexed correctly. That check is cheap, independent of the physics, and would have caught an
 off-by-one in the slice indexing immediately; it is worth doing before any use of a basis.
 
@@ -4101,18 +4101,18 @@ true per-slice wells is exact up to interpolation.
 
 ## 42. The evaluator's range bug, and the basis rebuilt on the geometry
 
-The sixteen-well basis validated well against a directly measured flat-plate well - 0.51 per
-cent on depth, **3.1 per cent on the shape the drift feels**, against the translated kernel's
-43 per cent. Then the quadrature built on it disagreed with the flown coefficients by one to
+The sixteen-well basis validated well against a directly measured flat-plate well - 0.51
+percent on depth, **3.1 percent on the shape the drift feels**, against the translated kernel's
+43 percent. Then the quadrature built on it disagreed with the flown coefficients by one to
 three orders: `a` = +3.18 against a flown +0.0215, `b` = +83 against -3.60.
 
 **The diagnosis was one number repeated.** Every law, however different, returned
 `z_rev` = **344.0 mm** and `phi(0)` = **0.000 V**. The basis wells span 26 to 334 mm, because
-they were extracted from the bare-tilt trajectory: the first full x-period average is centred
+they were extracted from the bare-tilt trajectory: the first full x-period average is centered
 at 26 mm and the last at the reversal. Outside that the interpolator returns zero. So the well
 at the injection plane was zero for every law, the well collapsed to zero just past 334 mm,
 and the resulting step invented an enormous force at exactly the place the quadrature looks for
-a turning point. Every coefficient came from that artefact rather than from the foil.
+a turning point. Every coefficient came from that artifact rather than from the foil.
 
 **A constant appearing where a variable was expected is the cheapest diagnostic there is**, and
 it was in the first column of the first table. What made it visible was printing `z_rev` and
@@ -4142,11 +4142,11 @@ With the basis rebuilt on the geometry, the quadrature against four flown laws:
 | V -20, c -1.2, g 3.0 | 470 / 482 | +0.067 / +0.051 | -0.64 / -0.38 |
 | V -20, c -1.9, g 3.0 | 516 / 528 | -0.042 / -0.004 | +0.82 / +0.83 |
 
-**Flight times are systematically 2.4 to 2.8 per cent low** and the bare tilt is exact to
-0.11 per cent, so the bias is in the averaging rather than in the calibration. The
+**Flight times are systematically 2.4 to 2.8 percent low** and the bare tilt is exact to
+0.11 percent, so the bias is in the averaging rather than in the calibration. The
 coefficients are good to a factor of one to ten and occasionally carry the wrong sign, which
-is **not good enough to be an objective**: `a` = 0.0215 means T moves 0.2 per cent across the
-angle scan, and a 2.5 per cent systematic that varies even slightly with angle swamps it.
+is **not good enough to be an objective**: `a` = 0.0215 means T moves 0.2 percent across the
+angle scan, and a 2.5 percent systematic that varies even slightly with angle swamps it.
 
 **That is the adiabatic approximation's own limit, not a bug.** The x-period is 34 us against a
 drift of 500, a separation of only 15 to 1, so the averaged potential carries percent-level
@@ -4166,50 +4166,50 @@ independent, which is why they agree on the ranking and not on the values.**
 
 - same order, all four, with one chance in twenty-four of that by accident. On four points
 that is suggestive rather than proven, but combined with correct signs on `a` throughout and
-`b` matching to one per cent in one case, the screen is fit for nominating candidates.
+`b` matching to one percent in one case, the screen is fit for nominating candidates.
 
-**So the division of labour section 40 asked for now exists**: optimise against the screen at
+**So the division of labor section 40 asked for now exists**: optimize against the screen at
 zero flight cost, confirm the nominees by flying them. A Nelder-Mead over all sixteen slice
-potentials - the shape optimisation section 16 called for and nothing could afford until now -
+potentials - the shape optimization section 16 called for and nothing could afford until now -
 is running against it.
 
 ## 44. An objective that could be fitted rather than satisfied
 
-The screen made the sixteen-parameter shape optimisation affordable, so it was run:
-Nelder-Mead over all sixteen slice potentials, minimising the drift's contribution to arrival
+The screen made the sixteen-parameter shape optimization affordable, so it was run:
+Nelder-Mead over all sixteen slice potentials, minimizing the drift's contribution to arrival
 spread as `|a| x 0.045 + |b| x 0.045^2`. It reported the objective driven from 1.34e-3 to
 **4.1e-13** - an improvement of 3.3 billion - from potentials that barely moved:
 
 | slice | 0 | 1 | 2 | 8 | 15 |
 | --- | --- | --- | --- | --- | --- |
 | start V | -20.00 | -21.73 | -22.93 | -18.93 | +10.00 |
-| "optimised" V | -19.83 | -19.20 | -22.83 | -18.97 | +10.27 |
+| "optimized" V | -19.83 | -19.20 | -22.83 | -18.97 | +10.27 |
 
-**No physical quantity improves nine orders from a one per cent nudge**, and that mismatch is
+**No physical quantity improves nine orders from a one percent nudge**, and that mismatch is
 the whole diagnosis. `a` and `b` are coefficients of a **five-point quadratic fit** to the
 quadrature; with sixteen free parameters, driving two fitted coefficients to machine zero is
 trivial and constrains nothing about `T` between or beyond those five sample points. The
-optimiser found the objective's numerical structure, not the physics - the classic failure of
+optimizer found the objective's numerical structure, not the physics - the classic failure of
 an under-determined objective, met here with an eight-to-one ratio of parameters to
 constraints.
 
 **The general rule this belongs to**, and it is the same one this project already applies to
 warnings and to figures of merit: *an objective built from a truncated fit can be satisfied by
-cancelling the fit rather than by improving the thing fitted.* The defence is not more
+canceling the fit rather than by improving the thing fitted.* The defense is not more
 parameters or tighter tolerances but an objective that never forms the coefficients - here,
 the **full width of `T` sampled across plus or minus three sigma of the thermal `v_z`
 distribution**, seventeen points, no expansion. That cannot be gamed by cancellation because
 there is nothing to cancel.
 
-That rerun is in flight, with its result verified at a finer integration than it optimises
+That rerun is in flight, with its result verified at a finer integration than it optimizes
 against, so a spurious win from quadrature noise would show up as a disagreement between the
 two.
 
-**Cost note worth recording.** The first optimisation took 57 minutes for 600 Nelder-Mead
+**Cost note worth recording.** The first optimization took 57 minutes for 600 Nelder-Mead
 iterations, because each objective evaluation ran eleven quadratures at 30,000 integration
 points in pure Python. Screening does not need that resolution: the rerun uses 4,000 points
 and checks the winner at 30,000. The screen's whole value is that it is cheap, and spending it
-on integration accuracy that the adiabatic approximation's own 2.5 per cent bias makes
+on integration accuracy that the adiabatic approximation's own 2.5 percent bias makes
 irrelevant is the wrong trade.
 
 ### The robust objective, and an error it exposes in every R quoted above
@@ -4220,11 +4220,11 @@ distribution, seventeen samples, no expansion:
 | | spread | drift-limited R |
 | --- | --- | --- |
 | best hand-tuned law (`c` -1.5, `g` 3.0) | 6.3624e-3 | 79 |
-| **sixteen-parameter optimised** | **1.7244e-3** | **290** |
+| **sixteen-parameter optimized** | **1.7244e-3** | **290** |
 
 **3.69-fold, and identical at 4,000 and 30,000 integration points** - so it is not quadrature
 noise, which is what verifying the winner at a finer integration than the search used is for.
-The potentials move only about two per cent, which is credible here where the previous 3.3e9
+The potentials move only about two percent, which is credible here where the previous 3.3e9
 was not: the width is a near-cancellation, so a small change to the well can flatten it, and
 the check is that the improvement survives refinement.
 
@@ -4232,7 +4232,7 @@ the check is that the improvement survives refinement.
 as `|a| x 0.045 + |b| x 0.045^2` - the truncated expansion evaluated at one sigma. For this
 same law the full width over three sigma is **6.36e-3 against that expression's 1.71e-3**, so
 **every drift-limited R quoted from the expansion is optimistic by about 3.7 times**. The
-coefficients were fitted over plus or minus five per cent and the thermal distribution reaches
+coefficients were fitted over plus or minus five percent and the thermal distribution reaches
 13.5, where the higher orders the fit discards are no longer small.
 
 That does not change any ranking - the correction is a near-common factor - but it does mean
@@ -4251,7 +4251,7 @@ reproduce the 3.69 times, the screen-then-confirm loop is established end to end
 ## 45. The nominee flies, and the objective is still the wrong statistic
 
 The screen's nominee flown on the full track against the best hand-tuned law, both measured
-by the same three-sigma width the screen optimised, plus a direct thermal cloud on each:
+by the same three-sigma width the screen optimized, plus a direct thermal cloud on each:
 
 | law | T | ±3 sigma width | spread | R from that | **cloud R, 16 ions** |
 | --- | --- | --- | --- | --- | --- |
@@ -4259,24 +4259,24 @@ by the same three-sigma width the screen optimised, plus a direct thermal cloud 
 | **screen's nominee** | 504.42 | **1.721** | 3.41e-3 | 147 | **224.3** |
 
 **The screen-then-confirm loop works.** It predicted 3.69 times and the flights give **2.63
-times** - right direction, right order, forty per cent optimistic. A screen that ranks
+times** - right direction, right order, forty percent optimistic. A screen that ranks
 correctly and is optimistic by a known factor is a usable instrument, and this is the first
 time in this work that a foil law has been designed rather than guessed.
 
 **But the resolving power barely moved: 206.2 to 224.3, a factor of 1.09.** Converting both to
 a half maximum, the cloud's FWHM went 1.22 to 1.13 us while the three-sigma peak-to-peak fell
-4.52 to 1.72. **The optimisation flattened the tails and left the core alone.**
+4.52 to 1.72. **The optimization flattened the tails and left the core alone.**
 
-That is a defect in the objective, not in the optimiser or the foil. `R` is set by the
+That is a defect in the objective, not in the optimizer or the foil. `R` is set by the
 **full width at half maximum**, which the core of the thermal distribution determines; a
 peak-to-peak width over plus or minus three sigma is dominated by the tails, where almost no
-ions are. Minimising it is minimising a statistic the instrument does not report.
+ions are. Minimizing it is minimizing a statistic the instrument does not report.
 
 **Three objectives, three failures, and the sequence is the lesson.**
 
-1. `|a| x 0.045 + |b| x 0.045^2` - a **truncated fit**, satisfiable by cancelling two
-   coefficients with sixteen parameters. Caught by a 3.3e9-fold improvement from a one per
-   cent nudge (section 44).
+1. `|a| x 0.045 + |b| x 0.045^2` - a **truncated fit**, satisfiable by canceling two
+   coefficients with sixteen parameters. Caught by a 3.3e9-fold improvement from a one
+   percent nudge (section 44).
 2. **Peak-to-peak over plus or minus three sigma** - unfittable, verified against refinement,
    and it genuinely improved 2.63 times when flown. But it weights the tails, so the
    improvement did not reach the reported figure.
@@ -4292,21 +4292,21 @@ figure does not is otherwise indistinguishable from progress.
 ## 46. The drift stops binding, the mirrors take over, and the knob for that was in the paper
 
 With the density-weighted FWHM objective - the statistic a cloud actually reports - the
-sixteen-parameter optimisation gains **1.60 times**, not the 3.69 the peak-to-peak claimed:
+sixteen-parameter optimization gains **1.60 times**, not the 3.69 the peak-to-peak claimed:
 
 | | FWHM-equivalent spread | screen R | flown cloud R |
 | --- | --- | --- | --- |
 | hand-tuned (`c` -1.5, `g` 3.0) | 1.9706e-3 | 254 | **206** |
-| FWHM-optimised, sixteen free | **1.2335e-3** | **405** | flying |
+| FWHM-optimized, sixteen free | **1.2335e-3** | **405** | flying |
 
 Identical at 4,000 and 30,000 integration points. And the screen's *absolute* value now agrees
-with reality - 254 predicted against 206 measured, **23 per cent optimistic** - where the
+with reality - 254 predicted against 206 measured, **23 percent optimistic** - where the
 previous objective disagreed by an order of magnitude. The third objective is both unfittable
 and calibrated.
 
 ### The requirement, and it inverts the night's priority
 
-Taking the optimiser's own coefficients (`a` = +0.0097, `b` = +0.211 for the drift; `c1` =
+Taking the optimizer's own coefficients (`a` = +0.0097, `b` = +0.211 for the drift; `c1` =
 +0.0197, `c2` = -0.169 for the energy) and asking what injected `v_z` spread the published
 resolving power would need:
 
@@ -4317,9 +4317,9 @@ resolving power would need:
 | 0.450% | 4.8e-5 | 5.98e-4 | 6.46e-4 | 774 |
 | 0.045% | 4.4e-6 | 5.98e-4 | 6.03e-4 | **830** |
 
-**The energy terms floor R at 836 whatever the drift does.** Below about one per cent of `v_z`
+**The energy terms floor R at 836 whatever the drift does.** Below about one percent of `v_z`
 spread the drift stops binding entirely and the mirrors are the whole limit. Every section
-from 22 onwards treated the drift as the problem; optimised, it is not.
+from 22 onwards treated the drift as the problem; optimized, it is not.
 
 That is a better place to be than it sounds, because **the mirrors are the part with published
 constraints**. For R = 100,000 the energy terms need `c1` below 1e-4 and `c2` below 4e-3.
@@ -4347,7 +4347,7 @@ in this work has used it - every mirror run all night carried `te1` alone.
 A scan of `TE2` along `C(2)` is running. If `c2` responds the way `C(1)` moved `c1`, the
 energy floor lifts and the mirrors' three published vectors are doing the three jobs the paper
 says they do: `C(0)` sets the focus, `C(1)` trims first order, `C(2)` trims second - which is
-also what "third-order temporal focus" requires, since cancelling three orders needs three
+also what "third-order temporal focus" requires, since canceling three orders needs three
 controls.
 
 ### `C(2)` makes `c2` worse, which is the sharpest constraint yet
@@ -4371,9 +4371,9 @@ simultaneously, so it is not trading orders - it is simply detuning the mirror.
 of *Thermo's* mirror voltages at *Thermo's* electrode positions; applied to guessed depths they
 do not do their published jobs. Which is not a disappointment but the **sharpest constraint in
 this reconstruction so far**, because it is two independent, entirely unfitted published
-behaviours that the geometry must reproduce:
+behaviors that the geometry must reproduce:
 
-1. `dc1/dTE1` = **1.0** - met at `d2` = 38 mm to two per cent, and 2.2 at the shipped 50;
+1. `dc1/dTE1` = **1.0** - met at `d2` = 38 mm to two percent, and 2.2 at the shipped 50;
 2. `TE2` along `C(2)` must **reduce** `c2` near zero - currently violated at every geometry
    tried, since zero is a local minimum in `te2`.
 
@@ -4391,25 +4391,25 @@ power read off with the drift no longer binding.
 
 ### The foil confirmation is inconclusive, not negative
 
-The FWHM-optimised law flown against the hand-tuned one:
+The FWHM-optimized law flown against the hand-tuned one:
 
 | law | ±3 sigma width | **cloud R, 16 ions** |
 | --- | --- | --- |
 | hand-tuned | 4.522 us | 206.2 |
-| FWHM-optimised | 4.889 us | **220.1** |
+| FWHM-optimized | 4.889 us | **220.1** |
 
-Predicted 1.60 times, delivered **1.07**. The earlier peak-to-peak-optimised law delivered
+Predicted 1.60 times, delivered **1.07**. The earlier peak-to-peak-optimized law delivered
 1.09. So neither objective moved the reported resolving power, and it would be easy to write
-the foil optimisation off.
+the foil optimization off.
 
 **But sixteen ions cannot see the difference.** A FWHM from `N` ions carries about
-`1/sqrt(2N)`, which is 18 per cent here, so the two measurements are 206 plus or minus 37 and
+`1/sqrt(2N)`, which is 18 percent here, so the two measurements are 206 plus or minus 37 and
 220 plus or minus 40. The predicted value - 273, from taking the screen's drift spread and
 adding the measured energy terms - sits **inside** those error bars. The experiment cannot
 distinguish "no improvement" from "exactly the predicted improvement", and reporting either
 would be reporting the sampling error.
 
-A 72-ion comparison is running, which brings the FWHM uncertainty to about 8 per cent and
+A 72-ion comparison is running, which brings the FWHM uncertainty to about 8 percent and
 makes a 1.4-fold change decisive either way.
 
 **The methodological point is the one that keeps recurring tonight**: the confirmation must be
@@ -4436,7 +4436,7 @@ injection angle. Two different devices.
   energy conservation it gives a drift equation in an **effective pseudopotential**. The
   paper's treatment is the more correct one - the invariant is the **action** `J(y, eps)`,
   where section 24 used the time-averaged potential, which is why that quadrature carried a
-  2.5 per cent systematic.
+  2.5 percent systematic.
 - **The tilt's effect**: "a decrease of the drift angle by 2 alpha on every two subsequent
   reflections in converging mirrors" - the same closed form as section 13's
   `dv_z = V sin 2 alpha`, with `alpha` there being the angle *between* the mirrors where
@@ -4469,14 +4469,14 @@ the right warning.
 
 ### The stripe shape, published
 
-The optimised drift pseudopotential is given outright:
+The optimized drift pseudopotential is given outright:
 
     psi_m(eta) = a0 eta                                    a0 = 0.83999
     psi_s(eta) = c1 eta + c2 eta^2 + ... + c5 eta^5
     c = [0.75160, -7.52535, 14.0242, -9.17661, 2.08613]
 
-normalised so `psi_m(1) + psi_s(1) = 1`. **Summing the published coefficients gives 0.99996**,
-which confirms both the values and the reading of the parameterisation. Evaluated against
+normalized so `psi_m(1) + psi_s(1) = 1`. **Summing the published coefficients gives 0.99996**,
+which confirms both the values and the reading of the parameterization. Evaluated against
 Fig. 4's plotted curves it agrees again: `psi_s(0.5)` = **-0.2608** against a plotted dip near
 -0.27, and `psi_s(1)` = **+0.15997** against a plotted +0.16.
 
@@ -4485,16 +4485,16 @@ Fig. 4's plotted curves it agrees again: `psi_s(0.5)` = **-0.2608** against a pl
 drift over the first half and retards it over the second - and it is fifth order. Every law
 tried in sections 30 to 45 was monotonic and second order at best: two terms of five, and the
 wrong sign over half the range. The published isochronicity is **2.1e-6 over plus or minus 10
-per cent of drift length** (Fig. 4, right), which is R = 238,000; the best this work reached
+percent of drift length** (Fig. 4, right), which is R = 238,000; the best this work reached
 was 1.2e-3, **580 times worse**.
 
 ### And the design is now directly implementable
 
 The sixteen per-slice basis wells of section 42 make "produce this pseudopotential" a **linear
-least-squares problem** rather than an optimisation: find `V_k` minimising
+least-squares problem** rather than an optimization: find `V_k` minimizing
 `|| sum_k V_k W_k(z) - eps_y0 psi_s(z/L) ||`, with `eps_y0 = 4000 sin^2(1.78 deg)` = 3.859 V.
 Solved with a small ridge term (the wells overlap five deep, so the normal matrix is
-ill-conditioned), it fits the published pseudopotential to **0.37 per cent rms on a 1.64 V
+ill-conditioned), it fits the published pseudopotential to **0.37 percent rms on a 1.64 V
 span**, with smooth slice potentials from +0.17 V rising to -5.30 V at mid-drift and +5.77 V
 at the far end.
 
@@ -4515,7 +4515,7 @@ says outright ("Tangent of the angle between the trajectory and the mirror axis,
 drift rate as V tan(theta)"). I passed `degrees/180` as though it were half turns - the
 convention used for `mirrorTilt` and every other angle in this template - giving 0.009889
 where `tan(1.78 deg)` = 0.031077. Correcting it predicts 40.6 x 9.88 = **401 mm** against the
-399 expected, to half a per cent, so the model was right and the conversion was not.
+399 expected, to half a percent, so the model was right and the conversion was not.
 
 **Worth recording because the diagnosis was free and the error was avoidable.** The factor was
 identifiable from a single ratio - 9.83 is conspicuously pi squared, and only one quantity in
@@ -4530,7 +4530,7 @@ This is the sixth convention or harness error of the night, and they all share a
 quantity read under the wrong convention, producing a plausible number rather than a failure.
 The others are collected in the harness note above.
 
-### The published design flown: the geometry reproduces to one per cent
+### The published design flown: the geometry reproduces to one percent
 
 With the injection angle corrected to a tangent, `theta0` = 1.78 degrees, `tiltBaseline` =
 494 mm and the sixteen slice potentials fitted to `psi_s`:
@@ -4544,13 +4544,13 @@ With the injection angle corrected to a tangent, `theta0` = 1.78 degrees, `tiltB
 
 **The tilt-only reversal at 400.3 mm against a predicted 399 is the sharp one**, because it
 tests the tilt calibration alone with nothing else in play - and it confirms that `a0` = 0.84
-means what section 47 read it to mean. The reversal with the stripe then lands within 1.1 per
-cent of the published 335 mm at the right reflection count, which is the published drift
+means what section 47 read it to mean. The reversal with the stripe then lands within 1.1
+percent of the published 335 mm at the right reflection count, which is the published drift
 design reproduced in an independently built model.
 
-**And the flight time's 12 per cent has a single-number explanation.** The paper's effective
+**And the flight time's 12 percent has a single-number explanation.** The paper's effective
 mirror separation is **641 mm** against this template's 716.6, and `T` is proportional to it:
-779 x 716.6/641 = **871 us** against the measured 873.2, agreeing to **0.26 per cent**. So the
+779 x 716.6/641 = **871 us** against the measured 873.2, agreeing to **0.26 percent**. So the
 remaining flight-time error is the mirror separation and nothing else - a quantity this model
 guessed from the published flight path and can now take from Table 1 instead. Note the
 published 641 mm is an *effective* distance ("the ion's nominal velocity times half the
@@ -4559,11 +4559,11 @@ ratio is what the measurement pins.
 
 **A first isochronicity reading gave `a` = +5.20 where the design wants zero, and the
 explanation offered here was wrong.** It claimed the scan had strayed outside the published
-plateau, reasoning that `eta_D` goes as `sin^2(theta)` so `eta_D` = 1 ± 0.1 is only ± 5 per
-cent in angle. **That scaling holds for a constant-force drift and not for this one**: the
+plateau, reasoning that `eta_D` goes as `sin^2(theta)` so `eta_D` = 1 ± 0.1 is only ± 5
+percent in angle. **That scaling holds for a constant-force drift and not for this one**: the
 designed `psi_total` rises steeply and nonlinearly, so an energy ratio of 1.232 moves the
-turning point only to `eta` = 1.099 - meaning ± 10 per cent in `eta_D` is ± 11.7 per cent in
-angle, and the ± 6.75 per cent scan was comfortably *inside* the plateau. The real cause was
+turning point only to `eta` = 1.099 - meaning ± 10 percent in `eta_D` is ± 11.7 percent in
+angle, and the ± 6.75 percent scan was comfortably *inside* the plateau. The real cause was
 a crest in the fitted potential at the foil's far edge, section 48. Re-measuring inside it is the test that means
 something, and the arithmetic relating the two ranges is one line that should have been done
 before the first scan rather than after it.
@@ -4600,7 +4600,7 @@ z <= 0. Nothing reflects the ion there.
 **What actually happens is that the drift does not close exactly.** The adiabatic invariant is
 approximate - which is the whole basis of the pseudopotential treatment, and the paper says as
 much - so a little energy passes between the x-oscillation and the drift over 25 oscillations,
-and the ion returns to a few tenths of a millimetre either side of where it started. A
+and the ion returns to a few tenths of a millimeter either side of where it started. A
 detector 2 mm behind the injection plane is then a **threshold**, and whether a given ion
 clears it on the first return is decided by that asymmetry rather than by anything being
 measured.
@@ -4614,8 +4614,8 @@ threshold being crossed is not a good place to look for a part-per-million effec
 ## 48. The stripe must outrun the drift, and a fit that stopped where the drift did
 
 The turning-point measurement removed the detector and the discontinuity survived: `z_turn`
-jumps from **338.65 mm to 409.05 mm** between angle factors 1.000 and 1.011, a 21 per cent
-change in reversal for a 1.1 per cent change in angle. And 409 is close to the **tilt-only**
+jumps from **338.65 mm to 409.05 mm** between angle factors 1.000 and 1.011, a 21 percent
+change in reversal for a 1.1 percent change in angle. And 409 is close to the **tilt-only**
 reversal of 400 mm, which is the clue.
 
 Sampling the fitted drift potential past the fitted range:
@@ -4631,7 +4631,7 @@ The cause is physical rather than numerical: **the foil ends at 350 mm in this t
 past it the stripe's contribution decays away and cancels part of the tilt's rise.
 
 The drift energy at angle x1.011 is **3.9447 V against the 3.9471 V crest** - a margin of
-0.06 per cent. The ion clears it, coasts through the dip, and is finally stopped at 409 mm
+0.06 percent. The ion clears it, coasts through the dip, and is finally stopped at 409 mm
 where the tilt's rise overtakes it, which is the measured number. At nominal energy
 (3.8594 V) it never reaches the crest and turns at 338 mm as designed.
 
@@ -4640,8 +4640,8 @@ where the tilt's rise overtakes it, which is the measured number. At nominal ene
 **The stripe must extend far enough beyond the nominal drift length that its far-edge fringe
 forms no crest inside the operating range of drift lengths.** The published plateau spans
 `eta_D` = 1 ± 0.1, so drift lengths reach 368 mm, and the crest here sits at 350 - inside the
-range that must work. The margin between the nominal drift energy and the crest is 2.3 per
-cent while the plateau needs ±2.2 per cent, so they very nearly overlap, and that near-overlap
+range that must work. The margin between the nominal drift energy and the crest is 2.3
+percent while the plateau needs ±2.2 percent, so they very nearly overlap, and that near-overlap
 is the whole instability.
 
 This is a design constraint the pseudopotential formalism does not state and the papers do not
@@ -4656,7 +4656,7 @@ not what the design needs there. **A fit over the range the observable occupies 
 when the dynamics can leave that range** - and a drift whose whole purpose is to reverse near
 the edge of the fitted domain will leave it whenever it is perturbed.
 
-### The design reproduces, and the precision limit is the discretisation
+### The design reproduces, and the precision limit is the discretization
 
 With the stripe extended and the fit run past the plateau:
 
@@ -4665,7 +4665,7 @@ With the stripe extended and the fit run past the plateau:
 | `t_turn`, us | 413.547 | 408.255 | 406.980 | **406.592** | **406.371** | 406.471 | 410.674 |
 | `z_turn`, mm | 324.62 | 331.13 | 334.16 | 337.23 | 340.27 | 343.36 | 350.17 |
 
-**The turning-point time is flat to 0.6 us over 3.3 per cent of injection angle, with an
+**The turning-point time is flat to 0.6 us over 3.3 percent of injection angle, with an
 interior minimum near ×1.011 and rising at both ends** - which is the shape of Fig. 4's
 `tau(eta_D)`. `z_turn` is monotonic throughout, so the discontinuity is gone. The drift now
 behaves as the design says it should.
@@ -4674,15 +4674,15 @@ Quantitatively it is **1.5e-3 against the published 2.1e-6**, and the factor of 
 arithmetic explanation rather than a mysterious one. **The isochronicity is a cancellation to
 2.1e-6, so the drift pseudopotential has to be right to about that same relative precision** -
 roughly **4 microvolts on a 3.9 V well**. The sixteen-slice fit achieves 7 millivolts rms,
-0.18 per cent, which is a thousand times too coarse and predicts a residual of order 1e-3.
+0.18 percent, which is a thousand times too coarse and predicts a residual of order 1e-3.
 That is what was measured.
 
 **Which says something about the instrument rather than about this model.** A *segmented*
 stripe cannot meet this specification: sixteen independently biased slices reproduce the
-required shape to 0.2 per cent where six orders are needed. The paper shapes a **continuous**
+required shape to 0.2 percent where six orders are needed. The paper shapes a **continuous**
 electrode instead - its shape function `w(y)` - and its literature review notes as a drawback
 that an earlier scheme "had to split all mirror electrodes into multiple segments with
-individual voltages". The discretisation limit found here is a measurement of why that choice
+individual voltages". The discretization limit found here is a measurement of why that choice
 was made.
 
 So the model reproduces the design's mechanism and geometry faithfully, and its precision
@@ -4690,7 +4690,7 @@ ceiling is the way this template approximates the stripe, not the physics.
 
 ### The fit is the floor, not the mesh - established by quadrature with no flight in it
 
-Two things could set the 1.5e-3 spread: the 0.18 per cent residual of the sixteen-slice fit,
+Two things could set the 1.5e-3 spread: the 0.18 percent residual of the sixteen-slice fit,
 or the flights themselves (the 4 mm foil mesh, the integrator). A half period computed by
 quadrature over the fitted potential - `t = integral dz / v_z` with `v_z` from the
 pseudopotential, no mesh, no trajectory - separates them, and the published polynomial run
@@ -4712,9 +4712,9 @@ the table above do not, and **the design column is wrong** - see section 51. The
 were measured as the difference between the two *endpoints* of each range, which for a curve
 with an interior minimum is nearly zero by cancellation rather than by isochronicity. Measured
 honestly, as the maximum minus the minimum over the range, the design gives 9.24e-5 at
-±1.1 per cent of angle rather than 9.9e-7, and the published 2.1e-6 is **not** reproduced.
+±1.1 percent of angle rather than 9.9e-7, and the published 2.1e-6 is **not** reproduced.
 
-The absolute half period agrees across all three routes to 0.5 per cent (408.0 / 408.8 /
+The absolute half period agrees across all three routes to 0.5 percent (408.0 / 408.8 /
 406.6 us), so the quadrature is quantitatively right and not only right in shape. What that
 licenses is using it as the *objective* for the stripe design: any potential that the
 quadrature says is isochronous to 1e-6 will fly that way to within what the mesh adds,
@@ -4725,7 +4725,7 @@ and the quadrature costs milliseconds where a flight costs a minute.
 Section 47 called `C(2)`'s apparent failure "the sharpest constraint in this reconstruction so
 far", on the strength of a table of `|c2|` against `te2` on a 0.3 grid, and concluded that the
 published vector makes the quadratic coefficient worse in both directions. **That was an
-artefact of the measurement.** Fitting the *signed* cubic through five energies at each `te2`:
+artifact of the measurement.** Fitting the *signed* cubic through five energies at each `te2`:
 
 | `te2` | -0.20 | -0.15 | -0.10 | -0.05 | 0.00 | +0.05 | +0.10 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -4735,7 +4735,7 @@ Monotonic, linear at slope +0.484, **crossing zero at `te2` = +0.169**. So `C(2)
 quadratic coefficient exactly as published, and the old table's rise at `te2` = +0.30 is
 *overshoot past the zero* - which is what a working correction vector does when it is driven too
 far. **A magnitude cannot show a sign change**, and a 0.3 grid cannot bracket a zero at 0.169.
-The lesson generalises past this instrument: where a quantity is being *cancelled*, measure it
+The lesson generalizes past this instrument: where a quantity is being *canceled*, measure it
 signed, and put grid points close enough together to bracket the crossing.
 
 And `dc1/dTE1` = **+0.987 against the published 1.0** at these depths, measured at `te1` = 0.
@@ -4761,7 +4761,7 @@ knob cannot do this, which is presumably why the paper carries two.
 the response curves hard, so an undamped step ran `TE2` out to 0.45 with `c2` still 0.36 - and
 `c3` read at an unconverged point says nothing at all, because `c3` depends on `TE1` and `TE2`
 as well as on the geometry. Damping to 0.6 with a 0.06 step limit and seeding each geometry from
-a converged neighbour puts the iterate inside the linear region from the start.
+a converged neighbor puts the iterate inside the linear region from the start.
 
 ### What is left is `c3`, and that is what the depths are for
 
@@ -4773,7 +4773,7 @@ time: four parameters, one sharp condition, plus `dc1/dTE1` = 1 as an independen
 
 ### And it sets the energy acceptance of a lower-resolution instrument
 
-With `c1` and `c2` cancelled the arrival spread goes as `c3` s^3, so resolving power goes as
+With `c1` and `c2` canceled the arrival spread goes as `c3` s^3, so resolving power goes as
 s^-3:
 
 | energy half-spread | +/-3.0% | +/-2.0% | +/-1.8% | +/-1.0% | +/-0.5% |
@@ -4781,11 +4781,11 @@ s^-3:
 | R, mirror aberration alone | 4,482 | 15,126 | **20,749** | 121,007 | 968,054 |
 
 **So 20,000 comes with +/-1.82% of energy acceptance from the two-vector calibration alone**,
-and reaching the +/-3 to 5% a compact design would like needs `c3` cancelled by the geometry
+and reaching the +/-3 to 5% a compact design would like needs `c3` canceled by the geometry
 too. That is the number that decides whether a lower-resolution instrument needs the
 third-order focus, and it is now measured rather than assumed.
 
-## 50. Geometric scaling, and what a lower-resolution analyser would be
+## 50. Geometric scaling, and what a lower-resolution analyzer would be
 
 The drift decrement per reflection is `dv_z = V sin 2a` exactly - it follows from conservation
 alone and is independent of the electrode design and of the mirror separation. So the number of
@@ -4807,7 +4807,7 @@ parameters and both mesh sizes scaled together:
 
 **The oscillation count is untouched by a 3.3-fold change in size**, and the drift reversal
 divided by k is the same 393.9 mm at every scale. Applied to the published instrument, a
-one-fifth-scale similar analyser keeps all 25 oscillations at about 137 mm cap-to-cap, 67 mm of
+one-fifth-scale similar analyzer keeps all 25 oscillations at about 137 mm cap-to-cap, 67 mm of
 drift, 6.4 m of path and 156 microseconds of flight.
 
 **Two earlier attempts at this failed, both from an incomplete scaling rather than from the
@@ -4815,9 +4815,9 @@ physics, and both looked like the prediction being wrong.** The first scaled the
 and left the 0.2 mm spacer alone - and the tilt is `asin(spacer / baseline)`, so the convergence
 angle went as 1/k and `N` came out 19 against 40 at k = 0.5. The second scaled the spacer too,
 fixing the angle, but left the mirror internals - `d1..d4`, the mouth, the board gap - at
-absolute millimetres; the geometry was still not similar, and at a 300 mm cap-to-cap with a
+absolute millimeters; the geometry was still not similar, and at a 300 mm cap-to-cap with a
 130 mm mouth on each side the two mirrors nearly touch. `N` came out 19 again. **A similar
-analyser is similar in every length**, and a scaling test that scales a subset measures the
+analyzer is similar in every length**, and a scaling test that scales a subset measures the
 subset.
 
 What the route costs is **acceptance**, and it is calculable rather than a worry. Scaling all
@@ -4830,7 +4830,7 @@ as k.
 
 The thermal spread in sideways velocity is absolute - 70.6 m/s at 300 K for m/z 500 - while the
 sideways velocity itself is `V sin(theta)`. So the *relative* spread the drift electrode has to
-correct falls as `1 / sin(theta)`: 5.79 per cent at 1.78 degrees, 3.43 at 3 degrees, 1.72 at 6.
+correct falls as `1 / sin(theta)`: 5.79 percent at 1.78 degrees, 3.43 at 3 degrees, 1.72 at 6.
 A wider injection angle reduces the cancellation the stripe must supply by the same factor,
 which is the opposite of treating the aberration budget as the price of a wider angle.
 
@@ -4845,7 +4845,7 @@ disagreed with the Python one and forced the check.
 **Two errors compounded.** The spread was measured as the difference between the two
 *endpoints* of the energy range, and the published shape's period has an interior *minimum*,
 so the two ends are nearly equal by symmetry and their difference is nearly zero by
-cancellation rather than by flatness. And the range sampled was ±1.1 per cent of angle, about
+cancellation rather than by flatness. And the range sampled was ±1.1 percent of angle, about
 a tenth of the published plateau. Measured as maximum minus minimum, over the published range:
 
 | angle range | eta_D range | endpoint difference | max minus min |
@@ -4868,14 +4868,14 @@ The period against drift energy has a **stationary point exactly at the nominal*
 | --- | --- | --- | --- | --- | --- |
 | dt/t | +2.02e-3 | +4.87e-4 | **0** | +4.63e-4 | +1.80e-3 |
 
-`d(t/t)/d(E/E0)` at nominal is **-0.00001**, and both neighbours are slower - a genuine
+`d(t/t)/d(E/E0)` at nominal is **-0.00001**, and both neighbors are slower - a genuine
 minimum, so the residual is *quadratic* in the energy offset rather than linear. **The control
 is the bare tilt**: a linear effective potential gives a period going as the square root of
 the drift energy, so the same derivative is exactly +0.5. Five orders apart, which is what
 makes the 1e-5 a measurement rather than a small number.
 
 That the stationary point lands on the nominal to five figures is not a coincidence and is not
-something this code knows - it says the formalism, the normalisation and the coefficients have
+something this code knows - it says the formalism, the normalization and the coefficients have
 all been read correctly. **So the published design's mechanism is reproduced; its stated
 magnitude is not.** What would settle the remaining three orders is the paper's own definition
 of `tau` and of the range it is quoted over, which needs the equations read from the PDF rather
@@ -4883,29 +4883,29 @@ than from the text extraction - the extraction loses sub- and superscripts.
 
 ### And the sixteen-slice fit destroys the mechanism, which is a stronger statement
 
-The earlier claim was that the fit's 0.26 per cent residual adds an error comparable to the
+The earlier claim was that the fit's 0.26 percent residual adds an error comparable to the
 flown spread. True, and weak. What the fit actually does:
 
 | | `d(t/t)/d(E/E0)` at nominal |
 | --- | --- |
 | the published polynomial | **-0.00001** |
-| sixteen slices fitted to it at 0.26 per cent | **-0.07948** |
+| sixteen slices fitted to it at 0.26 percent | **-0.07948** |
 
-**The fit reproduces the potential to a quarter of a per cent and loses the stationary point by
+**The fit reproduces the potential to a quarter of a percent and loses the stationary point by
 a factor of eight thousand**, which is the whole design property. A first-order cancellation is
-not robust to a quarter of a per cent of anything. So a segmented stripe cannot deliver an
+not robust to a quarter of a percent of anything. So a segmented stripe cannot deliver an
 isochronous drift at all, rather than delivering a slightly worse one - and the conclusion that
 a continuous shaped electrode is required is strengthened rather than weakened by the
 correction.
 
 **The lesson, which is not about this instrument.** A cancellation must be measured by the
-quantity being cancelled - here a derivative at a point - and not by a spread over a range,
+quantity being canceled - here a derivative at a point - and not by a spread over a range,
 because a spread depends on the range, on the sampling, and on whether it is read end to end or
 as an extremum. Two of those three choices flattered the answer by three orders of magnitude at
 once. `AdiabaticDriftTests` now asserts the derivative and carries the bare tilt as its
 control, so the number that can be got right by accident is no longer the one being checked.
 
-## 52. Electrode depth is quantised by the mesh, and cut cells do not reach it
+## 52. Electrode depth is quantized by the mesh, and cut cells do not reach it
 
 E7 returned **bit-identical coefficients** for `d3` = 82.25 and 82.00 - the same `c1`, `c2`,
 `c3` and flight time to every printed digit. Two different geometries cannot do that, so the
@@ -4934,7 +4934,7 @@ Identical within each block, and the blocks are **0.350 mm** wide against an act
 **And the cell is not the one requested.** The template asks for 0.5 mm over an x domain of
 728.6 mm, which is 1457.2 intervals; `Grid2D.OverBox` rounds the interval count **up to a power
 of two**, so it solves 2048 intervals at 0.35576 mm. Finer than asked, never coarser - which is
-the documented and correct behaviour - but it means the depth quantum is not a number anyone
+the documented and correct behavior - but it means the depth quantum is not a number anyone
 would predict from the model file.
 
 ### What this invalidates
@@ -4949,15 +4949,15 @@ because those steps happen to exceed the quantum.
 83, 0.434 at the 82.3-82.6 cell - and that the double zero itself is genuine, since `c1` and
 `c2` reach 1.8e-5 and 7.0e-5 at a fixed operating point on that cell. The resolving power of
 21,134 measured there stands. What cannot be claimed is the depth to better than a third of a
-millimetre.
+millimeter.
 
-### The rule that generalises
+### The rule that generalizes
 
-**A geometric parameter that positions a boundary between two conductors is quantised by the
+**A geometric parameter that positions a boundary between two conductors is quantized by the
 mesh, and no cut-cell scheme fixes it**, because there is no cut to make - the potential step
-is a labelling of nodes, not a surface. Two consequences for this platform:
+is a labeling of nodes, not a surface. Two consequences for this platform:
 
-- An optimiser given such a parameter sees a **staircase**: the derivative is identically zero
+- An optimizer given such a parameter sees a **staircase**: the derivative is identically zero
   almost everywhere and jumps at cell boundaries. That is precisely the FLD-1 failure mode
   recorded in `SPEC.md`, met in a place the fix does not cover, and it means a study over
   electrode *segment lengths* is not the same kind of study as one over electrode *positions*.
@@ -4990,11 +4990,11 @@ Whether that is the search failing or the double zero genuinely not existing the
 established**, and it matters: with two knobs the reachable set of `(c1, c2)` is the image of a
 two-dimensional map, and there is no reason it must contain the origin at every geometry.
 
-**What stands is the resolving power.** R = 20,319 at a ±3 per cent energy spread, with `c1`
+**What stands is the resolving power.** R = 20,319 at a ±3 percent energy spread, with `c1`
 and `c2` both at parts in 10^5, from the published calibration family on a geometry fitted to
-none of it. Anchored against the cubic residual alone (21,276) it agrees to 5 per cent, so the
-number is the aberration rather than a numerical artefact. In acceptance terms: **±3.06 per
-cent at R = 20,000**, and ±5 per cent gives 4,596 - so the lower end of a 20k instrument's
+none of it. Anchored against the cubic residual alone (21,276) it agrees to 5 percent, so the
+number is the aberration rather than a numerical artifact. In acceptance terms: **±3.06
+percent at R = 20,000**, and ±5 percent gives 4,596 - so the lower end of a 20k instrument's
 usual acceptance target is met by calibration alone and the upper end is not.
 
 ## 53. Reading the paper's equations: the drift period is not the arrival time
@@ -5025,7 +5025,7 @@ makes the same 25 oscillations. `T_D` decides *how many* oscillations happen. `d
 | arrival time `K T0 + dT_K`, the quantity that sets resolving power | **6.8e-9** |
 
 A factor of **1.7 million**. Both numbers are right; they are answers to different questions.
-The published design is isochronous in arrival time to parts per billion in this idealised
+The published design is isochronous in arrival time to parts per billion in this idealized
 calculation, which is beyond the "ppm-level plateau" it claims for itself.
 
 ### The design conditions, as stated
@@ -5036,7 +5036,7 @@ calculation, which is beyond the "ppm-level plateau" it claims for itself.
 - `kappa'(1) = 0` - the drift period is stationary at nominal, "to minimize the spread of
   `T_D`". **This work measured exactly that at -1e-5** in section 51, and correctly - it was
   simply the wrong condition to be reading a resolving power from.
-- `psi(1) = c0 + ... + c5 = 1` - normalisation, confirmed at 0.99996.
+- `psi(1) = c0 + ... + c5 = 1` - normalization, confirmed at 0.99996.
 
 ### Two claims withdrawn
 
@@ -5058,7 +5058,7 @@ real and does not matter: `kappa'(1) = 0` controls the spread of the drift perio
 drift period is not the arrival time. The design guidance in the memo said a compact instrument
 must have a continuously shaped drift electrode. **It does not.**
 
-### The modelling gap this exposes, which is not yet closed
+### The modeling gap this exposes, which is not yet closed
 
 The flown flight times in this work vary by about 1.5e-3 across the injection-angle range, and
 that is a real measurement of this model - but of `T_D`, because **the detector here is a plane
@@ -5068,9 +5068,9 @@ requires a completed oscillation count. The flown number is therefore not compar
 or a flight long enough to compare the accumulated per-oscillation perturbation directly.
 Until then the quadrature is the only route here to the quantity that sets resolving power.
 
-**The rule that generalises**: when a published design states two similar integrals, the one
+**The rule that generalizes**: when a published design states two similar integrals, the one
 whose value you can reproduce is not necessarily the one whose flatness it is claiming. Read
-which quantity the optimisation targets before matching a number to it - and read it from the
+which quantity the optimization targets before matching a number to it - and read it from the
 equations, not from the prose around them.
 
 ## 54. The mirror condition is three stationary points, not two vanishing coefficients
@@ -5088,8 +5088,8 @@ coefficients
     c1 = 0,    c3 = 0,    c2 = -1.25e-3 * c4
 
 - the **second** coefficient is deliberately non-zero, held against the quartic, and the
-**third** is the one cancelled. Setting `c2 = 0` instead leaves the cubic uncancelled, and over
-the paper's own ±2.5 per cent window the cubic is the larger term. The double zero is a
+**third** is the one canceled. Setting `c2 = 0` instead leaves the cubic uncanceled, and over
+the paper's own ±2.5 percent window the cubic is the larger term. The double zero is a
 plausible-looking target that is not the design's.
 
 ### Where the model actually stands, with the quantities finally sorted out
@@ -5103,13 +5103,13 @@ The published figure is read off Fig. 1's right panel, which plots `(1/T) dT/d(e
 1e-6 per eV and stays within about ±0.05 of those units across 3900-4100 eV - an excursion near
 5e-6, so R near 100,000. **So the gap is a factor of about three, in one place.** Every earlier
 statement of this gap in this document - three orders, a thousand-fold, "the drift is the
-binding constraint" - was an artefact of comparing quantities that are not the same quantity.
+binding constraint" - was an artifact of comparing quantities that are not the same quantity.
 
 Also worth recording plainly, because four sections of this file argued the opposite: **the
 drift electrode is not where the difficulty is.** Sixteen separately biased segments give a
 drift-limited resolving power six times what the full-scale instrument needs. The mirror is
 where the remaining factor of three sits, and the depth search should now target the
-peak-to-peak excursion of the oscillation period over ±2.5 per cent - or equivalently the
+peak-to-peak excursion of the oscillation period over ±2.5 percent - or equivalently the
 three-point stationary condition - rather than the double zero.
 
 ## 55. The arrival time measured in a flight: the drift is confirmed at R = 339,000
@@ -5140,13 +5140,13 @@ geometry:
 
 **A ratio of 4,946, measured in a flight rather than a quadrature.** And it agrees with the
 pseudopotential prediction of 7.9e-7 to within a factor of 1.9, which is close for a full field
-solve against an idealised model - so the pseudopotential treatment is validated end to end,
+solve against an idealized model - so the pseudopotential treatment is validated end to end,
 and the remaining factor of two is the solved field's own departure from it.
 
 **R = 69 is the number that had this project believing the drift was hopeless.** It appears
 throughout sections 24 to 46 in various forms - "the drift limits R to about 35", "the device
 that makes the drift isochronous in sideways speed makes it non-isochronous in energy" - and
-it was always an artefact of where the detector sat, not a property of the instrument.
+it was always an artifact of where the detector sat, not a property of the instrument.
 
 Note also that the **total** reflection count varies between 50 and 51 across this scan, which
 is exactly the condition the paper places on the design: `T_D / T0` must stay within `K ± 1/2`
@@ -5166,14 +5166,14 @@ One factor of three, in one place, with the mechanism named. That is the whole r
 
 ## 56. The drift-limited R was measured over a third of the real range
 
-Mike asked how a small analyser could out-resolve the full-size one. It cannot and never did -
+Mike asked how a small analyzer could out-resolve the full-size one. It cannot and never did -
 the figure quoted was the drift's contribution alone, not an instrument resolving power - but
 the question exposed a real error underneath the confusion.
 
-**Section 55's `R = 339,524` was measured over ±4 per cent of injection angle, and the real
+**Section 55's `R = 339,524` was measured over ±4 percent of injection angle, and the real
 range is much wider.** Room-temperature thermal motion alone spreads the sideways velocity by
-**±5.8 per cent** at m/z 500, and the design paper's own accepted range is `eta_D` = 1 ± 0.1,
-about **±11 per cent in angle**. The arrival-time error grows faster than linearly, so a third
+**±5.8 percent** at m/z 500, and the design paper's own accepted range is `eta_D` = 1 ± 0.1,
+about **±11 percent in angle**. The arrival-time error grows faster than linearly, so a third
 of the range flatters the result badly.
 
 | angle range | drift-limited R | how obtained |
@@ -5183,8 +5183,8 @@ of the range flatters the result badly.
 | ±11.0% | 113,466 | quartic extrapolation |
 | **±11.0%** | **73,527** | **flown** |
 
-**The extrapolation was itself 1.5 times optimistic.** A quartic fitted over ±4 per cent and
-evaluated at ±11 is outside its data; it was labelled as such before being used, and the flight
+**The extrapolation was itself 1.5 times optimistic.** A quartic fitted over ±4 percent and
+evaluated at ±11 is outside its data; it was labeled as such before being used, and the flight
 is what settled it.
 
 ### What this changes
@@ -5210,7 +5210,7 @@ worse headline than section 55's and a much more defensible one.
 ### The pattern worth naming
 
 This is the **third** time here that a resolving power has been quoted over a range narrower
-than the physics uses - the energy scans of sections 30 to 45, the ±1.1 per cent isochronicity
+than the physics uses - the energy scans of sections 30 to 45, the ±1.1 percent isochronicity
 of section 51, and now this. **The range a figure of merit is evaluated over is part of the
 figure.** For an ion-optical aberration it should be the acceptance the instrument actually
 has, taken from the thermal spread and the published acceptance, not from whatever was
@@ -5219,7 +5219,7 @@ convenient to compute.
 ## 57. What shrinking costs: the aberrations do not scale, the timing chain does
 
 Mike confirmed that the rectilinear pulsed-extraction trap is part of the compact design
-regardless of the analyser's size - it was always the plan alongside the Stellar linear trap -
+regardless of the analyzer's size - it was always the plan alongside the Stellar linear trap -
 so the 1.044 ns turn-around measured on that template is directly applicable rather than a
 stand-in. That settles one of the two absolute-time terms and makes the budget computable.
 
@@ -5229,11 +5229,11 @@ stand-in. That settles one of the two absolute-time terms and makes the budget c
 drift's timing error are properties of the shape of the field, not its size. Scale every length
 at fixed voltages and they do not move - which section 50 established for the geometry and which
 follows for the aberrations because both are ratios. Measured here at 78,000 and 73,527, they
-cap the analyser at **53,500 at any scale**.
+cap the analyzer at **53,500 at any scale**.
 
 *Fixed in nanoseconds, and therefore fivefold more important in a fivefold shorter flight*: the
-trap's turn-around, the detector response and the digitiser. **The trap does not shrink with the
-analyser**, so its 1.044 ns stays put while the flight time falls.
+trap's turn-around, the detector response and the digitizer. **The trap does not shrink with the
+analyzer**, so its 1.044 ns stays put while the flight time falls.
 
 | detector response | full size, 816 us | one-fifth scale, 163 us | what binds the small one |
 | --- | --- | --- | --- |
@@ -5242,7 +5242,7 @@ analyser**, so its 1.044 ns stays put while the flight time falls.
 | 2.0 ns | 51,300 | 30,000 | the detector |
 | 4.8 ns | 45,000 | **15,900** | the detector |
 
-**A fifth-scale analyser loses about a quarter of its resolving power, not four fifths** - and
+**A fifth-scale analyzer loses about a quarter of its resolving power, not four fifths** - and
 only if the detector is fast. That is a far better bargain than the envelope argument alone
 suggests, and it is the strongest quantitative case yet for the compact instrument.
 
@@ -5251,7 +5251,7 @@ Thermo-quality aberrations near 150,000 each, a fifth-scale instrument reaches 4
 detector and **16,400 at 4.8 ns**. Improving the ion optics cannot rescue a slow detector at
 this scale, because nothing the optics contribute scales with the flight.
 
-**So the detector and digitiser specification sets a compact instrument's resolving power**, and
+**So the detector and digitizer specification sets a compact instrument's resolving power**, and
 should be settled before the envelope rather than after. The memo's existing statement that the
 timing chain offers no saving is right; this is its quantitative form, and it is stronger than
 stated - the timing chain does not merely stay the same, it becomes the binding constraint.
@@ -5260,12 +5260,12 @@ stated - the timing chain does not merely stay the same, it becomes the binding 
 
 Mike asked whether the ion optics in this reconstruction are borrowed from the published record
 or guessed. **The voltages are published and used; the electrode lengths were guessed, and they
-are published too**, in Fig. 1 of the design paper, as grey blocks under the on-axis potential
+are published too**, in Fig. 1 of the design paper, as gray blocks under the on-axis potential
 plot. Nobody had read them.
 
 Measured pixel by pixel from a 500 dpi render (`pdftoppm -r 500 -x 680 -y 1180 -W 1400 -H 900`,
 PPM parsed in pure Python since PIL is not installed here), calibrated on the plot frame and
-checked against the tick marks. Right and left mirrors agree to half a millimetre, which is the
+checked against the tick marks. Right and left mirrors agree to half a millimeter, which is the
 check that the measurement is of the drawing rather than of noise. Distances from the mid-plane:
 
 | electrode | published, mm | length | template, mm | length |
@@ -5277,7 +5277,7 @@ check that the measurement is of the drawing rather than of noise. Distances fro
 
 **Electrode 1 is 2.3 times too short in the template and electrode 3 is 3 times too long.** The
 published design also has gaps of 9 to 15 mm between electrodes; the template's abut. Whether
-the grey blocks are to scale is a fair question - the top panel of the same figure says "not in
+the gray blocks are to scale is a fair question - the top panel of the same figure says "not in
 scale" - but the bottom panel carries an axis, both mirrors agree, and the potential curve's
 features land where the blocks say they should.
 
@@ -5312,7 +5312,7 @@ now that both papers have been read from rendered pages rather than text extract
 | --- | --- | --- | --- |
 | mirror voltages `U1..U4` and both correction vectors | **published** | crowd-control Table 1, read off the rendered page: `-1.840, -1.158, +0.916, +1.503` | yes, correctly |
 | electrode count and order | **published** | design paper Fig. 1 schematic: five per mirror, 0 grounded and long, 1-4 outward, with gaps, 4 inside an end cap | partly - the template has four biased plus a grounded region, abutting |
-| electrode positions along the mirror | **published, graphically** | design paper Fig. 1 lower left, grey blocks: 204-250, 258-268, 282-298, 307-347+ mm from the mid-plane | **no - guessed**, and wrong by 2-3x on two of four |
+| electrode positions along the mirror | **published, graphically** | design paper Fig. 1 lower left, gray blocks: 204-250, 258-268, 282-298, 307-347+ mm from the mid-plane | **no - guessed**, and wrong by 2-3x on two of four |
 | on-axis potential `phi_0(z)` | **published, graphically** | same panel: -5.56 kV at 225, zero at 260, 4 kV at 293, 5.9 at 340 | **never compared** |
 | period slope `(1/T) dT/de` vs energy | **published, graphically** | crowd-control Fig. 2 curve 1, and design paper Fig. 1 lower right | **never compared** |
 | board gap (mirror-to-mirror in x) | not found in either paper | - | guessed at 40 mm |
@@ -5332,7 +5332,7 @@ electrodes still abut - and flying at the published voltages with nothing tuned:
 | published blocks, abutting | -0.020 | **+0.996** | +3.03 | 1.18e-3 | 423 | **3.32 kV** |
 
 Neither is at a first-order focus, and the abutting version is *further* from the published
-on-axis potential. The reason is in the curve: the published dip sits at **225 mm, the centre
+on-axis potential. The reason is in the curve: the published dip sits at **225 mm, the center
 of electrode 1**, while the abutting model puts it at 250, because electrode 2 - also negative
 at -4632 V - sits hard against electrode 1 and drags the negative region outward. The published
 design has a **9 mm gap and a 10 mm electrode 2** there, and the axis potential crosses zero
@@ -5340,7 +5340,7 @@ directly under it. **The gaps are not a detail; they set where the lens is.**
 
 That also means the **board gap is now constrained**, because a 10 mm electrode at -4632 V with
 the axis potential near zero beneath it needs the axis to be far enough away that the two
-larger neighbours dominate. The 40 mm guess may be low. It is the one unpublished dimension
+larger neighbors dominate. The 40 mm guess may be low. It is the one unpublished dimension
 left, and the on-axis curve pins it.
 
 ### What this sets up
@@ -5394,9 +5394,9 @@ voltages, and scanned the one unpublished dimension - the board gap:
 | rms | | 1.93 | 1.76 | **1.69** | 1.71 | 2.00 |
 
 **The lens is right and the rest is not.** At a 50 mm board gap the dip lands at -5.56 kV against
-the figure's -5.56, five millimetres from where the figure puts it. But the potential then stays
+the figure's -5.56, five millimeters from where the figure puts it. But the potential then stays
 negative to 278 mm at *every* board gap, where the figure crosses zero at 260 - directly beneath
-electrode 2. No board gap moves that crossing by more than a few millimetres, because it is set
+electrode 2. No board gap moves that crossing by more than a few millimeters, because it is set
 by electrode 2's voltage and not by the geometry.
 
 **So electrode 2 at -4632 V is incompatible with the published curve**, whatever the board gap.
@@ -5429,8 +5429,8 @@ figure point by point - the dip at 225 (-5.67 against -5.56), the zero crossing 
 against -0.02), the rise to 4 kV at 293. The fit is seven times better than the table's voltages
 on the same geometry.
 
-**And at a 40 mm board gap the fitted U1 is -1.855 against the table's -1.840, within one per
-cent.** That is the tell. The table is right about U1 and, within the partial degeneracy of two
+**And at a 40 mm board gap the fitted U1 is -1.855 against the table's -1.840, within one
+percent.** That is the tell. The table is right about U1 and, within the partial degeneracy of two
 adjacent electrodes seen from the axis, plausibly right about U3 and U4; **it is wrong about the
 sign of U2**, and that one sign is what made electrode 2 drag the potential negative to 278 mm in
 E11 at every board gap. It also fits a detail from E10: the gap-40 fit is the one whose U1 the
@@ -5470,7 +5470,7 @@ published curve to 0.2-0.3 kV and have first-order coefficients four times large
 candidate A, which fits the curve worse. So the sixteen points read off a figure at ±0.1 kV are
 *not* a sufficient target for the focusing: the period's energy derivative is set by the potential
 near the turning point to a precision of parts in 10^4 or better, and a 0.2 kV rms fit is parts in
-10^2. **A curve read from a plot constrains the shape of the field to a per cent; a first-order
+10^2. **A curve read from a plot constrains the shape of the field to a percent; a first-order
 focus is a cancellation to a hundredth of that.** Fitting the voltages to the axis potential was
 the right way to settle the sign of U2 and the wrong way to settle the values.
 
@@ -5482,7 +5482,7 @@ knob - six times its worked example of 0.01 - so the geometry is off by an amoun
 electrode 0's extent, board thickness) and reads `dc1`, to say which.
 
 **And a check on the whole construction**: candidate A's half period is 16.594 us, so its
-effective mirror separation is 652 mm against the published 641 - 1.7 per cent - with the
+effective mirror separation is 652 mm against the published 641 - 1.7 percent - with the
 turning point and field-free length both taken from the figure and nothing adjusted. The
 geometry is roughly right; the focus is a finer thing than roughly.
 
@@ -5503,14 +5503,14 @@ voltages with U2's sign corrected, board gap 40), and read the change in `c1`:
 | electrode 0 stops at 180 mm | +0.002 | +0.002 |
 | electrode 0 stops at 100 mm | 0.000 | 0.000 |
 
-**The board gap dominates by a factor of ten over any position the figure gives to a millimetre**,
+**The board gap dominates by a factor of ten over any position the figure gives to a millimeter**,
 and `dc1/dgap` is about +0.0085 per mm, so the residual of -0.062 extrapolates to a crossing near
 **47 mm**. That is also where E11 put the depth of the on-axis dip (matched at 50) and between the
-two board gaps E12 favoured (40 by `U1`, 50 by fit quality). Three independent readings of the one
+two board gaps E12 favored (40 by `U1`, 50 by fit quality). Three independent readings of the one
 unpublished dimension, converging.
 
 **Electrode 1 barely matters for the time-of-flight focus.** Its edges move `c1` by a thousandth
-per two millimetres, which is right: the lens sets the transverse focusing and the depth of the
+per two millimeters, which is right: the lens sets the transverse focusing and the depth of the
 on-axis dip, not the energy dependence of the period. That is set by the reflecting stack -
 electrodes 3 and 4 - and by how far the axis is from all of it, which is the board gap. It also
 means the -5.56 kV dip E11 matched so well was matching the wrong thing for the wrong reason.
@@ -5542,15 +5542,15 @@ and that was the test set in advance.**
 
 What it says about the remaining error: `c2` is the term the board gap cannot fix, and E14
 showed it moves by about 0.1 per 2 mm of electrode 3 or 4 - so removing +0.345 needs several
-millimetres of the reflecting stack, outside the ±1 mm the figure gives. Either the figure's
+millimeters of the reflecting stack, outside the ±1 mm the figure gives. Either the figure's
 positions are less exact than they read, or U3 and U4 are not the table's (E12's free fit gave
 0.776 and 1.724 against 0.916 and 1.503, and the axis potential cannot separate them), or the
 fringe-field correctors the paper mentions and this model omits are doing real work at the
 turning point. Any of the three is a multi-parameter inverse problem - gap, two electrode edges,
-two voltages - against three conditions, which is what an optimiser is for.
+two voltages - against three conditions, which is what an optimizer is for.
 
 Also from this scan: the effective mirror separation is 656 mm at 47 against the published 641,
-2.3 per cent long, with the cap far enough away not to matter. The dwell in the mirror is set by
+2.3 percent long, with the cap far enough away not to matter. The dwell in the mirror is set by
 the same reflecting-stack shape that sets `c2`, so the two discrepancies are probably one.
 
 ## 66. The template carries the published mirror layout - and its drift register is broken, and has been since section 47's tilt fix
@@ -5568,9 +5568,9 @@ clean. The half-oscillation flight is 16.66 us.
 **And the full track reverses at 409.7 mm with 37 reflections out, against a published 335 and
 25.** That is the tilt-only reversal. The shipped foil is a uniform -3 V on a measured contour,
 which was tuned in section 26 when the tilt baseline was 250 mm - twice too steep - and it
-contributed a few per cent. When section 47 corrected the baseline to 509.3, the tilt-only
+contributed a few percent. When section 47 corrected the baseline to 509.3, the tilt-only
 reversal moved from 335 to 400 and the foil was left at -3 V, where it moves the reversal by
-ten millimetres. **So the template has not reproduced the drift register since commit 2607622**,
+ten millimeters. **So the template has not reproduced the drift register since commit 2607622**,
 and the geometry guard added in that commit checks the angles by arithmetic and could not see
 it. A flight would have. The published register is reproduced only in scratch, with the sixteen
 fitted slice potentials of sections 47-50, which the template never carried.
@@ -5578,21 +5578,21 @@ fitted slice potentials of sections 47-50, which the template never carried.
 Two consequences, both to act on:
 
 - **The stripe has to go into the template**, as the sixteen slice potentials or as a shape, and
-  fitted at whatever mirror geometry the optimisation below settles on - the basis wells depend
+  fitted at whatever mirror geometry the optimization below settles on - the basis wells depend
   on the x-orbit, and the mirror sets the x-orbit. Sequence: mirror first, then stripe.
 - **The register needs a flight-based test**, not an arithmetic one. `einzel test` on a
   `flightTime` or reversal expectation is the right instrument; the corpus has no Astral example
   because the flight is long, and this is the cost of that gap.
 
-The mirror optimisation (`mirror-optimise.json`, in scratch) searches board gap and the three
-edges of electrodes 3 and 4 that E14 found sensitive, maximising resolving power over the paper's
+The mirror optimization (`mirror-optimize.json`, in scratch) searches board gap and the three
+edges of electrodes 3 and 4 that E14 found sensitive, maximizing resolving power over the paper's
 own ±100 V window on the half-oscillation model, 200 Nelder-Mead evaluations. The published
 target is 180,000.
 
 ## 67. The geometry cannot reach the plateau: four knobs zero `c1` and leave `c2`, `c3` where they were
 
-`einzel optimise` over the four dimensions the figure does not pin - board gap and the three
-edges of electrodes 3 and 4 that E14 found sensitive - maximising resolving power over the
+`einzel optimize` over the four dimensions the figure does not pin - board gap and the three
+edges of electrodes 3 and 4 that E14 found sensitive - maximizing resolving power over the
 paper's own ±100 V window on the half-oscillation model, 200 Nelder-Mead evaluations, four in
 parallel:
 
@@ -5604,7 +5604,7 @@ parallel:
 
 A 2.6-fold gain, from shortening electrode 3 by 2.5 mm and nothing else the figure would
 notice - and **38 times short**. The simplex collapsed to a point (parameter spread 6e-8 of the
-box) while the objective never settled, which is a local optimum, and `optimiser.budget-exhausted`
+box) while the objective never settled, which is a local optimum, and `optimizer.budget-exhausted`
 says so. Flown at the optimum with a five-point fit:
 
     c1 = +0.004    c2 = +0.364    c3 = +1.22    c4 = +4.96
@@ -5619,12 +5619,12 @@ What is left is the voltages. The crowd-control table's `U3` and `U4` were used 
 on-axis fit could not separate them (it returned 0.776 and 1.724 against 0.916 and 1.503, and
 the two are nearly degenerate seen from the axis) but the focusing can, because it is the shape
 of the reflecting field at the turning point that sets `c2` and `c3`. A six-knob search with `U3`
-and `U4` freed within ±35 per cent of the table, started from this geometric optimum, is
+and `U4` freed within ±35 percent of the table, started from this geometric optimum, is
 running under CMA-ES. If it reaches the plateau the table is wrong about two more values; if it
 does not, the fringe-field correctors the paper mentions and this model omits are the remaining
 candidate.
 
-**A note on the two resolving powers quoted.** The optimiser's 4,753 is from the arrival-time
+**A note on the two resolving powers quoted.** The optimizer's 4,753 is from the arrival-time
 peak's full width at half maximum over nine ions; the 1,386 flown at the same point is from the
 peak-to-peak excursion of a quartic fit. A curve dominated by `c2` is a parabola, whose half-max
 width is well inside its extremes, so FWHM reads about 3.4 times higher than peak-to-peak. Both
@@ -5634,33 +5634,33 @@ peak-to-peak. Comparisons in this document should use peak-to-peak unless they s
 ## 68. Freeing the reflecting voltages found nothing - and that is a statement about the search, not the voltages
 
 Six knobs - board gap, three electrode edges, `U3`, `U4` - under CMA-ES from the geometric
-optimum, 320 evaluations, maximising the nine-ion FWHM resolving power over ±2.5 per cent.
+optimum, 320 evaluations, maximizing the nine-ion FWHM resolving power over ±2.5 percent.
 **It returned its starting point to thirteen digits**: R = 4,753.515, `U3` = 0.916,
 `U4` = 1.503, geometry unchanged.
 
-The history explains it without flattering it. The optimiser records only improvements and
+The history explains it without flattering it. The optimizer records only improvements and
 recorded one - the start. Four trials failed outright (an ion lost across the energy scan, so no
-peak, so a penalised design), and the other 315 came back worse. So the start is a genuine
+peak, so a penalized design), and the other 315 came back worse. So the start is a genuine
 local maximum of *that objective* in six dimensions. It is also the converged output of a
 Nelder-Mead in four of those dimensions, so this is unsurprising for the four; what it says
 about `U3` and `U4` is only that moving either from the table makes a nine-ion FWHM figure
 worse near this point.
 
 **That is not the question.** The question is whether the reflecting voltages move `c2` and
-`c3` - the two coefficients the geometry could not touch - and a maximisation of a coarse
+`c3` - the two coefficients the geometry could not touch - and a maximization of a coarse
 objective around a sharp local maximum cannot answer it. E18 asks directly: `U3` and `U4`
-perturbed by 8 to 20 per cent one at a time, five energies each, the three coefficients read
-off the fit. A knob that moves `c3` by order one over that range is a lever the optimiser
+perturbed by 8 to 20 percent one at a time, five energies each, the three coefficients read
+off the fit. A knob that moves `c3` by order one over that range is a lever the optimizer
 could not see; one that moves it by a hundredth is not a lever at all, and the remaining
 candidate is the fringe-field correctors the paper mentions and this model omits.
 
 **A note on the objective.** `resolvingPower` over nine ions reads the arrival-time peak's
 half-maximum width, which for a curve dominated by the quadratic term is a parabola's waist -
-a coarse and rather flat thing to optimise near its own maximum, and probably why the simplex
+a coarse and rather flat thing to optimize near its own maximum, and probably why the simplex
 collapsed to a point in section 67 without the objective settling. The peak-to-peak excursion
 of the fitted `T(delta)` is what the paper's plateau condition actually bounds, and it is what
 E15 to E18 report; the two differ by a factor near 3.4 here. A figure of merit that returned
-the excursion directly would be the better thing to optimise, and it is a small addition to
+the excursion directly would be the better thing to optimize, and it is a small addition to
 `FiguresOfMerit` - noted for the morning rather than done at midnight.
 
 ## 69. The reflecting voltages are the lever the geometry was not
@@ -5677,11 +5677,11 @@ E18, at the geometric optimum, one voltage at a time, five energies each:
 | U4 +15% | 0.916 | 1.728 | −0.119 | **+0.142** | **+0.137** | +0.7 | 84 |
 
 **Both voltages move `c3` by order one.** Raising `U3` a fifth takes it from 1.22 to 0.10;
-raising `U4` by 15 per cent takes it to 0.14 and takes `c2` down with it, 0.36 to 0.14. So the
-third order is not structural - the reflecting stack as modelled *can* make it vanish - and the
+raising `U4` by 15 percent takes it to 0.14 and takes `c2` down with it, 0.36 to 0.14. So the
+third order is not structural - the reflecting stack as modeled *can* make it vanish - and the
 answer to section 68's question is that the six-knob search failed on its objective, not on the
 physics. Two reasons, both now visible: the box it was given contained a catastrophe (lowering
-`U4` by 15 per cent gives `c3` = 33 and `c4` = 269 - the ion is barely reflected), and every
+`U4` by 15 percent gives `c3` = 33 and `c4` = 269 - the ion is barely reflected), and every
 single-voltage move that fixes `c3` breaks `c1` (+0.083, −0.119). A nine-ion FWHM objective sees
 only the `c1` damage, so every trial came back worse than the start.
 
@@ -5704,7 +5704,7 @@ being asked to.
 **`energyPlateau` now exists as a figure of merit** - (max T − min T)/T₀ over the raw energy
 scan, no fit, with the largest adjacent step as its GRD-1 bound. It is the quantity the plateau
 condition bounds and what R over the window is one over twice, and it is what a study should
-minimise for a mirror instead of `resolvingPower`. Section 68's midnight note, done.
+minimize for a mirror instead of `resolvingPower`. Section 68's midnight note, done.
 
 ## 70. The three-point solve converges - and finds the back of the mirror was wrong
 
@@ -5721,15 +5721,15 @@ geometric optimum with the table's voltages, central-difference Jacobian, damped
 
 Monotone, a factor of four a step, and it lands where the paper says: `c2` on the balance
 point (−0.0066 against −1.25e-3 × 5.2 = −0.0065), `c3` gone, `L_eff` 644.8 mm against 641.
-**`U3` is 6.6 per cent above the table, `U4` is the table's, and the board gap is 40.9 mm** -
-the gap at which the on-axis fit in section 62 reproduced `U1` to 1 per cent, so two routes
+**`U3` is 6.6 percent above the table, `U4` is the table's, and the board gap is 40.9 mm** -
+the gap at which the on-axis fit in section 62 reproduced `U1` to 1 percent, so two routes
 now agree on it. The model's slope curve across 3900-4100 eV varies by 0.062 ppm/eV
 peak-to-peak; the published one by 0.066. The remaining offset is a constant 0.018, which is
-the not-quite-zero `c1`. R over ±2.5 per cent is **121,000 against the published ~180,000**.
+the not-quite-zero `c1`. R over ±2.5 percent is **121,000 against the published ~180,000**.
 
 **E20, the independent check, was null.** The on-axis potential at the solution departs from
 the figure by 0.400 kV rms; with the table's voltages at the same gap, 0.404. Raising `U3` by
-6.6 per cent moves the axis by 0.1 kV where the figure is quoted to about that. The axis
+6.6 percent moves the axis by 0.1 kV where the figure is quoted to about that. The axis
 cannot see this solution, and section 69's claim that it would is withdrawn.
 
 **What the axis did see was the ends.** Across 280-300 mm the solution matches the figure to
@@ -5791,28 +5791,28 @@ of a five-point quartic fit on flight times known to parts in 1e9, and the Newto
 
 | | model | published |
 | --- | --- | --- |
-| R over ±2.5 per cent, peak-to-peak | **222,000** | ~180,000 (integrated slope) |
+| R over ±2.5 percent, peak-to-peak | **222,000** | ~180,000 (integrated slope) |
 | slope amplitude, 3900-4100 eV | ±0.034 ppm/eV | ±0.035 ppm/eV |
 | effective drift `L_eff` | 646.8 mm | 641 mm |
 | on-axis potential, 16 points | 0.159 kV rms | - |
 | board gap | 41.4 mm | not published |
-| U3 | 0.974 | table 0.916 (+6.3 per cent) |
-| U4 | 1.479 | table 1.503 (−1.6 per cent) |
+| U3 | 0.974 | table 0.916 (+6.3 percent) |
+| U4 | 1.479 | table 1.503 (−1.6 percent) |
 | U1, U2 | table's, U2 with the sign corrected (section 62) | |
 
 Two things about that comparison. **The shapes are the same and the tuning is not quite.** The
 model's slope is zero at 3900, 4000 and 4100 eV by construction - the paper's stated
-condition - while the digitised published curve crosses zero near 3958 and 4092 and reads
+condition - while the digitized published curve crosses zero near 3958 and 4092 and reads
 −0.026 at 4000. That is a first-order term of about −1e-4 in the published tuning, which costs
 it a little against the model (the model's 222,000 to the curve's 150,000-180,000 depending
 on how the integral is taken). Either the built instrument is tuned a shade off the stated
-condition or the digitisation carries a 0.02 ppm/eV offset; the plot is not read finely
+condition or the digitization carries a 0.02 ppm/eV offset; the plot is not read finely
 enough to say which, and the difference is inside what the stripe and the detector set anyway.
 
 **And the three solved numbers are the three the papers do not give.** Every dimension that is
 published - the electrode positions, the U1 and U2 coefficients, the drift length, the tilt,
 the injection angle - is used as published. The gap is not published; U3 and U4 are, and the
-solve moves them 6 and 2 per cent, in a table that already has one sign wrong. An on-axis fit
+solve moves them 6 and 2 percent, in a table that already has one sign wrong. An on-axis fit
 cannot distinguish them (section 62) but the focusing can, and the axis at the solution is the
 best of the night (0.159 kV rms against 0.400 at the start of it).
 
@@ -5838,7 +5838,7 @@ total minus what the tilt measurably gives:
 | | |
 | --- | --- |
 | tilt alone, on the reproduced mirror | reversal **404.2 mm**, `a0` = 0.8288 (published 0.84), x-period 33.30 µs |
-| fit of the sixteen slices to `0.84η + ψ_s` over 0-400 mm | residual 0.23 per cent |
+| fit of the sixteen slices to `0.84η + ψ_s` over 0-400 mm | residual 0.23 percent |
 | first fall in the total effective potential | 430 mm (has to be well past the 368 mm operating limit) |
 | slice voltages, entrance to exit | +0.7, +0.8, −1.9, −4.1, −6.2, −7.6, −8.0, −7.3, −5.8, −3.2, −0.1, +3.4, +7.5, +11.3, +14.9, +21.7 V |
 
@@ -5852,7 +5852,7 @@ total minus what the tilt measurably gives:
 | flight time | **786.8 µs** | 783.2 µs by `2 K L_eff / v` at K = 24; ~779 in the crowd-control paper; 815.8 at K = 25 |
 
 **Every geometric register number is back on one flight**, on a mirror that is now the
-published one rather than a stand-in. The flight time is 0.5 per cent above the K = 24
+published one rather than a stand-in. The flight time is 0.5 percent above the K = 24
 arithmetic, and the difference between 24 and 25 oscillations is what the stripe amplitude
 tunes (section 55), not a discrepancy.
 
@@ -5864,9 +5864,9 @@ plus stripe - so the model has moved *toward* the paper's account of the mechani
 from it. The reversal is set by the tilt with the stripe's shaping on top.
 
 **The register test is tightened, and the tightening is not a fit.** It had expected 815.8 µs
-(K = 25) at 4 per cent, which the model passed at 3.5 - close, and for the wrong K. It now
-expects 783.2 µs (K = 24, the instrument paper's own count over 641 mm) at 2 per cent, which
-the model meets at 0.5 and which *excludes* K = 25 (4.2 per cent off). So the test pins the
+(K = 25) at 4 percent, which the model passed at 3.5 - close, and for the wrong K. It now
+expects 783.2 µs (K = 24, the instrument paper's own count over 641 mm) at 2 percent, which
+the model meets at 0.5 and which *excludes* K = 25 (4.2 percent off). So the test pins the
 oscillation count as well as the period: a stripe fitted to a stale mirror gave 1242 µs, a
 tilt twice too steep 1292, and a phase-mismatched detector plane whatever the drift period
 happened to be, all far outside either band. It lives in a scratch project rather than the
@@ -5897,14 +5897,14 @@ solved - holds without exception.
 window and halves the peak-to-peak R. That is the level at which a four-decimal voltage moves
 `c1` (about 2e-5 per 5e-5 in `U3`), so it is the floor of what this solve, this mesh and this
 five-point fit can set, and the honest statement is **R between 120,000 and 220,000 over
-±2.5 per cent depending on a first-order residual at the 1e-4 level**, against a published
+±2.5 percent depending on a first-order residual at the 1e-4 level**, against a published
 curve that itself carries a −1e-4 first-order term (section 71). The published mirror and
 this one are the same mirror to within that.
 
 **Register on the drawn-edge template, stripe refit to it:** tilt-only `a0` 0.8299; sixteen
-slices fitted to 0.23 per cent; reversal **336.15 mm**, 24 oscillations outbound,
+slices fitted to 0.23 percent; reversal **336.15 mm**, 24 oscillations outbound,
 half-oscillation 16.296 µs (`L_eff` 640.3 mm), flight time **786.44 µs** against 783.2 by
-arithmetic - 0.41 per cent, inside the register test's 2 per cent. Nothing about the register
+arithmetic - 0.41 percent, inside the register test's 2 percent. Nothing about the register
 moved by more than a part in a thousand when the edges went back to where they are drawn,
 which is the other half of the statement that the fitted edges were doing nothing.
 
@@ -5924,7 +5924,7 @@ their own, and ten figures, none of them drawn by hand from a number typed in:
 | the mirror's solved field in cross-section | `einzel render section`, plane z = 175 mm, cropped to one mirror, scale group removed (frame size stated in the caption) |
 | on-axis potential vs the sixteen published points | `einzel export` of the solved cross-section sampled every 0.5 mm |
 | T/T0 against energy, three mirror states, and the plateau zoom | the coefficients in sections 70-71 |
-| period slope, model vs published | `slope_published.json` (961 digitised points) and the E23 coefficients |
+| period slope, model vs published | `slope_published.json` (961 digitized points) and the E23 coefficients |
 | the drift effective potential | the design paper's closed forms |
 | the sixteen stripe voltages | `stripe_fit.json` |
 | the resolving-power budget | the budget arithmetic in `make_figs.py` |
@@ -5932,7 +5932,7 @@ their own, and ten figures, none of them drawn by hand from a number typed in:
 The charts are generated by `C:/Users/maccoss/einzel-figures/figs/make_figs.py` from the
 results files in `tiltchar/`, and the document by `assemble_explainer.py` in the same
 directory, which keeps the committed head and sources section and inlines the SVGs. Every
-figure carries a caption and a provenance line. Reviewed by rasterising each figure and the
+figure carries a caption and a provenance line. Reviewed by rasterizing each figure and the
 whole page with headless Edge - the in-app browser could not screenshot a local file - and
 the first draft of every chart had text on top of something; the fixes were legends moved
 off the data, captions given their own rows, and the plateau curve taken from the converged
@@ -5944,10 +5944,10 @@ solve rather than the early-stopped one.
 account rewritten from the layered "correction, later the same night" form into one statement
 of the current result, its scaling budget recomputed with the reproduced mirror (120,000 to
 220,000 in place of the earlier 78,000; the dimensionless cap is now 63,000 to 70,000 at any
-scale, and a one-fifth-scale analyser reaches about 32,000 with the published 1.9 ns detector,
+scale, and a one-fifth-scale analyzer reaches about 32,000 with the published 1.9 ns detector,
 43,000 at 1 ns, 15,600 at 4.8 ns), and four figures added: the on-axis potential against the
 published points (Fig. 8), resolving power against scale term by term (Fig. 9), the full-size
-and one-fifth analysers to one scale with the same flight scaled into both (Fig. 10), and the
+and one-fifth analyzers to one scale with the same flight scaled into both (Fig. 10), and the
 instrument as a chain from the Stellar front end to the detector (Fig. 11). The section-6 first
 item now says the optics are done and the detector binds. The r07-to-r08 generator
 (`edit_memo.py`) is superseded by hand edits and parked as `edit_memo_r08_superseded.py`;
@@ -5955,12 +5955,12 @@ item now says the optics are done and the detector binds. The r07-to-r08 generat
 
 ## 76. The funnel benchmark: the PNNL 100-electrode funnel, first flights
 
-The §23 decision is closed in favour of a published geometry (`docs/literature-targets.md` §5):
+The §23 decision is closed in favor of a published geometry (`docs/literature-targets.md` §5):
 Kim et al. 2000's 100-electrode funnel, whose dimensions are in print, with two measured curves
 (transmission against RF amplitude at 1 Torr; the low-m/z cutoff against RF frequency and DC
 gradient at 1.9 Torr, Page et al. 2006, open access), a closed form for the second, and a
 SIMION-with-drag comparison on the earlier 28-electrode funnel (Lynn et al. 2000). The
-published figures are digitised in `papers/funnel/` from the PMC CDN images. Shipped as
+published figures are digitized in `papers/funnel/` from the PMC CDN images. Shipped as
 `pnnl-ion-funnel.json`: 100 rings and a conductance limit reduce to **two basis solves** (RF
 alternating pattern, DC chain), 24 and 29 cycles.
 
@@ -5997,7 +5997,7 @@ point is not a shared computation.
 `QUALIFIED` with `regime.trajectory-above-validity` - the renderer checks the trajectory
 regime on a density run, which is the mode question asked of the pressure instead of the mode.
 
-## 77. The low-m/z cutoff, flown: right mechanism, right scaling, twenty per cent low
+## 77. The low-m/z cutoff, flown: right mechanism, right scaling, twenty percent low
 
 With the extraction electrode behind the conductance limit, m/z 118.2 at 80 Vpp and 1.9 Torr,
 twenty ions per point in the trajectory mode with hard-sphere collisions (125 Å²), the fraction
@@ -6020,7 +6020,7 @@ above it none is lost anywhere. **The mechanism, the gradual shape (a 200 kHz ri
 measured) and the ordering with DC gradient are the paper's.** The spacing with gradient is
 close: measured 425 → 485 → 565 (×1.14, ×1.16), model 320 → 380 → 470 (×1.19, ×1.24), the
 paper's square-root law ×1.46 and ×1.23 - the model tracks the measurement about as well as
-the paper's own formula does. And the model is **17 to 22 per cent low in frequency at every
+the paper's own formula does. And the model is **17 to 22 percent low in frequency at every
 gradient**, which in m/z is a factor of about 1.6: at 485 kHz it would pass an ion of m/z 72
 where the instrument stops at 118. Twenty ions put ±0.1 on each point, so the offset is real.
 
@@ -6045,7 +6045,7 @@ REG-3's purpose stated on a published instrument rather than on ourselves.
 
 **Everything guessed, and its likely sign.** The gas is taken at 300 K; the inlet capillary is
 heated, and a warmer, thinner gas raises the mobility and the cutoff frequency - toward the
-measurement. The jet through the exit is not modelled; it would carry ions through the last
+measurement. The jet through the exit is not modeled; it would carry ions through the last
 rings faster and lower the cutoff - away from it. Space charge in the measurement is unknown.
 And the extraction electrode's 40 V is a stated guess that sets nothing here, since below the
 cutoff every loss is on a ring and above it there is none.
@@ -6061,7 +6061,7 @@ polarization capture instead of hard spheres (m/z 118, 19.1 V/cm, 80 Vpp, twenty
 
 Langevin puts the cutoff where the instrument has it, to within the ±25 kHz the statistics
 allow, and rises too slowly above it - still losing a quarter of the ions at 600 kHz where the
-instrument loses three per cent. Hard spheres rise as sharply as the instrument and a hundred
+instrument loses three percent. Hard spheres rise as sharply as the instrument and a hundred
 kilohertz early. A real ion-nitrogen interaction at these collision energies is polarization
 capture at low speed and a hard core at high, so the truth lies between the two limiting
 models this engine offers, and the measurement sits between their two curves at every
@@ -6077,7 +6077,7 @@ transmitted current against RF amplitude at 1 Torr, 0.7 MHz, 16 V/cm, gramicidin
 Run in the **diffusive** mode with the RF entering as its collisional cycle average, doubly
 charged m/z 571, the extraction electrode behind the conductance limit, 10,000 ions of density:
 
-| Vpp | model | measured, normalised to its 3.3 nA plateau | Tolmachev 2000 simulation, normalised |
+| Vpp | model | measured, normalized to its 3.3 nA plateau | Tolmachev 2000 simulation, normalized |
 | --- | --- | --- | --- |
 | 10 | 0.17 | 0.05 | 0.00 |
 | 15 | 0.57 | 0.39 | 0.52 |
@@ -6093,13 +6093,13 @@ DC gradient's outward push in the taper and the diffusion that spreads the packe
 rings, and it comes out within two volts of the measurement - and within a volt of the
 simulation Tolmachev ran with a code that shared nothing with this one. Below the threshold
 the losses are on the tapered rings (88 to 97); through it they move to the conductance-limit
-face as the packet narrows but not yet to a millimetre; above 25 Vpp essentially everything
+face as the packet narrows but not yet to a millimeter; above 25 Vpp essentially everything
 passes the 2 mm hole. The model is slightly early at 10 and 15 Vpp, which is the direction a
 doubly charged ion confined by a well proportional to its charge squared would be if the real
 packet carried some singly charged gramicidin too.
 
 **What is deliberately not compared is the plateau's absolute height.** The instrument
-transmitted 65 per cent of what entered; this model transmits everything above 25 Vpp. The
+transmitted 65 percent of what entered; this model transmits everything above 25 Vpp. The
 difference is what the model leaves out and says so: 5 nA of space charge (Tolmachev's
 simulation included it and reached the same 3.3 nA), losses at the jet disrupter and in the
 capture of the expanding jet upstream of where these ions are released, and the jet itself.
@@ -6113,7 +6113,7 @@ latter. Phase 3's last acceptance criterion moves from "not met" to met with sta
 One warning to read on the way: `mobility.outside-fit` on every run here. The declared
 mobility is valid to 100 Td and REG-2 evaluates the worst point in the gas, which is the
 extraction gap behind the conductance limit at 250 Td - an extrapolation in the last five
-millimetres, in a region that decides nothing about the threshold.
+millimeters, in a region that decides nothing about the threshold.
 
 ## 79. The compact analyzer, and the coin toss it found in the published one
 

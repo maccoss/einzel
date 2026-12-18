@@ -975,7 +975,7 @@ public sealed class DetectorExtentTests : IDisposable
             var text = SequencedRunTests.Model
                 .Replace("\"schemaVersion\": \"0.6\"", "\"schemaVersion\": \"0.16\"", StringComparison.Ordinal)
                 .Replace(
-                    "{ \"name\": \"thermalise\", \"duration\": { \"value\": 20, \"unit\": \"us\" }",
+                    "{ \"name\": \"thermalize\", \"duration\": { \"value\": 20, \"unit\": \"us\" }",
                     "{ \"name\": \"drift\", \"duration\": { \"value\": 2000, \"unit\": \"us\" }",
                     StringComparison.Ordinal)
                 .Replace("""{ "type": "fieldFree" }""", """{ "type": "uniform", "field": { "value": [200.0, 0, 0], "unit": "V/m" } }""", StringComparison.Ordinal)
@@ -1111,7 +1111,7 @@ public sealed class DetectorExtentTests : IDisposable
         var open = Draw("open", radius: null);
         var bounded = Draw("bounded", radius: """{ "value": 5.0, "unit": "mm" }""");
 
-        // The shadow is |y| <= 5 mm, so a path labelled arrived beyond it is what the
+        // The shadow is |y| <= 5 mm, so a path labeled arrived beyond it is what the
         // warning counts; at 500 mm a thermal packet puts a real share there.
         var beyond = open.Trajectories.Count(
             t => t.Fate == "arrived" && Math.Abs(t.PointsMm[^1][1]) > 5.0);

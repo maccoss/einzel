@@ -47,7 +47,7 @@ public sealed class CompensatedSumTests
     }
 
     [Fact]
-    public void CancellingTermsReturnExactlyToZero()
+    public void CancelingTermsReturnExactlyToZero()
     {
         var sum = default(CompensatedSum);
 

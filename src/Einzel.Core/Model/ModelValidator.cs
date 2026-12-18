@@ -21,7 +21,7 @@ public sealed record ModelValidation(CompiledModel? Model, IReadOnlyList<EinzelE
 /// <para>
 /// Every error is collected rather than thrown on the first failure. AGT-3 makes
 /// errors recovery instructions, and the recovery an agent wants is the full
-/// list: fixing one unit at a time across five round trips is the behaviour this
+/// list: fixing one unit at a time across five round trips is the behavior this
 /// avoids.
 /// </para>
 /// <para>
@@ -41,7 +41,7 @@ public static class ModelValidator
     /// <summary>Validates and compiles a document with parameter overrides applied.</summary>
     /// <param name="document">The document to validate.</param>
     /// <param name="overrides">
-    /// Replacement values for free parameters, as a sweep or optimiser supplies.
+    /// Replacement values for free parameters, as a sweep or optimizer supplies.
     /// Derived parameters re-evaluate against them.
     /// </param>
     /// <returns>The compiled model, or the errors that prevented it.</returns>
@@ -241,7 +241,7 @@ public static class ModelValidator
         // A ramp in a diffusive phase used to be refused here, because the density solver
         // stepped through a field it held fixed within a phase. It re-samples the field
         // every step now, so a ramped diffusive phase is the elution scan of a mobility
-        // analyser rather than a thing to write as a staircase.
+        // analyzer rather than a thing to write as a staircase.
         if (errors.Count > 0
             || (!declaresSpecies && (mass is null || charge is null))
             || source is null || detector is null || transport is null)
@@ -754,19 +754,19 @@ public static class ModelValidator
         fields is not null && fields.Any(CanDoWork);
 
     private static bool CanDoWork(CompiledField field) =>
-        Energised(field) || field.Phases.Any(Energised);
+        Energized(field) || field.Phases.Any(Energized);
 
     /// <summary>Whether one compiled state of an element could put energy into an ion.</summary>
     /// <remarks>
     /// Separated from <see cref="CanDoWork"/> so the phases can be asked the same
-    /// question. An analytic element energised only by a phase - zero at baseline, a
-    /// kilovolt per metre once the instrument switches - is the fifth configuration this
+    /// question. An analytic element energized only by a phase - zero at baseline, a
+    /// kilovolt per meter once the instrument switches - is the fifth configuration this
     /// check has had to learn, after the DC, the drive, the 3D arm, and the solved
     /// stages. The pattern is the same every time: a check that asks what an instrument
     /// is doing must ask over every configuration it has, and a new way to hold a
     /// potential is a new configuration.
     /// </remarks>
-    private static bool Energised(CompiledField field) => field.Kind switch
+    private static bool Energized(CompiledField field) => field.Kind switch
     {
         CompiledFieldKind.FieldFree => false,
         CompiledFieldKind.Uniform => field.Field.LengthSquared > 0.0,
@@ -792,13 +792,13 @@ public static class ModelValidator
         //    the instrument is doing before it has been told to do anything.
         CompiledFieldKind.Solved2D =>
             field.Solve is { } solve
-            && (Energised(solve.Electrodes)
-                || solve.Stages.Any(stage => Energised(stage.Electrodes))),
+            && (Energized(solve.Electrodes)
+                || solve.Stages.Any(stage => Energized(stage.Electrodes))),
 
         CompiledFieldKind.Solved3D =>
             field.Solve3D is { } volume
-            && (Energised3D(volume.Electrodes)
-                || volume.Stages.Any(stage => Energised3D(stage.Electrodes))),
+            && (Energized3D(volume.Electrodes)
+                || volume.Stages.Any(stage => Energized3D(stage.Electrodes))),
 
         _ => true,
     };
@@ -806,14 +806,14 @@ public static class ModelValidator
     /// <summary>Whether any of these electrodes can move an ion.</summary>
     /// <remarks>
     /// The <b>edge profile</b> is the sixth configuration, and it arrived exactly as the
-    /// remarks on <see cref="Energised(CompiledField)"/> predict one would: it is a new way
+    /// remarks on <see cref="Energized(CompiledField)"/> predict one would: it is a new way
     /// to hold a potential. Its volts live in its profile rather than in a scalar, and every
     /// shipped one leaves that scalar null - so a mirror whose boards are the only thing
-    /// energised in the whole model was refused as an instrument in which nothing could move
+    /// energized in the whole model was refused as an instrument in which nothing could move
     /// an ion. Asking the profile is the same question, asked where this shape keeps its
     /// answer.
     /// </remarks>
-    private static bool Energised(IReadOnlyList<CompiledElectrode> electrodes) =>
+    private static bool Energized(IReadOnlyList<CompiledElectrode> electrodes) =>
         electrodes.Any(e => e.Potential != 0.0 || e.IsDriven || HoldsAProfile(e));
 
     /// <summary>Whether an edge profile is held anywhere above earth along its edge.</summary>
@@ -822,7 +822,7 @@ public static class ModelValidator
         && electrode.Profile.Any(point => point.Potential != 0.0);
 
     /// <summary>Whether any of these electrodes can move an ion.</summary>
-    private static bool Energised3D(IReadOnlyList<CompiledElectrode3D> electrodes) =>
+    private static bool Energized3D(IReadOnlyList<CompiledElectrode3D> electrodes) =>
         electrodes.Any(e => e.Potential != 0.0 || e.IsDriven);
 
     private static SourceValues? ValidateSource(
@@ -918,7 +918,7 @@ public static class ModelValidator
                 Path = "/source/cloud/ions",
                 Constraint = "a cloud launches at least one ion",
                 Observed = new ObservedValue(cloud.Ions, "1"),
-                Suggestion = "ACC-5 wants a transmission interval within one per cent at 95%, which needs of "
+                Suggestion = "ACC-5 wants a transmission interval within one percent at 95%, which needs of "
                     + "order a thousand ions; fewer gives an honest error bar too wide to design against",
             });
 
@@ -933,7 +933,7 @@ public static class ModelValidator
                 Path = "/source/cloud/energyFractionSpread",
                 Constraint = "an energy spread is a non-negative fraction of the nominal energy",
                 Observed = new ObservedValue(cloud.EnergyFractionSpread, "1"),
-                Suggestion = "use 0.01 for one per cent, or omit it for a monoenergetic cloud",
+                Suggestion = "use 0.01 for one percent, or omit it for a monoenergetic cloud",
             });
 
             return null;
@@ -1174,7 +1174,7 @@ public static class ModelValidator
     }
 
     /// <summary>
-    /// Refuses every transport path that cannot honour a declared magnetic field.
+    /// Refuses every transport path that cannot honor a declared magnetic field.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -1233,7 +1233,7 @@ public static class ModelValidator
                         + "the electric field alone",
                     Observed = new ObservedValue(0.0, "diffusion"),
                     Suggestion = "fly the model with \"mode\": \"trajectory\" in every phase, or "
-                        + "remove the magnetic element; a magnetised drift-diffusion "
+                        + "remove the magnetic element; a magnetized drift-diffusion "
                         + "(anisotropic mobility) is not built",
                 });
             }
@@ -1265,7 +1265,7 @@ public static class ModelValidator
     /// </para>
     /// <para>
     /// <b>Identical phases produce no states</b>, which is a distinction rather than an
-    /// optimisation: an element whose expressions do not depend on any parameter the
+    /// optimization: an element whose expressions do not depend on any parameter the
     /// timeline sets really is static, and wrapping it would hand the assembly switch
     /// instants to land on and make a static element answer a time-varying interface for
     /// nothing.
@@ -1681,7 +1681,7 @@ public static class ModelValidator
     /// </summary>
     /// <returns>Whether any was found.</returns>
     /// <remarks>
-    /// Only for a recognised type: an unrecognised one is refused by name elsewhere, and
+    /// Only for a recognized type: an unrecognized one is refused by name elsewhere, and
     /// listing every property it carries as misplaced would bury that one error.
     /// </remarks>
     private static bool MisplacedProperty(FieldDocument field, string path, List<EinzelError> errors)
@@ -1710,7 +1710,7 @@ public static class ModelValidator
             ("inscribedRadius", field.InscribedRadius, "idealQuadrupoleRf"),
             ("curvature", field.Curvature, "quadroLogarithmic"),
             ("characteristicRadius", field.CharacteristicRadius, "quadroLogarithmic"),
-            ("centre", field.Centre, "quadroLogarithmic"),
+            ("center", field.Center, "quadroLogarithmic"),
             ("solve", field.Solve, "solved2d"),
             ("solve3d", field.Solve3d, "solved3d"),
         ];
@@ -1771,7 +1771,7 @@ public static class ModelValidator
         && a.Axis == b.Axis
         && a.CurvatureSi.Equals(b.CurvatureSi)
         && a.CharacteristicRadiusSi.Equals(b.CharacteristicRadiusSi)
-        && a.Centre == b.Centre;
+        && a.Center == b.Center;
 
     /// <summary>The samples last read from each file at each scale, with the hash of the bytes they were read from.</summary>
     /// <remarks>
@@ -2145,9 +2145,9 @@ public static class ModelValidator
                     field.CharacteristicRadius, $"{path}/characteristicRadius",
                     Dimension.LengthDimension, p, errors);
 
-                var centre = field.Centre is null
+                var center = field.Center is null
                     ? Vec3.Zero
-                    : TryVector(field.Centre, $"{path}/centre", Dimension.LengthDimension, p, errors)
+                    : TryVector(field.Center, $"{path}/center", Dimension.LengthDimension, p, errors)
                         ?? Vec3.Zero;
 
                 if (curvature is null || characteristic is null)
@@ -2186,7 +2186,7 @@ public static class ModelValidator
                     Kind = CompiledFieldKind.QuadroLogarithmic,
                     CurvatureSi = curvature.Value.In("V/m^2"),
                     CharacteristicRadiusSi = characteristic.Value.In("m"),
-                    Centre = centre,
+                    Center = center,
                 };
             }
 
@@ -3549,7 +3549,7 @@ public static class ModelValidator
                     Shape = hole.Shape,
                     MinX = hole.MinX, MinY = hole.MinY, MinZ = hole.MinZ,
                     MaxX = hole.MaxX, MaxY = hole.MaxY, MaxZ = hole.MaxZ,
-                    CentreX = hole.CentreX, CentreY = hole.CentreY, CentreZ = hole.CentreZ,
+                    CenterX = hole.CenterX, CenterY = hole.CenterY, CenterZ = hole.CenterZ,
                     Radius = hole.Radius, Axis = hole.Axis, Lower = hole.Lower, Upper = hole.Upper,
                     TiltAxis = hole.TiltAxis, TiltHalfTurns = hole.TiltHalfTurns,
                     Potential = new QuantityValue(0.0, "V"),
@@ -3717,7 +3717,7 @@ public static class ModelValidator
                         Observed = new ObservedValue(0.0, electrode.TiltAxis ?? "(none)"),
                         Suggestion =
                             "'z' when omitted; the tilt is about that axis through the box's "
-                            + "own centre, in half turns",
+                            + "own center, in half turns",
                     });
 
                     return null;
@@ -3767,11 +3767,11 @@ public static class ModelValidator
             {
                 // A TILT IS A BOX'S PROPERTY, AND IS REFUSED RATHER THAN DROPPED HERE.
                 // The properties live on the shared electrode document, so a sphere or a
-                // cylinder declaring one binds cleanly and the unrecognised-property
+                // cylinder declaring one binds cleanly and the unrecognized-property
                 // refusal never fires - leaving a document that validates, solves, and
                 // answers a different question than the one it appears to ask. That is the
                 // failure the strict key checking exists to prevent, reached through a
-                // recognised key that is meaningless for this shape.
+                // recognized key that is meaningless for this shape.
                 if (electrode.TiltHalfTurns is not null || electrode.TiltAxis is not null)
                 {
                     errors.Add(new EinzelError
@@ -3789,15 +3789,15 @@ public static class ModelValidator
                     return null;
                 }
 
-                var centreX = TryQuantity(electrode.CentreX, $"{path}/centreX", length, p, errors);
-                var centreY = TryQuantity(electrode.CentreY, $"{path}/centreY", length, p, errors);
+                var centerX = TryQuantity(electrode.CenterX, $"{path}/centerX", length, p, errors);
+                var centerY = TryQuantity(electrode.CenterY, $"{path}/centerY", length, p, errors);
                 var radius = TryQuantity(electrode.Radius, $"{path}/radius", length, p, errors);
 
-                var centreZ = electrode.CentreZ is null
+                var centerZ = electrode.CenterZ is null
                     ? Quantity.Si(0.0, length)
-                    : TryQuantity(electrode.CentreZ, $"{path}/centreZ", length, p, errors);
+                    : TryQuantity(electrode.CenterZ, $"{path}/centerZ", length, p, errors);
 
-                if (centreX is null || centreY is null || centreZ is null || radius is null)
+                if (centerX is null || centerY is null || centerZ is null || radius is null)
                 {
                     return null;
                 }
@@ -3821,9 +3821,9 @@ public static class ModelValidator
                     return common with
                     {
                         Shape = Electrode3DShape.Sphere,
-                        CentreX = centreX.Value.SiValue,
-                        CentreY = centreY.Value.SiValue,
-                        CentreZ = centreZ.Value.SiValue,
+                        CenterX = centerX.Value.SiValue,
+                        CenterY = centerY.Value.SiValue,
+                        CenterZ = centerZ.Value.SiValue,
                         Radius = radius.Value.SiValue,
                     };
                 }
@@ -3852,7 +3852,7 @@ public static class ModelValidator
                         Path = $"{path}/axis",
                         Constraint = "a cylinder axis must be 'x', 'y' or 'z'",
                         Observed = new ObservedValue(0.0, electrode.Axis ?? "(none)"),
-                        Suggestion = "'z' when omitted; the centre is then given as centreX and centreY",
+                        Suggestion = "'z' when omitted; the center is then given as centerX and centerY",
                     });
 
                     return null;
@@ -3875,9 +3875,9 @@ public static class ModelValidator
                 return common with
                 {
                     Shape = Electrode3DShape.Cylinder,
-                    CentreX = centreX.Value.SiValue,
-                    CentreY = centreY.Value.SiValue,
-                    CentreZ = centreZ.Value.SiValue,
+                    CenterX = centerX.Value.SiValue,
+                    CenterY = centerY.Value.SiValue,
+                    CenterZ = centerZ.Value.SiValue,
                     Radius = radius.Value.SiValue,
                     Axis = axis.Value,
                     Lower = lower.Value.SiValue,
@@ -4675,14 +4675,14 @@ public static class ModelValidator
         var tilt = solve.TiltHalfTurns is null
             ? Quantity.Si(0.0, Dimension.Dimensionless)
             : TryQuantity(solve.TiltHalfTurns, $"{path}/tiltHalfTurns", Dimension.Dimensionless, p, errors);
-        var tiltCentreX = solve.TiltCentreX is null
+        var tiltCenterX = solve.TiltCenterX is null
             ? Quantity.Si(0.5 * (minX.Value.SiValue + maxX.Value.SiValue), Dimension.LengthDimension)
-            : TryQuantity(solve.TiltCentreX, $"{path}/tiltCentreX", Dimension.LengthDimension, p, errors);
-        var tiltCentreZ = solve.TiltCentreZ is null
+            : TryQuantity(solve.TiltCenterX, $"{path}/tiltCenterX", Dimension.LengthDimension, p, errors);
+        var tiltCenterZ = solve.TiltCenterZ is null
             ? Quantity.Si(0.0, Dimension.LengthDimension)
-            : TryQuantity(solve.TiltCentreZ, $"{path}/tiltCentreZ", Dimension.LengthDimension, p, errors);
+            : TryQuantity(solve.TiltCenterZ, $"{path}/tiltCenterZ", Dimension.LengthDimension, p, errors);
 
-        if (tilt is null || tiltCentreX is null || tiltCentreZ is null)
+        if (tilt is null || tiltCenterX is null || tiltCenterZ is null)
         {
             return null;
         }
@@ -4698,8 +4698,8 @@ public static class ModelValidator
             Solve = new CompiledSolvedField
             {
                 TiltHalfTurns = tilt.Value.SiValue,
-                TiltCentreX = tiltCentreX.Value.SiValue,
-                TiltCentreZ = tiltCentreZ.Value.SiValue,
+                TiltCenterX = tiltCenterX.Value.SiValue,
+                TiltCenterZ = tiltCenterZ.Value.SiValue,
                 MinX = minX.Value.SiValue,
                 MinY = minY.Value.SiValue,
                 MaxX = maxX.Value.SiValue,
@@ -5196,7 +5196,7 @@ public static class ModelValidator
                 [index] = Quantity.Si(k, Dimension.Dimensionless),
             };
 
-            // Named by position so a loss itemisation, a channel report or an error
+            // Named by position so a loss itemization, a channel report or an error
             // says which one - "ring-17" rather than "ring", seventeen times.
             var copy = CompileElectrode(
                 declared with { Repeat = null },
@@ -5291,7 +5291,7 @@ public static class ModelValidator
                 {
                     Shape = hole.Shape,
                     MinX = hole.MinX, MinY = hole.MinY, MaxX = hole.MaxX, MaxY = hole.MaxY,
-                    CentreX = hole.CentreX, CentreY = hole.CentreY, Radius = hole.Radius,
+                    CenterX = hole.CenterX, CenterY = hole.CenterY, Radius = hole.Radius,
                     Potential = new QuantityValue(0.0, "V"),
                 },
                 $"{electrode.Name} hole {i.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
@@ -5354,8 +5354,8 @@ public static class ModelValidator
     /// <summary>The box round a cross-section electrode that has an inside.</summary>
     private static (double MinX, double MinY, double MaxX, double MaxY) PlaneBounds(CompiledElectrode electrode) =>
         electrode.Shape == ElectrodeShape.Disc
-            ? (electrode.CentreX - electrode.Radius, electrode.CentreY - electrode.Radius,
-                electrode.CentreX + electrode.Radius, electrode.CentreY + electrode.Radius)
+            ? (electrode.CenterX - electrode.Radius, electrode.CenterY - electrode.Radius,
+                electrode.CenterX + electrode.Radius, electrode.CenterY + electrode.Radius)
             : (electrode.MinX, electrode.MinY, electrode.MaxX, electrode.MaxY);
 
     /// <summary>Whether two compiled cross-section shapes are the same shape in the same place.</summary>
@@ -5488,7 +5488,7 @@ public static class ModelValidator
                 }
 
                 // An inverted rectangle is not an empty electrode, it is a
-                // disappeared one: the rasteriser walks from a higher index to a
+                // disappeared one: the rasterizer walks from a higher index to a
                 // lower one, marks nothing, and the solve proceeds as though the
                 // electrode were never declared. That is reachable from ordinary
                 // parameter arithmetic - a derived half-width that goes negative
@@ -5540,13 +5540,13 @@ public static class ModelValidator
 
             case "disc":
             {
-                var centreX = TryQuantity(electrode.CentreX, $"{path}/centreX", length, p, errors);
-                var centreY = TryQuantity(electrode.CentreY, $"{path}/centreY", length, p, errors);
+                var centerX = TryQuantity(electrode.CenterX, $"{path}/centerX", length, p, errors);
+                var centerY = TryQuantity(electrode.CenterY, $"{path}/centerY", length, p, errors);
                 var radius = TryQuantity(electrode.Radius, $"{path}/radius", length, p, errors);
                 var potential = TryQuantity(electrode.Potential, $"{path}/potential", volt, p, errors);
                 var taps = Taps(electrode, drives, path, p, errors);
 
-                if (centreX is null || centreY is null || radius is null || potential is null)
+                if (centerX is null || centerY is null || radius is null || potential is null)
                 {
                     return null;
                 }
@@ -5568,8 +5568,8 @@ public static class ModelValidator
                 {
                     Name = name,
                     Shape = ElectrodeShape.Disc,
-                    CentreX = centreX.Value.SiValue,
-                    CentreY = centreY.Value.SiValue,
+                    CenterX = centerX.Value.SiValue,
+                    CenterY = centerY.Value.SiValue,
                     Radius = radius.Value.SiValue,
                     Potential = potential.Value.SiValue,
                     Taps = taps,
@@ -5679,7 +5679,7 @@ public static class ModelValidator
 
     /// <summary>
     /// Compiles a declared outline - single vertices and runs - into distinct vertices in
-    /// metres, refusing what would vanish or be ambiguous in a solve. Shared by the polygon
+    /// meters, refusing what would vanish or be ambiguous in a solve. Shared by the polygon
     /// and the prism, which are the same outline with and without a length.
     /// </summary>
     private static List<(double X, double Y)>? CompileVertices(
@@ -6512,7 +6512,7 @@ public static class ModelValidator
             {
                 Code = ErrorCodes.SchemaInvalid,
                 Path = "/transport/spaceCharge",
-                Constraint = "space charge is modelled by one of the methods this build has",
+                Constraint = "space charge is modeled by one of the methods this build has",
                 Observed = new ObservedValue(0.0, transport.SpaceCharge),
                 Suggestion = "\"none\" flies each ion through a field that does not know the others "
                     + "exist; \"direct\" sums every pair, which is the reference method and costs "
@@ -6581,10 +6581,10 @@ public static class ModelValidator
     /// </summary>
     /// <remarks>
     /// Only the diffusive mode has a density to step, so a block against a trajectory
-    /// model is refused rather than ignored - the same rule an unrecognised property
+    /// model is refused rather than ignored - the same rule an unrecognized property
     /// follows. A gain above one against the explicit scheme is refused for a sharper
     /// reason: the explicit scheme is bounded by its own stability limit and cannot
-    /// take a longer step, so honouring the block would mean silently ignoring half of
+    /// take a longer step, so honoring the block would mean silently ignoring half of
     /// it, and the author would conclude the scheme is slow rather than that the
     /// request went nowhere.
     /// </remarks>
@@ -6670,7 +6670,7 @@ public static class ModelValidator
     /// <summary>Validates the particle-in-cell grid, and refuses one that does nothing.</summary>
     /// <remarks>
     /// A block declared against a method that cannot use it is refused rather than
-    /// ignored, which is the same rule an unrecognised property already follows: a
+    /// ignored, which is the same rule an unrecognized property already follows: a
     /// document that configures a solve it is not running has been misunderstood by
     /// its author, and silence is the expensive answer.
     /// </remarks>
@@ -6750,7 +6750,7 @@ public static class ModelValidator
                     "the box must be wider than the packet, or its earthed walls are inside the charge",
                 Observed = new ObservedValue(padding, "1"),
                 Suggestion = "4 is the default: a box four RMS radii across, which stands in for "
-                    + "free space well because the packet sits at its centre",
+                    + "free space well because the packet sits at its center",
             });
         }
 
@@ -6764,7 +6764,7 @@ public static class ModelValidator
                     + "method exists to avoid",
                 Observed = new ObservedValue(refresh, "1"),
                 Suggestion = "0.05 is the default: re-solve when the packet's RMS radius has moved "
-                    + "five per cent",
+                    + "five percent",
             });
         }
 

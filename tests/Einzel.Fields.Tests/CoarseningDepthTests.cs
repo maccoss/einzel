@@ -50,7 +50,7 @@ public sealed class CoarseningDepthTests(ITestOutputHelper output)
     /// <para>
     /// So this test guards a constant somebody will reasonably want to raise, having
     /// seen that raising it makes everything faster. It is asserted against the
-    /// <em>rediscretised</em> hierarchy specifically, because that is the one the guard
+    /// <em>rediscretized</em> hierarchy specifically, because that is the one the guard
     /// belongs to: the Galerkin hierarchy descends all the way and stays correct, which
     /// is asserted separately in <c>GalerkinOperatorTests</c>. Removing the guard is
     /// still wrong; removing the need for it is what Galerkin did.
@@ -139,7 +139,7 @@ public sealed class CoarseningDepthTests(ITestOutputHelper output)
     /// <remarks>
     /// Small on purpose. What sets the coarsening depth is the slab's <em>thickness</em>,
     /// which is a property of the electrode rather than of the domain, so the same
-    /// behaviour appears on a mesh cheap enough to put in a test suite.
+    /// behavior appears on a mesh cheap enough to put in a test suite.
     /// </remarks>
     private static Geometry3D Plates(double cell) => new(
         -0.006, -0.006, -0.005, 0.006, 0.006, 0.005, cell,

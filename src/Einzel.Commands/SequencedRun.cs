@@ -23,10 +23,10 @@ namespace Einzel.Commands;
 /// <param name="Trajectories">
 /// How many trajectories carried them, or zero in a diffusive phase where there are none.
 /// </param>
-/// <param name="CentroidMm">Where the packet was when the phase ended, in millimetres.</param>
+/// <param name="CentroidMm">Where the packet was when the phase ended, in millimeters.</param>
 /// <param name="SpreadMm">
 /// How wide the packet was when the phase ended - one standard deviation of position along
-/// each axis, in millimetres. Absent where there is nothing to take a width over: a single
+/// each axis, in millimeters. Absent where there is nothing to take a width over: a single
 /// trajectory, or a phase that lost everything.
 /// </param>
 /// <param name="Converted">
@@ -126,7 +126,7 @@ public sealed record PhaseOutcome(
 /// </param>
 /// <param name="Arrivals">
 /// When ions reached the detector during the diffusive legs, on the instrument's clock, one
-/// entry per step that collected anything. For a mobility analyser this is the spectrum.
+/// entry per step that collected anything. For a mobility analyzer this is the spectrum.
 /// Trajectory legs count their arrivals but record no instants here.
 /// </param>
 /// <remarks>
@@ -148,7 +148,7 @@ public sealed record SequencedOutcome(
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>So that a sequenced packet can be looked at rather than only summarised.</b> A
+    /// <b>So that a sequenced packet can be looked at rather than only summarized.</b> A
     /// centroid and a standard deviation are two numbers about a shape, and the questions a
     /// sequenced diffusive run raises are about the shape: whether a packet that will not
     /// elute is held against a barrier, or spread, or in two places. The wholly diffusive
@@ -216,7 +216,7 @@ public sealed record WeightedLoss(string Surface, double Ions);
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>The instrument this exists for is ordinary.</b> Ions are collected and thermalised
+/// <b>The instrument this exists for is ordinary.</b> Ions are collected and thermalized
 /// in a gas-filled trap, where the right description is a density, and then extracted
 /// into vacuum and flown, where it is trajectories. The two modes have been peers since
 /// REG-1's seam was built; what was missing was a run that could hold both.
@@ -524,7 +524,7 @@ public static class SequencedRun
                 // The diffusive leg's own ledger used to be dropped here - `Diffuse`
                 // returned the density and nothing else - so a sequenced diffusive run
                 // reported no arrivals, no collected count and no named losses. For a
-                // mobility analyser the arrivals ARE the result: the elution spectrum is
+                // mobility analyzer the arrivals ARE the result: the elution spectrum is
                 // when ions reached the exit, against the ramp. Offset to the instrument's
                 // clock, since the leg's own starts at zero.
                 arrivedTotal += diffused.Collected;
@@ -610,7 +610,7 @@ public static class SequencedRun
 
     /// <summary>
     /// Whether the field a species steps through differs between a phase's start and one tick
-    /// inside its end, at the packet's centre or the corners of the grid.
+    /// inside its end, at the packet's center or the corners of the grid.
     /// </summary>
     internal static bool Moves(
         IElectrostaticField field,
@@ -638,7 +638,7 @@ public static class SequencedRun
     }
 
     /// <summary>
-    /// Where a phase is asked whether it changes the field: the packet's own centre, and
+    /// Where a phase is asked whether it changes the field: the packet's own center, and
     /// the four corners of the tracked region half a cell in, so a change anywhere the
     /// density can reach is seen.
     /// </summary>
@@ -750,7 +750,7 @@ public static class SequencedRun
     /// <para>
     /// <b>Absent below two members</b>, because a standard deviation over one point is
     /// zero and zero is a real width. The rule the rest of this surface reached after four
-    /// non-finite doubles took a serialiser down: an undefined measurement is missing
+    /// non-finite doubles took a serializer down: an undefined measurement is missing
     /// rather than nought.
     /// </para>
     /// </remarks>
@@ -892,7 +892,7 @@ public static class SequencedRun
 
             // Three outcomes, and all three are accounted for. An ion that ran the whole
             // phase is handed to the next one; one that reached the detector arrived; one
-            // that left any other way is itemised by the surface the model author named.
+            // that left any other way is itemized by the surface the model author named.
             //
             // ACC-5 wants every launched ion to appear exactly once, and a leg bounded by
             // time is where that is easiest to get wrong: keeping only the survivors makes
@@ -1061,8 +1061,8 @@ public static class SequencedRun
         //
         // WHAT WAS IN METAL WHEN THE LEG BEGAN IS A LOSS WITH A NAME. `Absorb` empties those
         // cells and says how much each conductor took; this leg used to discard the second
-        // half, so a packet seeded wider than a bore - 13.5 per cent of the tandem tunnel's
-        // two-millimetre cloud in its four-millimetre bore - left the ledger without a line,
+        // half, so a packet seeded wider than a bore - 13.5 percent of the tandem tunnel's
+        // two-millimeter cloud in its four-millimeter bore - left the ledger without a line,
         // and launched, arrived, held and lost did not add up. The wholly diffusive path has
         // joined it to the ledger since electrodes began absorbing.
         var (absorbers, entryLoss) = DiffusionRun.Absorb(model, grid, density);
@@ -1106,7 +1106,7 @@ public static class SequencedRun
         // and it would have been found by the assembly count - which is why that count
         // now rides out per phase.
         //
-        // Asked at several points, because a phase can leave the packet's own centre
+        // Asked at several points, because a phase can leave the packet's own center
         // alone and move the field elsewhere; and to a tolerance, because two evaluations
         // of one unchanged field at different absolute times can differ in the last bits.
         //
@@ -1152,7 +1152,7 @@ public static class SequencedRun
             }
         }
 
-        // The same step scheme the wholly diffusive path honours. This leg used to step
+        // The same step scheme the wholly diffusive path honors. This leg used to step
         // explicitly whatever the model declared, which made a millisecond ramp cost
         // what a millisecond of explicit stepping costs.
         var scheme = model.DensityStep.IsImplicit

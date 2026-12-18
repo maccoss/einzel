@@ -35,8 +35,8 @@ Paste the listing in section 6 into `Program.cs` first. Release matters: a Debug
    probe catches and reports that rather than crashing.
 2. **The FP64 : FP32 ratio.** This is the number that decides everything, and it does not
    track a card's headline speed.
-3. **`vs CPU vectorised`, not `vs CPU scalar`.** The probe prints both, and the second is
-   labelled "the flattering one" for a reason given in section 3.
+3. **`vs CPU vectorized`, not `vs CPU scalar`.** The probe prints both, and the second is
+   labeled "the flattering one" for a reason given in section 3.
 
 ---
 
@@ -45,14 +45,14 @@ Paste the listing in section 6 into `Program.cs` first. Release matters: a Debug
 ```
 CPU serial              1.2 GFLOP/s FP64
 CPU parallel           17.3 GFLOP/s FP64  (16 logical)
-CPU vectorised         62.7 GFLOP/s FP64  (width 4)  <-- the fair baseline
+CPU vectorized         62.7 GFLOP/s FP64  (width 4)  <-- the fair baseline
 
 OpenCL: Intel(R) UHD Graphics 630
-   FP64       56.2 GFLOP/s      FP64 : FP32   1 : 3.9     vs CPU vectorised  0.90x
+   FP64       56.2 GFLOP/s      FP64 : FP32   1 : 3.9     vs CPU vectorized  0.90x
    FP32      218.4 GFLOP/s
 
 Cuda: NVIDIA GeForce GTX 1650
-   FP64       90.8 GFLOP/s      FP64 : FP32   1 : 36.9    vs CPU vectorised  1.45x
+   FP64       90.8 GFLOP/s      FP64 : FP32   1 : 36.9    vs CPU vectorized  1.45x
    FP32     3350.1 GFLOP/s
 ```
 
@@ -83,7 +83,7 @@ to do.
 
 Whether that is fair is a question about the physics, and here the physics is clear: one
 ion's Runge-Kutta stages **are** a dependent chain, but ions are independent of each other,
-so the CPU can vectorise across them exactly as a GPU parallelises across threads. Allowed
+so the CPU can vectorize across them exactly as a GPU parallelizes across threads. Allowed
 that, the CPU gives 62.7 rather than 17.3 and the GPU's advantage falls to 1.45x. **The
 missing factor is 3.6, and the AVX2 lane count for doubles is 4.**
 
@@ -156,7 +156,7 @@ this project has already been caught by a shared-state ordering bug that produce
 counts and a different exemplar. On a GPU the hazard is reductions: any sum across ions
 reorders, so it is not bit-reproducible. The existing parallel field loop is bit-identical
 however many cores run it *because nothing is summed across members* — keep that property.
-The mutual-force sum is deliberately not parallelised for exactly this reason.
+The mutual-force sum is deliberately not parallelized for exactly this reason.
 
 **Architecture invariant 1.** Nothing may reference the shell, and everything above it builds
 and runs on Linux, where CI runs. A GPU backend must degrade to the CPU path when no device
@@ -164,7 +164,7 @@ is present, or CI goes red on every runner.
 
 **LIC-1.** ILGPU 1.5.3 is University of Illinois/NCSA — permissive, and there is no GPL
 anywhere in its closure. Its only dependencies are `System.Collections.Immutable` and
-`System.Reflection.Metadata`, both MIT. Verified from the package's own nuspec and licence
+`System.Reflection.Metadata`, both MIT. Verified from the package's own nuspec and license
 files, not from documentation.
 
 ---
@@ -210,14 +210,14 @@ real gain.
 **For Intel consumer parts, newer is reported to be worse — possibly much worse.** The 1:3.9
 measured here is characteristic of the Gen9 architecture, which had genuinely capable double
 precision at a quarter rate. Intel's later discrete consumer line is reported to have dropped
-*native* FP64 in favour of a software path, which is not a factor slower but orders. If that
-holds, **this ageing integrated GPU is the favourable case for Intel consumer silicon rather
-than the unfavourable one**, and a newer Intel desktop part would measure worse. Intel's
-data-centre line is a separate matter and has strong FP64.
+*native* FP64 in favor of a software path, which is not a factor slower but orders. If that
+holds, **this aging integrated GPU is the favorable case for Intel consumer silicon rather
+than the unfavorable one**, and a newer Intel desktop part would measure worse. Intel's
+data-center line is a separate matter and has strong FP64.
 
 That is reported rather than measured, and it is exactly what the probe settles in thirty
 seconds: an emulated device lands orders below its own FP32 rather than a factor of tens, so
-the ratio column makes it unmistakable. **Do not infer a device's double-precision behaviour
+the ratio column makes it unmistakable. **Do not infer a device's double-precision behavior
 from its release date or its gaming performance.**
 
 ---
@@ -230,7 +230,7 @@ from its release date or its gaming performance.**
    accelerated — selectable rather than automatic, so a test can run both.
 4. The two agree to a stated tolerance on every size that exercises a different part of the
    loop, and a deliberate mutation fails the comparison.
-5. The speedup is reported **against the vectorised CPU baseline**, and the crossing point is
+5. The speedup is reported **against the vectorized CPU baseline**, and the crossing point is
    stated rather than an asymptotic ratio — the particle-in-cell work is the precedent, where
    the honest answer was "it starts paying at about 850 macroparticles".
 6. CI is green on a runner with no GPU.
@@ -310,7 +310,7 @@ var parallel = Gflops(n, Inner, Best(() =>
 }, 3));
 
 var width = System.Numerics.Vector<double>.Count;
-var vectorised = Gflops(n, Inner, Best(() =>
+var vectorized = Gflops(n, Inner, Best(() =>
 {
     var a = (double[])host.Clone();
     var sw = Stopwatch.StartNew();
@@ -329,7 +329,7 @@ var vectorised = Gflops(n, Inner, Best(() =>
 
 Console.WriteLine($"CPU serial       {serial,10:F1} GFLOP/s FP64");
 Console.WriteLine($"CPU parallel     {parallel,10:F1} GFLOP/s FP64  ({Environment.ProcessorCount} logical)");
-Console.WriteLine($"CPU vectorised   {vectorised,10:F1} GFLOP/s FP64  (width {width})  <-- the fair baseline");
+Console.WriteLine($"CPU vectorized   {vectorized,10:F1} GFLOP/s FP64  (width {width})  <-- the fair baseline");
 
 using var context = Context.Create(b => b.AllAccelerators());
 
@@ -390,7 +390,7 @@ foreach (var device in context.Devices)
         if (double.IsFinite(gd) && double.IsFinite(gf))
         {
             Console.WriteLine($"   FP64 : FP32       1 : {gf / gd:F1}");
-            Console.WriteLine($"   vs CPU vectorised {gd / vectorised,6:F2}x");
+            Console.WriteLine($"   vs CPU vectorized {gd / vectorized,6:F2}x");
             Console.WriteLine($"   vs CPU scalar     {gd / parallel,6:F2}x   (the flattering one)");
         }
     }
@@ -403,7 +403,7 @@ foreach (var device in context.Devices)
 
 Append here rather than replacing section 2, so the comparison across machines survives.
 
-| machine | device | FP64 | FP64:FP32 | vs CPU vectorised |
+| machine | device | FP64 | FP64:FP32 | vs CPU vectorized |
 | --- | --- | --- | --- | --- |
 | i9-9900K | GTX 1650 (Cuda) | 90.8 | 1:36.9 | 1.45x |
 | i9-9900K | UHD 630 (OpenCL) | 56.2 | 1:3.9 | 0.90x |

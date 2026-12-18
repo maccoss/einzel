@@ -164,9 +164,9 @@ public sealed class WatchedRunTests(ITestOutputHelper output) : IDisposable
     /// - discarding it would throw away the only thing the watch produced.
     /// </para>
     /// <para>
-    /// <b>The step count is what makes this a test of stopping rather than of cancelling.</b>
+    /// <b>The step count is what makes this a test of stopping rather than of canceling.</b>
     /// A token passed only to <c>Task.Run</c> decides whether the work ever starts and is
-    /// never looked at again once it has, so a watch cancelled a step in would run to
+    /// never looked at again once it has, so a watch canceled a step in would run to
     /// completion and pass any assertion about the exception alone. What discriminates is
     /// that far fewer frames arrive than the same run delivers unstopped - the token has to
     /// reach the listener the run asks at every step.

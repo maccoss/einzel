@@ -3,12 +3,12 @@ using Einzel.Core.Model;
 
 namespace Einzel.Commands;
 
-/// <summary>One entry in a catalogue of things the platform ships.</summary>
+/// <summary>One entry in a catalog of things the platform ships.</summary>
 /// <param name="Name">The name to ask for it by.</param>
 /// <param name="Description">What it is, from the artifact itself.</param>
 public sealed record CatalogEntry(string Name, string? Description);
 
-/// <summary>A catalogue listing.</summary>
+/// <summary>A catalog listing.</summary>
 public sealed record CatalogOutcome
 {
     /// <summary>What kind of thing was listed.</summary>
@@ -32,7 +32,7 @@ public sealed record CatalogOutcome
 /// </para>
 /// <para>
 /// Listings are ordered by name (CLI-5). Deterministic ordering matters more here
-/// than it looks: a catalogue that reorders between runs makes every golden
+/// than it looks: a catalog that reorders between runs makes every golden
 /// comparison and every diff of agent output noisy for no reason.
 /// </para>
 /// </remarks>
@@ -55,16 +55,16 @@ public static class CatalogCommand
             "Einzel study",
             "study",
             new StudyDocument().SchemaVersion,
-            "A tolerance sweep or an optimisation over a model's declared parameters.",
+            "A tolerance sweep or an optimization over a model's declared parameters.",
             new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
             {
                 ["figureOfMerit"] = [.. FiguresOfMerit.All.Select(f => f.Name)],
                 ["algorithm"] = ["nelderMead", "cmaEs"],
-                ["sense"] = ["minimise", "maximise"],
+                ["sense"] = ["minimize", "maximize"],
             });
 
     /// <summary>Lists the device templates.</summary>
-    /// <returns>The catalogue.</returns>
+    /// <returns>The catalog.</returns>
     public static CatalogOutcome Templates() => new()
     {
         Kind = "template",
@@ -74,7 +74,7 @@ public static class CatalogCommand
     };
 
     /// <summary>Lists the example models.</summary>
-    /// <returns>The catalogue.</returns>
+    /// <returns>The catalog.</returns>
     public static CatalogOutcome Examples() => new()
     {
         Kind = "example",
@@ -132,7 +132,7 @@ public static class CatalogCommand
     /// </summary>
     /// <remarks>
     /// Read from the document rather than kept in a table beside it, for the same
-    /// reason the schema is generated rather than written twice: a catalogue whose
+    /// reason the schema is generated rather than written twice: a catalog whose
     /// descriptions have drifted from the artifacts it lists is worse than one
     /// with no descriptions, because it is believed.
     /// </remarks>

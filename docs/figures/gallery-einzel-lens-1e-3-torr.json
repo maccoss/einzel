@@ -17,7 +17,7 @@
    "maximum": 200.0,
    "description": "Length of the earthed entrance tube. Long enough that the middle electrode's field has decayed before the tube ends, which for a grounded tube means several bore radii - the decay goes as exp(-2.405 x / r)."
   },
-  "centreLength": {
+  "centerLength": {
    "value": 20,
    "unit": "mm",
    "minimum": 1.0,
@@ -45,19 +45,19 @@
    "maximum": 100.0,
    "description": "Radial thickness of the tubes. They reach the domain boundary, so the electrodes are the wall and the only place field escapes is the two gaps."
   },
-  "centrePotential": {
+  "centerPotential": {
    "value": 42,
    "unit": "V",
    "minimum": -20000.0,
    "maximum": 20000.0,
-   "description": "Applied to the middle electrode. The lens converges for either sign; the magnitude sets the focal length. Bounded so an optimiser can search it for a wanted focus."
+   "description": "Applied to the middle electrode. The lens converges for either sign; the magnitude sets the focal length. Bounded so an optimizer can search it for a wanted focus."
   },
   "beamEnergy": {
    "value": 50,
    "unit": "V",
    "minimum": 1.0,
    "maximum": 100000.0,
-   "description": "Accelerating potential the ion arrives with. What matters is the ratio to centrePotential: near one the ion barely gets through the middle electrode and the lens is very strong and very aberrated, and past one it is reflected."
+   "description": "Accelerating potential the ion arrives with. What matters is the ratio to centerPotential: near one the ion barely gets through the middle electrode and the lens is very strong and very aberrated, and past one it is reflected."
   },
   "launchRadius": {
    "value": 0,
@@ -77,16 +77,16 @@
    "expression": "boreRadius + wallThickness",
    "unit": "mm"
   },
-  "centreStart": {
+  "centerStart": {
    "expression": "entranceLength + gap",
    "unit": "mm"
   },
-  "centreEnd": {
-   "expression": "centreStart + centreLength",
+  "centerEnd": {
+   "expression": "centerStart + centerLength",
    "unit": "mm"
   },
   "exitStart": {
-   "expression": "centreEnd + gap",
+   "expression": "centerEnd + gap",
    "unit": "mm"
   },
   "totalLength": {
@@ -201,14 +201,14 @@
       }
      },
      {
-      "name": "centre",
+      "name": "center",
       "shape": "rectangle",
       "minX": {
-       "expression": "centreStart",
+       "expression": "centerStart",
        "unit": "mm"
       },
       "maxX": {
-       "expression": "centreEnd",
+       "expression": "centerEnd",
        "unit": "mm"
       },
       "minY": {
@@ -220,7 +220,7 @@
        "unit": "mm"
       },
       "potential": {
-       "expression": "centrePotential",
+       "expression": "centerPotential",
        "unit": "V"
       }
      },

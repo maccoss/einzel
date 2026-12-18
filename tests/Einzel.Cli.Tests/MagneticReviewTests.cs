@@ -112,7 +112,7 @@ public sealed class MagneticReviewTests : IDisposable
     }
 
     [Fact]
-    public void ATransportModeThatCannotHonourBIsARegimeRefusalWithItsExitCode()
+    public void ATransportModeThatCannotHonorBIsARegimeRefusalWithItsExitCode()
     {
         var diffusive = Example("drift-tube-diffusion");
         diffusive["schemaVersion"] = "0.15";

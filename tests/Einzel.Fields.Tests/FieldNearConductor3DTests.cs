@@ -446,7 +446,7 @@ public sealed class FieldNearConductor3DTests(ITestOutputHelper output)
                 Axis = CylinderAxis.Z,
                 Radius = 0.00213,
                 Lower = -0.0047, Upper = 0.0044,
-                CentreX = 0.0003, CentreY = -0.0002,
+                CenterX = 0.0003, CenterY = -0.0002,
                 Potential = Applied,
             },
         };

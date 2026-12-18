@@ -26,7 +26,7 @@ public sealed record IonCloudSettings
     /// How many trajectories to compute. A numerical setting, not a physical one.
     /// </summary>
     /// <remarks>
-    /// Spec ACC-5 wants a transmission interval within one per cent absolute at
+    /// Spec ACC-5 wants a transmission interval within one percent absolute at
     /// 95%, which is what sets the floor: a binomial interval of that width needs
     /// of order ten thousand ions at the worst point, and fewer is a number with
     /// an honest error bar too wide to design against.
@@ -47,7 +47,7 @@ public sealed record IonCloudSettings
     /// <para>
     /// The default is the conservative reading: the ions simulated are the ions
     /// present. Someone measuring an intrinsic source property one ion at a time
-    /// sets a population of 1 and samples as hard as they like; someone modelling
+    /// sets a population of 1 and samples as hard as they like; someone modeling
     /// a real bunch leaves it alone. Defaulting the other way would make a dense
     /// packet silently sparse, which is the failure this exists to prevent.
     /// </para>
@@ -70,7 +70,7 @@ public sealed record IonCloudSettings
     public double TemperatureK { get; init; }
 
     /// <summary>
-    /// Gaussian width of the cloud across the direction of travel, in metres.
+    /// Gaussian width of the cloud across the direction of travel, in meters.
     /// </summary>
     public double TransverseSpreadM { get; init; }
 
@@ -78,13 +78,13 @@ public sealed record IonCloudSettings
     public double RateIonsPerSecond { get; init; }
 
     /// <summary>
-    /// Gaussian width of the cloud along the direction of travel, in metres.
+    /// Gaussian width of the cloud along the direction of travel, in meters.
     /// </summary>
     /// <remarks>
     /// Separate from the transverse width because they do different damage. A
     /// transverse spread costs transmission; a longitudinal one costs arrival
-    /// time directly, since two ions a millimetre apart along the axis are a
-    /// millimetre of flight path apart.
+    /// time directly, since two ions a millimeter apart along the axis are a
+    /// millimeter of flight path apart.
     /// </remarks>
     public double LongitudinalSpreadM { get; init; }
 

@@ -106,7 +106,7 @@ public sealed class CrossModeTests(ITestOutputHelper output)
         // which is exactly why the comparison exists.
         //
         // The field has to be chosen against E/N rather than picked. At this
-        // pressure the gas is thin, the mobility is 9.2 square metres per volt
+        // pressure the gas is thin, the mobility is 9.2 square meters per volt
         // second, and 40 V/m is 166 townsend - deep into where the ion is heated by
         // the field and a low-field mobility does not describe it. Six townsend
         // keeps both descriptions inside their own validity, at the cost of a drift
@@ -188,7 +188,7 @@ public sealed class CrossModeTests(ITestOutputHelper output)
         Assert.True(
             lowField > byTrajectory + (3.0 * standardError),
             "the low-field mobility did not overstate the drift, so field heating is not "
-            + "being modelled");
+            + "being modeled");
     }
 
     [Fact]

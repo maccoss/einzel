@@ -277,19 +277,19 @@ public sealed class CostAndProvenanceTests : IDisposable
           "variables": [
             { "parameter": "rodRatio", "minimum": 1.05, "maximum": 1.25, "unit": "1" }
           ],
-          "sense": "minimise", "algorithm": "nelderMead",
+          "sense": "minimize", "algorithm": "nelderMead",
           "maximumEvaluations": 3, "ions": 5, "seed": 7
         }
         """);
 
-        var (code, stdout, stderr) = Run("optimise", study, "--project", _root, "--json");
+        var (code, stdout, stderr) = Run("optimize", study, "--project", _root, "--json");
 
         // Said whole when it is not the outcome: a KeyNotFoundException on "artifacts" was all a
         // Windows CI failure left, where the document was a refusal whose errors say why.
         using var document = JsonDocument.Parse(stdout);
         Assert.True(
             document.RootElement.TryGetProperty("artifacts", out _),
-            $"optimise exited {code} with no artifacts in its result: {stdout} stderr: {stderr}");
+            $"optimize exited {code} with no artifacts in its result: {stdout} stderr: {stderr}");
 
         var artifacts = document.RootElement
             .GetProperty("artifacts")

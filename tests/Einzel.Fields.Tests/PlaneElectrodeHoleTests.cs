@@ -42,7 +42,7 @@ public sealed class PlaneElectrodeHoleTests(ITestOutputHelper output)
         {
             Name = name,
             Shape = ElectrodeShape.Disc,
-            CentreX = x * Mm, CentreY = y * Mm, Radius = radius * Mm,
+            CenterX = x * Mm, CenterY = y * Mm, Radius = radius * Mm,
             Potential = volts,
         };
 

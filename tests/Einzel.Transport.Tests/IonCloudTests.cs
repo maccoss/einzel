@@ -42,12 +42,12 @@ public sealed class IonCloudTests(ITestOutputHelper output)
         // arrival-time spread is imposed before the ion leaves, so the flight
         // afterwards should not enter the answer - which is what makes this
         // checkable against a formula with no flight in it.
-        const double FieldVoltsPerMetre = 1.0e6;
+        const double FieldVoltsPerMeter = 1.0e6;
         const double TemperatureK = 300.0;
         const int Ions = 4000;
 
         var species = Peptide;
-        var field = UniformField.Create(new Vec3(FieldVoltsPerMetre, 0.0, 0.0));
+        var field = UniformField.Create(new Vec3(FieldVoltsPerMeter, 0.0, 0.0));
 
         var nominal = new PhaseState(new Vec3(0.0, 0.0, 0.0), new Vec3(0.0, 0.0, 0.0));
 
@@ -64,7 +64,7 @@ public sealed class IonCloudTests(ITestOutputHelper output)
         var expected = IonCloud.TurnAroundFwhm(
             species,
             Quantity.Si(TemperatureK, Quantity.From(1.0, "K").Dimension),
-            Quantity.Si(FieldVoltsPerMetre, Quantity.From(1.0, "V/m").Dimension));
+            Quantity.Si(FieldVoltsPerMeter, Quantity.From(1.0, "V/m").Dimension));
 
         var exact = expected.In("s");
         var error = Math.Abs(observed - exact) / exact;
@@ -80,7 +80,7 @@ public sealed class IonCloudTests(ITestOutputHelper output)
 
         Assert.Equal(Ions, peak.Arrived);
 
-        // Four thousand ions estimate a width to about a per cent, so three is the
+        // Four thousand ions estimate a width to about a percent, so three is the
         // honest bar. Tightening it would be asserting that the sampler got lucky.
         Assert.True(error < 0.03, $"the ensemble width is off the closed form by {error:P2}");
     }
@@ -94,12 +94,12 @@ public sealed class IonCloudTests(ITestOutputHelper output)
         // The scaling is the interesting part, and it is why a trap's turn-around
         // is quoted as a range across m/z rather than as one number: the width
         // goes as sqrt(m), so the heaviest ion in a spectrum sets the limit.
-        const double FieldVoltsPerMetre = 1.0e6;
+        const double FieldVoltsPerMeter = 1.0e6;
         const double TemperatureK = 300.0;
         const int Ions = 3000;
 
         var species = IonSpecies.FromMassToCharge(massToCharge, 1);
-        var field = UniformField.Create(new Vec3(FieldVoltsPerMetre, 0.0, 0.0));
+        var field = UniformField.Create(new Vec3(FieldVoltsPerMeter, 0.0, 0.0));
         var nominal = new PhaseState(new Vec3(0.0, 0.0, 0.0), new Vec3(0.0, 0.0, 0.0));
 
         var cloud = IonCloud.Draw(
@@ -110,7 +110,7 @@ public sealed class IonCloudTests(ITestOutputHelper output)
         var exact = IonCloud.TurnAroundFwhm(
             species,
             Quantity.Si(TemperatureK, Quantity.From(1.0, "K").Dimension),
-            Quantity.Si(FieldVoltsPerMetre, Quantity.From(1.0, "V/m").Dimension)).In("s");
+            Quantity.Si(FieldVoltsPerMeter, Quantity.From(1.0, "V/m").Dimension)).In("s");
 
         var observed = peak.GaussianEquivalentFwhmSeconds;
 
@@ -210,7 +210,7 @@ public sealed class IonCloudTests(ITestOutputHelper output)
                 Math.Abs(sigma - expected) / expected < 0.03,
                 $"{name} component width {sigma:F3} m/s against an expected {expected:F3}");
 
-            // Isotropic and centred: a mean drifting away from zero would be a
+            // Isotropic and centered: a mean drifting away from zero would be a
             // directed velocity masquerading as a temperature.
             Assert.True(Math.Abs(mean) < 0.1 * expected, $"{name} component mean is {mean:F3} m/s");
         }
@@ -244,7 +244,7 @@ public sealed class IonCloudTests(ITestOutputHelper output)
 /// What ensemble size the accuracy budget actually demands.
 /// </summary>
 /// <remarks>
-/// Spec ACC-5 asks for a Class S transmission interval within one per cent
+/// Spec ACC-5 asks for a Class S transmission interval within one percent
 /// absolute at 95%, and says it "drives minimum ensemble size per point". That
 /// sentence has been unactionable because nothing launched an ensemble. It is
 /// arithmetic once something does.

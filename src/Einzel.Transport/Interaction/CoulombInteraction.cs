@@ -21,7 +21,7 @@ namespace Einzel.Transport.Interaction;
 /// </para>
 /// <para>
 /// <b>Macroparticles.</b> Each computed trajectory carries a weight: a packet of
-/// 10,000 ions modelled with 500 trajectories gives each of them 20 ions' worth of
+/// 10,000 ions modeled with 500 trajectories gives each of them 20 ions' worth of
 /// charge and 20 ions' worth of mass. Charge-to-mass is therefore unchanged, so
 /// motion in the applied field is bit-identical to the unweighted case and the
 /// only thing the weight touches is the mutual force — which is the property that
@@ -56,7 +56,7 @@ public sealed class CoulombInteraction : ISelfField
     /// <param name="massSi">Mass of one real ion, in kilograms.</param>
     /// <param name="softeningLengthSi">
     /// Plummer softening. Two macroparticles at the same point would otherwise
-    /// exert an infinite force on each other, which is an artefact of replacing a
+    /// exert an infinite force on each other, which is an artifact of replacing a
     /// smooth cloud by points and not physics.
     /// </param>
     /// <exception cref="ArgumentOutOfRangeException">
@@ -88,19 +88,19 @@ public sealed class CoulombInteraction : ISelfField
     /// </remarks>
     public enum PairKernel
     {
-        /// <summary>Vectorised where the hardware has vectors, scalar where it does not.</summary>
+        /// <summary>Vectorized where the hardware has vectors, scalar where it does not.</summary>
         Automatic,
 
         /// <summary>The scalar reference implementation, always.</summary>
         Scalar,
 
-        /// <summary>The vectorised implementation, always. Falls back to scalar on hardware without vectors.</summary>
+        /// <summary>The vectorized implementation, always. Falls back to scalar on hardware without vectors.</summary>
         Vector,
     }
 
     /// <summary>
     /// Which pair-sum implementation to run. <see cref="PairKernel.Automatic"/> by
-    /// default, which is the vectorised one on any machine this is likely to run on.
+    /// default, which is the vectorized one on any machine this is likely to run on.
     /// </summary>
     public PairKernel Kernel { get; init; } = PairKernel.Automatic;
 
@@ -114,9 +114,9 @@ public sealed class CoulombInteraction : ISelfField
     /// </remarks>
     public string Method => "direct";
 
-    /// <summary>The Plummer softening length, in metres.</summary>
+    /// <summary>The Plummer softening length, in meters.</summary>
     /// <remarks>
-    /// Reported rather than hidden, because it is a modelling choice that changes
+    /// Reported rather than hidden, because it is a modeling choice that changes
     /// the answer: the force between two macroparticles closer together than this
     /// is deliberately not the Coulomb force. Below it, a cloud of points is not a
     /// description of a smooth packet at all.
@@ -129,7 +129,7 @@ public sealed class CoulombInteraction : ISelfField
     /// </summary>
     /// <param name="radiusSi">The packet's effective radius.</param>
     /// <param name="macroparticles">How many trajectories share it.</param>
-    /// <returns>A softening length, in metres.</returns>
+    /// <returns>A softening length, in meters.</returns>
     /// <remarks>
     /// The scale below which the macroparticle description has nothing to say. A
     /// smaller softening resolves structure that is sampling noise; a larger one
@@ -150,15 +150,15 @@ public sealed class CoulombInteraction : ISelfField
     /// given, which for an isotropic packet is exactly <see cref="SpacingSoftening(double, int)"/>
     /// of its effective radius and for a long thin one is far smaller.
     /// </summary>
-    /// <param name="sigmaX">Standard deviation of position along x, in metres.</param>
+    /// <param name="sigmaX">Standard deviation of position along x, in meters.</param>
     /// <param name="sigmaY">Along y.</param>
     /// <param name="sigmaZ">Along z.</param>
     /// <param name="macroparticles">How many trajectories share the packet.</param>
-    /// <returns>A softening length, in metres.</returns>
+    /// <returns>A softening length, in meters.</returns>
     /// <remarks>
     /// <para>
     /// The radius rule divides the packet's RMS radius by the cube root of the count, and
-    /// the RMS radius of a line is its length: forty macroparticles along ten millimetres
+    /// the RMS radius of a line is its length: forty macroparticles along ten millimeters
     /// of a linear trap's axis and fifty microns across it were softened at 1.7 mm,
     /// thirty-four times the transverse size, and the force across the packet was switched
     /// off. The spacing of points filling a box is the cube root of its volume over the
@@ -213,7 +213,7 @@ public sealed class CoulombInteraction : ISelfField
     /// </para>
     /// <para>
     /// An absorbed macroparticle stops contributing. That is physics, not
-    /// bookkeeping: an ion that has struck an electrode has been neutralised and is
+    /// bookkeeping: an ion that has struck an electrode has been neutralized and is
     /// no longer part of the packet's charge.
     /// </para>
     /// </remarks>
@@ -234,14 +234,14 @@ public sealed class CoulombInteraction : ISelfField
             * _chargePerMacroparticleSi * _chargePerMacroparticleSi
             / _massPerMacroparticleSi;
 
-        var vectorised = Kernel switch
+        var vectorized = Kernel switch
         {
             PairKernel.Scalar => false,
             PairKernel.Vector => Vector.IsHardwareAccelerated,
             _ => Vector.IsHardwareAccelerated && positions.Length >= 2 * Vector<double>.Count,
         };
 
-        if (vectorised)
+        if (vectorized)
         {
             AccumulateVector(positions, active, accelerations, strength);
             return;
@@ -253,7 +253,7 @@ public sealed class CoulombInteraction : ISelfField
     /// <summary>The scalar reference implementation of the pair sum (CMP-1).</summary>
     /// <remarks>
     /// Kept as written, and kept reachable through <see cref="Kernel"/>: it is what
-    /// the vectorised path is checked against, and a reference implementation that
+    /// the vectorized path is checked against, and a reference implementation that
     /// nothing runs is a reference nobody can trust.
     /// </remarks>
     private void AccumulateScalar(
@@ -439,7 +439,7 @@ public sealed class CoulombInteraction : ISelfField
     /// <remarks>
     /// Not needed to advance anything. It exists so the sum can be checked against
     /// the closed form the screening estimate uses — a uniformly charged sphere is
-    /// 3Q/(8 pi eps0 R) from centre to surface — which is two independent routes to
+    /// 3Q/(8 pi eps0 R) from center to surface — which is two independent routes to
     /// one number and the kind of check this engine trusts most.
     /// </remarks>
     public double PotentialAt(in Vec3 point, ReadOnlySpan<Vec3> positions, ReadOnlySpan<bool> active)

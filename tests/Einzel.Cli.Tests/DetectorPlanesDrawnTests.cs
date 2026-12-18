@@ -32,10 +32,10 @@ public sealed partial class DetectorPlanesTests
         Assert.Equal(2, circles.Count);
 
         // The detector's own plane: at x = 40 mm, facing back along x, about the axis.
-        AssertCircle(circles[0], centre: (LengthMm, 0.0, 0.0), normal: (-1.0, 0.0, 0.0), DiscMm);
+        AssertCircle(circles[0], center: (LengthMm, 0.0, 0.0), normal: (-1.0, 0.0, 0.0), DiscMm);
 
         // The further plane: at y = 3 mm, facing down, about its own point.
-        AssertCircle(circles[1], centre: (10.0, HeightMm, 0.0), normal: (0.0, -1.0, 0.0), SideDiscMm);
+        AssertCircle(circles[1], center: (10.0, HeightMm, 0.0), normal: (0.0, -1.0, 0.0), SideDiscMm);
     }
 
     /// <summary>A plane that faces along no axis has its circle in its own plane all the same.</summary>
@@ -50,7 +50,7 @@ public sealed partial class DetectorPlanesTests
         var tilted = json.Replace(straight, "\"normal\": { \"value\": [-0.48, -0.6, -0.64] }", StringComparison.Ordinal);
         var circle = Assert.Single(Circles(ViewportPicture.EndMarks(ViewportCommand.Execute(Write(tilted)))));
 
-        AssertCircle(circle, centre: (10.0, HeightMm, 0.0), normal: (-0.48, -0.6, -0.64), SideDiscMm);
+        AssertCircle(circle, center: (10.0, HeightMm, 0.0), normal: (-0.48, -0.6, -0.64), SideDiscMm);
     }
 
     /// <summary>A plane with no radius is a square tile with a cross, never a circle.</summary>
@@ -306,7 +306,7 @@ public sealed partial class DetectorPlanesTests
         Math.Abs(a.X - b.X) < 1e-9 && Math.Abs(a.Y - b.Y) < 1e-9 && Math.Abs(a.Z - b.Z) < 1e-9;
 
     private static void AssertCircle(
-        PictureLine circle, (double X, double Y, double Z) centre, (double X, double Y, double Z) normal, double radiusMm)
+        PictureLine circle, (double X, double Y, double Z) center, (double X, double Y, double Z) normal, double radiusMm)
     {
         // Closed exactly: the last point is the first, not a rounding from it.
         Assert.Equal(Point(circle, 0), Point(circle, ViewportPicture.RadiusSides));
@@ -318,8 +318,8 @@ public sealed partial class DetectorPlanesTests
         {
             var p = Point(circle, k);
             var q = Point(circle, k + 1);
-            var d = (X: p.X - centre.X, Y: p.Y - centre.Y, Z: p.Z - centre.Z);
-            var e = (X: q.X - centre.X, Y: q.Y - centre.Y, Z: q.Z - centre.Z);
+            var d = (X: p.X - center.X, Y: p.Y - center.Y, Z: p.Z - center.Z);
+            var e = (X: q.X - center.X, Y: q.Y - center.Y, Z: q.Z - center.Z);
 
             // On the circle, and in the plane.
             Assert.Equal(radiusMm, Math.Sqrt((d.X * d.X) + (d.Y * d.Y) + (d.Z * d.Z)), 12);

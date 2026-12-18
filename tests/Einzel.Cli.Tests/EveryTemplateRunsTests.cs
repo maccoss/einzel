@@ -12,7 +12,7 @@ namespace Einzel.Cli.Tests;
 /// <para>
 /// Nothing checked that before: the templates' own tests compute what they are about from the
 /// template's fields, and validation is not a run. So <c>pnnl-ion-funnel</c>, whose detector sat
-/// inside a grid ending a millimetre short of it, was refused by every run for as long as it took
+/// inside a grid ending a millimeter short of it, was refused by every run for as long as it took
 /// somebody to try one - while the literature register went on quoting its threshold.
 /// </para>
 /// <para>

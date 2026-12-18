@@ -5,11 +5,11 @@ using Xunit.Abstractions;
 namespace Einzel.Fields.Tests;
 
 /// <summary>
-/// The cut-cell (Shortley-Weller) discretisation, against closed forms.
+/// The cut-cell (Shortley-Weller) discretization, against closed forms.
 /// </summary>
 /// <remarks>
 /// <para>
-/// A rasterised Dirichlet boundary is a node-by-node decision, so a conductor
+/// A rasterized Dirichlet boundary is a node-by-node decision, so a conductor
 /// surface can only sit where a node is. That has two costs, and this file
 /// measures both. Accuracy: the boundary is misplaced by up to half a cell, which
 /// puts a first-order error on a second-order scheme exactly where the field is
@@ -69,7 +69,7 @@ public sealed class CutCellTests(ITestOutputHelper output)
         // on that ramp to solver tolerance - at every sub-cell offset, not just the
         // ones that happen to land on a node.
         //
-        // With a rasterised boundary the same measurement returns a staircase of
+        // With a rasterized boundary the same measurement returns a staircase of
         // amplitude half a cell in faceX, which at this mesh is 1.6% of the gap.
         output.WriteLine("faceX/mm   cells   worst error   probe V    second difference");
 
@@ -119,11 +119,11 @@ public sealed class CutCellTests(ITestOutputHelper output)
                 + $"{potential[probeI, j],9:F5}   {second,10:E2}");
         }
 
-        // What a rasterised boundary would cost on this mesh, for scale.
-        var rasterised = (spacingMm!.Value / 2.0) / 20.0;
+        // What a rasterized boundary would cost on this mesh, for scale.
+        var rasterized = (spacingMm!.Value / 2.0) / 20.0;
 
         output.WriteLine($"mesh {spacingMm:F4} mm; worst error over the sweep {worstOverall:E3} of applied");
-        output.WriteLine($"a boundary snapped to the nearest node would be off by up to {rasterised:E3}");
+        output.WriteLine($"a boundary snapped to the nearest node would be off by up to {rasterized:E3}");
 
         Assert.True(
             worstOverall < 1e-6,
@@ -136,11 +136,11 @@ public sealed class CutCellTests(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// Section 19 asks for parallel-plate and coaxial fields against closed form.
-    /// Coaxial was not previously testable, because a circle rasterised onto a
+    /// Coaxial was not previously testable, because a circle rasterized onto a
     /// Cartesian grid is a staircase and the comparison would have measured that
     /// rather than the solver. Driving the outer boundary with the same analytic
     /// potential makes the exact solution valid over the whole annulus, so the
-    /// error being measured is the discretisation and nothing else.
+    /// error being measured is the discretization and nothing else.
     /// </remarks>
     private static CompiledSolvedField Coaxial(double cellSize, double innerRadius, double outerHalfWidth)
     {
@@ -194,8 +194,8 @@ public sealed class CutCellTests(ITestOutputHelper output)
                 {
                     Name = "rod",
                     Shape = ElectrodeShape.Disc,
-                    CentreX = 0.0,
-                    CentreY = 0.0,
+                    CenterX = 0.0,
+                    CenterY = 0.0,
                     Radius = innerRadius,
                     Potential = Applied,
                 },

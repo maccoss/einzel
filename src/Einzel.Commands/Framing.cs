@@ -3,10 +3,10 @@ namespace Einzel.Commands;
 /// <summary>
 /// Where the camera sits and how much of the instrument it holds, for one view.
 /// </summary>
-/// <param name="CenterMm">The middle of what is drawn, in millimetres, in the model's frame.</param>
-/// <param name="HalfWidthMm">Half its extent across the screen, in millimetres.</param>
-/// <param name="HalfHeightMm">Half its extent up the screen, in millimetres.</param>
-/// <param name="HalfDepthMm">Half its extent into the screen, in millimetres.</param>
+/// <param name="CenterMm">The middle of what is drawn, in millimeters, in the model's frame.</param>
+/// <param name="HalfWidthMm">Half its extent across the screen, in millimeters.</param>
+/// <param name="HalfHeightMm">Half its extent up the screen, in millimeters.</param>
+/// <param name="HalfDepthMm">Half its extent into the screen, in millimeters.</param>
 /// <param name="Azimuth">Turn about the vertical, in degrees. Zero is the side view.</param>
 /// <param name="Elevation">Tilt above the horizontal, in degrees.</param>
 /// <remarks>
@@ -49,7 +49,7 @@ public sealed record Framing(
     /// <b>The flight is measured too, not only the metal.</b> A reflectron's ion turns round
     /// outside every conductor, and a page chosen from the conductors alone puts the turning
     /// point off it - which is how the scaffolded model once drew its turning point a hundred
-    /// metres off a 160 mm page.
+    /// meters off a 160 mm page.
     /// </para>
     /// <para>
     /// <b>And so is the density, for the same reason one dimension over.</b> A diffusive model
@@ -67,7 +67,7 @@ public sealed record Framing(
     }
 
     /// <summary>Frames a set of points for one view.</summary>
-    /// <param name="pointsMm">Positions in millimetres, in the model's frame.</param>
+    /// <param name="pointsMm">Positions in millimeters, in the model's frame.</param>
     /// <param name="azimuth">Turn about the vertical, in degrees.</param>
     /// <param name="elevation">Tilt above the horizontal, in degrees.</param>
     /// <returns>The smallest framing, at those angles, that holds every point.</returns>
@@ -103,7 +103,7 @@ public sealed record Framing(
         }
 
         /// <summary>Measures a set of points for one view.</summary>
-        /// <param name="pointsMm">Positions in millimetres, in the model's frame.</param>
+        /// <param name="pointsMm">Positions in millimeters, in the model's frame.</param>
         /// <param name="azimuth">Turn about the vertical, in degrees.</param>
         /// <param name="elevation">Tilt above the horizontal, in degrees.</param>
         /// <returns>Their extent at those angles.</returns>
@@ -134,7 +134,7 @@ public sealed record Framing(
         /// <returns>The framing.</returns>
         public Framing Frame()
         {
-            // Nothing to hold: a millimetre about the origin, so the projection is finite and a
+            // Nothing to hold: a millimeter about the origin, so the projection is finite and a
             // viewport opened on a scene still being computed draws an empty frame, not NaN.
             if (!_seen)
             {
@@ -171,7 +171,7 @@ public sealed record Framing(
     /// <remarks>
     /// <para>
     /// <b>A watched packet moves, and the frame is measured before it does.</b> A TIMS
-    /// elution is seeded near the entrance and elutes forty millimetres away, so a camera
+    /// elution is seeded near the entrance and elutes forty millimeters away, so a camera
     /// framed from the first instant loses the packet it was opened to watch. Re-measuring
     /// per frame is the obvious answer and is worse: the box would breathe with the packet,
     /// which reads as a camera lurching rather than as a packet drifting. So the frame only
@@ -226,7 +226,7 @@ public sealed record Framing(
     {
         var r = Rotation(Azimuth, Elevation);
 
-        // At least a micrometre, so a flat scene - a single line seen end-on, a sheet seen
+        // At least a micrometer, so a flat scene - a single line seen end-on, a sheet seen
         // edge-on - still has a finite scale.
         var floor = 1e-3;
         var halfY = Margin * Math.Max(Math.Max(HalfHeightMm, HalfWidthMm / aspect), floor);

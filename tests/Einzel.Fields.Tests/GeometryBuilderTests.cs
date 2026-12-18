@@ -4,7 +4,7 @@ using Einzel.Fields.Solved;
 namespace Einzel.Fields.Tests;
 
 /// <summary>
-/// Rasterisation of the three electrode primitives, which is the whole of what
+/// Rasterization of the three electrode primitives, which is the whole of what
 /// makes a device a document rather than a class.
 /// </summary>
 public sealed class GeometryBuilderTests
@@ -12,7 +12,7 @@ public sealed class GeometryBuilderTests
     /// <remarks>
     /// Every edge is Neumann so that these tests see the electrodes and nothing
     /// else. A Dirichlet edge grounds the nodes along it, which is right for the
-    /// solve and noise for a test about rasterisation; it has its own test below.
+    /// solve and noise for a test about rasterization; it has its own test below.
     /// </remarks>
     private static CompiledSolvedField Field(params CompiledElectrode[] electrodes) => new()
     {
@@ -88,8 +88,8 @@ public sealed class GeometryBuilderTests
         {
             Name = "rod",
             Shape = ElectrodeShape.Disc,
-            CentreX = 0.003,
-            CentreY = -0.002,
+            CenterX = 0.003,
+            CenterY = -0.002,
             Radius = 0.0025,
             Potential = -100.0,
         };
@@ -163,8 +163,8 @@ public sealed class GeometryBuilderTests
         {
             Name = "rod",
             Shape = ElectrodeShape.Disc,
-            CentreX = 0.0,
-            CentreY = 0.0,
+            CenterX = 0.0,
+            CenterY = 0.0,
             Radius = 0.002,
             Potential = 100.0,
         });

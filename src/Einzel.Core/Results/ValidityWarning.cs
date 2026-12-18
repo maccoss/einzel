@@ -33,7 +33,7 @@ public enum WarningSeverity
 }
 
 /// <summary>
-/// A warning attached to a result, travelling with it through every layer.
+/// A warning attached to a result, traveling with it through every layer.
 /// </summary>
 /// <remarks>
 /// <para>

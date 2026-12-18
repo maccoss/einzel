@@ -10,8 +10,8 @@ namespace Einzel.Cli.Tests;
 /// <remarks>
 /// <para>
 /// <b>RND-8 on its own is entirely negative.</b> It says never to draw trajectories
-/// through a diffusive region, which the viewport already honoured — and the consequence
-/// was that the mode's principal result could be summarised into a transmission and a
+/// through a diffusive region, which the viewport already honored — and the consequence
+/// was that the mode's principal result could be summarized into a transmission and a
 /// transit time and looked at in no other form. The honest picture of a funnel at a
 /// millibar was an empty box.
 /// </para>
@@ -75,7 +75,7 @@ public sealed class DensityCloudTests(ITestOutputHelper output) : IDisposable
     /// <remarks>
     /// <para>
     /// Both halves in one test, because each alone is satisfied by the wrong thing: no
-    /// paths and no cloud is the old behaviour, and a cloud alongside paths would be RND-8
+    /// paths and no cloud is the old behavior, and a cloud alongside paths would be RND-8
     /// broken. What the requirement asks for is the substitution.
     /// </para>
     /// <para>
@@ -93,13 +93,13 @@ public sealed class DensityCloudTests(ITestOutputHelper output) : IDisposable
         Assert.False(outcome.ProducesTrajectories);
         Assert.Empty(outcome.Trajectories);
 
-        Assert.NotNull(outcome.PeakDensityPerCubicMetre);
+        Assert.NotNull(outcome.PeakDensityPerCubicMeter);
         Assert.NotEmpty(outcome.Density);
 
         foreach (var shell in outcome.Density)
         {
             output.WriteLine(
-                $"decade -{shell.DecadesBelowPeak}: {shell.DensityPerCubicMetre:G4} /m3, "
+                $"decade -{shell.DecadesBelowPeak}: {shell.DensityPerCubicMeter:G4} /m3, "
                 + $"{shell.VerticesMm.Count / 3} vertices, "
                 + $"{shell.Triangles.Count / 3} triangles");
         }
@@ -112,8 +112,8 @@ public sealed class DensityCloudTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(k + 1, shell.DecadesBelowPeak);
 
             Assert.Equal(
-                outcome.PeakDensityPerCubicMetre!.Value * Math.Pow(10.0, -(k + 1)),
-                shell.DensityPerCubicMetre,
+                outcome.PeakDensityPerCubicMeter!.Value * Math.Pow(10.0, -(k + 1)),
+                shell.DensityPerCubicMeter,
                 12);
         }
 
@@ -131,7 +131,7 @@ public sealed class DensityCloudTests(ITestOutputHelper output) : IDisposable
     /// <summary>Every normal is a unit vector.</summary>
     /// <remarks>
     /// A shell lit by a normal that is not unit length renders darker or brighter than its
-    /// neighbours for no reason in the data, which reads as structure in the density. The
+    /// neighbors for no reason in the data, which reads as structure in the density. The
     /// cheapest check that the orientation pass did its job.
     /// </remarks>
     [Fact]
@@ -223,7 +223,7 @@ public sealed class DensityCloudTests(ITestOutputHelper output) : IDisposable
 
         output.WriteLine($"tracked region {spanMm:F1} mm in x");
         output.WriteLine($"densest shell  {coreSpan:F1} mm in x, "
-            + $"centred at {(xs.Max() + xs.Min()) / 2.0:F1} mm");
+            + $"centered at {(xs.Max() + xs.Min()) / 2.0:F1} mm");
 
         Assert.True(
             coreSpan < 0.9 * spanMm,
@@ -252,13 +252,13 @@ public sealed class DensityCloudTests(ITestOutputHelper output) : IDisposable
 
         output.WriteLine(
             $"{outcome.Trajectories.Count} paths, {outcome.Density.Count} shells, "
-            + $"peak {outcome.PeakDensityPerCubicMetre?.ToString() ?? "absent"}");
+            + $"peak {outcome.PeakDensityPerCubicMeter?.ToString() ?? "absent"}");
 
         Assert.Empty(outcome.Density);
 
         // Absent rather than zero: zero is a real density and a reader cannot tell the
         // two apart if both print as zero. The rule the rest of this surface follows.
-        Assert.Null(outcome.PeakDensityPerCubicMetre);
+        Assert.Null(outcome.PeakDensityPerCubicMeter);
     }
 
     [Fact]
@@ -289,7 +289,7 @@ public sealed class DensityCloudTests(ITestOutputHelper output) : IDisposable
 
         output.WriteLine(
             $"{outcome.Density.Count} shells at t = {outcome.DensityAtUs:F2} us, "
-            + $"peak {outcome.PeakDensityPerCubicMetre:G4} per cubic metre");
+            + $"peak {outcome.PeakDensityPerCubicMeter:G4} per cubic meter");
     }
 
     [Fact]

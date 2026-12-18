@@ -34,7 +34,7 @@ public sealed class GasDensityTests(ITestOutputHelper output)
 
     private static IonSpecies Peptide => IonSpecies.FromMassToCharge(500.0, 1);
 
-    /// <summary>A density field of one value everywhere, over a metre cube.</summary>
+    /// <summary>A density field of one value everywhere, over a meter cube.</summary>
     private static SampledGasDensity Flat(double numberDensitySi) =>
         new(new SampledGrid(
             1, 2, 2, 2, Vec3.Zero, new Vec3(1.0, 1.0, 1.0),
@@ -173,7 +173,7 @@ public sealed class GasDensityTests(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The sharpest check available that the field is honoured everywhere on the
+    /// The sharpest check available that the field is honored everywhere on the
     /// event-driven path rather than in most places. Two entirely separate routes to
     /// the same gas: one through <c>pressure</c>, one through a constant imported
     /// field over a model whose declared pressure is half of it. Every scheduled

@@ -12,7 +12,7 @@ namespace Einzel.Io;
 /// <remarks>
 /// <para>
 /// GAS-1 and §21's "gas velocity import". The path is resolved against the model
-/// document's own directory, because that is where a modelling effort keeps the
+/// document's own directory, because that is where a modeling effort keeps the
 /// things it references - a project is a directory (PRJ-4), and a path relative to
 /// the working directory would mean a different file depending on where the command
 /// was run from.

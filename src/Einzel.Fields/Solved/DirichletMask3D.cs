@@ -180,7 +180,7 @@ public sealed class CutLinks3D
 
         if (clamped >= 1.0)
         {
-            // An uncut arm reaches a whole cell, so a surface at or past the neighbour is
+            // An uncut arm reaches a whole cell, so a surface at or past the neighbor is
             // behind it - the comparison the dense store made against its fill of one.
             return;
         }
@@ -506,7 +506,7 @@ public sealed class DirichletMask3D : IReusableMask
     public CutLinks3D? Cuts { get; set; }
 
     /// <summary>
-    /// The smallest half-extent of any interior electrode, in metres.
+    /// The smallest half-extent of any interior electrode, in meters.
     /// </summary>
     /// <remarks>
     /// How far a V-cycle may coarsen. Set from the geometry rather than counted

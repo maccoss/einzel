@@ -44,7 +44,7 @@ public sealed record TrajectoryResult
     /// </summary>
     /// <remarks>
     /// Null for every other outcome. Named rather than indexed because the name is
-    /// what the model author wrote and what a loss itemisation reports - "a fifth
+    /// what the model author wrote and what a loss itemization reports - "a fifth
     /// of the beam is on the front plate" is actionable in a way that "transmission
     /// is 80 percent" is not, which is the whole of ACC-5.
     /// </remarks>
@@ -59,7 +59,7 @@ public sealed record TrajectoryResult
     /// <summary>Field evaluations, the cost measure that matters once fields are solved and interpolated.</summary>
     public required long FieldEvaluations { get; init; }
 
-    /// <summary>Distance advanced analytically through field-free regions, in metres.</summary>
+    /// <summary>Distance advanced analytically through field-free regions, in meters.</summary>
     public required double AnalyticDriftDistance { get; init; }
 
     /// <summary>

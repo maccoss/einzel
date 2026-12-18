@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.3",
   "name": "rectilinear-trap-extraction",
-  "description": "Four flat plates around a 2 mm inscribed radius, the front one split by an extraction slot: the cross-section of a pulsed-extraction trap, in the configuration where the back plate is raised and the packet is pushed out through the slot. Extraction is a DC problem - once the RF is off, the ions fly in a static field - so this runs without any of the RF machinery, and what is asserted is that energy is conserved on the way out. The aberration that matters here is the dipole the slot introduces, which displaces the trapping centre rather than distorting the well, and it grows roughly as the square of the slot width.",
+  "description": "Four flat plates around a 2 mm inscribed radius, the front one split by an extraction slot: the cross-section of a pulsed-extraction trap, in the configuration where the back plate is raised and the packet is pushed out through the slot. Extraction is a DC problem - once the RF is off, the ions fly in a static field - so this runs without any of the RF machinery, and what is asserted is that energy is conserved on the way out. The aberration that matters here is the dipole the slot introduces, which displaces the trapping center rather than distorting the well, and it grows roughly as the square of the slot width.",
   "parameters": {
     "inscribedRadius": {
       "value": 2.0,
@@ -50,7 +50,7 @@
       "unit": "V",
       "minimum": -5000.0,
       "maximum": 5000.0,
-      "description": "Applied to both side plates. Zero during extraction; set to plus and minus a common value against the front and back plates to put the trap in its RF-analogue trapping configuration and inspect the multipole content."
+      "description": "Applied to both side plates. Zero during extraction; set to plus and minus a common value against the front and back plates to put the trap in its RF-analog trapping configuration and inspect the multipole content."
     },
     "driftLength": {
       "value": 10.0,

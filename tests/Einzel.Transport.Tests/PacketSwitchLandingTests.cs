@@ -25,7 +25,7 @@ public sealed class PacketSwitchLandingTests(ITestOutputHelper output)
 
     private static TrajectoryStopFunction Never => (in PhaseState _) => 1.0;
 
-    private static UniformField Uniform(double voltsPerMetre) => UniformField.Create(new Vec3(voltsPerMetre, 0.0, 0.0));
+    private static UniformField Uniform(double voltsPerMeter) => UniformField.Create(new Vec3(voltsPerMeter, 0.0, 0.0));
 
     /// <summary>
     /// A packet crossing a switch into a field two thousand times stronger, and a packet whose

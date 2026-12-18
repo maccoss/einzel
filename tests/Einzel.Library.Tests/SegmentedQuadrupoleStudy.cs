@@ -104,12 +104,12 @@ public sealed class SegmentedQuadrupoleStudy(ITestOutputHelper output)
     {
         // What decides the channel count is proportionality, and this is the case
         // that breaks it. The coupling is a capacitor: it passes the RF and blocks
-        // the DC, so with the analysing DC switched on the prefilter sees the drive
+        // the DC, so with the analyzing DC switched on the prefilter sees the drive
         // and not the offset - the two supplies no longer reach the electrodes in
         // the same proportions, and they stop being one pattern.
         //
         // That is also the physics the prefilter exists for. Ions meet a confining
-        // field before they meet the analysing one, instead of crossing the DC
+        // field before they meet the analyzing one, instead of crossing the DC
         // fringe on the way in.
         var capacitive = Driven(FieldAssembly.Build(Compile(With(Template(), ("mainDc", 40.0)))));
 
@@ -162,7 +162,7 @@ public sealed class SegmentedQuadrupoleStudy(ITestOutputHelper output)
         output.WriteLine($"  main section {mainField / 1e3,10:F3} kV/m  (z = {mainZ * 1e3:F1} mm)");
         output.WriteLine($"  ratio        {ratio:F4} against a declared coupling of {coupling:F4}");
 
-        // A few per cent, because each section is short enough that its middle is
+        // A few percent, because each section is short enough that its middle is
         // not entirely free of its own ends - which is a real property of a 22 mm
         // section at r0 = 4 mm and not a numerical one.
         Assert.InRange(ratio, coupling * 0.9, coupling * 1.1);
@@ -201,11 +201,11 @@ public sealed class SegmentedQuadrupoleStudy(ITestOutputHelper output)
         // quoted - and that is answered by refining and watching, not by asserting
         // it in a comment.
         //
-        // Labelled by the mesh that came out, not by the parameter that was asked
+        // Labeled by the mesh that came out, not by the parameter that was asked
         // for. OverBox rounds each axis up to a power of two independently, so
         // cellsPerRadius 4, 5 and 8 give three different grids and none of them has
         // the requested number of cells across r0 - the shipped 5 is 8.5 across,
-        // which a study labelled by its request would have reported as 5.
+        // which a study labeled by its request would have reported as 5.
         //
         // Measured on the field rather than on a trajectory, because a solve is
         // seconds and a flight is tens of them, and it is the field that was in
@@ -279,7 +279,7 @@ public sealed class SegmentedQuadrupoleStudy(ITestOutputHelper output)
         // Asserted, not narrated. The first version of this test computed the
         // change, printed a conclusion about it, and asserted only that the field
         // was non-zero - so a regression that moved the field by 30% would have
-        // passed while still printing "a hundredth of a per cent", and this page's
+        // passed while still printing "a hundredth of a percent", and this page's
         // documentation quotes that line.
         // The mid-section is converged, and that is what the transmission boundary
         // below rests on - the ion is lost at z = 38.9 mm, in the middle of a 24 mm
@@ -313,7 +313,7 @@ public sealed class SegmentedQuadrupoleStudy(ITestOutputHelper output)
         // That is not where it started. Before the coarse levels were made
         // node-aligned, the ion was lost at q = 0.611, and the first explanation
         // written down for that was field quality. It was not: refining the mesh
-        // moves the field by a hundredth of a per cent. It was an under-converged
+        // moves the field by a hundredth of a percent. It was an under-converged
         // solve, and fixing the multigrid moved the boundary from 0.611 to the
         // right answer. A wrong number with a plausible explanation attached is the
         // expensive kind.
@@ -372,7 +372,7 @@ public sealed class SegmentedQuadrupoleStudy(ITestOutputHelper output)
         // And it is lost in the *main* section, not the prefilter. That is the
         // segmentation doing its job: the entrance sits at 85% of the main
         // amplitude, so its q is 0.85 of the main one and it stays stable while the
-        // analysing section ejects. A filter that lost ions in its prefilter would
+        // analyzing section ejects. A filter that lost ions in its prefilter would
         // be a filter with an expensive decoration on the front.
         var mainStart = Compile(Template()).Parameters["mainStart"].In("mm");
         var mainEnd = Compile(Template()).Parameters["mainEnd"].In("mm");

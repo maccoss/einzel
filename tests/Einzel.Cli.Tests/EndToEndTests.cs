@@ -169,10 +169,10 @@ public sealed class EndToEndTests : IDisposable
 
         var manifest = RunManifest.FromJson(File.ReadAllText(manifestPath))!;
 
-        // PRJ-3: model hash, engine version, transport mode, solver behaviour.
+        // PRJ-3: model hash, engine version, transport mode, solver behavior.
         Assert.StartsWith("sha256:", manifest.ModelHash, StringComparison.Ordinal);
         Assert.Equal(EngineBuild.Version, manifest.EngineVersion);
-        Assert.Equal(EngineBuild.SolverBehaviourVersion, manifest.SolverBehaviourVersion);
+        Assert.Equal(EngineBuild.SolverBehaviorVersion, manifest.SolverBehaviorVersion);
         Assert.Equal("trajectory", manifest.TransportMode);
         Assert.Equal("scalar", manifest.ComputePath);
     }

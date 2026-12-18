@@ -40,12 +40,12 @@ public sealed class SequencedDrivenFieldTests(ITestOutputHelper output)
 
     private static readonly Vec3 Probe = new(0.001, 0.0, 0.0);
 
-    private static OscillatingUniformField Driven(double voltsPerMetre) =>
+    private static OscillatingUniformField Driven(double voltsPerMeter) =>
         OscillatingUniformField.Create(
-            new Vec3(voltsPerMetre, 0.0, 0.0), Quantity.From(FrequencyHz, "Hz"));
+            new Vec3(voltsPerMeter, 0.0, 0.0), Quantity.From(FrequencyHz, "Hz"));
 
-    private static UniformField Static(double voltsPerMetre) =>
-        UniformField.Create(new Vec3(voltsPerMetre, 0.0, 0.0));
+    private static UniformField Static(double voltsPerMeter) =>
+        UniformField.Create(new Vec3(voltsPerMeter, 0.0, 0.0));
 
     /// <summary>Two driven states, 100 then 900 V/m, switching at the boundary.</summary>
     private static SequencedField TwoDriven() => new(
@@ -183,7 +183,7 @@ public sealed class SequencedDrivenFieldTests(ITestOutputHelper output)
     /// A comparison against NaN is false, so <c>At</c> would fall through its whole loop and
     /// return the final state - a plausible field for the wrong phase, with nothing raised.
     /// This project has four recorded cases of a non-finite double reaching a result
-    /// silently, one of which took a whole result document down at the serialiser after the
+    /// silently, one of which took a whole result document down at the serializer after the
     /// run had succeeded.
     /// </remarks>
     [Fact]

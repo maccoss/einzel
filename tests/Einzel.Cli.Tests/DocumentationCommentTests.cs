@@ -4,7 +4,7 @@ namespace Einzel.Cli.Tests;
 
 /// <summary>Each documentation comment in the source says one thing about one member.</summary>
 /// <remarks>
-/// A member gained a second <c>&lt;summary&gt;</c> when its neighbour's was left behind in a move:
+/// A member gained a second <c>&lt;summary&gt;</c> when its neighbor's was left behind in a move:
 /// the compiler takes the first and drops the rest without a warning, so one member was
 /// described twice and the other lost its description, and nothing failed.
 /// </remarks>

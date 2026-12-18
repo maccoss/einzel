@@ -5,7 +5,7 @@ using Einzel.Core.Model;
 
 namespace Einzel.Commands;
 
-/// <summary>Who performed a journalled action.</summary>
+/// <summary>Who performed a journaled action.</summary>
 public enum AuthorKind
 {
     /// <summary>A person, working through the shell or the CLI.</summary>

@@ -96,7 +96,7 @@ public sealed class SpaceChargeSchemaTests
     }
 
     /// <summary>
-    /// An unrecognised method still names the ones this build has, all of them.
+    /// An unrecognized method still names the ones this build has, all of them.
     /// </summary>
     [Fact]
     public void AnUnknownMethodSuggestsEveryKnownOne()

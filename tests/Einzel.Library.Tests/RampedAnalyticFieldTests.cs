@@ -11,14 +11,14 @@ namespace Einzel.Library.Tests;
 
 /// <summary>
 /// An analytic field's own strength can be ramped by a sequence, which is how an orbital
-/// analyser captures.
+/// analyzer captures.
 /// </summary>
 /// <remarks>
 /// <para>
 /// A real orbital trap does not simply switch on around an ion that is already in the right
 /// orbit — it takes a packet injected at a large radius and <b>ramps its voltage</b>, which
 /// squeezes the orbit inward and captures. Working out what a single document flying an ion
-/// from a C-trap into an analyser still needs, this looked like the missing piece.
+/// from a C-trap into an analyzer still needs, this looked like the missing piece.
 /// </para>
 /// <para>
 /// <b>It is not missing.</b> A quadro-logarithmic field's <c>curvature</c> is an expression
@@ -69,7 +69,7 @@ public sealed class RampedAnalyticFieldTests(ITestOutputHelper output)
               "type": "quadroLogarithmic",
               "curvature": { "expression": "curvature", "unit": "V/mm^2" },
               "characteristicRadius": { "value": 20, "unit": "mm" },
-              "centre": { "value": [0, 0, 0], "unit": "mm" }
+              "center": { "value": [0, 0, 0], "unit": "mm" }
             }
           ],
           "detector": {
@@ -144,7 +144,7 @@ public sealed class RampedAnalyticFieldTests(ITestOutputHelper output)
         Assert.Equal(TrajectoryOutcome.MaximumFlightTimeReached, ramped.Outcome);
         Assert.Equal(TrajectoryOutcome.MaximumFlightTimeReached, flat.Outcome);
 
-        // And the ramp is doing the work: millimetres apart after six microseconds, from
+        // And the ramp is doing the work: millimeters apart after six microseconds, from
         // two documents that differ in two numbers.
         Assert.True(
             separation > 1.0e-3,

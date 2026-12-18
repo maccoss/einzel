@@ -129,7 +129,7 @@ public sealed class MemberTimeInvarianceTests(ITestOutputHelper output) : IDispo
         Compare(label, "after the time-free questions", field, points, before, count, moved);
     }
 
-    // A point the field refuses - an orbital analyser's axis - is a question it does not answer,
+    // A point the field refuses - an orbital analyzer's axis - is a question it does not answer,
     // which changes nothing.
     private static void Touch<T>(Func<T> ask)
     {

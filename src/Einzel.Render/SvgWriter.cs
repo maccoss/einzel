@@ -7,7 +7,7 @@ namespace Einzel.Render;
 /// <remarks>
 /// <para>
 /// Paths and text runs, never pixels and never glyph outlines (RND-3, RND-6). The
-/// page is measured in millimetres and the user units are millimetres too, so a
+/// page is measured in millimeters and the user units are millimeters too, so a
 /// figure placed in a document is the size it says it is rather than the size a
 /// nominal 96 dots per inch happened to make it.
 /// </para>
@@ -178,7 +178,7 @@ public static class SvgWriter
 
         text.Append(string.Create(
             invariant,
-            $"    <text x=\"{run.At.X:G6}\" y=\"{run.At.Y:G6}\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"{run.SizePt * 25.4 / 72.0:G4}\" fill=\"{run.Colour}\" text-anchor=\"{anchor}\">"));
+            $"    <text x=\"{run.At.X:G6}\" y=\"{run.At.Y:G6}\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"{run.SizePt * 25.4 / 72.0:G4}\" fill=\"{run.Color}\" text-anchor=\"{anchor}\">"));
 
         text.Append(Escape(run.Text)).Append("</text>\n");
     }

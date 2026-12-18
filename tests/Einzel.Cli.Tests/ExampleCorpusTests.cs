@@ -10,7 +10,7 @@ namespace Einzel.Cli.Tests;
 /// <remarks>
 /// <para>
 /// EX-2: "The corpus runs in CI; a failing example blocks release." This is that
-/// gate. Every example is materialised into a real project and driven through
+/// gate. Every example is materialized into a real project and driven through
 /// <c>einzel test</c> - the command surface, not the command objects - because the
 /// corpus exists for agents and an agent reaches it through the CLI.
 /// </para>
@@ -56,7 +56,7 @@ public sealed class ExampleCorpusTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>Writes every example and its test into a fresh project.</summary>
-    private string Materialise()
+    private string Materialize()
     {
         Assert.Equal(0, Run("init", _root).ExitCode);
 
@@ -102,7 +102,7 @@ public sealed class ExampleCorpusTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void EveryExampleDescribesItself()
     {
-        // The catalogue reads descriptions out of the documents rather than keeping
+        // The catalog reads descriptions out of the documents rather than keeping
         // a table beside them, so an example with none is invisible to an agent
         // browsing `einzel examples` - it appears as a bare name with no way to tell
         // what it is for without opening it.
@@ -126,7 +126,7 @@ public sealed class ExampleCorpusTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void EveryExampleValidates()
     {
-        var root = Materialise();
+        var root = Materialize();
 
         foreach (var name in ExampleModels.Names)
         {
@@ -146,7 +146,7 @@ public sealed class ExampleCorpusTests(ITestOutputHelper output) : IDisposable
         // EX-2's gate. Driven through Program.Main rather than TestCommand, because
         // the things most likely to break an agent loop - exit codes, which stream
         // output lands on, whether --json parses - live in the surface.
-        var root = Materialise();
+        var root = Materialize();
 
         var (exitCode, stdout, stderr) = Run("test", root, "--json");
         Assert.False(string.IsNullOrWhiteSpace(stdout), $"test exited {exitCode} without JSON: {stderr}");
@@ -191,7 +191,7 @@ public sealed class ExampleCorpusTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
-    public void AnUnrecognisedPropertyIsRefusedRatherThanIgnored()
+    public void AnUnrecognizedPropertyIsRefusedRatherThanIgnored()
     {
         // The defect the corpus found on its first day. A cloud declaring
         // 'transverseWidth' instead of 'transverseSpread' parsed cleanly, produced a

@@ -20,7 +20,7 @@ instinct on missing a timing target is to reach for a higher-order integrator.
 That is usually the wrong lever. An ion crossing a gridded potential accumulates
 error from the interpolant's discontinuous derivatives at every cell boundary,
 and the sign of that error is set by the direction of travel — so over 10⁵
-crossings it accumulates linearly rather than cancelling as a random error would.
+crossings it accumulates linearly rather than canceling as a random error would.
 
 We measured it. Flying the same trajectory through an exactly-sampled harmonic
 field, varying only the interpolant:
@@ -79,11 +79,11 @@ instrument without sampling it. The step was not inaccurate; it was uninformed.
 Against the closed-form single-stage reflectron, m/z 500 at 4 keV:
 
 - Flight time within **1.3e-13** of the analytic value when the field is solved
-  numerically, and ~1e-10 with the idealised discontinuous analytic field
+  numerically, and ~1e-10 with the idealized discontinuous analytic field
 - Energy drift ~1e-9 to 1e-8 against the ACC-4 budget of 1e-6
 - Free flight and the smooth uniform-field turnaround at machine precision, 1e-15
 
-`AnalyticTierTests`, `IntegratorBehaviourTests`, `SolvedReflectronTests`.
+`AnalyticTierTests`, `IntegratorBehaviorTests`, `SolvedReflectronTests`.
 
 ### The turning-point cap
 
@@ -92,7 +92,7 @@ Spec §11 requires forced step refinement at turning points, on the grounds that
 position-error controller — `ErrorNorm` weights velocity error with its own
 absolute floor — and measurement says the cap does not help: in a smooth field
 the flight time is at machine precision with 6 steps and marginally *worse* with
-105. It is implemented and on by default to honour the spec as written. See
+105. It is implemented and on by default to honor the spec as written. See
 [Spec findings](spec-findings.md).
 
 ## Field solving
@@ -101,9 +101,9 @@ Geometric multigrid on a uniform Cartesian grid: a Shortley–Weller stencil,
 red-black Gauss–Seidel smoothing, full-weighting restriction, bilinear
 prolongation, V-cycles, correction scheme.
 
-Red-black rather than lexicographic ordering because each colour sweep is
+Red-black rather than lexicographic ordering because each color sweep is
 internally independent, and the architecture puts a SIMD and GPU dispatch layer
-under the engine — a smoother that cannot be parallelised would have to be
+under the engine — a smoother that cannot be parallelized would have to be
 replaced later.
 
 ### Measured
@@ -127,15 +127,15 @@ from 32 to 256 intervals, at a residual reduction near 0.03 per cycle. That
 property, not the stencil, is what makes a full basis campaign tractable.
 
 **Basis superposition** matches a direct solve to 1.4e-11 V on a 4800 V scale.
-Solving once per electrode at unit potential turns voltage optimisation from a
-solve-per-iteration problem into arithmetic, which every sweep and optimiser
+Solving once per electrode at unit potential turns voltage optimization from a
+solve-per-iteration problem into arithmetic, which every sweep and optimizer
 depends on. It breaks the moment geometry changes, which is why tolerance work
 needs sensitivity fields rather than more superposition.
 
 ## Cut cells
 
 A conductor surface almost never lands on a grid node. Deciding node by node
-whether each one is inside or outside — rasterising — is the obvious thing to do
+whether each one is inside or outside — rasterizing — is the obvious thing to do
 and it costs two quite different things.
 
 **Accuracy.** The boundary is placed at the nearest node, so it is wrong by up to
@@ -166,7 +166,7 @@ Two details that are not incidental:
   straddle test reports nothing and the electrode disappears — which is every
   coarse level of a multigrid hierarchy, and is where geometry used to dissolve.
 - **Cell units.** The stencil is carried with coefficients of order one and the
-  mesh applied exactly once. Folding 1/h² into the neighbour sum scales every
+  mesh applied exactly once. Folding 1/h² into the neighbor sum scales every
   term by millions while leaving the difference between them — the quantity
   actually wanted — unchanged, and spends precision for nothing.
 
@@ -199,7 +199,7 @@ then the exact solution over the whole annulus:
 | 256 | 0.1562 mm | 1.49e-5 | 1.95 | 8 | 0.023 |
 
 Section 19 asks for coaxial fields against closed form. That check was not
-available before, because a rasterised circle is a staircase and the comparison
+available before, because a rasterized circle is a staircase and the comparison
 would have measured the staircase rather than the solver.
 
 ### The one approximation left
@@ -208,7 +208,7 @@ A surface passing arbitrarily close to a node gives an arbitrarily small spacing
 on one side of the stencil, and the coefficient grows as its reciprocal. Nothing
 breaks mathematically — the operator stays an M-matrix and Gauss–Seidel still
 converges — but a single node carrying a coefficient millions of times its
-neighbours' dominates the residual norm, and a convergence test measured against
+neighbors' dominates the residual norm, and a convergence test measured against
 that norm stops describing the rest of the grid.
 
 So `CutLinks.MinimumFraction` floors the fraction at 1e-3, and the price is a
@@ -348,7 +348,7 @@ either way:
 | potential half a cell off the contact | | **21.875 V** higher |
 | potential three cells away | | identical |
 
-**The solve does not see it, and the field does.** Every neighbour of a flipped node is
+**The solve does not see it, and the field does.** Every neighbor of a flipped node is
 another edge node or inside the plate, so no free node reaches it through an uncut arm. But
 the bicubic stencil of the cells beside the contact reads the edge node, so within about a
 cell of where the plate meets the ground the interpolated potential moves by over a fifth of
@@ -389,7 +389,7 @@ code, `mesh.node-on-shared-face`, with its own sentence and its own fix. The rul
 
 **The survey: 17 of 44 solved elements trip, all cross-sections** - eleven templates and six
 examples. Ring stacks run out to the grounded outer wall (`ion-funnel`, `pnnl-ion-funnel`,
-`tims-analyzer`, `tims-front-end`, `tims-tandem`, `travelling-wave-guide`), the Paul trap's
+`tims-analyzer`, `tims-front-end`, `tims-tandem`, `traveling-wave-guide`), the Paul trap's
 ring truncated at it, the einzel lens's 500 V center tube, the Kingdon wire's two ends, and two
 mirrors (`planar-mirror-pair`, `astral-mirror`) whose end cap is a rectangle **with no
 thickness, lying in the grounded left edge**. What each is worth was measured by moving **only
@@ -456,7 +456,7 @@ with the shift taken out.
   since fixed and what remains is stated - see "A face on a plane of nodes" below.
   **A second instance, measured as a step**: a bore on the axis of the Paul trap's endcap, swept
   across a radial node row. The axial potential near the endcap moves 0.215 V of 400 applied for
-  a nanometre of bore at the 0.5 mm row and 1.48 V at the 1.0 mm row, and on the row it equals
+  a nanometer of bore at the 0.5 mm row and 1.48 V at the 1.0 mm row, and on the row it equals
   the limit from below. That is what the mechanism above predicts - arms along the row, from
   free nodes at the bore's two mouths, cut at the endcap's faces on one side of the row and
   grazing through the bore on the other - though it was not traced arm by arm. No warning
@@ -569,7 +569,7 @@ millionth wider moves it **0.2154 V** and carries the warning.
 
 ## Interior electrodes
 
-Coarsening assumes it preserves the problem, and with a rasterised boundary that
+Coarsening assumes it preserves the problem, and with a rasterized boundary that
 **failed for interior electrodes** — a rod, an aperture. An electrode occupies a
 fixed physical size, so each coarsening halved how many nodes represented it, and
 past a few levels it was not represented at all. The coarse grid then solved a
@@ -645,7 +645,7 @@ The reason to want it is that the alternative was worse. Keeping cells square
 meant deriving the y interval count from the aspect ratio, rounding it up to a
 power of two, and accepting whatever box that reached — so a 60 × 20 mm domain at
 a 1 mm cell needed 21.3 intervals in y, rounded to 32, and was **solved as
-60 × 30 mm**. Fifty per cent taller than declared, silently, and nothing checked.
+60 × 30 mm**. Fifty percent taller than declared, silently, and nothing checked.
 
 Now each axis rounds its own interval count up to a power of two from the same
 requested cell size. Both spacings therefore lie in (cellSize/2, cellSize], which
@@ -708,7 +708,7 @@ geometry repeats along the third axis and an axisymmetric solve assumes it repea
 all the way round; this assumes nothing, which is what a segmented quadrupole or
 an auxiliary DC wedge needs and what neither of the others can express.
 
-Written **beside** the two-dimensional path rather than generalising it. That path
+Written **beside** the two-dimensional path rather than generalizing it. That path
 carries every validated number in this engine - the reflectron at 1.3e-13, cut
 cells at 3.1e-10, the coaxial and Bessel closed forms - and refactoring a numerical
 core that is known to be right, in order to add a case next to it, is how those
@@ -763,7 +763,7 @@ beats correct-but-uncoarsenable by a wide margin.
 Galerkin coarsening, building the coarse operator from the fine one rather than
 from the geometry again, is still the better answer and is still not done.
 
-**Coarse masks are memoised by grid.** They were being rebuilt at every level of
+**Coarse masks are memoized by grid.** They were being rebuilt at every level of
 every V-cycle from geometry that had not changed - for the twelve-rod segmented
 quadrupole, over a million `Contains` calls per cycle producing a mask that was
 bit-identical every time. The hierarchy is now built once per solve and reused.
@@ -781,7 +781,7 @@ V-cycle solves for the error, whose boundary data is zero, and the correction ar
 starts at zero and is never seeded from the mask. So a coarse level that merges two
 differently-driven electrodes across a gap it can no longer resolve is crude, not
 wrong: it clamps the error to zero somewhere it should be free, which under-corrects
-that neighbourhood and slows the iteration. What is *not* allowed is a coarse cell
+that neighborhood and slows the iteration. What is *not* allowed is a coarse cell
 larger than the electrode itself - that is a different problem rather than a coarser
 one, and its correction points elsewhere. This is why the guard tests a physical
 size and not a node count.
@@ -921,7 +921,7 @@ Poisson equation is never stepped in time at all.
 
 SYM-1 makes the point in passing - "a 200-ring funnel driven in two RF phases needs
 two RF basis fields plus a DC gradient, not 200 basis solutions" - and it
-generalises. Electrodes whose potentials are the same function of time, or exact
+generalizes. Electrodes whose potentials are the same function of time, or exact
 negatives of one another, share a basis.
 
 A quadrupole's two pairs are exact negatives, so **four rods reduce to one basis
@@ -953,7 +953,7 @@ Measured on the funnel template, which is the device SYM-1 argues from:
 
 Two, not three - the two RF phases are exact negatives of one another, so they are
 one spatial pattern with one weight. Three phases that were not negatives, as a
-travelling-wave guide has, would be three.
+traveling-wave guide has, would be three.
 
 ### Measured
 
@@ -969,7 +969,7 @@ a mesh, cut cells and a grounded housing:
 | Tabulated Mathieu | q = 0.90804 |
 
 **0.31% below the tabulated ideal**, and in the right direction: round rods carry a
-12-pole component a hyperbola does not, and cancelling it at r/r0 = 1.1468 still
+12-pole component a hyperbola does not, and canceling it at r/r0 = 1.1468 still
 leaves the 20-pole and the housing.
 
 That it is the *geometry* rather than a formula is checkable directly - changing the
@@ -1002,7 +1002,7 @@ In cylindrical coordinates the radial part of the Laplacian is
 circumference the closer it sits to the axis. It is written in **conservative
 form** - flux through the outer face of a ring minus flux through its inner face,
 divided by the ring's own volume - which makes the discrete operator conserve what
-the continuous one does, and is stable near the axis where discretising the 1/r
+the continuous one does, and is stable near the axis where discretizing the 1/r
 term directly is not.
 
 Face radii are in cells, so the cut-cell machinery carries over unchanged: a node
@@ -1121,7 +1121,7 @@ aperture cares about. Root-mean-square rather than a bounding ellipse, because a
 bounding area is set by whichever ion strayed furthest and a real distribution has
 tails.
 
-**Normalised**, the same area measured against transverse momentum — ⟨y, v_y/c⟩
+**Normalized**, the same area measured against transverse momentum — ⟨y, v_y/c⟩
 rather than ⟨y, y′⟩×βγ. Invariant under axial acceleration, which the conventional
 βγ form is not; see [Lessons](lessons.md) for the two terms that separate them and
 for why the momentum is Newtonian.
@@ -1140,7 +1140,7 @@ reads as the conventional unit without conversion.
 | Preserved through an ideal thin lens | 8.1e-15 |
 | Grown by a cubic lens term (spherical aberration) | 1.58x |
 | Geometric emittance ratio across a 10 V → 2 kV stage | 0.031606977, closed form 0.031606977 |
-| Normalised emittance across the same stage | 3.0e-16 |
+| Normalized emittance across the same stage | 3.0e-16 |
 
 The drift and lens figures are Liouville's theorem, and they are a check on the
 integrator as much as on the figure of merit — a conserved quantity **independent
@@ -1479,7 +1479,7 @@ says.
 
 ## Galerkin coarsening, and the choice between two hierarchies
 
-`A_coarse = R A_fine P`. Rediscretising on a coarse grid asks the geometry what it looks
+`A_coarse = R A_fine P`. Rediscretizing on a coarse grid asks the geometry what it looks
 like at that spacing, and past a point the answer is "a different shape" — a 1 mm slab
 four levels down is smaller than a cell and gets pinned to a single node. The triple
 product never looks at the geometry, so it cannot lose it.
@@ -1494,9 +1494,9 @@ Two 1 mm slabs in a grounded box:
 
 | cell | mode | levels | coarsest | cycles | factor | sweeps | wall | peak V |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0.5 mm | rediscretised | 0 | 274,625 | 6 | 0.015 | 2,412 | 26.2 s | 100.00 |
+| 0.5 mm | rediscretized | 0 | 274,625 | 6 | 0.015 | 2,412 | 26.2 s | 100.00 |
 | 0.5 mm | **Galerkin** | **5** | **27** | 14 | 0.180 | 644 | **2.1 s** | 100.00 |
-| 0.25 mm | rediscretised | 1 | 274,625 | 45 | 0.596 | 18,270 | 159.5 s | 100.00 |
+| 0.25 mm | rediscretized | 1 | 274,625 | 45 | 0.596 | 18,270 | 159.5 s | 100.00 |
 | 0.25 mm | **Galerkin** | **6** | **27** | **13** | 0.170 | 650 | **13.4 s** | 100.00 |
 
 **The cycle count stops depending on the mesh** — 14 at 65³ against 13 at 129³, where
@@ -1504,14 +1504,14 @@ before it was 6 against 45. That is the property multigrid is supposed to have a
 not have here on any device geometry.
 
 **And it is the same answer**, which is the assertion that separates this from the fast
-wrong one. Deeper *rediscretised* coarsening was thirty times faster and gave 486 V of
+wrong one. Deeper *rediscretized* coarsening was thirty times faster and gave 486 V of
 100 applied; the two hierarchies here agree to **1.1e-7, 4.0e-7, 2.4e-9 and 7.4e-8**
 relative on the four geometries — the tolerance both were driven to. A coarse hierarchy
 changes how the fine problem is solved, not what it is.
 
 ### Neither hierarchy dominates, so the solver picks
 
-| geometry | rediscretised | Galerkin | ratio |
+| geometry | rediscretized | Galerkin | ratio |
 | --- | --- | --- | --- |
 | slabs, 129³ | 159.5 s | 13.4 s | **11.9×** |
 | four rods, 65³ | 5.2 s | 1.1 s | **4.6×** |
@@ -1554,20 +1554,20 @@ one more — three fine cells is one and a half coarse ones, so one.
 
 **`halfH2` stays at the finest level's value all the way down.** The fine equation is
 `-(A phi) = halfH2 * rhs`, and restricting it gives `-(R A P) e = halfH2 * (R r)`. The
-coarse operator inherited the fine operator's units rather than being rediscretised in
+coarse operator inherited the fine operator's units rather than being rediscretized in
 its own, so a hierarchy that recomputed `halfH2` per level would be wrong by a factor of
 four per level — and would still converge, to something else.
 
 ### The test that was wrong and failed on correct code
 
 The first version of the operator check asserted that `R A P` reproduces the
-rediscretised seven-point Laplacian. **That identity holds in one dimension and not in
+rediscretized seven-point Laplacian. **That identity holds in one dimension and not in
 three**: the transfers are tensor products, so
 `R A P = sum over axes of (R_a A_a P_a) x (R_b P_b) x (R_c P_c)` and `R_b P_b` is
 `[1/8, 3/4, 1/8]`, not the identity. The off-axis entries belong there.
 
 Working out what they should be instead turned a weak test into one that pins every
-coefficient against arithmetic the code had no part in — centre `27/64`, face `-3/128`,
+coefficient against arithmetic the code had no part in — center `27/64`, face `-3/128`,
 edge `-5/256`, corner `-3/512`, all to 1e-13, and the row summing to exactly zero.
 
 ## The three-dimensional V-cycle barely descends, and the guard is right
@@ -1662,7 +1662,7 @@ solution to a different problem.
 **That is exactly what Galerkin coarsening fixes**, and this is the measurement that
 turns "Galerkin is the right answer" from an assertion into a conclusion: the coarse
 operator would be `R A P`, inheriting the fine Dirichlet structure through the operator
-rather than re-rasterising the geometry - so the coarse problem would be the same
+rather than re-rasterizing the geometry - so the coarse problem would be the same
 problem coarsened, and the guard could be removed rather than tuned.
 
 `CoarseningDepthTests` pins both halves: the slabs hold the maximum principle *because*
@@ -1693,8 +1693,8 @@ separating:
 
 - **It costs two minutes** against a gate that runs the other twenty-six examples in
   forty-two seconds. That is the multigrid limitation, not the example.
-- **It was 3.2 per cent off**, which is the *geometry*: a finite plate in a grounded
-  box 2 mm behind it is not an infinite capacitor, and asserting `V/d` to one per cent
+- **It was 3.2 percent off**, which is the *geometry*: a finite plate in a grounded
+  box 2 mm behind it is not an infinite capacitor, and asserting `V/d` to one percent
   would be asserting that it is. Fixing that means a larger domain, which costs more
   solve, not less.
 
@@ -1719,7 +1719,7 @@ source is. So the source costs one argument and no numerics.
 Checked by the **method of manufactured solutions**, which is the sharpest thing
 available: pick a potential, differentiate it analytically to get the source that
 produces it, hand the solver that source, and compare. Nothing on the exact side is
-discretised and no reference implementation is involved. With
+discretized and no reference implementation is involved. With
 phi = sin(pi x) sin(pi y) on the unit square, whose Laplacian is -2 pi^2 phi exactly:
 
 | intervals | worst error | order | cycles | factor |
@@ -1747,9 +1747,9 @@ The particle half of SC-1's approximate method. The direct pairwise sum, which i
 reference it is validated against, costs O(N^2); particle-in-cell costs one solve plus
 O(N), which is what makes 10^4 macroparticles affordable when 10^3 already takes hours.
 
-**Charge is conserved by construction rather than by normalising.** The eight weights
+**Charge is conserved by construction rather than by normalizing.** The eight weights
 sum to exactly one whatever the position, so what goes on the grid is what was handed
-in - 500 particles, 8.010883e-14 C in, 8.010883e-14 C on the grid. Normalising
+in - 500 particles, 8.010883e-14 C in, 8.010883e-14 C on the grid. Normalizing
 afterwards would pass the same test while hiding a weighting error rather than
 preventing one.
 
@@ -1766,7 +1766,7 @@ with the same weight, so its own contribution cancels in the sum. Gather with a
 every particle feels itself, the packet heats up out of nothing, and the field looks
 entirely reasonable throughout.
 
-Measured, as a fraction of the field a neighbour one cell away would feel (2.304e4 V/m
+Measured, as a fraction of the field a neighbor one cell away would feel (2.304e4 V/m
 for this charge), against a nearest-node gather that shares no weights:
 
 | offset in the cell | matched | mismatched |
@@ -1780,11 +1780,11 @@ for this charge), against a nearest-node gather that shares no weights:
 
 **Three and a half orders of magnitude**, and the mismatched column is what makes the
 matched one a property of the *symmetry* rather than of the grid being fine. Half the
-neighbour field, felt by a particle from itself, is not a small error - it is a packet
+neighbor field, felt by a particle from itself, is not a small error - it is a packet
 that expands for a reason nobody put in.
 
 It is not exactly zero, and saying so matters: the cancellation is exact on a uniform
-periodic grid with centred differences, and here the box is earthed, whose images break
+periodic grid with centered differences, and here the box is earthed, whose images break
 the symmetry slightly. So the assertion is a ratio to the scale that would matter, not
 a claim of zero.
 
@@ -1830,9 +1830,9 @@ the model's.
 ### Three design questions, answered in the code
 
 **Which grid does a drifting packet deposit onto?** Its own, in its own frame. A
-packet crossing a metre-long analyzer cannot have a grid over the instrument at any
+packet crossing a meter-long analyzer cannot have a grid over the instrument at any
 resolution that resolves the packet, so the box is built around the packet and
-centred on the centroid — and every deposit and gather is done relative to that
+centered on the centroid — and every deposit and gather is done relative to that
 centroid. **Uniform translation is therefore exact**, measured at 1e-11 across a
 250 mm displacement, and costs nothing.
 
@@ -1842,9 +1842,9 @@ the criterion is a fractional change in RMS radius, defaulting to 5%. That is a
 statement about the approximation rather than a number chosen to make something
 finish.
 
-**What is the boundary?** An earthed box, which a packet in flight is not in. Centring
-the box is what keeps that cheap — a centred distribution in a symmetric earthed box
-induces almost no field at its own centre — and `Padding` buys the residual down and
+**What is the boundary?** An earthed box, which a packet in flight is not in. Centering
+the box is what keeps that cheap — a centered distribution in a symmetric earthed box
+induces almost no field at its own center — and `Padding` buys the residual down and
 is reported.
 
 ### The finding: a linear gather costs 27× the integrator steps
@@ -1908,13 +1908,13 @@ A ball of 4,000 macroparticles, self-force binned by radius:
 
 The outermost bin is the worst and has to be: it straddles the ball's surface, where
 the density steps to zero, and a smoothed deposit and a point-softened sum disagree
-about a discontinuity by construction. The body of the packet agrees to about a per
-cent.
+about a discontinuity by construction. The body of the packet agrees to about a
+percent.
 
 **And end to end**, which is the check that says nothing accumulates over a flight
 that was not already there in one evaluation: a packet released in free space expands
 under nothing but its own charge, from 0.384 mm RMS to **1.907 mm by the direct sum
-and 1.916 mm by the grid — 0.5 per cent apart** over 2 µs.
+and 1.916 mm by the grid — 0.5 percent apart** over 2 µs.
 
 ### A trade that showed itself
 
@@ -1940,7 +1940,7 @@ the trade visible at all.
 
 Both numbers are approximation knobs rather than conveniences, so both are declarable
 and both are reported on the result. A `spaceChargeGrid` against any other method is
-**refused rather than ignored**, which is the rule an unrecognised property already
+**refused rather than ignored**, which is the rule an unrecognized property already
 follows: a document that configures a solve it is not running has been misunderstood by
 its author, and silence is the expensive answer.
 
@@ -2002,14 +2002,14 @@ Against that limit, by cell size, on the same packet:
 | 128 | 0.03125 | 0.46 | 2.02595 | **+4.4%** |
 
 **At a cell of about the mean macroparticle spacing the two agree to 0.08%** - far
-stronger than the few per cent an unmatched comparison gives, and it says *what makes
+stronger than the few percent an unmatched comparison gives, and it says *what makes
 them agree* rather than reporting that they do.
 
 **And accuracy here has an optimum rather than a floor.** Refining past the match makes
 it worse, which is the opposite of what refinement does everywhere else in this engine
 and is exactly what someone does when they want a better answer.
 
-**Confirmed as a sampling artefact rather than a resolution one**, by holding the cell
+**Confirmed as a sampling artifact rather than a resolution one**, by holding the cell
 fixed at 128 nodes and raising the macroparticle count:
 
 | macroparticles | per cell | vs the limit |
@@ -2091,8 +2091,8 @@ macroparticles, on the two linear-ion-trap templates:
 
 **On the volume geometry the pair sum is not the bottleneck at the sizes actually used**:
 a tricubic gather over a solved volume costs about 3 microseconds and there are as many of
-them as there are members. Vectorising the sum was still worth doing, and it is worth
-about four per cent there.
+them as there are members. Vectorizing the sum was still worth doing, and it is worth
+about four percent there.
 
 ### The pair sum, over vector lanes
 
@@ -2101,7 +2101,7 @@ has no branch, and j across the lanes so the symmetric half of the sum falls out
 reaction on each j is a lane of an accumulator, and the action on i is one horizontal sum
 at the end of the row.
 
-| macroparticles | scalar | vectorised | |
+| macroparticles | scalar | vectorized | |
 | --- | --- | --- | --- |
 | 60 | 140 Mpair/s | 356 Mpair/s | 2.55x |
 | 240 | 140 | 434 | **3.11x** |
@@ -2127,19 +2127,19 @@ is **bit-identical however many run it**, because nothing is summed across membe
 asserted, not argued: 96 members over 48 steps on 16 cores, every final position, velocity
 and flight time equal to the last bit.
 
-The mutual force is deliberately **not** parallelised. It is one call over the whole packet
-that already vectorises internally, and splitting a symmetric sum across threads would make
+The mutual force is deliberately **not** parallelized. It is one call over the whole packet
+that already vectorizes internally, and splitting a symmetric sum across threads would make
 the accumulation order depend on the thread count.
 
-**Whether to parallelise is measured, not assumed.** What decides it is members times
+**Whether to parallelize is measured, not assumed.** What decides it is members times
 cost-per-sample, and only one of those is known in advance, so the first stage is timed and
 the decision made from it. Forcing it on is the wrong answer for a cheap field: on the
-cross-section, parallel alone was no better than vectorising alone, because the field loop
+cross-section, parallel alone was no better than vectorizing alone, because the field loop
 there is a tenth of a millisecond and starting a parallel loop costs some tens of
 microseconds. End to end, a 240-member packet pushed through a solved field for 2
 microseconds:
 
-| | scalar, serial | vectorised | and across cores | automatic |
+| | scalar, serial | vectorized | and across cores | automatic |
 | --- | --- | --- | --- | --- |
 | cross-section | 226 ms | 113 ms (2.01x) | 117 ms | **113 ms (2.01x)** |
 | volume | 525 ms | 506 ms (1.04x) | 331 ms | **319 ms (1.64x)** |
@@ -2202,7 +2202,7 @@ launched inside metal and flown there.
 **It needed a new dimension**, which is the sort of gap only a new kind of device finds:
 `V/m^2`, the curvature of a potential rather than its slope. Distinct from `V/m` by one
 power of length, which is exactly the distinction a dimension system exists to keep — a
-curvature quoted as a field is wrong by a length, and at millimetre scales that is a factor
+curvature quoted as a field is wrong by a length, and at millimeter scales that is a factor
 of a thousand. `V/mm^2` is a millionfold, not a thousandfold, which is the kind of slip
 worth making unwriteable.
 

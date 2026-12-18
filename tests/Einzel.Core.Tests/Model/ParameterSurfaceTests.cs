@@ -48,7 +48,7 @@ public sealed class ParameterSurfaceTests
     [Fact]
     public void OnlyFreeParametersAreOfferedForVarying()
     {
-        // An optimiser must not be handed a knob that is really a consequence of
+        // An optimizer must not be handed a knob that is really a consequence of
         // another knob.
         var free = Resolve(Declared()).FreeParameters.Select(p => p.Name).ToArray();
 

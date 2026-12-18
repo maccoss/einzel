@@ -172,7 +172,7 @@ public sealed class DivergenceTests(ITestOutputHelper output)
     /// </para>
     /// <para>
     /// Asserted as the separation: the cone alone leaves the energy exactly monoenergetic,
-    /// while a temperature chosen to give the same divergence spreads it by per cent.
+    /// while a temperature chosen to give the same divergence spreads it by percent.
     /// </para>
     /// </remarks>
     [Fact]

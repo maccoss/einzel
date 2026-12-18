@@ -17,15 +17,15 @@ namespace Einzel.Library.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The question a trapped mobility analyser is designed around: how much charge can it hold
+/// The question a trapped mobility analyzer is designed around: how much charge can it hold
 /// before the ions stop being separated by their mobility and start being separated by their
 /// own space charge. Silveira and colleagues put the storable population at 10^6 to 10^7 from a
 /// free-space line-charge estimate; this asks the geometry instead, with two populations that
 /// can actually push on one another.
 /// </para>
 /// <para>
-/// <b>Two species differing only in mobility.</b> Same mass, same charge, the second ten per
-/// cent slower - which is a large gap for a mobility analyser and a small one for anything else.
+/// <b>Two species differing only in mobility.</b> Same mass, same charge, the second ten
+/// percent slower - which is a large gap for a mobility analyzer and a small one for anything else.
 /// Holding everything but the mobility fixed is what makes the separation attributable: two
 /// species differing in mass would also differ in their diffusion and, in a driven structure,
 /// in the well they feel.
@@ -107,7 +107,7 @@ public sealed class TimsMixtureTests(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// <b>The geometry does not change across these runs and the solve is nearly all the cost.</b>
-    /// Only the populations and whether their charge is modelled vary, and neither touches an
+    /// Only the populations and whether their charge is modeled vary, and neither touches an
     /// electrode - so re-solving 55 rings and two funnels per configuration would spend the study
     /// on one answer computed eight times. A first version did exactly that and ran for over an
     /// hour without finishing. <c>ExecuteMixture</c> takes the field as an argument precisely so
@@ -154,8 +154,8 @@ public sealed class TimsMixtureTests(ITestOutputHelper output)
         return (outcome, clock.Elapsed.TotalSeconds);
     }
 
-    /// <summary>Where a species sits along the axis, and how wide it is there, in millimetres.</summary>
-    private static (double CentreMm, double WidthMm, double Ions) Peak(MixtureSpeciesResult species)
+    /// <summary>Where a species sits along the axis, and how wide it is there, in millimeters.</summary>
+    private static (double CenterMm, double WidthMm, double Ions) Peak(MixtureSpeciesResult species)
     {
         var density = species.Density;
         var grid = density.Grid;
@@ -182,10 +182,10 @@ public sealed class TimsMixtureTests(ITestOutputHelper output)
             return (double.NaN, double.NaN, 0.0);
         }
 
-        var centre = first / sum;
-        var variance = Math.Max(0.0, (second / sum) - (centre * centre));
+        var center = first / sum;
+        var variance = Math.Max(0.0, (second / sum) - (center * center));
 
-        return (centre, Math.Sqrt(variance), sum);
+        return (center, Math.Sqrt(variance), sum);
     }
 
     /// <summary>
@@ -196,7 +196,7 @@ public sealed class TimsMixtureTests(ITestOutputHelper output)
     /// uniformly charged line, and what enters it is charge per unit length - so a population
     /// held in a short packet is a denser line than the same count spread over their 23 mm, and
     /// comparing the two by ion count alone would be comparing different configurations. The
-    /// packets here park at well under a millimetre, so their ion counts are not their numbers.
+    /// packets here park at well under a millimeter, so their ion counts are not their numbers.
     /// </remarks>
     private const double PublishedLineDensity = 1.0e6 / 23.0e-3;
 
@@ -208,8 +208,8 @@ public sealed class TimsMixtureTests(ITestOutputHelper output)
     /// <para>
     /// <b>The ratio reported here is a spatial one and is not the instrument's resolving
     /// power.</b> These packets are held rather than eluted: the gap is how far apart their
-    /// centres sit along the tunnel and the width is how far each is spread along it, both in
-    /// millimetres, at an equilibrium reached long before the run ends. A real analyser's
+    /// centers sit along the tunnel and the width is how far each is spread along it, both in
+    /// millimeters, at an equilibrium reached long before the run ends. A real analyzer's
     /// resolving power is measured in the time domain after a ramp, and the ramp is most of
     /// where it comes from - so this number is one or two orders below a published one by
     /// construction and must not be compared with it. What it is good for is a ratio against
@@ -218,15 +218,15 @@ public sealed class TimsMixtureTests(ITestOutputHelper output)
     /// </para>
     /// <para>
     /// <b>The equilibrium is reached.</b> The packets are seeded 2 mm wide and settle to well
-    /// under a millimetre; the approach is exponential with a time constant of about
+    /// under a millimeter; the approach is exponential with a time constant of about
     /// <c>1/(mu E')</c>, which for this mobility and this gradient is roughly 260 us against a
     /// 2500 us hold. The uncharged rows coming out identical at every population is the check
     /// that the settling is complete and population-independent, and it is asserted.
     /// </para>
     /// <para>
-    /// <b>Ion count is not the comparable quantity.</b> These packets are sub-millimetre, where
+    /// <b>Ion count is not the comparable quantity.</b> These packets are sub-millimeter, where
     /// the published line-charge estimate is 10^6 charges spread over 23 mm - so the same count
-    /// here is a far denser line. The table reports charge per metre per population for that
+    /// here is a far denser line. The table reports charge per meter per population for that
     /// reason.
     /// </para>
     /// </remarks>
@@ -243,7 +243,7 @@ public sealed class TimsMixtureTests(ITestOutputHelper output)
         output.WriteLine("      total ions   charge   fast (mm)   slow (mm)   gap (mm)   width (mm)   R = gap/width   held       per m each   own V   cost");
 
         var measured = new List<(double Ions, string Charge, double Gap, double Width, double R,
-            double Held, double PerMetre, double PeakVolts)>();
+            double Held, double PerMeter, double PeakVolts)>();
 
         foreach (var ions in new[] { 1e5, 1e7, 1e8 })
         {
@@ -253,7 +253,7 @@ public sealed class TimsMixtureTests(ITestOutputHelper output)
                 var fast = Peak(outcome.Result.Species[0]);
                 var slow = Peak(outcome.Result.Species[1]);
 
-                var gap = slow.CentreMm - fast.CentreMm;
+                var gap = slow.CenterMm - fast.CenterMm;
                 var width = 0.5 * (fast.WidthMm + slow.WidthMm);
                 var resolution = width > 0.0 ? gap / width : double.NaN;
 
@@ -265,18 +265,18 @@ public sealed class TimsMixtureTests(ITestOutputHelper output)
                 // The quantity the published estimate is actually about, and it is PER
                 // POPULATION. A uniform line of length L has an RMS width of L/sqrt(12), so a
                 // packet's equivalent length is sqrt(12) times the width measured here. The two
-                // populations end up six to nine millimetres apart, which is many times either
+                // populations end up six to nine millimeters apart, which is many times either
                 // width, so they are two separate lines rather than one - dividing the combined
                 // count by a single width would report each of them sitting in twice the charge
                 // it actually sits in.
                 var equivalentLengthM = Math.Sqrt(12.0) * width * 1e-3;
-                var perMetre = equivalentLengthM > 0.0 ? 0.5 * held / equivalentLengthM : 0.0;
+                var perMeter = equivalentLengthM > 0.0 ? 0.5 * held / equivalentLengthM : 0.0;
 
-                measured.Add((ions, mode, gap, width, resolution, held, perMetre,
+                measured.Add((ions, mode, gap, width, resolution, held, perMeter,
                     outcome.Result.PeakSelfPotentialVolts));
 
-                output.WriteLine($"    {ions,12:G3}   {mode,9}   {fast.CentreMm,9:F3}   {slow.CentreMm,9:F3}   "
-                    + $"{gap,8:F3}   {width,10:F3}   {resolution,13:F2}   {held,9:G3}   {perMetre,10:G4}   "
+                output.WriteLine($"    {ions,12:G3}   {mode,9}   {fast.CenterMm,9:F3}   {slow.CenterMm,9:F3}   "
+                    + $"{gap,8:F3}   {width,10:F3}   {resolution,13:F2}   {held,9:G3}   {perMeter,10:G4}   "
                     + $"{outcome.Result.PeakSelfPotentialVolts,6:G3}   "
                     + $"[{outcome.Result.Steps,5} steps, {outcome.Result.SelfFieldSolves,4} solves, {seconds,6:F1} s]");
             }
@@ -295,14 +295,14 @@ public sealed class TimsMixtureTests(ITestOutputHelper output)
         }
 
         output.WriteLine("");
-        output.WriteLine($"Silveira's reference line: {PublishedLineDensity:G4} charges per metre "
+        output.WriteLine($"Silveira's reference line: {PublishedLineDensity:G4} charges per meter "
             + "(10^6 over 23 mm), which is what their estimate is a function of");
 
         foreach (var ions in new[] { 1e5, 1e7, 1e8 })
         {
             var charged = measured.First(m => m.Ions == ions && m.Charge == "meanField");
 
-            output.WriteLine($"    {ions,12:G3}: {charged.PerMetre / PublishedLineDensity:F2}x their line density");
+            output.WriteLine($"    {ions,12:G3}: {charged.PerMeter / PublishedLineDensity:F2}x their line density");
         }
 
         // What sets a held packet's width is the balance between the trapping gradient and the
@@ -351,7 +351,7 @@ public sealed class TimsMixtureTests(ITestOutputHelper output)
 
         // And it pushes the two populations FURTHER apart while making the separation worse,
         // which is the finding: the gap grows and the resolving power still falls, because the
-        // peaks widen faster than their centres move.
+        // peaks widen faster than their centers move.
         var uncharged = measured.First(m => m.Charge == "none");
         var densest = withCharge[^1];
 
@@ -364,7 +364,7 @@ public sealed class TimsMixtureTests(ITestOutputHelper output)
 
         // And the tunnel has a capacity: past it the extra charge does not broaden the peak
         // further, it simply does not stay. That is the more useful reading of the widths
-        // levelling off between the two densest rows, and it can only be told from an
+        // leveling off between the two densest rows, and it can only be told from an
         // equilibrium by looking at what is still there.
         var byIons = withCharge.OrderBy(m => m.Ions).ToArray();
         var launchedRatio = byIons[^1].Ions / byIons[^2].Ions;
@@ -377,7 +377,7 @@ public sealed class TimsMixtureTests(ITestOutputHelper output)
         Assert.True(
             heldRatio < 0.5 * launchedRatio,
             $"launching {launchedRatio:F0}x more held {heldRatio:F2}x more, so nothing here is "
-            + "saturating and the widths levelling off is something else");
+            + "saturating and the widths leveling off is something else");
 
         // The uncharged control keeps everything it was given at the same populations, so what
         // saturates is the charge rather than the geometry.

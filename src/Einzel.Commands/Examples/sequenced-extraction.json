@@ -13,7 +13,7 @@
     "gap": {
       "value": 10.0,
       "unit": "mm",
-      "description": "Distance between the facing plate surfaces, which is what the closed form uses - not the distance between plate centres."
+      "description": "Distance between the facing plate surfaces, which is what the closed form uses - not the distance between plate centers."
     },
     "plateHalfWidth": {
       "value": 20.0,
@@ -50,7 +50,7 @@
     "holdTime": {
       "value": 2.0,
       "unit": "us",
-      "description": "How long the packet waits, recorded here for the record rather than used: a stage duration is deliberately not a parametric expression - it is evaluated against an empty parameter surface, on the stated grounds that a duration is a wall-clock time rather than a design dimension and that a duration naming a parameter its own stage is about to change would be circular. The second half of that is sound and the first is worth revisiting: a hold before extraction IS a design dimension, and this is the one number in this model an optimiser cannot reach."
+      "description": "How long the packet waits, recorded here for the record rather than used: a stage duration is deliberately not a parametric expression - it is evaluated against an empty parameter surface, on the stated grounds that a duration is a wall-clock time rather than a design dimension and that a duration naming a parameter its own stage is about to change would be circular. The second half of that is sound and the first is worth revisiting: a hold before extraction IS a design dimension, and this is the one number in this model an optimizer cannot reach."
     },
     "flightHalf": {
       "value": 4.0,

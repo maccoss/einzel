@@ -14,7 +14,7 @@ namespace Einzel.Commands;
 /// </para>
 /// <para>
 /// Generated, never hand-written, and the spec is blunt about why: "Instructions
-/// shipped with v1.2 that describe v1.0 behaviour are worse than none, because an
+/// shipped with v1.2 that describe v1.0 behavior are worse than none, because an
 /// agent trusts them and cannot detect the drift." The version stamp below is
 /// what <c>einzel doctor</c> compares against, and UPD-7 regenerates this layer
 /// when an update is applied.
@@ -53,7 +53,7 @@ public static class AgentsFile
 
         ## Platform, einzel {{version}} (model schema {{schema}})
 
-        A project is a directory. Everything defining a modelling effort is a file
+        A project is a directory. Everything defining a modeling effort is a file
         under this root, and every operation is a command run against it. Read
         files, edit files, run commands, read output — there is no session and no
         protocol to hold open.
@@ -63,7 +63,7 @@ public static class AgentsFile
         | Path | Contents |
         | --- | --- |
         | `models/` | model documents, JSON |
-        | `studies/` | sweep and optimisation configurations |
+        | `studies/` | sweep and optimization configurations |
         | `figures/` | render specifications, and the figures they produce |
         | `results/` | run manifests and figures of merit |
         | `tests/` | assertions on expected performance |

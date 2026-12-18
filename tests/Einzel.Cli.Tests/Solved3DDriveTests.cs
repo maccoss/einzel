@@ -14,7 +14,7 @@ namespace Einzel.Cli.Tests;
 /// the start, while the document spelled a single <c>drive</c>. So a volume geometry
 /// could not express what a cross-section already could - a trap whose ring carries the
 /// main drive while its endcaps carry a supplementary excitation, or a guide superposing
-/// a fast confining field on a slow travelling wave.
+/// a fast confining field on a slow traveling wave.
 /// </para>
 /// <para>
 /// <b>Shared with the two-dimensional path rather than reimplemented.</b> Both electrode

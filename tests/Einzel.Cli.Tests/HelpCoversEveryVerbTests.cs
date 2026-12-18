@@ -83,7 +83,7 @@ public sealed class HelpCoversEveryVerbTests(ITestOutputHelper output)
             var source = File.ReadAllText(program);
 
             // An arm looks like  "run" => Run(options),  and may carry aliases:
-            //   "optimise" or "optimize" => Optimise(options),
+            //   "optimize" or "optimise" => Optimize(options),   (legacy-spelling)
             //
             // The first name is the one a reader must be able to find; the rest are
             // spellings kept working on purpose and deliberately not advertised, since
@@ -134,7 +134,7 @@ public sealed class HelpCoversEveryVerbTests(ITestOutputHelper output)
             return args[0] switch
             {
                 "run" => Run(options),
-                "optimise" or "optimize" => Optimise(options),
+                "optimize" or "optimise" => Optimize(options), // legacy-spelling
                 _ => Unknown(args[0]),
             };
 
@@ -147,7 +147,7 @@ public sealed class HelpCoversEveryVerbTests(ITestOutputHelper output)
             };
             """;
 
-        Assert.Equal(["run", "optimise"], Arms(Source).Select(m => m.Groups["primary"].Value));
+        Assert.Equal(["run", "optimize"], Arms(Source).Select(m => m.Groups["primary"].Value));
     }
 
     /// <summary>Whether the help lists a verb, as itself or under a parent.</summary>

@@ -80,7 +80,7 @@ public sealed class SampledGasFlowTests(ITestOutputHelper output)
     {
         // Clamped, not zeroed. A flow that stopped at the edge of its imported box
         // would put a shear where the instrument has none, and an ion crossing that
-        // shear would be deflected by an artefact of the import extent.
+        // shear would be deflected by an artifact of the import extent.
         //
         // How much of the tracked region that covers is reported separately rather
         // than absorbed here - see the next test.

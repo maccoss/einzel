@@ -78,7 +78,7 @@ become a feature release without being renamed twice.
   is recorded there too.
 - **The cross-platform shell has every panel the Windows one has.** Results by accuracy
   class, the regime along the path, the sequence timeline, the project's models and their
-  state, and the extensions with their licences are tabs beside the journal. **Run** and
+  state, and the extensions with their licenses are tabs beside the journal. **Run** and
   **Inspect** work in the background, so the window keeps answering during a long run. The
   viewport turns, moves and zooms with the mouse: drag to turn, right-drag or Shift-drag to
   move, the wheel to zoom toward the cursor, and double-click or **Fit** to fit it again. The
@@ -94,10 +94,10 @@ become a feature release without being renamed twice.
   to and is the reason you pressed it; the status line says the run is partial rather than the
   picture being taken away to say so. A full run and a regime walk cannot be stopped part
   way - their command objects take no cancellation - so the button is the watch's alone.
-- **A legend under the viewport, saying what the colours mean.** Trajectories are coloured by
+- **A legend under the viewport, saying what the colors mean.** Trajectories are colored by
   energy and the field by potential, with the ends and their units written out. The potential
   scale is symmetric about earth rather than stretched across what happens to be in the
-  picture, so an earthed electrode is always the neutral colour. Rows appear only where they
+  picture, so an earthed electrode is always the neutral color. Rows appear only where they
   mean something: a model that computes a density has no energy scale, and a geometry entirely
   at earth has no legend at all.
 - **`einzel run --progress <seconds>`** reports where a long run has got to on the diagnostic
@@ -193,7 +193,7 @@ become a feature release without being renamed twice.
   (the shipped einzel lens read -25, -32 or -14.8 V for its 0 V floor); the raw extremes are
   `sampledLowest` and `sampledHighest`, the conductors' range `appliedLowest` and
   `appliedHighest`, and `render.interpolant-overshoot` says how far past and where. Earth is
-  always labelled on the bar. `--relief` is at most 10 and is refused together with an explicit
+  always labeled on the bar. `--relief` is at most 10 and is refused together with an explicit
   scale; a scale that makes the heights infinite is refused where it drew a picture.
 - **A reflected solve is no longer doubled on its mirror plane.** A point exactly on the plane
   of a `reflectAboutX` solve read twice the potential and twice the field along the plane, in a
@@ -248,12 +248,12 @@ become a feature release without being renamed twice.
 - **A field made of parts lands on each part's surfaces separately.** A crossing is any part's
   discontinuity changing sign, so two surfaces at one place - two abutting solve domains, the two
   halves of a reflection meeting at their plane - are one landing, where combined into one sign
-  they cancelled and the ion crossed a real jump with no landing. Every shipped model's flight is
+  they canceled and the ion crossed a real jump with no landing. Every shipped model's flight is
   unchanged to the last digit. This holds through every field that wraps another - a driven or
   sequenced solve, a bounded analytic element - and a bounded element's own plane (a half-space
   inside its region) is now landed on even where a face of the region is nearer than it. Magnets
   are tracked the same way: the shared face of two abutting hard-edge magnets is landed on, where
-  their combined sign cancelled. An element's own surface crossed in the same step that leaves its
+  their combined sign canceled. An element's own surface crossed in the same step that leaves its
   region is landed on before the region's face, whichever side of the surface the ion started on. Each
   half of a reflected solve declares its surfaces only on its own side of the plane, so an ion is no
   longer landed on the mirror of a surface the half it is in does not have. A sequence phase that
@@ -312,8 +312,8 @@ become a feature release without being renamed twice.
   `endcapEntranceHoleFraction` and `endcapExitHoleFraction` cut a bore on the axis of each endcap,
   as a fraction (at most 0.9) of the endcap's radius, and `endcapStretchFraction` moves both
   endcaps outward by a fraction of z0. An ion ejected through the exit hole arrives at the
-  detector; one that meets the endcap is itemised on `endcapExit`.
-- **Every way out of the `paul-trap` solve is itemised.** Two grounded stops, `entranceStop` and
+  detector; one that meets the endcap is itemized on `endcapExit`.
+- **Every way out of the `paul-trap` solve is itemized.** Two grounded stops, `entranceStop` and
   `outerStop`, are always present and change no field value. An ion that leaves at the entrance
   end or through the outer radius is now reported as striking one of them, where it could coast
   out of the domain and be counted as confined.
@@ -464,7 +464,7 @@ become a feature release without being renamed twice.
 - **`einzel export` wrote an RF cross-section as a grounded box.** A two-dimensional geometry
   whose electrodes hold their potential as drive rather than DC exported every node at zero -
   `quadrupole-rf`, `linear-ion-trap`, `stellar-ion-trap`, `multipole-guide`, `paul-trap` and
-  `travelling-wave-guide` - and one with a DC chain as well exported the chain alone, dropping
+  `traveling-wave-guide` - and one with a DC chain as well exported the chain alone, dropping
   the RF (`ion-funnel`, `pnnl-ion-funnel`, `tims-front-end`, `tims-tandem`). It now writes one file per basis channel, as
   three-dimensional export already did, named `.channel0.vti`, `.channel1.vti` where there is
   more than one. A driven channel is a pattern with its leading electrode at 1 V rather than a
@@ -476,7 +476,7 @@ become a feature release without being renamed twice.
   right. Runs were never affected.
 - **Extensions could not start on a Windows machine whose Python is 3.10 or older.** The
   sandbox started the interpreter with no environment at all, and CPython up to 3.10 reaches
-  the random source it seeds hash randomisation from through CryptoAPI, which fails without
+  the random source it seeds hash randomization from through CryptoAPI, which fails without
   `SYSTEMROOT`: every extension died with "Fatal Python error: _Py_HashRandomization_Init"
   before its first line, and `einzel ext test` failed on every project. The child now keeps
   `SYSTEMROOT` on Windows - the path of the Windows directory, and nothing else - and nothing
@@ -516,7 +516,7 @@ become a feature release without being renamed twice.
   says to move it onto the plane or past it. The same tolerance settles a face two conductors share, or a
   conductor meets the grounded boundary on, by a fixed rule rather than a rounding;
   `mesh.node-on-shared-face` still warns there, and now says so. Masks and so numbers moved,
-  which is one of the reasons the solver-behaviour version advances to 4 (below).
+  which is one of the reasons the solver-behavior version advances to 4 (below).
 - **A space-charge packet is held to the time guards a single ion is.** With
   `"spaceCharge": "direct"` or `"pic"` the packet's shared step is now capped at a twentieth of
   the drive's shortest period, is capped at one mesh cell of travel at the packet's present
@@ -551,7 +551,7 @@ become a feature release without being renamed twice.
   results; the values are unchanged.** Analytic models are unchanged. `einzel estimate` bills
   the second solve and its flight (`meshCompanionSeconds`); a study bills neither and reports
   zero there. A companion flight over the ACC-4 energy-drift budget is not used, and any mesh
-  finding on the companion's own grid is carried on the flight time, labelled as the
+  finding on the companion's own grid is carried on the flight time, labeled as the
   companion's. A cloud's figures (a trap's `confined` included), every figure the
   results view measures, and every study, scan, optimization and boundary search through a
   solved field fly the declared mesh alone and carry `mesh.not-in-interval` to say so.
@@ -706,7 +706,7 @@ become a feature release without being renamed twice.
   for another reason still counts toward the next phase's start.
 - **`einzel estimate` does not solve a dear model at its declared resolution to cost a pilot**,
   and its pilot through a sequenced phase flies the leg the run flies.
-- **The solver-behaviour version is advanced to 4**, so older numerical results are not
+- **The solver-behavior version is advanced to 4**, so older numerical results are not
   reported current after these corrections. 3 covered the corrections above and the landing
   of a step on a composite field's member discontinuities, reworked on main at version 2 (the
   render-surface work); 4 covers every seeded result in a gas, which moved when each ion's
@@ -716,6 +716,18 @@ become a feature release without being renamed twice.
   face as on the plane within a billionth of a cell, so `einzel verify` reports manifests
   written before this release as drifted. The package version is
   unchanged.
+
+- **Everything is spelled the American way.** Model keys are `centerX`, `centerY`, `centerZ`,
+  `tiltCenterX`, `tiltCenterZ` and `center`; the verb is `einzel optimize`; a study says
+  `minimize` or `maximize`; an extension's manifest says `license`; warning codes are
+  `optimizer.*` and `spacecharge.modeled`; the template is `traveling-wave-guide` and the
+  examples `traveling-wave-*` and `thermalization`. The model schema is 0.33. **Files written
+  before still read**: a model that declares an earlier schema version may keep its old keys,
+  stored manifests and results read as they were written, and the old verb and study words
+  still work. What needs changing by hand: a study or `outline --set` that names a
+  template's own parameter (the einzel lens's `centerPotential`, for one), and a script that
+  matches a respelled warning code. A model whose keys are respelled is a changed model, so
+  `einzel verify` reports its stored results as stale until it is run again.
 
 ## Known limits
 
@@ -890,7 +902,7 @@ Carried forward from v26.1.0 until they change:
   walls and the electrode's faces all lay exactly on mesh planes - an ordinary case for a
   model written in round numbers. The rim nodes were treated as part of the opening, so
   the hole was meshed slightly too wide. Results for such models change, so the
-  solver-behaviour version goes to 15 and `einzel verify` flags results stored by earlier builds.
+  solver-behavior version goes to 15 and `einzel verify` flags results stored by earlier builds.
 
 - **Record ions at planes they fly through (schema 0.26).** `record.planes` in a model lists
   planes, each with a `name`, a `planePoint` and a `normal`. Every ion is recorded each time

@@ -220,7 +220,7 @@ public sealed class DiffusiveMemoryTests(MeasuredRuns runs, ITestOutputHelper ou
     /// the wall reaches the density grid, so the estimate's difference is the map alone - four
     /// bytes a node, against nothing when the map was billed for any electrode anywhere. What
     /// the clear bore holds is read in <see cref="ADiffusiveRunHoldsWhatTheEstimateCharges"/>;
-    /// a four-byte term is narrower than a difference of two readings can bound to two per cent.
+    /// a four-byte term is narrower than a difference of two readings can bound to two percent.
     /// </remarks>
     [Fact]
     public void TheConductorMapIsBilledOnlyWhereAnElectrodeClaimsANode()

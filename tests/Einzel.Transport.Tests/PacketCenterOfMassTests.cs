@@ -8,25 +8,25 @@ using Xunit.Abstractions;
 namespace Einzel.Transport.Tests;
 
 /// <summary>
-/// In a field that is linear in position - an ideal quadrupole, RF or DC - the centre of mass
+/// In a field that is linear in position - an ideal quadrupole, RF or DC - the center of mass
 /// of a packet does not feel the mutual force at all: the pair forces cancel by the third
-/// law, and the applied force on the centre of mass is the applied force at the centre of
-/// mass. So a dipole excitation, which drives the centre of mass, sees the same resonance
-/// however many ions are in the trap. This is the generalised Kohn theorem, and it is why a
+/// law, and the applied force on the center of mass is the applied force at the center of
+/// mass. So a dipole excitation, which drives the center of mass, sees the same resonance
+/// however many ions are in the trap. This is the generalized Kohn theorem, and it is why a
 /// resonance-ejection scan of a cooled cloud in a near-harmonic trap shows almost no
 /// space-charge shift: the shift has to come from the anharmonic part of the field and
 /// from the ejecting ion's view of the cloud once it has left it.
 /// </summary>
-public sealed class PacketCentreOfMassTests(ITestOutputHelper output)
+public sealed class PacketCenterOfMassTests(ITestOutputHelper output)
 {
     private static TrajectoryStopFunction Never => (in PhaseState _) => 1.0;
 
     /// <summary>
     /// A dense packet pushed hard in an ideal RF quadrupole: every macroparticle's path is
-    /// changed by the push, and their centre of mass is not.
+    /// changed by the push, and their center of mass is not.
     /// </summary>
     [Fact]
-    public void TheCentreOfMassIgnoresTheMutualForceInAHarmonicTrap()
+    public void TheCenterOfMassIgnoresTheMutualForceInAHarmonicTrap()
     {
         var species = IonSpecies.FromMassToCharge(500.0, 1);
         var field = IdealQuadrupoleRf.FromMathieu(
@@ -57,9 +57,9 @@ public sealed class PacketCentreOfMassTests(ITestOutputHelper output)
         Assert.All(free.Members, m => Assert.Equal(TrajectoryOutcome.MaximumFlightTimeReached, m.Outcome));
         Assert.All(pushed.Members, m => Assert.Equal(TrajectoryOutcome.MaximumFlightTimeReached, m.Outcome));
 
-        var centreFree = Centre(free.Members);
-        var centrePushed = Centre(pushed.Members);
-        var centreShift = (centrePushed - centreFree).Length;
+        var centerFree = Center(free.Members);
+        var centerPushed = Center(pushed.Members);
+        var centerShift = (centerPushed - centerFree).Length;
 
         var individual = 0.0;
         for (var i = 0; i < Macro; i++)
@@ -67,18 +67,18 @@ public sealed class PacketCentreOfMassTests(ITestOutputHelper output)
             individual = Math.Max(individual, (pushed.Members[i].FinalState.Position - free.Members[i].FinalState.Position).Length);
         }
 
-        var excursion = Math.Max(centreFree.Length, offset.Length);
+        var excursion = Math.Max(centerFree.Length, offset.Length);
 
-        output.WriteLine($"centre of mass after 30 us: free {centreFree.X * 1e3:F6}, {centreFree.Y * 1e3:F6} mm; pushed {centrePushed.X * 1e3:F6}, {centrePushed.Y * 1e3:F6} mm");
-        output.WriteLine($"centre-of-mass shift {centreShift * 1e6:E3} um against a largest individual shift of {individual * 1e6:F3} um; third-law imbalance {pushed.MaximumInteractionImbalance:E2}");
+        output.WriteLine($"center of mass after 30 us: free {centerFree.X * 1e3:F6}, {centerFree.Y * 1e3:F6} mm; pushed {centerPushed.X * 1e3:F6}, {centerPushed.Y * 1e3:F6} mm");
+        output.WriteLine($"center-of-mass shift {centerShift * 1e6:E3} um against a largest individual shift of {individual * 1e6:F3} um; third-law imbalance {pushed.MaximumInteractionImbalance:E2}");
         output.WriteLine($"steps: free {free.Steps}, pushed {pushed.Steps}");
 
-        Assert.True(individual > 50e-6, $"the push must move the ions, or the centre staying put proves nothing: {individual} m");
-        Assert.True(centreShift < 1e-6 * excursion, $"centre of mass moved {centreShift} m by the mutual force in a linear field");
+        Assert.True(individual > 50e-6, $"the push must move the ions, or the center staying put proves nothing: {individual} m");
+        Assert.True(centerShift < 1e-6 * excursion, $"center of mass moved {centerShift} m by the mutual force in a linear field");
         Assert.True(pushed.MaximumInteractionImbalance < 1e-9);
     }
 
-    private static Vec3 Centre(IReadOnlyList<PacketMember> members)
+    private static Vec3 Center(IReadOnlyList<PacketMember> members)
     {
         var sum = default(Vec3);
         foreach (var member in members)

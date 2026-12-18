@@ -266,22 +266,22 @@ public static class ElectrodeOverlap3D
     /// <remarks>
     /// <para>
     /// Branch and bound on <c>f = max(dA, dB)</c> over the intersection of the two
-    /// bounding boxes. Both distances are signed and measured in metres, so <c>f</c> is
+    /// bounding boxes. Both distances are signed and measured in meters, so <c>f</c> is
     /// negative exactly where both conductors have metal - which makes a single probe
     /// with <c>f</c> below the threshold a proof, needing no further search.
     /// </para>
     /// <para>
     /// <b>The bound is what makes it a search rather than a sampling.</b> A signed
     /// distance is 1-Lipschitz, so no point within <c>r</c> of a probe can have <c>f</c>
-    /// below <c>f(probe) - r</c>; a box whose half-diagonal cannot carry its centre's
+    /// below <c>f(probe) - r</c>; a box whose half-diagonal cannot carry its center's
     /// value below the threshold contains no witness and is discarded whole. What is
     /// left is expanded deepest-bound-first, so the search walks toward the most
     /// promising region rather than dividing the box evenly.
     /// </para>
     /// <para>
-    /// <b>Both centres are probed before any subdivision.</b> For the commonest real
+    /// <b>Both centers are probed before any subdivision.</b> For the commonest real
     /// mistake - one conductor sitting inside another - that settles it in two
-    /// evaluations. It is a seed and not a shortcut: <c>Centre</c> is the centre of a
+    /// evaluations. It is a seed and not a shortcut: <c>Center</c> is the center of a
     /// prism or revolve outline's own bounding box, which a concave profile need not
     /// contain, and a probe that lands outside costs one evaluation and nothing else.
     /// </para>
@@ -318,11 +318,11 @@ public static class ElectrodeOverlap3D
             return f < -depth ? (x, y, z, -f) : null;
         }
 
-        // Both centres first: for a convex primitive each lies inside its own electrode,
+        // Both centers first: for a convex primitive each lies inside its own electrode,
         // which settles containment - the commonest way a document gets this wrong -
         // immediately. A concave outline may put it outside, and then it is just a probe.
-        var (acx, acy, acz) = a.Centre;
-        var (bcx, bcy, bcz) = b.Centre;
+        var (acx, acy, acz) = a.Center;
+        var (bcx, bcy, bcz) = b.Center;
 
         if (Try(acx, acy, acz) is { } inA)
         {
@@ -354,7 +354,7 @@ public static class ElectrodeOverlap3D
                 return (cx, cy, cz, -f);
             }
 
-            // A signed distance moves by at most the distance travelled, so nothing in
+            // A signed distance moves by at most the distance traveled, so nothing in
             // this box can be deeper than this.
             var reach = Math.Sqrt((hx * hx) + (hy * hy) + (hz * hz));
             var bound = f - reach;

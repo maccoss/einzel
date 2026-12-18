@@ -19,7 +19,7 @@ namespace Einzel.Commands;
 /// </para>
 /// <para>
 /// Eight anchors linearly interpolated rather than the published 256-entry table: the
-/// deviation from the reference map is under two per cent of the range, which is well
+/// deviation from the reference map is under two percent of the range, which is well
 /// inside what a screen and an eye resolve, and it is a table anyone can read.
 /// </para>
 /// </remarks>

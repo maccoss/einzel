@@ -22,7 +22,7 @@ namespace Einzel.Fields;
 /// </para>
 /// <para>
 /// The potential is continuous across the plane and the field is discontinuous,
-/// which is physically an idealisation — a real mirror has a fringe. That
+/// which is physically an idealization — a real mirror has a fringe. That
 /// discontinuity is deliberate here: it gives an exact closed form to test
 /// against, and it is the integrator's job not to step across the boundary
 /// blindly.
@@ -47,7 +47,7 @@ public sealed class HalfSpaceUniformField : IElectrostaticField
     /// <param name="planePoint">A point on the boundary plane.</param>
     /// <param name="inwardNormal">
     /// Unit normal pointing into the field region, along the direction an
-    /// entering ion travels. Normalised internally.
+    /// entering ion travels. Normalized internally.
     /// </param>
     /// <param name="potentialGradient">
     /// The rate at which potential rises with depth, of electric-field dimension.
@@ -86,12 +86,12 @@ public sealed class HalfSpaceUniformField : IElectrostaticField
         return new HalfSpaceUniformField(planePoint, inwardNormal.Normalized(), capPotential.In("V") / depthM);
     }
 
-    /// <summary>The potential gradient inside the field region, in volts per metre.</summary>
+    /// <summary>The potential gradient inside the field region, in volts per meter.</summary>
     public double PotentialGradientSi => _gradientSi;
 
     /// <summary>Signed depth into the field region; negative outside it.</summary>
-    /// <param name="position">The point, in metres.</param>
-    /// <returns>The signed depth, in metres.</returns>
+    /// <param name="position">The point, in meters.</param>
+    /// <returns>The signed depth, in meters.</returns>
     public double DepthAt(in Vec3 position) => Vec3.Dot(position - _origin, _normal);
 
     /// <inheritdoc/>

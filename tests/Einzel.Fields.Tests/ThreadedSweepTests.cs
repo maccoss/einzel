@@ -281,7 +281,7 @@ public sealed class ThreadedSweepTests(ITestOutputHelper output)
             {
                 var (di, dj, dk) = GalerkinOperator3D.Offset(entry);
 
-                if (entry != GalerkinOperator3D.Centre && ((di + dj + dk) & 1) == 0 && level.Coefficient((int)node, entry) != 0.0)
+                if (entry != GalerkinOperator3D.Center && ((di + dj + dk) & 1) == 0 && level.Coefficient((int)node, entry) != 0.0)
                 {
                     coupled++;
                     break;
@@ -375,7 +375,7 @@ public sealed class ThreadedSweepTests(ITestOutputHelper output)
                         {
                             var coefficient = op.Coefficient(node, entry);
 
-                            if (entry == GalerkinOperator3D.Centre || coefficient == 0.0)
+                            if (entry == GalerkinOperator3D.Center || coefficient == 0.0)
                             {
                                 continue;
                             }
@@ -443,9 +443,9 @@ public sealed class ThreadedSweepTests(ITestOutputHelper output)
             {
                 Name = "ball",
                 Shape = Electrode3DShape.Sphere,
-                CentreX = 0.0062,
-                CentreY = 0.0041,
-                CentreZ = 0.0033,
+                CenterX = 0.0062,
+                CenterY = 0.0041,
+                CenterZ = 0.0033,
                 Radius = 0.0017,
                 Potential = 100.0,
             },

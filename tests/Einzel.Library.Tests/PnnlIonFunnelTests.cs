@@ -86,7 +86,7 @@ public sealed class PnnlIonFunnelTests(ITestOutputHelper output)
         Assert.Equal(12.7 - (12.7 - 1.25) / 42.0, InnerRadiusMm(firstTapered), 9);
         Assert.Equal(1.25, InnerRadiusMm(last), 9);
 
-        // The pitch is a millimetre: ring k starts at k mm.
+        // The pitch is a millimeter: ring k starts at k mm.
         var ring40 = rings.Single(e => e.Name == "ring-40");
         Assert.Equal(40.0, ring40.MinX * 1e3, 9);
     }
@@ -100,9 +100,9 @@ public sealed class PnnlIonFunnelTests(ITestOutputHelper output)
     /// Page et al. 2006, eq. 7: (m/z)_low = 8 e E_n / (m_u w^2 delta), with delta the ring pitch
     /// over pi and E_n = E_DC sin A the DC field's component normal to the tapered wall. The
     /// paper takes tan A = 0.25; the template's linear taper from 25.4 to 2.5 mm over 42 rings
-    /// gives 0.273, which is the 4 per cent between the paper's 511 kHz and the value here.
+    /// gives 0.273, which is the 4 percent between the paper's 511 kHz and the value here.
     /// This is arithmetic on published numbers, not a flight - the flights are in the handoff,
-    /// and they put the cutoff about 20 per cent below both the formula and the measurement.
+    /// and they put the cutoff about 20 percent below both the formula and the measurement.
     /// </remarks>
     [Fact]
     public void ThePublishedCutoffFormulaFromTheTemplatesOwnParameters()

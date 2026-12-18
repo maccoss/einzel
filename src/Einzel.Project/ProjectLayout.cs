@@ -7,7 +7,7 @@ namespace Einzel.Project;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Spec section 3: "A project is a directory. Everything defining a modelling
+/// Spec section 3: "A project is a directory. Everything defining a modeling
 /// effort is files under one root, and every operation is a command run against
 /// that root. This is what enables the agent loop: read files, edit files, run
 /// commands, read output. No protocol, no session."
@@ -80,7 +80,7 @@ public sealed class ProjectLayout
     /// <summary>Python extensions. Small, text, tracked.</summary>
     public string Extensions => Path.Combine(Root, "extensions");
 
-    /// <summary>Sweep and optimisation configurations. Small, text, tracked.</summary>
+    /// <summary>Sweep and optimization configurations. Small, text, tracked.</summary>
     public string Studies => Path.Combine(Root, "studies");
 
     /// <summary>Render specifications, and the SVG and PDF they produce. Text, tracked (RND-2).</summary>
@@ -140,7 +140,7 @@ public sealed class ProjectLayout
 public static class EngineBuild
 {
     /// <summary>
-    /// Bumped only when numerical behaviour changes. Part of the field-cache key
+    /// Bumped only when numerical behavior changes. Part of the field-cache key
     /// (FLD-3) and recorded in every manifest.
     /// </summary>
     /// <remarks>
@@ -204,7 +204,7 @@ public static class EngineBuild
     /// so such a model's mesh, and every flight through its field, moves.
     /// </para>
     /// </remarks>
-    public const int SolverBehaviourVersion = 15;
+    public const int SolverBehaviorVersion = 15;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

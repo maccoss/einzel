@@ -112,7 +112,7 @@ public sealed class GasFigureTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>The horizontal span of the drawn trajectory, on the page.</summary>
     /// <remarks>
-    /// Page millimetres rather than model ones, which is sound here because the two
+    /// Page millimeters rather than model ones, which is sound here because the two
     /// figures are of the same instrument on the same page and so at the same scale.
     /// What is compared is one drawing against the other.
     /// </remarks>
@@ -128,7 +128,7 @@ public sealed class GasFigureTests(ITestOutputHelper output) : IDisposable
         return trajectory!.Points.Max(p => p.X) - trajectory.Points.Min(p => p.X);
     }
 
-    /// <summary>A thermalising ion is drawn thermalising, not flying off.</summary>
+    /// <summary>A thermalizing ion is drawn thermalizing, not flying off.</summary>
     /// <remarks>
     /// <para>
     /// <b>The control is the test.</b> Before the fix these two figures were byte-identical
@@ -138,7 +138,7 @@ public sealed class GasFigureTests(ITestOutputHelper output) : IDisposable
     /// drawing of something.
     /// </para>
     /// <para>
-    /// <c>thermalisation</c> is the corpus example that discriminates, and the size of the
+    /// <c>thermalization</c> is the corpus example that discriminates, and the size of the
     /// gap is why: the run has the ion reach <b>154.79 mm</b> as it gives its energy to the
     /// gas, and in vacuum it reaches <b>2778.28 mm</b> — eighteen times further. On the
     /// page that was 2.05 mm of drawn span against 32.41.
@@ -151,12 +151,12 @@ public sealed class GasFigureTests(ITestOutputHelper output) : IDisposable
     /// </para>
     /// </remarks>
     [Fact]
-    public void AThermalisingIonIsDrawnThermalising()
+    public void AThermalizingIonIsDrawnThermalizing()
     {
         var spec = new RenderSpec { Equipotentials = 0 };
 
-        var inGas = SectionRenderer.Render(Compile("thermalisation", stripGas: false), spec);
-        var inVacuum = SectionRenderer.Render(Compile("thermalisation", stripGas: true), spec);
+        var inGas = SectionRenderer.Render(Compile("thermalization", stripGas: false), spec);
+        var inVacuum = SectionRenderer.Render(Compile("thermalization", stripGas: true), spec);
 
         var gasSpan = DrawnSpanMm(inGas);
         var vacuumSpan = DrawnSpanMm(inVacuum);
@@ -190,7 +190,7 @@ public sealed class GasFigureTests(ITestOutputHelper output) : IDisposable
     public void AVacuumModelIsDrawnUnchanged()
     {
         var spec = new RenderSpec { Equipotentials = 0 };
-        var model = Compile("thermalisation", stripGas: true);
+        var model = Compile("thermalization", stripGas: true);
 
         var first = SvgWriter.Write(SectionRenderer.Render(model, spec).Scene);
         var second = SvgWriter.Write(SectionRenderer.Render(model, spec).Scene);

@@ -63,7 +63,7 @@ public sealed class SubprocessRunnerTests(ITestOutputHelper output) : IDisposabl
         var folder = Path.Combine(_root, "extensions", name);
 
         Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, ExtensionCatalogue.ManifestName), manifest);
+        File.WriteAllText(Path.Combine(folder, ExtensionCatalog.ManifestName), manifest);
         File.WriteAllText(Path.Combine(folder, "extension.py"), python);
 
         return folder;
@@ -71,8 +71,8 @@ public sealed class SubprocessRunnerTests(ITestOutputHelper output) : IDisposabl
 
     private ExtensionResult Run(string folder, JsonNode? input)
     {
-        var manifest = ExtensionCatalogue.Read(
-            Path.Combine(folder, ExtensionCatalogue.ManifestName));
+        var manifest = ExtensionCatalog.Read(
+            Path.Combine(folder, ExtensionCatalog.ManifestName));
 
         return new SubprocessRunner(Interpreter!)
             .Run(manifest, folder, input, Path.Combine(_root, "scratch"));
@@ -90,7 +90,7 @@ public sealed class SubprocessRunnerTests(ITestOutputHelper output) : IDisposabl
     /// </para>
     /// <para>
     /// <b>Declared in the manifest, which is data the test writes</b>, rather than by stretching
-    /// whatever the parsed manifest held when it equalled the default: that also stretched a
+    /// whatever the parsed manifest held when it equaled the default: that also stretched a
     /// manifest declaring thirty seconds on purpose, and reached only the runs this class makes,
     /// where a CLI test's extension is read from disk by <c>einzel ext test</c> or a study.
     /// </para>
@@ -110,7 +110,7 @@ public sealed class SubprocessRunnerTests(ITestOutputHelper output) : IDisposabl
               "entry": "extension.py"
             }
             """,
-            ExtensionCatalogue.Options)!;
+            ExtensionCatalog.Options)!;
 
         Assert.Equal(30_000, manifest.Resources.TimeoutMs);
     }
@@ -212,7 +212,7 @@ public sealed class SubprocessRunnerTests(ITestOutputHelper output) : IDisposabl
 
         // AGT-3: an error is a recovery instruction, and the only thing that says
         // what went wrong inside somebody's Python is their own traceback. Dropping
-        // it in favour of "the extension failed" is the failure mode that makes
+        // it in favor of "the extension failed" is the failure mode that makes
         // people stop writing extensions.
         var folder = Install(
             "throws",
@@ -284,7 +284,7 @@ public sealed class SubprocessRunnerTests(ITestOutputHelper output) : IDisposabl
         // of seven was `Bare` - the interpreter-start BASELINE - while the kill stayed a
         // single measurement. The assertion is about `elapsed - bare`, and on the Windows
         // agent that failed it, bare was 61 ms against an elapsed of 13,674: the sampling
-        // was applied to the term contributing 0.4 per cent and not to the one contributing
+        // was applied to the term contributing 0.4 percent and not to the one contributing
         // the rest.
         //
         // Three rather than seven, and the reason is cost rather than principle: each
@@ -534,7 +534,7 @@ public sealed class SubprocessRunnerTests(ITestOutputHelper output) : IDisposabl
         //
         // So what is asserted is scale-free and is the platform's own property: a round
         // trip costs little more than starting the interpreter at all. That is EXT-4's
-        // structural claim - the subprocess boundary is the cost, and the marshalling on
+        // structural claim - the subprocess boundary is the cost, and the marshaling on
         // top of it is not - and it holds on a fast machine and a slow one alike. Measured
         // at 1.08x to 1.28x here.
         //
@@ -569,7 +569,7 @@ public sealed class SubprocessRunnerTests(ITestOutputHelper output) : IDisposabl
         // the ratio: on a contended machine it can pair a quiet bare launch with a
         // round trip that was hit, which is a ratio no single moment ever produced. That
         // is how this failed on a shared Windows agent at 3.93x, with 56.5 ms bare against
-        // 222.0 ms round - both plausible under contention, and their quotient an artefact
+        // 222.0 ms round - both plausible under contention, and their quotient an artifact
         // of pairing the best of one with the worst of the other.
         //
         // Interleaving them makes each pair share whatever the machine was doing at that
@@ -607,7 +607,7 @@ public sealed class SubprocessRunnerTests(ITestOutputHelper output) : IDisposabl
         Assert.True(
             round < 3.0 * bare,
             $"a round trip cost {round:F0} ms against {bare:F0} ms to start the "
-            + $"interpreter at all - {round / bare:F1}x, so the marshalling has become "
+            + $"interpreter at all - {round / bare:F1}x, so the marshaling has become "
             + "the dominant cost rather than the process boundary");
 
         output.WriteLine(

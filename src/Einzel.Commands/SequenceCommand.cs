@@ -171,7 +171,7 @@ public static class SequenceCommand
                 + "to a density discards the velocities entirely, and a density to "
                 + "trajectories invents them - drawn Maxwellian at the gas temperature plus "
                 + "the local drift, which is right while the ions are in the gas that "
-                + "thermalised them and wrong the moment anything happens faster than the "
+                + "thermalized them and wrong the moment anything happens faster than the "
                 + "momentum-transfer time",
                 WarningSeverity.Provenance));
         }

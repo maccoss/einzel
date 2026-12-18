@@ -305,7 +305,7 @@ public sealed class SolveReuseTests(ITestOutputHelper output)
         var document = Io.ModelJson.Parse(DeviceTemplates.Read("einzel-lens"));
         var parameters = new Dictionary<string, ParameterDocument>(document.Parameters!, StringComparer.Ordinal);
 
-        parameters["centrePotential"] = parameters["centrePotential"] with { Value = volts };
+        parameters["centerPotential"] = parameters["centerPotential"] with { Value = volts };
 
         return Compile(document with { Parameters = parameters });
     }

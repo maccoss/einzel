@@ -35,7 +35,7 @@ namespace Einzel.Core.Results;
 /// (GRD-11) ride in <see cref="Warnings"/> at
 /// <see cref="WarningSeverity.Provenance"/> rather than as separate fields.
 /// They behave identically to validity warnings — non-suppressible, propagating
-/// to every export and figure by GRD-2 — so modelling them the same way means
+/// to every export and figure by GRD-2 — so modeling them the same way means
 /// one propagation path to get right instead of four.
 /// </para>
 /// </remarks>

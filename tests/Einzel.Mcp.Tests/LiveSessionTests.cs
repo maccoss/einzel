@@ -16,7 +16,7 @@ namespace Einzel.Mcp.Tests;
 /// <remarks>
 /// <para>
 /// These launch <c>einzel-mcp</c> as a process and speak MCP to it, rather than calling
-/// <see cref="SessionTools"/> directly. The session's own behaviour is tested next door
+/// <see cref="SessionTools"/> directly. The session's own behavior is tested next door
 /// in <c>SessionJournalTests</c>; what is being tested here is everything the protocol
 /// adds — that the tools are declared, that a refusal survives the round trip with its
 /// structure intact, and above all that attribution comes from the handshake.
@@ -398,12 +398,12 @@ public sealed class LiveSessionTests(ITestOutputHelper output) : IDisposable
     /// <para>
     /// AGT-2 says nothing exists only in one surface and that all three go through the
     /// same command objects. That is easy to claim and easy to drift from — the usual way
-    /// being a second serialisation on one side that quietly rounds a number, drops a
+    /// being a second serialization on one side that quietly rounds a number, drops a
     /// null, or reorders a list.
     /// </para>
     /// <para>
     /// Asserting byte equality against <see cref="CommandJson.Write{T}"/> makes the claim
-    /// checkable: there is one serialiser and one outcome record behind both surfaces,
+    /// checkable: there is one serializer and one outcome record behind both surfaces,
     /// so a warning added to a result reaches an MCP client by being on the record rather
     /// than by anyone remembering to copy it across (GRD-2).
     /// </para>
@@ -597,15 +597,15 @@ public sealed class LiveSessionTests(ITestOutputHelper output) : IDisposable
             "catalog_list",
             new Dictionary<string, object?>(StringComparer.Ordinal) { ["kind"] = "example" });
 
-        var catalogue = Assert.IsType<TextContentBlock>(Assert.Single(listed.Content)).Text;
-        output.WriteLine(catalogue[..Math.Min(300, catalogue.Length)]);
+        var catalog = Assert.IsType<TextContentBlock>(Assert.Single(listed.Content)).Text;
+        output.WriteLine(catalog[..Math.Min(300, catalog.Length)]);
 
-        using var document = System.Text.Json.JsonDocument.Parse(catalogue);
+        using var document = System.Text.Json.JsonDocument.Parse(catalog);
         var names = document.RootElement.GetProperty("entries").EnumerateArray()
             .Select(e => e.GetProperty("name").GetString()!)
             .ToList();
 
-        Assert.True(names.Count >= 30, $"EX-1 asks for thirty and the catalogue has {names.Count}");
+        Assert.True(names.Count >= 30, $"EX-1 asks for thirty and the catalog has {names.Count}");
         Assert.Contains("free-flight", names);
 
         // Every entry carries its prose description, which is what makes the listing worth
@@ -631,7 +631,7 @@ public sealed class LiveSessionTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>An unknown kind is refused as a recovery instruction, not a fault.</summary>
     [Fact]
-    public async Task AnUnknownCatalogueKindIsRefusedWithAnInstruction()
+    public async Task AnUnknownCatalogKindIsRefusedWithAnInstruction()
     {
         var model = WriteModel();
 
@@ -674,14 +674,14 @@ public sealed class LiveSessionTests(ITestOutputHelper output) : IDisposable
 
         await using var client = await JoinAsync(model, "surveyor", "3.1");
 
-        // Parses, does not validate: a potential in millimetres.
+        // Parses, does not validate: a potential in millimeters.
         var broken = Document(4.0).Replace(
             "\"unit\": \"kV\"", "\"unit\": \"mm\"", StringComparison.Ordinal);
 
         var edit = Result(await client.CallToolAsync("model_edit",
             new Dictionary<string, object?>
             {
-                ["description"] = "a kilovolt in millimetres",
+                ["description"] = "a kilovolt in millimeters",
                 ["content"] = broken,
             }));
 

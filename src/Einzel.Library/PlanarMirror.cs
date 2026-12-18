@@ -24,7 +24,7 @@ namespace Einzel.Library;
 /// </para>
 /// </remarks>
 /// <param name="Breakpoints">
-/// Depths at which the gradient changes, in metres from the mirror entrance,
+/// Depths at which the gradient changes, in meters from the mirror entrance,
 /// strictly increasing and beginning at zero.
 /// </param>
 /// <param name="Potentials">
@@ -34,7 +34,7 @@ namespace Einzel.Library;
 public sealed record MirrorProfile(IReadOnlyList<double> Breakpoints, IReadOnlyList<double> Potentials)
 {
     /// <summary>A single-stage mirror: one linear ramp from entrance to cap.</summary>
-    /// <param name="depth">Total mirror depth, in metres.</param>
+    /// <param name="depth">Total mirror depth, in meters.</param>
     /// <param name="capPotential">Potential at the cap, in volts.</param>
     /// <returns>The profile.</returns>
     public static MirrorProfile SingleStage(double depth, double capPotential) =>
@@ -43,20 +43,20 @@ public sealed record MirrorProfile(IReadOnlyList<double> Breakpoints, IReadOnlyL
     /// <summary>
     /// A two-stage mirror: a steep first stage, then a shallower reflecting stage.
     /// </summary>
-    /// <param name="firstStageDepth">Depth of the decelerating stage, in metres.</param>
+    /// <param name="firstStageDepth">Depth of the decelerating stage, in meters.</param>
     /// <param name="firstStagePotential">Potential at the end of the first stage, in volts.</param>
-    /// <param name="totalDepth">Total mirror depth, in metres.</param>
+    /// <param name="totalDepth">Total mirror depth, in meters.</param>
     /// <param name="capPotential">Potential at the cap, in volts.</param>
     /// <returns>The profile.</returns>
     public static MirrorProfile TwoStage(
         double firstStageDepth, double firstStagePotential, double totalDepth, double capPotential) =>
         new([0.0, firstStageDepth, totalDepth], [0.0, firstStagePotential, capPotential]);
 
-    /// <summary>Total depth of the mirror, in metres.</summary>
+    /// <summary>Total depth of the mirror, in meters.</summary>
     public double Depth => Breakpoints[^1];
 
     /// <summary>The potential at a depth, in volts, by linear interpolation.</summary>
-    /// <param name="depth">Depth from the entrance, in metres.</param>
+    /// <param name="depth">Depth from the entrance, in meters.</param>
     /// <returns>The applied potential.</returns>
     public double PotentialAtDepth(double depth)
     {
@@ -125,10 +125,10 @@ public sealed class PlanarMirror
     /// <summary>The applied stripe profile.</summary>
     public MirrorProfile Profile { get; }
 
-    /// <summary>Distance between the facing boards, in metres.</summary>
+    /// <summary>Distance between the facing boards, in meters.</summary>
     public double BoardGap { get; }
 
-    /// <summary>Field-free run printed beyond the entrance, in metres.</summary>
+    /// <summary>Field-free run printed beyond the entrance, in meters.</summary>
     public double FieldFreeRun { get; }
 
     /// <summary>The solved potential.</summary>
@@ -153,7 +153,7 @@ public sealed class PlanarMirror
     /// from positive x and reflecting back that way.
     /// </summary>
     /// <param name="profile">The applied stripe profile.</param>
-    /// <param name="boardGap">Distance between the facing boards, in metres.</param>
+    /// <param name="boardGap">Distance between the facing boards, in meters.</param>
     /// <param name="fieldFreeRun">
     /// How far the grounded boards continue past the entrance. Long enough that
     /// the fringe field has decayed before the domain ends.
@@ -234,7 +234,7 @@ public sealed class PlanarMirror
     /// The potential the ion actually sees along the mid-plane, as against the
     /// profile printed on the boards.
     /// </summary>
-    /// <param name="depth">Depth from the entrance, in metres.</param>
+    /// <param name="depth">Depth from the entrance, in meters.</param>
     /// <returns>The mid-plane potential, in volts.</returns>
     public double MidPlanePotential(double depth)
     {
@@ -243,7 +243,7 @@ public sealed class PlanarMirror
     }
 
     /// <summary>
-    /// Depth at which an ion of the given energy turns, in metres, found by
+    /// Depth at which an ion of the given energy turns, in meters, found by
     /// bisection on the solved mid-plane potential.
     /// </summary>
     /// <param name="kineticEnergy">Kinetic energy at the entrance.</param>
