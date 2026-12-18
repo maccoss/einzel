@@ -51,7 +51,7 @@ public sealed class DeviceTemplateTests(ITestOutputHelper output)
         Assert.Contains(free, p => p.Name == "capToCap" && p.Minimum is not null && p.Maximum is not null);
         Assert.Contains(free, p => p.Name == "mirrorDepth" && p.Description is not null);
 
-        // Derived parameters are not free: an optimiser must not be handed a knob
+        // Derived parameters are not free: an optimizer must not be handed a knob
         // that is really a consequence of another knob.
         Assert.DoesNotContain(free, p => p.Name == "midPlane");
         Assert.True(model.Parameters.Parameters["midPlane"].IsDerived);
@@ -77,7 +77,7 @@ public sealed class DeviceTemplateTests(ITestOutputHelper output)
     {
         // Spec section 21 phase 5 asks for "a second, unrelated instrument". This
         // is that test in miniature: nothing about a quadrupole exists anywhere in
-        // the codebase. It is four discs and a box in a JSON file.
+        // the codebase. It is four disks and a box in a JSON file.
         var model = Compile("quadrupole");
         var field = FieldAssembly.Build(model);
 

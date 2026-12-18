@@ -39,7 +39,7 @@ namespace Einzel.Transport.Tests;
 /// quadrupole's field then lies in the y-z plane and the ramped DC lies along x, so the
 /// two never add into the same component and the mean square of the oscillating field is
 /// <em>bit-identically</em> independent of where the ramp has got to. That is what makes
-/// "the optimisation moves not one number" an assertion rather than a tolerance. A ramp
+/// "the optimization moves not one number" an assertion rather than a tolerance. A ramp
 /// along the same axis as the drive perturbs the last bits of the cycle mean and so of
 /// the well, which the probes accept as unchanged - correctly, since it is a part in
 /// 1e16 - and that case is measured separately below rather than asserted as equality.
@@ -117,7 +117,7 @@ public sealed class PonderomotiveWellCacheTests(ITestOutputHelper output)
     /// <remarks>
     /// The assertion that matters. Every node of the final density, the collected count,
     /// the step count and every named loss, against the same ramp driven through a
-    /// wrapper the cache declines to recognise. The rebuild counts are asserted too,
+    /// wrapper the cache declines to recognize. The rebuild counts are asserted too,
     /// because bit-identity between two runs neither of which used the cache would be
     /// perfectly true and would say nothing.
     /// </remarks>
@@ -285,7 +285,7 @@ public sealed class PonderomotiveWellCacheTests(ITestOutputHelper output)
 
         // The reference pays two passes over the field at each of seven points per node
         // per assembly. The cache pays once; equality of the immutable RF definition
-        // replaces spatial probes, which could miss a changing localised drive.
+        // replaces spatial probes, which could miss a changing localized drive.
         Assert.Equal(2 * 7 * 16 * nodes * reference.Assemblies, referenceCounter.Fields);
         Assert.Equal(2 * 7 * 16 * nodes, cachedCounter.Fields);
 
@@ -338,7 +338,7 @@ public sealed class PonderomotiveWellCacheTests(ITestOutputHelper output)
     private static Func<double, IElectrostaticField> Ramp(
         IonSpecies species,
         BackgroundGas gas,
-        Func<double, double> directVoltsPerMetre,
+        Func<double, double> directVoltsPerMeter,
         Func<double, double> amplitudeVolts,
         Counting? counter = null)
     {
@@ -358,7 +358,7 @@ public sealed class PonderomotiveWellCacheTests(ITestOutputHelper output)
             }
 
             var driven = new DrivenSuperposedField(
-                [rf, UniformField.Create(new Vec3(directVoltsPerMetre(elapsed), 0.0, 0.0))]);
+                [rf, UniformField.Create(new Vec3(directVoltsPerMeter(elapsed), 0.0, 0.0))]);
 
             return new PonderomotiveField(driven, species.ChargeSi, species.MassSi, rate);
         };
@@ -373,7 +373,7 @@ public sealed class PonderomotiveWellCacheTests(ITestOutputHelper output)
         Func<double, IElectrostaticField> fieldAt,
         bool plain)
     {
-        // The wrapper is what the reference path is: a field the cache does not recognise,
+        // The wrapper is what the reference path is: a field the cache does not recognize,
         // forwarding every call to the one it does.
         var at = plain
             ? elapsed => (IElectrostaticField)new PassThrough(fieldAt(elapsed))

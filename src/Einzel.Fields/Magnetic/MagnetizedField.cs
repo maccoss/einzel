@@ -13,8 +13,8 @@ namespace Einzel.Fields.Magnetic;
 /// than a dozen of them. A B handed in beside the field would have to be threaded through
 /// every one, and the one somebody forgot would fly straight through the magnet with nothing
 /// to say so. Carried on the field, every consumer that hands it to
-/// <c>TrajectoryIntegrator</c> honours B without being changed, and every consumer that
-/// cannot honour it can ask <c>field is IMagneticField</c> and refuse.
+/// <c>TrajectoryIntegrator</c> honors B without being changed, and every consumer that
+/// cannot honor it can ask <c>field is IMagneticField</c> and refuse.
 /// </para>
 /// <para>
 /// <b>Built only by the assembly, and only when the model declares a magnetic element</b>,
@@ -105,7 +105,7 @@ public class MagnetizedField : IElectrostaticField, IMagneticField, IConductorBo
     /// <inheritdoc/>
     /// <remarks>
     /// The electric field's members, then the magnet's (<see cref="IMagneticField.MagneticDiscontinuityMembers"/>):
-    /// folded into one magnetic sign, the shared face of two abutting magnets cancelled and was
+    /// folded into one magnetic sign, the shared face of two abutting magnets canceled and was
     /// crossed with no landing.
     /// </remarks>
     public int DiscontinuityMembers =>

@@ -12,8 +12,8 @@ namespace Einzel.Core.Numerics;
 /// <param name="CountX">Nodes along x.</param>
 /// <param name="CountY">Nodes along y.</param>
 /// <param name="CountZ">Nodes along z.</param>
-/// <param name="OriginSi">Position of node (0,0,0), in metres.</param>
-/// <param name="SpacingSi">Node spacing along each axis, in metres.</param>
+/// <param name="OriginSi">Position of node (0,0,0), in meters.</param>
+/// <param name="SpacingSi">Node spacing along each axis, in meters.</param>
 /// <param name="Values">
 /// The samples, x fastest then y then z, with <paramref name="Components"/> numbers
 /// per node - the order VTK reads an extent in.
@@ -37,7 +37,7 @@ public sealed record ImageDataArray(
 /// "gas velocity import" among Phase 3's deliverables. A field of that kind comes
 /// out of a CFD code, and the interchange every CFD code can write is VTK - which
 /// is also what this engine's own exports already emit, so the format needs no
-/// deciding and no new dependency. Reading a format carries no licence obligation;
+/// deciding and no new dependency. Reading a format carries no license obligation;
 /// linking a library would (RND-13).
 /// </para>
 /// <para>

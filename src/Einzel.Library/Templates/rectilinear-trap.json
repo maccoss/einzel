@@ -30,7 +30,7 @@
     },
     "sidePotential": {
       "value": 0.0, "unit": "V", "minimum": -5000.0, "maximum": 5000.0,
-      "description": "Applied to both side plates. Zero during extraction; set to plus and minus a common value against the front and back plates to put the trap in its RF-analogue trapping configuration and inspect the multipole content."
+      "description": "Applied to both side plates. Zero during extraction; set to plus and minus a common value against the front and back plates to put the trap in its RF-analog trapping configuration and inspect the multipole content."
     },
     "driftLength": {
       "value": 10.0, "unit": "mm", "minimum": 1.0, "maximum": 200.0,

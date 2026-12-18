@@ -94,9 +94,9 @@ public sealed class GridTooLargeTests
                 {
                     Name = "bead",
                     Shape = Electrode3DShape.Sphere,
-                    CentreX = 0.5,
-                    CentreY = 0.03,
-                    CentreZ = 0.5,
+                    CenterX = 0.5,
+                    CenterY = 0.03,
+                    CenterZ = 0.5,
                     Radius = 0.01,
                     Potential = 100.0,
                 },

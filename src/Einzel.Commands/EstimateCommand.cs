@@ -37,15 +37,15 @@ public sealed record ElementEstimate
     /// <summary>Estimated seconds to solve.</summary>
     public required double Seconds { get; init; }
 
-    /// <summary>The cell size the document asked for, in metres.</summary>
+    /// <summary>The cell size the document asked for, in meters.</summary>
     public double RequestedCell { get; init; }
 
-    /// <summary>The cell size each axis actually got, in metres.</summary>
+    /// <summary>The cell size each axis actually got, in meters.</summary>
     /// <remarks>
     /// <b>Never coarser than requested, and often much finer.</b> Each axis rounds its own
     /// interval count up to a power of two, so a domain whose extents are not near powers
     /// of two is meshed finer than asked on every axis - and the node count is the product
-    /// of three such roundings. On a 635 x 48 x 350 mm analyser at a requested 1 mm that is
+    /// of three such roundings. On a 635 x 48 x 350 mm analyzer at a requested 1 mm that is
     /// 0.62 x 0.75 x 0.68 mm and <b>3.2x the nodes</b>, silently.
     /// </remarks>
     public IReadOnlyList<double> Spacing { get; init; } = [];
@@ -56,7 +56,7 @@ public sealed record ElementEstimate
 /// A study is the operation somebody actually plans a multi-day run against, and
 /// <c>estimate</c> took a model - so the number it gave was the cost of one evaluation
 /// out of a search that declares hundreds. The multiplier needs no pilot and no run: a
-/// study file <b>states</b> its own scan points, draw count or optimiser budget.
+/// study file <b>states</b> its own scan points, draw count or optimizer budget.
 /// </remarks>
 public sealed record StudyEstimate
 {
@@ -74,7 +74,7 @@ public sealed record StudyEstimate
     /// certainly reach.
     /// </summary>
     /// <remarks>
-    /// A scan computes every point it declares; an optimiser stops when it converges and
+    /// A scan computes every point it declares; an optimizer stops when it converges and
     /// a bisection when its bracket closes. Reporting a ceiling as a certainty would
     /// overstate a search that usually converges early, and reporting a certainty as a
     /// ceiling would let somebody plan for less work than there is.
@@ -281,7 +281,7 @@ public static class EstimateCommand
     /// </summary>
     /// <remarks>
     /// A volume cycle carries a 27-point stencil where a plane carries five, and its
-    /// coarse levels are built by Galerkin rather than rediscretised. Measured at 65 s per
+    /// coarse levels are built by Galerkin rather than rediscretized. Measured at 65 s per
     /// million nodes on the shipped segmented quadrupole - five times the plane rate, which
     /// is why quoting the plane's figure for a volume was reported as a floor and read as
     /// an estimate.
@@ -647,13 +647,13 @@ public static class EstimateCommand
     /// <para>
     /// <b>This term used to be left out entirely</b>, on the argument that its cost "depends
     /// on the path, which depends on the field this has not solved yet". That is true and it
-    /// is not a reason to report nothing: for a multi-reflection analyser the flight is the
+    /// is not a reason to report nothing: for a multi-reflection analyzer the flight is the
     /// dominant cost, and an estimate that silently omits the dominant term is worse than no
     /// estimate. GRD-8 asks for a number available without doing the work, not for a number
     /// covering only the part that was easy to predict.
     /// </para>
     /// <para>
-    /// So it is <b>measured rather than modelled</b>: fly a twentieth of the declared flight
+    /// So it is <b>measured rather than modeled</b>: fly a twentieth of the declared flight
     /// and scale by how much of it was covered. Step size is chosen by the controller from
     /// the field the ion is actually in, so no formula predicts it - but the ion will tell
     /// you if you ask it for a moment.
@@ -1272,7 +1272,7 @@ public static class EstimateCommand
                 // The same rate as a plane solve, which is a floor rather than an
                 // estimate: a volume cycle carries a 27-point stencil where a plane
                 // carries five, and its coarse levels are built by Galerkin rather than
-                // rediscretised. Said in the basis line rather than fudged by a factor
+                // rediscretized. Said in the basis line rather than fudged by a factor
                 // nobody measured.
                 var volumeSeconds = volumeRate.Item1 * volumeNodes / 1e6;
 
@@ -1615,21 +1615,21 @@ public static class EstimateCommand
     /// <remarks>
     /// From the arithmetic rather than by taste. A sample is one solve and one flight, and
     /// an evaluation is one solve and <c>members</c> flights, so three samples cost roughly
-    /// one and a half evaluations. Against twenty that is about 7 per cent of the run, and
-    /// against the hundreds a real optimisation declares it is under one.
+    /// one and a half evaluations. Against twenty that is about 7 percent of the run, and
+    /// against the hundreds a real optimization declares it is under one.
     /// </remarks>
     private const int ExtremeSamplingThreshold = 20;
 
     /// <summary>The parameter values a study will actually visit the extremes of.</summary>
     /// <remarks>
     /// <para>
-    /// A scan and a boundary search declare a range; an optimisation declares a box. A
+    /// A scan and a boundary search declare a range; an optimization declares a box. A
     /// tolerance sweep declares neither - its channels perturb <em>around</em> the nominal
     /// by a tolerance, so the nominal is already the right place to measure and there is
     /// nothing to sample.
     /// </para>
     /// <para>
-    /// One variable at a time for an optimisation rather than every corner, because corners
+    /// One variable at a time for an optimization rather than every corner, because corners
     /// are exponential in the variable count and the estimate must stay small against the
     /// study. Capped for the same reason.
     /// </para>
@@ -1673,7 +1673,7 @@ public static class EstimateCommand
         return [];
     }
 
-    /// <summary>How many of an optimisation's variables to sample the extremes of.</summary>
+    /// <summary>How many of an optimization's variables to sample the extremes of.</summary>
     private const int MaximumSampledVariables = 3;
 
     /// <summary>The nominal, expressed as a sample that overrides nothing.</summary>
@@ -1787,7 +1787,7 @@ public static class EstimateCommand
     /// <remarks>
     /// <para>
     /// <b>The multiplier needs no pilot.</b> Every driver declares its own extent - a scan
-    /// its points, a sweep its draws, an optimiser and a bisection their evaluation
+    /// its points, a sweep its draws, an optimizer and a bisection their evaluation
     /// ceilings - so this is arithmetic over numbers already written in the file, which is
     /// what makes it free where the per-evaluation cost is measured.
     /// </para>
@@ -1875,7 +1875,7 @@ public static class EstimateCommand
         // scan ran 2.2x dearer at one end than at the other - so an estimate taken at the
         // declared values alone came out 0.57x of the real scan, which is the direction
         // that matters. Almost all of that variation is the flight (the solve's node count
-        // moved 4 per cent across the same range), so it is the flight that is resampled.
+        // moved 4 percent across the same range), so it is the flight that is resampled.
         //
         // THE THRESHOLD GATES THE EXTREMES, NOT THE MEASUREMENT. Both paths go through
         // SampledFlight, which always flies the nominal at the full window and the real cell
@@ -2219,8 +2219,8 @@ public static class EstimateCommand
 
         if (study.Variables is { Count: > 0 })
         {
-            return ("optimisation", Math.Max(study.MaximumEvaluations, 1), true,
-                $"an optimisation over {study.Variables.Count} variables by "
+            return ("optimization", Math.Max(study.MaximumEvaluations, 1), true,
+                $"an optimization over {study.Variables.Count} variables by "
                 + $"{study.Algorithm}, budgeted at {study.MaximumEvaluations} evaluations.");
         }
 
@@ -2296,13 +2296,13 @@ public static class EstimateCommand
     /// <b>The cost of a mesh is a step function of the cell size.</b> Each axis rounds its
     /// own interval count up to a power of two, so a request landing just over a power of
     /// two pays double on that axis - and the node count is the product of three such
-    /// roundings. A 635 x 48 x 350 mm analyser at a requested 1 mm gets 1025 x 65 x 513
+    /// roundings. A 635 x 48 x 350 mm analyzer at a requested 1 mm gets 1025 x 65 x 513
     /// nodes at 0.62 x 0.75 x 0.68 mm: <b>34.2 M where the request implies 10.7 M</b>.
     /// </para>
     /// <para>
     /// <b>That is not waste - it is a finer mesh than was asked for</b>, and the distinction
     /// matters because nothing here is wrong. What somebody planning a multi-day run needs
-    /// is the other half: on that analyser, asking for <b>1.5 mm instead of 1.0 costs 7.8x
+    /// is the other half: on that analyzer, asking for <b>1.5 mm instead of 1.0 costs 7.8x
     /// less</b>, because all three axes drop together. A rule of thumb cannot find that, so
     /// the candidate is evaluated with the same arithmetic the grid uses.
     /// </para>

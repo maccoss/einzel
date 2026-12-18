@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 595" width="900" height="595" font-family="Helvetica, Arial, sans-serif" font-size="12">
 <rect width="900" height="595" fill="white"/>
 <text x="20" y="24" font-size="15" font-weight="bold">Linear ion trap, mass-selective instability scan at 5555 u/s, 4 species flown separately through one scan law</text>
-<text x="20" y="42" fill="#555">Each panel: the ejection instants of 12 ions read as mass on the scan law, in 0.1 u bins, with the peak centred on the known m/z as a multi-point</text>
+<text x="20" y="42" fill="#555">Each panel: the ejection instants of 12 ions read as mass on the scan law, in 0.1 u bins, with the peak centered on the known m/z as a multi-point</text>
 <text x="20" y="57" fill="#555">calibration would (ions leave at an effective q of 0.862 to 0.869 rather than 0.88, and the calibration absorbs it). Ticks are offsets from the peak in u. Helium at 3 mTorr.</text>
 <text x="60" y="87" font-weight="bold">m/z 195.09</text>
 <text x="170" y="87" fill="#333">12 ions ejected, FWHM 0.75 u (from the central half), m/dm 254</text>

@@ -202,7 +202,7 @@ public sealed class RenderSurfaceTests : IDisposable
                 : 0;
         }
 
-        static double Centre(string svg)
+        static double Center(string svg)
         {
             var match = System.Text.RegularExpressions.Regex.Match(
                 File.ReadAllText(svg),
@@ -234,8 +234,8 @@ public sealed class RenderSurfaceTests : IDisposable
         // And it is the packet at that instant rather than one drawing twice: it drifts
         // down the tube between them.
         Assert.True(
-            Centre(late) - Centre(early) > 20.0,
-            $"the packet moved only {Centre(late) - Centre(early):F1} mm between 50 and 150 us");
+            Center(late) - Center(early) > 20.0,
+            $"the packet moved only {Center(late) - Center(early):F1} mm between 50 and 150 us");
 
         // The instant actually recorded is on the page, because it is not the instant
         // that was asked for - a diffusive step lands where its stability limit puts it.

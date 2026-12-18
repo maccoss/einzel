@@ -65,7 +65,7 @@ public sealed record SolveReport(
 
     /// <summary>Whether the coarse levels came from the fine operator.</summary>
     /// <remarks>
-    /// Neither hierarchy dominates - the rediscretised one is cheap to build and can
+    /// Neither hierarchy dominates - the rediscretized one is cheap to build and can
     /// stop coarsening immediately on a thin electrode, and the Galerkin one always
     /// reaches a few dozen nodes but pays an assembly for it. The solver picks from the
     /// geometry, so this says which it picked rather than leaving a reader to infer it
@@ -177,7 +177,7 @@ public static class PoissonSolver2D
     /// few levels they stop being represented at all. The coarse grid then
     /// computes a correction for a domain with no electrodes in it: not a worse
     /// approximation but a different one, and prolonging it back drives the
-    /// iteration apart. Four discs in a box reached 1e134 V that way.
+    /// iteration apart. Four disks in a box reached 1e134 V that way.
     /// </para>
     /// <para>
     /// The rule applies only to interior electrodes, and only they need it. A
@@ -185,7 +185,7 @@ public static class PoissonSolver2D
     /// manufactured-solution tests hold 8, 7, 7, 7 cycles from 32 to 256 intervals
     /// doing exactly that — so limiting every geometry would cost those cases
     /// their multigrid for nothing. Note that a total-node test does not work
-    /// here: a disc loses three quarters of its nodes per level, which is
+    /// here: a disk loses three quarters of its nodes per level, which is
     /// precisely the rate healthy coarsening produces, so the ratio stays flat
     /// until the rod disappears and then it is too late.
     /// </para>
@@ -446,7 +446,7 @@ public static class PoissonSolver2D
     /// <b>A frame of its own, because the residual must not live across the recursion.</b>
     /// Written inline in <see cref="VCycle"/>, the fine residual was a local of the frame that
     /// goes on to recurse into every coarser level, and whether it stayed reachable through
-    /// that recursion was the JIT's choice rather than the code's: optimised code ends it at
+    /// that recursion was the JIT's choice rather than the code's: optimized code ends it at
     /// its last use, while first-tier code - what every method runs as until it has been
     /// called often enough to be recompiled, and what Debug always runs - keeps every local
     /// alive to the end of its method. So the deepest instant of a cycle held one more array
@@ -471,7 +471,7 @@ public static class PoissonSolver2D
     /// Red-black Gauss-Seidel. Red and black sweeps are each independent within
     /// themselves, which is why this smoother and not lexicographic ordering:
     /// spec section 6 puts a SIMD and GPU dispatch layer under the engine, and a
-    /// smoother that cannot be parallelised would have to be replaced later.
+    /// smoother that cannot be parallelized would have to be replaced later.
     /// </summary>
     private static void Smooth(
         ScalarField2D potential, ScalarField2D rightHandSide, DirichletMask mask, int sweeps)
@@ -491,11 +491,11 @@ public static class PoissonSolver2D
 
         for (var sweep = 0; sweep < sweeps; sweep++)
         {
-            for (var colour = 0; colour < 2; colour++)
+            for (var color = 0; color < 2; color++)
             {
                 for (var j = 0; j < grid.CountY; j++)
                 {
-                    for (var i = (j + colour) % 2; i < grid.CountX; i += 2)
+                    for (var i = (j + color) % 2; i < grid.CountX; i += 2)
                     {
                         if (mask.IsFixed(i, j))
                         {
@@ -523,14 +523,14 @@ public static class PoissonSolver2D
     /// </para>
     /// <para>
     /// What it buys is that the coefficients vary *continuously* with the surface
-    /// position. A rasterised boundary snaps to the nearest node, so the operator
+    /// position. A rasterized boundary snaps to the nearest node, so the operator
     /// is a staircase function of where an electrode sits; here it moves smoothly,
     /// which is what makes a shape derivative mean anything and what recovers
     /// second-order accuracy at a curved boundary.
     /// </para>
     /// <para>
     /// A Neumann edge is a mirror plane, so the ghost node outside it equals its
-    /// reflection inside, which appears as the interior neighbour counted twice at
+    /// reflection inside, which appears as the interior neighbor counted twice at
     /// the same spacing.
     /// </para>
     /// </remarks>
@@ -586,7 +586,7 @@ public static class PoissonSolver2D
     /// face of a ring minus the flux through its inner face, divided by the ring's
     /// own volume - because that is what makes the discrete operator conserve
     /// exactly what the continuous one does, and because the alternative of
-    /// discretising the 1/r term directly is unstable near the axis.
+    /// discretizing the 1/r term directly is unstable near the axis.
     /// </para>
     /// <para>
     /// Face radii are measured in cells: a node at radius rho cells with arms
@@ -596,7 +596,7 @@ public static class PoissonSolver2D
     /// </para>
     /// <para>
     /// On the axis the inner face has zero area, so no flux crosses it and the ring
-    /// is a disc. That limit gives 4(phi_1 - phi_0)/h^2 for a uniform arm - twice
+    /// is a disk. That limit gives 4(phi_1 - phi_0)/h^2 for a uniform arm - twice
     /// what a mirrored plane stencil gives, which is the factor a solve gets wrong
     /// if it treats the axis as an ordinary symmetry plane.
     /// </para>
@@ -704,7 +704,7 @@ public static class PoissonSolver2D
 
         fraction = cuts?.Fraction(i, j, direction) ?? 1.0;
 
-        // A cut surface is nearer than the neighbouring node, so it is what the
+        // A cut surface is nearer than the neighboring node, so it is what the
         // arm reaches.
         value = fraction < 1.0 ? cuts!.Potential(i, j, direction) : potential[ni, nj];
     }
@@ -729,8 +729,8 @@ public static class PoissonSolver2D
                     continue;
                 }
 
-                Stencil(potential, mask, i, j, in geometry, out var neighbours, out var weight);
-                var laplacian = (neighbours - (weight * potential[i, j])) * inverseHalfH2;
+                Stencil(potential, mask, i, j, in geometry, out var neighbors, out var weight);
+                var laplacian = (neighbors - (weight * potential[i, j])) * inverseHalfH2;
                 var value = rightHandSide[i, j] - laplacian;
 
                 residual[i, j] = value;
@@ -761,7 +761,7 @@ public static class PoissonSolver2D
                 var fi = i * 2;
                 var fj = j * 2;
 
-                // Full weighting: 1/4 centre, 1/8 each edge neighbour, 1/16 each
+                // Full weighting: 1/4 center, 1/8 each edge neighbor, 1/16 each
                 // diagonal. Simple injection would alias high-frequency residual
                 // onto the coarse grid and stall the cycle.
                 var value = 0.25 * fine[fi, fj];

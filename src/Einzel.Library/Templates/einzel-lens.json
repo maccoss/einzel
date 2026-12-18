@@ -10,9 +10,9 @@
     },
     "entranceLength": {
       "value": 30.0, "unit": "mm", "minimum": 2.0, "maximum": 200.0,
-      "description": "Length of the earthed entrance tube. Long enough that the middle electrode's field has decayed before the tube ends, which for a grounded tube means several bore radii - the decay goes as exp(-2.405 x / r)."
+      "description": "Length of the grounded entrance tube. Long enough that the middle electrode's field has decayed before the tube ends, which for a grounded tube means several bore radii - the decay goes as exp(-2.405 x / r)."
     },
-    "centreLength": {
+    "centerLength": {
       "value": 24.0, "unit": "mm", "minimum": 1.0, "maximum": 200.0,
       "description": "Length of the middle electrode. Longer gives a stronger lens at the same voltage, up to the point where the two gaps stop interacting."
     },
@@ -22,19 +22,19 @@
     },
     "driftLength": {
       "value": 100.0, "unit": "mm", "minimum": 5.0, "maximum": 1000.0,
-      "description": "Earthed exit tube, long enough to contain the focus. An ion crosses the axis inside it, and where it does is the focal length."
+      "description": "Grounded exit tube, long enough to contain the focus. An ion crosses the axis inside it, and where it does is the focal length."
     },
     "wallThickness": {
       "value": 7.0, "unit": "mm", "minimum": 0.5, "maximum": 100.0,
       "description": "Radial thickness of the tubes. They reach the domain boundary, so the electrodes are the wall and the only place field escapes is the two gaps."
     },
-    "centrePotential": {
+    "centerPotential": {
       "value": 500.0, "unit": "V", "minimum": -20000.0, "maximum": 20000.0,
-      "description": "Applied to the middle electrode. The lens converges for either sign; the magnitude sets the focal length. Bounded so an optimiser can search it for a wanted focus."
+      "description": "Applied to the middle electrode. The lens converges for either sign; the magnitude sets the focal length. Bounded so an optimizer can search it for a wanted focus."
     },
     "beamEnergy": {
       "value": 1000.0, "unit": "V", "minimum": 1.0, "maximum": 100000.0,
-      "description": "Accelerating potential the ion arrives with. What matters is the ratio to centrePotential: near one the ion barely gets through the middle electrode and the lens is very strong and very aberrated, and past one it is reflected."
+      "description": "Accelerating potential the ion arrives with. What matters is the ratio to centerPotential: near one the ion barely gets through the middle electrode and the lens is very strong and very aberrated, and past one it is reflected."
     },
     "launchRadius": {
       "value": 1.0, "unit": "mm", "minimum": 0.0, "maximum": 40.0,
@@ -46,9 +46,9 @@
     },
 
     "outerRadius": { "expression": "boreRadius + wallThickness", "unit": "mm" },
-    "centreStart": { "expression": "entranceLength + gap", "unit": "mm" },
-    "centreEnd": { "expression": "centreStart + centreLength", "unit": "mm" },
-    "exitStart": { "expression": "centreEnd + gap", "unit": "mm" },
+    "centerStart": { "expression": "entranceLength + gap", "unit": "mm" },
+    "centerEnd": { "expression": "centerStart + centerLength", "unit": "mm" },
+    "exitStart": { "expression": "centerEnd + gap", "unit": "mm" },
     "totalLength": { "expression": "exitStart + driftLength", "unit": "mm" },
     "launchX": { "expression": "entranceLength / 4", "unit": "mm" },
     "detectorX": { "expression": "totalLength - boreRadius", "unit": "mm" },
@@ -84,12 +84,12 @@
             "potential": { "value": 0, "unit": "V" }
           },
           {
-            "name": "centre", "shape": "rectangle",
-            "minX": { "expression": "centreStart", "unit": "mm" },
-            "maxX": { "expression": "centreEnd", "unit": "mm" },
+            "name": "center", "shape": "rectangle",
+            "minX": { "expression": "centerStart", "unit": "mm" },
+            "maxX": { "expression": "centerEnd", "unit": "mm" },
             "minY": { "expression": "boreRadius", "unit": "mm" },
             "maxY": { "expression": "outerRadius + cellSize", "unit": "mm" },
-            "potential": { "expression": "centrePotential", "unit": "V" }
+            "potential": { "expression": "centerPotential", "unit": "V" }
           },
           {
             "name": "exit", "shape": "rectangle",

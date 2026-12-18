@@ -323,12 +323,12 @@ public sealed record VectorValue(IReadOnlyList<double> Value, string Unit)
 }
 
 /// <summary>
-/// A direction in a model document: three dimensionless components, normalised
+/// A direction in a model document: three dimensionless components, normalized
 /// on conversion.
 /// </summary>
 /// <param name="Value">The three components.</param>
 /// <remarks>
-/// A direction carries no unit because it has no dimension. Normalising on
+/// A direction carries no unit because it has no dimension. Normalizing on
 /// conversion rather than requiring a unit vector means a document can say
 /// <c>[1, 0, 0]</c> or <c>[2, 0, 0]</c> and mean the same thing, which is one
 /// fewer way for a hand-written or generated model to be subtly wrong.
@@ -351,12 +351,12 @@ public sealed record DirectionValue(IReadOnlyList<double> Value)
     /// ion along such an axis means a direction that depends on where round the arc
     /// it starts - so with a literal only, changing the arc angle moves the geometry
     /// and leaves the launch pointing where it used to, silently. The same shape as
-    /// <c>drivePhase</c> being a plain double until a travelling wave needed a phase
+    /// <c>drivePhase</c> being a plain double until a traveling wave needed a phase
     /// that could ramp with the repeat index.
     /// </para>
     /// <para>
     /// Dimensionless, because a direction is: what is declared is the ratio between
-    /// the components, and the vector is normalised. That is why there is no unit
+    /// the components, and the vector is normalized. That is why there is no unit
     /// here and why an expression may mix parameters of any dimension as long as the
     /// result is a pure number.
     /// </para>
@@ -375,7 +375,7 @@ public sealed record DirectionValue(IReadOnlyList<double> Value)
     /// <summary>Converts to a unit vector, evaluating expressions if present.</summary>
     /// <param name="path">JSON Pointer to this value, for the error object.</param>
     /// <param name="parameters">The model's resolved parameter surface.</param>
-    /// <returns>The normalised direction.</returns>
+    /// <returns>The normalized direction.</returns>
     /// <exception cref="EinzelException">
     /// The vector does not have three components, has zero length, or an expression
     /// does not evaluate to a dimensionless number.
@@ -408,7 +408,7 @@ public sealed record DirectionValue(IReadOnlyList<double> Value)
 
             // Dimensionless, because a direction is a ratio between its components. A
             // length here would be a vector wearing a direction's clothes, and the
-            // normalisation would hide the mistake rather than catch it.
+            // normalization would hide the mistake rather than catch it.
             if (!evaluated.Dimension.IsDimensionless)
             {
                 throw new EinzelException(new EinzelError
@@ -430,7 +430,7 @@ public sealed record DirectionValue(IReadOnlyList<double> Value)
 
     /// <summary>Converts a literal direction to a unit vector.</summary>
     /// <param name="path">JSON Pointer to this value, for the error object.</param>
-    /// <returns>The normalised direction.</returns>
+    /// <returns>The normalized direction.</returns>
     /// <exception cref="EinzelException">
     /// The vector does not have three components, or has zero length.
     /// </exception>
@@ -473,7 +473,7 @@ public sealed record DirectionValue(IReadOnlyList<double> Value)
 /// <remarks>
 /// Records give value equality for scalar members and reference equality for
 /// collection members, which is a difference no call site can see. These two
-/// helpers keep the corrected behaviour in one place.
+/// helpers keep the corrected behavior in one place.
 /// </remarks>
 internal static class Components
 {
@@ -515,7 +515,7 @@ internal static class Components
     /// design. A value test would make dimensional validity depend on a number: a
     /// document naming a dimensionless parameter that happens to be zero would
     /// validate at nominal and then fail with a units error partway through a sweep
-    /// when the optimiser moved it off zero. Dimensions are a property of what was
+    /// when the optimizer moved it off zero. Dimensions are a property of what was
     /// written and must not change under a parameter override.
     /// </para>
     /// <para>

@@ -65,7 +65,7 @@ internal static class DriftTubes
             """);
 
     /// <summary>
-    /// The same tube on the axis of a solved cylindrical bore, whose earthed wall lies inside the
+    /// The same tube on the axis of a solved cylindrical bore, whose grounded wall lies inside the
     /// density grid - so the run is cylindrical, and the wall absorbs.
     /// </summary>
     /// <param name="spaceCharge">The space-charge method, or null for none.</param>

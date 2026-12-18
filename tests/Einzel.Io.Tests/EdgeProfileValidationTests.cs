@@ -18,7 +18,7 @@ namespace Einzel.Io.Tests;
 /// </para>
 /// <para>
 /// The first is the <b>sixth</b> configuration the start-at-rest guard has had to learn,
-/// after the DC, the drive, the 3D arm, the solved stages and an analytic element energised
+/// after the DC, the drive, the 3D arm, the solved stages and an analytic element energized
 /// only by a phase. Its own remarks predicted this: a new way to hold a potential is a new
 /// configuration.
 /// </para>
@@ -73,7 +73,7 @@ public sealed class EdgeProfileValidationTests
         ModelValidator.Validate(ModelJson.Parse(Head + Field(stages, stageVolts) + Tail));
 
     /// <summary>
-    /// A profiled board is the only thing energised, and the source starts at rest. The
+    /// A profiled board is the only thing energized, and the source starts at rest. The
     /// board is worth hundreds of volts across the box, so the model is perfectly runnable -
     /// and it used to be refused as an instrument in which nothing could move an ion.
     /// </summary>
@@ -89,17 +89,17 @@ public sealed class EdgeProfileValidationTests
     }
 
     /// <summary>
-    /// The control: a board at earth really cannot move anything, and the refusal must
+    /// The control: a board at ground really cannot move anything, and the refusal must
     /// survive. Without this, filling the gap above could have been "always true".
     /// </summary>
     [Fact]
-    public void AnEarthedProfiledBoardStillCannotMoveAnIonFromRest()
+    public void AnGroundedProfiledBoardStillCannotMoveAnIonFromRest()
     {
-        var earthed = ModelValidator.Validate(ModelJson.Parse(
+        var grounded = ModelValidator.Validate(ModelJson.Parse(
             Head.Replace("\"value\": -400", "\"value\": 0", StringComparison.Ordinal)
             + Field("", "boardVolts") + Tail));
 
-        Assert.Contains(earthed.Errors, e => e.Path == "/source/accelerationPotential");
+        Assert.Contains(grounded.Errors, e => e.Path == "/source/accelerationPotential");
     }
 
     /// <summary>

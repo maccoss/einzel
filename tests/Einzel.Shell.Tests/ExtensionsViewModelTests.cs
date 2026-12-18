@@ -9,11 +9,11 @@ namespace Einzel.Shell.Tests;
 
 /// <summary>
 /// The extension manager's own decisions, which are LIC-2's second half: an extension
-/// carries a licence and the manager surfaces it.
+/// carries a license and the manager surfaces it.
 /// </summary>
 /// <remarks>
 /// The listing itself is <see cref="ExtensionCommand"/>'s. What is pinned here is what a
-/// reader sees, and two of those matter more than the rest: an <b>undeclared</b> licence
+/// reader sees, and two of those matter more than the rest: an <b>undeclared</b> license
 /// says so rather than showing blank, and the sandbox's <b>unenforced</b> containment
 /// reaches the pane. The second is the one a window would most plausibly drop, since it is
 /// a safety statement with no row of its own.
@@ -48,28 +48,28 @@ public sealed class ExtensionsViewModelTests(ITestOutputHelper output) : IDispos
     private ShellSession Session() =>
         new(Project(), new JournalAuthor("test", AuthorKind.Human));
 
-    /// <summary>Scaffolds an extension, then optionally strips its declared licence.</summary>
-    private void Register(string name, bool withLicence)
+    /// <summary>Scaffolds an extension, then optionally strips its declared license.</summary>
+    private void Register(string name, bool withLicense)
     {
         Assert.Equal(0, Einzel.Cli.Program.Main(["ext", "register", name, "--project", _root]));
 
         var manifest = Path.Combine(_root, "extensions", name, "extension.json");
         Assert.True(File.Exists(manifest), manifest);
 
-        if (withLicence)
+        if (withLicense)
         {
             return;
         }
 
         // An extension that declares nothing. This is the case the pane exists for, and
-        // `ext register` scaffolds a licence precisely so it is not the default.
+        // `ext register` scaffolds a license precisely so it is not the default.
         var text = File.ReadAllText(manifest);
         using var document = System.Text.Json.JsonDocument.Parse(text);
         var stripped = new System.Text.Json.Nodes.JsonObject();
 
         foreach (var property in document.RootElement.EnumerateObject())
         {
-            if (string.Equals(property.Name, "licence", StringComparison.Ordinal))
+            if (string.Equals(property.Name, "license", StringComparison.Ordinal))
             {
                 continue;
             }
@@ -81,16 +81,16 @@ public sealed class ExtensionsViewModelTests(ITestOutputHelper output) : IDispos
     }
 
     /// <summary>
-    /// LIC-2: a declared licence is shown, and an undeclared one says NOT DECLARED rather
+    /// LIC-2: a declared license is shown, and an undeclared one says NOT DECLARED rather
     /// than showing an empty cell. A reader cannot recompute this field for themselves, so
     /// the extension most worth asking about must not be the one whose row is quietest.
     /// </summary>
     [Fact]
-    public void AnUndeclaredLicenceSaysSoRatherThanShowingNothing()
+    public void AnUndeclaredLicenseSaysSoRatherThanShowingNothing()
     {
         var session = Session();
-        Register("declared", withLicence: true);
-        Register("silent", withLicence: false);
+        Register("declared", withLicense: true);
+        Register("silent", withLicense: false);
 
         var manager = new ExtensionsViewModel(session);
         Assert.True(manager.Refresh());
@@ -98,19 +98,19 @@ public sealed class ExtensionsViewModelTests(ITestOutputHelper output) : IDispos
         var declared = Assert.Single(manager.Extensions, e => e.Name == "declared");
         var silent = Assert.Single(manager.Extensions, e => e.Name == "silent");
 
-        output.WriteLine($"declared: '{declared.Licence}' (declared {declared.LicenceDeclared})");
-        output.WriteLine($"silent:   '{silent.Licence}' (declared {silent.LicenceDeclared})");
+        output.WriteLine($"declared: '{declared.License}' (declared {declared.LicenseDeclared})");
+        output.WriteLine($"silent:   '{silent.License}' (declared {silent.LicenseDeclared})");
         output.WriteLine($"status:   {manager.Status}");
 
-        Assert.True(declared.LicenceDeclared);
-        Assert.NotEqual("NOT DECLARED", declared.Licence);
-        Assert.False(string.IsNullOrWhiteSpace(declared.Licence));
+        Assert.True(declared.LicenseDeclared);
+        Assert.NotEqual("NOT DECLARED", declared.License);
+        Assert.False(string.IsNullOrWhiteSpace(declared.License));
 
-        Assert.False(silent.LicenceDeclared);
-        Assert.Equal("NOT DECLARED", silent.Licence);
+        Assert.False(silent.LicenseDeclared);
+        Assert.Equal("NOT DECLARED", silent.License);
 
         Assert.Equal(1, manager.Undeclared);
-        Assert.Contains("no declared licence", manager.Status, StringComparison.Ordinal);
+        Assert.Contains("no declared license", manager.Status, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -123,7 +123,7 @@ public sealed class ExtensionsViewModelTests(ITestOutputHelper output) : IDispos
     public void WhatTheSandboxDoesNotEnforceReachesThePane()
     {
         var session = Session();
-        Register("sandboxed", withLicence: true);
+        Register("sandboxed", withLicense: true);
 
         var manager = new ExtensionsViewModel(session);
         Assert.True(manager.Refresh());
@@ -182,14 +182,14 @@ public sealed class ExtensionsViewModelTests(ITestOutputHelper output) : IDispos
     }
 
     /// <summary>
-    /// Amendment 25: every shell action is journalled as the CLI invocation that would
+    /// Amendment 25: every shell action is journaled as the CLI invocation that would
     /// reproduce it, so a human's session hands over to an agent in one vocabulary.
     /// </summary>
     [Fact]
-    public void ReadingTheListIsJournalledAsTheCommandThatWouldReproduceIt()
+    public void ReadingTheListIsJournaledAsTheCommandThatWouldReproduceIt()
     {
         var session = Session();
-        Register("declared", withLicence: true);
+        Register("declared", withLicense: true);
 
         Assert.True(new ExtensionsViewModel(session).Refresh());
 

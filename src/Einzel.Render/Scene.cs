@@ -1,8 +1,8 @@
 namespace Einzel.Render;
 
-/// <summary>A point on the page, in millimetres from the top-left corner.</summary>
-/// <param name="X">Distance right, in millimetres.</param>
-/// <param name="Y">Distance down, in millimetres.</param>
+/// <summary>A point on the page, in millimeters from the top-left corner.</summary>
+/// <param name="X">Distance right, in millimeters.</param>
+/// <param name="Y">Distance down, in millimeters.</param>
 /// <remarks>
 /// Y increases downward because both output formats and every illustration
 /// program agree on that, and the one place a flip belongs is the world-to-page
@@ -24,9 +24,9 @@ public enum DashStyle
 }
 
 /// <summary>How a path is painted.</summary>
-/// <param name="Stroke">Stroke colour as a hex triplet, or null for no stroke.</param>
-/// <param name="WidthMm">Stroke width, in millimetres.</param>
-/// <param name="Fill">Fill colour as a hex triplet, or null for no fill.</param>
+/// <param name="Stroke">Stroke color as a hex triplet, or null for no stroke.</param>
+/// <param name="WidthMm">Stroke width, in millimeters.</param>
+/// <param name="Fill">Fill color as a hex triplet, or null for no fill.</param>
 /// <param name="Dash">Dash pattern.</param>
 /// <param name="Opacity">Opacity, 0 to 1.</param>
 public sealed record PathStyle(
@@ -37,7 +37,7 @@ public sealed record PathStyle(
     double Opacity = 1.0);
 
 /// <summary>A polyline or polygon on the page.</summary>
-/// <param name="Points">The vertices, in page millimetres.</param>
+/// <param name="Points">The vertices, in page millimeters.</param>
 /// <param name="Closed">Whether the last vertex joins back to the first.</param>
 /// <param name="Style">How it is painted.</param>
 /// <param name="Layer">What this path depicts, carried to the output as a group.</param>
@@ -65,7 +65,7 @@ public enum TextAnchor
     /// <summary>The anchor is the left end of the run.</summary>
     Start,
 
-    /// <summary>The anchor is the centre of the run.</summary>
+    /// <summary>The anchor is the center of the run.</summary>
     Middle,
 
     /// <summary>The anchor is the right end of the run.</summary>
@@ -74,14 +74,14 @@ public enum TextAnchor
 
 /// <summary>A text run on the page.</summary>
 /// <param name="Text">The characters.</param>
-/// <param name="At">Where the run is anchored, in page millimetres.</param>
+/// <param name="At">Where the run is anchored, in page millimeters.</param>
 /// <param name="SizePt">Type size, in points.</param>
 /// <param name="Anchor">Which end of the run the anchor is.</param>
-/// <param name="Colour">Colour as a hex triplet.</param>
+/// <param name="Color">Color as a hex triplet.</param>
 /// <param name="Layer">What this text is for, carried to the output as a group.</param>
 /// <remarks>
 /// A run, not an outline. RND-6 requires labels, dimensions and axis annotations to
-/// stay selectable and editable in the output, so a figure can be relabelled for a
+/// stay selectable and editable in the output, so a figure can be relabeled for a
 /// different venue without regenerating it. Both writers emit real text operators;
 /// neither converts a glyph to a path.
 /// </remarks>
@@ -90,14 +90,14 @@ public sealed record SceneText(
     PagePoint At,
     double SizePt = 7.0,
     TextAnchor Anchor = TextAnchor.Start,
-    string Colour = "#1a1a1a",
+    string Color = "#1a1a1a",
     string Layer = "labels");
 
 /// <summary>
 /// A finished figure, in page coordinates and independent of output format.
 /// </summary>
-/// <param name="WidthMm">Page width, in millimetres.</param>
-/// <param name="HeightMm">Page height, in millimetres.</param>
+/// <param name="WidthMm">Page width, in millimeters.</param>
+/// <param name="HeightMm">Page height, in millimeters.</param>
 /// <param name="Paths">Paths, in paint order.</param>
 /// <param name="Texts">Text runs, painted above the paths.</param>
 /// <param name="Provenance">

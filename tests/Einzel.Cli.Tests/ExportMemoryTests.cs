@@ -66,8 +66,8 @@ public sealed class ExportMemoryTests(ITestOutputHelper output) : IDisposable
         var model = Path.Combine(_root, "pair.json");
         Assert.Equal(0, Program.Main(["new", model, "--from-example", "parallel-plate-gap-3d"]));
 
-        // The same element twice, at two cell sizes: half a millimetre, about a million nodes and
-        // megabytes of solve, then two millimetres, a sixty-fourth of that.
+        // The same element twice, at two cell sizes: half a millimeter, about a million nodes and
+        // megabytes of solve, then two millimeters, a sixty-fourth of that.
         var document = JsonNode.Parse(File.ReadAllText(model))!;
         var fields = document["fields"]!.AsArray();
         fields.Add(fields[0]!.DeepClone());

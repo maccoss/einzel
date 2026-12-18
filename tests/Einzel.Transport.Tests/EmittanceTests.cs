@@ -63,7 +63,7 @@ public sealed class EmittanceTests(ITestOutputHelper output)
         var exact = 2.0 / 3.0 * SizeM * DivergenceRad;
 
         output.WriteLine($"exact    {exact * 1e6:F6} mm.mrad");
-        output.WriteLine($"measured {emittance.MillimetreMilliradian:F6} mm.mrad");
+        output.WriteLine($"measured {emittance.MillimeterMilliradian:F6} mm.mrad");
 
         Assert.Equal(exact, emittance.GeometricM, 15);
 
@@ -108,14 +108,14 @@ public sealed class EmittanceTests(ITestOutputHelper output)
         output.WriteLine($"axial speed    {axialSpeed:F1} m/s at 10 V");
         output.WriteLine($"thermal speed  {thermalSpeed:F2} m/s at {TemperatureK:F0} K");
         output.WriteLine($"closed form    {exact * 1e6:F4} mm.mrad");
-        output.WriteLine($"ensemble       {emittance.MillimetreMilliradian:F4} mm.mrad from {Ions} ions");
+        output.WriteLine($"ensemble       {emittance.MillimeterMilliradian:F4} mm.mrad from {Ions} ions");
         output.WriteLine($"difference     {error:P2}");
 
         var (value, interval, _, _) = emittance.Geometric();
         output.WriteLine(
             $"as reported    {value.SiValue * 1e6:F4} +/- {interval.WidthSi * 0.5e6:F4} mm.mrad (68%)");
 
-        // Six thousand ions place a second moment to about a per cent.
+        // Six thousand ions place a second moment to about a percent.
         Assert.True(error < 0.03, $"the ensemble emittance is off the closed form by {error:P2}");
     }
 
@@ -157,9 +157,9 @@ public sealed class EmittanceTests(ITestOutputHelper output)
 
         var drift = Math.Abs(after.GeometricM - before.GeometricM) / before.GeometricM;
 
-        output.WriteLine($"before  {before.MillimetreMilliradian:F6} mm.mrad, "
+        output.WriteLine($"before  {before.MillimeterMilliradian:F6} mm.mrad, "
             + $"size {before.RmsSizeM * 1e3:F4} mm, alpha {before.TwissAlpha:F4}");
-        output.WriteLine($"after   {after.MillimetreMilliradian:F6} mm.mrad, "
+        output.WriteLine($"after   {after.MillimeterMilliradian:F6} mm.mrad, "
             + $"size {after.RmsSizeM * 1e3:F4} mm, alpha {after.TwissAlpha:F4}");
         output.WriteLine($"change  {drift:E3}");
 
@@ -174,9 +174,9 @@ public sealed class EmittanceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void AccelerationDampsTheGeometricEmittanceButNotTheNormalised()
+    public void AccelerationDampsTheGeometricEmittanceButNotTheNormalized()
     {
-        // Adiabatic damping, and the reason the normalised emittance is the one
+        // Adiabatic damping, and the reason the normalized emittance is the one
         // worth quoting. An axial field leaves transverse velocity alone while
         // raising the axial velocity, so every divergence angle shrinks by the
         // speed ratio and the packet looks better without anything having
@@ -184,7 +184,7 @@ public sealed class EmittanceTests(ITestOutputHelper output)
         //
         // The cloud is deterministic and every ion shares its axial dynamics, so
         // the map is exactly linear and the ratio is exactly the speed ratio.
-        const double FieldVoltsPerMetre = 2.0e5;
+        const double FieldVoltsPerMeter = 2.0e5;
         const double DistanceM = 0.050;
 
         var species = Peptide;
@@ -194,21 +194,21 @@ public sealed class EmittanceTests(ITestOutputHelper output)
 
         var before = Emittance.FromPacket(cloud, Across, Axis);
 
-        var field = UniformField.Create(new Vec3(FieldVoltsPerMetre, 0.0, 0.0));
+        var field = UniformField.Create(new Vec3(FieldVoltsPerMeter, 0.0, 0.0));
         var after = Emittance.FromPacket(
             FlyToPlane(cloud, species, field, DistanceM), Across, Axis);
 
         // Energy conservation gives the final speed with no reference to the run.
-        var gained = species.ChargeSi * FieldVoltsPerMetre * DistanceM;
+        var gained = species.ChargeSi * FieldVoltsPerMeter * DistanceM;
         var finalSpeed = Math.Sqrt((initialSpeed * initialSpeed) + (2.0 * gained / species.MassSi));
 
         var expectedRatio = initialSpeed / finalSpeed;
         var observedRatio = after.GeometricM / before.GeometricM;
 
-        var normalisedChange =
-            Math.Abs(after.NormalisedM - before.NormalisedM) / before.NormalisedM;
+        var normalizedChange =
+            Math.Abs(after.NormalizedM - before.NormalizedM) / before.NormalizedM;
 
-        // The naive normalisation, kept as a control. It is the geometric
+        // The naive normalization, kept as a control. It is the geometric
         // emittance times beta-gamma, and it is *not* invariant: beta-gamma is
         // built from the total speed while a divergence is measured against the
         // axial one, and the paraxial term between them shrinks as the beam is
@@ -218,10 +218,10 @@ public sealed class EmittanceTests(ITestOutputHelper output)
             / (before.GeometricM * before.BetaGamma);
 
         output.WriteLine($"speed        {initialSpeed:F1} -> {finalSpeed:F1} m/s");
-        output.WriteLine($"geometric    {before.MillimetreMilliradian:F6} -> "
-            + $"{after.MillimetreMilliradian:F6} mm.mrad");
+        output.WriteLine($"geometric    {before.MillimeterMilliradian:F6} -> "
+            + $"{after.MillimeterMilliradian:F6} mm.mrad");
         output.WriteLine($"ratio        {observedRatio:F9}, expected {expectedRatio:F9}");
-        output.WriteLine($"normalised   changed by {normalisedChange:E3}");
+        output.WriteLine($"normalized   changed by {normalizedChange:E3}");
         output.WriteLine($"  via beta-gamma instead: {naiveChange:E3}");
 
         Assert.True(
@@ -229,8 +229,8 @@ public sealed class EmittanceTests(ITestOutputHelper output)
             $"geometric emittance fell by {observedRatio:F9}, expected {expectedRatio:F9}");
 
         Assert.True(
-            normalisedChange < 1.0e-13,
-            $"the normalised emittance changed by {normalisedChange:E3} across an accelerating stage");
+            normalizedChange < 1.0e-13,
+            $"the normalized emittance changed by {normalizedChange:E3} across an accelerating stage");
 
         // Half the mean squared divergence, which for this lattice is 2 mrad
         // scaled by the lattice's own mean square. Asserted rather than remarked
@@ -240,7 +240,7 @@ public sealed class EmittanceTests(ITestOutputHelper output)
 
         Assert.True(
             naiveChange > 0.3 * paraxial,
-            $"the beta-gamma normalisation should miss by about {paraxial:E3}, missed by {naiveChange:E3}");
+            $"the beta-gamma normalization should miss by about {paraxial:E3}, missed by {naiveChange:E3}");
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public sealed class EmittanceTests(ITestOutputHelper output)
         var linear = Kick(cloud, y => -y / FocalLengthM);
 
         // A cubic term sized to matter at the edge of the packet and to be
-        // negligible at its centre, which is what spherical aberration is.
+        // negligible at its center, which is what spherical aberration is.
         var aberrated = Kick(cloud, y => (-y / FocalLengthM) - (4.0e6 * y * y * y));
 
         var linearEmittance = Emittance.FromPacket(linear, Across, Axis);
@@ -274,10 +274,10 @@ public sealed class EmittanceTests(ITestOutputHelper output)
         var linearChange = Math.Abs(linearEmittance.GeometricM - before.GeometricM) / before.GeometricM;
         var growth = aberratedEmittance.GeometricM / before.GeometricM;
 
-        output.WriteLine($"before     {before.MillimetreMilliradian:F6} mm.mrad");
-        output.WriteLine($"ideal lens {linearEmittance.MillimetreMilliradian:F6} mm.mrad "
+        output.WriteLine($"before     {before.MillimeterMilliradian:F6} mm.mrad");
+        output.WriteLine($"ideal lens {linearEmittance.MillimeterMilliradian:F6} mm.mrad "
             + $"(changed by {linearChange:E3})");
-        output.WriteLine($"aberrated  {aberratedEmittance.MillimetreMilliradian:F6} mm.mrad "
+        output.WriteLine($"aberrated  {aberratedEmittance.MillimeterMilliradian:F6} mm.mrad "
             + $"({growth:F3}x)");
 
         // Both lenses converge the packet, so both should read alpha positive.

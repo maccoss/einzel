@@ -14,7 +14,7 @@ namespace Einzel.Cli.Tests;
 /// The drift tube's field is analytic, so with calibration off nothing is solved and nothing is
 /// piloted, and an estimate's seconds are the density's stepping alone: a fraction of the flight
 /// stepped is that fraction of the seconds, to within a step - on a 513 by 513 grid a few
-/// hundred of them, so a fraction is resolved to a per cent.
+/// hundred of them, so a fraction is resolved to a percent.
 /// </remarks>
 public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
 {
@@ -137,7 +137,7 @@ public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void AHoldThenExtractIsPilotedThroughTheExtraction()
     {
-        string Extracting(double voltsPerMetre) => Model("tube-plain", document =>
+        string Extracting(double voltsPerMeter) => Model("tube-plain", document =>
         {
             document["parameters"] = JsonNode.Parse("""{ "pushField": { "value": 0.0, "unit": "V/m" } }""");
             document["fields"]![0] = JsonNode.Parse("""{ "type": "uniform", "field": { "expression": [ "pushField", "0", "0" ] } }""");
@@ -146,7 +146,7 @@ public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
                 $$"""
                 [ { "name": "hold", "duration": { "value": 3, "unit": "us" } },
                   { "name": "extract", "duration": { "value": 3, "unit": "us" }, "mode": "trajectory",
-                    "set": { "pushField": { "value": {{voltsPerMetre}}, "unit": "V/m" } } } ]
+                    "set": { "pushField": { "value": {{voltsPerMeter}}, "unit": "V/m" } } } ]
                 """));
         });
 
@@ -288,7 +288,7 @@ public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
     /// <remarks>
     /// Against the same timeline with the extraction pushing nothing, so that whatever the
     /// extraction holds cannot matter to the hold: the two estimates must step the hold alike.
-    /// Read in the extraction, the hold's first instant sees two megavolts a metre and is
+    /// Read in the extraction, the hold's first instant sees two megavolts a meter and is
     /// stepped thousands of times over.
     /// </remarks>
     [Fact]

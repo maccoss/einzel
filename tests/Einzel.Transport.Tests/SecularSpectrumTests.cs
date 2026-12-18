@@ -209,7 +209,7 @@ public sealed class SecularSpectrumTests(ITestOutputHelper output)
     [Fact]
     public void APeakStoppedByTheBandEdgeIsAViolationRatherThanAnAnswer()
     {
-        // The same failure the optimiser's optimum-at-bound warning exists for: a
+        // The same failure the optimizer's optimum-at-bound warning exists for: a
         // peak at the edge of the searched band looks exactly like a real one, and
         // the only thing that distinguishes them is that the band was declared
         // rather than discovered.

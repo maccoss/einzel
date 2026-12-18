@@ -68,7 +68,7 @@ public sealed partial class MainWindow : Window, IDisposable
     /// <summary>The panels that have been read since the model last changed.</summary>
     /// <remarks>
     /// The cheap ones - timeline, project, extensions - are read the first time their tab is
-    /// opened rather than when the window opens, because each read is journalled as a
+    /// opened rather than when the window opens, because each read is journaled as a
     /// command, and a journal that opens with five reads nobody asked for buries the ones
     /// they did. An edit forgets the timeline and the project, which it can change.
     /// </remarks>
@@ -226,7 +226,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _host.DoubleTapped += (_, _) => _view?.Fit(_view.View);
 
         // On the list rather than in the template, so every row's box reports here whatever
-        // the list has been rebuilt into. Tunnelling for the keys, because a text box may
+        // the list has been rebuilt into. Tunneling for the keys, because a text box may
         // take Enter for itself before it bubbles.
         _parameters.AddHandler(InputElement.KeyDownEvent, OnValueKey, RoutingStrategies.Tunnel);
         _parameters.AddHandler(InputElement.LostFocusEvent, OnValueLeft, RoutingStrategies.Bubble);
@@ -363,7 +363,7 @@ public sealed partial class MainWindow : Window, IDisposable
     /// <param name="source">Template or example.</param>
     /// <param name="name">Which one.</param>
     /// <remarks>
-    /// Written by the same command object <c>einzel new</c> calls, and journalled as that
+    /// Written by the same command object <c>einzel new</c> calls, and journaled as that
     /// line - see <see cref="ShellSession.New"/>. An existing file is refused by the command
     /// rather than overwritten, and the refusal is shown.
     /// </remarks>
@@ -1233,7 +1233,7 @@ public sealed partial class MainWindow : Window, IDisposable
     /// <summary>Shows whether the model validates, and what the tree last had to say.</summary>
     /// <param name="refused">Whether the last thing asked of the tree was refused.</param>
     /// <remarks>
-    /// Three states and three colours: a model that validates, a model that does not, and a
+    /// Three states and three colors: a model that validates, a model that does not, and a
     /// request that was turned down while the model stayed as it was. The last two read
     /// differently on purpose - one is about the document, the other is about what was just
     /// typed, and a person should not have to read the sentence to know which.

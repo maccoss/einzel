@@ -74,9 +74,9 @@ public sealed class WatchedRunTests(ITestOutputHelper output) : IDisposable
     /// <remarks>
     /// <para>
     /// <b>Sized so that the run has steps to watch</b>, which the routing fixture this is
-    /// modelled on deliberately is not. There the hold is one step and the push is one, so a
+    /// modeled on deliberately is not. There the hold is one step and the push is one, so a
     /// watch would report twice and a test of ordering would have nothing to order. Here the
-    /// push runs at a field whose Courant limit is a fraction of a micrometre-scale cell, so
+    /// push runs at a field whose Courant limit is a fraction of a micrometer-scale cell, so
     /// the second phase is about a hundred steps while the first is still one.
     /// </para>
     /// <para>
@@ -261,20 +261,20 @@ public sealed class WatchedRunTests(ITestOutputHelper output) : IDisposable
         var watched = ViewportCommand.Watch(path, new Collector(everySteps: 1));
         var unwatched = ViewportCommand.Watch(path, new Collector(everySteps: 0));
 
-        Assert.Equal(unwatched.PeakDensityPerCubicMetre, watched.PeakDensityPerCubicMetre);
+        Assert.Equal(unwatched.PeakDensityPerCubicMeter, watched.PeakDensityPerCubicMeter);
         Assert.Equal(unwatched.DensityAtUs, watched.DensityAtUs);
         Assert.Equal(unwatched.Density.Count, watched.Density.Count);
 
         output.WriteLine(
-            $"peak {watched.PeakDensityPerCubicMetre:G17} watched, "
-            + $"{unwatched.PeakDensityPerCubicMetre:G17} not");
+            $"peak {watched.PeakDensityPerCubicMeter:G17} watched, "
+            + $"{unwatched.PeakDensityPerCubicMeter:G17} not");
 
         for (var k = 0; k < unwatched.Density.Count; k++)
         {
             var a = unwatched.Density[k];
             var b = watched.Density[k];
 
-            Assert.Equal(a.DensityPerCubicMetre, b.DensityPerCubicMetre);
+            Assert.Equal(a.DensityPerCubicMeter, b.DensityPerCubicMeter);
             Assert.Equal(a.VerticesMm.Count, b.VerticesMm.Count);
 
             for (var i = 0; i < a.VerticesMm.Count; i++)

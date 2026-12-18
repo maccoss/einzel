@@ -394,7 +394,7 @@ public sealed class RevolveSolveTests(ITestOutputHelper output)
     /// +rodHalfWidth and then closes with a corner at the same half-width: the run's last
     /// vertex arrives at 3.0000000000000009 mm and the corner is written 3.0000000000000001,
     /// so the edge between them slopes by 8.7e-19 m over three millimeters of radius. Tested
-    /// against zero that is not an annular disc but a cone of slope 2e15, whose quadratic is
+    /// against zero that is not an annular disk but a cone of slope 2e15, whose quadratic is
     /// so ill-conditioned that its root is lost and the crossing simply disappears.
     /// </para>
     /// <para>

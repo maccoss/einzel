@@ -9,10 +9,10 @@ namespace Einzel.Fields.Analytic;
 /// <remarks>
 /// <para>
 /// <b>An analytic field has no extent, because a formula does not.</b> That is harmless
-/// while such a field is an idealisation of a whole instrument — a uniform field, a
+/// while such a field is an idealization of a whole instrument — a uniform field, a
 /// retarding half-space — and stops being harmless the moment one is an exact statement of
 /// a real device sitting <i>next to</i> another. A quadro-logarithmic potential grows as z
-/// squared, so an orbital analyser declared beside the trap that injects it puts an
+/// squared, so an orbital analyzer declared beside the trap that injects it puts an
 /// enormous field across that trap, and the two instruments cannot be composed even though
 /// superposition is exact and the sequencer can express the handover.
 /// </para>
@@ -23,7 +23,7 @@ namespace Einzel.Fields.Analytic;
 /// largest potential anywhere on the boundary and reports it as a non-suppressible
 /// violation, in volts, because it is exactly the energy error per crossing. Placing the
 /// box where the field has decayed is what makes it small, and a region is a statement
-/// about where an idealisation applies rather than a conductor.
+/// about where an idealization applies rather than a conductor.
 /// </para>
 /// <para>
 /// Wrapping rather than teaching every analytic field about bounds — the precedent
@@ -38,7 +38,7 @@ public class BoundedField : IElectrostaticField
 
     /// <summary>Wraps a field so that it is silent outside a box.</summary>
     /// <param name="inner">The field to bound.</param>
-    /// <param name="region">The box, in metres.</param>
+    /// <param name="region">The box, in meters.</param>
     /// <exception cref="ArgumentNullException">Either argument is null.</exception>
     protected BoundedField(IElectrostaticField inner, FieldRegion region)
     {
@@ -59,7 +59,7 @@ public class BoundedField : IElectrostaticField
     /// Wraps a field so it is silent outside a box, keeping any time dependence.
     /// </summary>
     /// <param name="inner">The field to bound.</param>
-    /// <param name="region">The box, in metres.</param>
+    /// <param name="region">The box, in meters.</param>
     /// <returns>A bounded field of the same kind as the one given.</returns>
     /// <remarks>
     /// <b>The driven case is chosen by what the field IS, not by what the caller asks

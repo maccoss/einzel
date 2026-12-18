@@ -28,7 +28,7 @@ public enum FigureFormat
 
 /// <summary>The plane a section is cut on.</summary>
 /// <param name="Normal">The plane normal, as three components.</param>
-/// <param name="OffsetMm">How far along the normal from the origin, in millimetres.</param>
+/// <param name="OffsetMm">How far along the normal from the origin, in millimeters.</param>
 /// <param name="AcrossMm">
 /// Which direction should run across the page, as three components, or null to
 /// let the renderer choose.
@@ -68,10 +68,10 @@ public sealed record RenderSpec
     /// <summary>The plane to cut on. Defaults to the plane of a 2D model.</summary>
     public PlaneSpec? Plane { get; init; }
 
-    /// <summary>Page width, in millimetres. The height follows from the aspect ratio.</summary>
+    /// <summary>Page width, in millimeters. The height follows from the aspect ratio.</summary>
     public double WidthMm { get; init; } = 160.0;
 
-    /// <summary>Blank margin around the drawing, in millimetres.</summary>
+    /// <summary>Blank margin around the drawing, in millimeters.</summary>
     public double MarginMm { get; init; } = 10.0;
 
     /// <summary>How many equipotentials to draw, or zero for none.</summary>

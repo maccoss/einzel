@@ -12,7 +12,7 @@ namespace Einzel.Cli.Tests;
 /// A run whose phases are not all in the same transport description (SEQ-1).
 /// </summary>
 /// <remarks>
-/// The instrument this exists for is ordinary: ions are collected and thermalised in a
+/// The instrument this exists for is ordinary: ions are collected and thermalized in a
 /// gas-filled trap, where the right description is a density, then extracted into vacuum
 /// and flown, where it is trajectories. The two modes have been peers since REG-1's seam
 /// was built; what was missing was a run that could hold both.
@@ -39,7 +39,7 @@ public sealed class SequencedRunTests(ITestOutputHelper output)
       "sequence": [
         { "name": "settle",     "duration": { "value": 1, "unit": "us" },
           "mode": "trajectory" },
-        { "name": "thermalise", "duration": { "value": 20, "unit": "us" },
+        { "name": "thermalize", "duration": { "value": 20, "unit": "us" },
           "mode": "diffusion" },
         { "name": "extract",    "duration": { "value": 5, "unit": "us" },
           "mode": "trajectory" }
@@ -133,14 +133,14 @@ public sealed class SequencedRunTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The packet stops travelling when it becomes a density, and that is the physics.
+    /// The packet stops traveling when it becomes a density, and that is the physics.
     /// </summary>
     /// <remarks>
     /// <para>
     /// <b>A conversion changes the description, and here it visibly changes what the
     /// packet does.</b> Flying, the ions carry the momentum they were launched with and
     /// the centroid advances. As a density in a field-free region the drift is muE with
-    /// E = 0, so it does not advance at all — a thermalised packet with nothing pushing
+    /// E = 0, so it does not advance at all — a thermalized packet with nothing pushing
     /// it stays where it is.
     /// </para>
     /// <para>
@@ -151,24 +151,24 @@ public sealed class SequencedRunTests(ITestOutputHelper output)
     /// </para>
     /// <para>
     /// It also pins the half that must survive. Position is the one thing both
-    /// descriptions carry, so a conversion that deposited or sampled off-centre would
-    /// move the centroid — and half a millimetre is well inside the packet while being
+    /// descriptions carry, so a conversion that deposited or sampled off-center would
+    /// move the centroid — and half a millimeter is well inside the packet while being
     /// far outside a deposit's half-cell.
     /// </para>
     /// </remarks>
     [Fact]
-    public void ThePacketStopsTravellingWhenItBecomesADensity()
+    public void ThePacketStopsTravelingWhenItBecomesADensity()
     {
         var (model, field, gas) = Load();
 
         var outcome = SequencedRun.Execute(model, field, gas);
 
         var settled = outcome.Phases[0].CentroidMm[0];
-        var thermalised = outcome.Phases[1].CentroidMm[0];
+        var thermalized = outcome.Phases[1].CentroidMm[0];
 
         output.WriteLine($"launched at      x = 10.0000 mm");
         output.WriteLine($"after settle     x = {settled:F4} mm  (flying, 1 us)");
-        output.WriteLine($"after thermalise x = {thermalised:F4} mm  (a density, 20 us)");
+        output.WriteLine($"after thermalize x = {thermalized:F4} mm  (a density, 20 us)");
 
         // Flying, it advanced: 5 V gives m/z 500 about 1.39 mm/us.
         Assert.True(
@@ -176,7 +176,7 @@ public sealed class SequencedRunTests(ITestOutputHelper output)
             $"a packet launched at 5 V should advance about 1.4 mm in 1 us, and reached {settled}");
 
         // As a density in no field it does not, over twenty times as long.
-        Assert.Equal(settled, thermalised, 0.5);
+        Assert.Equal(settled, thermalized, 0.5);
     }
 
     /// <summary>
@@ -394,7 +394,7 @@ public sealed class SequencedRunTests(ITestOutputHelper output)
     /// <remarks>
     /// <para>
     /// <b>This is the instrument SEQ-1 exists for</b>, and the ordering is not incidental
-    /// to it: ions are collected and thermalised in a gas-filled trap, where the right
+    /// to it: ions are collected and thermalized in a gas-filled trap, where the right
     /// description is a density, and only then extracted into vacuum and flown. A build
     /// that could only start in the trajectory description could not express the device
     /// the requirement was written about.

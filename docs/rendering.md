@@ -17,7 +17,7 @@ connects them any more.
 
 So the pipeline produces **paths, not pixels** (RND-3), and **text stays text**
 (RND-6): every label is a real text run in both formats, so a figure can be
-relabelled for a different venue without regenerating it. Nothing converts a glyph
+relabeled for a different venue without regenerating it. Nothing converts a glyph
 to an outline.
 
 A **render spec is text** (RND-2) - a small JSON file in `figures/`, versioned
@@ -183,14 +183,14 @@ accident, and it survives being pasted into a slide.
 
 ## Both formats come from one scene
 
-`Scene` is paths and text runs in page millimetres. SVG and PDF are two writers over
+`Scene` is paths and text runs in page millimeters. SVG and PDF are two writers over
 it, so a figure cannot come out different in one format than in the other - which is
 the failure mode of a pipeline where each format re-derives the drawing.
 
 **The PDF writer is hand-written, and LIC-1 is the reason** as much as weight. The
 capable PDF libraries in .NET are variously GPL, AGPL, or dual-licensed in a way that
 has to be re-checked per release, and a figure writer is not where this project wants
-a licence question. What a section figure needs - paths, strokes, fills, and text in
+a license question. What a section figure needs - paths, strokes, fills, and text in
 a base font - is a few hundred lines of a format stable since 1993. Text is set in
 Helvetica, one of the fourteen fonts every reader must have, so nothing is embedded.
 
@@ -417,7 +417,7 @@ the transport is not the renderer's job.
 
 On the corpus drift tube, 33 frames over 200 µs:
 
-| frame | contours | packet centre | packet width |
+| frame | contours | packet center | packet width |
 | --- | --- | --- | --- |
 | 0 | 12 | 21.98 mm | 23.97 mm |
 | 8 | 10 | 43.82 mm | 42.29 mm |
@@ -474,7 +474,7 @@ the flight and the last frames show an ion that is not stationary but finished; 
 
 ### No video, and that is LIC-1
 
-Nothing here rasterises, and a GPL dependency is forbidden in the default build — ffmpeg
+Nothing here rasterizes, and a GPL dependency is forbidden in the default build — ffmpeg
 is exactly what would be reached for. What comes out is a numbered sequence of vector
 frames; assembling them is an out-of-process step with a tool the user supplies, so its
 absence degrades a feature rather than blocking the platform.
@@ -484,7 +484,7 @@ absence degrades a feature rather than blocking the platform.
 A model with no declared solve domain takes its extent from the instrument's own points,
 and those used to be the source and the detector alone. **In a reflectron they are the
 same point** — the ion is caught where it launched — so the page was a box a tenth of a
-millimetre across while the ion travelled 1.3 m into the mirror and back.
+millimeter across while the ion traveled 1.3 m into the mirror and back.
 
 The scaffolded reflectron, which is the first thing anybody renders, drew its turning
 point at **x = 105,080 mm on a 160 mm page**. It had been doing so since sections were
@@ -507,7 +507,7 @@ which gets a packet by throwing away everything after the moment being looked at
 `einzel render section --at-us <t>` records the density at that instant and lets the run
 finish. On the corpus drift tube:
 
-| | density contours | packet centre on the page |
+| | density contours | packet center on the page |
 | --- | --- | --- |
 | at the end | **0** | - |
 | `--at-us 50` | 10 | 49.5 mm |
@@ -594,12 +594,12 @@ through it.
 ImageData and UnstructuredGrid, and consistency would argue for PolyData — but those exist to
 be read by ParaView for analysis and this exists to be read by a renderer for a picture. OBJ
 names each object, so every electrode arrives under the name the model author gave it, which
-is the same name a loss itemisation or an error message uses. ParaView reads it too, though
+is the same name a loss itemization or an error message uses. ParaView reads it too, though
 it merges the objects. Hand-written for the reason the PDF writer is (LIC-1).
 
-**Millimetres, stated in the header**, because OBJ carries no unit and most renderers treat
-one unit as one metre — which would make a 625 mm analyser 0.6 units long. §9 refuses an
-unlabelled quantity everywhere else and a mesh file is not an exception.
+**Millimeters, stated in the header**, because OBJ carries no unit and most renderers treat
+one unit as one meter — which would make a 625 mm analyzer 0.6 units long. §9 refuses an
+unlabeled quantity everywhere else and a mesh file is not an exception.
 
 **A latent bug found by validating the file rather than trusting it.** OBJ keeps *separate*
 index counters for positions and normals, and the writer advanced one for both. That is
@@ -622,10 +622,10 @@ thinner than a cell of a 48-cell grid over the whole solve domain. That was fixe
 extracting over the electrode's own bounding box — and the same failure came back through a
 ratio nobody had thought about.
 
-**An analyser's stripe is 4 mm thick and 635 mm long.** Its own bounding box is therefore as
+**An analyzer's stripe is 4 mm thick and 635 mm long.** Its own bounding box is therefore as
 badly proportioned as the domain was: 48 cells across the longest span gives 15 mm cells, the
 metal falls between two sample planes, and the surface is empty again. Worse, the padding that
-keeps a surface strictly inside its box was 8 per cent of the *largest* extent applied to
+keeps a surface strictly inside its box was 8 percent of the *largest* extent applied to
 *every* axis — 50.8 mm of padding onto a 4 mm board, inflating its thinnest direction
 twenty-six-fold before the sampling even started.
 
@@ -660,7 +660,7 @@ axis lands on the floor of 4 cells at 5.8 mm each: the plate meshes at **16.94 m
 cross-section's prism is drawn to. A figure that needs a dimension should carry a declared
 one, which is measured from the model rather than from the picture — that is what
 `dimensions` is for. Raising the per-axis floor tightens it at a cost in triangles, and the
-right floor is a judgement about what these meshes are for rather than a number to derive.
+right floor is a judgment about what these meshes are for rather than a number to derive.
 
 ## A section that cuts no metal says so
 
@@ -674,7 +674,7 @@ actionable half. "No conductor lies on this plane" sends a reader looking for a 
 nearest of them is 1 mm from this plane"* tells them they aimed at a 20-to-24 mm board and cut
 at 25, which is exactly the mistake that prompted this.
 
-**It is not a defect in the device.** Any stripe-on-boards analyser has all its electrodes off
+**It is not a defect in the device.** Any stripe-on-boards analyzer has all its electrodes off
 the plane the ion flies in, so the default section — the one containing the trajectory — is
 correctly empty of metal. The plane is moved with a render spec's `plane` block.
 
@@ -737,7 +737,7 @@ never jumps when the view turns and put a 767 mm by 30 mm mirror pair across the
 of the picture. It now fits the box each named view sees, field lines included, as the WPF
 viewport that preceded this one always did.
 
-**Provenance travels in the file** - `iTXt` chunks carry the engine and solver-behaviour
+**Provenance travels in the file** - `iTXt` chunks carry the engine and solver-behavior
 versions, the model and its hash, the view, and every warning the viewport earned, in UTF-8
 because warnings quote microseconds. **A validity violation hatches the bottom of the
 picture** (RND-11). What it does not draw is RND-11's `QUALIFIED` line naming the code: a
@@ -788,7 +788,7 @@ still the convention `render.extruded-depth` says it is.
   einzel lens (iso, side, and iso seen through) and the C-trap (iso, side) at 480 by 320.
 - **In the conductor's own color, darkened to 0.45 of it (`RimShade`), and not in the ink of
   the marks.** End-on the rim is all that is drawn of an electrode, so it has to say which
-  one it is - the trap's back plate at a kilovolt and its four earthed plates are two colors
+  one it is - the trap's back plate at a kilovolt and its four grounded plates are two colors
   there, a quadrupole's two rod pairs red and blue - and an outline in ink beside a
   detector's tile in ink would be two rectangles with nothing to tell them apart. **0.45
   because of the light**: a face square to x, y or z is drawn at 0.48, 0.66 or 0.83 of its
@@ -863,7 +863,7 @@ because the lines are only as good as the pixels they survive being resized into
 - **Printed boards were invisible.** An edge profile has no interior, so the level-set
   extraction every other shape uses found nothing, and the planar mirror pair was drawn as
   its end cap alone. Boards are now sheets on the domain edge, over the whole edge because
-  that is what `RasteriseEdgeProfile` fixes, in pieces broken at every profile knot and
+  that is what `RasterizeEdgeProfile` fixes, in pieces broken at every profile knot and
   colored by the profile at each piece's middle.
 - **A reflected solve was drawn as half an instrument.** The field composes `reflectAboutX`
   with the mirror image and the viewport did not, so a mirror pair had one mirror. Both halves
@@ -884,7 +884,7 @@ einzel render surface models/trap.json [--plane xy|xz|yz] [--offset-mm d] [--box
 
 SIMION's potential-energy view: one plane through the instrument, with the potential on it
 drawn as **height** above the plane - a wire mesh over a lightly shaded surface, colored by
-the potential with the same diverging ramp, centered on earth, that the viewport colors
+the potential with the same diverging ramp, centered on ground, that the viewport colors
 electrodes and equipotentials with. A conductor the plane cuts is a **flat dark plateau at its
 own potential**, and the free-space surface climbs to meet its edge, so a well between two
 higher electrodes is a valley and a quadrupole is a saddle between four plateaus.
@@ -896,9 +896,9 @@ z from -31.5 to 31.5 mm to the rods' ends:*
 `einzel render surface linear-ion-trap-3d.json --plane yz --offset-mm 0.3 --box-mm -14.25,-31.5,14.25,31.5 --cycle-mean`
 
 The picture is the template's axial well, read off the data (`--csv`) along the row nearest the
-axis (y = ±0.13 mm). The centre section's rods are plateaus at **0 V** and the end sections' at
+axis (y = ±0.13 mm). The center section's rods are plateaus at **0 V** and the end sections' at
 **3 V** (`endOffset`), each the median of over a thousand samples inside the rod. Along the axis
-the potential is **0.0005 V** at the trap's centre and stays under 0.04 V for |z| < 10 mm - the flat
+the potential is **0.0005 V** at the trap's center and stays under 0.04 V for |z| < 10 mm - the flat
 floor the ions sit on - then rises through 0.34 V at |z| = 15 mm and 1.4 V across the 1 mm gap
 between sections (|z| = 18.5 to 19.5 mm) to **3.85 V** at the middle of each end section
 (|z| = 25.5 mm). That is more than the end rods' 3 V because the 20 V end lenses reach in through
@@ -907,10 +907,10 @@ of the picture. So the well an ion trapped on axis sees is about **3.85 V deep**
 sections' middles and 3 V at their rods. The RF is 257 V zero to peak; drawn at any instant it would
 fill the picture and the 3 V would not be visible, which is what `--cycle-mean` is for.
 
-![The einzel lens's centre tube](figures/gallery-surface-einzel-lens.png)
+![The einzel lens's center tube](figures/gallery-surface-einzel-lens.png)
 
 *`einzel-lens`, its own half-plane drawn whole (y is the radius, mirrored), x from 14 to 82 mm:*
-`einzel render surface einzel-lens.json --box-mm 14,-10,82,10`. The 500 V centre tube is a block
+`einzel render surface einzel-lens.json --box-mm 14,-10,82,10`. The 500 V center tube is a block
 whose top is its plateau; the bore between its walls is the saddle a beam crosses, rising to
 499 V on the axis at the tube's middle - which is why a 1 keV beam is slowed but not stopped.
 
@@ -956,13 +956,13 @@ same whether the model is static or driven: of the conductors whose element was 
 point, the one it is deepest inside. Only those compete - a shape declared past its solve would
 otherwise win wherever it was deepest and hide a conductor another solve really has there. The
 field sums keep their own `ConductorAt` exactly as it was, because that names the surface an ion
-strikes in a loss itemisation (ACC-5): a static sum names the nearest member's conductor and a
+strikes in a loss itemization (ACC-5): a static sum names the nearest member's conductor and a
 driven one the first member containing the point, and a drawing is no place to change that.
 
 **The range a surface states is what its conductors hold**, where every field element is a solved
 geometry (`FieldProbe.AppliedRange`). A solve has no charge in it, so its potential is nowhere above
 the highest potential on its boundary or below the lowest, and the boundary is the conductors and
-the earthed edge; a reading outside that is the cubic interpolant overshooting beside a step, by an
+the grounded edge; a reading outside that is the cubic interpolant overshooting beside a step, by an
 amount that moves with the sampling. The shipped einzel lens, 0 and 500 V, read -25 to 500 V at 61
 samples, -32 to 500 at 241 and -14.8 to 537 at 1001, and the relief and the scale bar followed. Two
 layers fix it. **A sample on the face of a conductor carried to the edge of its solve is the
@@ -974,12 +974,12 @@ conductors' (`appliedLowest`, `appliedHighest`); `sampledLowest` and `sampledHig
 extremes; and `render.interpolant-overshoot` says how far past and where. **The drawing is held
 to the same range** (`PotentialSurface.Drawn`): heights and colors are the samples clamped to
 what the conductors hold, so the surface ends where its bar does - drawn from the raw samples the
-einzel lens dipped 32 V below the earth its own bar stopped at. The CSV carries the raw samples.
+einzel lens dipped 32 V below the ground its own bar stopped at. The CSV carries the raw samples.
 **The mirror plane of a reflected solve is counted once**: a point on it is its own image, and
 the declared half and its image both answered there, so a half lens with a 500 V electrode read
 999.5 V on the plane; the plane belongs to the declared half (`ReflectedField`). Where
 an element is analytic there is no such bound (it fills all space), the applied range is absent,
-and the range is the sampled one as before. **Earth is always labelled on the bar**, an end that
+and the range is the sampled one as before. **Ground is always labeled on the bar**, an end that
 would sit on it giving way. **`--relief` is more than 0 and at most 10**, it and an explicit
 `--height-mm-per-v` are alternatives and are refused together, and a scale that would draw the
 surface more than a thousand times taller than the plane is long is refused by its flag.
@@ -995,7 +995,7 @@ asks each leaf about its own half - the declared solve box for the declared half
 reflection for the image. The probe used to take the assembled field apart afterwards, which got
 it wrong three ways in turn. Mapping the pieces by position left the mirror image with no element,
 so every point in it read as free space and no plateau was drawn there - the planar mirror pair
-and both Astral analysers among the shipped templates. And asking whether a conductor's *element*
+and both Astral analyzers among the shipped templates. And asking whether a conductor's *element*
 was solved at a point counted the declared half's shape as metal in the image's half: a conductor
 declared from 18 mm to 40 mm against a mirror at 20 mm is metal from 18 to 22 - the near side and
 its image - and was drawn as a plateau out to 40. No wrapper forwards "what does this conductor
@@ -1007,12 +1007,12 @@ What the sweep of every shipped template and example found with the held value: 
 `compact-astral-3d` warn on the two end walls, which hold 0 V while the summed field inside them
 reads about 5930 V, because the two mirror solves' domains overlap there and each adds its own
 potential inside the other's wall. Elsewhere the held value differs from the old median only by the
-interpolant's overshoot - a per cent or less on the funnels' rings, 0.6 V on the linear traps'
+interpolant's overshoot - a percent or less on the funnels' rings, 0.6 V on the linear traps'
 housing walls - and nothing warns.
 
 **A plateau is one conductor of one element.**
 A name is unique within one solve and no further, so where two elements each have a `plate` on the
-plane they are two plateaus, labelled `plate (element 0)` and `plate (element 1)`, each at its own
+plane they are two plateaus, labeled `plate (element 0)` and `plate (element 1)`, each at its own
 potential; keyed by name alone they were one plateau at one median, a conductor drawn at a potential
 it does not hold. Each plateau carries its `element` and its `name` as written.
 
@@ -1049,8 +1049,8 @@ by their plateaus' colors and asks which way round they go, with no projection o
 whose axes are an odd permutation - `xz`, or `xy` with y the longer side - was already the right
 way round and is unchanged.
 
-**Where to put the plane is a modelling decision and can matter.** The linear ion trap's rods are
-written as halves meeting on the rod's own symmetry line, and its centre x rods carry a 0.25 mm
+**Where to put the plane is a modeling decision and can matter.** The linear ion trap's rods are
+written as halves meeting on the rod's own symmetry line, and its center x rods carry a 0.25 mm
 slot with a relief behind it. A plane exactly through the axis lies on those seams: a point on a
 seam is on both halves' surfaces and inside neither, so the rods appeared as thin stripes rather
 than plateaus. The figure above uses x = 0.3 mm, off the y rods' seam, and the y rods carry no
@@ -1058,13 +1058,13 @@ slot; it is also inside the end lenses' 2 mm aperture, which is why the lenses s
 
 **A height with no scale is a shape, not a measurement.** The scale is stated three ways: in
 `--json` (`heightMmPerUnit`, `unitsPerMm`, `lowest`, `highest`, the unit), in the PNG's `Scale`
-text chunk, and on the picture as a vertical bar labelled in volts at the top and bottom of the
-drawn range, at earth, and at each plateau's level where there is room. By default the whole range
-- from earth, or from the lowest value if lower, to the highest - is drawn at `--relief` (0.35)
+text chunk, and on the picture as a vertical bar labeled in volts at the top and bottom of the
+drawn range, at ground, and at each plateau's level where there is room. By default the whole range
+- from ground, or from the lowest value if lower, to the highest - is drawn at `--relief` (0.35)
 of the box's longer side; `--height-mm-per-v` (or `--height-mm-per-ev`) gives an explicit scale,
-for pictures meant to be compared. Earth is always drawn at the plane itself, so a height reads as
+for pictures meant to be compared. Ground is always drawn at the plane itself, so a height reads as
 a potential rather than as a difference from an arbitrary floor. The orthographic camera gives
-every vertical the same screen length per millimetre wherever it stands, which is what lets the
+every vertical the same screen length per millimeter wherever it stands, which is what lets the
 bar stand beside the surface and be read against any part of it.
 
 **The bar is left out where it cannot be read, and the outcome says so** (`scaleDrawn: false`), as
@@ -1073,7 +1073,7 @@ runs straight at the camera, so the bar is a point with every label on top of th
 drawn, and from above the color is the only encoding of the potential the picture has - the range is
 `lowest` and `highest` and the `Scale` text chunk. A flat color key for that view would be the better
 answer and is not built. And in a small picture the labels' room is reserved in pixels and fitted
-until the frame stops moving (it used to be reserved once, in millimetres at the first framing's
+until the frame stops moving (it used to be reserved once, in millimeters at the first framing's
 scale, which the refit then shrank under the labels); if the labels would take more than half the
 surface's size, or still not sit inside the picture, the scale is left off and the surface is drawn
 at full size - at 200 by 150 pixels the einzel lens is drawn without it, at 320 by 200 with it. The
@@ -1116,7 +1116,7 @@ and ignored it. Refused rather than drawn as the instant with a warning, because
 the outcome would otherwise say "cycle mean" over a picture that is not one. **An instant must be one
 the field can be drawn at**: a negative one is refused, as `probe` and now `render section` refuse it
 (a model's clock starts at zero, and a sequence would answer with its first phase under a time it
-never reaches), and so is one so late that neighbouring doubles there are more than a thousandth of
+never reaches), and so is one so late that neighboring doubles there are more than a thousandth of
 the fastest drive period apart (`FieldInstants.CheckResolution`, shared with `probe` and `render
 section`, which checks the instant it draws at whether it came from `--at-us` or the spec's
 `atSeconds`) - at
@@ -1154,7 +1154,7 @@ last bits of the solve: the planar mirror pair's `yz` plane spans 7.9e-15 V and 
 quadrupole's DC plus drive, a half-space's cap, a bounded uniform field across its region) -
 the largest of what any electrode holds, the ion's acceleration potential and the largest value on
 the plane - the scale is the one that floor would get, the surface is flat, and
-`render.surface-flat` says so with both numbers. An explicit `--height-mm-per-v` is honoured as
+`render.surface-flat` says so with both numbers. An explicit `--height-mm-per-v` is honored as
 given.
 
 **One read of the model (PRJ-3).** `Execute` reads the document once and builds the field from that
@@ -1164,18 +1164,18 @@ beside a surface of another.
 
 **Composed in the command layer, rasterized in `Einzel.Render`**, the split `render still` makes:
 the mesh, its colors, the plateaus, the edge curtains, the camera and the scale are
-`SurfaceCommand.Compose` and its neighbours, and `Rasterizer` is handed triangles and lines. Two
+`SurfaceCommand.Compose` and its neighbors, and `Rasterizer` is handed triangles and lines. Two
 small capabilities were added to the rasterizer for it, both general: a mesh may carry a color per
 vertex, interpolated across each triangle, and a layer may carry a depth bias, so a wire mesh lying
 on its own surface survives the depth test against it while lines on the far side of a hill are
 hidden. **The bias is two pixels' worth of depth** (`SurfaceCommand.MeshDepthBias`, set once the
 frame is settled): a line lies on the surface's own triangle edges, so all the bias has to cover is
 the line's width on a slope. It was a fixed 4e-3 of clip depth, which is a fraction of the scene's
-depth - about six pixels in the iso view, two millimetres on a 600 mm box, and hundreds of pixels
+depth - about six pixels in the iso view, two millimeters on a 600 mm box, and hundreds of pixels
 looking along a long one - enough to draw the mesh on the far side of a thin ridge through it.
 **That is checked by arithmetic, not by pixels**: the test recomputes the bias in pixels from the
 framing for four scenes. A pixel test was tried on a 600 by 80 mm box with a 12 mm ridge at
-100 V and does not discriminate cleanly - the old bias drew 3 to 10 per cent more mesh-coloured
+100 V and does not discriminate cleanly - the old bias drew 3 to 10 percent more mesh-colored
 pixels than the new, with no region where one shows a line the other hides - so it is not claimed.
 The mesh is one polyline per mesh line, broken only where a segment is left out, each segment
 with its own color (`PictureLine.SegmentColors`); a test rasterizes it against the same mesh as one

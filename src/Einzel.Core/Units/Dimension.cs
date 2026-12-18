@@ -30,7 +30,7 @@ public readonly struct Dimension : IEquatable<Dimension>
     private readonly sbyte _luminous;
 
     /// <summary>Constructs a dimension from exponents over the SI base dimensions.</summary>
-    /// <param name="length">Exponent of length (metre).</param>
+    /// <param name="length">Exponent of length (meter).</param>
     /// <param name="mass">Exponent of mass (kilogram).</param>
     /// <param name="time">Exponent of time (second).</param>
     /// <param name="current">Exponent of electric current (ampere).</param>
@@ -103,7 +103,7 @@ public readonly struct Dimension : IEquatable<Dimension>
     /// <summary>A pure number: angles, ratios, efficiencies, parts per million.</summary>
     public static Dimension Dimensionless => default;
 
-    /// <summary>Length, metre.</summary>
+    /// <summary>Length, meter.</summary>
     public static Dimension LengthDimension { get; } = new(length: 1);
 
     /// <summary>Mass, kilogram.</summary>
@@ -124,10 +124,10 @@ public readonly struct Dimension : IEquatable<Dimension>
     /// <summary>Luminous intensity, candela.</summary>
     public static Dimension LuminousDimension { get; } = new(luminous: 1);
 
-    /// <summary>Velocity, metre per second.</summary>
+    /// <summary>Velocity, meter per second.</summary>
     public static Dimension Velocity { get; } = new(length: 1, time: -1);
 
-    /// <summary>Acceleration, metre per second squared.</summary>
+    /// <summary>Acceleration, meter per second squared.</summary>
     public static Dimension Acceleration { get; } = new(length: 1, time: -2);
 
     /// <summary>Force, newton.</summary>
@@ -148,46 +148,46 @@ public readonly struct Dimension : IEquatable<Dimension>
     /// <summary>Electric potential, volt.</summary>
     public static Dimension ElectricPotential { get; } = new(length: 2, mass: 1, time: -3, current: -1);
 
-    /// <summary>Electric field strength, volt per metre.</summary>
+    /// <summary>Electric field strength, volt per meter.</summary>
     public static Dimension ElectricField { get; } = new(length: 1, mass: 1, time: -3, current: -1);
 
-    /// <summary>Magnetic flux density, tesla: a volt second per square metre.</summary>
+    /// <summary>Magnetic flux density, tesla: a volt second per square meter.</summary>
     /// <remarks>
     /// <para>
     /// The B of the Lorentz force <c>F = q (E + v x B)</c>, so that <c>v x B</c> has the
-    /// dimension of an electric field - a velocity times a tesla is a volt per metre, which
+    /// dimension of an electric field - a velocity times a tesla is a volt per meter, which
     /// is the identity a dimension system has to get right for the two terms to be added.
     /// </para>
     /// <para>
-    /// Distinct from magnetic field strength H (ampere per metre), which differs by the
+    /// Distinct from magnetic field strength H (ampere per meter), which differs by the
     /// permeability. This engine models no permeable material, so B is the quantity an ion
     /// feels and the only one a document declares.
     /// </para>
     /// </remarks>
     public static Dimension MagneticFluxDensity { get; } = new(mass: 1, time: -2, current: -1);
 
-    /// <summary>Electric field per unit length: volts per metre squared.</summary>
+    /// <summary>Electric field per unit length: volts per meter squared.</summary>
     /// <remarks>
     /// The curvature of a potential rather than its slope. It appears wherever a field is
     /// linear in position - which is to say wherever the motion is harmonic - and the
     /// oscillation frequency is sqrt(q k / m) from it directly. Distinct from
     /// <see cref="ElectricField"/> by one power of length, which is exactly the distinction
     /// a dimension system exists to keep: a curvature quoted as a field is wrong by a
-    /// length, and at millimetre scales that is a factor of a thousand.
+    /// length, and at millimeter scales that is a factor of a thousand.
     /// </remarks>
     public static Dimension ElectricFieldGradient { get; } =
         new(mass: 1, time: -3, current: -1);
 
-    /// <summary>Number density, reciprocal cubic metre.</summary>
+    /// <summary>Number density, reciprocal cubic meter.</summary>
     public static Dimension NumberDensity { get; } = new(length: -3);
 
-    /// <summary>Area, square metre. Collision cross sections live here.</summary>
+    /// <summary>Area, square meter. Collision cross sections live here.</summary>
     public static Dimension Area { get; } = new(length: 2);
 
     /// <summary>Volume, L^3.</summary>
     public static Dimension Volume { get; } = new(length: 3);
 
-    /// <summary>Electrical mobility, square metre per volt second.</summary>
+    /// <summary>Electrical mobility, square meter per volt second.</summary>
     public static Dimension Mobility { get; } = new(mass: -1, time: 2, current: 1);
 
     /// <summary>Adds exponents, the dimension of a product.</summary>

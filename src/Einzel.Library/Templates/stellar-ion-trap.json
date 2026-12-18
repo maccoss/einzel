@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.19",
   "name": "stellar-ion-trap",
-  "description": "The mass-analysing cell of the Stellar's linear ion trap in cross-section, as its paper describes it (Remes, Jacob, Heil, Shulman, MacLean, MacCoss, J. Proteome Res. 2024, 23, 5476): the Velos Pro structure, a 4.0 mm field radius with a four-fold symmetric stretch of 0.76 mm - both rod pairs moved out, which restores the x-y symmetry the 2002 trap's two-fold stretch broke - and slots in all four rods, which the dual-pressure paper states as such: 'a fully symmetric geometry with ejection slots in all four rods', for symmetric RF fields. EJECTION AND DETECTION ARE THROUGH THE X PAIR: the dipole excitation is across the x rods and a detector sits behind each of those two, so the y slots shape the field and pass no ions. Helium sits at 0.5 mTorr in the low-pressure cell that performs the mass analysis. The paper gives the analysis scan rates (33, 67, 125 and 200 kDa/s) and the peak widths they produce at m/z 622 (about 0.35, 0.5, 0.7 and 1.0 Th); it does not give the RF frequency, the ejection q or the excitation, which are carried over from the 2002 trap and named as guesses. The slot's depth and relief and the rods' truncation are guesses too. The high-pressure cell (~6 mTorr) that receives ions and performs isolation and activation is the same cross-section at a different heliumPressure. Generated from the same script as linear-ion-trap: the two are one function with different numbers.",
+  "description": "The mass-analyzing cell of the Stellar's linear ion trap in cross-section, as its paper describes it (Remes, Jacob, Heil, Shulman, MacLean, MacCoss, J. Proteome Res. 2024, 23, 5476): the Velos Pro structure, a 4.0 mm field radius with a four-fold symmetric stretch of 0.76 mm - both rod pairs moved out, which restores the x-y symmetry the 2002 trap's two-fold stretch broke - and slots in all four rods, which the dual-pressure paper states as such: 'a fully symmetric geometry with ejection slots in all four rods', for symmetric RF fields. EJECTION AND DETECTION ARE THROUGH THE X PAIR: the dipole excitation is across the x rods and a detector sits behind each of those two, so the y slots shape the field and pass no ions. Helium sits at 0.5 mTorr in the low-pressure cell that performs the mass analysis. The paper gives the analysis scan rates (33, 67, 125 and 200 kDa/s) and the peak widths they produce at m/z 622 (about 0.35, 0.5, 0.7 and 1.0 Th); it does not give the RF frequency, the ejection q or the excitation, which are carried over from the 2002 trap and named as guesses. The slot's depth and relief and the rods' truncation are guesses too. The high-pressure cell (~6 mTorr) that receives ions and performs isolation and activation is the same cross-section at a different heliumPressure. Generated from the same script as linear-ion-trap: the two are one function with different numbers.",
   "parameters": {
     "inscribedRadius": {
       "value": 4.0,
@@ -29,7 +29,7 @@
       "unit": "mm",
       "minimum": -2.0,
       "maximum": 5.0,
-      "description": "How far the x rod pair is moved outward from the ideal position. The published trap moves the slotted rod and the rod opposite out 0.75 mm to compensate the slot's field fault, the analogue of the stretched 3-D trap. It costs a sixth of the quadrupole strength (q per volt 0.823 of ideal) and adds an octupole of 1.7e-3 of the quadrupole; zero is the ideal quadrupole."
+      "description": "How far the x rod pair is moved outward from the ideal position. The published trap moves the slotted rod and the rod opposite out 0.75 mm to compensate the slot's field fault, the analog of the stretched 3-D trap. It costs a sixth of the quadrupole strength (q per volt 0.823 of ideal) and adds an octupole of 1.7e-3 of the quadrupole; zero is the ideal quadrupole."
     },
     "yStretch": {
       "value": 0.76,
@@ -51,7 +51,7 @@
       "minimum": 0.0,
       "maximum": 20.0,
       "provenance": "guess",
-      "description": "NOT PUBLISHED FOR THE STELLAR: borrowed from the 2002 LTQ (depth from US 6,797,950, the taper fitted to its efficiencies), and every figure quoted here was measured on the LTQ cross-section, not on this trap. How far behind the face a slot keeps its face height before opening into the cut-away. Published for this trap in US 6,797,950 (Schwartz and Senko): for a 4 mm field radius and a 0.25 mm slot a depth of 1.0 mm is the optimum, three to five slot widths preferred. Measured here on a cooled cloud at 128 cells per field radius: 0.5 / 0.75 / 1.0 mm pass 87.9 / 86.0 / 80.6 per cent, the difference going onto the slot's own walls."
+      "description": "NOT PUBLISHED FOR THE STELLAR: borrowed from the 2002 LTQ (depth from US 6,797,950, the taper fitted to its efficiencies), and every figure quoted here was measured on the LTQ cross-section, not on this trap. How far behind the face a slot keeps its face height before opening into the cut-away. Published for this trap in US 6,797,950 (Schwartz and Senko): for a 4 mm field radius and a 0.25 mm slot a depth of 1.0 mm is the optimum, three to five slot widths preferred. Measured here on a cooled cloud at 128 cells per field radius: 0.5 / 0.75 / 1.0 mm pass 87.9 / 86.0 / 80.6 percent, the difference going onto the slot's own walls."
     },
     "reliefRatio": {
       "value": 8.0,
@@ -59,7 +59,7 @@
       "minimum": 1.0,
       "maximum": 40.0,
       "provenance": "guess",
-      "description": "NOT PUBLISHED FOR THE STELLAR: borrowed from the 2002 LTQ (depth from US 6,797,950, the taper fitted to its efficiencies), and every figure quoted here was measured on the LTQ cross-section, not on this trap. Half-height of the cut-away where it begins, just behind the slot's channel, as a multiple of the slot's half-height. Not published, and it barely matters once the cut-away tapers: 1 / 4 / 8 / 16 pass 81.0 / 81.1 / 80.6 / 80.2 per cent. One, with reliefBackRatio at one too, is no cut-away, which passes 12 per cent."
+      "description": "NOT PUBLISHED FOR THE STELLAR: borrowed from the 2002 LTQ (depth from US 6,797,950, the taper fitted to its efficiencies), and every figure quoted here was measured on the LTQ cross-section, not on this trap. Half-height of the cut-away where it begins, just behind the slot's channel, as a multiple of the slot's half-height. Not published, and it barely matters once the cut-away tapers: 1 / 4 / 8 / 16 pass 81.0 / 81.1 / 80.6 / 80.2 percent. One, with reliefBackRatio at one too, is no cut-away, which passes 12 percent."
     },
     "reliefBackRatio": {
       "value": 40.0,
@@ -67,14 +67,14 @@
       "minimum": 1.0,
       "maximum": 44.0,
       "provenance": "guess",
-      "description": "NOT PUBLISHED FOR THE STELLAR: borrowed from the 2002 LTQ (depth from US 6,797,950, the taper fitted to its efficiencies), and every figure quoted here was measured on the LTQ cross-section, not on this trap. Half-height of the cut-away at the rod's back, as a multiple of the slot's half-height: above reliefRatio the cut-away tapers open toward the detector, equal to it the walls are parallel. The taper is the published shape - US 8,415,617 has the slots narrowest at the electrode surface and opening outward - and its angle is not, so this is fitted: on a cooled cloud at 128 cells per field radius, 8 (parallel) / 16 / 24 / 40 pass 62.9 / 75.6 / 79.0 / 80.6 per cent against the patent's greater than 80 and the 2002 paper's predicted 88, the rest landing on the cut-away's walls."
+      "description": "NOT PUBLISHED FOR THE STELLAR: borrowed from the 2002 LTQ (depth from US 6,797,950, the taper fitted to its efficiencies), and every figure quoted here was measured on the LTQ cross-section, not on this trap. Half-height of the cut-away at the rod's back, as a multiple of the slot's half-height: above reliefRatio the cut-away tapers open toward the detector, equal to it the walls are parallel. The taper is the published shape - US 8,415,617 has the slots narrowest at the electrode surface and opening outward - and its angle is not, so this is fitted: on a cooled cloud at 128 cells per field radius, 8 (parallel) / 16 / 24 / 40 pass 62.9 / 75.6 / 79.0 / 80.6 percent against the patent's greater than 80 and the 2002 paper's predicted 88, the rest landing on the cut-away's walls."
     },
     "slotXMinus": {
       "value": 0.125,
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 2.0,
-      "description": "Half-height of a slot through the -x rod. The released LTQ and the Stellar both eject radially BOTH ways, through a slit in each x rod with a detector behind each, so this is 0.125 like its opposite. Zero gives the single-slot prototype of the 2002 paper, whose own measured scan-out efficiency is 44 per cent against the 88 it predicts for two slits and two detectors."
+      "description": "Half-height of a slot through the -x rod. The released LTQ and the Stellar both eject radially BOTH ways, through a slit in each x rod with a detector behind each, so this is 0.125 like its opposite. Zero gives the single-slot prototype of the 2002 paper, whose own measured scan-out efficiency is 44 percent against the 88 it predicts for two slits and two detectors."
     },
     "slotYPlus": {
       "value": 0.125,
@@ -144,7 +144,7 @@
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 3.0,
-      "description": "Where the ion starts, off axis in both transverse directions, at rest. A thermal cloud in this well at 300 K has a width of about a tenth of a millimetre."
+      "description": "Where the ion starts, off axis in both transverse directions, at rest. A thermal cloud in this well at 300 K has a width of about a tenth of a millimeter."
     },
     "holdTime": {
       "value": 200.0,

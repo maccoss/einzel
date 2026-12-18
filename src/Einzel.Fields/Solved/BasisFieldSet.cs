@@ -19,9 +19,9 @@ public sealed record ElectrodeNodes(string Name, IReadOnlyList<(int I, int J)> N
 /// </para>
 /// <para>
 /// The scale of what that buys is easy to understand and easy to underrate. A
-/// voltage optimisation evaluating a thousand candidate tunings on a geometry
+/// voltage optimization evaluating a thousand candidate tunings on a geometry
 /// that takes minutes to solve is a campaign of days; with basis fields it is a
-/// thousand weighted sums over a grid, which is seconds. Every optimiser and
+/// thousand weighted sums over a grid, which is seconds. Every optimizer and
 /// sweep in section 13 depends on it.
 /// </para>
 /// <para>

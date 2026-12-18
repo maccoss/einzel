@@ -28,10 +28,10 @@ public sealed class AnisotropicGridTests(ITestOutputHelper output)
     [Fact]
     public void TheSolvedDomainIsTheDeclaredDomain()
     {
-        // The case that exposed it. Sixty by twenty millimetres at a one
-        // millimetre cell needs 21.3 intervals in y; rounding that to 32 while
+        // The case that exposed it. Sixty by twenty millimeters at a one
+        // millimeter cell needs 21.3 intervals in y; rounding that to 32 while
         // keeping the x spacing put the top of the grid at +20 mm instead of +10,
-        // and the model was solved in a box fifty per cent taller than it asked
+        // and the model was solved in a box fifty percent taller than it asked
         // for, with nothing said.
         var solve = new CompiledSolvedField
         {
@@ -48,9 +48,9 @@ public sealed class AnisotropicGridTests(ITestOutputHelper output)
 
         output.WriteLine($"{grid}");
         output.WriteLine(
-            $"declared x [{solve.MinX * 1e3:F3}, {solve.MaxX * 1e3:F3}] mm, realised max {grid.MaxX * 1e3:F3}");
+            $"declared x [{solve.MinX * 1e3:F3}, {solve.MaxX * 1e3:F3}] mm, realized max {grid.MaxX * 1e3:F3}");
         output.WriteLine(
-            $"declared y [{solve.MinY * 1e3:F3}, {solve.MaxY * 1e3:F3}] mm, realised max {grid.MaxY * 1e3:F3}");
+            $"declared y [{solve.MinY * 1e3:F3}, {solve.MaxY * 1e3:F3}] mm, realized max {grid.MaxY * 1e3:F3}");
 
         Assert.Equal(solve.MaxX, grid.MaxX, 1e-12);
         Assert.Equal(solve.MaxY, grid.MaxY, 1e-12);

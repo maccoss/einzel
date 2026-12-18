@@ -11,7 +11,7 @@ namespace Einzel.Fields;
 /// <b>Landing is by member.</b> A field reports its discontinuity members
 /// (<see cref="IElectrostaticField.DiscontinuityMembers"/>), sums and wrappers pass them through,
 /// and the integrator lands on the earliest member to change sign. Two surfaces at one place are
-/// then one landing - where, combined into one sign by a product, they cancelled and a real
+/// then one landing - where, combined into one sign by a product, they canceled and a real
 /// surface was crossed with no landing (Stage 4's rule 1); and a member forced to change sign where
 /// nothing jumps costs a landing more, never one less.
 /// </para>

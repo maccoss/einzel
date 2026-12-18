@@ -41,11 +41,11 @@ public sealed class PlaneElectrodeSubtractTests(ITestOutputHelper output) : IDis
     };
 
     /// <summary>A slot through the plate, a millimeter either side of the axis, carried past both faces.</summary>
-    private static JsonObject Slot(double halfHeight = 1.0, double centreY = 0.0) => new()
+    private static JsonObject Slot(double halfHeight = 1.0, double centerY = 0.0) => new()
     {
         ["shape"] = "rectangle",
         ["minX"] = Mm(-0.5), ["maxX"] = Mm(1.5),
-        ["minY"] = Mm(centreY - halfHeight), ["maxY"] = Mm(centreY + halfHeight),
+        ["minY"] = Mm(centerY - halfHeight), ["maxY"] = Mm(centerY + halfHeight),
     };
 
     /// <summary>The electrode with these shapes cut out of it.</summary>
@@ -55,21 +55,21 @@ public sealed class PlaneElectrodeSubtractTests(ITestOutputHelper output) : IDis
         return electrode;
     }
 
-    private static JsonObject Disc(string? name, double x, double y, double radius, double? volts = null)
+    private static JsonObject Disk(string? name, double x, double y, double radius, double? volts = null)
     {
-        var disc = new JsonObject
+        var disk = new JsonObject
         {
-            ["shape"] = "disc",
-            ["centreX"] = Mm(x), ["centreY"] = Mm(y), ["radius"] = Mm(radius),
+            ["shape"] = "disk",
+            ["centerX"] = Mm(x), ["centerY"] = Mm(y), ["radius"] = Mm(radius),
         };
 
         if (name is not null)
         {
-            disc["name"] = name;
-            disc["potential"] = Volts(volts ?? 0.0);
+            disk["name"] = name;
+            disk["potential"] = Volts(volts ?? 0.0);
         }
 
-        return disc;
+        return disk;
     }
 
     /// <summary>The corpus's slit, with its electrodes replaced.</summary>
@@ -154,7 +154,7 @@ public sealed class PlaneElectrodeSubtractTests(ITestOutputHelper output) : IDis
         var run = Run(Slit((model, electrodes) =>
         {
             electrodes.Clear();
-            electrodes.Add(Cut(Plate(), Slot(centreY: 7.0)));
+            electrodes.Add(Cut(Plate(), Slot(centerY: 7.0)));
 
             // One ion, on the axis.
             model["source"]!.AsObject().Remove("cloud");
@@ -165,7 +165,7 @@ public sealed class PlaneElectrodeSubtractTests(ITestOutputHelper output) : IDis
     }
 
     [Fact]
-    public void AHoleThatIsNotARectangleOrADiscIsRefusedAtItsShape()
+    public void AHoleThatIsNotARectangleOrADiskIsRefusedAtItsShape()
     {
         var errors = Errors(Validate(Slit((_, electrodes) =>
         {
@@ -176,7 +176,7 @@ public sealed class PlaneElectrodeSubtractTests(ITestOutputHelper output) : IDis
         var refusal = Assert.Single(errors);
 
         Assert.Equal("/fields/0/solve/electrodes/0/subtract/0/shape", refusal.Path);
-        Assert.Contains("rectangle or a disc", refusal.Constraint, StringComparison.Ordinal);
+        Assert.Contains("rectangle or a disk", refusal.Constraint, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public sealed class PlaneElectrodeSubtractTests(ITestOutputHelper output) : IDis
         var errors = Errors(Validate(Slit((_, electrodes) =>
         {
             electrodes.Clear();
-            electrodes.Add(Cut(Plate(), Disc(null, 8, 0, 1)));
+            electrodes.Add(Cut(Plate(), Disk(null, 8, 0, 1)));
         })));
 
         var refusal = Assert.Single(errors);
@@ -240,14 +240,14 @@ public sealed class PlaneElectrodeSubtractTests(ITestOutputHelper output) : IDis
     [Fact]
     public void AHolesOwnMistakeIsLocatedInTheHole()
     {
-        var disc = Disc(null, 0.5, 0, 1);
+        var disk = Disk(null, 0.5, 0, 1);
 
-        disc.Remove("radius");
+        disk.Remove("radius");
 
         var errors = Errors(Validate(Slit((_, electrodes) =>
         {
             electrodes.Clear();
-            electrodes.Add(Cut(Plate(), disc));
+            electrodes.Add(Cut(Plate(), disk));
         })));
 
         Assert.Contains(errors, e => e.Path == "/fields/0/solve/electrodes/0/subtract/0/radius");
@@ -326,15 +326,15 @@ public sealed class PlaneElectrodeSubtractTests(ITestOutputHelper output) : IDis
         });
 
         var through = Errors(Validate(With(
-            Cut(Block(), Disc(null, 0, 0, 3)), Disc("rod", 0, 0, 1, 100))));
+            Cut(Block(), Disk(null, 0, 0, 3)), Disk("rod", 0, 0, 1, 100))));
 
         var fits = Errors(Validate(With(
-            Cut(Block(), Disc(null, 0, 0, 1)), Disc("rod", 0, 0, 1, 100))));
+            Cut(Block(), Disk(null, 0, 0, 1)), Disk("rod", 0, 0, 1, 100))));
 
-        var solid = Errors(Validate(With(Block(), Disc("rod", 0, 0, 1, 100))));
+        var solid = Errors(Validate(With(Block(), Disk("rod", 0, 0, 1, 100))));
 
         var beside = Errors(Validate(With(
-            Cut(Block(), Disc(null, 3, 0, 2)), Disc("rod", -3, 0, 1, 100))));
+            Cut(Block(), Disk(null, 3, 0, 2)), Disk("rod", -3, 0, 1, 100))));
 
         Assert.Empty(through);
         Assert.Empty(fits);
@@ -348,7 +348,7 @@ public sealed class PlaneElectrodeSubtractTests(ITestOutputHelper output) : IDis
     [Fact]
     public void ARepeatedPlateCarriesItsHole()
     {
-        string Stack(string slotCentre) => Slit((model, electrodes) =>
+        string Stack(string slotCenter) => Slit((model, electrodes) =>
         {
             electrodes.Clear();
             electrodes.Add(new JsonObject
@@ -363,7 +363,7 @@ public sealed class PlaneElectrodeSubtractTests(ITestOutputHelper output) : IDis
                 {
                     ["shape"] = "rectangle",
                     ["minX"] = MmOf("(4 * k - 0.5) * unit"), ["maxX"] = MmOf("(4 * k + 1.5) * unit"),
-                    ["minY"] = MmOf($"({slotCentre}) * unit - unit"), ["maxY"] = MmOf($"({slotCentre}) * unit + unit"),
+                    ["minY"] = MmOf($"({slotCenter}) * unit - unit"), ["maxY"] = MmOf($"({slotCenter}) * unit + unit"),
                 }),
             });
 

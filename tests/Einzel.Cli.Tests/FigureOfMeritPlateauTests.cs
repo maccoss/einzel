@@ -16,8 +16,8 @@ namespace Einzel.Cli.Tests;
 /// <para>
 /// Why it exists: a multi-reflection mirror is designed to a plateau condition - the
 /// period stationary at several energies across the acceptance - and what that condition
-/// bounds is the excursion, not the half-maximum width of an arrival peak. Optimising
-/// <c>resolvingPower</c> for a mirror near its focus optimises a parabola's waist, which
+/// bounds is the excursion, not the half-maximum width of an arrival peak. Optimizing
+/// <c>resolvingPower</c> for a mirror near its focus optimizes a parabola's waist, which
 /// is flat near its own maximum; a six-knob search on it returned its starting point to
 /// thirteen digits while the third-order coefficient it was meant to remove sat at 1.2.
 /// </para>
@@ -94,7 +94,7 @@ public sealed class FigureOfMeritPlateauTests(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// The two are one computation behind two doors. If they ever drift - the second time
-    /// <c>run</c> and <c>test</c> did exactly that here - an optimiser would minimise one
+    /// <c>run</c> and <c>test</c> did exactly that here - an optimizer would minimize one
     /// quantity and a result page would report another.
     /// </remarks>
     [Fact]

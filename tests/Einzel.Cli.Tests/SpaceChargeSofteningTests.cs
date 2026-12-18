@@ -8,7 +8,7 @@ namespace Einzel.Cli.Tests;
 /// dimension: a violation when the softening exceeds it, provenance when it does not.
 /// </summary>
 /// <remarks>
-/// The case that found it: forty macroparticles along ten millimetres of a linear trap's
+/// The case that found it: forty macroparticles along ten millimeters of a linear trap's
 /// axis and fifty microns across it. The mean spacing, set by the RMS radius, was 1.7 mm -
 /// thirty-four times the transverse size - so the force across the packet was softened to
 /// almost nothing and a scan with 4,000 ions came back identical to one with none, with no

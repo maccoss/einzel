@@ -176,7 +176,7 @@ public sealed class RegimeInspectorTests(ITestOutputHelper output) : IDisposable
     /// </para>
     /// <para>
     /// <c>gas-flow-carry</c> is the discriminating model: it has no field at all, so in
-    /// vacuum the analytic field-free drift crosses the whole metre in a single step and
+    /// vacuum the analytic field-free drift crosses the whole meter in a single step and
     /// the path is two points. In its own gas the ion collides its way along and the path
     /// has many. <b>Two points is what the broken version produced</b>, and the flight time
     /// matched by coincidence — the example launches the ion at exactly the gas velocity,
@@ -248,7 +248,7 @@ public sealed class RegimeInspectorTests(ITestOutputHelper output) : IDisposable
     /// <para>
     /// A warning earned at two separate places in an instrument is two problems, and
     /// reporting "17 samples" would merge them into one. What makes an excursion
-    /// actionable is that it has a beginning and an end in millimetres.
+    /// actionable is that it has a beginning and an end in millimeters.
     /// </para>
     /// <para>
     /// The funnel at a millibar is the case: it runs above the pressure at which

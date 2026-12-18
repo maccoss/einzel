@@ -17,7 +17,7 @@ namespace Einzel.Fields.Tests;
 /// before the attribute existed says nothing, so the first assertion is that saying nothing
 /// computes the same numbers to the bit. The reason the attribute exists is the other two:
 /// every axisymmetric tunnel here is solved in a half-plane whose axis of rotation is x, and
-/// a trapped-ion-mobility analyser confines with a quadrupole <em>across</em> that axis. The
+/// a trapped-ion-mobility analyzer confines with a quadrupole <em>across</em> that axis. The
 /// quadrupole is not axisymmetric; its pseudopotential is, which is what lets it enter the
 /// r-z density solve at all.
 /// </para>

@@ -38,7 +38,7 @@ public sealed class RedrawTests(ITestOutputHelper output) : IDisposable
 
     public static TheoryData<string, string, string, string, string, string> Models() => new()
     {
-        { "einzel-lens", "template", "centrePotential", "350;410;-120;275", "gap", "0.001" },
+        { "einzel-lens", "template", "centerPotential", "350;410;-120;275", "gap", "0.001" },
         { "rectilinear-trap", "template", "pushPotential", "900;640;1210;333", "plateThickness", "0.001" },
         { "parallel-plate-gap-3d", "example", "appliedVolts", "640;-75;1300;420", "gap", "0.001" },
         { "quadrupole-rf", "template", "rfAmplitude", "350;410;120;275", "inscribedRadius", "0.001" },

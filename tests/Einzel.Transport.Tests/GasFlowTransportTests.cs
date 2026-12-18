@@ -104,7 +104,7 @@ public sealed class GasFlowTransportTests(ITestOutputHelper output)
         output.WriteLine($"moving  {moving.X,10:F3} {moving.Y,10:F3} m/s");
         output.WriteLine($"carried {carried.X,10:F3} {carried.Y,10:F3} m/s, declared flow {flowSi.X:F1}");
 
-        // Along the flow, the difference is the flow. Ten per cent, on a single ion
+        // Along the flow, the difference is the flow. Ten percent, on a single ion
         // whose drift is a random walk about its mean.
         Assert.Equal(flowSi.X, carried.X, 0.10 * flowSi.X);
 

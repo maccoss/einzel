@@ -11,22 +11,22 @@ using Xunit.Abstractions;
 namespace Einzel.Library.Tests;
 
 /// <summary>
-/// A pulsed-extraction trap feeding a multi-reflection analyser, measured as a handover
+/// A pulsed-extraction trap feeding a multi-reflection analyzer, measured as a handover
 /// between two models rather than as one.
 /// </summary>
 /// <remarks>
 /// <para>
 /// This is the second of the two injection paths this platform is pointed at, and it has
 /// the same shape as the first: a trap accumulates and cools ions, then pulses them into an
-/// analyser. The C-trap injects an orbital trap, and the rectilinear pulsed-extraction trap
+/// analyzer. The C-trap injects an orbital trap, and the rectilinear pulsed-extraction trap
 /// — the low-pressure region of an ion processor — injects a multi-reflection time-of-flight
-/// analyser.
+/// analyzer.
 /// </para>
 /// <para>
-/// <b>What is modelled and what is not.</b> The trap is the shipped `rectilinear-trap`
-/// template, solved. The analyser is the shipped mirror pair, solved, at its two-stage
+/// <b>What is modeled and what is not.</b> The trap is the shipped `rectilinear-trap`
+/// template, solved. The analyzer is the shipped mirror pair, solved, at its two-stage
 /// design point. <b>It is not a model of any particular commercial instrument's geometry</b>
-/// — in particular an asymmetric-track analyser gets its reflection count from a slow drift
+/// — in particular an asymmetric-track analyzer gets its reflection count from a slow drift
 /// along the mirror axis, and nothing here models that drift. What is being asked is the
 /// question that does not depend on it: given a turn-around time this trap produces, how
 /// many reflections does a resolving power need, and where does adding reflections stop
@@ -34,18 +34,18 @@ namespace Einzel.Library.Tests;
 /// </para>
 /// <para>
 /// <b>The currency is the arrival-time spread, and turn-around is the part of it that no
-/// analyser can undo.</b> A time-of-flight analyser refocuses energy spread — that is what
+/// analyzer can undo.</b> A time-of-flight analyzer refocuses energy spread — that is what
 /// its mirrors are for — but ions that left the source at different <i>instants</i> stay
 /// apart for the whole flight. So the trap's turn-around time is a floor on the peak width,
 /// and the resolving power it permits is `t / 2 dt`, growing linearly with flight time while
-/// the analyser's own energy aberration does not grow at all.
+/// the analyzer's own energy aberration does not grow at all.
 /// </para>
 /// <para>
 /// That is the whole content of the handover: two numbers that scale differently, and a
 /// crossing where the binding limit changes hands.
 /// </para>
 /// </remarks>
-public sealed class IonProcessorToAnalyserStudy(ITestOutputHelper output)
+public sealed class IonProcessorToAnalyzerStudy(ITestOutputHelper output)
 {
     private const double MassToCharge = 500.0;
     private const double IonEnergyElectronvolts = 4000.0;
@@ -142,7 +142,7 @@ public sealed class IonProcessorToAnalyserStudy(ITestOutputHelper output)
     /// Two numbers that scale differently. <b>Turn-around-limited resolving power grows
     /// linearly with flight time</b>, because the peak width it imposes is fixed and the
     /// flight time is not — so every extra reflection buys the same increment. <b>The
-    /// analyser's energy aberration does not grow at all</b>: it is a property of the mirror
+    /// analyzer's energy aberration does not grow at all</b>: it is a property of the mirror
     /// profile, and a longer flight scales the aberration and the flight time together.
     /// </para>
     /// <para>
@@ -153,7 +153,7 @@ public sealed class IonProcessorToAnalyserStudy(ITestOutputHelper output)
     /// <para>
     /// <b>The trap's own arrival spread is not the number to use here, and that is the trap
     /// worth naming.</b> Measured at its own detector this trap's packet is ~241 ns wide,
-    /// almost all of it the spread in extraction depth. An analyser would refocus that — it
+    /// almost all of it the spread in extraction depth. An analyzer would refocus that — it
     /// is an energy spread, which is exactly what mirrors are for. Turn-around is the part
     /// that survives, and it is 1.8% of the total. Using the arrival spread would understate
     /// the reachable resolving power by two orders of magnitude.
@@ -177,7 +177,7 @@ public sealed class IonProcessorToAnalyserStudy(ITestOutputHelper output)
 
         Assert.True(dt > 0.0, "the trap declares a temperature, so it has a turn-around");
 
-        // The analyser's half: the shipped two-stage mirror, at first-order focus.
+        // The analyzer's half: the shipped two-stage mirror, at first-order focus.
         var mirror = PlanarMirror.Solve(
             MirrorProfile.TwoStage(
                 MirrorDepth * FirstStageFraction,
@@ -197,7 +197,7 @@ public sealed class IonProcessorToAnalyserStudy(ITestOutputHelper output)
 
         var period = nominal.FlightTimeSeconds / PeriodOscillations;
 
-        // The analyser's own limit, from the same geometry: what energy aberration alone
+        // The analyzer's own limit, from the same geometry: what energy aberration alone
         // permits, with no source contribution at all.
         //
         // Evaluated at three oscillation counts because "it does not grow with flight
@@ -212,10 +212,10 @@ public sealed class IonProcessorToAnalyserStudy(ITestOutputHelper output)
         //
         // The physical claim underneath it is that each oscillation is identical, so
         // aberration accumulates in proportion to flight time. That is true of an ideal
-        // periodic analyser and is exactly what an ASYMMETRIC-TRACK analyser gives up: its
+        // periodic analyzer and is exactly what an ASYMMETRIC-TRACK analyzer gives up: its
         // ions drift along the mirror axis, so successive reflections sample slightly
         // different field and the aberration per oscillation is not constant. Nothing here
-        // models that drift, so this comparison is about a periodic analyser and the real
+        // models that drift, so this comparison is about a periodic analyzer and the real
         // instrument's departure from it is unmeasured.
         double AberrationLimit(int oscillations)
         {
@@ -253,11 +253,11 @@ public sealed class IonProcessorToAnalyserStudy(ITestOutputHelper output)
             + $"(+/-{(spread.UpperSi - spread.LowerSi) * 0.5e9:F3} ns, {evidence})");
 
         output.WriteLine(
-            $"analyser period         {period * 1e6:F4} us per oscillation, "
+            $"analyzer period         {period * 1e6:F4} us per oscillation, "
             + $"cap to cap {pair.CapToCap * 1e3:F1} mm");
 
         output.WriteLine(
-            "analyser energy limit   R at +/-3% (constant by construction - see remarks):");
+            "analyzer energy limit   R at +/-3% (constant by construction - see remarks):");
 
         foreach (var (n, r) in flatness)
         {
@@ -303,12 +303,12 @@ public sealed class IonProcessorToAnalyserStudy(ITestOutputHelper output)
             + "flight time, against 4.000x for the turn-around limit - but the first of "
             + "those is exact by construction, not measured");
 
-        // A guard on the arithmetic rather than evidence about the physics, and labelled as
+        // A guard on the arithmetic rather than evidence about the physics, and labeled as
         // such. If this ever moves, MirrorPair has stopped multiplying one period and the
         // crossing below needs rederiving rather than adjusting.
         Assert.True(
             steepest / flattest < 1.001,
-            $"the analyser's energy-aberration limit moved from {flattest:N0} to "
+            $"the analyzer's energy-aberration limit moved from {flattest:N0} to "
             + $"{steepest:N0} across 3 to 12 oscillations, where the implementation should "
             + "make it exactly constant. Something about how a periodic flight is composed "
             + "has changed, and the crossing this test reports rests on it");

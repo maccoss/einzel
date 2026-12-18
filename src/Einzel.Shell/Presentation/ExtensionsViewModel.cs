@@ -28,12 +28,12 @@ public sealed class ExtensionRow
         Description = entry.Description ?? string.Empty;
         Directory = entry.Directory;
 
-        // LIC-2, and the decision `einzel ext list` already made: an undeclared licence
+        // LIC-2, and the decision `einzel ext list` already made: an undeclared license
         // says so rather than being blank. The extension somebody most needs to ask about
         // must not be the one whose line is shortest, and a reader cannot recompute this
         // one for themselves the way they could recompute a version.
-        Licence = entry.Licence ?? "NOT DECLARED";
-        LicenceDeclared = entry.Licence is not null;
+        License = entry.License ?? "NOT DECLARED";
+        LicenseDeclared = entry.License is not null;
 
         Incompatibility = entry.Incompatibility ?? string.Empty;
         Usable = entry.Incompatibility is null;
@@ -51,11 +51,11 @@ public sealed class ExtensionRow
     /// <summary>Sandboxed or trusted. The most consequential field on the row.</summary>
     public string Trust { get; }
 
-    /// <summary>Its declared licence, or <c>NOT DECLARED</c>.</summary>
-    public string Licence { get; }
+    /// <summary>Its declared license, or <c>NOT DECLARED</c>.</summary>
+    public string License { get; }
 
-    /// <summary>Whether the licence was declared, so the view can mark the ones that were not.</summary>
-    public bool LicenceDeclared { get; }
+    /// <summary>Whether the license was declared, so the view can mark the ones that were not.</summary>
+    public bool LicenseDeclared { get; }
 
     /// <summary>What the manifest says it does.</summary>
     public string Description { get; }
@@ -72,12 +72,12 @@ public sealed class ExtensionRow
 
 /// <summary>
 /// The extension manager (§16), and the half of LIC-2 the engine could not satisfy on its
-/// own: extensions carry their own licences, and this is what surfaces them.
+/// own: extensions carry their own licenses, and this is what surfaces them.
 /// </summary>
 /// <remarks>
 /// <para>
 /// It shows what somebody deciding whether to run third-party code needs before they run
-/// it: the licence, the trust level, and <b>what the sandbox does not enforce</b>. That
+/// it: the license, the trust level, and <b>what the sandbox does not enforce</b>. That
 /// last is not an aside. <c>einzel ext list</c> prints the containment gaps on stderr every
 /// single time, because a containment measure claimed and not applied is worse than one
 /// absent and known to be - and a window that put them behind a button would be the shell
@@ -136,8 +136,8 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>How many listed extensions did not declare a licence.</summary>
-    public int Undeclared => Extensions.Count(e => !e.LicenceDeclared);
+    /// <summary>How many listed extensions did not declare a license.</summary>
+    public int Undeclared => Extensions.Count(e => !e.LicenseDeclared);
 
     /// <summary>Re-reads the project's extensions.</summary>
     /// <returns>Whether anything is installed.</returns>
@@ -195,13 +195,13 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
         var sandboxed = Extensions.Count(
             e => string.Equals(e.Trust, "sandboxed", StringComparison.OrdinalIgnoreCase));
         var plural = Extensions.Count == 1 ? string.Empty : "s";
-        var licences = undeclared > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"{undeclared} with no declared licence")
-            : "every licence declared";
+        var licenses = undeclared > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"{undeclared} with no declared license")
+            : "every license declared";
 
         Status = string.Create(
             CultureInfo.InvariantCulture,
-            $"{Extensions.Count} extension{plural}, {sandboxed} sandboxed, {licences}");
+            $"{Extensions.Count} extension{plural}, {sandboxed} sandboxed, {licenses}");
 
         return true;
     }

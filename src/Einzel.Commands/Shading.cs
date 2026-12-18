@@ -19,7 +19,7 @@ public static class Shading
 {
     /// <summary>The extreme of what a conductor holds, keeping the drive's own sign.</summary>
     /// <param name="conductor">The conductor as the command layer described it.</param>
-    /// <returns>Volts, signed about earth.</returns>
+    /// <returns>Volts, signed about ground.</returns>
     /// <remarks>
     /// <para>
     /// <b>The drive amplitude is signed, and the sign is the whole point.</b> A quadrupole's
@@ -37,8 +37,8 @@ public static class Shading
     /// <para>
     /// Adding is right rather than merely convenient: the potential swings over
     /// <c>DC +/- amplitude</c>, and with a signed amplitude the sum is the end of that swing
-    /// furthest from earth where the DC and the drive push the same way, and the end nearest
-    /// it otherwise. Earth stays earth either way, which is the value a reader looks for
+    /// furthest from ground where the DC and the drive push the same way, and the end nearest
+    /// it otherwise. Ground stays ground either way, which is the value a reader looks for
     /// first.
     /// </para>
     /// </remarks>
@@ -49,9 +49,9 @@ public static class Shading
         return conductor.PotentialVolts + conductor.DriveAmplitudeVolts;
     }
 
-    /// <summary>The widest excursion from earth over the conductors given, with no fallback.</summary>
+    /// <summary>The widest excursion from ground over the conductors given, with no fallback.</summary>
     /// <param name="conductors">The conductors that are drawn.</param>
-    /// <returns>Volts, zero where every conductor is at earth or there are none.</returns>
+    /// <returns>Volts, zero where every conductor is at ground or there are none.</returns>
     /// <remarks>
     /// The one statement of "the metal's span is the largest <c>|Peak|</c>". <see cref="Span"/>
     /// paints with it and the legend states it, so the two cannot drift: the paint needs a
@@ -72,7 +72,7 @@ public static class Shading
         return widest;
     }
 
-    /// <summary>The widest excursion from earth anywhere in a scene, as a divisor.</summary>
+    /// <summary>The widest excursion from ground anywhere in a scene, as a divisor.</summary>
     /// <param name="conductors">The conductors that are drawn.</param>
     /// <returns>Volts, always positive, and one where there is nothing to measure.</returns>
     /// <remarks>
@@ -90,12 +90,12 @@ public static class Shading
 
     /// <summary>Where a conductor falls on a diverging ramp, from zero to one.</summary>
     /// <param name="conductor">The conductor to place.</param>
-    /// <param name="span">The widest excursion from earth in the scene.</param>
-    /// <returns>Zero at the most negative, a half at earth, one at the most positive.</returns>
+    /// <param name="span">The widest excursion from ground in the scene.</param>
+    /// <returns>Zero at the most negative, a half at ground, one at the most positive.</returns>
     /// <remarks>
-    /// <b>Symmetric about earth rather than stretched across the observed range.</b> A lens
-    /// holding 0 and 500 V would otherwise put the neutral color at 250, and an earthed tube
-    /// would be painted like a genuinely negative one - earth being the value a reader looks
+    /// <b>Symmetric about ground rather than stretched across the observed range.</b> A lens
+    /// holding 0 and 500 V would otherwise put the neutral color at 250, and a grounded tube
+    /// would be painted like a genuinely negative one - ground being the value a reader looks
     /// for first.
     /// </remarks>
     public static double Fraction(ConductorSurface conductor, double span) =>
@@ -103,24 +103,24 @@ public static class Shading
 
     /// <summary>Where a conductor falls on a diverging ramp, on the scale the picture uses.</summary>
     /// <param name="conductor">The conductor to place.</param>
-    /// <param name="span">The widest excursion from earth in the scene.</param>
+    /// <param name="span">The widest excursion from ground in the scene.</param>
     /// <param name="knee">The scale's knee, or null for a linear scale (<see cref="Knee"/>).</param>
-    /// <returns>Zero at the most negative, a half at earth, one at the most positive.</returns>
+    /// <returns>Zero at the most negative, a half at ground, one at the most positive.</returns>
     public static double Fraction(ConductorSurface conductor, double span, double? knee) =>
         Fraction(Peak(conductor), span, knee);
 
-    /// <summary>Where a potential falls on a diverging ramp symmetric about earth.</summary>
+    /// <summary>Where a potential falls on a diverging ramp symmetric about ground.</summary>
     /// <param name="volts">The potential to place.</param>
-    /// <param name="span">The widest excursion from earth in the scene: the ramp's ends.</param>
+    /// <param name="span">The widest excursion from ground in the scene: the ramp's ends.</param>
     /// <param name="knee">
     /// Null for a linear scale; otherwise the potential below which the scale is linear and
     /// above which it is logarithmic (<see cref="Knee"/>).
     /// </param>
-    /// <returns>Zero at <c>-span</c>, a half at earth, one at <c>+span</c>.</returns>
+    /// <returns>Zero at <c>-span</c>, a half at ground, one at <c>+span</c>.</returns>
     /// <remarks>
     /// With a knee the position is <c>asinh(V / knee) / asinh(span / knee)</c>: proportional
-    /// to the potential within a few knees of earth and to its logarithm beyond, and odd, so
-    /// earth stays at the neutral color and a rod pair in antiphase stays a pair of opposite
+    /// to the potential within a few knees of ground and to its logarithm beyond, and odd, so
+    /// ground stays at the neutral color and a rod pair in antiphase stays a pair of opposite
     /// colors. Without one it is <c>V / span</c>, which is what every picture used before the
     /// knee existed - and what a picture whose electrodes all lie within a decade still uses,
     /// to the bit.
@@ -166,8 +166,8 @@ public static class Shading
     /// continuous chain with no gap in it, and is drawn as it always was.
     /// </para>
     /// <para>
-    /// Earth is not a potential here: grounded metal is at the middle of the ramp on any
-    /// scale. A value under a billionth of the widest counts as earth, so a potential that is a
+    /// Ground is not a potential here: grounded metal is at the middle of the ramp on any
+    /// scale. A value under a billionth of the widest counts as ground, so a potential that is a
     /// rounding residue cannot set a knee.
     /// </para>
     /// </remarks>

@@ -9,7 +9,7 @@ namespace Einzel.Render;
 /// Written here rather than taken from a library, and the reason is LIC-1 as much
 /// as weight: the capable PDF libraries in .NET are variously GPL, AGPL, or
 /// dual-licensed in a way that has to be re-checked per release, and a figure
-/// writer is not where this project wants a licence question. What a section
+/// writer is not where this project wants a license question. What a section
 /// figure needs is a small subset - paths, strokes, fills, and text in a base
 /// font - and that subset is a few hundred lines of a format that has been stable
 /// since 1993.
@@ -22,13 +22,13 @@ namespace Einzel.Render;
 /// </para>
 /// <para>
 /// PDF measures in points and puts the origin at the bottom left; the scene is in
-/// millimetres from the top left. Both conversions happen once, in the content
+/// millimeters from the top left. Both conversions happen once, in the content
 /// stream's transformation matrix, rather than per primitive.
 /// </para>
 /// </remarks>
 public static class PdfWriter
 {
-    /// <summary>Millimetres to PostScript points.</summary>
+    /// <summary>Millimeters to PostScript points.</summary>
     private const double PointsPerMm = 72.0 / 25.4;
 
     /// <summary>Renders a scene as a PDF document.</summary>
@@ -45,7 +45,7 @@ public static class PdfWriter
         var widthPt = scene.WidthMm * PointsPerMm;
         var heightPt = scene.HeightMm * PointsPerMm;
 
-        // Millimetres, y down from the top left, in one matrix: scale to points and
+        // Millimeters, y down from the top left, in one matrix: scale to points and
         // flip about the page height. Every coordinate below is then written in the
         // scene's own units.
         content.Append(invariant, $"q\n{PointsPerMm:G8} 0 0 {-PointsPerMm:G8} 0 {heightPt:G8} cm\n");
@@ -78,13 +78,13 @@ public static class PdfWriter
 
         if (path.Style.Fill is { } fill)
         {
-            var (r, g, b) = Colour(fill);
+            var (r, g, b) = Color(fill);
             content.Append(invariant, $"{r:G4} {g:G4} {b:G4} rg\n");
         }
 
         if (path.Style.Stroke is { } stroke)
         {
-            var (r, g, b) = Colour(stroke);
+            var (r, g, b) = Color(stroke);
             content.Append(invariant, $"{r:G4} {g:G4} {b:G4} RG\n");
             content.Append(invariant, $"{path.Style.WidthMm:G6} w\n1 j\n1 J\n");
 
@@ -142,9 +142,9 @@ public static class PdfWriter
     private static void WriteText(
         StringBuilder content, CultureInfo invariant, SceneText run, double heightPt)
     {
-        var (r, g, b) = Colour(run.Colour);
+        var (r, g, b) = Color(run.Color);
 
-        // Helvetica's advance widths are not carried here, so a centred or
+        // Helvetica's advance widths are not carried here, so a centered or
         // right-aligned run is placed from an average-width estimate. That is
         // honest for a label and wrong for a table; the estimate is 0.52 em, which
         // is close for mixed-case Latin text.
@@ -225,7 +225,7 @@ public static class PdfWriter
         return Encoding.Latin1.GetBytes(document.ToString());
     }
 
-    private static (double R, double G, double B) Colour(string hex)
+    private static (double R, double G, double B) Color(string hex)
     {
         if (hex.Length != 7 || hex[0] != '#')
         {

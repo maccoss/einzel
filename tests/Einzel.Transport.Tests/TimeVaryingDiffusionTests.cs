@@ -16,7 +16,7 @@ namespace Einzel.Transport.Tests;
 /// <para>
 /// The stepper assembled its face operator once, because the field did not change during a
 /// run - the comment where it did so said a sequenced run "would need this inside the loop,
-/// and does not exist yet". A trapped-ion-mobility analyser's scan is that run: the axial
+/// and does not exist yet". A trapped-ion-mobility analyzer's scan is that run: the axial
 /// gradient is walked down while the density is held, and ions elute in mobility order as
 /// the field can no longer hold them.
 /// </para>
@@ -105,7 +105,7 @@ public sealed class TimeVaryingDiffusionTests(ITestOutputHelper output)
         // Fine enough that the reversal lands close to half way. The step is set by the
         // stability limit, so on a coarse grid a run this short is a handful of steps and
         // "half way" falls a whole step off - a first version on 128 by 64 took five steps
-        // and came back 27 per cent displaced, which is the quantisation and not the
+        // and came back 27 percent displaced, which is the quantization and not the
         // solver. Here it is a few hundred steps.
         var grid = Grid2D.OverBox(-0.05, -0.02, 0.05, 0.02, 512, 256);
         var gas = Nitrogen(100.0);
@@ -137,7 +137,7 @@ public sealed class TimeVaryingDiffusionTests(ITestOutputHelper output)
 
         Assert.True(advanced > 1e-3, "the held field did not move the packet, so the control is empty");
 
-        // Back to within a few per cent of where it started. Not exactly, because the
+        // Back to within a few percent of where it started. Not exactly, because the
         // reversal lands on a step boundary rather than at exactly half the run.
         Assert.True(
             Math.Abs(returned) < 0.05 * advanced,

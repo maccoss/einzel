@@ -99,7 +99,7 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `einzel sweep <study.json>` | Tolerance Monte Carlo, and which parameter binds first |
 | `einzel scan <study.json>` | One parameter across a range: one row per point, and a curve |
 | `einzel boundary <study.json>` | Bisect onto a stability boundary, to ACC-6 (Class B) |
-| `einzel optimise <study.json>` | Search the declared parameters for a better design |
+| `einzel optimize <study.json>` | Search the declared parameters for a better design |
 | `einzel preview <model.json>` | A fast, deliberately inexact look, marked as such (GRD-5) |
 | `einzel test [dir]` | Run the project's tests |
 | `einzel verify [dir]` | Are the stored results still the answer? (GRD-10) |
@@ -110,7 +110,7 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `einzel render still <model.json>` | Draw the viewport's shaded 3D picture to a PNG, headlessly - the same composition and camera the window uses |
 | `einzel render surface <model.json>` | Draw the potential on a plane as height above it - SIMION's potential-energy view - to a PNG, with conductors as flat plateaus at their own potential and the height scale on the picture |
 | `einzel render animation <spec.json>` | Draw a flight as numbered vector frames on the spec's declared time mapping (RND-7) |
-| `einzel ext list \| test \| register` | The extension authoring loop: list what is installed with each licence and what the sandbox does not enforce, run an extension's tests, or scaffold a new one that runs immediately |
+| `einzel ext list \| test \| register` | The extension authoring loop: list what is installed with each license and what the sandbox does not enforce, run an extension's tests, or scaffold a new one that runs immediately |
 | `einzel agents-md [dir]` | Regenerate the platform layer of `AGENTS.md` (PRJ-6) |
 | `einzel agents tasks \| setup \| score` | Release tooling for the agent acceptance suite: list the tasks, prepare a project for an agent to attempt one, score what it left behind |
 | `einzel --version` | Engine version |
@@ -193,7 +193,7 @@ stated absolutely stops meaning the same thing the moment the geometry is scaled
 Two failures are deliberately not treated as failed assertions. A test with no
 expectations is refused rather than passed - a green tick standing for no evidence
 is worse than a red one. And an expectation in the wrong dimension is a refusal:
-a flight time expected in millimetres is not a wrong answer, it is a wrong
+a flight time expected in millimeters is not a wrong answer, it is a wrong
 question, and reporting it as a failed assertion would send someone looking at the
 physics.
 
@@ -206,8 +206,8 @@ that cannot be discovered from the tool is close to one that does not exist.
 `HelpCoversEveryVerbTests` reads the dispatch switch out of `Program.cs` and asserts both
 directions: every verb that dispatches is listed, and every line lists a verb that
 dispatches. Against the switch rather than a list kept in the test, because such a list
-drifts for exactly the reason the help did. Aliases (`optimize` beside `optimise`) keep
-working and are deliberately not advertised; sub-verbs are listed under their parent
+drifts for exactly the reason the help did. A spelling kept from before the names were
+American (the old one of `optimize`) keeps working and is deliberately not advertised; sub-verbs are listed under their parent
 (`agents tasks`), which is one line per thing a person types.
 
 ### `einzel project`, and what `verify` cannot see
@@ -268,13 +268,13 @@ answer, and they fail differently:
   cannot silently retarget its relative imports either. Older manifests without these
   hashes cannot certify an imported-data run or a study: rerun to establish provenance.
   This covers those declared files, not a general dependency graph.
-- **The solver moved on.** The model is untouched but numerical behaviour changed.
-  FLD-3 keeps the solver-behaviour version separate from the engine version for
+- **The solver moved on.** The model is untouched but numerical behavior changed.
+  FLD-3 keeps the solver-behavior version separate from the engine version for
   exactly this: "after an engine update a cache computed by the previous solver is
   silently wrong and nothing else would catch it", while a release that altered
   nothing physical must not invalidate every result in every project.
 
-A different engine build with the same solver behaviour is a **note**, not drift -
+A different engine build with the same solver behavior is a **note**, not drift -
 the numbers still stand. So is a result produced on another machine, since section
 8 requires reproducibility run to run on one machine and explicitly does not
 require bit-reproducibility across them. Keeping those apart from real drift
@@ -290,7 +290,7 @@ model is in. Neither says **what came out**. Every input for that existed - `res
 carries the numbers with their GRD-1 envelopes and the manifests carry the provenance PRJ-3
 says determines a run - and nothing rendered them, so following a stretch of work meant
 reading terminal scrollback or a git log. `einzel report` writes one self-contained HTML
-page: per run, the model and its hash, the engine and solver-behaviour versions, the
+page: per run, the model and its hash, the engine and solver-behavior versions, the
 numbers with their units and intervals, the warnings by severity, and what the run wrote.
 
 ```
@@ -365,18 +365,18 @@ declared without an attribute and nobody would notice until something read it ba
 field and round-trips fine, so the four-path test above cannot see this at all; the case
 that discriminates is a run whose ensemble measured nothing. That is the shape this
 repository keeps recording: a test whose parameter sits on one side of the value the
-behaviour switches at is a test of a different regime.
+behavior switches at is a test of a different regime.
 
 #### `results/` holds two kinds of answer, and the first version knew one
 
 A run writes `X.result.json` beside `X.manifest.json`. A **study** writes `X.json` beside
-it - a sweep, a scan, an optimisation or a boundary search, each with its own record shape
+it - a sweep, a scan, an optimization or a boundary search, each with its own record shape
 rather than a `RunOutcome`. Looking only for the first reported every study in a project as
 a run that had stored nothing, warning and all: **the same "wired into N-1 of N paths"
 mistake this command was written to expose, made in the command itself**, and loudest on the
 projects with the most work in them.
 
-The rule that generalises is the one the stem already follows: **the answer sits beside the
+The rule that generalizes is the one the stem already follows: **the answer sits beside the
 manifest under the manifest's own stem**, as `.result.json` for a run and as `.json` for a
 study. No list of study kinds is needed and a fifth kind would be found the same way.
 
@@ -489,7 +489,7 @@ validity*.
 ## Studies
 
 A study is a file, and one document shape covers both a tolerance sweep and an
-optimisation - they differ only in what they do with the parameters, so a study
+optimization - they differ only in what they do with the parameters, so a study
 that established which parameter binds first becomes the search that tunes it by
 changing one word. `einzel schema --study` prints the shape.
 
@@ -526,13 +526,13 @@ volts on the **acceleration** supply move the flight time by three parts in ten
 million, while two volts on the **cap** move it twenty thousand times further -
 which is exactly what a first-order energy focus is *for*. The geometry is
 arranged so that an ion launched slightly hot goes deeper into the mirror and
-takes longer there, cancelling the time it saved in the drift. A supply tolerance
+takes longer there, canceling the time it saved in the drift. A supply tolerance
 that would matter anywhere else does not matter here.
 
 Nobody told the study that. It is a property of the model, and the ranking found
 it - which is the difference between a tolerance study and a spreadsheet.
 
-An optimisation names variables instead of channels:
+An optimization names variables instead of channels:
 
 ```json
 {
@@ -565,10 +565,10 @@ Python objectives will register into the same place when extensions land.
 | `arrivalSpread` | ns | Full width at half maximum of the arrival-time peak |
 | `turnAroundTime` | ns | The part of that width imposed before the ion left, by the source temperature |
 | `emittance` | µm | Phase-space area of the arriving packet, wider transverse plane |
-| `normalisedEmittance` | µm | The same area against transverse momentum, so acceleration does not change it |
+| `normalizedEmittance` | µm | The same area against transverse momentum, so acceleration does not change it |
 | `confined` | 1 | Fraction still inside when the run ends: struck nothing, reached no detector. What a trap is measured by |
 | `transitTime` | µs | Mean time for a diffusive run's density to reach the collecting boundary. What a density has instead of a flight time |
-| `mobilityResolvingPower` | 1 | K/dK of a trapped ion mobility analyser's elution scan, read as V/dV: the ramped parameter at the arrival peak over how far it moves during the peak's Gaussian-equivalent FWHM. Needs a diffusive model whose sequence ramps exactly one parameter |
+| `mobilityResolvingPower` | 1 | K/dK of a trapped ion mobility analyzer's elution scan, read as V/dV: the ramped parameter at the arrival peak over how far it moves during the peak's Gaussian-equivalent FWHM. Needs a diffusive model whose sequence ramps exactly one parameter |
 | `axisCrossing` | mm | Where the nominal ion first crosses the x axis, as a position along x - for a lens fed a parallel ray, its focal point. Landed on exactly; none where the ion starts on the axis, never crosses it, or meets the plane off it (a skew ray). Refused for a run that steps a density |
 | `secularFrequencyX` | kHz | Strongest line below the drive in the ion's motion along x — the slow oscillation in the effective RF well |
 | `secularFrequencyY` | kHz | The same along y |
@@ -604,7 +604,7 @@ snapshot of the field instead would measure a run the document does not describe
 **The secular frequencies need a driven field** and return nothing for a static one,
 with `secular.no-drive` saying why: a secular frequency is the slow oscillation an
 ion makes in the *effective* well of an RF field, and a static field has no such
-well. The band searched is 2–90 per cent of the drive, taken from the field's own
+well. The band searched is 2–90 percent of the drive, taken from the field's own
 shortest period. It stops below the drive deliberately — micromotion at the drive
 frequency is the largest line in most spectra and is not the secular motion, so
 including it would report the drive back to the caller as a discovery.
@@ -616,7 +616,7 @@ that lost everything. A model measured this way puts its detector *outside* the
 trap, which keeps the three outcomes distinct: **struck an electrode, escaped past
 the detector, still held**.
 
-A **micrometre is a millimetre-milliradian**. A radian is dimensionless, so an
+A **micrometer is a millimeter-milliradian**. A radian is dimensionless, so an
 emittance has the dimension of length, and 1 mm·mrad is exactly 1e-6 m. The unit
 is written `um` so it parses as the length it is, and the number reads as the
 conventional figure without conversion.
@@ -633,8 +633,8 @@ thermal distribution.
 
 ### Units, on both sides
 
-A half-width without a unit is refused. `0.1` could be a tenth of a millimetre or
-a tenth of a metre, and an agent writing from prose is the likeliest to leave it
+A half-width without a unit is refused. `0.1` could be a tenth of a millimeter or
+a tenth of a meter, and an agent writing from prose is the likeliest to leave it
 out.
 
 Output is converted into the figure's own unit before it leaves - a nominal of
@@ -691,7 +691,7 @@ decline on that rule: the funnels' rings, the Kingdon wire, the Paul trap's entr
 the linear traps' detector plates and end lenses, and the Astral foil.
 Where the estimate is made, any mesh finding the companion solve's own grid reports - a
 shared or grounded face on its node planes, say - is carried on the flight time with its
-message labelled as the companion's, since it qualifies the difference.
+message labeled as the companion's, since it qualifies the difference.
 `einzel preview` skips the second solve and always carries it. An analytic model has no
 mesh and is unchanged to the bit. **Only the single-ion flight time carries the mesh.**
 The cloud's figures below it (`confined` included), every figure the results view measures, and every study,
@@ -713,7 +713,7 @@ cloud         2000 of 2000 ions arrived, transmission 100.0 % +/- 0.0 %
 peak          0.169 ns central half, 0.464 ns Gaussian FWHM, skew +2.78
 turn-around   0.057 ns of that Gaussian width
 resolving     30208 +/- 478 (from the central half)
-emittance     0.5405 x 0.5289 mm.mrad, normalised 7.081E-05
+emittance     0.5405 x 0.5289 mm.mrad, normalized 7.081E-05
 packet        0.781 mm rms, alpha -2.42 (past the waist)
 ```
 
@@ -728,7 +728,7 @@ is the model-free one; the Gaussian width is what the literature quotes and what
 the turn-around closed form gives. Printing only one of them beside a resolving
 power computed from the other invites exactly the wrong reconciliation.
 
-**Losses are itemised by surface, never as a bare fraction.** ACC-5 puts it as
+**Losses are itemized by surface, never as a bare fraction.** ACC-5 puts it as
 "transmission itemized by loss surface and mechanism, with intervals. Never
 92 percent", and the reason is that a percentage is not actionable:
 
@@ -744,7 +744,7 @@ cloud         1015 of 2000 ions arrived, transmission 50.7 % +/- 1.1 %
 author wrote, and losses that are not to a surface are named by mechanism instead
 - an ion still in flight when the time ceiling arrived was lost as surely as one
 that hit metal. Every launched ion appears exactly once, through or lost, because
-an itemisation that does not add up reads as complete when it is not.
+an itemization that does not add up reads as complete when it is not.
 
 One mechanism is the detector's own: where the model declares `detector.radius`, an
 ion that crosses the plane outside it is listed as `missed the detector`. Where it
@@ -766,11 +766,11 @@ figure would average away the axis that is about to clip. The axis they are
 measured across is the packet's own mean velocity, so a mirror that turns the beam
 around or a deflector that bends it needs no special handling.
 
-The **normalised** figure is the one to compare sources by. Accelerating a beam
+The **normalized** figure is the one to compare sources by. Accelerating a beam
 along its axis shrinks every divergence angle without touching the transverse
 velocity, so the geometric emittance falls as one over the speed — real, and
 called adiabatic damping, but it makes a beam look better without anything having
-improved. The normalised figure measures against transverse momentum instead and
+improved. The normalized figure measures against transverse momentum instead and
 does not move.
 
 `alpha` is the Twiss parameter: **positive while the packet is still converging,
@@ -779,7 +779,7 @@ measured at twice its waist size reads the same on either side and needs the
 opposite correction. It is omitted entirely when the packet has no phase-space
 area, since a zero-area packet has no ellipse to be tilted.
 
-**Space charge is estimated, never modelled.** Every ion flies through a field
+**Space charge is estimated, never modeled.** Every ion flies through a field
 that does not know about the other ions. That is exactly right for a sparse beam
 and wrong for a dense packet, and wrong *invisibly* — the answer looks the same
 either way. So the run reports what the packet's own charge would do:
@@ -788,7 +788,7 @@ either way. So the run reports what the packet's own charge would do:
 space charge  1.64 ppm from 10,000 ions; this packet holds 6,086 within the 1 ppm budget
   [ValidityViolation] spacecharge.ignored: a packet of 10000 ions in 0.548 mm carries
   13.1 mV across itself ... The ions here do not push on each other: space charge is
-  not modelled.
+  not modeled.
 ```
 
 The figure appears whether or not it crosses a threshold, because a number that
@@ -824,14 +824,14 @@ extraction is not what limits this instrument.
 
 A flight time that comes out wrong is either a bad field or a bad integration, and
 the first question is always which. Answering it should not require running an
-ion. `solve` also reports what the discretisation actually did with the geometry -
+ion. `solve` also reports what the discretization actually did with the geometry -
 how many nodes an electrode claimed, how many stencil arms a surface cut short,
 whether the cells came out square - and none of that is visible from a flight
 time.
 
 **One entry per basis channel, not per field element.** A driven structure is not
 one solve but one per spatial pattern - twelve quadrupole rod segments tapped off
-one generator are a single pattern; switch the analysing DC on and they are two -
+one generator are a single pattern; switch the analyzing DC on and they are two -
 and a residual quoted for "the field" would be quoting whichever of them ran last.
 Each entry names its `dimensions` and its `channel`.
 
@@ -887,11 +887,11 @@ einzel probe <model.json> --line-mm x,y,z --to-mm x,y,z [--samples N] [--at-us <
 Axial potential profiles are what ion-optics designers live on, and until this verb there was no way to
 ask the engine for one. The probe reads **the field a run flies through**: it is built by
 `FieldAssembly.BuildReported`, the assembly every run uses, so superposed elements, regions, mirrors,
-tilts and the axisymmetric mapping are all honoured and the assembly's warnings (an unconverged solve,
+tilts and the axisymmetric mapping are all honored and the assembly's warnings (an unconverged solve,
 `mesh.node-on-shared-face`, a region's potential step) come out on the probe as they do on a run.
 
 - **Units are in the flag's name**, as `--width-mm` and `--at-us` already do it: `--at-mm`, `--line-mm`,
-  `--to-mm` are millimetres, `--at-us` is microseconds. A bare `--at` is refused by name rather than read
+  `--to-mm` are millimeters, `--at-us` is microseconds. A bare `--at` is refused by name rather than read
   in some default unit. A line is `--samples` points (default 21, at least 2) with **both ends exactly the
   points asked for**.
 - **Every number carries its unit in its name**: `potentialV`, `fieldVPerM`, `positionMm`. `--csv` writes
@@ -916,7 +916,7 @@ tilts and the axisymmetric mapping are all honoured and the assembly's warnings 
   because an electrode's declared shape can run on past the solve); or `refused` (the field declines the
   point, for example the quadro-logarithmic field's singular axis). A refused point is a row with a note,
   never a failure of the profile; only that refusal is caught, so any other error in the field stack is
-  one error, not a column of refused rows. Warnings summarise the counts (`probe.inside-conductor`,
+  one error, not a column of refused rows. Warnings summarize the counts (`probe.inside-conductor`,
   `probe.outside-domain`, `probe.refused`). **A conductor counts only where its own element was
   solved**: where any element was solved at the point, `conductor` and `conductorDistanceMm` describe
   the nearest conductor among those elements', so a negative distance always comes with
@@ -932,14 +932,14 @@ tilts and the axisymmetric mapping are all honoured and the assembly's warnings 
 - **A point on a domain face is in the domain.** A face node holds a solved value, so the declared faces
   are inside, and the solved fields agree: a grid's last node is `min + (max - min)` in floating point and
   can land an ulp short of the declared face, so a grid built over a box counts as reaching the declared
-  face. Millimetres are converted to metres exactly as the model's own lengths are (`mm` is multiplied by
+  face. Millimeters are converted to meters exactly as the model's own lengths are (`mm` is multiplied by
   1e-3), so `--at-mm 9,0,0` on a face declared as 9 mm is the same double as that face; a correctly
   rounded division would land an ulp off it.
 - **`--at-us` is checked once, up front**: a non-finite or negative instant (a run's clock starts at 0) is
   one `SCHEMA_INVALID` error naming the flag, exit 1.
 - **GRD-1, and why there is no interval.** A probed potential is an evaluation of a field already computed,
   not a measurement with an ensemble of its own, so the outcome carries no uncertainty and says why
-  (`evidence`): an analytic element is exact to arithmetic, a solved element's error is its discretisation,
+  (`evidence`): an analytic element is exact to arithmetic, a solved element's error is its discretization,
   stated by each element's `cellMm` and by the warnings. An interval invented here would claim a precision
   nothing measured.
 
@@ -956,7 +956,7 @@ conductor the plane cuts a flat plateau at its own potential. Every height is sa
 probe (`FieldProbe`), so it is the composite field a run flies through and the probe's warnings come
 with it; the outcome lists each plateau with its potential and the spread of values inside it, and
 states the scale - `heightMmPerUnit`, `unitsPerMm`, `lowest`, `highest` - which is also in the PNG's
-text and on the picture as a labelled bar. `--cycle-mean` draws the part of a driven field that does
+text and on the picture as a labeled bar. `--cycle-mean` draws the part of a driven field that does
 not oscillate (exactly the DC for a sinusoid; `render.cycle-mean` says what was averaged); with no
 instant and no cycle mean, a driven field is drawn at t = 0 and `render.field-at-instant` says so.
 Under `--cycle-mean`, `--at-us` picks only the operating point (which phase of a sequence, how far
@@ -972,7 +972,7 @@ it is refused does not depend on what the model holds - otherwise a spec written
 model would start being refused the day a phase was added to it, for the instant it always gave.
 A non-finite instant is refused everywhere. With no `--offset-mm` the plane passes through
 the middle of the domain along its normal (z = 0 for a 2-D model's own `xy` plane). Two elements
-that each have a conductor of one name are two plateaus, labelled `name (element N)`.
+that each have a conductor of one name are two plateaus, labeled `name (element N)`.
 `scaleDrawn` is false, and the bar absent, in `--view top` (the height points at the viewer) and
 in a picture too small for the bar's labels. The model is read once: `modelHash` is the hash of
 the text the field was built from. The picture is a rotation of the model (from the top, `xy` has
@@ -1185,7 +1185,6 @@ command line and a sample.
 | `probe` | `--dry-run` | `--at-mm`, `--line-mm`, `--to-mm`, `--samples`, `--at-us`, `--csv` | 1 |
 | `run` | `--vtu` | `--progress` (value optional), `--project` | 1 |
 | `sweep` | `--dry-run` | `--project` | 1 |
-| `optimise` | `--dry-run` | `--project` | 1 |
 | `optimize` | `--dry-run` | `--project` | 1 |
 | `scan` | `--dry-run` | `--project` | 1 |
 | `boundary` | `--dry-run` | `--project` | 1 |
@@ -1237,8 +1236,8 @@ no instant, no field, one element at a time. `--composite [--box-mm x0,y0,z0,x1,
 warning in the header. A model that declares a magnet also gets the vector `B_T` (tesla), and the header's
 units line says what it is; without one the file is exactly what it was. The default box is the union of what the model's bounded elements occupy - each
 solve's box, a reflected solve's mirror image, a tilted cross-section's rotated extent, a bounded analytic
-element's region (a model with none needs `--box-mm`) - taken in metres from the bounds themselves, so its
-last node is the domain's face and not a millimetre round trip of it. The default step is a 64th of the
+element's region (a model with none needs `--box-mm`) - taken in meters from the bounds themselves, so its
+last node is the domain's face and not a millimeter round trip of it. The default step is a 64th of the
 longest side, and the box's far faces are nodes exactly. **A box flat along an axis** (`--box-mm
 0,0,0,50,20,0`) is one layer of nodes on that axis with a nominal spacing of 1 m, the spacing the per-channel
 cross-section export writes for its flat axis, so ParaView opens it as a plane. It is a resampling: a step
@@ -1276,7 +1275,7 @@ all of its potential as drive - exported the field of a grounded box, every node
 zero, exit 0. Measured over every template against the previous build, that was
 **ten of them**: six driven cross-sections exported nothing but zeros
 (`quadrupole-rf`, `linear-ion-trap`, `stellar-ion-trap`, `multipole-guide`,
-`paul-trap`, `travelling-wave-guide`) and four exported their DC pattern and dropped
+`paul-trap`, `traveling-wave-guide`) and four exported their DC pattern and dropped
 the RF (`ion-funnel`, `pnnl-ion-funnel`, `tims-front-end`, `tims-tandem`). It was the
 defect `solve` had and lost (`docs/lessons.md`, "Reading the DC of an electrode that
 holds none"), still living in the verb beside it. Both dimensions now go through the
@@ -1328,7 +1327,7 @@ exit 0. A model may equally declare `diffusion` and have a sequence that leaves 
 and the sequence is the more specific statement either way.
 
 ```
-packet centre 9.999117 mm
+packet center 9.999117 mm
 
   trap         diffusion   to    20.00 us   200 ions in     - trajectories  x  10.000 mm
   extract      trajectory  to    25.00 us   200 ions in   200 trajectories  x   9.999 mm  converted
@@ -1340,7 +1339,7 @@ Three things in that are deliberate. **There is no flight time**, because the ru
 ends when its sequence ends rather than when an ion arrives — absent rather than
 `NaN`, so a missing measurement cannot be mistaken for a failed one. **The dash is
 not a zero**: a diffusive phase has no trajectories at all, which is different from
-having none left. And **`packet centre`, not `final x`**, because there is no single
+having none left. And **`packet center`, not `final x`**, because there is no single
 ion whose final position it could be.
 
 `--json` carries the same account under `sequence`, with `flightTime` as `null` and
@@ -1485,7 +1484,7 @@ would be refused. They pass the whole list now, and the CLI prints one line per 
 
 | Path | Contents |
 | --- | --- |
-| `results/<name>.manifest.json` | Model hash, engine version, solver-behaviour version, transport mode, compute path, machine, timestamp |
+| `results/<name>.manifest.json` | Model hash, engine version, solver-behavior version, transport mode, compute path, machine, timestamp |
 | `results/<name>.result.json` | The figures of merit, each as a full envelope |
 | `results/<name>.progress.json` | **Only while the run is going** - where it has got to, and the phases that finished. Removed when the run writes its answer, so finding one means the run did not |
 | `.einzel/<name>.trajectory.vtu` | The sampled trajectory, with provenance in a comment block |
@@ -1576,7 +1575,7 @@ well the solve went rather than how long somebody waited.
 ## What `estimate` measures, and what it does not
 
 GRD-8 gates an operation above a cost threshold, and the operation somebody actually
-plans against is usually a **study** — a scan, a tolerance sweep, an optimisation or a
+plans against is usually a **study** — a scan, a tolerance sweep, an optimization or a
 boundary search. `estimate` takes either:
 
 ```bash
@@ -1595,7 +1594,7 @@ total         23.15 s, peak 2.5 MiB
 ```
 
 **The multiplier costs nothing.** Every driver states its own extent — a scan its points,
-a sweep its draws, an optimiser and a bisection their evaluation ceilings — so this is
+a sweep its draws, an optimizer and a bisection their evaluation ceilings — so this is
 arithmetic over numbers already in the file. A ceiling is reported *as* a ceiling, because
 a scan computes every point it declares while a search stops when it converges.
 
@@ -1619,7 +1618,7 @@ figure** flies, and the registry says which of four bases each figure uses:
 Billing every figure the ion count is right for an ensemble and wrong by sevenfold for a
 convergence ladder — one ion down three integrator tolerances. A 2000-draw tolerance sweep
 of the shipped reflectron was costed at **29 s against a measured 1.08 s**, and an agent in
-the acceptance run shrank its study to get past it. An unrecognised figure falls back to the
+the acceptance run shrank its study to get past it. An unrecognized figure falls back to the
 ensemble count, which is the conservative direction: the gate exists to stop a surprise
 rather than to permit one.
 
@@ -1639,7 +1638,7 @@ nobody gave it - found when a test asking for `1e12` made another test's cost ga
 is now a parameter of the estimate itself, so there is nothing left over to restore.
 
 **A refusal here is a refusal to proceed silently, not a refusal to proceed.** `sweep`,
-`scan`, `boundary` and `optimise` run whatever `estimate` says — only `estimate` itself
+`scan`, `boundary` and `optimize` run whatever `estimate` says — only `estimate` itself
 exits 3, and what the gate buys is that the cost was seen first. The message says so in its
 first clause, because "this is above the threshold" on an exit code named cost-gate refusal
 reads as a prohibition and was obeyed as one.
@@ -1672,7 +1671,7 @@ because which limit binds — resolution or tolerance — depends on the model.
 **Pilots repeat while repeating is cheap.** A single timing of a short pilot is mostly
 jitting and scheduling: the plane rate swung between 14.9 and 29.0 s per million nodes run
 to run. Taking the cheapest of up to five, and stopping once the pilot has cost about a
-second, brings that to about **2 per cent** — self-limiting in the right direction, since
+second, brings that to about **2 percent** — self-limiting in the right direction, since
 a short pilot is the noisy one and is cheap to repeat while a long one is already well
 measured.
 
@@ -1713,10 +1712,10 @@ step function of the cell size: asking for 1.5 mm would give 4.35 M nodes agains
 34.2 M, which is 7.9x less.
 ```
 
-That is a 635 x 48 x 350 mm analyser — the Astral's own aspect ratio, which is what made
+That is a 635 x 48 x 350 mm analyzer — the Astral's own aspect ratio, which is what made
 this worth reporting. **Nothing there is wrong**: the mesh is finer than asked for and never
 coarser. What was missing is that somebody planning a multi-day run had no way to see, from
-the estimate, that a 50 per cent coarser request costs an eighth.
+the estimate, that a 50 percent coarser request costs an eighth.
 
 **The suggestion is evaluated, not reasoned about**, and getting that wrong first is the
 reason. Twice the finest spacing lands *exactly* on the power-of-two boundary and rounds the
@@ -1793,8 +1792,8 @@ point was 1.3x the cheapest.
 The mean rather than the worst, because a study visits its whole range and pays the average
 of it. Gated on the study declaring at least twenty evaluations: a sample is one solve and
 one flight against an evaluation's one solve and *members* flights, so three samples cost
-about one and a half evaluations — 7 per cent of twenty, under one per cent of the hundreds
-a real optimisation declares.
+about one and a half evaluations — 7 percent of twenty, under one percent of the hundreds
+a real optimization declares.
 
 **A sample flies the whole flight at the real cell size**, and getting that wrong first is
 the instructive part. Flying a *fraction* means scaling up, and the only length available to
@@ -1813,7 +1812,7 @@ some restriction buffers, and nothing measured it.
 | solve | bytes a node at peak | measured, Release, live set of the build |
 | --- | --- | --- |
 | volume, Galerkin hierarchy | 149.5 on a deep grid; 151.3 Astral at 1.12 M nodes, 150.4 at 8.68 M | 150.8 and 148.2 |
-| volume, rediscretized hierarchy | 48.8 on a deep grid; the largest instant of a cycle over the real levels, every memoised coarse mask and the bottom solve's scratch included - 46.5 with no coarse level | with each geometry's real cut arms, a sphere 45.0 against 45.0 deep, 42.50 against 42.50 with no coarse level, 44.87 against 44.71 one level deep, 43.87 against 43.87 on a thin grid two levels deep; 45.3 to 47.1 on the C-trap and segmented quadrupole against 48.8 to 48.9 billed (51.2 stated, and 47.8 to 48.7 measured, while first-tier code kept the V-cycle residual) |
+| volume, rediscretized hierarchy | 48.8 on a deep grid; the largest instant of a cycle over the real levels, every memoized coarse mask and the bottom solve's scratch included - 46.5 with no coarse level | with each geometry's real cut arms, a sphere 45.0 against 45.0 deep, 42.50 against 42.50 with no coarse level, 44.87 against 44.71 one level deep, 43.87 against 43.87 on a thin grid two levels deep; 45.3 to 47.1 on the C-trap and segmented quadrupole against 48.8 to 48.9 billed (51.2 stated, and 47.8 to 48.7 measured, while first-tier code kept the V-cycle residual) |
 | plane | 141.33: the 135.25 below, and every deeper coarse level's mask and cut links, kept for the solve | 141.51 on four rods at 66 k and 263 k, first-tier and fully optimized alike; before the coarse masks were kept, 135.3 on the quadrupole at 1.05 M to 16.8 M nodes and 135.4 to 135.7 on four rods at 66 k and 263 k, first-tier and fully optimized alike (143.25 stated, and 143.3 to 143.9 measured, while first-tier code kept the V-cycle residual) |
 | each basis channel before the last | + 8 | 156.1 linear ion trap, two channels, against 158.4 |
 | diffusive run, per density node and per species | 248: the densities 24, the coefficients 48, the face operator 176 | 247.89 to 248.11, drift tube, as a slope between 129 by 129 and 257 by 257 (263 stated until the run was read from inside) |
@@ -1927,7 +1926,7 @@ measuring a solve in a child process with promotion switched off.
 **The rediscretized volume is worked out instant by instant.** It said 51.2 - the deepest point
 of a cycle with every level's residual held, true of first-tier code only - and then 48.6, the
 fine restriction with one coarse mask. Derived from what is alive at each instant it is 48.8 on
-a deep grid: the coarsener memoises every coarse mask for the whole solve, so from the second
+a deep grid: the coarsener memoizes every coarse mask for the whole solve, so from the second
 cycle on all of them are live at the fine restriction (0.16 bytes a node on a deep grid, 0.25
 on an 8193 by 9 by 9 one, which measures 43.88 against 43.87 with them and would read 0.25 over
 without). And a solve that builds no coarse level relaxes the fine grid itself with a scratch
@@ -2066,7 +2065,7 @@ summed charge, so it is charged once, plus that sum's own array: 69.3 to 69.4 wi
 It was not billed at all - the diffusive figure's own remarks said "a mean-field solve adds its
 own grids". `DiffusiveMemoryTests` measures it through a real run at 0.90 to 1.02 of the
 statement, as the difference between the same run with the self-field and without - 61.0 to 61.5
-on a Cartesian tube and on a cylindrical bore whose earthed wall lies inside the density grid, so
+on a Cartesian tube and on a cylindrical bore whose grounded wall lies inside the density grid, so
 the self-field's mask fixes every absorbing node, at 129 by 129, and 61.2 to 61.4 at 257 by 257 -
 asserting that the self-field was solved inside the loop at least once. It is read at each array
 the run allocates, in a child process; it used to be sampled from a second thread, five times
@@ -2077,7 +2076,7 @@ the residual in a frame of its own, Debug reads what Release reads.
 **What a run shows is higher, and depends on the machine.** The collector frees a large array
 lazily when memory is plentiful: the Astral at 4 mm reached 390 bytes a node of heap against a
 live 242. It gives that back when it has to - under a hard heap limit the same build completed
-at 279 MiB and ran out at 275, against a live peak of 259 - so the live set plus a few per cent
+at 279 MiB and ran out at 275, against a live peak of 259 - so the live set plus a few percent
 is the floor, and the basis line says the working set runs higher. When the peak is more than
 half of what this process may use, the basis says what share it is, and that it will not fit
 if it is over.
@@ -2125,7 +2124,7 @@ restating the limit is item 10 of SPEC.md's "What to do next".
 **Process start and just-in-time compilation** — a fixed cost, negligible for a multi-day
 study and not for a thirty-second one. On the separation scan: **23.1 s estimated against
 30.3 s of wall clock (0.76x)**, of which about 5 s is process start, so **0.89x of the
-computation itself**. Run-to-run spread is 1 per cent.
+computation itself**. Run-to-run spread is 1 percent.
 
 `--no-calibrate` skips both pilots and quotes documented constants instead, which keeps
 PERF-8's 500 ms cold-start budget reachable on a volume geometry. It says so in the basis

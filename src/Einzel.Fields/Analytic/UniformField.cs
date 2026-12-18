@@ -23,13 +23,13 @@ public sealed class UniformField : IElectrostaticField
 
     /// <summary>Creates a uniform field from a magnitude, a unit, and a direction.</summary>
     /// <param name="magnitude">The field magnitude; must be of electric-field dimension.</param>
-    /// <param name="direction">A direction vector; normalised internally.</param>
+    /// <param name="direction">A direction vector; normalized internally.</param>
     /// <returns>The field.</returns>
     /// <exception cref="Core.Errors.EinzelException">The magnitude has the wrong dimension.</exception>
     public static UniformField Create(Quantity magnitude, Vec3 direction) =>
         new(direction.Normalized() * magnitude.In("V/m"));
 
-    /// <summary>The field vector, in volts per metre.</summary>
+    /// <summary>The field vector, in volts per meter.</summary>
     public Vec3 FieldSi { get; }
 
     /// <inheritdoc/>

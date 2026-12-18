@@ -30,7 +30,7 @@ public sealed class ExpressionTests
     /// <remarks>
     /// Needed by any piecewise profile: a trapped-ion-mobility tunnel's rising edge and
     /// plateau are written as one expression over a ring's position, clamped at each end.
-    /// Before this, `max(depth - gap, 0)` was refused as comparing metres with a number, and
+    /// Before this, `max(depth - gap, 0)` was refused as comparing meters with a number, and
     /// a document had to declare a zero-length parameter to get round it.
     /// </remarks>
     [Theory]
@@ -41,11 +41,11 @@ public sealed class ExpressionTests
     [InlineData("max(0, gap)", 0.030)]
     [InlineData("min(max(depth - gap, 0), gap)", 0.030)]
     [InlineData("max(depth - gap, 0.0)", 0.060)]
-    public void AWrittenZeroComparesAgainstAnyDimension(string expression, double expectedMetres)
+    public void AWrittenZeroComparesAgainstAnyDimension(string expression, double expectedMeters)
     {
         var value = Evaluate(expression);
 
-        Assert.Equal(expectedMetres, value.SiValue, 1e-15);
+        Assert.Equal(expectedMeters, value.SiValue, 1e-15);
 
         // And it keeps the dimensioned operand's dimension, so the clamp can be added to a
         // length rather than becoming a number the next operator refuses.
@@ -59,7 +59,7 @@ public sealed class ExpressionTests
     /// <remarks>
     /// A value test would make dimensional validity depend on a number, so a document naming
     /// a dimensionless parameter that happened to be zero would validate at nominal and then
-    /// fail with a units error partway through a sweep when an optimiser moved it off zero.
+    /// fail with a units error partway through a sweep when an optimizer moved it off zero.
     /// Dimensions are a property of what was written.
     /// </remarks>
     [Theory]
@@ -85,9 +85,9 @@ public sealed class ExpressionTests
     [InlineData("min(depth, gap)", 0.030)]
     [InlineData("max(depth, gap)", 0.090)]
     [InlineData("1.5e-2 * depth", 0.00135)]
-    public void EvaluatesArithmetic(string expression, double expectedMetres)
+    public void EvaluatesArithmetic(string expression, double expectedMeters)
     {
-        Assert.Equal(expectedMetres, Evaluate(expression).SiValue, Math.Abs(expectedMetres) * 1e-12 + 1e-18);
+        Assert.Equal(expectedMeters, Evaluate(expression).SiValue, Math.Abs(expectedMeters) * 1e-12 + 1e-18);
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class ExpressionTests
     [Fact]
     public void DimensionsPropagateThroughProducts()
     {
-        // A gradient: volts per metre.
+        // A gradient: volts per meter.
         var gradient = Evaluate("volts / depth");
 
         Assert.Equal(Dimension.ElectricField, gradient.Dimension);
@@ -261,7 +261,7 @@ public sealed class ExpressionTests
     /// <para>
     /// The unit is the whole point of the function existing in this form. What needs it
     /// is placing something by angle when what is known is a LENGTH RATIO: a bead of
-    /// radius a whose centre sits at radius R reaches asin(a / R) round an arc, the
+    /// radius a whose center sits at radius R reaches asin(a / R) round an arc, the
     /// tangent from the origin. Returning radians would put a factor of pi into every
     /// document that used it, and there is no pi in the grammar on purpose.
     /// </para>
@@ -285,7 +285,7 @@ public sealed class ExpressionTests
     /// Outside [-1, 1] the argument names a body larger than the arm carrying it, or a
     /// ratio inverted. NaN would travel silently into a placement, and this project has
     /// had that failure four times over — a quantity that is not a number reaching a
-    /// serialiser long after the mistake that made it.
+    /// serializer long after the mistake that made it.
     /// </remarks>
     [Theory]
     [InlineData("asinPi(1.5)")]

@@ -7,7 +7,7 @@ namespace Einzel.Cli.Tests;
 
 /// <summary>
 /// <c>axisCrossing</c>: where the nominal ion first crosses the x axis, as a figure of merit, so a
-/// lens's focal point can be scanned and optimised without a second model whose detector is the
+/// lens's focal point can be scanned and optimized without a second model whose detector is the
 /// axis.
 /// </summary>
 /// <remarks>
@@ -23,7 +23,7 @@ public sealed class AxisCrossingTests
     [Fact]
     public void ARayInAUniformFieldCrossesWhereTheClosedFormSays()
     {
-        var model = Compile(Model(heightMm: 1.0, pullVoltsPerMetre: 2000.0));
+        var model = Compile(Model(heightMm: 1.0, pullVoltsPerMeter: 2000.0));
 
         var crossing = FiguresOfMerit.Evaluator("axisCrossing")(model);
 
@@ -96,7 +96,7 @@ public sealed class AxisCrossingTests
 """;
 
     [Fact]
-    public void TheFigureIsCatalogued()
+    public void TheFigureIsCatalogd()
     {
         var info = FiguresOfMerit.All.Single(f => f.Name == "axisCrossing");
 
@@ -106,7 +106,7 @@ public sealed class AxisCrossingTests
     // An ion of m/z 500 at x = 2 mm, launched along x through 100 V, in a uniform field whose
     // y component pulls it toward the axis when positive (a positive ion above the axis feels
     // a negative E_y).
-    private static string Model(double heightMm, double pullVoltsPerMetre, string direction = "[1, 0, 0]", string transport = "") => $$"""
+    private static string Model(double heightMm, double pullVoltsPerMeter, string direction = "[1, 0, 0]", string transport = "") => $$"""
     {
       "schemaVersion": "0.4",
       "name": "fall",
@@ -118,7 +118,7 @@ public sealed class AxisCrossingTests
         "accelerationPotential": { "value": 100, "unit": "V" }
       },
       "fields": [
-        { "type": "uniform", "field": { "value": [0, {{-pullVoltsPerMetre}}, 0], "unit": "V/m" } }
+        { "type": "uniform", "field": { "value": [0, {{-pullVoltsPerMeter}}, 0], "unit": "V/m" } }
       ],
       "detector": {
         "planePoint": { "value": [1000, 0, 0], "unit": "mm" },

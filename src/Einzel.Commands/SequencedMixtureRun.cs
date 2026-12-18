@@ -47,7 +47,7 @@ public sealed record SequencedSpecies(
 /// </summary>
 /// <remarks>
 /// <para>
-/// What a mobility analyser exists to do is separate a mixture, and what a tandem one adds is
+/// What a mobility analyzer exists to do is separate a mixture, and what a tandem one adds is
 /// doing it while a beam keeps arriving. Both need the populations in one run: they share one
 /// self-field, and a spectrum of one species at a time says nothing about how the others'
 /// charge moved it.

@@ -1,4 +1,4 @@
-# Model format, schema 0.32
+# Model format, schema 0.33
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -41,11 +41,11 @@ acceptance.
 
 Any quantity may be an expression over the declared parameters. Vectors are
 `{"value": [x, y, z], "unit": "mm"}`; directions are `{"value": [1, 0, 0]}` with
-no unit, normalised on load, so `[2,0,0]` and `[1,0,0]` mean the same thing.
+no unit, normalized on load, so `[2,0,0]` and `[1,0,0]` mean the same thing.
 
 ## Parameters
 
-The declared parameter surface. This is what a sweep varies, an optimiser
+The declared parameter surface. This is what a sweep varies, an optimizer
 searches, and a tolerance study draws from.
 
 ```json
@@ -95,7 +95,7 @@ A parameter may declare `provenance`, and where that makes a claim it must say w
 | `chosen` | a design value the model's author picked. **The default** |
 | `published` | stated in a cited source |
 | `drawn` | measured off a figure in a cited source |
-| `fitted` | solved or optimised by this platform against a stated condition or dataset |
+| `fitted` | solved or optimized by this platform against a stated condition or dataset |
 | `guess` | a placeholder nobody has justified, flagged as one |
 
 **`source` is required for `published`, `drawn` and `fitted`, and refused for the other
@@ -118,7 +118,7 @@ fitted against *by construction* and that agreement is not evidence. Both are se
 every model would be noise.
 
 **Why this is in the format rather than in prose.** It is the one thing about a parameter a
-study cannot infer — a sweep can perturb one and an optimiser can fit one, and neither can
+study cannot infer — a sweep can perturb one and an optimizer can fit one, and neither can
 say whether the nominal was measured or invented. The shipped `astral-3d` template is the
 case that forced it: three of its numbers are solved for, thirteen are read off a published
 drawing, and the rest are published outright, and which results would move if a better
@@ -191,14 +191,14 @@ on the packet plus what was injected. A unit is required, a frequency's (`1/s`, 
 **No transit time is reported with a beam on**: an arrival is timed from the start of the
 run and not from when that ion reached the source. A drift tube fed at a steady rate holds
 the rate times its transit, which is the check: the corpus tube holds 212.9 us of beam
-against a closed-form transit of 211.1, the 0.86 per cent over being the packet's own spread. **Refused where
+against a closed-form transit of 211.1, the 0.86 percent over being the packet's own spread. **Refused where
 it cannot act**: a run that flies trajectories in any phase, which would launch the ions it
 declares and say nothing about the beam. A mixture declares a `rate` on each species
 instead (below), since one rate on the source does not say which
 population is arriving. The beam is on in every diffusive phase; what a gate does with it
 is the field's business. `docs/pressure.md`, "A beam that keeps arriving".
 
-**A detector may have an edge (schema 0.16).** `radius` makes it a disc in the plane,
+**A detector may have an edge (schema 0.16).** `radius` makes it a disk in the plane,
 centered on `planePoint`; like every placement it may be an expression over the
 parameters. **A sequence phase may not change it**: the radius is compiled once and
 every counting path reads that one value, so a stage or a ramp that sets a parameter
@@ -245,7 +245,7 @@ a bore, a slot.
   "potential": { "value": -500, "unit": "V" },
   "subtract": [
     { "shape": "cylinder", "axis": "z",
-      "centreX": { "value": 0, "unit": "mm" }, "centreY": { "value": 0, "unit": "mm" },
+      "centerX": { "value": 0, "unit": "mm" }, "centerY": { "value": 0, "unit": "mm" },
       "radius": { "value": 2, "unit": "mm" },
       "lower": { "value": 4, "unit": "mm" }, "upper": { "value": 7, "unit": "mm" } } ] }
 ```
@@ -278,10 +278,10 @@ another potential shares no metal with the plate; and in a drawing.
 - Under a `repeat`, a hole's placement may use the repeat's index.
 
 **And a cross-section electrode may (schema 0.25).** `subtract` on a `solved2d` electrode
-lists rectangles and discs where it has no metal. A slot that opens on a face could always
+lists rectangles and disks where it has no metal. A slot that opens on a face could always
 be written - two rectangles, or a polygon - but an outline is one closed line and cannot
 go round a hole: a block with a bore through it, a housing round a rod set, a shield round
-a beam. Those are a rectangle less a disc.
+a beam. Those are a rectangle less a disk.
 
 ```json
 { "name": "housing", "shape": "rectangle",
@@ -289,14 +289,14 @@ a beam. Those are a rectangle less a disc.
   "minY": { "value": -8, "unit": "mm" }, "maxY": { "value": 8, "unit": "mm" },
   "potential": { "value": 0, "unit": "V" },
   "subtract": [
-    { "shape": "disc",
-      "centreX": { "value": 0, "unit": "mm" }, "centreY": { "value": 0, "unit": "mm" },
+    { "shape": "disk",
+      "centerX": { "value": 0, "unit": "mm" }, "centerY": { "value": 0, "unit": "mm" },
       "radius": { "value": 5, "unit": "mm" } } ] }
 ```
 
 Everything the volume's list says holds here, with these differences:
 
-- **A hole is a `rectangle` or a `disc`.** A `rectangle`, a `disc` or a `polygon` may be
+- **A hole is a `rectangle` or a `disk`.** A `rectangle`, a `disk` or a `polygon` may be
   cut; an `edgeProfile` may not, since it is the edge of its solve and has no metal.
 - A rectangle of no width cuts nothing and is refused, though as an electrode it is a thin
   plate.
@@ -365,11 +365,11 @@ than the radius from the detector point, measured along the face, gives its ions
 `missed the detector` and not to the collected count. No coefficient changes, so the
 density is the same to the bit with and without a radius, and the window's edge sits
 on a cell boundary within half a cell of where it was declared. On a cylindrical
-grid the face coordinate is the radius and the window is the disc, and a detector
+grid the face coordinate is the radius and the window is the disk, and a detector
 point off the axis is refused. On a cross-section the density is uniform along z,
 so the window is a strip of that half-width, and the run says so with
 `detector.radius-as-strip` - also when the strip is wider than the face and loses
-nothing, since a trajectory run of the same model still measures the disc. On a
+nothing, since a trajectory run of the same model still measures the disk. On a
 cross-section grid that is a mirrored half (its lower y edge at or above zero, so
 reflecting) every collected cell stands for its image too, and a radius centered
 off that edge is refused rather than collected twice.
@@ -411,7 +411,7 @@ nominal ion that ends on a further plane reports the time to that plane and says
 - **Trajectory runs only**: a run that steps a density in any phase refuses `planes`, and
   so does `einzel compare`.
 - The planes are drawn by the viewport and in stills, and not in a vector section; a path
-  that ends on one is labelled `arrived`.
+  that ends on one is labeled `arrived`.
 
 Checked in exactly zero field, where a point source sends each ion along a straight line:
 of 1,500 thermal ions flying to an end plane 40 mm on, the 378 whose line ends above a side
@@ -521,7 +521,7 @@ why resolving powers here have carried the caveat "energy aberration only".
 | `seed` | So the same study gives the same answer twice |
 | `temperature` | Thermal velocity, drawn per component as a Gaussian of width √(kT/m). This is the whole turn-around story |
 | `transverseSpread` | Gaussian width across the direction of travel. Costs transmission |
-| `longitudinalSpread` | Gaussian width along it. Costs arrival time directly — two ions a millimetre apart are a millimetre of flight path apart |
+| `longitudinalSpread` | Gaussian width along it. Costs arrival time directly — two ions a millimeter apart are a millimeter of flight path apart |
 | `energyFractionSpread` | Gaussian width of the acceleration energy. Supply ripple, not temperature |
 | `rate` | Ions arriving per second as a continuous beam, with its unit (`1/s`), in a diffusive run. The packet is what is there at the start; this is what keeps coming |
 | `divergence` | Half-angle of the cone the beam fills, with its unit (`deg`, `mrad`). Directions are drawn uniformly in solid angle inside it: what an aperture or an upstream optic left behind |
@@ -622,7 +622,7 @@ every ion is then parallel — and a cloud with neither has no packet to measure
 ```
 
 **One generator per solve.** A real instrument has a supply and electrodes tapped
-off it at various amplitudes and phases; modelling it the other way round would let
+off it at various amplitudes and phases; modeling it the other way round would let
 a document declare two frequencies on one structure, which is a different
 instrument and almost always a mistake.
 
@@ -632,7 +632,7 @@ instrument and almost always a mistake.
 | `waveform` | `sinusoid` (Mathieu) or `rectangular` (Meissner). Their stability boundaries are in different places: the square-wave cut-off is q = 0.712 against a sinusoid's 0.908 |
 | `dutyCycle` | Rectangular only. Away from one half the wave carries a mean of 2d - 1, which enters the equation of motion exactly where a DC offset would - the trick of a digital mass filter |
 | `driveAmplitude` | Per electrode, zero to peak, **signed**. A negative amplitude is the same as a half-cycle of phase |
-| `drivePhase` | Per electrode, as a fraction of a cycle. Zero when omitted; a half is antiphase; a ramp along a structure is a travelling wave |
+| `drivePhase` | Per electrode, as a fraction of a cycle. Zero when omitted; a half is antiphase; a ramp along a structure is a traveling wave |
 | `potential` | Still the DC part, and still what an undriven electrode holds |
 
 An amplitude with no `drive` block is **refused**, naming the electrode. A document
@@ -649,7 +649,7 @@ rods reduce to one. See [Numerics](numerics.md).
 ```
 
 A fraction of a cycle, dimensionless, and — like every other placement — an
-expression rather than a number. It was a plain number until a travelling-wave
+expression rather than a number. It was a plain number until a traveling-wave
 guide needed one, which is exactly the case the field existed for: a phase that
 cannot depend on the repeat index cannot ramp along a stack.
 
@@ -657,7 +657,7 @@ Two things about it are worth knowing before writing one.
 
 **The drive is evaluated as a phase lead**, `w(f·t + φ)`, so a phase that
 *increases* along the axis sends the crest *upstream*. That is a convention, not a
-physical fact; the travelling-wave template names a `waveDirection` parameter and
+physical fact; the traveling-wave template names a `waveDirection` parameter and
 negates it in the ramp rather than leaving a reader to infer it from a minus sign.
 
 **A sinusoidal drive costs two solves however many phases you use.** A cos(2π(ft +
@@ -678,7 +678,7 @@ there each distinct phase is its own supply and the solve count says so.
     "drive": { "frequency": { "value": 1, "unit": "MHz" } },
     "electrodes": [
       { "name": "rod", "shape": "cylinder", "axis": "z",
-        "centreX": ..., "centreY": ..., "radius": ...,
+        "centerX": ..., "centerY": ..., "radius": ...,
         "lower": ..., "upper": ...,
         "potential": ..., "driveAmplitude": ... }
     ]
@@ -760,10 +760,10 @@ and an outline in a drawing, with nothing special-cased anywhere.
 #### A STEP file (schema 0.29)
 
 ```json
-{ "name": "centre", "shape": "mesh",
-  "file": "parts/centre-tube.step",
+{ "name": "center", "shape": "mesh",
+  "file": "parts/center-tube.step",
   "chordTolerance": { "value": 0.005, "unit": "mm" },
-  "potential": { "expression": "centrePotential", "unit": "V" } }
+  "potential": { "expression": "centerPotential", "unit": "V" } }
 ```
 
 `file` may name a STEP file (AP203, AP214 or AP242), the format every CAD program writes
@@ -821,9 +821,9 @@ hyperbolic rod into the three axial sections a linear ion trap is cut into. A `p
 
 ```json
 {
-  "name": "centreXPlusUpper", "shape": "prism", "axis": "z",
-  "lower": { "expression": "-centreHalfLength", "unit": "mm" },
-  "upper": { "expression": "centreHalfLength", "unit": "mm" },
+  "name": "centerXPlusUpper", "shape": "prism", "axis": "z",
+  "lower": { "expression": "-centerHalfLength", "unit": "mm" },
+  "upper": { "expression": "centerHalfLength", "unit": "mm" },
   "vertices": [ ...the same runs and corners a polygon takes... ],
   "potential": { "expression": "dcOffset", "unit": "V" },
   "taps": [ { "drive": "rf", "amplitude": { "expression": "-rfAmplitude", "unit": "V" } } ]
@@ -879,8 +879,8 @@ is left is the sampling of the circle rather than the operator.
 
 **The first crossing is closed form, because every revolved edge is a quadric.** An edge
 whose radius varies linearly with the axial coordinate sweeps a cone; one parallel to the
-axis a cylinder; one perpendicular an annular disc. So a link's crossings are roots of a
-quadratic — or, for the disc, a single linear crossing — and the intervals between them are
+axis a cylinder; one perpendicular an annular disk. So a link's crossings are roots of a
+quadratic — or, for the disk, a single linear crossing — and the intervals between them are
 decided by `Contains` at their midpoints. No bisection anywhere, which is what a cut cell
 needs.
 
@@ -888,7 +888,7 @@ needs.
 flat only to rounding, because an outline is written as expressions: the C-trap's inner rod
 has its last hyperbola vertex at 3.0000000000000009 mm meeting a corner written
 3.0000000000000001, an edge sloping by 8.7e-19 m over three millimeters of radius. Tested
-against zero that is not a disc but a cone of slope 2e15, whose quadratic is so
+against zero that is not a disk but a cone of slope 2e15, whose quadratic is so
 ill-conditioned that the root is lost or badly displaced. The same rod's other face *was*
 exactly flat, because `-rodHalfWidth` and the run's first vertex round the same way — so one
 side of a mirror-symmetric electrode got its cut cells and the other did not, the conductor
@@ -933,7 +933,7 @@ phase change an amplitude while leaving the quantity it was derived from behind,
 and the two would disagree silently.
 
 It also costs no new vocabulary: the same override mechanism a sweep or an
-optimiser uses to *perturb* a design is what a sequence uses to *operate* one.
+optimizer uses to *perturb* a design is what a sequence uses to *operate* one.
 
 Anything a phase does not name keeps the value it has outside the sequence.
 
@@ -976,7 +976,7 @@ start value while the solved elements move.
 A **diffusive phase may ramp too**: the density solver re-samples the field and rebuilds its
 face operator every step while the field is changing, and keeps the assemble-once path where
 it is not, so a held phase is bit-identical to what it was. This is what makes a mobility
-analyser's elution scan expressible - the axial gradient walked down while the density is
+analyzer's elution scan expressible - the axial gradient walked down while the density is
 held - and it used to be refused, because the solver stepped through a field it held fixed
 within a phase. In each remaining case the refusal says to write the curve as phases that
 hold.
@@ -996,7 +996,7 @@ A **solved** geometry follows a phase by re-weighting the channels it has alread
 solved — the geometry is untouched, so nothing is re-solved. An **analytic**
 element has no channels to re-weight, so it is compiled once per phase and
 switched. An element whose expressions do not depend on any parameter a phase sets
-stays static, which is a distinction rather than an optimisation: wrapping it
+stays static, which is a distinction rather than an optimization: wrapping it
 would hand the integrator switch instants to land on for a field that is the same
 on both sides of them.
 
@@ -1054,7 +1054,7 @@ A stack of rings is one ring, written once:
 
 The index runs from zero and is bound as an ordinary parameter, so every expression
 on the electrode sees it. The copies are named by position - `ring-0`, `ring-17` -
-so an error, a loss itemisation or a channel report says *which* one.
+so an error, a loss itemization or a channel report says *which* one.
 
 This is the discrete periodicity SYM-1 lists beside cylindrical symmetry and mirror
 planes, and it is what keeps a two-hundred-ring stack a **parametric** document
@@ -1077,7 +1077,7 @@ evaluator exists to refuse. `mod` is Euclidean rather than truncated, so
 
 `cosPi(x)` and `sinPi(x)` join them, and take **half turns rather than radians**.
 A multipole needs them: 2n rods at pi/n intervals is
-`rodCentre * cosPi(2 * pole / poleCount)`, and without trigonometry that geometry
+`rodCenter * cosPi(2 * pole / poleCount)`, and without trigonometry that geometry
 cannot be written at all.
 
 Half turns because `Math.Cos(Math.PI / 2)` is 6.1e-17 rather than zero, so a rod
@@ -1088,7 +1088,7 @@ an antiphase electrode from picking up a quadrature component of pure round-off.
 
 ## A polygon electrode
 
-Rectangle and disc build every device the templates shipped for two years, and cannot
+Rectangle and disk build every device the templates shipped for two years, and cannot
 say one thing: a rod whose face is a hyperbola with a slot cut through it, which is what
 a radial-ejection linear ion trap is. A `polygon` is the general cross-section - any
 closed outline, convex or not, at one potential:
@@ -1119,12 +1119,12 @@ parametric - the hyperbola above is twenty-five points written once, and every o
 them moves when `inscribedRadius` or `slotXPlus` does. Without it the linear-ion-trap
 template was 116 KB of generated expressions nobody could read; with it, 24 KB anyone
 can. The chord error is the sagitta of one segment, about two microns on a 4 mm rod
-sampled every quarter millimetre, two orders below the cell it sits in.
+sampled every quarter millimeter, two orders below the cell it sits in.
 
 **Exact where it matters.** The signed distance is closed form (nearest edge, signed by
 even-odd) and so is the first crossing of a grid link, so a polygon face is a cut cell
-like a disc's - a slot a quarter of a millimetre wide is located below one cell rather
-than rasterised onto whichever row of nodes it falls on. A square written as four
+like a disk's - a slot a quarter of a millimeter wide is located below one cell rather
+than rasterized onto whichever row of nodes it falls on. A square written as four
 vertices solves to the rectangle's field to 1e-13 of the applied potential (the two
 compute a cut fraction by different arithmetic, and round differently in the last bit),
 and a rod written as two halves meeting on a line is the whole rod to the bit - which is
@@ -1167,7 +1167,7 @@ must lie at y >= 0 and a negative `minY` is refused.
 This is not presentation. It changes the operator - in cylindrical coordinates the
 radial part of the Laplacian gains a term from the shrinking circumference of a
 ring near the axis - and a field solved with the wrong one converges perfectly well
-to the wrong answer. See [Numerics](numerics.md) for the discretisation and what it
+to the wrong answer. See [Numerics](numerics.md) for the discretization and what it
 is checked against.
 
 Everything else behaves as before, and that is the point of SYM-1: an electrode is
@@ -1244,8 +1244,8 @@ appear below the template library.
 `idealQuadrupoleRf` is **the only analytic driven field**, and it exists for the
 reason the analytic tier exists at all: something exact to check a solved geometry
 against. Every other driven field here is solved, so an expectation written from
-the ideal formula against solved rods would be asserting a few per cent of
-modelling difference as though it were arithmetic — which is what blocked the
+the ideal formula against solved rods would be asserting a few percent of
+modeling difference as though it were arithmetic — which is what blocked the
 driven diffusive corpus examples until this existed.
 
 The x pair takes `directPotential` and `driveAmplitude`; the y pair takes their
@@ -1265,7 +1265,7 @@ transverse pair follows the cyclic order (`z`: x-y, `x`: y-z, `y`: z-x) and the
 potential is `V(u^2 - v^2)/r0^2` in that pair, as a permutation rather than a
 rotation so a point on the axis is at zero field to the bit. It exists because every
 axisymmetric tunnel here is solved in a half-plane whose axis of rotation is x, and
-the confining RF of a trapped-ion-mobility analyser — a quadrupole alternating
+the confining RF of a trapped-ion-mobility analyzer — a quadrupole alternating
 between the four segments of each ring — has to lie *across* that axis. The
 quadrupole is not axisymmetric, but its pseudopotential is (the field magnitude
 depends on radius alone), which is what lets it enter the r-z density solve. An
@@ -1399,7 +1399,7 @@ budget, and presented as an intermittent transmission loss rather than a fault.
 
 ### Electrodes
 
-Three primitives to begin with - `rectangle`, `disc` and `edgeProfile` - chosen for
+Three primitives to begin with - `rectangle`, `disk` and `edgeProfile` - chosen for
 coverage rather than convenience; a fourth,
 `polygon`, takes any closed outline and has its own section below.
 
@@ -1408,8 +1408,8 @@ coverage rather than convenience; a fourth,
   "minX": …, "minY": …, "maxX": …, "maxY": …,
   "potential": { "value": 0, "unit": "V" } }
 
-{ "name": "rodXPlus", "shape": "disc",
-  "centreX": …, "centreY": …, "radius": …,
+{ "name": "rodXPlus", "shape": "disk",
+  "centerX": …, "centerY": …, "radius": …,
   "potential": { "expression": "rodPotential", "unit": "V" } }
 
 { "name": "topBoard", "shape": "edgeProfile", "edge": "top",
@@ -1420,7 +1420,7 @@ coverage rather than convenience; a fourth,
 ```
 
 A **rectangle** gives plates, apertures, and any stripe of a printed board. A
-**disc** is a rod in cross-section, which is what a quadrupole, hexapole, or
+**disk** is a rod in cross-section, which is what a quadrupole, hexapole, or
 octopole is. An **edge profile** is a domain edge whose potential varies along it
 by piecewise-linear interpolation, which is how a printed-circuit mirror applies
 its ramp — one electrode spanning many nodes, because that is how it is driven:
@@ -1482,7 +1482,7 @@ diffusion, and the Courant condition on how fast the drift crosses a cell. `impl
 is backward Euler, which has **no stability limit** and charges Gauss-Seidel sweeps
 instead. `gain` is how many times the explicit stability limit to step, and is refused
 against the explicit scheme rather than ignored — that scheme cannot take a longer step,
-and honouring half a block would leave an author concluding the solver is slow rather
+and honoring half a block would leave an author concluding the solver is slow rather
 than that the request went nowhere.
 
 **Which to use is a property of the model, which is why it is in the document.** The
@@ -1547,7 +1547,7 @@ and below that the reference method is simply faster.
 
 Every field is optional and every default is shown. A `spaceChargeGrid` declared
 against any other method is **refused rather than ignored**, the same rule an
-unrecognised property follows: a document that configures a solve it is not
+unrecognized property follows: a document that configures a solve it is not
 running has been misunderstood by its author.
 
 **`nodes` has an optimum rather than a floor**, and it is the one thing to know
@@ -1560,9 +1560,9 @@ spacings. Raising it past the match buys a worse answer *and* a cubic cost, so
 crosses a threshold, and names the node count that would match.
 
 `padding` sets the box half-width in packet RMS radii. A packet in flight is in
-free space and this puts it in an earthed box; centring the box on the packet is
-what makes that cheap, since a centred distribution induces almost no field at its
-own centre.
+free space and this puts it in a grounded box; centering the box on the packet is
+what makes that cheap, since a centered distribution induces almost no field at its
+own center.
 
 `refreshTolerance` is the fractional change in RMS radius that forces a new solve.
 The grid travels with the packet, so uniform translation is **exact** (1e-11 across
@@ -1674,14 +1674,14 @@ single-ion path's steps.
 ## Bounding an analytic element, so two instruments can share a document
 
 An analytic field has no extent, **because a formula does not**. That is harmless while
-such a field is an idealisation of a whole instrument — a uniform field, a retarding
+such a field is an idealization of a whole instrument — a uniform field, a retarding
 half-space — and stops being harmless the moment one is an exact statement of a real device
 sitting *next to* another. A quadro-logarithmic potential grows as `z^2`, so an orbital
-analyser declared beside the trap that injects it puts an enormous field across that trap.
+analyzer declared beside the trap that injects it puts an enormous field across that trap.
 
 Superposition is exact and the sequencer can express a handover, so nothing else about
 composing two devices was ever in doubt. **And the obvious escape does not exist:**
-declaring the analyser as solved geometry, so its own domain bounds it, fails because its
+declaring the analyzer as solved geometry, so its own domain bounds it, fails because its
 electrodes are equipotentials of the field they produce — the profile satisfies
 `-r^2/2 + Rm^2 ln(r/Rm) = A - z^2`, transcendental in `r` and invertible only through
 Lambert W — and no 2-D shape is a curve a document can name. (A `polygon` can now
@@ -1703,17 +1703,17 @@ So an analytic element may declare a **region**: a box outside which it contribu
 }
 ```
 
-Measured on a two-element document — an orbital analyser at the origin and an ordinary
+Measured on a two-element document — an orbital analyzer at the origin and an ordinary
 1 kV/m accelerating section 75 mm downstream:
 
 | in the second device | field along x |
 | --- | --- |
-| analyser unbounded | **−1,499,000 V/m** |
-| analyser bounded | **1,000.0 V/m**, exactly its own |
+| analyzer unbounded | **−1,499,000 V/m** |
+| analyzer bounded | **1,000.0 V/m**, exactly its own |
 
 **And on the axis it is worse than swamping.** Without a region the second device has a
 line through it at which the model cannot be asked a question at all, because that line is
-the analyser's singular axis and a quadro-logarithmic field refuses a point there rather
+the analyzer's singular axis and a quadro-logarithmic field refuses a point there rather
 than returning a large one.
 
 Inside the region nothing changes — asserted to the bit against the same field built alone,
@@ -1743,7 +1743,7 @@ With a fringe the potential is continuous across the face (zero at it, the eleme
 fringe inside) and the field is the gradient of the fringed potential, so a confining RF is
 an entrance rather than a wall: an ion arriving at any radius is squeezed toward the axis as
 the well grows under it, instead of meeting the whole well at once. It stands in for a real
-electrode's field decaying over about a bore radius and is a **modelling choice, not
+electrode's field decaying over about a bore radius and is a **modeling choice, not
 something solved**; the run says so in place of the region-step warning. The validator
 requires a length no less than zero and no more than half the region's smallest extent
 (`VALUE_OUT_OF_BOUNDS` at `.../region/fringe`), since a larger one never reaches full
@@ -1818,10 +1818,11 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.32 all load, and a test reads a document at every version the
+Schema 0.1 through 0.33 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
-to: they are added, never reworded or repurposed.
+to: they are added, never reworded or repurposed. That has one exception, made before
+the first release and described under [Spelling](#spelling-schema-033) below.
 
 0.3 adds the source cloud, 0.4 the gas, 0.5 the mutual Coulomb force, 0.6 the
 model-level sequence, 0.7 parametric directions, 0.8 a tilt on a cross-section's
@@ -1836,12 +1837,43 @@ volume electrode, 0.22 the `mesh` electrode read from an STL file, 0.23 `scale` 
 cross-section electrode, 0.26 `record` planes, 0.27 a `birthWindow` on the source
 cloud, 0.28 `species` in a run that flies trajectories, 0.29 a `mesh` read from a
 STEP file with its `chordTolerance`, 0.30 the `importedMagnetic` field element, 0.31
-a `source` on a species, and 0.32 `imageCharges` in a packet's self-field. All
-purely additive, so every earlier
+a `source` on a species, 0.32 `imageCharges` in a packet's self-field, and 0.33 the
+American spelling of the keys. All but the last are
+purely additive, and the last still reads what came before it, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,
 ignoring the field it does not know, and reporting a different flight with nothing
 to indicate that anything was dropped.
+
+### Spelling (schema 0.33)
+
+The format, the command line and the stored documents are spelled the American way:
+`centerX`, `tiltCenterX`, `center`, the `optimize` verb, `minimize` and `maximize` in a
+study, `license` in an extension's manifest, `solverBehaviorVersion` in a run's manifest.
+Before 0.33 they were spelled the British way, and the first release is the last moment a
+name can change without breaking a document somebody was told would keep working.
+
+Nothing written before stops reading:
+
+- **A model that declares a schema version before 0.33 may use the old keys.** They are
+  `centreX`, `centreY`, `centreZ`, `tiltCentreX`, `tiltCentreZ` and `centre`. <!-- legacy-spelling -->
+  So is the old value of a round electrode's or a round hole's `shape`, which is `disk` now.
+  Declaring a version is what says which spelling a document is in. A parameter of that
+  name, or one a phase sets, is the author's own name and is left alone.
+- **A model that declares 0.33 and uses an old key is refused**, as any property the format
+  does not have is, and the refusal gives the present spelling. Otherwise the old spellings
+  would go on being written into new documents.
+- **A stored manifest, a result and an extension's manifest read whichever way they were
+  written**, so `einzel verify` and `einzel report` still read a project's earlier runs.
+- **The old verb and the old study words still work** and are not listed by any help.
+
+Three things did change for a document nobody edits. A template's own names are respelled
+with everything else (the einzel lens's middle tube is `center`, its parameters
+`centerPotential` and `centerLength`; `traveling-wave-guide`, the `thermalization`
+example), so a study or a `--set` that names one needs the new name. Warning codes are
+respelled (`optimizer.optimum-at-bound`, `spacecharge.modeled`), so a script that matches
+one needs it too. And a model whose keys were respelled hashes differently, so its stored
+results read as stale until it is run again.
 
 ## Several generators on one geometry
 
@@ -1878,10 +1910,10 @@ more than one, since a tap resolves by name; duplicates and unknown names are re
 and the error lists the generators that exist.
 
 **Why the format said "one" and what changed its mind.** The original note in
-`CompiledDrive` read: *"one drive per solve ... modelling it the other way round would
+`CompiledDrive` read: *"one drive per solve ... modeling it the other way round would
 let a document declare two frequencies on one structure — which is a different
 instrument and almost always a mistake."* Two devices refuted it. A real
-travelling-wave guide superposes a fast confining RF on a slow travelling wave, and a
+traveling-wave guide superposes a fast confining RF on a slow traveling wave, and a
 trap performing a stored-waveform isolation runs a low-frequency notched comb across
 its endcaps while the ring carries the main drive. **Two frequencies on one structure
 is not a mistake; it is what a trap is.**
@@ -1894,7 +1926,7 @@ pattern carrying two weights on two clocks**, exactly as a DC supply and an RF s
 already were. What multiplies the solve count is a different *spatial pattern*, never
 a different frequency.
 
-Measured on the shipped travelling-wave guide, whose 24 rings each tap both
+Measured on the shipped traveling-wave guide, whose 24 rings each tap both
 generators: **3 basis solves**. Two for the wave — a sinusoidal phase ramp collapses
 into a fixed quadrature pair however many rings there are — and one for the
 alternating confinement.
@@ -1953,10 +1985,10 @@ Every three-dimensional primitive is axis-aligned — a box, a sphere, a cylinde
 axis — which builds the devices §1's table asks for and cannot express one thing: a plate
 that is deliberately **not** parallel to another.
 
-That is not an exotic case. An asymmetric-track analyser's two ion mirrors converge by a
-couple of hundred microns over a third of a metre, and the convergence is the **mechanism**
+That is not an exotic case. An asymmetric-track analyzer's two ion mirrors converge by a
+couple of hundred microns over a third of a meter, and the convergence is the **mechanism**
 rather than a tolerance: it is what makes the drift decelerate and reverse. Without it the
-model is a generic multi-reflection analyser wearing the right dimensions.
+model is a generic multi-reflection analyzer wearing the right dimensions.
 
 ```json
 {
@@ -1981,7 +2013,7 @@ and give a symmetric geometry a spurious asymmetry made of floating point. A til
 half a turn is refused rather than wrapped, because every orientation of a box is reachable
 within that and a document meaning 0.05 and writing 5 has made a unit mistake.
 
-The tilt is about the box's own centre, and applies to boxes only.
+The tilt is about the box's own center, and applies to boxes only.
 
 ### It is a rotation of the query, not a fourth shape
 
@@ -1993,14 +2025,14 @@ implementations of one solid, and two implementations of one solid disagree even
 
 The one query that genuinely changes is the **bounding box**, which is a statement in world
 coordinates and grows: rotating a half-extent mixes the other two, and the result is exact
-rather than a bound because a box's corners realise it. The shell extracts a conductor's
+rather than a bound because a box's corners realize it. The shell extracts a conductor's
 surface over exactly that box, so one that was too small would lose the tilted corners
 silently.
 
 ### A sub-cell tilt survives, measured
 
 Shortley–Weller stores how far a conductor is as a fraction of a cell, so a tilt far below
-one cell is carried rather than rasterised away. On a 0.5 mm mesh, a convergence swept over
+one cell is carried rather than rasterized away. On a 0.5 mm mesh, a convergence swept over
 a two-hundred-fold range:
 
 | convergence | of a cell (each end) | asymmetry | step |
@@ -2033,9 +2065,9 @@ classified inside, so an arbitrarily small tilt moves the surface off that node 
 and not the other, which is a whole node's change in classification rather than a small
 change in a cut length. What is established is the measurement and the cure.
 
-**The modelling rule:** do not place a conductor face exactly on a cell boundary when the
+**The modeling rule:** do not place a conductor face exactly on a cell boundary when the
 quantity of interest is a small geometric perturbation. Same shape as the parallel-plate
-example's two mistakes — the geometry, not the discretisation, was what needed fixing.
+example's two mistakes — the geometry, not the discretization, was what needed fixing.
 
 ## Several ion populations (schema 0.13)
 

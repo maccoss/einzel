@@ -13,7 +13,7 @@ You will:
 3. solve the field and read the convergence report,
 4. fly an ion and read the answer, its uncertainty and its warnings,
 5. draw the lens,
-6. measure the focus, change the centre voltage and watch the focus move,
+6. measure the focus, change the center voltage and watch the focus move,
 7. scan the voltage with a study file,
 8. pin a result with a test, and write a report.
 
@@ -133,7 +133,7 @@ things are different from a SIMION workflow:
   electrodes in a half-plane, and `"symmetry": "cylindrical"` turns each rectangle
   into a ring. This is the equivalent of a cylindrically symmetric potential array.
 - **Dimensions are parameters.** Electrode edges are expressions such as
-  `"centreStart"` or `"boreRadius + wallThickness"`, so changing one length moves
+  `"centerStart"` or `"boreRadius + wallThickness"`, so changing one length moves
   everything that depends on it. There is no separate refine step to forget: every
   run solves the field from the model as it stands.
 
@@ -147,25 +147,25 @@ $ einzel outline models/einzel-lens.json
 einzel-lens  schema 0.3
   boreRadius           5                                mm        0.5 to 50 mm
   entranceLength       30                               mm        2 to 200 mm
-  centreLength         24                               mm        1 to 200 mm
+  centerLength         24                               mm        1 to 200 mm
   gap                  6                                mm        0.2 to 50 mm
   driftLength          100                              mm        5 to 1000 mm
   wallThickness        7                                mm        0.5 to 100 mm
-  centrePotential      500                              V         -20000 to 20000 V
+  centerPotential      500                              V         -20000 to 20000 V
   beamEnergy           1000                             V         1 to 100000 V
   launchRadius         1                                mm        0 to 40 mm
   cellsPerRadius       24                               1         4 to 128 1
   outerRadius          boreRadius + wallThickness       mm        (derived)
-  centreStart          entranceLength + gap             mm        (derived)
-  centreEnd            centreStart + centreLength       mm        (derived)
-  exitStart            centreEnd + gap                  mm        (derived)
+  centerStart          entranceLength + gap             mm        (derived)
+  centerEnd            centerStart + centerLength       mm        (derived)
+  exitStart            centerEnd + gap                  mm        (derived)
   totalLength          exitStart + driftLength          mm        (derived)
   launchX              entranceLength / 4               mm        (derived)
   detectorX            totalLength - boreRadius         mm        (derived)
   cellSize             boreRadius / cellsPerRadius      mm        (derived)
 ```
 
-So the lens has a 5 mm bore and a 24 mm centre tube at 500 V between two grounded
+So the lens has a 5 mm bore and a 24 mm center tube at 500 V between two grounded
 tubes, with 6 mm gaps. A 1 keV ion of m/z 500 (set in the file's `ion` block) is
 launched 1 mm off axis and parallel to it. The unit `1` means dimensionless.
 
@@ -245,7 +245,7 @@ How to read the report:
 This model solves without a warning. Most real ones will show you one sooner or
 later, so it is worth causing one on purpose and then putting it right.
 
-Open `models/einzel-lens.json` and find the `centre` electrode. Its outer face is
+Open `models/einzel-lens.json` and find the `center` electrode. Its outer face is
 carried one cell past the edge of the solve domain. Stop it exactly on the edge
 instead: change its `maxY` from
 
@@ -269,14 +269,14 @@ field 0  1025x65 at 0.1621 x 0.1875 mm (stretched)
           5 coarse level(s), 720 sweep(s), coarsest 99 node(s)
           peak |phi| 500 V
 solved in 264 ms
-  [Qualified] mesh.node-on-shared-face: field element 0 (solved2d): 148 mesh nodes on a grounded face of the solve domain lie on the surface of a conductor that holds something other than zero volts - for example the node at (36.1503906, 12) mm, where 'centre' meets the grounded top edge. ... Carry the conductor past the grounded face, so every node on the face is inside the conductor by any arithmetic, or stop it a fraction of a cell short, and keep any face that crosses the boundary off a line of nodes; ...
+  [Qualified] mesh.node-on-shared-face: field element 0 (solved2d): 148 mesh nodes on a grounded face of the solve domain lie on the surface of a conductor that holds something other than zero volts - for example the node at (36.1503906, 12) mm, where 'center' meets the grounded top edge. ... Carry the conductor past the grounded face, so every node on the face is inside the conductor by any arithmetic, or stop it a fraction of a cell short, and keep any face that crosses the boundary off a line of nodes; ...
 ```
 
 Every warning has a severity. `Qualified` means the number is usable but carries a
 caveat you should know about. Warnings cannot be switched off; they travel with
 every number, file and figure the run produces.
 
-This one says that the outer face of the centre tube now lies exactly on the
+This one says that the outer face of the center tube now lies exactly on the
 grounded edge of the solve domain. The domain edge is itself a 0 V electrode, so
 148 nodes are claimed by both a 500 V conductor and a 0 V boundary, and which one
 wins is decided by a rule of the mesh and not by the geometry. Refining the mesh
@@ -284,7 +284,7 @@ cannot detect this, because a power-of-two mesh puts the same face on a node at
 every refinement.
 
 The message ends with the fix: carry the conductor past the edge. Put the
-`centre` electrode back, from
+`center` electrode back, from
 
 ```json
 "maxY": { "expression": "outerRadius", "unit": "mm" }
@@ -380,7 +380,7 @@ decimated to 0.14 mm; trajectory 805 points to 3
 ![Section through the einzel lens](figures/tutorial-einzel-lens-section.svg)
 
 The trajectory is simplified for drawing, but never by more than the tolerance
-printed on the figure (0.14 mm here). The ray bends by about a millimetre over
+printed on the figure (0.14 mm here). The ray bends by about a millimeter over
 160 mm, so three points draw it within that tolerance. Text stays text, so you can
 relabel the SVG, or a PDF (`--format pdf`), in a drawing program. A warning on the
 model goes onto the figure too: drawn with the edit in step 6 in place, the same
@@ -451,17 +451,17 @@ The ray crosses the axis at **129.1 mm**. The lens midplane is at
 30 + 6 + 24/2 = 48 mm, so the focal length is about 81 mm, roughly sixteen bore
 radii.
 
-Now raise the centre electrode to 600 V. You can edit the file, or use
+Now raise the center electrode to 600 V. You can edit the file, or use
 `outline --set`, which takes the value in the parameter's own declared unit (write
 `600`, not `600 V`):
 
 ```
-$ einzel outline models/lens-focus.json --set centrePotential=600
-set centrePotential to 600
+$ einzel outline models/lens-focus.json --set centerPotential=600
+set centerPotential to 600
 wrote models/lens-focus.json
 einzel-lens  schema 0.3
 ...
-  centrePotential      600                              V         -20000 to 20000 V
+  centerPotential      600                              V         -20000 to 20000 V
 ...
 ```
 
@@ -485,7 +485,7 @@ final x       96.844457 mm
 ...
 ```
 
-The focus moved upstream to **96.8 mm**: a stronger centre voltage gives a shorter
+The focus moved upstream to **96.8 mm**: a stronger center voltage gives a shorter
 focal length, now about 49 mm from the midplane.
 
 ### Is the mesh fine enough?
@@ -526,7 +526,7 @@ parameters back:
 ```
 $ einzel outline models/lens-focus.json --set cellsPerRadius=24
 ...
-$ einzel outline models/lens-focus.json --set centrePotential=500
+$ einzel outline models/lens-focus.json --set centerPotential=500
 ...
 ```
 
@@ -540,11 +540,11 @@ file that names a model, a parameter and a figure of merit. Create
 {
   "schemaVersion": "0.1",
   "name": "focus-vs-voltage",
-  "description": "Time for a ray launched 1 mm off axis to reach the axis, against the centre voltage.",
+  "description": "Time for a ray launched 1 mm off axis to reach the axis, against the center voltage.",
   "model": "../models/lens-focus.json",
   "figureOfMerit": "flightTime",
   "scan": {
-    "parameter": "centrePotential",
+    "parameter": "centerPotential",
     "from": 300,
     "to": 700,
     "unit": "V",
@@ -571,7 +571,7 @@ in flight     9 at once, 9.0 MiB each
 total         1 s, peak 81.0 MiB
 ...
 $ einzel scan studies/focus-vs-voltage.json
-centrePotential / V      flightTime / us
+centerPotential / V      flightTime / us
            300            16.96817
            350           12.554247
            400           9.7964786
@@ -610,7 +610,7 @@ How to read the rest:
   are plain numbers without intervals.
 
 Other study kinds use the same file shape: `einzel sweep` (tolerance Monte Carlo
-over declared parameters), `einzel optimise` (Nelder-Mead or CMA-ES) and
+over declared parameters), `einzel optimize` (Nelder-Mead or CMA-ES) and
 `einzel boundary` (bisection onto a boundary).
 
 ## 11. Pin a result with a test
@@ -622,7 +622,7 @@ Create `tests/lens-focus.json`:
 {
   "schemaVersion": "0.1",
   "name": "lens-focus-500V",
-  "description": "Time for a ray 1 mm off axis to reach the axis at 500 V on the centre tube, pinned from einzel run on the 24 cells-per-radius mesh. Doubling the mesh moved this by 2e-4 relative, so the tolerance is 1e-3.",
+  "description": "Time for a ray 1 mm off axis to reach the axis at 500 V on the center tube, pinned from einzel run on the 24 cells-per-radius mesh. Doubling the mesh moved this by 2e-4 relative, so the tolerance is 1e-3.",
   "model": "../models/lens-focus.json",
   "expect": [
     { "figureOfMerit": "flightTime", "value": 6.771252, "unit": "us", "tolerance": 1e-3 }
@@ -693,7 +693,7 @@ study    results\focus-vs-voltage.scan.manifest.json     0 number(s), 0 warning(
 ok       results\einzel-lens.manifest.json               2 number(s), 0 warning(s)
 
 3 of 3 run(s) still stand; 1 study answer(s) this page does not draw
-  [Advisory] report.study-not-rendered: 1 stored answer(s) here belong to studies rather than runs - a sweep, scan, optimisation or boundary search - and this report does not draw that kind yet. They are complete, and readable through the study verbs' own `--json`
+  [Advisory] report.study-not-rendered: 1 stored answer(s) here belong to studies rather than runs - a sweep, scan, optimization or boundary search - and this report does not draw that kind yet. They are complete, and readable through the study verbs' own `--json`
 ...\lens-tutorial\report.html
 ```
 
@@ -709,7 +709,7 @@ numbers stay in `results/focus-vs-voltage.scan.json` (or `einzel scan --json`).
 
 ## Where to go next
 
-- **Change the physics.** Try a negative `centrePotential` (the lens still
+- **Change the physics.** Try a negative `centerPotential` (the lens still
   converges, more weakly), raise `launchRadius` to see spherical aberration, or add
   a `cloud` to the source to fly a thermal ion cloud. The cloud fields are in
   [Model format](model-format.md#the-source-cloud).

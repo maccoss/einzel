@@ -45,12 +45,12 @@ public sealed class SpaceChargeSurfaceTests : IDisposable
         }
     }
 
-    /// <summary>Half a metre of field-free drift with a dense packet.</summary>
+    /// <summary>Half a meter of field-free drift with a dense packet.</summary>
     /// <remarks>
     /// Long enough for the effect to be visible, which is a real constraint rather
     /// than a convenience. The packet expands under its own charge for as long as
     /// the flight lasts, so over a 20 mm drift a 20,000-ion packet moved the peak by
-    /// 0.2 per cent - a switch that runs different code and produces the same number
+    /// 0.2 percent - a switch that runs different code and produces the same number
     /// is not a feature, and a test over that drift would have passed on a build
     /// where the interaction was never wired up.
     /// </remarks>
@@ -64,7 +64,7 @@ public sealed class SpaceChargeSurfaceTests : IDisposable
         {
           "schemaVersion": "0.5",
           "name": "tube",
-          "description": "Half a metre of drift with a dense packet, for the space-charge surface.",
+          "description": "Half a meter of drift with a dense packet, for the space-charge surface.",
           "ion": { "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 1 },
           "source": {
             "position": { "value": [0, 0, 0], "unit": "mm" },
@@ -97,7 +97,7 @@ public sealed class SpaceChargeSurfaceTests : IDisposable
         """;
 
     [Fact]
-    public void AModelCanAskForItAndTheRunStopsSayingItIsNotModelled()
+    public void AModelCanAskForItAndTheRunStopsSayingItIsNotModeled()
     {
         var model = Tube(Packet, "direct");
 
@@ -116,14 +116,14 @@ public sealed class SpaceChargeSurfaceTests : IDisposable
         Assert.DoesNotContain(
             warnings, w => w.GetProperty("code").GetString() == "spacecharge.ignored");
 
-        var modelled = warnings.Single(
-            w => w.GetProperty("code").GetString() == "spacecharge.modelled");
+        var modeled = warnings.Single(
+            w => w.GetProperty("code").GetString() == "spacecharge.modeled");
 
         // Provenance rather than a violation: nothing is wrong, and a reader still
         // has to be told that the trajectories are macroparticles.
-        Assert.Equal("Provenance", modelled.GetProperty("severity").GetString());
+        Assert.Equal("Provenance", modeled.GetProperty("severity").GetString());
 
-        var message = modelled.GetProperty("message").GetString()!;
+        var message = modeled.GetProperty("message").GetString()!;
 
         Assert.Contains("500.0 real ions", message, StringComparison.Ordinal);
         Assert.Contains("softened", message, StringComparison.Ordinal);
@@ -236,8 +236,8 @@ public sealed class SpaceChargeSurfaceTests : IDisposable
         var codes = ensemble.GetProperty("transmission").GetProperty("warnings").EnumerateArray()
             .Select(w => w.GetProperty("code").GetString()).ToList();
 
-        Assert.True(collisions > 0, "a packet in 1e-2 mbar of nitrogen over half a metre must collide");
-        Assert.Contains("spacecharge.modelled", codes);
+        Assert.True(collisions > 0, "a packet in 1e-2 mbar of nitrogen over half a meter must collide");
+        Assert.Contains("spacecharge.modeled", codes);
         Assert.Contains("spacecharge.macroparticle-collisions", codes);
     }
 

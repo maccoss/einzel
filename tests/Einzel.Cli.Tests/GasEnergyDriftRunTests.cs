@@ -16,7 +16,7 @@ namespace Einzel.Cli.Tests;
 /// <para>
 /// A field is needed: in a field-free gas the flight between collisions is an exact straight
 /// line with no integration step to measure drift at, which is why <c>gas-flow-carry</c> and
-/// <c>thermalisation</c> never showed this.
+/// <c>thermalization</c> never showed this.
 /// </para>
 /// </remarks>
 public sealed class GasEnergyDriftRunTests : IDisposable

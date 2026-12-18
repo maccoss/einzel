@@ -18,7 +18,7 @@ namespace Einzel.Library.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The analyser template starts its packet inside the tunnel. The instrument does not: ions
+/// The analyzer template starts its packet inside the tunnel. The instrument does not: ions
 /// arrive through a 50 mm funnel whose bore tapers from 26 mm to the tunnel's 8 mm, held off
 /// the plates by an RF alternating plate to plate, and the fill-trap-ramp sequence Hernandez
 /// draws opens and closes an entrance gate around them. What is asked here is whether the
@@ -44,7 +44,7 @@ public sealed class TimsFrontEndTests(ITestOutputHelper output)
         document["transport"]!["densityGrid"]!["intervalsX"] = 256;
         document["transport"]!["densityGrid"]!["intervalsY"] = 32;
 
-        // The fill phase alone: the sequence's later phases are the analyser's own business.
+        // The fill phase alone: the sequence's later phases are the analyzer's own business.
         document.AsObject().Remove("sequence");
 
         var validation = ModelValidator.Validate(ModelJson.Parse(document.ToJsonString()));
@@ -102,14 +102,14 @@ public sealed class TimsFrontEndTests(ITestOutputHelper output)
         var insideOn = InsideTheTunnel(on);
         var (cx, cr) = on.Result.Density.Centroid();
 
-        output.WriteLine($"funnel RF on:  {survivedOn:P3} survive, {insideOn:P2} inside the tunnel, centre x {cx * 1e3:F2} mm r {cr * 1e3:F2} mm");
+        output.WriteLine($"funnel RF on:  {survivedOn:P3} survive, {insideOn:P2} inside the tunnel, center x {cx * 1e3:F2} mm r {cr * 1e3:F2} mm");
         output.WriteLine($"funnel RF off: {survivedOff:P3} survive; lost on " + string.Join(", ",
             off.Result.Lost.Where(l => l.Value > 100).OrderByDescending(l => l.Value).Select(l => $"{l.Key} {l.Value:F0}")));
         output.WriteLine("warnings: " + string.Join(", ", on.Warnings.Select(w => w.Code)));
 
         Assert.True(survivedOn > 0.995, $"the funnel delivered only {survivedOn:P2} with its RF on");
         Assert.True(insideOn > 0.98, $"only {insideOn:P1} of the packet had reached the tunnel after 4 ms");
-        // Delivered to the analyser's own balance point, and compressed to its RF's Boltzmann radius.
+        // Delivered to the analyzer's own balance point, and compressed to its RF's Boltzmann radius.
         Assert.Equal(21.10, cx * 1e3, 1.0);
         Assert.True(cr < 0.5e-3, $"the delivered packet's mean radius is {cr * 1e3:F2} mm, so the tunnel RF has not taken it");
 

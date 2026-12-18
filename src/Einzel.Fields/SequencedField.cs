@@ -376,7 +376,7 @@ public sealed class SequencedField : ITimeVaryingField
     /// <remarks>
     /// Zero rather than the first state's answer. A field-free run length is a promise
     /// about a whole straight segment, and a switch part-way along it would break that
-    /// promise silently; the analytic drift is an optimisation, so giving it up is a cost
+    /// promise silently; the analytic drift is an optimization, so giving it up is a cost
     /// in speed and never in accuracy.
     /// </remarks>
     public double FieldFreeRunLength(in Vec3 position, in Vec3 direction) => 0.0;

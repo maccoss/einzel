@@ -19,7 +19,7 @@ namespace Einzel.Fields.Solved;
 /// <b>The operator and those names are what is held.</b> Where a session keeps solves
 /// (<see cref="SolveReuse"/>), a geometry is meshed once with electrode <c>k</c> holding
 /// <c>k + 1</c> volts; the boundary data of that mask is then the list of owners, zero being
-/// an earthed wall no electrode claimed. The mask for any set of potentials - the declared
+/// a grounded wall no electrode claimed. The mask for any set of potentials - the declared
 /// ones, or one channel's pattern - is that operator with each owner replaced by what it
 /// holds (<see cref="Mapped"/>). The first draw of a geometry costs the one mesh it always
 /// cost; every channel after the first, and every redraw until the metal moves, costs a copy.
@@ -37,7 +37,7 @@ internal static class HeldMasks
     /// <summary>The electrode behind each number a mask applies, from a mask built with electrode k at k + 1.</summary>
     /// <param name="template">The mask so built.</param>
     /// <param name="electrodes">How many electrodes there are.</param>
-    /// <returns>One owner a boundary value, zero for an earthed wall; null where any value is not a name.</returns>
+    /// <returns>One owner a boundary value, zero for a grounded wall; null where any value is not a name.</returns>
     public static int[]? Owners(IReusableMask template, int electrodes)
     {
         var coded = GridArrays.New<double>(template.BoundaryLength);

@@ -14,8 +14,8 @@ public readonly record struct DriveTap(int Drive, double Amplitude, double Phase
 /// <param name="Direct">Its DC potential, in volts.</param>
 /// <param name="Taps">
 /// Every generator it is connected to. Usually one, and empty for an electrode held
-/// at DC — but a ring in a travelling-wave guide carries a fast confining RF
-/// <em>and</em> a slow travelling wave, and a trap endcap carries a supplementary
+/// at DC — but a ring in a traveling-wave guide carries a fast confining RF
+/// <em>and</em> a slow traveling wave, and a trap endcap carries a supplementary
 /// excitation while the ring carries the main drive.
 /// </param>
 public readonly record struct Excitation(
@@ -40,7 +40,7 @@ public readonly record struct WeightTerm(int Drive, double Amplitude, double Pha
 
 /// <summary>One solved basis, and the time-varying weight it is multiplied by.</summary>
 /// <param name="Pattern">
-/// Electrode name to the relative potential it holds in this solve, normalised so
+/// Electrode name to the relative potential it holds in this solve, normalized so
 /// the leading non-zero entry is one.
 /// </param>
 /// <param name="Direct">The constant part of the weight, in volts.</param>
@@ -70,12 +70,12 @@ public sealed record DriveChannel(
 /// whole filter is one solve.
 /// </para>
 /// <para>
-/// <b>A sinusoid is a special case, and it is the one that makes a travelling wave
+/// <b>A sinusoid is a special case, and it is the one that makes a traveling wave
 /// affordable.</b> A cos(2 pi (f t - phi)) is exactly
 /// A cos(2 pi phi) cos(2 pi f t) + A sin(2 pi phi) sin(2 pi f t) — a fixed pair of
 /// time functions with constant coefficients. So however many distinct phases a
 /// structure carries, a sinusoidal drive reaches exactly <em>two</em> supplies. A
-/// sixty-ring travelling-wave guide with sixty distinct phases is two solves, not
+/// sixty-ring traveling-wave guide with sixty distinct phases is two solves, not
 /// sixty.
 /// </para>
 /// <para>
@@ -215,7 +215,7 @@ public static class DriveChannels
 
         foreach (var supply in supplies)
         {
-            var (pattern, scale) = Normalise(supply.Coefficients, excitations);
+            var (pattern, scale) = Normalize(supply.Coefficients, excitations);
 
             // Exact comparison. Two supplies share a solve when their applied
             // potentials are exactly proportional, which is what a real instrument
@@ -378,11 +378,11 @@ public static class DriveChannels
     /// </summary>
     /// <remarks>
     /// Leading rather than largest, and in the order the document declared, so the
-    /// same shape always normalises the same way. Dividing a value by itself is
+    /// same shape always normalizes the same way. Dividing a value by itself is
     /// exactly one in floating point, which is what lets two supplies that really
     /// are proportional compare equal without a tolerance.
     /// </remarks>
-    private static (Dictionary<string, double> Pattern, double Scale) Normalise(
+    private static (Dictionary<string, double> Pattern, double Scale) Normalize(
         Dictionary<string, double> coefficients, IReadOnlyList<Excitation> order)
     {
         var leading = 0.0;

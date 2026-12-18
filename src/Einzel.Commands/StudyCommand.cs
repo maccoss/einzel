@@ -80,7 +80,7 @@ public sealed record SweepOutcome
 /// <param name="FigureOfMerit">The figure in its own unit, or null where none was produced.</param>
 /// <param name="Failure">
 /// Why none was produced, or null where one was. Kept per point rather than
-/// summarised: on a stability scan the reason the figure stops existing is the
+/// summarized: on a stability scan the reason the figure stops existing is the
 /// result, and "the ion was lost on rodYPlus" and "the geometry does not validate"
 /// are different findings that would look identical as a blank.
 /// </param>
@@ -227,8 +227,8 @@ public sealed record BoundaryOutcome
     public required IReadOnlyList<string> Artifacts { get; init; }
 }
 
-/// <summary>What an optimisation found.</summary>
-public sealed record OptimiseOutcome
+/// <summary>What an optimization found.</summary>
+public sealed record OptimizeOutcome
 {
     /// <summary>The study file, as an absolute path.</summary>
     public required string StudyPath { get; init; }
@@ -236,7 +236,7 @@ public sealed record OptimiseOutcome
     /// <summary>The model that was searched, as an absolute path.</summary>
     public required string ModelPath { get; init; }
 
-    /// <summary>Which figure of merit was optimised, and its unit.</summary>
+    /// <summary>Which figure of merit was optimized, and its unit.</summary>
     public required FigureOfMeritInfo FigureOfMerit { get; init; }
 
     /// <summary>Which search ran.</summary>
@@ -261,14 +261,14 @@ public sealed record OptimiseOutcome
     public required bool Converged { get; init; }
 
     /// <summary>Every improvement on the best-so-far, in order.</summary>
-    public required IReadOnlyList<OptimisationStep> History { get; init; }
+    public required IReadOnlyList<OptimizationStep> History { get; init; }
 
     /// <summary>
     /// What the objective evaluations earned, distinct by code and counted.
     /// </summary>
     /// <remarks>
     /// GRD-2 at the same seam a sweep loses it, and it matters more here: an
-    /// optimiser walks towards whatever scores best, so a corner of the box where
+    /// optimizer walks towards whatever scores best, so a corner of the box where
     /// the solve stops converging is somewhere it will actively go.
     /// </remarks>
     public IReadOnlyList<Core.Results.ValidityWarning> Warnings { get; init; } = [];
@@ -278,7 +278,7 @@ public sealed record OptimiseOutcome
 }
 
 /// <summary>
-/// Runs a study file: a tolerance sweep or an optimisation.
+/// Runs a study file: a tolerance sweep or an optimization.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -314,7 +314,7 @@ public static class StudyCommand
                 false)
             : FiguresOfMerit.Describe(name);
 
-    /// <summary>Builds the evaluator a sweep or an optimiser drives.</summary>
+    /// <summary>Builds the evaluator a sweep or an optimizer drives.</summary>
     private static Func<CompiledModel, double?> Evaluate(
         string name,
         ProjectLayout project,
@@ -419,7 +419,7 @@ public static class StudyCommand
                 Path.GetRelativePath(project.Root, modelPath)),
             SchemaVersion = schemaVersion,
             EngineVersion = EngineBuild.Version,
-            SolverBehaviourVersion = EngineBuild.SolverBehaviourVersion,
+            SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
             TransportMode = transportMode,
             ComputePath = EngineBuild.ComputePath,
             Seeds = [seed],
@@ -795,7 +795,7 @@ public static class StudyCommand
         };
     }
 
-    /// <summary>Runs an optimisation.</summary>
+    /// <summary>Runs an optimization.</summary>
     /// <param name="studyPath">Path to the study file.</param>
     /// <param name="project">Where artifacts belong.</param>
     /// <param name="dryRun">Report what would be done and compute nothing (CLI-4).</param>
@@ -803,7 +803,7 @@ public static class StudyCommand
     /// <exception cref="ArgumentNullException"><paramref name="project"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="studyPath"/> is null or blank.</exception>
     /// <exception cref="EinzelException">The study or the model does not validate.</exception>
-    public static OptimiseOutcome Optimise(string studyPath, ProjectLayout project, bool dryRun = false)
+    public static OptimizeOutcome Optimize(string studyPath, ProjectLayout project, bool dryRun = false)
     {
         ArgumentNullException.ThrowIfNull(project);
 
@@ -817,7 +817,7 @@ public static class StudyCommand
 
         if (dryRun)
         {
-            return new OptimiseOutcome
+            return new OptimizeOutcome
             {
                 StudyPath = absolute,
                 ModelPath = modelPath,
@@ -837,13 +837,13 @@ public static class StudyCommand
         var inputHashes = RunInputs.Capture(document, modelPath, project.Root, absolute);
         var ledger = new WarningLedger();
 
-        var result = Optimiser.Run(
+        var result = Optimizer.Run(
             document,
             variables,
             Evaluate(figure.Name, project, study.EnergySpread, study.Ions, ledger, out var extension),
             sense,
             algorithm,
-            new OptimisationSettings
+            new OptimizationSettings
             {
                 MaximumEvaluations = study.MaximumEvaluations,
                 ParameterTolerance = study.ParameterTolerance,
@@ -858,12 +858,12 @@ public static class StudyCommand
         foreach (var (name, measured) in result.Best.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             // Reported in the parameter's own dimension. A length that came back
-            // in metres when the model was written in millimetres is technically
+            // in meters when the model was written in millimeters is technically
             // correct and practically useless.
             best[name] = MeasuredJson.From(measured, UnitFor(measured));
         }
 
-        var outcome = new OptimiseOutcome
+        var outcome = new OptimizeOutcome
         {
             StudyPath = absolute,
             ModelPath = modelPath,
@@ -884,9 +884,9 @@ public static class StudyCommand
         {
             Artifacts =
             [
-                Write(project, absolute, "optimise", outcome),
+                Write(project, absolute, "optimize", outcome),
                 WriteManifest(
-                    project, absolute, "optimise", modelPath, modelText,
+                    project, absolute, "optimize", modelPath, modelText,
                     document.SchemaVersion,
                     document.Transport?.Mode ?? "trajectory", study.Seed, extension,
                     DateTimeOffset.UtcNow, inputHashes, outcome),
@@ -913,7 +913,7 @@ public static class StudyCommand
 
     /// <summary>A display unit for a parameter's dimension.</summary>
     /// <remarks>
-    /// Millimetres for a length and volts for a potential, because that is what
+    /// Millimeters for a length and volts for a potential, because that is what
     /// the models are written in; anything else falls back to coherent SI, which
     /// the envelope can always render.
     /// </remarks>

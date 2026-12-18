@@ -12,7 +12,7 @@ namespace Einzel.Fields;
 /// Superposition is exact for electrostatics, so summing element fields and
 /// element potentials is the whole implementation. Spec section 10 leans on the
 /// same property much harder: solving once per electrode at unit potential turns
-/// voltage optimisation from a solve-per-iteration problem into arithmetic.
+/// voltage optimization from a solve-per-iteration problem into arithmetic.
 /// </para>
 /// <para>
 /// The two structural queries do not sum, and each is handled conservatively. A
@@ -358,7 +358,7 @@ public static class FieldAssembly
     /// (a magnet joins a list of its own and a field-free element adds nothing, so a member's
     /// position is not its element's index), that a reflected solve is one solved half and its
     /// image, that a tilted cross-section is seen through a rotation. A caller that took the
-    /// assembled field apart afterwards had to recognise each wrapper type, and got it wrong
+    /// assembled field apart afterwards had to recognize each wrapper type, and got it wrong
     /// three ways in turn: elements miscounted after a field-free one, the image half of every
     /// reflected solve read as free space, and the declared half's shape counted as metal in
     /// the image's half.
@@ -463,7 +463,7 @@ public static class FieldAssembly
             {
                 // A hard edge steps the potential at the face, and the step is reported.
                 // A fringe makes the potential continuous there, so there is no step to
-                // measure - what is reported instead is that a fringe is a modelling choice.
+                // measure - what is reported instead is that a fringe is a modeling choice.
                 warnings.Add(bounded.FringeSi > 0.0
                     ? new Core.Results.ValidityWarning(
                         "field.region-fringe",
@@ -539,8 +539,8 @@ public static class FieldAssembly
                         : new RotatedField(
                             plane,
                             element.Solve!.TiltHalfTurns,
-                            element.Solve!.TiltCentreX,
-                            element.Solve!.TiltCentreZ);
+                            element.Solve!.TiltCenterX,
+                            element.Solve!.TiltCenterZ);
 
                     elements.Add(tilt ?? plane);
 
@@ -627,7 +627,7 @@ public static class FieldAssembly
     /// not having been checked.
     /// </para>
     /// <para>
-    /// Sampled on a grid over the six faces rather than maximised analytically, because the
+    /// Sampled on a grid over the six faces rather than maximized analytically, because the
     /// inner field is any analytic kind and only it knows its own shape. The sampling is
     /// stated in the message: a coarse grid can miss a narrow spike, and a number that
     /// does not say how it was obtained invites more trust than it has earned.
@@ -677,7 +677,7 @@ public static class FieldAssembly
                         // An analytic field may refuse a point rather than return a huge
                         // number there - the quadro-logarithmic field does exactly that on
                         // its axis, where the central electrode is, and a sampling grid
-                        // over a centred box lands on it. A refused point is not a step;
+                        // over a centered box lands on it. A refused point is not a step;
                         // it is a place the field says has no potential. Counted rather
                         // than passed over, because a survey with holes in it should say
                         // how many.
@@ -748,7 +748,7 @@ public static class FieldAssembly
         CompiledFieldKind.QuadroLogarithmic => QuadroLogarithmicField.Create(
             Quantity.Si(element.CurvatureSi, Dimension.ElectricFieldGradient),
             Quantity.Si(element.CharacteristicRadiusSi, Dimension.LengthDimension),
-            element.Centre),
+            element.Center),
 
         CompiledFieldKind.IdealQuadrupoleRf => Einzel.Fields.Analytic.IdealQuadrupoleRf.Create(
             Quantity.Si(element.DirectPotentialSi, Dimension.ElectricPotential),

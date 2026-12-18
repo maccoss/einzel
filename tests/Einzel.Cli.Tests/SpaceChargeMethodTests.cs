@@ -16,8 +16,8 @@ namespace Einzel.Cli.Tests;
 /// </para>
 /// <para>
 /// The packet is deliberately dense and the drift long, so the effect is fourteen-fold
-/// rather than marginal. A test where the two methods agree to a per cent on an effect
-/// of a per cent is a test that passes when the interaction is never invoked.
+/// rather than marginal. A test where the two methods agree to a percent on an effect
+/// of a percent is a test that passes when the interaction is never invoked.
 /// </para>
 /// </remarks>
 public sealed class SpaceChargeMethodTests : IDisposable
@@ -114,7 +114,7 @@ public sealed class SpaceChargeMethodTests : IDisposable
     /// <remarks>
     /// GRD-1 wants the approximation stated, and the two approximate different things:
     /// the sum softens at short range, the grid smooths at the cell and stands the
-    /// packet in an earthed box. One line saying "space charge was modelled" is not
+    /// packet in a grounded box. One line saying "space charge was modeled" is not
     /// enough to read either number by.
     /// </remarks>
     [Fact]
@@ -132,7 +132,7 @@ public sealed class SpaceChargeMethodTests : IDisposable
         Assert.Equal(0, exit);
         Assert.Contains("16 nodes", stderr, StringComparison.Ordinal);
         Assert.Contains("3.0 RMS radii", stderr, StringComparison.Ordinal);
-        Assert.Contains("earthed box", stderr, StringComparison.Ordinal);
+        Assert.Contains("grounded box", stderr, StringComparison.Ordinal);
         Assert.DoesNotContain("summation over every pair", stderr, StringComparison.Ordinal);
     }
 

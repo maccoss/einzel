@@ -35,7 +35,7 @@ public enum ScanSpacing
 /// <remarks>
 /// <para>
 /// The third thing a study file can say, beside a tolerance sweep and an
-/// optimisation, and the one every result in this engine has so far been getting by
+/// optimization, and the one every result in this engine has so far been getting by
 /// hand-written C#: the low-mass cut-off scans, the extraction-slot scan, the
 /// drift-length scan. Each was a loop in a test file, so none of them wrote a
 /// manifest, none could be re-run from the project, and none was reachable by an
@@ -275,7 +275,7 @@ public sealed record ScanResult(
 /// Evaluates a figure of merit across a range of one parameter.
 /// </summary>
 /// <remarks>
-/// The third driver, beside <see cref="ToleranceStudy"/> and <see cref="Optimiser"/>,
+/// The third driver, beside <see cref="ToleranceStudy"/> and <see cref="Optimizer"/>,
 /// and it takes the same function from a validated model to a number - which is what
 /// keeps all three device-agnostic.
 /// </remarks>

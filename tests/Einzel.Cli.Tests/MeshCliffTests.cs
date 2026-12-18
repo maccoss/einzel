@@ -11,14 +11,14 @@ namespace Einzel.Cli.Tests;
 /// <para>
 /// Each axis rounds its own interval count up to a power of two, so a request landing just
 /// over a power of two pays double on that axis — and the node count is the product of
-/// three such roundings. On a 635 x 48 x 350 mm analyser at a requested 1 mm that is
+/// three such roundings. On a 635 x 48 x 350 mm analyzer at a requested 1 mm that is
 /// 1025 x 65 x 513 nodes at 0.62 x 0.75 x 0.68 mm: <b>34.2 M where the request implies
 /// 10.7 M</b>, and asking for 1.5 mm instead costs <b>7.9x less</b>.
 /// </para>
 /// <para>
 /// <b>Nothing there is wrong</b> — the mesh is finer than asked for on every axis and never
-/// coarser, which is the documented behaviour. What was missing is that somebody planning a
-/// multi-day run had no way to know, from the estimate, that a 50 per cent coarser request
+/// coarser, which is the documented behavior. What was missing is that somebody planning a
+/// multi-day run had no way to know, from the estimate, that a 50 percent coarser request
 /// costs an eighth. GRD-8 gates on cost; GRD-12 says a number states its provenance.
 /// </para>
 /// </remarks>
@@ -38,7 +38,7 @@ public sealed class MeshCliffTests(ITestOutputHelper output) : IDisposable
     /// <summary>A long thin box at a cell size that lands just over a power of two.</summary>
     /// <remarks>
     /// Extents chosen so every axis rounds up: 635 / 1 mm is 635 intervals and rounds to
-    /// 1024, 48 rounds to 64, 350 rounds to 512. That is the Astral analyser's own aspect
+    /// 1024, 48 rounds to 64, 350 rounds to 512. That is the Astral analyzer's own aspect
     /// ratio, which is what made the effect worth reporting.
     /// </remarks>
     private string Model(double cellMm, double depthMm = 350.0)
@@ -47,7 +47,7 @@ public sealed class MeshCliffTests(ITestOutputHelper output) : IDisposable
 
         // The cell size is made filename-safe BEFORE the extension is appended - applying
         // the replace afterwards eats the dot in ".json" too and writes files that are not
-        // recognisably models.
+        // recognizably models.
         var path = Path.Combine(_root, $"box-{cellMm:F2}-{depthMm:F2}".Replace('.', 'p') + ".json");
         var middle = Math.Min(10.0, depthMm / 2.0);
 

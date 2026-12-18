@@ -26,7 +26,7 @@ public sealed record VerifiedResult
     /// <summary>Whether the engine that produced it is the one installed.</summary>
     public required bool EngineMatches { get; init; }
 
-    /// <summary>Whether the numerical behaviour version still matches (FLD-3).</summary>
+    /// <summary>Whether the numerical behavior version still matches (FLD-3).</summary>
     public required bool SolverMatches { get; init; }
 
     /// <summary>Whether the run happened on this machine.</summary>
@@ -42,7 +42,7 @@ public sealed record VerifiedResult
     /// </summary>
     /// <remarks>
     /// Kept apart from <see cref="Drift"/> deliberately. A result made by a
-    /// different engine build whose numerical behaviour is identical still stands,
+    /// different engine build whose numerical behavior is identical still stands,
     /// and filing that beside a model that has been edited underneath a result
     /// would train a reader to ignore both.
     /// </remarks>
@@ -85,7 +85,7 @@ public sealed record VerifyOutcome
 /// </para>
 /// <para>
 /// The <em>engine</em> moved on: the model is untouched but the solver is not the
-/// one that produced the answer. The solver-behaviour version is separate from the
+/// one that produced the answer. The solver-behavior version is separate from the
 /// engine version precisely so this does not fire on a release that changed
 /// nothing physical - FLD-3 calls it "not optional, since after an engine update a
 /// cache computed by the previous solver is silently wrong and nothing else would
@@ -107,10 +107,10 @@ public static class VerifyCommand
     }
 
     private static readonly string[] StudyOutcomeSuffixes =
-        [".sweep.json", ".scan.json", ".boundary.json", ".optimise.json"];
+        [".sweep.json", ".scan.json", ".boundary.json", ".optimize.json"];
 
     private static readonly string[] StudyManifestSuffixes =
-        [".sweep.manifest.json", ".scan.manifest.json", ".boundary.manifest.json", ".optimise.manifest.json"];
+        [".sweep.manifest.json", ".scan.manifest.json", ".boundary.manifest.json", ".optimize.manifest.json"];
 
     /// <summary>Verifies every stored result in a project.</summary>
     /// <param name="root">The project root.</param>
@@ -260,7 +260,7 @@ public static class VerifyCommand
         var engineMatches = string.Equals(
             manifest.EngineVersion, EngineBuild.Version, StringComparison.Ordinal);
 
-        var solverMatches = manifest.SolverBehaviourVersion == EngineBuild.SolverBehaviourVersion;
+        var solverMatches = manifest.SolverBehaviorVersion == EngineBuild.SolverBehaviorVersion;
         var sameMachine = string.Equals(manifest.Machine, Environment.MachineName, StringComparison.Ordinal);
 
         var drift = new List<string>();
@@ -372,15 +372,15 @@ public static class VerifyCommand
         if (!solverMatches)
         {
             // The one that would otherwise be silent. An engine update that changed
-            // numerical behaviour makes a stored result wrong in a way nothing
+            // numerical behavior makes a stored result wrong in a way nothing
             // about the file would show.
-            drift.Add($"the solver has changed behaviour since this run: version {manifest.SolverBehaviourVersion} "
-                + $"produced it, this build is {EngineBuild.SolverBehaviourVersion}");
+            drift.Add($"the solver has changed behavior since this run: version {manifest.SolverBehaviorVersion} "
+                + $"produced it, this build is {EngineBuild.SolverBehaviorVersion}");
         }
         else if (!engineMatches)
         {
             notes.Add($"a different engine build produced this: {manifest.EngineVersion}, against "
-                + $"{EngineBuild.Version} installed. The solver-behaviour version is the same, so the "
+                + $"{EngineBuild.Version} installed. The solver-behavior version is the same, so the "
                 + "numbers stand");
         }
 

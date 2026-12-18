@@ -50,7 +50,7 @@
       "unit": "1",
       "minimum": 0.2,
       "maximum": 8.0,
-      "description": "Rod centre to the grounded wall, beyond the rod radius, as a multiple of the rod radius. The classical rod ratio assumes no housing, so this says how far a given design sits from that assumption."
+      "description": "Rod center to the grounded wall, beyond the rod radius, as a multiple of the rod radius. The classical rod ratio assumes no housing, so this says how far a given design sits from that assumption."
     },
     "cellsPerRadius": {
       "value": 16.0,
@@ -77,12 +77,12 @@
       "expression": "inscribedRadius * rodRatio",
       "unit": "mm"
     },
-    "rodCentre": {
+    "rodCenter": {
       "expression": "inscribedRadius + rodRadius",
       "unit": "mm"
     },
     "domainHalfWidth": {
-      "expression": "rodCentre + rodRadius * housingClearance",
+      "expression": "rodCenter + rodRadius * housingClearance",
       "unit": "mm"
     },
     "cellSize": {
@@ -153,12 +153,12 @@
         "electrodes": [
           {
             "name": "rodXPlus",
-            "shape": "disc",
-            "centreX": {
-              "expression": "rodCentre",
+            "shape": "disk",
+            "centerX": {
+              "expression": "rodCenter",
               "unit": "mm"
             },
-            "centreY": {
+            "centerY": {
               "value": 0,
               "unit": "mm"
             },
@@ -177,12 +177,12 @@
           },
           {
             "name": "rodXMinus",
-            "shape": "disc",
-            "centreX": {
-              "expression": "-rodCentre",
+            "shape": "disk",
+            "centerX": {
+              "expression": "-rodCenter",
               "unit": "mm"
             },
-            "centreY": {
+            "centerY": {
               "value": 0,
               "unit": "mm"
             },
@@ -201,13 +201,13 @@
           },
           {
             "name": "rodYPlus",
-            "shape": "disc",
-            "centreX": {
+            "shape": "disk",
+            "centerX": {
               "value": 0,
               "unit": "mm"
             },
-            "centreY": {
-              "expression": "rodCentre",
+            "centerY": {
+              "expression": "rodCenter",
               "unit": "mm"
             },
             "radius": {
@@ -225,13 +225,13 @@
           },
           {
             "name": "rodYMinus",
-            "shape": "disc",
-            "centreX": {
+            "shape": "disk",
+            "centerX": {
               "value": 0,
               "unit": "mm"
             },
-            "centreY": {
-              "expression": "-rodCentre",
+            "centerY": {
+              "expression": "-rodCenter",
               "unit": "mm"
             },
             "radius": {

@@ -67,7 +67,7 @@ public sealed class BootstrapTests(ITestOutputHelper output)
     /// the one place it can be held against arithmetic the code had no part in.
     /// </para>
     /// <para>
-    /// Agreement to a few per cent, not to machine precision: the bootstrap estimates the
+    /// Agreement to a few percent, not to machine precision: the bootstrap estimates the
     /// spread from a finite number of replicates, so its own error falls as one over the
     /// root of that. Asserting equality would be asserting that a stochastic estimate is
     /// exact.
@@ -190,7 +190,7 @@ public sealed class BootstrapTests(ITestOutputHelper output)
             $"{count,5} observations: bootstrap {error:G6}, "
             + $"sqrt(pi/2)*sigma/sqrt(N) {closedForm:G6}, ratio {error / closedForm:F4}");
 
-        // Measured at 0.975, 1.041 and 0.940 for these three sizes. Fifteen per cent,
+        // Measured at 0.975, 1.041 and 0.940 for these three sizes. Fifteen percent,
         // because the formula is asymptotic and the sample's own sigma differs from the one
         // it was drawn with - the bootstrap can only know the former.
         Assert.InRange(error / closedForm, 0.85, 1.15);
@@ -201,7 +201,7 @@ public sealed class BootstrapTests(ITestOutputHelper output)
     /// <para>
     /// <b>The milder cousin of the extrema limitation, and worth pinning for the same
     /// reason.</b> A resampled median can only take values already present, and at two
-    /// hundred observations there are few distinct values near the centre to take - so the
+    /// hundred observations there are few distinct values near the center to take - so the
     /// replicates cluster and the estimated error comes out low. Measured: <b>0.669</b> of
     /// the asymptotic standard error at 200 observations, against 0.975 at 1000.
     /// </para>

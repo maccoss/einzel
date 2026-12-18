@@ -131,7 +131,7 @@ public sealed class PerformanceBudgetTests(ITestOutputHelper output) : IDisposab
     /// </summary>
     /// <remarks>
     /// Recorded as a test rather than as a note so the gap is discovered the moment it
-    /// closes: this asserts the current behaviour, so adding bundle rendering makes it fail
+    /// closes: this asserts the current behavior, so adding bundle rendering makes it fail
     /// and whoever adds it is told to come and measure the two budgets.
     /// </remarks>
     [Fact]

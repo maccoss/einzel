@@ -28,7 +28,7 @@ name: Release
 #                                the feed an installed copy's launch-time update check reads
 #   SHA256SUMS.txt               one checksum file, computed over the assets as published (DST-4)
 #
-# The WPF shell is gone (deleted in favour of the Avalonia one), and the two checks below keep
+# The WPF shell is gone (deleted in favor of the Avalonia one), and the two checks below keep
 # refusing an archive that carries it: a rule against shipping something deliberately removed
 # should go on holding after the removal, or nothing stops it coming back.
 #
@@ -453,7 +453,7 @@ jobs:
 
       # vpk builds a delta against the previous full package, which a fresh runner does not have.
       # No previous release on the channel (the first one) is expected and fine; a delta is an
-      # optimisation, and an installed copy falls back to the full package without one.
+      # optimization, and an installed copy falls back to the full package without one.
       - name: Download the previous release as a delta base
         continue-on-error: true
         shell: bash

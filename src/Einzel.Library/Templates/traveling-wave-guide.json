@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.5",
-  "name": "travelling-wave-capture",
-  "description": "An ion injected into a travelling-wave guide at HALF the wave speed, and carried at the wave speed anyway. That is the signature of capture, and it is what makes this an arithmetic expectation rather than a simulation result: a captured ion sits in a moving well, so its transit is the distance over the WAVE's speed and does not depend on how fast it was injected.\n\nThe wave speed is ringsPerWave x ringPitch x driveFrequency = 6 x 1 mm x 0.5 MHz = 3000 m/s, and the ion crosses 27 mm from the source to the detector, so the transit is 9.0 microseconds. Injected at half that speed it would take 18 microseconds ballistically - run this beside travelling-wave-ballistic, which switches the wave off and does exactly that. Together they say the ion is being carried rather than flying.\n\nThe confining generator is at zero volts: this guide can declare a second drive and no amplitude tried improves its acceptance, so the example does not use one. See the template's confineAmplitude for the measurements.",
+  "name": "traveling-wave-guide",
+  "description": "A stacked-ring guide driven by a traveling potential wave, solved axisymmetrically. Each ring is one repeat of a single declared electrode, and what makes the wave travel is that the ring drive phase ramps with its index rather than alternating: after ringsPerWave rings the phase has advanced a whole cycle, so a crest moves along the axis at ringsPerWave * ringPitch * driveFrequency. That ramp is why drivePhase had to become an expression - a phase that cannot depend on the repeat index cannot ramp, and this was the one device the field was documented for and could not express. At the shipped amplitude the wave carries ions: transit becomes a property of the wave rather than of the ion, holding to about one percent while the injection speed is varied over more than a factor of two. It carries TWO generators: a slow traveling wave whose phase ramps along the stack, and a fast confining RF on the same rings in adjacent antiphase. That is what a real traveling-wave guide does, and until a solve could declare more than one drive this template could not say it at all. The confinement defaults to zero volts: it is now expressible, solved and stepped correctly, and no amplitude tried on this geometry improved the radial acceptance - see confineAmplitude for the measurements and for why the usable window is narrow.",
   "parameters": {
     "boreRadius": {
       "value": 2.0,
@@ -29,7 +29,7 @@
       "unit": "mm",
       "minimum": 0.1,
       "maximum": 10.0,
-      "description": "Centre-to-centre spacing along the axis. With ringsPerWave this sets the wavelength, and with the frequency it sets the wave velocity."
+      "description": "Center-to-center spacing along the axis. With ringsPerWave this sets the wavelength, and with the frequency it sets the wave velocity."
     },
     "ringCount": {
       "value": 24.0,
@@ -57,7 +57,7 @@
       "unit": "V",
       "minimum": 0.0,
       "maximum": 500.0,
-      "description": "Zero-to-peak amplitude on every ring. The same on all of them; only the phase differs along the stack. This is the parameter that decides whether the guide works: it sets the depth of the travelling well, and the well has to be deep enough to hold an ion against its own velocity mismatch. Measured on this geometry, 20 V only pulls an ion part way towards the wave, 60 V carries it, and 120 V drives ions into the rings. The window is real and narrower than it looks."
+      "description": "Zero-to-peak amplitude on every ring. The same on all of them; only the phase differs along the stack. This is the parameter that decides whether the guide works: it sets the depth of the traveling well, and the well has to be deep enough to hold an ion against its own velocity mismatch. Measured on this geometry, 20 V only pulls an ion part way towards the wave, 60 V carries it, and 120 V drives ions into the rings. The window is real and narrower than it looks."
     },
     "driveFrequency": {
       "value": 0.5,
@@ -71,7 +71,7 @@
       "unit": "MHz",
       "minimum": 0.05,
       "maximum": 50.0,
-      "description": "Frequency of the confining RF, the second generator. Far above the travelling wave's, because the two do different jobs on different timescales: the wave has to move slowly enough for an ion to ride it, and the confinement has to oscillate fast enough that the ion sees only its cycle average. A confinement at the wave's own frequency would not confine, it would be part of the wave."
+      "description": "Frequency of the confining RF, the second generator. Far above the traveling wave's, because the two do different jobs on different timescales: the wave has to move slowly enough for an ion to ride it, and the confinement has to oscillate fast enough that the ion sees only its cycle average. A confinement at the wave's own frequency would not confine, it would be part of the wave."
     },
     "confineAmplitude": {
       "value": 0.0,
@@ -92,7 +92,7 @@
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 5.0,
-      "description": "How far off axis the ion starts. A travelling wave has deep wells along the axis and a weak radial restoring force, so the radial acceptance is small: about 0.1 mm on a 2 mm bore at 20 V. A real travelling-wave guide superimposes a fast alternating RF for radial confinement on top of the slow travelling wave, which this format cannot express because an electrode carries one drive tap rather than two."
+      "description": "How far off axis the ion starts. A traveling wave has deep wells along the axis and a weak radial restoring force, so the radial acceptance is small: about 0.1 mm on a 2 mm bore at 20 V. A real traveling-wave guide superimposes a fast alternating RF for radial confinement on top of the slow traveling wave, which this format cannot express because an electrode carries one drive tap rather than two."
     },
     "entryX": {
       "expression": "entryGap * 0.5",
@@ -117,7 +117,7 @@
       "description": "One elementary charge, so the matching condition below can be written dimensionally. The expression grammar has no unit literals, so a constant that carries a unit has to be a parameter."
     },
     "speedRatio": {
-      "value": 0.5,
+      "value": 1.0,
       "unit": "1",
       "minimum": 0.05,
       "maximum": 5.0,

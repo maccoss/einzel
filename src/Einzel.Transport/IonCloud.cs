@@ -211,7 +211,7 @@ public static class IonCloud
     /// <summary>Two unit vectors perpendicular to a direction, and to each other.</summary>
     /// <remarks>
     /// The seed vector is chosen away from the direction rather than fixed, so a
-    /// beam travelling along x does not produce a degenerate cross product. A
+    /// beam traveling along x does not produce a degenerate cross product. A
     /// cloud silently collapsing to a line for one axis of travel and not another
     /// is the sort of thing that would present as a transmission difference.
     /// </remarks>

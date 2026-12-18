@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.11",
   "name": "tims-analyzer",
-  "description": "The 46 mm analyser tunnel of a trapped ion mobility spectrometer - the separating section of the Bruker timsTOF - at the low-field operating point Hernandez 2014 describes rather than the 45-150 Td the commercial instrument optimises at. Twenty-seven ring electrodes on a 1.725 mm pitch through an 8 mm bore carry an axial field gradient a resistor divider produces, and nitrogen flows from entrance to exit. AN ION IS HELD WHERE THE ELECTRIC FORCE BALANCES THE GAS DRAG, so each mobility parks at its own position: that is the elution relation E_e = v_g / K written the other way round, and it is what this template exists to reproduce. The ring potentials go as the square of position, so the field is linear in x and the parking point is v_g L^2 / (2 mu V_exit) in closed form. Measured against the SOLVED field's own balance point the density parks to 0.03 per cent at three mobilities, and the parking position goes as 1/K to 0.26 per cent - which is the separation, and is the device working rather than one number agreeing. WHAT THIS STAGE DOES NOT CARRY IS THE RF. The real tunnel confines radially with a quadrupolar field between adjacent segments of each ring; without it the density diffuses to the bore wall, and about 99 per cent is lost over three milliseconds. That does not move the parking point, which is an axial balance, but it does mean transmission and peak width are not modelled here - Hernandez is explicit that the elution voltage is independent of the ramp while the peak WIDTH is set by the radial confinement. Nor is the elution ramp itself: the field is held, not scanned. Both are the next stage. The tunnel is bounded by an entrance and an exit element at the two end potentials, which stand in for the funnels either side; without them the solve's own grounded boundary reverses the field gradient over the last eight millimetres of the tunnel and the trap loses its downstream half.",
+  "description": "The 46 mm analyzer tunnel of a trapped ion mobility spectrometer - the separating section of the Bruker timsTOF - at the low-field operating point Hernandez 2014 describes rather than the 45-150 Td the commercial instrument optimizes at. Twenty-seven ring electrodes on a 1.725 mm pitch through an 8 mm bore carry an axial field gradient a resistor divider produces, and nitrogen flows from entrance to exit. AN ION IS HELD WHERE THE ELECTRIC FORCE BALANCES THE GAS DRAG, so each mobility parks at its own position: that is the elution relation E_e = v_g / K written the other way round, and it is what this template exists to reproduce. The ring potentials go as the square of position, so the field is linear in x and the parking point is v_g L^2 / (2 mu V_exit) in closed form. Measured against the SOLVED field's own balance point the density parks to 0.03 percent at three mobilities, and the parking position goes as 1/K to 0.26 percent - which is the separation, and is the device working rather than one number agreeing. WHAT THIS STAGE DOES NOT CARRY IS THE RF. The real tunnel confines radially with a quadrupolar field between adjacent segments of each ring; without it the density diffuses to the bore wall, and about 99 percent is lost over three milliseconds. That does not move the parking point, which is an axial balance, but it does mean transmission and peak width are not modeled here - Hernandez is explicit that the elution voltage is independent of the ramp while the peak WIDTH is set by the radial confinement. Nor is the elution ramp itself: the field is held, not scanned. Both are the next stage. The tunnel is bounded by an entrance and an exit element at the two end potentials, which stand in for the funnels either side; without them the solve's own grounded boundary reverses the field gradient over the last eight millimeters of the tunnel and the trap loses its downstream half.",
   "parameters": {
     "ringCount": {
       "value": 27,
@@ -35,7 +35,7 @@
       "unit": "mm",
       "minimum": 1,
       "maximum": 20,
-      "description": "Half the 8 mm tunnel bore, held constant along the analyser.",
+      "description": "Half the 8 mm tunnel bore, held constant along the analyzer.",
       "provenance": "published",
       "source": "Hernandez et al., Analyst 2014;139:1913"
     },
@@ -136,7 +136,7 @@
       "unit": "V",
       "minimum": 0,
       "maximum": 400,
-      "description": "Zero-to-peak RF on each segment about its DC. Ridgeway's 200 Vpp is read as each segment swinging +-100 V with its neighbours in antiphase, so adjacent segments differ by 200 V zero to peak; the other reading - 200 Vpp between neighbours - is half this and a quarter of the well depth. Zero switches the confinement off.",
+      "description": "Zero-to-peak RF on each segment about its DC. Ridgeway's 200 Vpp is read as each segment swinging +-100 V with its neighbors in antiphase, so adjacent segments differ by 200 V zero to peak; the other reading - 200 Vpp between neighbors - is half this and a quarter of the well depth. Zero switches the confinement off.",
       "provenance": "chosen"
     },
     "rfQuadrupoleFraction": {

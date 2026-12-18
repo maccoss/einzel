@@ -76,8 +76,8 @@
     ],
     "axis": "X",
     "operation": "new",
-    "body_name": "Centre",
-    "name": "CentreBlank"
+    "body_name": "Center",
+    "name": "CenterBlank"
    }
   },
   {
@@ -93,9 +93,9 @@
     "axis": "X",
     "operation": "cut",
     "targets": [
-     "Centre"
+     "Center"
     ],
-    "name": "CentreBore"
+    "name": "CenterBore"
    }
   },
   {
@@ -114,8 +114,8 @@
      ]
     ],
     "radius": 1,
-    "body": "Centre",
-    "name": "CentreMouth"
+    "body": "Center",
+    "name": "CenterMouth"
    }
   },
   {
@@ -134,8 +134,8 @@
      ]
     ],
     "distance": 1.5,
-    "body": "Centre",
-    "name": "CentreEdge"
+    "body": "Center",
+    "name": "CenterEdge"
    }
   },
   {
@@ -215,7 +215,7 @@
     "axis": "Z",
     "operation": "cut",
     "targets": [
-     "Centre"
+     "Center"
     ],
     "name": "PumpZ"
    }
@@ -233,7 +233,7 @@
     "axis": "Y",
     "operation": "cut",
     "targets": [
-     "Centre"
+     "Center"
     ],
     "name": "PumpY"
    }

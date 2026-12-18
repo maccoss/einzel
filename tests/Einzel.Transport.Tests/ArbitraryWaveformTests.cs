@@ -139,7 +139,7 @@ public sealed class ArbitraryWaveformTests(ITestOutputHelper output)
     public void TheSeriesConvergesOnTheSquareWaveAwayFromItsEdges()
     {
         // Gibbs is why this is measured away from the edges rather than everywhere:
-        // a truncated series overshoots a discontinuity by about nine per cent
+        // a truncated series overshoots a discontinuity by about nine percent
         // however many terms it has, and that overshoot never goes away, it only
         // narrows. So the claim is convergence in the interior, which is what the
         // physics depends on - and the persistence of the edge overshoot is asserted
@@ -178,7 +178,7 @@ public sealed class ArbitraryWaveformTests(ITestOutputHelper output)
                 interior < previous,
                 $"{terms} terms should be closer in the interior than the previous count");
 
-            // The Gibbs constant: about 8.9 per cent, and it does not fall.
+            // The Gibbs constant: about 8.9 percent, and it does not fall.
             Assert.InRange(overshoot, 0.05, 0.20);
 
             previous = interior;
@@ -297,7 +297,7 @@ public sealed class ArbitraryWaveformTests(ITestOutputHelper output)
                  })
         {
             // Small enough that the forced response off resonance is a fraction of
-            // a millimetre. Resonant growth is linear in time and forced response is
+            // a millimeter. Resonant growth is linear in time and forced response is
             // not, so the way to separate them is a weak drive for a long time
             // rather than a strong one - a drive strong enough to eject in a few
             // cycles ejects off resonance too, and measures the amplitude.

@@ -155,7 +155,7 @@ public sealed class EstimateCalibrationTests(ITestOutputHelper output) : IDispos
     /// <para>
     /// <b>This is the defect that prompted the work.</b> A volume cycle carries a 27-point
     /// stencil where a plane carries five, and its coarse levels are built by Galerkin rather
-    /// than rediscretised. Both were costed at 13 s per million nodes, which put the C-trap's
+    /// than rediscretized. Both were costed at 13 s per million nodes, which put the C-trap's
     /// 5.9 s solve at 1.81 s.
     /// </para>
     /// <para>

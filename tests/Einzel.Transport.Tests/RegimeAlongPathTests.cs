@@ -14,7 +14,7 @@ namespace Einzel.Transport.Tests;
 /// <c>RegimeDiagnostics.Measure</c> reports the worst point anywhere in the gas, which is
 /// the right answer for a warning: a description that fails somewhere has failed.
 /// <c>MeasureAt</c> reports one point, which is what §16's regime inspector needs — so
-/// that "outside validity" becomes "outside validity between 12 and 31 millimetres",
+/// that "outside validity" becomes "outside validity between 12 and 31 millimeters",
 /// which is a thing to change rather than a verdict.
 /// </para>
 /// <para>
@@ -30,7 +30,7 @@ public sealed class RegimeAlongPathTests(ITestOutputHelper output)
 
     private static IonSpecies Peptide => IonSpecies.FromMassToCharge(500.0, 1);
 
-    /// <summary>A density that ramps from one value to another across a metre in x.</summary>
+    /// <summary>A density that ramps from one value to another across a meter in x.</summary>
     private static SampledGasDensity Ramp(double lowSi, double highSi) =>
         new(new SampledGrid(
             1, 2, 1, 1, new Vec3(-0.5, 0.0, 0.0), new Vec3(1.0, 0.0, 0.0),
@@ -134,7 +134,7 @@ public sealed class RegimeAlongPathTests(ITestOutputHelper output)
     /// <para>
     /// Both terms are local, so a single figure for a run says less than it appears to —
     /// checked against the definition, which is arithmetic this code had no part in: one
-    /// townsend is 1e-21 volt metre squared.
+    /// townsend is 1e-21 volt meter squared.
     /// </para>
     /// </remarks>
     [Fact]

@@ -38,18 +38,18 @@ public sealed record DimensionDocument
     public string? Label { get; init; }
 
     /// <summary>
-    /// How far off the span the dimension line sits, in page millimetres.
+    /// How far off the span the dimension line sits, in page millimeters.
     /// </summary>
     /// <remarks>
     /// Signed, so two dimensions over the same feature can go to opposite sides. The
-    /// offset is perpendicular to the span, anticlockwise for a positive value.
+    /// offset is perpendicular to the span, counterclockwise for a positive value.
     /// </remarks>
     public double OffsetMm { get; init; } = 8.0;
 }
 
 /// <summary>A dimension with its ends resolved into space.</summary>
-/// <param name="FromSi">One end, in metres.</param>
-/// <param name="ToSi">The other end, in metres.</param>
+/// <param name="FromSi">One end, in meters.</param>
+/// <param name="ToSi">The other end, in meters.</param>
 /// <param name="Label">What the span is called, or null.</param>
 /// <param name="OffsetMm">How far off the span the dimension line sits.</param>
 public sealed record CompiledDimension(
@@ -58,7 +58,7 @@ public sealed record CompiledDimension(
     string? Label,
     double OffsetMm)
 {
-    /// <summary>The length being dimensioned, in metres.</summary>
+    /// <summary>The length being dimensioned, in meters.</summary>
     /// <remarks>
     /// Measured from the ends rather than declared beside them. This is the whole
     /// argument for dimensions being a render-time computation: a number written into a

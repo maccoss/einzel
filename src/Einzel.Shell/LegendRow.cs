@@ -41,7 +41,7 @@ public sealed class LegendRow
 
         // A bent scale is a different statement from a straight one with the same ends: the
         // middle of the swatch is no longer the middle of the range. Said on the row, with
-        // the knee, rather than left to be inferred from contours bunched near earth.
+        // the knee, rather than left to be inferred from contours bunched near ground.
         Note = scale.Knee is { } knee
             ? $"arcsinh scale: linear within about ±{ScaleText.One(knee)} {scale.Unit}, logarithmic beyond"
             : string.Empty;

@@ -183,7 +183,7 @@ public sealed class MassFilterResolutionStudy(ITestOutputHelper output)
     {
         // The signature of a mass filter, and the one thing about it that is
         // published rather than measured here: as U/V rises toward a/2q at the
-        // apex, the pass band narrows to nothing and its centre walks onto the
+        // apex, the pass band narrows to nothing and its center walks onto the
         // apex q. Both the narrowing and the destination are asserted, because
         // either alone is much weaker - a filter whose band narrows onto the wrong
         // q is a filter with the wrong geometry, and one that sits at the right q
@@ -193,11 +193,11 @@ public sealed class MassFilterResolutionStudy(ITestOutputHelper output)
         output.WriteLine($"apex, tabulated      a = {ApexA:F5}, q = {ApexQ:F5}, so U/V runs out at {ApexRatio:F5}");
         output.WriteLine($"volts per unit q     {voltsPerQ:F3}");
         output.WriteLine(string.Empty);
-        output.WriteLine("   U/V      a/q     q_low    q_high  q_centre     width         R");
+        output.WriteLine("   U/V      a/q     q_low    q_high  q_center     width         R");
 
         var resolutions = new List<double>();
         var widths = new List<double>();
-        var centres = new List<double>();
+        var centers = new List<double>();
 
         // Stops short of the apex ratio on purpose: at the apex the band is a
         // point, and a bisection needs a bracket with width in it.
@@ -210,17 +210,17 @@ public sealed class MassFilterResolutionStudy(ITestOutputHelper output)
             var low = Edge(document, 0.02 * voltsPerQ, ApexQ * voltsPerQ);
             var high = Edge(document, ApexQ * voltsPerQ, 1.0 * voltsPerQ);
 
-            var centre = 0.5 * (low + high);
+            var center = 0.5 * (low + high);
             var width = high - low;
-            var resolution = centre / width;
+            var resolution = center / width;
 
             output.WriteLine(
                 $"{ratio,7:F3}  {2.0 * ratio,7:F3}  {low / voltsPerQ,8:F5}  {high / voltsPerQ,8:F5}  "
-                + $"{centre / voltsPerQ,8:F5}  {width / voltsPerQ,8:F5}  {resolution,8:F1}");
+                + $"{center / voltsPerQ,8:F5}  {width / voltsPerQ,8:F5}  {resolution,8:F1}");
 
             resolutions.Add(resolution);
             widths.Add(width / voltsPerQ);
-            centres.Add(centre / voltsPerQ);
+            centers.Add(center / voltsPerQ);
         }
 
         // The band narrows and the resolution rises, monotonically, all the way.
@@ -239,24 +239,24 @@ public sealed class MassFilterResolutionStudy(ITestOutputHelper output)
         // than ten, which is where the band is a tenth of its a = 0 width.
         Assert.True(resolutions[^1] > 10.0, $"the tightest point only reached R = {resolutions[^1]:F1}");
 
-        // And the centre walks onto the tabulated apex from below. Round rods carry
+        // And the center walks onto the tabulated apex from below. Round rods carry
         // a 12-pole a hyperbola does not, so the whole diagram sits slightly inside
         // the ideal one - the same direction and the same order as the a = 0
         // cut-off, which comes out 0.33% below its tabulated 0.90804.
         output.WriteLine(string.Empty);
         output.WriteLine(
-            $"closest approach     q = {centres[^1]:F5} against the tabulated apex {ApexQ:F5}, "
-            + $"{100.0 * (centres[^1] - ApexQ) / ApexQ:+0.00;-0.00}%");
+            $"closest approach     q = {centers[^1]:F5} against the tabulated apex {ApexQ:F5}, "
+            + $"{100.0 * (centers[^1] - ApexQ) / ApexQ:+0.00;-0.00}%");
 
-        Assert.True(centres[^1] < ApexQ, "the band centre passed the apex, which is not a place");
-        Assert.InRange(centres[^1], 0.97 * ApexQ, ApexQ);
+        Assert.True(centers[^1] < ApexQ, "the band center passed the apex, which is not a place");
+        Assert.InRange(centers[^1], 0.97 * ApexQ, ApexQ);
 
         // Monotone approach, not a wander that happens to end near it.
-        for (var i = 1; i < centres.Count; i++)
+        for (var i = 1; i < centers.Count; i++)
         {
             Assert.True(
-                centres[i] > centres[i - 1],
-                $"the band centre moved away from the apex, {centres[i - 1]:F5} to {centres[i]:F5}");
+                centers[i] > centers[i - 1],
+                $"the band center moved away from the apex, {centers[i - 1]:F5} to {centers[i]:F5}");
         }
     }
 }

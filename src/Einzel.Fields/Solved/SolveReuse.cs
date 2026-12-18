@@ -880,7 +880,7 @@ public sealed class SolveReuse
         /// <summary>Where the metal is, for a geometry held to be recognized without meshing it.</summary>
         public IHeldPlacement? Placement { get; init; }
 
-        /// <summary>Which electrode is behind each number <see cref="Operator"/> applies; zero for an earthed wall.</summary>
+        /// <summary>Which electrode is behind each number <see cref="Operator"/> applies; zero for a grounded wall.</summary>
         public int[]? Owners { get; init; }
 
         /// <summary>Something small made from where the metal is alone, kept with the mesh.</summary>

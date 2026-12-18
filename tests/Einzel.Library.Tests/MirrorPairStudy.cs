@@ -78,7 +78,7 @@ public sealed class MirrorPairStudy(ITestOutputHelper output)
     /// two-stage profile divides its time differently between drift and mirror, so
     /// its first-order focus sits elsewhere and has to be found rather than
     /// assumed. A one-parameter search, done by hand here so the stage does not
-    /// depend on the optimiser in Einzel.Sweeps, which does not exist yet.
+    /// depend on the optimizer in Einzel.Sweeps, which does not exist yet.
     /// </remarks>
     private static (MirrorPair Pair, FocusingOrder Focus) TuneToFirstOrderFocus(
         PlanarMirror mirror, double turningDepth)
@@ -129,7 +129,7 @@ public sealed class MirrorPairStudy(ITestOutputHelper output)
         output.WriteLine($"  cap to cap         {pair.CapToCap * 1e3:F2} mm");
         output.WriteLine(
             $"  flight time        {nominal.FlightTimeSeconds * 1e6:F4} us over {Oscillations} oscillations");
-        output.WriteLine($"  drift needed       {nominal.DriftDistanceMetres * 1e3:F1} mm at {InclinationDegrees:F0} deg");
+        output.WriteLine($"  drift needed       {nominal.DriftDistanceMeters * 1e3:F1} mm at {InclinationDegrees:F0} deg");
         output.WriteLine($"  energy drift       {nominal.EnergyDrift:E2} (ACC-4 budget 1e-6)");
         output.WriteLine(
             $"  focusing           c1 {focus.Coefficients[0]:E3}  c2 {focus.Coefficients[1]:E3}  "
@@ -180,7 +180,7 @@ public sealed class MirrorPairStudy(ITestOutputHelper output)
         var (resolvingPower, _, _, _) = peak.ResolvingPower();
 
         // The conclusion the memo asked for, and it does not depend on tuning the
-        // separation: that degree of freedom is spent cancelling first order, and
+        // separation: that degree of freedom is spent canceling first order, and
         // second order is what remains. Measured R is about 8,300 at plus or minus
         // three percent, so a single stage is short of the target by a factor of
         // roughly two and a half — not hopeless, but not reachable by tuning.
@@ -279,7 +279,7 @@ public sealed class MirrorPairStudy(ITestOutputHelper output)
             + $"{TargetResolvingPower:N0} target that the single stage misses.");
         output.WriteLine(
             "  c2 changes sign across the scan, so the true second-order focus lies between the bracketing "
-            + "fractions; finding it exactly is a job for the optimiser in Einzel.Sweeps.");
+            + "fractions; finding it exactly is a job for the optimizer in Einzel.Sweeps.");
 
         output.WriteLine(string.Empty);
         output.WriteLine(

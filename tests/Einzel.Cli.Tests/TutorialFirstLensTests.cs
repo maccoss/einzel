@@ -565,7 +565,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
             return wrong;
         }
 
-        var midplane = Parameter("entranceLength") + Parameter("gap") + (Parameter("centreLength") / 2.0);
+        var midplane = Parameter("entranceLength") + Parameter("gap") + (Parameter("centerLength") / 2.0);
 
         void Stated(string sentence)
         {
@@ -577,7 +577,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
 
         string F(double value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
 
-        Stated($"{F(Parameter("entranceLength"), "0")} + {F(Parameter("gap"), "0")} + {F(Parameter("centreLength"), "0")}/2 = {F(midplane, "0")} mm");
+        Stated($"{F(Parameter("entranceLength"), "0")} + {F(Parameter("gap"), "0")} + {F(Parameter("centerLength"), "0")}/2 = {F(midplane, "0")} mm");
         Stated($"crosses the axis at **{F(focus[0].X, "0.0")} mm**");
         Stated($"the focal length is about {F(focus[0].X - midplane, "0")} mm");
         Stated($"moved upstream to **{F(focus[1].X, "0.0")} mm**");
@@ -849,7 +849,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
     /// A fenced block whose first line starts with <c>$ </c> is a session. A <c>json</c> block
     /// introduced by "Create `path`:" is a file to write. Any other <c>json</c> block is the
     /// first of a pair - what to find, then what to put there - in the model the prose last
-    /// named; "the `centre` electrode" in the prose means the text is looked for from that
+    /// named; "the `center` electrode" in the prose means the text is looked for from that
     /// electrode on, since the same line appears in every tube.
     /// </para>
     /// </remarks>
@@ -922,7 +922,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
                 Assert.True(named is not null || items.OfType<EditFile>().Any(), "an edit is described before any model is named");
 
                 var path = named?.Groups[1].Value ?? items.OfType<EditFile>().Last().Path;
-                var after = prose.Contains("`centre` electrode", StringComparison.Ordinal) ? "\"name\": \"centre\"" : null;
+                var after = prose.Contains("`center` electrode", StringComparison.Ordinal) ? "\"name\": \"center\"" : null;
 
                 items.Add(new EditFile(path, after, body, string.Empty, string.Empty));
                 continue;

@@ -79,7 +79,7 @@ public sealed class ProjectViewModelTests(ITestOutputHelper output) : IDisposabl
     /// <summary>A model nobody has run does not read as a problem.</summary>
     /// <remarks>
     /// <b>The distinction the severity exists for.</b> A fresh project has run nothing, and
-    /// a view that painted every row the same colour as a stale result would say a project
+    /// a view that painted every row the same color as a stale result would say a project
     /// is broken when it is merely new. "not run" is where every model starts.
     /// </remarks>
     [Fact]
@@ -153,7 +153,7 @@ public sealed class ProjectViewModelTests(ITestOutputHelper output) : IDisposabl
     /// to the window, and a person's session hands over to an agent in the same vocabulary.
     /// </remarks>
     [Fact]
-    public void ReadingTheProjectIsJournalledAsACommand()
+    public void ReadingTheProjectIsJournaledAsACommand()
     {
         var model = Example("single-stage-reflectron", "refl");
         var session = new ShellSession(model, new JournalAuthor("test", AuthorKind.Human));

@@ -17,14 +17,14 @@ namespace Einzel.Core.Tests;
 /// </remarks>
 public sealed class ElectrodeOverlapTests(ITestOutputHelper output)
 {
-    private static CompiledElectrode Disc(
+    private static CompiledElectrode Disk(
         string name, double x, double y, double radius, double potential = 0.0, double drive = 0.0) =>
         new()
         {
             Name = name,
-            Shape = ElectrodeShape.Disc,
-            CentreX = x,
-            CentreY = y,
+            Shape = ElectrodeShape.Disk,
+            CenterX = x,
+            CenterY = y,
             Radius = radius,
             Potential = potential,
             Taps = drive == 0.0 ? [] : [new CompiledTap(0, drive, 0.0)],
@@ -35,9 +35,9 @@ public sealed class ElectrodeOverlapTests(ITestOutputHelper output)
         new()
         {
             Name = name,
-            Shape = ElectrodeShape.Disc,
-            CentreX = x,
-            CentreY = 0.0,
+            Shape = ElectrodeShape.Disk,
+            CenterX = x,
+            CenterY = 0.0,
             Radius = 1.0e-3,
             Potential = 0.0,
             Taps = taps,
@@ -66,11 +66,11 @@ public sealed class ElectrodeOverlapTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void TwoDiscsAtDifferentPotentialsAreRefused()
+    public void TwoDisksAtDifferentPotentialsAreRefused()
     {
         var errors = Check(
-            Disc("rodA", 0.0, 0.0, 0.010, potential: 100.0),
-            Disc("rodB", 0.015, 0.0, 0.010, potential: -100.0));
+            Disk("rodA", 0.0, 0.0, 0.010, potential: 100.0),
+            Disk("rodB", 0.015, 0.0, 0.010, potential: -100.0));
 
         var error = Assert.Single(errors);
 
@@ -82,36 +82,36 @@ public sealed class ElectrodeOverlapTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void TwoDiscsAtTheSamePotentialAreAllowed()
+    public void TwoDisksAtTheSamePotentialAreAllowed()
     {
         // A shape assembled from overlapping primitives is legitimate, and refusing
         // it would be refusing a fillet. What is ill-posed is the disagreement, not
         // the overlap.
         Assert.Empty(Check(
-            Disc("shoulderA", 0.0, 0.0, 0.010, potential: 100.0),
-            Disc("shoulderB", 0.015, 0.0, 0.010, potential: 100.0)));
+            Disk("shoulderA", 0.0, 0.0, 0.010, potential: 100.0),
+            Disk("shoulderB", 0.015, 0.0, 0.010, potential: 100.0)));
     }
 
     [Fact]
-    public void TangentDiscsAreAllowed()
+    public void TangentDisksAreAllowed()
     {
         // Exactly touching is a design, not a mistake, and refusing on a
         // floating-point equality would make a legitimate geometry depend on which
         // way the last bit rounded.
         Assert.Empty(Check(
-            Disc("left", 0.0, 0.0, 0.010, potential: 100.0),
-            Disc("right", 0.020, 0.0, 0.010, potential: -100.0)));
+            Disk("left", 0.0, 0.0, 0.010, potential: 100.0),
+            Disk("right", 0.020, 0.0, 0.010, potential: -100.0)));
     }
 
     [Fact]
-    public void DiscsThatDisagreeOnlyInTheirDriveAreRefused()
+    public void DisksThatDisagreeOnlyInTheirDriveAreRefused()
     {
         // The case that produced this check: adjacent rods of a multipole hold the
         // same DC and opposite drive, so a potential-only comparison would have
         // called them compatible and let them intersect.
         var errors = Check(
-            Disc("rod-0", 0.0, 0.0, 0.010, drive: 300.0),
-            Disc("rod-1", 0.015, 0.0, 0.010, drive: -300.0));
+            Disk("rod-0", 0.0, 0.0, 0.010, drive: 300.0),
+            Disk("rod-1", 0.015, 0.0, 0.010, drive: -300.0));
 
         var error = Assert.Single(errors);
 
@@ -121,17 +121,17 @@ public sealed class ElectrodeOverlapTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void RectanglesAndDiscsAreCheckedToo()
+    public void RectanglesAndDisksAreCheckedToo()
     {
         // A rod through a plate is as ill-posed as a rod through a rod.
         Assert.Single(Check(
             Box("plate", -0.050, -0.001, 0.050, 0.001, potential: 0.0),
-            Disc("rod", 0.0, 0.0, 0.005, potential: 500.0)));
+            Disk("rod", 0.0, 0.0, 0.005, potential: 500.0)));
 
         // And the same pair moved apart is not.
         Assert.Empty(Check(
             Box("plate", -0.050, -0.001, 0.050, 0.001, potential: 0.0),
-            Disc("rod", 0.0, 0.020, 0.005, potential: 500.0)));
+            Disk("rod", 0.0, 0.020, 0.005, potential: 500.0)));
 
         // Two plates crossing.
         Assert.Single(Check(
@@ -145,10 +145,10 @@ public sealed class ElectrodeOverlapTests(ITestOutputHelper output)
         // A rod ratio that is wrong makes every adjacent pair wrong, and a list of
         // nine identical complaints is harder to act on than one.
         var errors = Check(
-            Disc("a", 0.0, 0.0, 0.010, potential: 1.0),
-            Disc("b", 0.005, 0.0, 0.010, potential: 2.0),
-            Disc("c", 0.010, 0.0, 0.010, potential: 3.0),
-            Disc("d", 0.015, 0.0, 0.010, potential: 4.0));
+            Disk("a", 0.0, 0.0, 0.010, potential: 1.0),
+            Disk("b", 0.005, 0.0, 0.010, potential: 2.0),
+            Disk("c", 0.010, 0.0, 0.010, potential: 3.0),
+            Disk("d", 0.015, 0.0, 0.010, potential: 4.0));
 
         Assert.Single(errors);
     }
@@ -169,7 +169,7 @@ public sealed class ElectrodeOverlapTests(ITestOutputHelper output)
             Potential = 500.0,
         };
 
-        Assert.Empty(Check(profile, Disc("rod", 0.0, 0.0, 0.010, potential: -500.0)));
+        Assert.Empty(Check(profile, Disk("rod", 0.0, 0.0, 0.010, potential: -500.0)));
     }
 
     [Fact]

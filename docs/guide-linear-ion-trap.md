@@ -68,7 +68,7 @@ The view buttons above the viewport turn the camera: **Iso** (the view above), *
 How to read the picture:
 
 - **Electrodes are colored by the potential they reach**: red positive, blue negative, white at
-  earth. A driven electrode is colored by the peak of its drive, with its sign, so the trap's two
+  ground. A driven electrode is colored by the peak of its drive, with its sign, so the trap's two
   rod pairs, which are driven in antiphase, are red and blue. The -15 kV dynodes are deep blue.
 - **The field is drawn as equipotential lines on the plane through the middle of the trap** (z =
   0), in the same colors.
@@ -184,7 +184,7 @@ repeatable: the same 24 ions every time you open it.)
 With the RF at 257 V and no excitation, set **holdTime** to 30 µs - about three secular
 oscillations - and look from **Top** with the metal see-through, zoomed in on the middle:
 
-![24 ions held in the centre section](figures/guide-lit-packet-held.png)
+![24 ions held in the center section](figures/guide-lit-packet-held.png)
 
 The packet is well under a millimeter across and spreads a few millimeters along the axis, held
 there by the 3 V the end sections sit above the center; along the way the 24 ions make 136

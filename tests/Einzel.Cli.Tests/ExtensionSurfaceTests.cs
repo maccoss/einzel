@@ -195,11 +195,11 @@ public sealed class ExtensionSurfaceTests : IDisposable
     }
 
     [Fact]
-    public void AnOptimiserCanDriveAPythonObjective()
+    public void AnOptimizerCanDriveAPythonObjective()
     {
-        // Section 13: the optimiser composes objectives from section 12, which may
+        // Section 13: the optimizer composes objectives from section 12, which may
         // be Python extensions. This is that sentence, end to end - a study naming
-        // ext:name, an optimiser that does not know the difference, and a result.
+        // ext:name, an optimizer that does not know the difference, and a result.
         Project();
         Assert.Equal(0, Run("ext", "register", "shortest", "--project", _root).ExitCode);
         ExtensionRoom.Give(_root, "shortest");
@@ -217,7 +217,7 @@ public sealed class ExtensionSurfaceTests : IDisposable
           "variables": [
             { "parameter": "rodRatio", "minimum": 1.05, "maximum": 1.25, "unit": "1" }
           ],
-          "sense": "minimise",
+          "sense": "minimize",
           "algorithm": "nelderMead",
           "maximumEvaluations": 4,
           "ions": 5,
@@ -225,12 +225,12 @@ public sealed class ExtensionSurfaceTests : IDisposable
         }
         """);
 
-        var (exitCode, stdout, _) = Run("optimise", study, "--project", _root, "--json");
+        var (exitCode, stdout, _) = Run("optimize", study, "--project", _root, "--json");
 
         // Four evaluations will not meet a tolerance, so the search exits with
         // ConvergenceFailure and says why. That is the honest code for a
         // budget-limited search and is not what this test is about; what matters is
-        // that the optimiser drove a Python objective at all.
+        // that the optimizer drove a Python objective at all.
         Assert.Equal((int)Einzel.Core.Errors.ExitCode.ConvergenceFailure, exitCode);
 
         var root = JsonDocument.Parse(stdout).RootElement;

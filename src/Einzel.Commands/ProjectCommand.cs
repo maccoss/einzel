@@ -78,7 +78,7 @@ public sealed record ProjectOutcome(
 /// <para>
 /// <b>Built on <c>einzel verify</c> rather than beside it.</b> Verify already computes
 /// model drift and engine drift, and separates the two - an edited model or a changed
-/// solver-behaviour version invalidates a result, while a different engine build with
+/// solver-behavior version invalidates a result, while a different engine build with
 /// identical numerics does not. Recomputing either here would be a second implementation
 /// of a distinction that took thought to get right.
 /// </para>

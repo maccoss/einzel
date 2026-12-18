@@ -1,7 +1,7 @@
 """Builds the models behind docs/gallery-einzel-lens.md from the einzel-lens template.
 
 Run from an `einzel init` project:  python gallery-einzel-lens-build.py
-It writes models/f<V>.json (centre voltage series) and models/p_<model>_<Torr>.json
+It writes models/f<V>.json (center voltage series) and models/p_<model>_<Torr>.json
 (pressure series at +42 V). Render and run them with the commands on the gallery page.
 """
 import json, subprocess
@@ -13,8 +13,8 @@ subprocess.run(["einzel", "new", "models/lens.json", "--from-template", "einzel-
 def make(name, vc, gas=None, ions=100, mz=100):
     m = json.load(open("models/lens.json"))
     p = m["parameters"]
-    for k, v in dict(boreRadius=3, entranceLength=16, centreLength=20, gap=3, driftLength=24,
-                     wallThickness=3, centrePotential=vc, beamEnergy=50, launchRadius=0).items():
+    for k, v in dict(boreRadius=3, entranceLength=16, centerLength=20, gap=3, driftLength=24,
+                     wallThickness=3, centerPotential=vc, beamEnergy=50, launchRadius=0).items():
         p[k]["value"] = v
     p["launchX"] = {"value": 1.0, "unit": "mm", "minimum": 0, "maximum": 100}
     m["source"]["position"] = {"expression": ["launchX", "0", "0"], "unit": "mm"}
@@ -23,8 +23,8 @@ def make(name, vc, gas=None, ions=100, mz=100):
     m["source"]["cloud"] = {"ions": ions, "seed": 7, "population": 1,
                             "temperature": {"value": 0, "unit": "K"},
                             "divergence": {"value": 10, "unit": "deg"}}
-    for e in m["fields"][0]["solve"]["electrodes"]:  # carry the centre tube past the grounded edge
-        if e["name"] == "centre":
+    for e in m["fields"][0]["solve"]["electrodes"]:  # carry the center tube past the grounded edge
+        if e["name"] == "center":
             e["maxY"] = {"expression": "outerRadius + wallThickness", "unit": "mm"}
     if gas:
         m["transport"]["gas"] = gas

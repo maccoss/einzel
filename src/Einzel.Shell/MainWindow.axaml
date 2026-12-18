@@ -46,10 +46,10 @@
     <Style Selector="TextBlock.state.good">
       <Setter Property="Foreground" Value="#70C080" />
     </Style>
-    <Style Selector="TextBlock.licence">
+    <Style Selector="TextBlock.license">
       <Setter Property="Foreground" Value="#B8B8B8" />
     </Style>
-    <Style Selector="TextBlock.licence.undeclared">
+    <Style Selector="TextBlock.license.undeclared">
       <Setter Property="Foreground" Value="#E07060" />
       <Setter Property="FontWeight" Value="Bold" />
     </Style>
@@ -106,7 +106,7 @@
         <Border Width="1" Background="#3A3A3A" Margin="6,0" />
         <!--
           The other half of the window's purpose: not only seeing the instrument, but
-          watching what it does while it does it. Amendment 25 - the action is journalled
+          watching what it does while it does it. Amendment 25 - the action is journaled
           as the command a person could have typed, and an agent can call the same one.
         -->
         <Button x:Name="WatchRun" Content="Watch run" MinWidth="110" />
@@ -230,7 +230,7 @@
         recompute the number for themselves.
 
         What each row says is ViewportPicture.Scales' decision, not this window's - the
-        potential ramp is symmetric about earth rather than stretched across the observed
+        potential ramp is symmetric about ground rather than stretched across the observed
         range, and a legend that worked that out for itself would be a second copy of a rule
         the picture already applies. Rows appear only where they mean something, so a
         diffusive model shows no energy scale.
@@ -542,8 +542,8 @@
               <ItemsControl x:Name="ProjectModels">
                 <ItemsControl.ItemTemplate>
                   <!--
-                    The state word is coloured by severity rather than by being one of four
-                    fixed colours, because "not run" is not a problem - it is where every
+                    The state word is colored by severity rather than by being one of four
+                    fixed colors, because "not run" is not a problem - it is where every
                     model starts - and painting it like "stale" would make a fresh project
                     look broken.
                   -->
@@ -572,7 +572,7 @@
 
         <!--
           The extension manager, which is LIC-2's half that a command could not satisfy: a
-          person deciding whether to run third-party code needs its licence and what the
+          person deciding whether to run third-party code needs its license and what the
           sandbox does not enforce before they run it, on the pane and not behind a control.
         -->
         <TabItem Header="Extensions">
@@ -614,8 +614,8 @@
                         row a reader cannot recompute for themselves.
                       -->
                       <TextBlock FontSize="10" TextWrapping="Wrap" Margin="0,1,0,0"
-                                 Classes="licence" Classes.undeclared="{Binding !LicenceDeclared}">
-                        <Run Text="licence: " /><Run Text="{Binding Licence}" />
+                                 Classes="license" Classes.undeclared="{Binding !LicenseDeclared}">
+                        <Run Text="license: " /><Run Text="{Binding License}" />
                       </TextBlock>
                       <TextBlock Text="{Binding Description}" FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap" />
                       <TextBlock FontSize="10" FontWeight="Bold" Foreground="#E07060"

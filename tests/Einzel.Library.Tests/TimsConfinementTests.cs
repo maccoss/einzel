@@ -120,7 +120,7 @@ public sealed class TimsConfinementTests(ITestOutputHelper output)
         var confined = Hold(100.0, 600.0).Outcome;
         var (x, _) = confined.Result.Density.Centroid();
 
-        output.WriteLine($"confined packet centre after 600 us: {x * 1e3:F4} mm against a balance at 21.1036 mm");
+        output.WriteLine($"confined packet center after 600 us: {x * 1e3:F4} mm against a balance at 21.1036 mm");
 
         Assert.Equal(21.1036, x * 1e3, 0.03);
     }
@@ -149,7 +149,7 @@ public sealed class TimsConfinementTests(ITestOutputHelper output)
         // The well: Psi / q = q E0'^2 r^2 / (4 m (Omega^2 + nu^2)) with E0' = 2 V / r0^2 the
         // field per unit radius, zero to peak. The DC tunnel field is x^2-shaped along the
         // axis, so by Laplace it is -r^2/2 shaped across it and pushes ions OUT at V r / L^2,
-        // which is a few per cent of the well and is subtracted.
+        // which is a few percent of the well and is subtracted.
         var slope = 2.0 * amplitude / (r0 * r0);
         var collisional = ElementaryCharge * slope * slope / (4.0 * mass * ((omega * omega) + (nu * nu)));
         var collisionless = ElementaryCharge * slope * slope / (4.0 * mass * omega * omega);

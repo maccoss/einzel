@@ -20,7 +20,7 @@ namespace Einzel.Render;
 /// instant.
 /// </para>
 /// <para>
-/// <b>Vector frames, and no video.</b> Nothing in this engine rasterises, and LIC-1
+/// <b>Vector frames, and no video.</b> Nothing in this engine rasterizes, and LIC-1
 /// forbids a GPL dependency in the default build - ffmpeg is exactly the thing that
 /// would be reached for. So what this produces is a numbered sequence of scenes the
 /// existing writers turn into SVG or PDF, and assembling them into a video is an
@@ -260,7 +260,7 @@ public static class AnimationRenderer
 
         // The animated ion flies the gas the model declares, which before this it did
         // not: both integrations took the `collisions` parameter's default and drew the
-        // vacuum flight. A film of a thermalisation in which nothing thermalises is the
+        // vacuum flight. A film of a thermalization in which nothing thermalizes is the
         // worst form of this defect, because the whole subject of the film is the thing
         // that has been left out.
         var collisions = gas ?? Transport.Collisions.BackgroundGas.FromModel(model.Gas);

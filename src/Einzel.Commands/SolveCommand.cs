@@ -25,13 +25,13 @@ public sealed record SolvedElement
     /// <summary>Node counts, one per axis: x then y, then z for a volume.</summary>
     public required IReadOnlyList<int> Nodes { get; init; }
 
-    /// <summary>Node spacing along each axis, in millimetres.</summary>
+    /// <summary>Node spacing along each axis, in millimeters.</summary>
     public required IReadOnlyList<double> SpacingMm { get; init; }
 
     /// <summary>Whether the grid has square cells.</summary>
     public required bool SquareCells { get; init; }
 
-    /// <summary>Electrodes rasterised onto the grid.</summary>
+    /// <summary>Electrodes rasterized onto the grid.</summary>
     public required int Electrodes { get; init; }
 
     /// <summary>Nodes holding a fixed potential.</summary>
@@ -147,7 +147,7 @@ public sealed record SolveOutcome
 /// question is always which - answering it should not require running an ion.
 /// </para>
 /// <para>
-/// It also reports what the discretisation actually did with the geometry: how
+/// It also reports what the discretization actually did with the geometry: how
 /// many nodes an electrode claimed, how many stencil arms were cut short by a
 /// surface between nodes, whether the cells came out square. Those are the numbers
 /// that explain a solve, and none of them are visible from a flight time.
@@ -219,7 +219,7 @@ public static class SolveCommand
                 var volume = GeometryBuilder3D.BuildGrid(geometry);
                 var volumeChannels = GeometryBuilder3D.SolveChannels(geometry);
 
-                // Guarded as the plane path is: a driven geometry with nothing energised has no
+                // Guarded as the plane path is: a driven geometry with nothing energized has no
                 // channels, and indexing the first would turn "nothing to solve" into a crash.
                 if (volumeChannels.Count > 0)
                 {
@@ -322,7 +322,7 @@ public static class SolveCommand
                 Code = Core.Errors.ErrorCodes.SchemaInvalid,
                 Path = "/fields",
                 Constraint = "this model has no field to solve",
-                Suggestion = "only a 'solved2d' or 'solved3d' field element has a discretisation to "
+                Suggestion = "only a 'solved2d' or 'solved3d' field element has a discretization to "
                     + "report; analytic fields are formulas, and 'einzel run' will fly through them "
                     + "without a solve",
             });

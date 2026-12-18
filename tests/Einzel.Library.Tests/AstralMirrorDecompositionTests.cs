@@ -70,7 +70,7 @@ public sealed class AstralMirrorDecompositionTests(ITestOutputHelper output)
     /// <remarks>
     /// Asserted as exact strings rather than as "opposite", because "opposite" is precisely
     /// what a global sign flip satisfies - and the signs were inverted for weeks, which made
-    /// the mirrors diverge along the drift while an unrelated discretisation artefact
+    /// the mirrors diverge along the drift while an unrelated discretization artifact
     /// supplied a convergence-shaped answer. The near stack is at low x and takes
     /// <c>+mirrorTilt</c>; in <c>ToLocal</c> a box rotated by <c>+t</c> about y has its
     /// faces at <c>x = x0 - (z - zc) tan(pi t)</c>, so the near mouth moves toward +x and
@@ -89,8 +89,8 @@ public sealed class AstralMirrorDecompositionTests(ITestOutputHelper output)
         // Both rotate about the same axis, or they are not one instrument.
         foreach (var solve in new[] { near, far })
         {
-            Assert.Equal("midPlane", solve.TiltCentreX?.Expression);
-            Assert.Equal("driftLength / 2", solve.TiltCentreZ?.Expression);
+            Assert.Equal("midPlane", solve.TiltCenterX?.Expression);
+            Assert.Equal("driftLength / 2", solve.TiltCenterZ?.Expression);
         }
     }
 
@@ -101,7 +101,7 @@ public sealed class AstralMirrorDecompositionTests(ITestOutputHelper output)
     /// This is what makes the pair exact. Two elements each holding both mirrors at
     /// potential would double the field; two each holding only their own would omit the
     /// other's grounded metal from the basis solve. Neither would announce itself - both
-    /// produce a plausible converging analyser - so the decomposition is asserted rather
+    /// produce a plausible converging analyzer - so the decomposition is asserted rather
     /// than trusted.
     /// </remarks>
     [Fact]

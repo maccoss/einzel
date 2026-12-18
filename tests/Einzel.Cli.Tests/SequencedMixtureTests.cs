@@ -49,13 +49,13 @@ public sealed class SequencedMixtureTests(ITestOutputHelper output) : IDisposabl
         for (var i = 0; i < one.Count; i++)
         {
             var held = one[i].GetProperty("population").GetDouble();
-            var centre = one[i].GetProperty("centroidMm")[0].GetDouble();
+            var center = one[i].GetProperty("centroidMm")[0].GetDouble();
             var rows = many[i].GetProperty("species").EnumerateArray().ToList();
 
             Assert.Equal(held, rows[0].GetProperty("population").GetDouble(), held * 1e-12);
             Assert.Equal(3.0 * held, rows[1].GetProperty("population").GetDouble(), held * 1e-11);
-            Assert.Equal(centre, rows[0].GetProperty("centroidMm")[0].GetDouble(), 1e-9);
-            Assert.Equal(centre, rows[1].GetProperty("centroidMm")[0].GetDouble(), 1e-9);
+            Assert.Equal(center, rows[0].GetProperty("centroidMm")[0].GetDouble(), 1e-9);
+            Assert.Equal(center, rows[1].GetProperty("centroidMm")[0].GetDouble(), 1e-9);
 
             // The phase's own row is the sum of its populations, and its width the width of
             // their sum - which for two populations of one shape is that shape's.

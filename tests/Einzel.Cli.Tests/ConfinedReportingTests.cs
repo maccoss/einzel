@@ -55,7 +55,7 @@ public sealed class ConfinedReportingTests(ITestOutputHelper output) : IDisposab
         }
     }
 
-    private string Materialise(string example)
+    private string Materialize(string example)
     {
         if (!Directory.Exists(Path.Combine(_root, "models")))
         {
@@ -74,7 +74,7 @@ public sealed class ConfinedReportingTests(ITestOutputHelper output) : IDisposab
 
     private double Confined(string example)
     {
-        var run = Cli("run", Materialise(example), "--json");
+        var run = Cli("run", Materialize(example), "--json");
 
         // NOT asserting exit 0, and that is a finding rather than a concession. A run
         // that ends at its flight-time limit exits 4, so A TRAP THAT WORKS EXITS WITH A
@@ -82,7 +82,7 @@ public sealed class ConfinedReportingTests(ITestOutputHelper output) : IDisposab
         // outcomes known when it was written rather than the question "did this run finish
         // what it was asked to do". It was fixed that way once for diffusive runs and once
         // for sequenced ones. The fix for traps needs to tell "held its ions" from "lost
-        // its beam", which is not the same judgement, so it is written down rather than
+        // its beam", which is not the same judgment, so it is written down rather than
         // guessed at here.
         var confined = JsonNode.Parse(run.Stdout)!["ensemble"]!["confined"]!["value"]!
             .GetValue<double>();
@@ -118,7 +118,7 @@ public sealed class ConfinedReportingTests(ITestOutputHelper output) : IDisposab
     [Fact]
     public void AHeldIonIsNotPrintedAsLost()
     {
-        var run = Cli("run", Materialise("paul-trap-held"));
+        var run = Cli("run", Materialize("paul-trap-held"));
 
         output.WriteLine(run.Stdout);
         Assert.Contains("  in flight   1 at the time limit (100.0 %)", run.Stdout);
@@ -131,7 +131,7 @@ public sealed class ConfinedReportingTests(ITestOutputHelper output) : IDisposab
     /// <b>They did not.</b> `einzel run` counts what is still inside from the flight it
     /// did, over the declared cloud. The `confined` figure of merit — which is what
     /// `einzel test` and every study call — flew a deterministic energy scan instead and
-    /// ignored the cloud entirely, where its sibling `transmission` had honoured one all
+    /// ignored the cloud entirely, where its sibling `transmission` had honored one all
     /// along. So the two answered a question about confinement over two different
     /// populations.
     /// </para>
@@ -150,7 +150,7 @@ public sealed class ConfinedReportingTests(ITestOutputHelper output) : IDisposab
     [Fact]
     public void TheFigureAndTheRunAgreeOverADeclaredCloud()
     {
-        var path = Materialise("paul-trap-held");
+        var path = Materialize("paul-trap-held");
 
         var original = File.ReadAllText(path);
 
@@ -214,8 +214,8 @@ public sealed class ConfinedReportingTests(ITestOutputHelper output) : IDisposab
     [Fact]
     public void TheLineAppearsForATrapAndNotForABeamline()
     {
-        var trap = Cli("run", Materialise("paul-trap-held"));
-        var beamline = Cli("run", Materialise("slit-transmission"));
+        var trap = Cli("run", Materialize("paul-trap-held"));
+        var beamline = Cli("run", Materialize("slit-transmission"));
 
         Assert.Contains("confined", trap.Stdout, StringComparison.Ordinal);
         Assert.DoesNotContain("confined", beamline.Stdout, StringComparison.Ordinal);

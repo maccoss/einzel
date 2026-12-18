@@ -36,7 +36,7 @@ public sealed class RedrawTimingHarness(ITestOutputHelper output) : IDisposable
     }
 
     [Theory]
-    [InlineData("einzel-lens", "template", "centrePotential", "350;360;370", "gap", "7;7.1;7.2")]
+    [InlineData("einzel-lens", "template", "centerPotential", "350;360;370", "gap", "7;7.1;7.2")]
     [InlineData("rectilinear-trap", "template", "pushPotential", "900;950;980", "plateThickness", "1.1;1.2;1.3")]
     [InlineData("parallel-plate-gap-3d", "example", "appliedVolts", "640;700;760", "gap", "12;12.1;12.2")]
     [InlineData("c-trap", "template", "rfAmplitude", "450;460;470", "rodDepth", "6.1;6.2;6.3")]

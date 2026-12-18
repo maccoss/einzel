@@ -138,9 +138,9 @@ public sealed class SectionFigureTests(ITestOutputHelper output)
     /// A model with no declared solve domain takes its extent from the instrument's own
     /// points, and until now those were the source and the detector. In a reflectron
     /// they are the <em>same point</em> - the ion is caught where it launched - so the
-    /// page was a box a tenth of a millimetre across while the ion travelled 1.3 m into
+    /// page was a box a tenth of a millimeter across while the ion traveled 1.3 m into
     /// the mirror and back. The scaffolded reflectron, which is the first thing anybody
-    /// renders, drew its turning point 105 metres off a 160 mm page.
+    /// renders, drew its turning point 105 meters off a 160 mm page.
     /// </para>
     /// <para>
     /// The flight is now included in the extent, which costs nothing: the trajectory had
@@ -190,7 +190,7 @@ public sealed class SectionFigureTests(ITestOutputHelper output)
             WidthMm = 170.0,
             Equipotentials = 14,
             SampleColumns = 300,
-            Caption = "Einzel lens: three coaxial tubes, 500 V on the centre one.",
+            Caption = "Einzel lens: three coaxial tubes, 500 V on the center one.",
         };
 
         var figure = SectionRenderer.Render(Compile("einzel-lens"), spec);
@@ -460,7 +460,7 @@ public sealed class SectionFigureTests(ITestOutputHelper output)
     [Fact]
     public void LabelsStayTextInBothFormats()
     {
-        // RND-6. A figure has to be relabellable for a different venue without
+        // RND-6. A figure has to be relabelable for a different venue without
         // regenerating it, which means the characters are characters in the output
         // and not outlines that happen to look like letters.
         var spec = new RenderSpec { WidthMm = 120.0, Caption = "Quadrupole section" };
@@ -560,7 +560,7 @@ public sealed class SectionFigureTests(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// Found by asking for <c>--width-mm 12</c> in the belief that it was a window onto the
-    /// model. The drawing area came out at minus eight millimetres, the decimation
+    /// model. The drawing area came out at minus eight millimeters, the decimation
     /// tolerance went negative, and the run ended in <c>INTERNAL_ERROR</c> - "a defect in
     /// einzel, not in your model" - for what was a mistaken flag.
     /// </remarks>

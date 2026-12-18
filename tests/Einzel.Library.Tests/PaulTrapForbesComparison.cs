@@ -233,8 +233,8 @@ public sealed class PaulTrapForbesComparison(ITestOutputHelper output)
     /// <para>
     /// <b>The secular frequencies reproduce; the tabulated excursions do not, and neither does
     /// the ideal field.</b> Integrating the ideal quadrupole directly from table 1's starting
-    /// point gives an axial excursion of about half a millimetre and a peak kinetic energy of
-    /// about half an electronvolt, where all three codes report about a millimetre and 1.5 eV.
+    /// point gives an axial excursion of about half a millimeter and a peak kinetic energy of
+    /// about half an electronvolt, where all three codes report about a millimeter and 1.5 eV.
     /// The engine agrees with the ideal field and not with the table. Something in table 1 is
     /// not what the codes were given - the starting point, the velocity units, or the phase -
     /// and the extracted text cannot settle which; it is recorded as a disagreement with both
@@ -243,7 +243,7 @@ public sealed class PaulTrapForbesComparison(ITestOutputHelper output)
     /// <para>
     /// Asserted: the secular lines against Mathieu at the q the solved field's own curvature
     /// implies, to 0.1 kHz (measured within 0.035); the excursions against the ideal field to
-    /// a micrometre for either sign of drive (measured 0.26 and 0.36 um); the holed, stretched
+    /// a micrometer for either sign of drive (measured 0.26 and 0.36 um); the holed, stretched
     /// trap's lines against Mathieu at its own effective radius, and 12 percent below the ideal
     /// trap's; and that the engine is not inside the codes' tabulated excursion spread, so the
     /// disagreement cannot silently vanish.
@@ -327,7 +327,7 @@ public sealed class PaulTrapForbesComparison(ITestOutputHelper output)
         Assert.InRange(matched.AxialKHz, 161.0 - 0.1, 161.1 + 0.1);
         Assert.InRange(matched.RadialKHz, 78.4 - 0.1, 78.7 + 0.1);
 
-        // The excursions: the ideal field, to under a micrometre either way the drive is signed.
+        // The excursions: the ideal field, to under a micrometer either way the drive is signed.
         Assert.True(Worst(matched, reference) < 1e-3, "the -V cos run departs from the ideal field");
         Assert.True(Worst(unmatched, referencePlus) < 1e-3, "the +V cos run departs from the ideal field");
 

@@ -151,7 +151,7 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
     /// one.
     /// </para>
     /// <para>
-    /// Nothing is journalled for the stop, as nothing is for a stopped watch: the one line
+    /// Nothing is journaled for the stop, as nothing is for a stopped watch: the one line
     /// added is the run that was started.
     /// </para>
     /// </remarks>
@@ -439,9 +439,9 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.True(results.Tainted);
     }
 
-    /// <summary>A model's state is coloured by what it calls for, and "not run" by nothing.</summary>
+    /// <summary>A model's state is colored by what it calls for, and "not run" by nothing.</summary>
     /// <remarks>
-    /// The window colours the state word by these, so a fresh project, where every model is
+    /// The window colors the state word by these, so a fresh project, where every model is
     /// "not run", must read as neither a problem nor a success.
     /// </remarks>
     [Fact]

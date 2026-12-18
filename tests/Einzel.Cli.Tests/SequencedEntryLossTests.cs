@@ -10,7 +10,7 @@ namespace Einzel.Cli.Tests;
 /// <remarks>
 /// The sequenced leg emptied the cells inside metal and dropped the count, so its ledger was
 /// short by whatever the seed overlapped. Found on the tandem mobility tunnel, whose
-/// two-millimetre launch cloud puts exp(-2) of itself outside a four-millimetre bore: 100,000
+/// two-millimeter launch cloud puts exp(-2) of itself outside a four-millimeter bore: 100,000
 /// launched, 82,003 held, 3,642 on named rings and 14,355 nowhere.
 /// </remarks>
 public sealed class SequencedEntryLossTests : IDisposable
@@ -34,7 +34,7 @@ public sealed class SequencedEntryLossTests : IDisposable
         var wholeLoss = Loss(whole.GetProperty("diffusion").GetProperty("losses"));
         var phasedLoss = Loss(phased.GetProperty("sequence").GetProperty("losses"));
 
-        // A grounded plate half a sigma off the seed's centre: 0.3085 of a 1 mm Gaussian lies past it.
+        // A grounded plate half a sigma off the seed's center: 0.3085 of a 1 mm Gaussian lies past it.
         Assert.InRange(wholeLoss, 2700.0, 3500.0);
         // The wholly diffusive result reports whole ions.
         Assert.Equal(wholeLoss, phasedLoss, 1.0);

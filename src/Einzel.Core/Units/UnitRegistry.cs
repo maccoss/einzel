@@ -146,8 +146,8 @@ public static class UnitRegistry
         Add("V/m", 1.0, Dimension.ElectricField);
         Add("V/mm", 1e3, Dimension.ElectricField);
 
-        // Potential curvature: what a harmonic well is characterised by, and the one
-        // number an orbital analyser's frequency comes from. V/mm^2 is a millionfold,
+        // Potential curvature: what a harmonic well is characterized by, and the one
+        // number an orbital analyzer's frequency comes from. V/mm^2 is a millionfold,
         // not a thousandfold, which is the kind of slip a unit registry exists to make
         // impossible to write.
         Add("V/m^2", 1.0, Dimension.ElectricFieldGradient);
@@ -201,16 +201,16 @@ public static class UnitRegistry
     public static IReadOnlyCollection<string> KnownSymbols => Definitions.Keys;
 
     /// <summary>
-    /// Resolves a unit symbol. The Greek small letter mu is normalised to the
+    /// Resolves a unit symbol. The Greek small letter mu is normalized to the
     /// micro sign, so <c>μs</c> and <c>µs</c> both resolve; nothing else
-    /// is normalised, because guessing at a caller's intent is how a factor of
+    /// is normalized, because guessing at a caller's intent is how a factor of
     /// 1000 gets in.
     /// </summary>
     /// <param name="symbol">The unit symbol.</param>
     /// <returns>The matching definition.</returns>
     /// <exception cref="EinzelException">
     /// <see cref="ErrorCodes.UnitsRequired"/> when the symbol is null or blank;
-    /// <see cref="ErrorCodes.UnitsUnknown"/> when it is not recognised.
+    /// <see cref="ErrorCodes.UnitsUnknown"/> when it is not recognized.
     /// </exception>
     public static UnitDefinition Resolve(string symbol)
     {
@@ -225,9 +225,9 @@ public static class UnitRegistry
             });
         }
 
-        var normalised = symbol.Replace('μ', 'µ');
+        var normalized = symbol.Replace('μ', 'µ');
 
-        if (Definitions.TryGetValue(normalised, out var definition))
+        if (Definitions.TryGetValue(normalized, out var definition))
         {
             return definition;
         }
@@ -237,7 +237,7 @@ public static class UnitRegistry
             Code = ErrorCodes.UnitsUnknown,
             Path = "/",
             Constraint = $"'{symbol}' is not a known unit symbol",
-            Suggestion = Suggest(normalised),
+            Suggestion = Suggest(normalized),
         });
     }
 

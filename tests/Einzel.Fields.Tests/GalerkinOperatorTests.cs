@@ -22,7 +22,7 @@ namespace Einzel.Fields.Tests;
 /// bug in the product, and nothing about the geometry can be blamed.
 /// </para>
 /// <para>
-/// <b>What that closed form is not</b>: the rediscretised seven-point Laplacian. That
+/// <b>What that closed form is not</b>: the rediscretized seven-point Laplacian. That
 /// identity holds in one dimension and not in three, where the transfers are tensor
 /// products and the off-axis entries are supposed to be there. A first version of this
 /// test asserted the seven-point answer and failed on correct code, which is the right
@@ -36,7 +36,7 @@ public sealed class GalerkinOperatorTests(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>The triple product is not the rediscretised seven-point operator, and expecting
+    /// <b>The triple product is not the rediscretized seven-point operator, and expecting
     /// it to be is the first mistake to make here.</b> That identity holds in one
     /// dimension. In three the transfers are tensor products, so
     /// <c>R A P = sum over axes of (R_a A_a P_a) x (R_b P_b) x (R_c P_c)</c> - and
@@ -51,7 +51,7 @@ public sealed class GalerkinOperatorTests(ITestOutputHelper output)
     /// <c>1/(f_west + f_east)</c> rather than one. So
     /// </para>
     /// <list type="bullet">
-    /// <item><description>centre: <c>3 * (1/4 * 2) * (3/4)^2 * (1/2) = 27/64</c></description></item>
+    /// <item><description>center: <c>3 * (1/4 * 2) * (3/4)^2 * (1/2) = 27/64</c></description></item>
     /// <item><description>face: <c>(-9/64 + 3/64 + 3/64) * (1/2) = -3/128</c></description></item>
     /// <item><description>edge: <c>(-3/128 - 3/128 + 1/128) * (1/2) = -5/256</c></description></item>
     /// <item><description>corner: <c>(-3/256) * (1/2) = -3/512</c></description></item>
@@ -184,11 +184,11 @@ public sealed class GalerkinOperatorTests(ITestOutputHelper output)
     /// <para>
     /// The two claims that matter, and they have to be made together. Descending
     /// further is easy and was measured being <b>thirty times faster and wrong</b> -
-    /// 486 V of 100 applied - when the coarse levels were rediscretised. So depth
+    /// 486 V of 100 applied - when the coarse levels were rediscretized. So depth
     /// without agreement is not progress, and agreement without depth is not the point.
     /// </para>
     /// <para>
-    /// Measured on two 1 mm slabs at a 0.25 mm cell: the rediscretised hierarchy reaches
+    /// Measured on two 1 mm slabs at a 0.25 mm cell: the rediscretized hierarchy reaches
     /// one level and a bottom of 274,625 nodes, taking 45 cycles and 160 seconds; the
     /// Galerkin one reaches six levels and a bottom of 27, taking 13 cycles and 13
     /// seconds. And <b>the cycle count stops depending on the mesh</b> - 14 at 65 cubed
@@ -197,14 +197,14 @@ public sealed class GalerkinOperatorTests(ITestOutputHelper output)
     /// </para>
     /// </remarks>
     [Fact]
-    public void ItReachesTheBottomAndAgreesWithTheRediscretisedAnswer()
+    public void ItReachesTheBottomAndAgreesWithTheRediscretizedAnswer()
     {
         var geometry = Plates(0.0005);
 
         var grid = GeometryBuilder3D.BuildGrid(geometry);
         var mask = GeometryBuilder3D.BuildMask(geometry, grid);
 
-        var (rediscretised, plain) = PoissonSolver3D.Solve(
+        var (rediscretized, plain) = PoissonSolver3D.Solve(
             mask, geometry.Tolerance, maximumCycles: 200,
             coarsen: GeometryBuilder3D.Coarsener(geometry), galerkin: false);
 
@@ -216,14 +216,14 @@ public sealed class GalerkinOperatorTests(ITestOutputHelper output)
         var worst = 0.0;
         var scale = 0.0;
 
-        for (var n = 0; n < rediscretised.Values.Length; n++)
+        for (var n = 0; n < rediscretized.Values.Length; n++)
         {
-            worst = Math.Max(worst, Math.Abs(rediscretised.Values[n] - galerkin.Values[n]));
-            scale = Math.Max(scale, Math.Abs(rediscretised.Values[n]));
+            worst = Math.Max(worst, Math.Abs(rediscretized.Values[n] - galerkin.Values[n]));
+            scale = Math.Max(scale, Math.Abs(rediscretized.Values[n]));
         }
 
         output.WriteLine(
-            $"rediscretised: {plain.Levels} level(s), coarsest {plain.CoarsestNodes:N0}, "
+            $"rediscretized: {plain.Levels} level(s), coarsest {plain.CoarsestNodes:N0}, "
             + $"{plain.Cycles} cycles at {plain.ConvergenceFactor:F3}");
 
         output.WriteLine(
@@ -235,7 +235,7 @@ public sealed class GalerkinOperatorTests(ITestOutputHelper output)
         Assert.True(plain.Converged && deep.Converged, "a reference solve did not converge");
 
         // It reaches a bottom a direct solve would find trivial, where the
-        // rediscretised hierarchy leaves the entire fine grid.
+        // rediscretized hierarchy leaves the entire fine grid.
         Assert.True(deep.Levels >= 4, $"only {deep.Levels} level(s)");
         Assert.True(deep.CoarsestNodes < 200, $"bottom of {deep.CoarsestNodes:N0} nodes");
         Assert.True(deep.CoarsestNodes * 100 < plain.CoarsestNodes, "no deeper than before");
@@ -255,7 +255,7 @@ public sealed class GalerkinOperatorTests(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// Neither dominates: measured wall clock, Galerkin is 12x on the slabs, 4.6x on
-    /// four rods and <b>0.64x on a sphere</b> - a loss, because there the rediscretised
+    /// four rods and <b>0.64x on a sphere</b> - a loss, because there the rediscretized
     /// hierarchy already reached a small bottom and the twenty-seven point stencil is
     /// pure overhead. What separates the cases is the size of the bottom level the
     /// cheap hierarchy can reach, so that is what the choice is made on.
@@ -266,8 +266,8 @@ public sealed class GalerkinOperatorTests(ITestOutputHelper output)
         var slab = Chosen(Plates(0.0005));
         var ball = Chosen(Sphere(0.00125));
 
-        output.WriteLine($"slabs  -> {(slab ? "galerkin" : "rediscretised")}");
-        output.WriteLine($"sphere -> {(ball ? "galerkin" : "rediscretised")}");
+        output.WriteLine($"slabs  -> {(slab ? "galerkin" : "rediscretized")}");
+        output.WriteLine($"sphere -> {(ball ? "galerkin" : "rediscretized")}");
 
         Assert.True(slab, "a thin slab leaves the whole fine grid as the bottom level");
         Assert.False(ball, "a fat sphere already coarsens to a small bottom");
@@ -352,9 +352,9 @@ public sealed class GalerkinOperatorTests(ITestOutputHelper output)
             {
                 Name = "ball",
                 Shape = Electrode3DShape.Sphere,
-                CentreX = 0.0,
-                CentreY = 0.0,
-                CentreZ = 0.0,
+                CenterX = 0.0,
+                CenterY = 0.0,
+                CenterZ = 0.0,
                 Radius = 0.003,
                 Potential = 100.0,
             },

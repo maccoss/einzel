@@ -17,11 +17,11 @@ namespace Einzel.Fields.Tests;
 /// trajectory is exactly solvable. The other goes through the full numerical
 /// stack: a Dirichlet geometry, a multigrid solve, a bicubic interpolant, and the
 /// adaptive integrator. Nothing is shared between them but the physics, so
-/// agreement is evidence and disagreement localises a bug.
+/// agreement is evidence and disagreement localizes a bug.
 /// </para>
 /// <para>
 /// This is what spec section 19's cross-code tier would otherwise provide. With
-/// no SIMION licence available, agreement between an analytic path and a solved
+/// no SIMION license available, agreement between an analytic path and a solved
 /// path carries that weight instead, which is a reason to keep the analytic tier
 /// sharp rather than to treat it as a formality.
 /// </para>
@@ -31,7 +31,7 @@ public sealed class SolvedReflectronTests(ITestOutputHelper output)
     // The memo's design point B: m/z 500 at 4 keV, turning 50 mm into the mirror.
     private const double AccelerationVolts = 4000.0;
     private const double TurningDepth = 0.05;
-    private const double GradientVoltsPerMetre = AccelerationVolts / TurningDepth;
+    private const double GradientVoltsPerMeter = AccelerationVolts / TurningDepth;
     private const double DriftLength = 2.0 * TurningDepth;
 
     // The mirror is solved a little deeper than the ion turns, so the turning
@@ -44,7 +44,7 @@ public sealed class SolvedReflectronTests(ITestOutputHelper output)
     {
         var species = Peptide;
         var speed = Math.Sqrt(2.0 * Math.Abs(species.ChargeSi) * AccelerationVolts / species.MassSi);
-        var acceleration = Math.Abs(species.ChargeSi) * GradientVoltsPerMetre / species.MassSi;
+        var acceleration = Math.Abs(species.ChargeSi) * GradientVoltsPerMeter / species.MassSi;
 
         return (2.0 * DriftLength / speed) + (2.0 * speed / acceleration);
     }
@@ -64,7 +64,7 @@ public sealed class SolvedReflectronTests(ITestOutputHelper output)
         for (var j = 0; j < grid.CountY; j++)
         {
             mask.Fix(0, j, 0.0);
-            mask.Fix(grid.CountX - 1, j, GradientVoltsPerMetre * MirrorDepth);
+            mask.Fix(grid.CountX - 1, j, GradientVoltsPerMeter * MirrorDepth);
         }
 
         return PoissonSolver2D.Solve(mask, tolerance: 1e-13, maximumCycles: 400);
@@ -110,13 +110,13 @@ public sealed class SolvedReflectronTests(ITestOutputHelper output)
     public void SolvedAndAnalyticMirrorsAgreeOnTheFieldItself()
     {
         // Before comparing trajectories, compare what they are trajectories
-        // through: a disagreement here localises the fault to the solver or the
+        // through: a disagreement here localizes the fault to the solver or the
         // interpolant rather than the integrator.
         var (potential, _) = SolveMirror(intervalsX: 128);
         var solved = new SolvedField2D(potential, new BicubicInterpolant(potential));
 
         var analytic = HalfSpaceUniformField.Create(
-            Vec3.Zero, Vec3.UnitX, Quantity.Si(GradientVoltsPerMetre, Dimension.ElectricField));
+            Vec3.Zero, Vec3.UnitX, Quantity.Si(GradientVoltsPerMeter, Dimension.ElectricField));
 
         var worstField = 0.0;
         var worstPotential = 0.0;
@@ -136,11 +136,11 @@ public sealed class SolvedReflectronTests(ITestOutputHelper output)
             }
         }
 
-        output.WriteLine($"worst field difference     {worstField:E3} V/m on {GradientVoltsPerMetre:G6} V/m");
+        output.WriteLine($"worst field difference     {worstField:E3} V/m on {GradientVoltsPerMeter:G6} V/m");
         output.WriteLine($"worst potential difference {worstPotential:E3} V");
 
         Assert.True(
-            worstField / GradientVoltsPerMetre < 1e-9,
+            worstField / GradientVoltsPerMeter < 1e-9,
             $"solved and analytic fields differ by {worstField:E3} V/m");
     }
 

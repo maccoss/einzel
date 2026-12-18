@@ -97,7 +97,7 @@ public sealed class GroundedFaceNodeTests(ITestOutputHelper output)
     /// trillionth is still a thousandth of the detector's tolerance.
     /// </para>
     /// <para>
-    /// Why the solve does not see it: every neighbour of a flipped node is another edge node or
+    /// Why the solve does not see it: every neighbor of a flipped node is another edge node or
     /// inside the plate, so no free node reaches one through an uncut arm. The interpolant does:
     /// a bicubic stencil beside the contact reads the edge node, and half a cell off the corner
     /// the potential moves 21.9 V, over a fifth of what the plate holds. So the coin is confined
@@ -252,7 +252,7 @@ public sealed class GroundedFaceNodeTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void AConductorEnergisedDuringOneStageCounts()
+    public void AConductorEnergizedDuringOneStageCounts()
     {
         var grid = PlaneGrid();
         var held = Flush(Half, 0.0);

@@ -49,7 +49,7 @@ public sealed class BoundarySearchTests(ITestOutputHelper output)
     private const double Edge = 137.0;
 
     /// <summary>
-    /// The boundary in millimetres, out of its GRD-1 envelope.
+    /// The boundary in millimeters, out of its GRD-1 envelope.
     /// </summary>
     /// <remarks>
     /// Deconstruction is the only route to a magnitude - <c>Measured</c> exposes no
@@ -58,7 +58,7 @@ public sealed class BoundarySearchTests(ITestOutputHelper output)
     /// against a known edge legitimately wants the number; taking it here makes the
     /// discard visible and greppable in one place.
     /// </remarks>
-    private static double Millimetres(Core.Results.Measured measured)
+    private static double Millimeters(Core.Results.Measured measured)
     {
         var (value, _, _, _) = measured;
 
@@ -174,12 +174,12 @@ public sealed class BoundarySearchTests(ITestOutputHelper output)
         // its own assumption. Only a walk outward from the converged bracket can.
         var result = BoundarySearch.Run(Model(), Bracket(), Frayed, 0.5);
 
-        output.WriteLine($"edge   {Millimetres(result.Boundary):F4} mm");
+        output.WriteLine($"edge   {Millimeters(result.Boundary):F4} mm");
         output.WriteLine($"probes {result.Probes}");
         output.WriteLine($"again  {result.SecondCrossingSi * 1e3:F4} mm");
 
         // It did find an edge at 137, correctly and to ACC-6.
-        Assert.Equal(Edge, Millimetres(result.Boundary), 280.0 * BoundarySearch.AccuracyTarget);
+        Assert.Equal(Edge, Millimeters(result.Boundary), 280.0 * BoundarySearch.AccuracyTarget);
 
         // And it says there is another crossing beyond it, so that number is one
         // edge of several rather than the edge of the region.
@@ -206,10 +206,10 @@ public sealed class BoundarySearchTests(ITestOutputHelper output)
 
         var result = BoundarySearch.Run(Model(), axis, Frayed, 0.5);
 
-        output.WriteLine($"edge   {Millimetres(result.Boundary):F4} mm");
+        output.WriteLine($"edge   {Millimeters(result.Boundary):F4} mm");
         output.WriteLine($"probes {result.Probes}");
 
-        Assert.Equal(156.0, Millimetres(result.Boundary), 150.0 * BoundarySearch.AccuracyTarget);
+        Assert.Equal(156.0, Millimeters(result.Boundary), 150.0 * BoundarySearch.AccuracyTarget);
         Assert.Null(result.SecondCrossingSi);
 
         var warning = Assert.Single(
@@ -244,7 +244,7 @@ public sealed class BoundarySearchTests(ITestOutputHelper output)
             model => model.Parameters["alpha"].In("mm") < Edge ? 1.0 : (double?)null,
             0.5);
 
-        var found = Millimetres(result.Boundary);
+        var found = Millimeters(result.Boundary);
 
         output.WriteLine($"boundary {found:F4} mm from a vanishing figure");
 
@@ -266,8 +266,8 @@ public sealed class BoundarySearchTests(ITestOutputHelper output)
             model => model.Parameters["alpha"].In("mm") < Edge ? 0.0 : 1.0,
             0.5);
 
-        var up = Millimetres(rising.Boundary);
-        var down = Millimetres(falling.Boundary);
+        var up = Millimeters(rising.Boundary);
+        var down = Millimeters(falling.Boundary);
 
         output.WriteLine($"inside below: {up:F4} mm");
         output.WriteLine($"inside above: {down:F4} mm");
@@ -306,7 +306,7 @@ public sealed class BoundarySearchTests(ITestOutputHelper output)
             Model(), Bracket(), model => model.Parameters["alpha"].In("mm"), 137.0,
             BoundarySense.Below);
 
-        var edge = Millimetres(above.Boundary);
+        var edge = Millimeters(above.Boundary);
 
         output.WriteLine($"alpha <= 137 up to {edge:F4} mm");
 

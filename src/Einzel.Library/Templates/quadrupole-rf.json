@@ -30,7 +30,7 @@
     },
     "housingClearance": {
       "value": 1.6, "unit": "1", "minimum": 0.2, "maximum": 8.0,
-      "description": "Rod centre to the grounded wall, beyond the rod radius, as a multiple of the rod radius. The classical rod ratio assumes no housing, so this says how far a given design sits from that assumption."
+      "description": "Rod center to the grounded wall, beyond the rod radius, as a multiple of the rod radius. The classical rod ratio assumes no housing, so this says how far a given design sits from that assumption."
     },
     "cellsPerRadius": {
       "value": 16.0, "unit": "1", "minimum": 4.0, "maximum": 128.0,
@@ -46,8 +46,8 @@
     },
 
     "rodRadius": { "expression": "inscribedRadius * rodRatio", "unit": "mm" },
-    "rodCentre": { "expression": "inscribedRadius + rodRadius", "unit": "mm" },
-    "domainHalfWidth": { "expression": "rodCentre + rodRadius * housingClearance", "unit": "mm" },
+    "rodCenter": { "expression": "inscribedRadius + rodRadius", "unit": "mm" },
+    "domainHalfWidth": { "expression": "rodCenter + rodRadius * housingClearance", "unit": "mm" },
     "cellSize": { "expression": "inscribedRadius / cellsPerRadius", "unit": "mm" }
   },
 
@@ -75,33 +75,33 @@
         "cellSize": { "expression": "cellSize", "unit": "mm" },
         "electrodes": [
           {
-            "name": "rodXPlus", "shape": "disc",
-            "centreX": { "expression": "rodCentre", "unit": "mm" },
-            "centreY": { "value": 0, "unit": "mm" },
+            "name": "rodXPlus", "shape": "disk",
+            "centerX": { "expression": "rodCenter", "unit": "mm" },
+            "centerY": { "value": 0, "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "potential": { "expression": "dcPotential", "unit": "V" },
             "driveAmplitude": { "expression": "rfAmplitude", "unit": "V" }
           },
           {
-            "name": "rodXMinus", "shape": "disc",
-            "centreX": { "expression": "-rodCentre", "unit": "mm" },
-            "centreY": { "value": 0, "unit": "mm" },
+            "name": "rodXMinus", "shape": "disk",
+            "centerX": { "expression": "-rodCenter", "unit": "mm" },
+            "centerY": { "value": 0, "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "potential": { "expression": "dcPotential", "unit": "V" },
             "driveAmplitude": { "expression": "rfAmplitude", "unit": "V" }
           },
           {
-            "name": "rodYPlus", "shape": "disc",
-            "centreX": { "value": 0, "unit": "mm" },
-            "centreY": { "expression": "rodCentre", "unit": "mm" },
+            "name": "rodYPlus", "shape": "disk",
+            "centerX": { "value": 0, "unit": "mm" },
+            "centerY": { "expression": "rodCenter", "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "potential": { "expression": "-dcPotential", "unit": "V" },
             "driveAmplitude": { "expression": "-rfAmplitude", "unit": "V" }
           },
           {
-            "name": "rodYMinus", "shape": "disc",
-            "centreX": { "value": 0, "unit": "mm" },
-            "centreY": { "expression": "-rodCentre", "unit": "mm" },
+            "name": "rodYMinus", "shape": "disk",
+            "centerX": { "value": 0, "unit": "mm" },
+            "centerY": { "expression": "-rodCenter", "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
             "potential": { "expression": "-dcPotential", "unit": "V" },
             "driveAmplitude": { "expression": "-rfAmplitude", "unit": "V" }

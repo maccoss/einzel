@@ -15,8 +15,8 @@ namespace Einzel.Transport;
 /// <remarks>
 /// <para>
 /// <b>An instrument is a timed state machine, and a phase boundary may change transport
-/// mode.</b> That is a real instrument's ordinary behaviour rather than an exotic case:
-/// ions are collected and thermalised in a gas-filled trap, where the description is a
+/// mode.</b> That is a real instrument's ordinary behavior rather than an exotic case:
+/// ions are collected and thermalized in a gas-filled trap, where the description is a
 /// density, and then extracted into vacuum and flown, where it is trajectories. Until
 /// now the two modes were peers that could not hand anything to each other.
 /// </para>
@@ -61,7 +61,7 @@ public static class PacketConversion
     /// <para>
     /// <b>Bilinear deposit, and population is conserved by construction</b> — the four
     /// weights sum to exactly one whatever the position, so the deposited population
-    /// equals the declared one without a normalising pass. Normalising afterwards would
+    /// equals the declared one without a normalizing pass. Normalizing afterwards would
     /// pass the same test while hiding a weighting error rather than preventing one, which
     /// is the argument the cloud-in-cell deposit already makes one file away.
     /// </para>
@@ -163,7 +163,7 @@ public static class PacketConversion
     /// </para>
     /// <para>
     /// That is the right assumption and it is still an assumption. It is exactly right
-    /// while the ions remain in the gas that thermalised them, and it is wrong the moment
+    /// while the ions remain in the gas that thermalized them, and it is wrong the moment
     /// anything has happened faster than the momentum-transfer time — so a conversion at a
     /// boundary where the gas is switched off in the same instant is describing ions that
     /// were thermal a moment ago and are not any more. `transport.velocity-assumed` is a
@@ -372,7 +372,7 @@ public static class PacketConversion
                 if (!double.IsFinite(density[i, j]))
                 {
                     // Unlocated, and of its own type: a caller that knows where the density came
-                    // from recognises it by the type and locates it.
+                    // from recognizes it by the type and locates it.
                     throw new NonFiniteDensityException(i, j, grid.X(i), grid.Y(j), density[i, j]);
                 }
 

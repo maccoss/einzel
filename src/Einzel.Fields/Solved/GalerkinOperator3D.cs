@@ -7,7 +7,7 @@ namespace Einzel.Fields.Solved;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <c>A_coarse = R A_fine P</c>. Rediscretising on a coarse grid asks the geometry what
+/// <c>A_coarse = R A_fine P</c>. Rediscretizing on a coarse grid asks the geometry what
 /// it looks like at that spacing, and past a point the answer is "a different shape":
 /// a 1 mm slab four levels down is smaller than a cell and gets pinned to a single
 /// node, so the coarse problem constrains the error at two isolated points where the
@@ -18,28 +18,28 @@ namespace Einzel.Fields.Solved;
 /// <para>
 /// The triple product cannot do that. It never looks at the geometry - it inherits
 /// whatever the fine operator says, including where the fine operator has no free
-/// neighbour because a conductor is there. A slab that the coarse grid could not
-/// rasterise is still a slab in the coefficients.
+/// neighbor because a conductor is there. A slab that the coarse grid could not
+/// rasterize is still a slab in the coefficients.
 /// </para>
 /// <para>
 /// <b>The transfer pair is variational, which is what makes the product the right
 /// operator with no rescaling.</b> The solver's restriction is the separable 1-2-1
-/// kernel over 27 nodes normalised to sum to one, so its weights are
-/// 1/8, 1/16, 1/32, 1/64 by neighbour class; trilinear prolongation scaled by 1/8 gives
+/// kernel over 27 nodes normalized to sum to one, so its weights are
+/// 1/8, 1/16, 1/32, 1/64 by neighbor class; trilinear prolongation scaled by 1/8 gives
 /// the same four numbers. So <c>R = (1/8) P^T</c> exactly, which is the pairing under
 /// which <c>R A P</c> is the Galerkin coarse operator rather than an approximation to
 /// one.
 /// </para>
 /// <para>
 /// The result is a <b>27-point</b> stencil: a coarse node's row reaches every coarse
-/// neighbour within one cell in each direction, because restriction spreads over 27
+/// neighbor within one cell in each direction, because restriction spreads over 27
 /// fine nodes, each seven-point row reaches one further, and prolongation gathers back
 /// over eight coarse nodes.
 /// </para>
 /// </remarks>
 public sealed class GalerkinOperator3D
 {
-    /// <summary>Entries in a coarse row: every neighbour within one cell.</summary>
+    /// <summary>Entries in a coarse row: every neighbor within one cell.</summary>
     public const int Entries = 27;
 
     private readonly double[] _coefficient;
@@ -58,14 +58,14 @@ public sealed class GalerkinOperator3D
     /// The offsets a row reaches, in the order coefficients are stored.
     /// </summary>
     /// <remarks>
-    /// Index 13 is the centre, which is the diagonal. The order is the natural
+    /// Index 13 is the center, which is the diagonal. The order is the natural
     /// <c>dk</c>, <c>dj</c>, <c>di</c> nesting from -1 to +1.
     /// </remarks>
     public static (int Di, int Dj, int Dk) Offset(int entry) =>
         ((entry % 3) - 1, ((entry / 3) % 3) - 1, (entry / 9) - 1);
 
-    /// <summary>Where the centre of a row sits in the entry order.</summary>
-    public const int Centre = 13;
+    /// <summary>Where the center of a row sits in the entry order.</summary>
+    public const int Center = 13;
 
     /// <summary>A coefficient of a coarse row.</summary>
     /// <param name="node">The coarse node index.</param>
@@ -75,8 +75,8 @@ public sealed class GalerkinOperator3D
 
     /// <summary>The diagonal of a coarse row.</summary>
     /// <param name="node">The coarse node index.</param>
-    /// <returns>The centre coefficient.</returns>
-    public double Diagonal(int node) => _coefficient[(node * Entries) + Centre];
+    /// <returns>The center coefficient.</returns>
+    public double Diagonal(int node) => _coefficient[(node * Entries) + Center];
 
     /// <summary>
     /// Forms <c>R A P</c> from a fine operator and the coarse grid below it.
@@ -92,7 +92,7 @@ public sealed class GalerkinOperator3D
     /// and the result restricted. That is the same product read in the cheap direction -
     /// prolongation is sparse and easy to enumerate forwards, while enumerating which
     /// fine nodes restrict into a given coarse node and then which coarse nodes
-    /// prolonged into their neighbours is the same arithmetic written backwards.
+    /// prolonged into their neighbors is the same arithmetic written backwards.
     /// </remarks>
     public static GalerkinOperator3D Form(
         OperatorStencil3D fine, DirichletMask3D fineMask, Grid3D coarse)
@@ -384,7 +384,7 @@ public sealed class GalerkinOperator3D
 
     /// <summary>
     /// The fine rows whose value can be non-zero: the prolonged nodes and their free
-    /// neighbours.
+    /// neighbors.
     /// </summary>
     private static void Rows(
         List<int> rows,
@@ -455,7 +455,7 @@ public sealed class GalerkinOperator3D
             var (i, j, k) = Unpack(grid, node);
 
             // The row in the fine operator's own convention: the diagonal on this node
-            // less each arm on its free neighbour. Known values contribute nothing to a
+            // less each arm on its free neighbor. Known values contribute nothing to a
             // matrix-vector product - they are right-hand side, not matrix.
             var value = fine.Diagonal(node) * column[node];
 
@@ -498,7 +498,7 @@ public sealed class GalerkinOperator3D
     /// one coarse index and an <b>odd</b> one by exactly two.
     /// </para>
     /// <para>
-    /// The weight is the solver's own restriction: the separable 1-2-1 kernel normalised
+    /// The weight is the solver's own restriction: the separable 1-2-1 kernel normalized
     /// to sum to one, which is <c>1/8</c> times the trilinear weights - the variational
     /// pairing <c>R = (1/8) P^T</c> that makes this product the Galerkin operator.
     /// </para>

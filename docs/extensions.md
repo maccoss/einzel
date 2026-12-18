@@ -96,7 +96,7 @@ under the C locale an empty environment gives it (PEP 538), so there the test as
 only that a planted secret did not arrive and prints the list it saw.
 
 `SYSTEMROOT` is kept because CPython cannot start without it there. It seeds its hash
-randomisation from the operating system's random source before it runs anything, and up
+randomization from the operating system's random source before it runs anything, and up
 to 3.10 it reaches that source through CryptoAPI (`CryptAcquireContext`), which does not
 work in a process with no `SYSTEMROOT`: with a bare `Clear()` every extension died before
 its first line with "Fatal Python error: _Py_HashRandomization_Init: failed to get random
@@ -123,7 +123,7 @@ the debugging session that makes people stop writing extensions.
 `properties`, `items`, `enum`, and numeric bounds. That covers what an extension
 contract actually says, and the alternative — a dependency implementing the whole
 specification including remote `$ref` resolution — would put a network fetch inside
-a sandbox whose entire purpose is not having one. Unrecognised keywords are
+a sandbox whose entire purpose is not having one. Unrecognized keywords are
 **ignored rather than refused**, so a richer schema written for a human reader still
 validates on the parts this understands.
 
@@ -135,16 +135,16 @@ wrong inside somebody's Python is their own traceback. It is carried into the
 
 ## An extension as a figure of merit
 
-Section 13 has an optimiser composing objectives from section 12, which may be
+Section 13 has an optimizer composing objectives from section 12, which may be
 Python extensions. A study names one with an `ext:` prefix:
 
 ```json
-{ "figureOfMerit": "ext:shortest", "sense": "minimise", ... }
+{ "figureOfMerit": "ext:shortest", "sense": "minimize", ... }
 ```
 
 A prefix rather than a new field, because a figure of merit is already selected by
 name and `ext:` is a namespace rather than a second mechanism — which is what keeps
-the optimiser from having to know the difference.
+the optimizer from having to know the difference.
 
 The extension is handed the model's declared parameters in SI and whichever
 built-in figures its manifest asks for. **Declared rather than inferred**, because
@@ -190,7 +190,7 @@ deleted, which is how it was found, on CI rather than locally.
 ## Not built
 
 - **The in-process runner (EXT-2).** CSnakes is alive and maintained — 1.2.1, some
-  450,000 downloads at the time of writing — and its licence has not been checked
+  450,000 downloads at the time of writing — and its license has not been checked
   against LIC-1 because nothing depends on it yet. The subprocess runner is the
   default and the security-relevant one, so it came first.
 - **A vendored interpreter (EXT-6).** One is *discovered* instead, and `einzel

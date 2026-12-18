@@ -13,8 +13,8 @@ namespace Einzel.Library.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Three coaxial tubes, the outer two earthed and the middle one at a voltage.
-/// Until cylindrical symmetry existed this could not be modelled at all: what makes
+/// Three coaxial tubes, the outer two grounded and the middle one at a voltage.
+/// Until cylindrical symmetry existed this could not be modeled at all: what makes
 /// it a lens is that each electrode wraps the whole way round, and the same
 /// declaration in a translational cross-section is three pairs of bars, which
 /// deflect rather than focus.
@@ -56,7 +56,7 @@ public sealed class EinzelLensStudy(ITestOutputHelper output)
     /// Flies one ray parallel to the axis and reports where it crosses.
     /// </summary>
     /// <returns>
-    /// The axial position of the crossing in millimetres, or null when the ray
+    /// The axial position of the crossing in millimeters, or null when the ray
     /// never crosses - a diverging lens, or one too weak to bring it back.
     /// </returns>
     private static (double? CrossingMm, TrajectoryResult Result) Focus(ModelDocument document)
@@ -90,7 +90,7 @@ public sealed class EinzelLensStudy(ITestOutputHelper output)
         var model = Compile(document);
 
         return 0.5
-            * (model.Parameters["centreStart"].In("mm") + model.Parameters["centreEnd"].In("mm"));
+            * (model.Parameters["centerStart"].In("mm") + model.Parameters["centerEnd"].In("mm"));
     }
 
     [Fact]
@@ -117,17 +117,17 @@ public sealed class EinzelLensStudy(ITestOutputHelper output)
     [Theory]
     [InlineData(500.0)]
     [InlineData(-500.0)]
-    public void ItConvergesForEitherSignOfTheMiddleVoltage(double centrePotential)
+    public void ItConvergesForEitherSignOfTheMiddleVoltage(double centerPotential)
     {
         // The property that is not obvious and that a merely plausible field would
         // fail. Whichever way the middle electrode is driven, the ion passes through
         // one converging gap and one diverging gap - but it is slower in the
         // converging one when the middle decelerates it, and faster in the diverging
-        // one, and the asymmetry always favours convergence.
-        var document = With(Template(), ("centrePotential", centrePotential));
+        // one, and the asymmetry always favors convergence.
+        var document = With(Template(), ("centerPotential", centerPotential));
         var (crossing, _) = Focus(document);
 
-        output.WriteLine($"centre at {centrePotential,+7:F0} V   crosses at {crossing:F2} mm");
+        output.WriteLine($"center at {centerPotential,+7:F0} V   crosses at {crossing:F2} mm");
 
         Assert.NotNull(crossing);
         Assert.True(crossing > MidplaneMm(document), "the ray did not converge");
@@ -138,13 +138,13 @@ public sealed class EinzelLensStudy(ITestOutputHelper output)
     {
         // A lens that focuses but does not respond to its own voltage is a lens
         // whose field came from somewhere else.
-        output.WriteLine("centre / V    crossing / mm    focal length / mm");
+        output.WriteLine("center / V    crossing / mm    focal length / mm");
 
         var previous = double.PositiveInfinity;
 
         foreach (var volts in new[] { 300.0, 400.0, 500.0, 600.0 })
         {
-            var document = With(Template(), ("centrePotential", volts));
+            var document = With(Template(), ("centerPotential", volts));
             var (crossing, _) = Focus(document);
 
             Assert.NotNull(crossing);
@@ -154,7 +154,7 @@ public sealed class EinzelLensStudy(ITestOutputHelper output)
 
             Assert.True(
                 focal < previous,
-                $"raising the centre to {volts:F0} V lengthened the focus from {previous:F1} to {focal:F1} mm");
+                $"raising the center to {volts:F0} V lengthened the focus from {previous:F1} to {focal:F1} mm");
 
             previous = focal;
         }
@@ -165,7 +165,7 @@ public sealed class EinzelLensStudy(ITestOutputHelper output)
     {
         // The defining property of an einzel lens, and the reason it can sit in a
         // beamline without changing anything downstream. It is exact: both outer
-        // electrodes are earthed, so an ion that starts and ends inside them has
+        // electrodes are grounded, so an ion that starts and ends inside them has
         // fallen through no net potential whatever the middle electrode did to it
         // on the way.
         //

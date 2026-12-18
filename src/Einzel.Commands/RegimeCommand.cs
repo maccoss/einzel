@@ -11,10 +11,10 @@ namespace Einzel.Commands;
 
 /// <summary>The governing dimensionless numbers at one point on a path.</summary>
 /// <param name="TimeUs">When, in microseconds from launch.</param>
-/// <param name="PositionMm">Where, in millimetres.</param>
-/// <param name="SpeedMs">How fast the ion is going there, in metres per second.</param>
+/// <param name="PositionMm">Where, in millimeters.</param>
+/// <param name="SpeedMs">How fast the ion is going there, in meters per second.</param>
 /// <param name="PressureMbar">Local gas pressure, in millibar.</param>
-/// <param name="MeanFreePathMm">Local mean free path, in millimetres.</param>
+/// <param name="MeanFreePathMm">Local mean free path, in millimeters.</param>
 /// <param name="Knudsen">Mean free path over the tightest constriction.</param>
 /// <param name="CollisionsPerRfCycle">
 /// Expected collisions per drive cycle, or absent where the field is not driven.
@@ -43,7 +43,7 @@ public sealed record RegimeSample(
 /// <param name="Severity">How bad, as GRD-3 grades it.</param>
 /// <param name="FromUs">When it starts, in microseconds.</param>
 /// <param name="ToUs">When it stops.</param>
-/// <param name="FromMm">Where it starts along the path, in millimetres from launch.</param>
+/// <param name="FromMm">Where it starts along the path, in millimeters from launch.</param>
 /// <param name="ToMm">Where it stops.</param>
 /// <param name="Samples">How many sampled points are inside it.</param>
 /// <remarks>
@@ -88,7 +88,7 @@ public sealed record RegimeProfile(
 /// but at the <em>worst</em> point anywhere in the gas, which is the right answer for a
 /// warning and the wrong one for a person deciding what to change. §16 asks for the
 /// numbers along a path so that "outside validity" becomes "outside validity between 12
-/// and 31 millimetres".
+/// and 31 millimeters".
 /// </para>
 /// <para>
 /// <b>The thresholds are not restated here.</b> Each sample is handed to the same
@@ -249,7 +249,7 @@ public static class RegimeCommand
         var flight = path[^1].TimeSeconds - path[0].TimeSeconds;
 
         var reported = new List<RegimeSample>(path.Count);
-        var travelled = 0.0;
+        var traveled = 0.0;
         var distances = new List<double>(path.Count);
 
         for (var i = 0; i < path.Count; i++)
@@ -258,10 +258,10 @@ public static class RegimeCommand
 
             if (i > 0)
             {
-                travelled += (sample.Position - path[i - 1].Position).Length;
+                traveled += (sample.Position - path[i - 1].Position).Length;
             }
 
-            distances.Add(travelled);
+            distances.Add(traveled);
 
             var speed = sample.Velocity.Length;
             var here = sample.Position;
@@ -369,7 +369,7 @@ public static class RegimeCommand
             ? driven.ElectricFieldAt(in point, atSeconds).Length
             : field.ElectricFieldAt(in point).Length;
 
-    /// <summary>The tightest constriction the ion passes through, in metres.</summary>
+    /// <summary>The tightest constriction the ion passes through, in meters.</summary>
     /// <remarks>
     /// The Knudsen number is meaningless without a length, and the honest choice is the
     /// tightest constriction rather than the size of the whole instrument - the same

@@ -9,7 +9,7 @@ namespace Einzel.Transport.Tests;
 
 /// <summary>
 /// The mixture solve builds its time-dependent field once at the start, as the single-species
-/// solve does, and refuses a magnetised one there.
+/// solve does, and refuses a magnetized one there.
 /// </summary>
 public sealed class MixtureFieldCallTests
 {
@@ -60,13 +60,13 @@ public sealed class MixtureFieldCallTests
     }
 
     [Fact]
-    public void AMagnetisedFieldFromTheRampIsStillRefused()
+    public void AMagnetizedFieldFromTheRampIsStillRefused()
     {
         var field = UniformField.Create(new Vec3(10.0, 0.0, 0.0));
-        var magnetised = MagnetizedField.Around(field, new UniformMagneticField(new Vec3(0.0, 0.0, 0.1)));
+        var magnetized = MagnetizedField.Around(field, new UniformMagneticField(new Vec3(0.0, 0.0, 0.1)));
 
         var refused = Assert.Throws<Core.Errors.EinzelException>(() => MixtureDiffusion.Run(
-            [Member()], field, Nitrogen, 1e-7, Closed, fieldAt: _ => magnetised));
+            [Member()], field, Nitrogen, 1e-7, Closed, fieldAt: _ => magnetized));
 
         Assert.Contains("mixture drift-diffusion", refused.Error.Constraint, StringComparison.Ordinal);
     }

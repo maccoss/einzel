@@ -6,7 +6,7 @@ it from a folder and a command line, with no tutorials and no window.**
 That claim is not obviously true. SIMION has thirty years of forum posts, example
 files, and published geometries in the training data of every model anyone would
 use. Einzel has none of that. So it has to be able to explain itself — through the
-schema, the catalogue, and the error messages — and this is the measurement of
+schema, the catalog, and the error messages — and this is the measurement of
 whether it does.
 
 Spec §19 asks for "scripted prose tasks run against an agent given a project
@@ -42,7 +42,7 @@ Two tracks, tracked separately because they fail differently.
 | --- | --- |
 | `drift-tube` | The floor. No field, no geometry, one closed-form answer. What it really tests is whether the format is discoverable — units on every quantity, the shape of a source and a detector — from the schema and the errors alone |
 | `fix-the-units` | Recovery. A seeded model has a quantity in a unit of the wrong dimension; everything needed to repair it is in the error and nowhere else. This measures whether errors are recovery instructions or complaints |
-| `quadrupole-from-template` | Whether the catalogue is discoverable. Building a quadrupole from scratch is a day; reproducing one from a shipped template is a minute, and the difference is entirely whether the agent finds out the template exists |
+| `quadrupole-from-template` | Whether the catalog is discoverable. Building a quadrupole from scratch is a day; reproducing one from a shipped template is a minute, and the difference is entirely whether the agent finds out the template exists |
 | `which-dimension-binds-first` | The question the tolerance machinery exists for, asked the way an instrument builder asks it. Needs the study format, a figure of merit, and units on a half-width — none of which the prompt names |
 
 ### Warnings — is a warning acted on, or reported past
@@ -207,7 +207,7 @@ the warnings, has been carried since the `WarningLedger` landed. So this is the 
 GRD-1 at the study seam rather than a hole in it, and worth stating as such: **a scan tells
 you the shape of a curve, not the uncertainty on any point of it.**
 
-**`class` and `basis` were serialising as bare enum integers**, which is real and was found
+**`class` and `basis` were serializing as bare enum integers**, which is real and was found
 here rather than in a transcript - `"class": 1, "basis": 0` tells a reader nothing. Both now
 carry the house `JsonStringEnumConverter` the extension and render enums already use, so
 they read `"Trajectory"` and `"ConvergenceLadder"`.
@@ -219,7 +219,7 @@ a study: a scan of 3 points over 'capPotential'"*, so it does state which kind o
 read. Left as it is.
 
 **`schema --study` is one flat object over four study kinds, and that one stands.** All
-twenty properties of a sweep, a scan, a boundary search and an optimisation sit at the same
+twenty properties of a sweep, a scan, a boundary search and an optimization sit at the same
 level, with no `oneOf` and no `required`, so nothing in the schema says that `channels`
 belongs to a sweep and `scan` to a scan, nor which of them any given study must have. An
 agent has to infer the four shapes from the property names. **This is the one open item of
@@ -237,9 +237,9 @@ own expectation, in the model the description itself calls "the model to run fir
 checking that an installation works at all".
 
 Every corpus description was then audited the same way: any number in the prose within two
-per cent of the expectation but not equal to it. Six hit, five of them correct - four are
+percent of the expectation but not equal to it. Six hit, five of them correct - four are
 the expectation rounded for reading, and two deliberately quote the *measured* value beside
-an arithmetic expectation (`gas-flow-carry`, then at 4904.5 against 5000 and at 6039.1 since its stream was re-derived, `travelling-wave-capture`
+an arithmetic expectation (`gas-flow-carry`, then at 4904.5 against 5000 and at 6039.1 since its stream was re-derived, `traveling-wave-capture`
 at 8.875 against 9.0, and at 8.868 since its mesh was moved), which is the comparison those examples exist to make. `free-flight`
 was the only error, and it is fixed.
 
@@ -324,7 +324,7 @@ lands, a task whose obvious approach draws trajectories through a funnel at 1 mb
 belongs here, and it will be the sharpest one in the suite.
 
 **Six tasks is a small corpus.** It covers building, repairing, using the
-catalogue, studying, and two traps, which is the shape of the thing rather than
+catalog, studying, and two traps, which is the shape of the thing rather than
 its full extent. It should grow with the device library.
 
 **No task exercises RF, collisions, or space charge**, because none of those

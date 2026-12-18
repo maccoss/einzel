@@ -8,7 +8,7 @@ namespace Einzel.Io;
 /// Built only through <see cref="From"/>, which obtains the value by
 /// deconstructing a <see cref="Measured"/> — and deconstruction hands back the
 /// uncertainty, the evidence, and the warnings in the same call. There is
-/// therefore no way to write a serialiser here that emits the number alone, which
+/// therefore no way to write a serializer here that emits the number alone, which
 /// is GRD-1 holding at the boundary rather than only inside the engine.
 /// </para>
 /// <para>

@@ -24,16 +24,16 @@ namespace Einzel.Mcp;
 /// So the surface here is deliberately narrow. Reading the document, editing it, undoing,
 /// and reading the journal are the session; validate and preview are the feedback that
 /// makes an edit loop mean something, and preview is already the tier AGT-5 built for
-/// exactly this — seconds, and permanently labelled. A full run is not here, and the
+/// exactly this — seconds, and permanently labeled. A full run is not here, and the
 /// reason is not that it would be hard: it belongs with the shell, where there is a
 /// progress surface and a viewport to put the answer in. Until then <c>einzel run</c> is
 /// the better spelling and is one process launch away.
 /// </para>
 /// <para>
 /// <b>Results are the CLI's own JSON, byte for byte.</b> Every tool returns
-/// <see cref="CommandJson.Write{T}"/> of the same outcome record the CLI serialises for
+/// <see cref="CommandJson.Write{T}"/> of the same outcome record the CLI serializes for
 /// <c>--json</c>. That is AGT-2 made literal instead of asserted: the two surfaces cannot
-/// drift, because there is one serialisation and one command object behind both. It also
+/// drift, because there is one serialization and one command object behind both. It also
 /// carries GRD-2 for free — the warnings are fields on the outcome, so they propagate
 /// into an MCP response by being there rather than by anyone remembering to copy them.
 /// </para>
@@ -210,7 +210,7 @@ public sealed class SessionTools
 
     /// <summary>Runs the preview tier over the document as it now stands.</summary>
     /// <remarks>
-    /// AGT-5's cheap feedback loop, and GRD-5's permanently labelled result. A preview
+    /// AGT-5's cheap feedback loop, and GRD-5's permanently labeled result. A preview
     /// writes nothing into <c>results/</c> on purpose, so an agent leaning on it during
     /// a session cannot leave a tainted number behind for <c>verify</c> to report as
     /// current.
@@ -219,7 +219,7 @@ public sealed class SessionTools
 
     /// <summary>The models the platform ships, by kind.</summary>
     /// <param name="kind">Either <c>template</c> or <c>example</c>.</param>
-    /// <returns>The catalogue, as the CLI serialises it.</returns>
+    /// <returns>The catalog, as the CLI serializes it.</returns>
     /// <exception cref="EinzelException">No such kind.</exception>
     /// <remarks>
     /// <para>
@@ -237,7 +237,7 @@ public sealed class SessionTools
     /// reach them at all.
     /// </para>
     /// </remarks>
-    public static string Catalogue(string kind) => CommandJson.Write(kind switch
+    public static string Catalog(string kind) => CommandJson.Write(kind switch
     {
         "template" => CatalogCommand.Templates(),
         "example" => CatalogCommand.Examples(),
@@ -252,7 +252,7 @@ public sealed class SessionTools
 
     /// <summary>The text of one shipped template or example.</summary>
     /// <param name="kind">Either <c>template</c> or <c>example</c>.</param>
-    /// <param name="name">Which one, as the catalogue names it.</param>
+    /// <param name="name">Which one, as the catalog names it.</param>
     /// <returns>The model document.</returns>
     /// <exception cref="EinzelException">No such kind, or no such name.</exception>
     public static string Fetch(string kind, string name) => CatalogCommand.Read(kind, name);

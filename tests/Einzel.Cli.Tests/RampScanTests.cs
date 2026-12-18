@@ -66,7 +66,7 @@ public sealed class RampScanTests(ITestOutputHelper output) : IDisposable
         output.WriteLine($"ramp ends at ({ramp[0]:F4}, {ramp[1]:F4}) mm, staircase at ({staircase[0]:F4}, {staircase[1]:F4}), hold at ({hold[0]:F4}, {hold[1]:F4})");
         output.WriteLine($"ramp vs staircase {rampVsStair * 1e3:F2} um; ramp vs hold {rampVsHold * 1e3:F2} um; excursion {excursion:F4} mm");
 
-        // The staircase's amplitude error is at most half a step, 0.375 per cent of the span,
+        // The staircase's amplitude error is at most half a step, 0.375 percent of the span,
         // so the two flights part company by far less than the ramp parts from the control.
         Assert.True(rampVsHold > 0.02, "ramping the RF must move the ion measurably against holding it");
         Assert.True(rampVsStair < 0.2 * rampVsHold, $"ramp and staircase differ by {rampVsStair:F5} mm against {rampVsHold:F5} mm from the control");

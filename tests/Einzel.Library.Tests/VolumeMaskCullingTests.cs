@@ -23,7 +23,7 @@ namespace Einzel.Library.Tests;
 /// </para>
 /// <para>
 /// <b>Each electrode holds a potential no other holds.</b> The masks are built with every
-/// electrode labelled by its position in the list rather than with its declared potential,
+/// electrode labeled by its position in the list rather than with its declared potential,
 /// because two grounded electrodes swapping a node between them change nothing a declared
 /// potential can show. With distinct labels, equal values mean the same electrode won every
 /// node and every arm - and since which electrode wins is a matter of geometry alone, that
@@ -181,13 +181,13 @@ public sealed class VolumeMaskCullingTests(ITestOutputHelper output)
             new()
             {
                 Name = "sphere", Shape = Electrode3DShape.Sphere,
-                CentreX = X(11), CentreY = Y(11), CentreZ = Z(11), Radius = X(14) - X(11),
+                CenterX = X(11), CenterY = Y(11), CenterZ = Z(11), Radius = X(14) - X(11),
             },
 
             new()
             {
                 Name = "cylinder", Shape = Electrode3DShape.Cylinder, Axis = CylinderAxis.Z,
-                CentreX = X(4), CentreY = Y(12), Radius = X(6) - X(4), Lower = Z(2), Upper = Z(8),
+                CenterX = X(4), CenterY = Y(12), Radius = X(6) - X(4), Lower = Z(2), Upper = Z(8),
             },
 
             new()
@@ -223,13 +223,13 @@ public sealed class VolumeMaskCullingTests(ITestOutputHelper output)
             new()
             {
                 Name = "cylinder-x", Shape = Electrode3DShape.Cylinder, Axis = CylinderAxis.X,
-                CentreY = Y(20), CentreZ = Z(4), Radius = Y(22) - Y(20), Lower = X(18), Upper = X(24),
+                CenterY = Y(20), CenterZ = Z(4), Radius = Y(22) - Y(20), Lower = X(18), Upper = X(24),
             },
 
             new()
             {
                 Name = "cylinder-y", Shape = Electrode3DShape.Cylinder, Axis = CylinderAxis.Y,
-                CentreX = X(28), CentreZ = Z(4), Radius = X(30) - X(28), Lower = Y(18), Upper = Y(24),
+                CenterX = X(28), CenterZ = Z(4), Radius = X(30) - X(28), Lower = Y(18), Upper = Y(24),
             },
 
             new()
@@ -281,7 +281,7 @@ public sealed class VolumeMaskCullingTests(ITestOutputHelper output)
             new()
             {
                 Name = "outside", Shape = Electrode3DShape.Sphere,
-                CentreX = 0.05, CentreY = 0.05, CentreZ = 0.05, Radius = 0.002,
+                CenterX = 0.05, CenterY = 0.05, CenterZ = 0.05, Radius = 0.002,
             },
         ];
 
@@ -299,7 +299,7 @@ public sealed class VolumeMaskCullingTests(ITestOutputHelper output)
 
         // Against an electrode that passes by contributing nothing: each one that touches
         // the grid holds a node or a cut arm in the reference.
-        var present = Labelled(reference);
+        var present = Labeled(reference);
 
         foreach (var electrode in electrodes.Where(e => e.Name != "outside"))
         {
@@ -343,7 +343,7 @@ public sealed class VolumeMaskCullingTests(ITestOutputHelper output)
         };
     }
 
-    /// <summary>Each electrode labelled by one plus its position, keyed by identity.</summary>
+    /// <summary>Each electrode labeled by one plus its position, keyed by identity.</summary>
     /// <remarks>
     /// By reference rather than by value: two electrodes declared identically are equal
     /// records, and a dictionary keyed by value would give them one label between them.
@@ -361,7 +361,7 @@ public sealed class VolumeMaskCullingTests(ITestOutputHelper output)
     }
 
     /// <summary>Every electrode label a mask holds, on a fixed node or on a cut arm.</summary>
-    private static HashSet<double> Labelled(DirichletMask3D mask)
+    private static HashSet<double> Labeled(DirichletMask3D mask)
     {
         var grid = mask.Grid;
         var seen = new HashSet<double>();

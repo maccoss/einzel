@@ -22,7 +22,7 @@ namespace Einzel.Transport.Collisions;
 /// writes and what a gauge reads; number density is what every consumer here
 /// wants, and n = p/kT converts between them once at the boundary. The model
 /// carries one temperature, so the two fields are the same field up to a constant -
-/// which is a stated modelling assumption rather than a general truth, and it is
+/// which is a stated modeling assumption rather than a general truth, and it is
 /// the assumption a single declared temperature already made.
 /// </para>
 /// <para>
@@ -44,14 +44,14 @@ public interface IGasDensity
     /// </remarks>
     bool IsUniform { get; }
 
-    /// <summary>The most gas anywhere, in reciprocal cubic metres.</summary>
+    /// <summary>The most gas anywhere, in reciprocal cubic meters.</summary>
     /// <remarks>
     /// What a null-collision bound and a worst-case regime check are taken against.
     /// A rate that bounds the densest region bounds every region.
     /// </remarks>
     double HighestNumberDensitySi { get; }
 
-    /// <summary>The least gas anywhere, in reciprocal cubic metres.</summary>
+    /// <summary>The least gas anywhere, in reciprocal cubic meters.</summary>
     /// <remarks>
     /// Reported rather than used: the pair says how far the instrument is from the
     /// uniform gas a single declared pressure describes, which is the number a
@@ -59,15 +59,15 @@ public interface IGasDensity
     /// </remarks>
     double LowestNumberDensitySi { get; }
 
-    /// <summary>Number density at a point, in reciprocal cubic metres.</summary>
-    /// <param name="point">Where, in metres.</param>
+    /// <summary>Number density at a point, in reciprocal cubic meters.</summary>
+    /// <param name="point">Where, in meters.</param>
     /// <returns>The density.</returns>
     double NumberDensityAt(in Vec3 point);
 
     /// <summary>
     /// Whether this field actually has data at a point, rather than extrapolating.
     /// </summary>
-    /// <param name="point">The point, in metres.</param>
+    /// <param name="point">The point, in meters.</param>
     /// <returns><see langword="true"/> where the density is defined.</returns>
     /// <remarks>
     /// True everywhere for a density given as a number, and only inside its own box
@@ -81,7 +81,7 @@ public interface IGasDensity
 /// <summary>
 /// A gas at one density everywhere.
 /// </summary>
-/// <param name="NumberDensitySi">The density, in reciprocal cubic metres.</param>
+/// <param name="NumberDensitySi">The density, in reciprocal cubic meters.</param>
 /// <remarks>
 /// What <c>transport.gas.pressure</c> means, and what every model meant before a
 /// field could be imported. Right wherever the instrument is one pumped volume.
@@ -116,7 +116,7 @@ public sealed record UniformGasDensity(double NumberDensitySi) : IGasDensity
 /// interpolant on a trajectory path because its discontinuous derivatives
 /// accumulate into the timing budget over many cell crossings. The density's
 /// derivative is never taken: it scales a rate and a mobility, both read as values,
-/// and a CFD field arrives with a discretisation error far above anything the
+/// and a CFD field arrives with a discretization error far above anything the
 /// interpolant adds.
 /// </para>
 /// </remarks>
@@ -125,7 +125,7 @@ public sealed class SampledGasDensity : IGasDensity
     private readonly SampledGrid _grid;
 
     /// <summary>Creates a density field from samples of number density.</summary>
-    /// <param name="grid">One component per node, in reciprocal cubic metres.</param>
+    /// <param name="grid">One component per node, in reciprocal cubic meters.</param>
     /// <exception cref="ArgumentNullException"><paramref name="grid"/> is null.</exception>
     /// <exception cref="ArgumentException">The grid does not carry one component.</exception>
     /// <exception cref="EinzelException">A sample is not a positive number.</exception>
@@ -227,10 +227,10 @@ public sealed class SampledGasDensity : IGasDensity
     /// <inheritdoc/>
     public double LowestNumberDensitySi { get; }
 
-    /// <summary>The lower corner of the sampled region, in metres.</summary>
+    /// <summary>The lower corner of the sampled region, in meters.</summary>
     public Vec3 MinimumSi => _grid.MinimumSi;
 
-    /// <summary>The upper corner, in metres.</summary>
+    /// <summary>The upper corner, in meters.</summary>
     public Vec3 MaximumSi => _grid.MaximumSi;
 
     /// <inheritdoc/>
@@ -242,7 +242,7 @@ public sealed class SampledGasDensity : IGasDensity
     /// <summary>
     /// How much of a box lies outside the sampled region, as a volume fraction.
     /// </summary>
-    /// <param name="minimumSi">Lower corner of the box, in metres.</param>
+    /// <param name="minimumSi">Lower corner of the box, in meters.</param>
     /// <param name="maximumSi">Upper corner.</param>
     /// <returns>Zero when the box is wholly inside, one when it is wholly outside.</returns>
     /// <remarks>

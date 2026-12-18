@@ -12,7 +12,7 @@ namespace Einzel.Fields.Tests;
 /// <para>
 /// Phi = A sinh(k y) sin(k x) satisfies Laplace's equation exactly: the two second
 /// derivatives are equal and opposite everywhere. Imposing it on the boundary and
-/// solving the interior gives an error that is entirely the discretisation's, so
+/// solving the interior gives an error that is entirely the discretization's, so
 /// the observed convergence order can be compared against the five-point
 /// stencil's nominal order of two — which is what spec section 19 asks for when it
 /// requires "every physics test at two mesh densities and two tolerances,
@@ -57,7 +57,7 @@ internal sealed class HarmonicReference(double amplitude, double wavenumber) : I
     /// </summary>
     /// <remarks>
     /// Isolating the interpolant is the only way to measure what ACC-3 actually
-    /// budgets. A solved field carries its own O(h^2) discretisation error, and on
+    /// budgets. A solved field carries its own O(h^2) discretization error, and on
     /// a coarse grid that error is larger than the interpolation error it is
     /// supposed to be a backdrop for — so a comparison against a solved field
     /// measures the solver and reports it as the interpolant's.

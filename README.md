@@ -16,8 +16,8 @@
 An open-source, agent-native ion-optics platform: an open replacement for SIMION.
 
 Einzel models the ion optics of mass spectrometers — einzel lenses, quadrupole mass
-filters, ion funnels, travelling-wave guides, multipole guides, linear and 3-D ion traps,
-orthogonal accelerators, reflectrons and multi-reflection time-of-flight analysers —
+filters, ion funnels, traveling-wave guides, multipole guides, linear and 3-D ion traps,
+orthogonal accelerators, reflectrons and multi-reflection time-of-flight analyzers —
 across nine decades of pressure, from a single ion in vacuum to a density field in a
 millibar of gas. It is a C# engine with a scriptable command line, a Python extension
 surface, a live-session server for AI agents, and a windowed viewport.
@@ -79,7 +79,7 @@ einzel init myproject
 einzel run myproject/models/reflectron.json
 ```
 
-`init` writes a project — a directory of small text files — containing a parameterised
+`init` writes a project — a directory of small text files — containing a parameterized
 single-stage reflectron and a test for it. `run` flies an ion through it:
 
 ```
@@ -125,7 +125,7 @@ the same command objects, so nothing exists in one that cannot be reached from a
 **Fields.** Geometric multigrid in 2-D, axisymmetric and 3-D, with cut-cell boundaries so
 a curved electrode is a curve rather than a staircase; second-order convergence measured
 rather than assumed. Basis superposition, so an RF structure is solved once and driven by
-making its weights functions of time — a 96-ring travelling-wave guide reduces to two
+making its weights functions of time — a 96-ring traveling-wave guide reduces to two
 solves.
 
 **Transport.** Adaptive Dormand–Prince integration landing exactly on stopping surfaces,
@@ -137,13 +137,13 @@ computed and reported, not assumed.
 **Devices as data.** A device is a JSON document, not a class: parameters with units and
 bounds, expressions checked dimensionally, electrodes as shapes. Templates ship for the
 einzel lens, quadrupole and multipole guides, ion funnels (including the PNNL one), a
-travelling-wave guide, Paul, Kingdon, rectilinear and linear ion traps (2-D and 3-D, and the Stellar's), a curved
-C-trap, an orbital analyser, planar and Astral-style multi-reflection analysers (full size and one fifth), and
+traveling-wave guide, Paul, Kingdon, rectilinear and linear ion traps (2-D and 3-D, and the Stellar's), a curved
+C-trap, an orbital analyzer, planar and Astral-style multi-reflection analyzers (full size and one fifth), and
 the timsTOF-style mobility tunnel, front end and tandem (`einzel templates` lists them).
 
-**Analysis.** Arrival-time peaks, resolving power, transmission itemised by the surface
+**Analysis.** Arrival-time peaks, resolving power, transmission itemized by the surface
 each ion struck, emittance, turn-around time, secular frequency spectra. Tolerance Monte
-Carlo, parameter scans, boundary bisection, and two optimisers.
+Carlo, parameter scans, boundary bisection, and two optimizers.
 
 ## How it is checked
 

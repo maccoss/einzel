@@ -1,4 +1,4 @@
-# Sweeps and optimisation
+# Sweeps and optimization
 
 `Einzel.Sweeps` holds four things that all take the same shape: a model, a set
 of named parameters to vary, and a function from a validated model to a number.
@@ -15,7 +15,7 @@ Nothing in it knows what a mirror or a quadrupole is.
 - **Sensitivity fields** (`SensitivityFields`) — FLD-1's cached derivative of
   potential with respect to each channel, so a perturbed geometry is a weighted
   sum rather than a solve.
-- **Optimisation** (`Optimiser`) — Nelder–Mead and CMA-ES over the declared
+- **Optimization** (`Optimizer`) — Nelder–Mead and CMA-ES over the declared
   parameter surface.
 
 This page is about the last, with the scan below it.
@@ -23,22 +23,22 @@ This page is about the last, with the scan below it.
 ## From the command line
 
 All four drivers are reachable as `einzel sweep`, `einzel scan`,
-`einzel boundary` and `einzel optimise`, over a study file that names a figure of
+`einzel boundary` and `einzel optimize`, over a study file that names a figure of
 merit rather than carrying a function. See [CLI](cli.md#studies).
 
-## What an optimiser is given
+## What an optimizer is given
 
 A **design variable** names a declared parameter and the interval to search it
 over. The interval is not optional and it usually comes from the model, which is
 what schema 0.2's `minimum` and `maximum` are for:
 
 ```csharp
-var result = Optimiser.Run(
+var result = Optimizer.Run(
     document,
     [new DesignVariable("rodRatio")],           // bounds from the template
     model => Math.Abs(TwelvePoleFraction(model)),
-    ObjectiveSense.Minimise,
-    OptimisationAlgorithm.NelderMead);
+    ObjectiveSense.Minimize,
+    OptimizationAlgorithm.NelderMead);
 ```
 
 Both algorithms are derivative-free box methods: Nelder–Mead needs an initial
@@ -55,7 +55,7 @@ The **sense** is stated rather than left to the caller to negate. A sign error i
 an objective does not throw — it returns the worst design in the box and looks
 like a result.
 
-## The normalised box
+## The normalized box
 
 Every variable is mapped affinely onto the unit interval, so a search takes steps
 of comparable size in a length, a voltage, and a dimensionless ratio without
@@ -88,18 +88,18 @@ envelope that says so is telling the designer something real about the tolerance
 they can afford.
 
 Evidence is `Evidence.Search(Evaluations, Converged, SpreadSi)` — added for this,
-because "an optimiser spent 45 evaluations and met its tolerance" is a different
+because "an optimizer spent 45 evaluations and met its tolerance" is a different
 kind of support from an ensemble or a grid refinement.
 
 ### Three warnings, all non-suppressible
 
 | Code | When | Why it matters |
 | --- | --- | --- |
-| `optimiser.optimum-at-bound` | A variable ends on a face of its box | What is reported is where the search was stopped by the box, not a stationary point. The number looks identical either way |
-| `optimiser.budget-exhausted` | The evaluation budget ran out first | It is a best-so-far, not an optimum |
-| `optimiser.failed-evaluations` | Some designs produced no figure of merit | Advisory below a quarter of evaluations, qualified above |
+| `optimizer.optimum-at-bound` | A variable ends on a face of its box | What is reported is where the search was stopped by the box, not a stationary point. The number looks identical either way |
+| `optimizer.budget-exhausted` | The evaluation budget ran out first | It is a best-so-far, not an optimum |
+| `optimizer.failed-evaluations` | Some designs produced no figure of merit | Advisory below a quarter of evaluations, qualified above |
 
-The first is the most useful thing an optimiser can say and the easiest thing to
+The first is the most useful thing an optimizer can say and the easiest thing to
 miss.
 
 ### A tight interval is not always the better answer
@@ -122,16 +122,16 @@ on average, 8521 ± 1190 against 8870 ± 55.
 
 So the spread answers "how sharply is this optimum defined", and sharply defined
 is a warning as often as it is a result. Read it beside
-`optimiser.optimum-at-bound`, which is the other way a number can look like an
+`optimizer.optimum-at-bound`, which is the other way a number can look like an
 optimum without being one.
 
-### The first evaluation is the model, not the box centre
+### The first evaluation is the model, not the box center
 
 Both searches start from the parameter values the model declares, clamped into
 the box — not from the middle of the box. This matters if you are driving the
-optimiser as a point probe by moving the box around: the box moves and the first
+optimizer as a point probe by moving the box around: the box moves and the first
 evaluation does not, so eleven probes come back with eleven different labels and
-the same number. The tell is that evaluation 1 disagrees with the box centre.
+the same number. The tell is that evaluation 1 disagrees with the box center.
 
 There is no verb yet for "evaluate this figure of merit at this stated point",
 and there should be; until then, probe by copying the model and changing the
@@ -140,7 +140,7 @@ declared value.
 ## Choosing an algorithm
 
 **Nelder–Mead** for a handful of variables. Cheap per iteration, no derivatives,
-copes with an objective that is only piecewise smooth — minimising the *magnitude*
+copes with an objective that is only piecewise smooth — minimizing the *magnitude*
 of an aberration coefficient puts a kink at the optimum, and a simplex does not
 care. Its weakness is well known: on a curved valley the simplex flattens along
 the ridge and converges to a point that is not a minimum. Restarting from the
@@ -168,7 +168,7 @@ are here.
 
 The parameter tolerance is a fraction of the box. The objective tolerance is
 relative to the objective's own magnitude, **with an absolute floor at the same
-number** — because an objective being driven to zero, which is what cancelling an
+number** — because an objective being driven to zero, which is what canceling an
 aberration coefficient is, can never meet a purely relative criterion.
 
 That floor is the one setting worth thinking about, and the rule is to put it at
@@ -200,7 +200,7 @@ the 20-pole. The classical design question is what rod radius makes the 12-pole
 vanish, and the published answer is **r/r₀ = 1.1468** (Denison 1971), with 1.1487
 also in circulation from a different criterion.
 
-Minimising |A₆/A₂| sampled on a circle at 0.6 r₀, from the template's nominal:
+Minimizing |A₆/A₂| sampled on a circle at 0.6 r₀, from the template's nominal:
 
 ```
 eval   1: rodRatio  1.14680 -> 4.545E-005
@@ -210,7 +210,7 @@ eval  37: rodRatio  1.14148 -> 5.154E-008
 ```
 
 45 evaluations, converged, **rodRatio = 1.14148 ± 3.05e-6**, with the 12-pole
-cancelled by a factor of 880 from its value at the nominal ratio.
+canceled by a factor of 880 from its value at the nominal ratio.
 
 Two things make this worth having as a test rather than a demonstration.
 
@@ -218,7 +218,7 @@ It is a **literature number**, not a self-consistency check — and with the
 cross-code tier unavailable, published results carry weight that internal
 agreement cannot.
 
-And it is **only measurable because the rod surfaces are cut cells**. A rasterised
+And it is **only measurable because the rod surfaces are cut cells**. A rasterized
 circle is a staircase, and a staircase radiates harmonics of its own into exactly
 the multipoles being measured. The quantity here is four parts in ten thousand of
 the main term at nominal, and a few parts in a hundred million at the optimum.
@@ -227,9 +227,9 @@ Two further tests say what kind of number this is.
 
 The answer is a **property of the field**, not of the circle it was measured on:
 the optimum moves by 0.0016 across sampling radii from 0.45 to 0.75 r₀, where a
-measurement artefact would move with the radius.
+measurement artifact would move with the radius.
 
-And the 0.46% gap from the published value is **discretisation, not a modelling
+And the 0.46% gap from the published value is **discretization, not a modeling
 error**. Refining the mesh moves the answer toward 1.1468 and slows down doing it:
 
 | Cells per r₀ | Optimum | Change |
@@ -257,7 +257,7 @@ third point.
 ## What a scan is for, and why it is not a sweep with one channel
 
 A sweep asks what a *distribution* of manufacturing error does to a design, and
-reports a spread. An optimiser asks where the figure is best, and reports where it
+reports a spread. An optimizer asks where the figure is best, and reports where it
 stopped. Neither answers what section 12's whole Class B asks — stability and
 cut-off boundaries, mass filter peak shape against a scan line, low-mass cut-off
 for funnels and RF guides — because every one of those is a question about a
@@ -469,7 +469,7 @@ stability band **is** the width in mass — because q goes as V/m, a band of
 relative width dV/V passes a band of relative width dm/m, and the resolution is
 its reciprocal. Both edges are bisected.
 
-| U/V | a/q | q low | q high | q centre | band width | R = V/dV |
+| U/V | a/q | q low | q high | q center | band width | R = V/dV |
 | --- | --- | --- | --- | --- | --- | --- |
 | 0.100 | 0.200 | 0.40521 | 0.77519 | 0.59020 | 0.36999 | 1.6 |
 | 0.130 | 0.260 | 0.53383 | 0.74246 | 0.63815 | 0.20863 | 3.1 |
@@ -478,7 +478,7 @@ its reciprocal. Both edges are bisected.
 
 **The band closes onto the tabulated apex.** The first stability region's apex is
 at a = 0.23699, q = 0.70600, so the scan line runs out at U/V = a/2q = 0.16785 —
-and the band centre walks monotonically to **q = 0.68992, 2.28% below the apex**,
+and the band center walks monotonically to **q = 0.68992, 2.28% below the apex**,
 while the resolution rises tenfold. Neither the apex nor the cut-off is a number
 this engine produced.
 

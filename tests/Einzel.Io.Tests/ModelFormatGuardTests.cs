@@ -214,7 +214,7 @@ public sealed class ModelFormatGuardTests
         // The exception is on what was written, not on what it evaluated to. A
         // value test would make dimensional validity depend on a number: this
         // document would validate at nominal and then fail with a units error
-        // partway through a sweep, the moment an optimiser moved the parameter off
+        // partway through a sweep, the moment an optimizer moved the parameter off
         // zero. Dimensions are a property of the text and must not move under an
         // override.
         var validation = Validate(
@@ -237,7 +237,7 @@ public sealed class ModelFormatGuardTests
     }
 
     [Fact]
-    public void AFieldThatCannotDoWorkDoesNotLicenceASourceAtRest()
+    public void AFieldThatCannotDoWorkDoesNotLicenseASourceAtRest()
     {
         // The narrowing is about whether anything can accelerate the ion, not about
         // which type discriminator a field carries. A uniform field of zero is
@@ -311,7 +311,7 @@ public sealed class ModelFormatGuardTests
     [Fact]
     public void AnInvertedRectangleIsRefusedRatherThanVanishing()
     {
-        // A rectangle whose bounds cross rasterises to nothing: the electrode is
+        // A rectangle whose bounds cross rasterizes to nothing: the electrode is
         // absent from the solve and the run reports a plausible non-arrival rather
         // than a geometry error. Reachable from ordinary parameter arithmetic,
         // which is what makes it worth an error - a tolerance sweep would otherwise
@@ -714,7 +714,7 @@ public sealed class ModelFormatGuardTests
     /// An element the timeline does not move stays static, rather than being wrapped.
     /// </summary>
     /// <remarks>
-    /// A real distinction and not an optimisation. An element whose expressions do not
+    /// A real distinction and not an optimization. An element whose expressions do not
     /// depend on any parameter a phase sets genuinely is static; wrapping it would make it
     /// answer a time-varying interface and hand the integrator switch instants to land on
     /// for a field that is the same on both sides of them.
@@ -749,7 +749,7 @@ public sealed class ModelFormatGuardTests
     /// <remarks>
     /// An empty timeline reads exactly like no timeline. A generator that filtered every
     /// phase out should not produce a document indistinguishable from one that never had
-    /// a sequence, which is the same argument that refuses an unrecognised property
+    /// a sequence, which is the same argument that refuses an unrecognized property
     /// rather than ignoring it.
     /// </remarks>
     [Fact]
@@ -764,7 +764,7 @@ public sealed class ModelFormatGuardTests
             e => e.Constraint.Contains("no phases in it", StringComparison.Ordinal));
     }
 
-    private const string AtRestUntilAPhaseEnergises =
+    private const string AtRestUntilAPhaseEnergizes =
         """
           "sequence": [
             { "name": "hold", "duration": { "value": 2, "unit": "us" } },
@@ -778,7 +778,7 @@ public sealed class ModelFormatGuardTests
         """;
 
     /// <summary>
-    /// A source at rest is allowed when only a phase energises the field.
+    /// A source at rest is allowed when only a phase energizes the field.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -797,42 +797,42 @@ public sealed class ModelFormatGuardTests
     /// </para>
     /// </remarks>
     [Fact]
-    public void ASourceAtRestIsAllowedWhenOnlyAPhaseEnergisesTheField()
+    public void ASourceAtRestIsAllowedWhenOnlyAPhaseEnergizesTheField()
     {
-        var validation = Validate(AtRestUntilAPhaseEnergises, OnAxis);
+        var validation = Validate(AtRestUntilAPhaseEnergizes, OnAxis);
 
         Assert.True(validation.IsValid, string.Join("; ", validation.Errors.Select(e => e.Constraint)));
 
         var element = validation.Model!.Fields[0];
 
-        // Zero at baseline, energised by the push - which is the whole point.
+        // Zero at baseline, energized by the push - which is the whole point.
         Assert.Equal(0.0, element.Field.Length, 1e-12);
         Assert.Equal(2, element.Phases.Count);
         Assert.Equal(0.0, element.Phases[0].Field.Length, 1e-12);
         Assert.Equal(20_000.0, element.Phases[1].Field.X, 1e-9);
     }
 
-    /// <summary>And a sequence that never energises anything is still refused.</summary>
+    /// <summary>And a sequence that never energizes anything is still refused.</summary>
     /// <remarks>
     /// The control. A check widened until it accepts everything has stopped being a
     /// check, and this one exists to catch a model whose ion sits still until the
     /// flight-time ceiling expires.
     /// </remarks>
     [Fact]
-    public void ASequenceThatNeverEnergisesAnythingIsStillRefused()
+    public void ASequenceThatNeverEnergizesAnythingIsStillRefused()
     {
-        var inert = AtRestUntilAPhaseEnergises.Replace(
+        var inert = AtRestUntilAPhaseEnergizes.Replace(
             "\"value\": 20000, \"unit\": \"V/m\"",
             "\"value\": 0, \"unit\": \"V/m\"",
             StringComparison.Ordinal);
 
-        Assert.NotEqual(AtRestUntilAPhaseEnergises, inert);
+        Assert.NotEqual(AtRestUntilAPhaseEnergizes, inert);
 
         var validation = Validate(inert, OnAxis);
 
         Assert.False(
             validation.IsValid,
-            "a model where nothing ever energises leaves its ion at rest until the "
+            "a model where nothing ever energizes leaves its ion at rest until the "
             + "flight-time ceiling expires");
     }
 
@@ -991,7 +991,7 @@ public sealed class ModelFormatGuardTests
     private const string ModeChangingSequence =
         """
           "sequence": [
-            { "name": "thermalise", "duration": { "value": 100, "unit": "us" },
+            { "name": "thermalize", "duration": { "value": 100, "unit": "us" },
               "mode": "diffusion" },
             { "name": "extract", "duration": { "value": 50, "unit": "us" },
               "mode": "trajectory" }
@@ -1002,7 +1002,7 @@ public sealed class ModelFormatGuardTests
     /// <remarks>
     /// §9 lists transport mode among what a phase carries, alongside its duration and
     /// its excitation overrides, and SEQ-1 says a phase boundary may change it. A real
-    /// instrument does this as a matter of course: ions are collected and thermalised in
+    /// instrument does this as a matter of course: ions are collected and thermalized in
     /// a gas-filled trap, where the description is a density, then extracted into vacuum
     /// and flown, where it is trajectories.
     /// </remarks>

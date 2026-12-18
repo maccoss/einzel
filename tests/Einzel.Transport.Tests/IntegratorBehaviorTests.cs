@@ -8,7 +8,7 @@ using Xunit.Abstractions;
 
 namespace Einzel.Transport.Tests;
 
-public sealed class IntegratorBehaviourTests(ITestOutputHelper output)
+public sealed class IntegratorBehaviorTests(ITestOutputHelper output)
 {
     private static IonSpecies Peptide => IonSpecies.FromMassToCharge(500.0, 1);
 
@@ -54,7 +54,7 @@ public sealed class IntegratorBehaviourTests(ITestOutputHelper output)
     [Fact]
     public void DisablingAnalyticDriftStillAgreesWithTheClosedForm()
     {
-        // Analytic drift is an optimisation, not a correction: switching it off
+        // Analytic drift is an optimization, not a correction: switching it off
         // must change cost, not the answer.
         var reflectron = Reflectron();
         var stop = reflectron.DetectorPlane();
@@ -114,7 +114,7 @@ public sealed class IntegratorBehaviourTests(ITestOutputHelper output)
         var few = reflectron.Settings() with { TurningPointStepFactor = 0.05 };
         var many = reflectron.Settings() with { TurningPointStepFactor = 0.0005 };
 
-        // Warm up: first-call JIT and static initialisation are not per-step cost.
+        // Warm up: first-call JIT and static initialization are not per-step cost.
         var warmFew = TrajectoryIntegrator.Integrate(
             reflectron.LaunchState(), reflectron.Species, reflectron.Field, few, stop);
         var warmMany = TrajectoryIntegrator.Integrate(

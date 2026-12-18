@@ -322,7 +322,7 @@ public static class PoissonSolver3D
     /// The test is on the physical size, not on how many nodes are left. A node
     /// count stays positive long after a level has stopped representing anything -
     /// on the finest level because cut links keep recording the surface at any
-    /// spacing, and on a coarse level because an electrode too small to rasterise
+    /// spacing, and on a coarse level because an electrode too small to rasterize
     /// is pinned to its nearest node rather than allowed to vanish.
     /// </para>
     /// <para>
@@ -358,7 +358,7 @@ public static class PoissonSolver3D
     /// version of the same problem, above it a different one - and it is only usable
     /// because coarse levels are node-aligned. It was a quarter while they carried
     /// cuts, because a sub-cell surface on a coarse grid is ill-conditioned and the
-    /// only defence was to barely coarsen at all; a charged sphere reached 137 V of
+    /// only defense was to barely coarsen at all; a charged sphere reached 137 V of
     /// 100 applied through two such levels.
     /// </para>
     /// <para>
@@ -371,12 +371,12 @@ public static class PoissonSolver3D
     private const double ResolvedBy = 1.0;
 
     /// <summary>
-    /// Whether rediscretising the coarse levels would leave the bottom of the V too big.
+    /// Whether rediscretizing the coarse levels would leave the bottom of the V too big.
     /// </summary>
     /// <remarks>
     /// <para>
     /// <b>Neither hierarchy dominates, so the solver works out which it is looking at
-    /// rather than being told.</b> The rediscretised one is cheap to build and stops
+    /// rather than being told.</b> The rediscretized one is cheap to build and stops
     /// coarsening once a coarse cell would exceed the smallest electrode - a physical
     /// size that does not move when the mesh is refined, so on a thin electrode it can
     /// stop immediately and leave the whole fine grid as the bottom level. The Galerkin
@@ -388,7 +388,7 @@ public static class PoissonSolver3D
     /// </para>
     /// <list type="table">
     /// <item><description>
-    /// two 1 mm slabs, 129 cubed: 45 cycles and 160 s rediscretised against 13 cycles
+    /// two 1 mm slabs, 129 cubed: 45 cycles and 160 s rediscretized against 13 cycles
     /// and 13 s - <b>12x</b>, and the bottom level goes from 274,625 nodes to 27
     /// </description></item>
     /// <item><description>
@@ -400,7 +400,7 @@ public static class PoissonSolver3D
     /// </description></item>
     /// </list>
     /// <para>
-    /// The sphere is the case where the rediscretised hierarchy already worked, and
+    /// The sphere is the case where the rediscretized hierarchy already worked, and
     /// there the twenty-seven point stencil and the assembly are pure overhead. What
     /// separates it from the others is the size of the bottom level it reaches - 4,913
     /// nodes against 35,937 and 274,625 - so that is what this asks about. The threshold
@@ -449,7 +449,7 @@ public static class PoissonSolver3D
 
         var levels = RediscretizedLevels(grid, smallestFeature, interiorElectrodes);
 
-        return (levels.Count > 0 ? levels[^1] : grid).NodeCount > RediscretisedBottomLimit;
+        return (levels.Count > 0 ? levels[^1] : grid).NodeCount > RediscretizedBottomLimit;
     }
 
     /// <summary>
@@ -483,7 +483,7 @@ public static class PoissonSolver3D
     }
 
     /// <summary>
-    /// How many nodes the rediscretised hierarchy may leave at the bottom before the
+    /// How many nodes the rediscretized hierarchy may leave at the bottom before the
     /// Galerkin one is worth its assembly.
     /// </summary>
     /// <remarks>
@@ -492,7 +492,7 @@ public static class PoissonSolver3D
     /// cost multigrid exists to remove. Below it the bottom solve is a few million node
     /// updates and the cheaper hierarchy wins.
     /// </remarks>
-    private const int RediscretisedBottomLimit = 20_000;
+    private const int RediscretizedBottomLimit = 20_000;
 
     /// <summary>
     /// One V-cycle whose finest level is the geometry and whose coarse levels are not.
@@ -502,7 +502,7 @@ public static class PoissonSolver3D
     /// cells, exactly as it always did - that is where the accuracy comes from and none
     /// of it is in question here. What changes is only what happens below, and the
     /// change is that the coarse problem is the same problem coarsened rather than a
-    /// different one rediscretised.
+    /// different one rediscretized.
     /// </remarks>
     private static void GalerkinCycle(
         ScalarField3D potential,
@@ -835,13 +835,13 @@ public static class PoissonSolver3D
                 continue;
             }
 
-            Stencil(potential, mask, i, j, k, aspectY, aspectZ, out var neighbours, out var weight);
+            Stencil(potential, mask, i, j, k, aspectY, aspectZ, out var neighbors, out var weight);
 
             // f - L(phi), not the other way round. The coarse problem then
             // solves L e = r and the correction is added, which is the
             // standard pairing; flip it and the V-cycle subtracts its own
             // correction and degenerates into a plain smoother.
-            var laplacian = (neighbours - (weight * potential[i, j, k])) / halfH2;
+            var laplacian = (neighbors - (weight * potential[i, j, k])) / halfH2;
             var value = rightHandSide[i, j, k] - laplacian;
 
             residual[i, j, k] = value;
@@ -858,7 +858,7 @@ public static class PoissonSolver3D
     /// The Shortley-Weller stencil on six arms, in cell units.
     /// </summary>
     /// <remarks>
-    /// Each arm reaches either the neighbouring node or a conductor surface part of
+    /// Each arm reaches either the neighboring node or a conductor surface part of
     /// the way there, and the coefficients vary continuously with where that surface
     /// sits - which is what makes a shape derivative mean anything and what recovers
     /// second order at a curved boundary. With nothing cut every fraction is one and
@@ -905,7 +905,7 @@ public static class PoissonSolver3D
             + (alongZ * ((1.0 / fDown) + (1.0 / fUp)));
     }
 
-    /// <summary>One arm of the stencil: the neighbour, or the surface part of the way there.</summary>
+    /// <summary>One arm of the stencil: the neighbor, or the surface part of the way there.</summary>
     /// <remarks>
     /// <para>
     /// <b>Inlined by instruction, and the cut arm is a call.</b> Six of these run for every free
@@ -918,7 +918,7 @@ public static class PoissonSolver3D
     /// was faster than main, so the bytes it stopped streaming were never the problem.
     /// </para>
     /// <para>
-    /// So the common case - an arm nothing cuts - is a test of one bit and a neighbour read, and
+    /// So the common case - an arm nothing cuts - is a test of one bit and a neighbor read, and
     /// everything about a cut arm is behind <see cref="CutArm"/>, which is never inlined: a few
     /// percent of arms, and they should not make the other ninety-odd percent bigger.
     /// </para>
@@ -970,8 +970,8 @@ public static class PoissonSolver3D
         fraction = 1.0;
     }
 
-    /// <summary>A cut arm's surface, when it lies short of the neighbour.</summary>
-    /// <returns>True with the surface's potential and fraction; false when the arm reaches the neighbour.</returns>
+    /// <summary>A cut arm's surface, when it lies short of the neighbor.</summary>
+    /// <returns>True with the surface's potential and fraction; false when the arm reaches the neighbor.</returns>
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     private static bool CutArm(
         CutLinks3D cuts, int i, int j, int k, Arm3D arm, out double value, out double fraction)

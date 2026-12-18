@@ -5,7 +5,7 @@
 // a JSON parse failure in whichever lost the race.
 //
 // It presented exactly that way: every test passing alone and one failing in the
-// full run. Serialising the assembly is the honest fix, because the contention is
-// real rather than an artefact of the tests. The whole file runs in about a
+// full run. Serializing the assembly is the honest fix, because the contention is
+// real rather than an artifact of the tests. The whole file runs in about a
 // second, so there is nothing to buy back.
 [assembly: CollectionBehavior(DisableTestParallelization = true)]

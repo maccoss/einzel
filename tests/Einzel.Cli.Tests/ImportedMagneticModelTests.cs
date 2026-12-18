@@ -364,7 +364,7 @@ public sealed class ImportedMagneticModelTests(ITestOutputHelper output) : IDisp
         var events = ensemble.GetProperty("events").EnumerateArray().ToList();
 
         Assert.Equal(24, ensemble.GetProperty("arrived").GetInt32());
-        Assert.Contains("spacecharge.modelled", stdout.ToString(), StringComparison.Ordinal);
+        Assert.Contains("spacecharge.modeled", stdout.ToString(), StringComparison.Ordinal);
 
         foreach (var one in events)
         {
@@ -395,7 +395,7 @@ public sealed class ImportedMagneticModelTests(ITestOutputHelper output) : IDisp
         phased.Document["sequence"] = JsonNode.Parse(
             """
             [
-              { "name": "thermalise", "duration": { "value": 1, "unit": "us" }, "mode": "diffusion" },
+              { "name": "thermalize", "duration": { "value": 1, "unit": "us" }, "mode": "diffusion" },
               { "name": "fly", "duration": { "value": 49, "unit": "us" }, "mode": "trajectory" }
             ]
             """);
@@ -592,7 +592,7 @@ public sealed class ImportedMagneticModelTests(ITestOutputHelper output) : IDisp
         var bare = FieldProbe.Open(plain).AppliedRange(0.0, cycleMean: false);
         var beside = FieldProbe.Open(mapped).AppliedRange(0.0, cycleMean: false);
 
-        // The lens holds earth and its 500 V center tube.
+        // The lens holds ground and its 500 V center tube.
         Assert.Equal((0.0, 500.0), bare);
         Assert.Equal(bare, beside);
     }

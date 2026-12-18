@@ -27,7 +27,7 @@ namespace Einzel.Cli.Tests;
 /// <b>The MCP layer is asserted in <c>Einzel.Mcp.Tests</c> rather than here</b>, because
 /// this project deliberately does not reference that assembly from the CLI tests. It
 /// carries warnings structurally: every tool result is <c>CommandJson.Write</c> of the
-/// same outcome record the CLI serialises, compared byte for byte there, so a warning
+/// same outcome record the CLI serializes, compared byte for byte there, so a warning
 /// reaches an MCP client by being on the record rather than by anyone remembering to
 /// copy it across.
 /// </para>

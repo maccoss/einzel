@@ -167,7 +167,7 @@ def sweep(which):
     elif which == "driven":
         ladders = (
             ("ion-funnel", (0.2, 0.1, 0.05, 0.025)),
-            ("travelling-wave-guide", (0.1, 0.05, 0.025, 0.0125)),
+            ("traveling-wave-guide", (0.1, 0.05, 0.025, 0.0125)),
         )
 
         for name, cells in ladders:
@@ -185,9 +185,9 @@ def sweep(which):
 
     elif which == "channels":
         # The same mesh with one channel more: the guide's confinement, the segmented
-        # quadrupole's analysing DC, the linear trap's excitation.
+        # quadrupole's analyzing DC, the linear trap's excitation.
         for cell in (0.05, 0.025, 0.0125):
-            model = template("travelling-wave-guide")
+            model = template("traveling-wave-guide")
             set_cell(model, cell)
             set_parameter(model, "confineAmplitude", 100.0)
             run(f"channels-twg-confine-{cell}", model, "fields")

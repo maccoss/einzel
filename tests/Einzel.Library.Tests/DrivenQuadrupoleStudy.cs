@@ -178,7 +178,7 @@ public sealed class DrivenQuadrupoleStudy(ITestOutputHelper output)
         output.WriteLine($"solved against tabulated: {(cutOff - IdealCutOff) / IdealCutOff:P2}");
 
         // Close to the ideal, because the rod ratio is the one that cancels the
-        // leading non-ideal multipole - but not on it, because cancelling the
+        // leading non-ideal multipole - but not on it, because canceling the
         // 12-pole leaves the 20-pole and a grounded housing.
         Assert.InRange(cutOff, 0.85, 0.96);
     }
@@ -187,7 +187,7 @@ public sealed class DrivenQuadrupoleStudy(ITestOutputHelper output)
     public void AnUnstableIonEndsOnANamedRod()
     {
         // What "unstable" means once electrodes are solid. On an ideal field an
-        // unstable ion simply leaves the aperture, which is a modelling convention;
+        // unstable ion simply leaves the aperture, which is a modeling convention;
         // here it hits metal, and the run says which rod.
         var struckAny = false;
 

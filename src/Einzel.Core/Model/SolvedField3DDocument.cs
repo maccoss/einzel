@@ -68,9 +68,9 @@ public sealed record SolvedField3DDocument
     /// <summary>Mirror the solved half about this plane along x, or omit for none.</summary>
     /// <remarks>
     /// <para>
-    /// <b>Solve half an instrument and reflect it.</b> An analyser symmetric about a plane
+    /// <b>Solve half an instrument and reflect it.</b> An analyzer symmetric about a plane
     /// costs twice what it needs to, and in a volume solve halving the domain halves the
-    /// dominant cost - on a 3-D Astral, where the solve is 94 per cent of a run, this is the
+    /// dominant cost - on a 3-D Astral, where the solve is 94 percent of a run, this is the
     /// cheapest factor of two there is.
     /// </para>
     /// <para>
@@ -86,7 +86,7 @@ public sealed record SolvedField3DDocument
     /// <para>
     /// <b>The default is a grounded box, and a grounded box is a third electrode.</b> That
     /// is right for a device inside a housing and wrong for one whose geometry is invariant
-    /// along an axis: a stripe electrode running the length of an analyser's drift makes the
+    /// along an axis: a stripe electrode running the length of an analyzer's drift makes the
     /// field independent of the drift direction, so grounding those faces imposes an axial
     /// field the real instrument does not have — and an ion drifts the wrong way.
     /// </para>
@@ -167,13 +167,13 @@ public sealed record HoleDocument
     public QuantityValue? MaxZ { get; init; }
 
     /// <summary>A sphere's or cylinder's center x.</summary>
-    public QuantityValue? CentreX { get; init; }
+    public QuantityValue? CenterX { get; init; }
 
     /// <summary>A sphere's or cylinder's center y.</summary>
-    public QuantityValue? CentreY { get; init; }
+    public QuantityValue? CenterY { get; init; }
 
     /// <summary>A sphere's or cylinder's center z.</summary>
-    public QuantityValue? CentreZ { get; init; }
+    public QuantityValue? CenterZ { get; init; }
 
     /// <summary>A sphere's or cylinder's radius.</summary>
     public QuantityValue? Radius { get; init; }
@@ -256,14 +256,14 @@ public sealed record Electrode3DDocument : ITappedElectrode
     /// <summary>Box: upper z bound.</summary>
     public QuantityValue? MaxZ { get; init; }
 
-    /// <summary>Sphere or cylinder: centre x.</summary>
-    public QuantityValue? CentreX { get; init; }
+    /// <summary>Sphere or cylinder: center x.</summary>
+    public QuantityValue? CenterX { get; init; }
 
-    /// <summary>Sphere or cylinder: centre y.</summary>
-    public QuantityValue? CentreY { get; init; }
+    /// <summary>Sphere or cylinder: center y.</summary>
+    public QuantityValue? CenterY { get; init; }
 
-    /// <summary>Sphere or cylinder: centre z.</summary>
-    public QuantityValue? CentreZ { get; init; }
+    /// <summary>Sphere or cylinder: center z.</summary>
+    public QuantityValue? CenterZ { get; init; }
 
     /// <summary>Sphere or cylinder: radius.</summary>
     public QuantityValue? Radius { get; init; }
@@ -289,8 +289,8 @@ public sealed record Electrode3DDocument : ITappedElectrode
     /// </para>
     /// <para>
     /// <b>What it is for</b> is a plate deliberately not parallel to another - an
-    /// asymmetric-track analyser's mirrors converge by a couple of hundred microns over a
-    /// third of a metre, and that convergence is the mechanism rather than a tolerance.
+    /// asymmetric-track analyzer's mirrors converge by a couple of hundred microns over a
+    /// third of a meter, and that convergence is the mechanism rather than a tolerance.
     /// A tilt far below one cell is still resolved, because the surface is a cut cell.
     /// </para>
     /// </remarks>
@@ -425,11 +425,11 @@ public sealed record Electrode3DDocument : ITappedElectrode
     /// <para>
     /// A fraction rather than radians or degrees, because every use of it is a
     /// fraction: a quadrupole pair is a half out, a three-phase guide is a third,
-    /// and a travelling wave is a ramp from zero to one along its length.
+    /// and a traveling wave is a ramp from zero to one along its length.
     /// </para>
     /// <para>
     /// <b>An expression, like every other placement.</b> It was a plain number
-    /// until a travelling-wave guide needed one, and that is precisely the case a
+    /// until a traveling-wave guide needed one, and that is precisely the case a
     /// ramp along the length exists for - a phase that cannot depend on the repeat
     /// index cannot ramp, so the device this field was documented for was the one
     /// device it could not express. Section 9 already says every placement is an
@@ -442,7 +442,7 @@ public sealed record Electrode3DDocument : ITappedElectrode
     /// <remarks>
     /// The long form, for a structure driven by more than one generator - a trap whose
     /// ring carries the main drive while its endcaps carry a supplementary excitation,
-    /// or a guide superposing a fast confining field on a slow travelling wave. The
+    /// or a guide superposing a fast confining field on a slow traveling wave. The
     /// short <c>driveAmplitude</c> and <c>drivePhase</c> above stay for the common
     /// single-generator case, and declaring both is refused rather than merged: a
     /// document that says an electrode taps one generator and also three has no default
@@ -454,25 +454,25 @@ public sealed record Electrode3DDocument : ITappedElectrode
 /// <summary>A three-dimensional solved field, validated and reduced to SI.</summary>
 public sealed record CompiledSolvedField3D
 {
-    /// <summary>Solve domain, in metres.</summary>
+    /// <summary>Solve domain, in meters.</summary>
     public required double MinX { get; init; }
 
-    /// <summary>Solve domain, in metres.</summary>
+    /// <summary>Solve domain, in meters.</summary>
     public required double MinY { get; init; }
 
-    /// <summary>Solve domain, in metres.</summary>
+    /// <summary>Solve domain, in meters.</summary>
     public required double MinZ { get; init; }
 
-    /// <summary>Solve domain, in metres.</summary>
+    /// <summary>Solve domain, in meters.</summary>
     public required double MaxX { get; init; }
 
-    /// <summary>Solve domain, in metres.</summary>
+    /// <summary>Solve domain, in meters.</summary>
     public required double MaxY { get; init; }
 
-    /// <summary>Solve domain, in metres.</summary>
+    /// <summary>Solve domain, in meters.</summary>
     public required double MaxZ { get; init; }
 
-    /// <summary>Node spacing, in metres.</summary>
+    /// <summary>Node spacing, in meters.</summary>
     public required double CellSize { get; init; }
 
     /// <summary>Relative residual the solve must reach.</summary>
@@ -500,7 +500,7 @@ public sealed record CompiledSolvedField3D
     /// </remarks>
     public IReadOnlyList<BoundaryKind> Faces { get; init; } = [];
 
-    /// <summary>Where to mirror the solved half, in metres along x, or null for none.</summary>
+    /// <summary>Where to mirror the solved half, in meters along x, or null for none.</summary>
     public double? ReflectAboutX { get; init; }
 }
 

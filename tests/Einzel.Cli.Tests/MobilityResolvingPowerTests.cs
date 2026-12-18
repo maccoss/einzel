@@ -15,7 +15,7 @@ namespace Einzel.Cli.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A trapped ion mobility analyser releases an ion of mobility <c>K</c> when its ramped
+/// A trapped ion mobility analyzer releases an ion of mobility <c>K</c> when its ramped
 /// field can no longer hold it, at a parameter value proportional to <c>1/K</c>, so
 /// <c>K/dK</c> is <c>V/dV</c>: the ramped parameter at the arrival peak over how far it
 /// moves during the peak's width. That figure needs the sequenced run's arrivals, and the
@@ -39,7 +39,7 @@ namespace Einzel.Cli.Tests;
 /// path at the gas speed - about 900 us on the shipped geometry. On a 1500 us ramp that
 /// lands the arrival peak 250 us after the ramp has ended, where the release parameter is
 /// undefined; the figure says so and reports nothing rather than extrapolating the ramp to
-/// a negative voltage. That is tested as a behaviour rather than treated as a failed
+/// a negative voltage. That is tested as a behavior rather than treated as a failed
 /// attempt at the positive case, which uses a longer ramp and a shorter exit path.
 /// </para>
 /// </remarks>
@@ -56,7 +56,7 @@ public sealed class MobilityResolvingPowerTests(ITestOutputHelper output) : IDis
         }
     }
 
-    /// <summary>How the scaffolded analyser is shaped for one test.</summary>
+    /// <summary>How the scaffolded analyzer is shaped for one test.</summary>
     /// <param name="Sequence">Whether the model declares a sequence at all.</param>
     /// <param name="Ramp">Whether the elute phase ramps, or holds like the others.</param>
     /// <param name="EluteUs">How long the elute phase lasts.</param>

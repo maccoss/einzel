@@ -22,12 +22,12 @@ namespace Einzel.Library.Tests;
 /// of about 270 ms — so twenty-one ions took 5.23 s to do one solve's worth of work and
 /// twenty-one flights. Hoisting it took the same figure to 1.53 s with every value
 /// <b>bit-identical</b>, and the per-ion cost now falls with the ion count as the one
-/// fixed solve amortises.
+/// fixed solve amortizes.
 /// </para>
 /// <para>
 /// It matters most where this project is going. The saving is the solve, so it grows with
 /// it: on a volume geometry whose solve is seconds and whose flight is milliseconds it
-/// approaches the member count. A 240-evaluation optimiser run at nine members was paying
+/// approaches the member count. A 240-evaluation optimizer run at nine members was paying
 /// 2,160 solves for 240 distinct fields.
 /// </para>
 /// </remarks>
@@ -57,7 +57,7 @@ public sealed class SweepSolveCostTests(ITestOutputHelper output)
     /// 627.9 ms, seven times this workstation's 30 and 77 against a third of its 68 ms solve
     /// - so the marginal member read 0.98 solves against 0.04 here, on a build that does not
     /// solve per member (the same 0.04 on <c>main</c>). Taken round by round, a load that
-    /// lasts long enough to slow one piece slows its neighbours in the same round too. Even so
+    /// lasts long enough to slow one piece slows its neighbors in the same round too. Even so
     /// it failed again on Windows CI, so no assertion rests on it now: the timings are printed
     /// for information, and the test counts field assemblies instead.
     /// </para>
@@ -209,7 +209,7 @@ public sealed class SweepSolveCostTests(ITestOutputHelper output)
     /// where <c>dt</c> is a difference of nearly-equal flight times, so <b>catastrophic
     /// cancellation amplifies a last-bit difference into a per-mille one</b> — and last-bit
     /// differences across platforms are ordinary, since <c>exp</c>, <c>pow</c> and friends are
-    /// not bit-specified and the JIT makes its own vectorisation and FMA choices.
+    /// not bit-specified and the JIT makes its own vectorization and FMA choices.
     /// </para>
     /// <para>
     /// So the regression guard is on the quantity that does <i>not</i> cancel. A flight time
@@ -274,8 +274,8 @@ public sealed class SweepSolveCostTests(ITestOutputHelper output)
             $"{template,-20} {ions,3} ions   R = {r!.Value,12:N2}   expected {expected,12:N2}"
             + $"   ({Math.Abs(r.Value - expected) / expected:P3})");
 
-        // One per cent, from the cancellation rather than from taste. Linux and Windows
-        // differ by up to 0.4 per cent here for the reason in the class remarks, while a
+        // One percent, from the cancellation rather than from taste. Linux and Windows
+        // differ by up to 0.4 percent here for the reason in the class remarks, while a
         // sweep that had stopped varying the energy would report an enormous R - so the
         // band is wide enough to be portable and narrow enough to catch that.
         Assert.Equal(expected, r.Value, 0.01 * expected);

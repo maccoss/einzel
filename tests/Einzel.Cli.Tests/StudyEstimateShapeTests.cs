@@ -105,7 +105,7 @@ public sealed class StudyEstimateShapeTests(ITestOutputHelper output) : IDisposa
     /// The MR-TOF example is analytic, so there is no solve and an evaluation is the compile
     /// plus the flights alone. That makes the reconciliation tight: whatever is left of the
     /// per-evaluation figure after taking out <c>members</c> flights must be the compile,
-    /// which is milliseconds. Under the old behaviour the residual was
+    /// which is milliseconds. Under the old behavior the residual was
     /// <c>members x (sampled - nominal)</c> instead.
     /// </para>
     /// </remarks>

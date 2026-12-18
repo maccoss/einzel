@@ -7,7 +7,7 @@ namespace Einzel.Cli.Tests;
 
 /// <summary>
 /// A diffusive phase may ramp a parameter, and a sequenced model that stays diffusive is a
-/// sequenced run. Together those are a mobility analyser's elution scan.
+/// sequenced run. Together those are a mobility analyzer's elution scan.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -40,7 +40,7 @@ public sealed class TimsElutionTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
-    /// The shipped analyser with a short, coarse elution sequence: hold, then walk the exit
+    /// The shipped analyzer with a short, coarse elution sequence: hold, then walk the exit
     /// potential to zero. Coarse so two runs fit in a test, and started at the parking point
     /// so no time is spent on the approach.
     /// </summary>
@@ -185,9 +185,9 @@ public sealed class TimsElutionTests(ITestOutputHelper output) : IDisposable
         var total = bins.Sum(b => b.Ions);
         var running = 0.0;
         var onsetUs = bins.First(b => (running += b.Ions) >= 0.01 * total).Us;
-        output.WriteLine($"onset (1 per cent of arrivals) at {onsetUs:F0} us");
+        output.WriteLine($"onset (1 percent of arrivals) at {onsetUs:F0} us");
 
-        Assert.True(onsetUs > 100.0, "one per cent of the ions had arrived before the hold ended, so the trap did not hold");
+        Assert.True(onsetUs > 100.0, "one percent of the ions had arrived before the hold ended, so the trap did not hold");
     }
 
     /// <summary>

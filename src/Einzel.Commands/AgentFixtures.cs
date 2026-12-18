@@ -57,7 +57,7 @@ internal static class AgentFixtures
         """;
 
     /// <summary>
-    /// The same drift tube with its acceleration potential in millimetres.
+    /// The same drift tube with its acceleration potential in millimeters.
     /// </summary>
     /// <remarks>
     /// The fault is one token. Everything needed to repair it is in the error the

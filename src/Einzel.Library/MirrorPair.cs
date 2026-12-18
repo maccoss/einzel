@@ -9,7 +9,7 @@ namespace Einzel.Library;
 /// <summary>The outcome of flying one ion through a mirror pair.</summary>
 /// <param name="Arrived">Whether the ion reached the detector.</param>
 /// <param name="FlightTimeSeconds">Elapsed flight time.</param>
-/// <param name="DriftDistanceMetres">Drift the ion advanced, which sets the analyzer's length that way.</param>
+/// <param name="DriftDistanceMeters">Drift the ion advanced, which sets the analyzer's length that way.</param>
 /// <param name="Reflections">Reflections completed.</param>
 /// <param name="EnergyDrift">Largest relative energy drift over the flight.</param>
 /// <param name="Outcome">
@@ -21,7 +21,7 @@ namespace Einzel.Library;
 public sealed record MirrorPairFlight(
     bool Arrived,
     double FlightTimeSeconds,
-    double DriftDistanceMetres,
+    double DriftDistanceMeters,
     int Reflections,
     double EnergyDrift,
     TrajectoryOutcome Outcome = TrajectoryOutcome.StopConditionMet)
@@ -65,7 +65,7 @@ public sealed class MirrorPair
 
     /// <summary>Builds a pair from one solved mirror.</summary>
     /// <param name="mirror">The mirror, entered from positive x.</param>
-    /// <param name="capToCap">Distance between the two mirror entrances, in metres.</param>
+    /// <param name="capToCap">Distance between the two mirror entrances, in meters.</param>
     /// <exception cref="ArgumentNullException"><paramref name="mirror"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The separation is not positive.</exception>
     public MirrorPair(PlanarMirror mirror, double capToCap)
@@ -97,7 +97,7 @@ public sealed class MirrorPair
     /// <summary>The mirror both halves are built from.</summary>
     public PlanarMirror Mirror { get; }
 
-    /// <summary>Distance between the mirror entrances, in metres.</summary>
+    /// <summary>Distance between the mirror entrances, in meters.</summary>
     public double CapToCap { get; }
 
     /// <summary>The combined field.</summary>
@@ -113,8 +113,8 @@ public sealed class MirrorPair
     /// The cap-to-cap distance that puts a mirror pair at its first-order energy
     /// focus, given a turning depth.
     /// </summary>
-    /// <param name="turningDepth">Depth the ion reaches in each mirror, in metres.</param>
-    /// <returns>The separation, in metres.</returns>
+    /// <param name="turningDepth">Depth the ion reaches in each mirror, in meters.</param>
+    /// <returns>The separation, in meters.</returns>
     /// <remarks>
     /// Four penetration depths, the same condition a single-stage reflectron
     /// obeys and for the same reason: the drift time falls with velocity while the

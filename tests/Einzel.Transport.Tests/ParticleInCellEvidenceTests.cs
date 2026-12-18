@@ -93,7 +93,7 @@ public sealed class ParticleInCellEvidenceTests(ITestOutputHelper output)
     [Fact]
     public void AMemberThatLeavesTheBoxFeelsThePacketWithoutASolve()
     {
-        // One member of 2,000 carried past the box moves the RMS radius under one per cent, so no
+        // One member of 2,000 carried past the box moves the RMS radius under one percent, so no
         // solve; it was gathered a field of exactly zero.
         var positions = Ball(2000, 1e-3, seed: 11);
         var grid = new ParticleInCell(1.0e6, positions.Length, Elementary, 500.0 * Dalton, nodes: 16);
@@ -154,12 +154,12 @@ public sealed class ParticleInCellEvidenceTests(ITestOutputHelper output)
     public void APacketThatFocusesBetweenSolvesIsReported()
     {
         // From review: spreads of 0.34, 0.34 and 1 mm squeezed to 0.001, 0.34 and 1 mm move the
-        // RMS radius under five per cent, so no solve, and thinness was measured only at solves.
+        // RMS radius under five percent, so no solve, and thinness was measured only at solves.
         var random = new Random(17);
         var round = Enumerable.Range(0, 1000).Select(_ => new Vec3(Gauss(random) * 0.34e-3, Gauss(random) * 0.34e-3, Gauss(random) * 1e-3)).ToArray();
         var focused = round.Select(p => new Vec3(p.X * (0.001 / 0.34), p.Y, p.Z)).ToArray();
 
-        // A ten per cent refresh tolerance, so the squeeze is sure to prompt no solve.
+        // A ten percent refresh tolerance, so the squeeze is sure to prompt no solve.
         var grid = new ParticleInCell(1.0e5, round.Length, Elementary, 500.0 * Dalton, nodes: 32, refreshTolerance: 0.1);
         Accelerate(grid, round);
         Assert.Empty(grid.Warnings());

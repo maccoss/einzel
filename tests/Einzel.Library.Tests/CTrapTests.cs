@@ -81,7 +81,7 @@ public sealed class CTrapTests(ITestOutputHelper output)
         return (result, recorder.Samples);
     }
 
-    /// <summary>Distance from the arc the trap axis follows, in metres.</summary>
+    /// <summary>Distance from the arc the trap axis follows, in meters.</summary>
     private static double OffAxis(in Vec3 p, double bendRadius) =>
         Math.Abs(Math.Sqrt((p.X * p.X) + (p.Y * p.Y)) - bendRadius);
 
@@ -213,7 +213,7 @@ public sealed class CTrapTests(ITestOutputHelper output)
     /// <para>
     /// The size of the effect is set by geometry rather than by tuning: over an arc length
     /// L a straight line departs from a circle of radius R by about L squared over 2R,
-    /// which for this template is millimetres against an inscribed radius of three. So the
+    /// which for this template is millimeters against an inscribed radius of three. So the
     /// unguided ion cannot reach the end whatever else is true.
     /// </para>
     /// </remarks>
@@ -279,7 +279,7 @@ public sealed class CTrapTests(ITestOutputHelper output)
 
         // Against the GUIDED ion rather than against its own worst, which was the third
         // wrong version of this assertion. The unguided ion strikes a rod at 25.9 us, so
-        // the second half of its path begins when it is already most of a millimetre out
+        // the second half of its path begins when it is already most of a millimeter out
         // - its own worst is not a scale it ever returns from, it is simply where it
         // stopped. What means something is that one of these two comes back to the axis
         // and the other never approaches it.
@@ -316,8 +316,8 @@ public sealed class CTrapTests(ITestOutputHelper output)
         var launch = new PhaseState(
             model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
 
-        // No detector: an ejected ion flies inward toward the arc centre, which is where
-        // the analyser would be and where this model has nothing at all. What is wanted is
+        // No detector: an ejected ion flies inward toward the arc center, which is where
+        // the analyzer would be and where this model has nothing at all. What is wanted is
         // the whole path, so the stop function never fires.
         var recorder = new TrajectoryRecorder(stepUs * 1e-6, capacity: 8192);
 
@@ -375,12 +375,12 @@ public sealed class CTrapTests(ITestOutputHelper output)
     /// <summary>RMS distance of a set of points from their own centroid.</summary>
     private static double Extent(Vec3[] points)
     {
-        var centre = Centroid(points);
+        var center = Centroid(points);
         var sum = 0.0;
 
         foreach (var p in points)
         {
-            var d = p - centre;
+            var d = p - center;
             sum += Vec3.Dot(d, d);
         }
 
@@ -388,14 +388,14 @@ public sealed class CTrapTests(ITestOutputHelper output)
     }
 
     /// <summary>What an ejected packet does: where it is narrowest and how narrow.</summary>
-    /// <param name="LaunchExtent">RMS spread of the ions at launch, in metres.</param>
-    /// <param name="Waist">RMS spread at its narrowest, in metres.</param>
-    /// <param name="Travelled">Distance the packet centroid covered to get there.</param>
-    /// <param name="WaistRadius">Where that is, as a radius from the arc centre.</param>
+    /// <param name="LaunchExtent">RMS spread of the ions at launch, in meters.</param>
+    /// <param name="Waist">RMS spread at its narrowest, in meters.</param>
+    /// <param name="Traveled">Distance the packet centroid covered to get there.</param>
+    /// <param name="WaistRadius">Where that is, as a radius from the arc center.</param>
     private sealed record FocusResult(
         double LaunchExtent,
         double Waist,
-        double Travelled,
+        double Traveled,
         double WaistRadius)
     {
         /// <summary>How much narrower the packet is at its waist than at launch.</summary>
@@ -411,7 +411,7 @@ public sealed class CTrapTests(ITestOutputHelper output)
     private FocusResult MeasureFocus(
         double bendMm, double rfVolts, double phase, bool trace, double slotMm = 0.5)
     {
-        const double Spread = 0.04;   // half turns either side of the slot centre
+        const double Spread = 0.04;   // half turns either side of the slot center
         const double EjectVolts = 60.0;
 
         var offsets = new[] { -Spread, -Spread / 2.0, 0.0, Spread / 2.0, Spread };
@@ -480,11 +480,11 @@ public sealed class CTrapTests(ITestOutputHelper output)
 
             if (trace && k % 40 == 0)
             {
-                var centre = Centroid(here);
+                var center = Centroid(here);
 
                 output.WriteLine(
                     $"  {t * 1e6,7:F3}   "
-                    + $"{Math.Sqrt((centre.X * centre.X) + (centre.Y * centre.Y)) * 1e3,13:F3}"
+                    + $"{Math.Sqrt((center.X * center.X) + (center.Y * center.Y)) * 1e3,13:F3}"
                     + $"   {extent * 1e3,16:F4}");
             }
         }
@@ -549,8 +549,8 @@ public sealed class CTrapTests(ITestOutputHelper output)
         var bend = bendMm * 1e-3;
 
         output.WriteLine(
-            $"waist {focus.Waist * 1e3:F4} mm, {focus.Travelled * 1e3:F3} mm from launch "
-            + $"= {focus.Travelled / bend:F3} bend radii, "
+            $"waist {focus.Waist * 1e3:F4} mm, {focus.Traveled * 1e3:F3} mm from launch "
+            + $"= {focus.Traveled / bend:F3} bend radii, "
             + $"{focus.WaistRadius * 1e3:F3} mm from the arc center "
             + $"= {focus.WaistRadius / bend:F3} of one");
 
@@ -569,7 +569,7 @@ public sealed class CTrapTests(ITestOutputHelper output)
         // of travel, ending on the center of curvature. Both are asserted because either
         // alone is weak - a packet could travel the right distance in the wrong direction,
         // and a packet could end near the center by starting near it.
-        Assert.Equal(1.0, focus.Travelled / bend, 1);
+        Assert.Equal(1.0, focus.Traveled / bend, 1);
 
         Assert.True(
             focus.WaistRadius < 0.05 * bend,
@@ -598,21 +598,21 @@ public sealed class CTrapTests(ITestOutputHelper output)
     {
         const double BendMm = 20.0;
 
-        var travelled = new List<double>();
+        var traveled = new List<double>();
 
         foreach (var slotMm in (double[])[0.25, 0.5, 1.0])
         {
             var focus = MeasureFocus(BendMm, rfVolts: 0.0, phase: 0.0, trace: false, slotMm: slotMm);
 
-            travelled.Add(focus.Travelled);
+            traveled.Add(focus.Traveled);
 
             output.WriteLine(
                 $"  slot half-width {slotMm:F2} mm: waist {focus.Waist * 1e3:F4} mm at "
-                + $"{focus.Travelled * 1e3:F3} mm = {focus.Travelled / (BendMm * 1e-3):F3} "
+                + $"{focus.Traveled * 1e3:F3} mm = {focus.Traveled / (BendMm * 1e-3):F3} "
                 + $"bend radii, {focus.Convergence:F1}x");
         }
 
-        var spread = travelled.Max() / travelled.Min();
+        var spread = traveled.Max() / traveled.Min();
 
         output.WriteLine($"a fourfold change of slot moves the focus {spread:F3}x");
 
@@ -661,25 +661,25 @@ public sealed class CTrapTests(ITestOutputHelper output)
 
         output.WriteLine(
             $"  drive off       : {quiet.Convergence,6:F1}x at "
-            + $"{quiet.Travelled * 1e3,7:F2} mm");
+            + $"{quiet.Traveled * 1e3,7:F2} mm");
 
-        var travelled = new List<double>();
+        var traveled = new List<double>();
         var convergence = new List<double>();
 
         foreach (var phase in phases)
         {
             var driven = MeasureFocus(20.0, rfVolts: 500.0, phase: phase, trace: false);
 
-            travelled.Add(driven.Travelled);
+            traveled.Add(driven.Traveled);
             convergence.Add(driven.Convergence);
 
             output.WriteLine(
                 $"  drive on, {phase:F2} ht: {driven.Convergence,6:F1}x at "
-                + $"{driven.Travelled * 1e3,7:F2} mm");
+                + $"{driven.Traveled * 1e3,7:F2} mm");
         }
 
-        var phaseSpread = travelled.Max() / travelled.Min();
-        var driveShift = quiet.Travelled / travelled.Max();
+        var phaseSpread = traveled.Max() / traveled.Min();
+        var driveShift = quiet.Traveled / traveled.Max();
 
         output.WriteLine(
             $"the drive moves the focus {driveShift:F2}x; over a whole RF cycle the phase "
@@ -712,11 +712,11 @@ public sealed class CTrapTests(ITestOutputHelper output)
         // not both of them being nothing.
         Assert.True(
             driveShift > 1.1,
-            $"the quiet ejection focused at {quiet.Travelled * 1e3:F2} mm and the driven "
-            + $"one at {travelled.Max() * 1e3:F2} mm, {driveShift:F2}x apart");
+            $"the quiet ejection focused at {quiet.Traveled * 1e3:F2} mm and the driven "
+            + $"one at {traveled.Max() * 1e3:F2} mm, {driveShift:F2}x apart");
     }
 
-    /// <summary>What the C-trap hands an orbital analyser, in the analyser's own currency.</summary>
+    /// <summary>What the C-trap hands an orbital analyzer, in the analyzer's own currency.</summary>
     /// <remarks>
     /// <para>
     /// <b>The two instruments cannot be composed into one document</b> — an exact analytic
@@ -727,16 +727,16 @@ public sealed class CTrapTests(ITestOutputHelper output)
     /// </para>
     /// <para>
     /// <b>That currency turns out to be time, not space</b>, and the reason is the
-    /// analyser's defining property. In a quadro-logarithmic field the axial frequency
+    /// analyzer's defining property. In a quadro-logarithmic field the axial frequency
     /// depends on nothing but m/q — not on the orbit radius, not on the axial amplitude,
     /// not on the energy — which `QuadroLogarithmicFieldTests` pins directly. So an
-    /// analyser is indifferent to almost everything an injected packet varies in. Two ions
+    /// analyzer is indifferent to almost everything an injected packet varies in. Two ions
     /// at the same frequency still cancel if they start at different <b>phases</b>, and
     /// phase is set by when an ion arrived.
     /// </para>
     /// <para>
     /// So the injection specification is a single ratio: the packet's spread in arrival
-    /// time over the analyser's axial period. The image current is the sum of each ion's
+    /// time over the analyzer's axial period. The image current is the sum of each ion's
     /// oscillation, so its amplitude is the modulus of the mean of exp(i omega t) — 1 for a
     /// packet that arrived together, 0 for one smeared over a whole cycle.
     /// </para>
@@ -751,7 +751,7 @@ public sealed class CTrapTests(ITestOutputHelper output)
     /// ion sits the same distance from the rods whether the trap is bent or straight, so
     /// they fall through the same potential either way and a straight trap would arrive
     /// just as together. The 60 ns measured here is the <i>slot's</i> doing — ions nearer
-    /// its edge see a different fringe than ions at its centre. The curvature buys
+    /// its edge see a different fringe than ions at its center. The curvature buys
     /// something else, measured separately in
     /// <see cref="CurvatureFocusesTheEjectedPacket"/>: a packet 20.8 times narrower in
     /// space, which is about passing an entrance aperture rather than about frequency.
@@ -761,19 +761,19 @@ public sealed class CTrapTests(ITestOutputHelper output)
     /// field the axial frequency is exactly amplitude-independent, so a spatially broad
     /// packet is not a dephased one — ions launched from different axial offsets oscillate
     /// at one frequency and stay in step, and only their amplitudes differ. A real
-    /// analyser's field imperfections make the frequency weakly amplitude-dependent and
+    /// analyzer's field imperfections make the frequency weakly amplitude-dependent and
     /// give spatial compactness a second job; this model has no such imperfection and
     /// should not be read as if it did.
     /// </para>
     /// </remarks>
     [Fact]
-    public void TheEjectedPacketArrivesInsideTheAnalysersAxialPeriod()
+    public void TheEjectedPacketArrivesInsideTheAnalyzersAxialPeriod()
     {
-        // The analyser's half, from its own template.
-        var analyser = ModelJson.Parse(DeviceTemplates.Read("orbital-trap"));
-        var analyserModel = ModelValidator.Validate(analyser).Model!;
+        // The analyzer's half, from its own template.
+        var analyzer = ModelJson.Parse(DeviceTemplates.Read("orbital-trap"));
+        var analyzerModel = ModelValidator.Validate(analyzer).Model!;
 
-        var axialPeriod = analyserModel.Parameters["axialPeriod"].SiValue;
+        var axialPeriod = analyzerModel.Parameters["axialPeriod"].SiValue;
 
         Assert.True(axialPeriod > 0.0, "the orbital trap declares an axial period");
 
@@ -781,7 +781,7 @@ public sealed class CTrapTests(ITestOutputHelper output)
         var quiet = MeasureEjection(bendMm: 20.0, rfVolts: 0.0);
         var driven = MeasureEjection(bendMm: 20.0, rfVolts: 500.0);
 
-        output.WriteLine($"analyser axial period          {axialPeriod * 1e6,9:F4} us");
+        output.WriteLine($"analyzer axial period          {axialPeriod * 1e6,9:F4} us");
 
         foreach (var (name, run) in new[] { ("drive off", quiet), ("drive on ", driven) })
         {
@@ -809,7 +809,7 @@ public sealed class CTrapTests(ITestOutputHelper output)
 
         // The packet arrives well inside one axial period, so every ion begins its
         // oscillation at essentially the same phase and the image current does not cancel.
-        // This is the whole content of "the C-trap can inject this analyser".
+        // This is the whole content of "the C-trap can inject this analyzer".
         Assert.True(
             quiet.Spread < 0.1 * axialPeriod,
             $"the ejected packet is spread over {quiet.Spread * 1e9:F1} ns against an axial "
@@ -818,7 +818,7 @@ public sealed class CTrapTests(ITestOutputHelper output)
             + "oscillations at different phases and the image current would cancel");
     }
 
-    /// <summary>An ejection, reported in the currency an analyser cares about.</summary>
+    /// <summary>An ejection, reported in the currency an analyzer cares about.</summary>
     private static (double Spread, List<double> Times) MeasureEjection(double bendMm, double rfVolts)
     {
         const double Spread = 0.04;

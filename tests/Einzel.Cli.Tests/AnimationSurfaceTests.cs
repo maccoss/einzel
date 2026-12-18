@@ -243,7 +243,7 @@ public sealed class AnimationSurfaceTests : IDisposable
 
         Assert.Equal(33, files.Count);
 
-        static (int Contours, double Centre, double Width, string Levels) Density(string file)
+        static (int Contours, double Center, double Width, string Levels) Density(string file)
         {
             var text = File.ReadAllText(file);
 
@@ -253,7 +253,7 @@ public sealed class AnimationSurfaceTests : IDisposable
                 System.Text.RegularExpressions.RegexOptions.Singleline);
 
             var levels = System.Text.RegularExpressions.Regex.Match(
-                text, @"density contours, ions per cubic metre: ([^\r\n]*)");
+                text, @"density contours, ions per cubic meter: ([^\r\n]*)");
 
             if (!group.Success)
             {
@@ -280,8 +280,8 @@ public sealed class AnimationSurfaceTests : IDisposable
 
         // It drifts down the tube...
         Assert.True(
-            middle.Centre - first.Centre > 40.0,
-            $"the packet moved only {middle.Centre - first.Centre:F1} mm on the page");
+            middle.Center - first.Center > 40.0,
+            $"the packet moved only {middle.Center - first.Center:F1} mm on the page");
 
         // ...and it spreads as it goes, which is the other half of what the mode
         // computes and the half a trajectory cannot show at all.

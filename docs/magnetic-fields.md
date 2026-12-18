@@ -22,7 +22,7 @@ element looks like this:
 ## What exists
 
 - **A dimension and units.** `Dimension.MagneticFluxDensity` (kg s^-2 A^-1, so that
-  a velocity times a tesla is a volt per metre) and the units `T`, `mT`, `uT`/`µT`,
+  a velocity times a tesla is a volt per meter) and the units `T`, `mT`, `uT`/`µT`,
   `G` (exactly 1e-4 T) and `kG`. A flux density written in V/m is a
   `UNITS_INCOMPATIBLE` error at `/fields/N/fluxDensity`.
 - **`IMagneticField`** (`Einzel.Fields.Magnetic`), separate from
@@ -56,7 +56,7 @@ element looks like this:
    `|B(x)|` the flux density at the start of the step - not a global bound: a bound
    summed over two disjoint magnets capped every step at the period of a field that
    exists nowhere, and a small magnet capped every step of a long beamline around it
-   (`ASmallMagnetDoesNotCapTheStepsOfTheBeamlineAroundIt`: 4 steps over the metre
+   (`ASmallMagnetDoesNotCapTheStepsOfTheBeamlineAroundIt`: 4 steps over the meter
    with no magnet, 4 with a 1 T magnet beside the path, 7 through a 2 mm one; with the
    global cap restored that test and `TwoDisjointMagnetsCapEachAtItsOwnPeriod` fail).
    Twenty for the RF reason: it is a guard against an error estimate fooled by a step
@@ -102,7 +102,7 @@ element looks like this:
    sector 225 steps (0 rejected, 2,359 evaluations) where it took 244 (38 rejected,
    2,764). "A hair ahead" because the ion is ON the face exactly when it has just
    landed there, and a box contains its boundary: leaving a 2 mm magnet the next step
-   carried its B out into the field beyond and kicked the ion 44 per cent too hard.
+   carried its B out into the field beyond and kicked the ion 44 percent too hard.
 
    **The landing is now load-bearing**, which it was not: with the face withheld from
    the discontinuity, the sector's exit is 1.5e-4 off in y with an exit angle of
@@ -113,7 +113,7 @@ element looks like this:
    velocity (`IMagneticField.MagnetHalfwayLength`, with the present acceleration
    allowed for): it may cross the entrance, and lands there, but not the exit as well,
    which the sign product would read as no crossing. In a uniform field the
-   controller grows a step to most of a metre and a 2 mm magnet in the way was skipped
+   controller grows a step to most of a meter and a 2 mm magnet in the way was skipped
    entirely (transverse kick 0 against `-omega L` = -1929.7 m/s); it is now the closed
    form to 1e-6.
 
@@ -326,7 +326,7 @@ each driven through `einzel test`:
 | Turning-point cap off wherever a magnet is declared, not only where B acts | both bit-identity tests (`AMagnetWithZeroFluxDensity...`, `AMagnetTheIonNeverEnters...`) |
 | Electric and magnetic surfaces composed by the nearer one's sign | `AMagnetAndAMirrorComposeTheirSignsAsAProduct`, the force-free magnet across the mirror plane (1.7e-10) |
 | Stages take B where they are rather than on the start's side | both electron flights (`StepSizeUnderflow`) |
-| The start's side taken at the ion rather than a hair ahead | the 2 mm magnet (kicked 44 per cent too hard) |
+| The start's side taken at the ion rather than a hair ahead | the 2 mm magnet (kicked 44 percent too hard) |
 | Approach cap (`MagnetHalfwayLength`) removed | the 2 mm magnet (skipped) |
 | Turning-point cap left on in a magnet | both E x B tests |
 | Validator's diffusive refusal removed | `TheDiffusiveModeRefusesAMagnet`; `einzel run` is still refused, by the engine backstop in `DriftDiffusion.Run` |
@@ -424,9 +424,9 @@ declared on an element kind that does not read it (a Wien filter written as one
 `uniform` element with a `fluxDensity` used to validate and fly with no magnet; every
 other kind-specific property is refused on the wrong kind the same way).
 
-| Path | Refused where | Why it cannot honour B |
+| Path | Refused where | Why it cannot honor B |
 | --- | --- | --- |
-| Diffusive transport mode, wholly or in any sequence phase | validator (asked over every mode the run uses); `DriftDiffusion.Run`, `MixtureDiffusion.Run`, `PonderomotiveField` | drift-diffusion takes a mobility times E; a magnetised (anisotropic) mobility is not built |
+| Diffusive transport mode, wholly or in any sequence phase | validator (asked over every mode the run uses); `DriftDiffusion.Run`, `MixtureDiffusion.Run`, `PonderomotiveField` | drift-diffusion takes a mobility times E; a magnetized (anisotropic) mobility is not built |
 | A mode-changing sequence's time-shifted legs | covered by the diffusive refusal; `TimeShiftedField` refuses to wrap a magnetic field | the wrapper answers `ITimeVaryingField` only |
 | `einzel compare` | `ModeComparison.Execute`, at `/fields/N` | one side is the diffusive mode |
 | A sequence phase that changes B, or moves an imported map | validator, at `/fields/N/fluxDensity` or `/fields/N/offset` | there is no time-varying B; following it would mean freezing it |
@@ -444,9 +444,9 @@ A staged electric field beside a magnet, every phase a trajectory, is flown as o
 flight through a `DrivenMagnetizedField` and is covered.
 
 Every other consumer of the assembled field hands it to `TrajectoryIntegrator` and so
-honours B unchanged: `einzel run` (single ion and cloud), `test`, `preview`,
+honors B unchanged: `einzel run` (single ion and cloud), `test`, `preview`,
 `estimate`'s pilot flight, every figure of merit and therefore every study (`scan`,
-`sweep`, `optimise`, `boundary`), `regime` (its path is flown with collisions and B
+`sweep`, `optimize`, `boundary`), `regime` (its path is flown with collisions and B
 together), the viewport and `render section`/`still`/`animation`, and MCP
 `model_preview`. Two consumers read the field rather than fly through it, and report B
 beside phi and E: **`einzel probe`** (`fluxDensityT` on every row, `Bx_T By_T Bz_T` in

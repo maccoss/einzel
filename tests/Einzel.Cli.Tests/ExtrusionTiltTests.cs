@@ -119,7 +119,7 @@ public sealed class ExtrusionTiltTests(ITestOutputHelper output)
     /// <remarks>
     /// Refused rather than ignored: a half-plane stands for a body of revolution about x,
     /// and rotating the half-plane about y does not rotate that body, so the document is
-    /// asking for something that does not exist. Silently honouring it would produce a
+    /// asking for something that does not exist. Silently honoring it would produce a
     /// field of no geometry at all.
     /// </remarks>
     [Fact]

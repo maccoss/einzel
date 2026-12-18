@@ -3,13 +3,13 @@ using System.Numerics;
 namespace Einzel.Fields.Solved;
 
 /// <summary>
-/// A uniform Cartesian grid in the x-y plane, in SI metres.
+/// A uniform Cartesian grid in the x-y plane, in SI meters.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Spec section 10 puts a finite-difference multigrid solver on a regular
-/// Cartesian or axisymmetric grid at the centre of Phase 1: straightforward to
-/// implement correctly, clean to parallelise, and semantically close enough to
+/// Cartesian or axisymmetric grid at the center of Phase 1: straightforward to
+/// implement correctly, clean to parallelize, and semantically close enough to
 /// SIMION that SIMION becomes a direct cross-validation target.
 /// </para>
 /// <para>
@@ -29,9 +29,9 @@ namespace Einzel.Fields.Solved;
 public sealed class Grid2D
 {
     /// <summary>Creates a grid with square cells.</summary>
-    /// <param name="originX">x of node 0, in metres.</param>
-    /// <param name="originY">y of node 0, in metres.</param>
-    /// <param name="spacing">Node spacing along both axes, in metres.</param>
+    /// <param name="originX">x of node 0, in meters.</param>
+    /// <param name="originY">y of node 0, in meters.</param>
+    /// <param name="spacing">Node spacing along both axes, in meters.</param>
     /// <param name="countX">Node count along x; at least 3.</param>
     /// <param name="countY">Node count along y; at least 3.</param>
     /// <exception cref="ArgumentOutOfRangeException">A count is below 3, or the spacing is not positive.</exception>
@@ -41,10 +41,10 @@ public sealed class Grid2D
     }
 
     /// <summary>Creates a grid with independent spacings.</summary>
-    /// <param name="originX">x of node 0, in metres.</param>
-    /// <param name="originY">y of node 0, in metres.</param>
-    /// <param name="spacingX">Node spacing along x, in metres.</param>
-    /// <param name="spacingY">Node spacing along y, in metres.</param>
+    /// <param name="originX">x of node 0, in meters.</param>
+    /// <param name="originY">y of node 0, in meters.</param>
+    /// <param name="spacingX">Node spacing along x, in meters.</param>
+    /// <param name="spacingY">Node spacing along y, in meters.</param>
     /// <param name="countX">Node count along x; at least 3.</param>
     /// <param name="countY">Node count along y; at least 3.</param>
     /// <exception cref="ArgumentOutOfRangeException">A count is below 3, or a spacing is not positive.</exception>
@@ -84,10 +84,10 @@ public sealed class Grid2D
     /// Creates a grid spanning a box, with the node count set by the refinement
     /// level so that coarsening is exact.
     /// </summary>
-    /// <param name="minX">Lower x bound, in metres.</param>
-    /// <param name="minY">Lower y bound, in metres.</param>
-    /// <param name="maxX">Upper x bound, in metres.</param>
-    /// <param name="maxY">Upper y bound, in metres.</param>
+    /// <param name="minX">Lower x bound, in meters.</param>
+    /// <param name="minY">Lower y bound, in meters.</param>
+    /// <param name="maxX">Upper x bound, in meters.</param>
+    /// <param name="maxY">Upper y bound, in meters.</param>
     /// <param name="intervalsX">Intervals along x; must be a positive power of two.</param>
     /// <param name="intervalsY">
     /// Intervals along y; must be a positive power of two. When omitted it follows
@@ -104,7 +104,7 @@ public sealed class Grid2D
     /// it. For a box whose aspect ratio did not suit, that was a long way from
     /// where it was asked to be: a 60 by 20 mm box at a 1 mm cell needs 21.3
     /// intervals in y, rounds to 32, and was solved as a 60 by 30 mm box. Fifty
-    /// per cent taller than declared, silently, and nothing checked.
+    /// percent taller than declared, silently, and nothing checked.
     /// </para>
     /// <para>
     /// Deriving the y spacing from the box instead makes the extent exact and
@@ -153,20 +153,20 @@ public sealed class Grid2D
     private double _declaredMaxX = double.NaN;
     private double _declaredMaxY = double.NaN;
 
-    /// <summary>x of node 0, in metres.</summary>
+    /// <summary>x of node 0, in meters.</summary>
     public double OriginX { get; }
 
-    /// <summary>y of node 0, in metres.</summary>
+    /// <summary>y of node 0, in meters.</summary>
     public double OriginY { get; }
 
-    /// <summary>Node spacing along x, in metres.</summary>
+    /// <summary>Node spacing along x, in meters.</summary>
     public double SpacingX { get; }
 
-    /// <summary>Node spacing along y, in metres.</summary>
+    /// <summary>Node spacing along y, in meters.</summary>
     public double SpacingY { get; }
 
     /// <summary>
-    /// The finer of the two spacings, in metres.
+    /// The finer of the two spacings, in meters.
     /// </summary>
     /// <remarks>
     /// What a step-size limit or a resolution claim should use. A field carries no
@@ -198,20 +198,20 @@ public sealed class Grid2D
     /// <summary>Total node count.</summary>
     public int NodeCount => CountX * CountY;
 
-    /// <summary>Upper x bound, in metres.</summary>
+    /// <summary>Upper x bound, in meters.</summary>
     public double MaxX => OriginX + ((CountX - 1) * SpacingX);
 
-    /// <summary>Upper y bound, in metres.</summary>
+    /// <summary>Upper y bound, in meters.</summary>
     public double MaxY => OriginY + ((CountY - 1) * SpacingY);
 
     /// <summary>x of a node.</summary>
     /// <param name="i">Node index along x.</param>
-    /// <returns>The coordinate, in metres.</returns>
+    /// <returns>The coordinate, in meters.</returns>
     public double X(int i) => OriginX + (i * SpacingX);
 
     /// <summary>y of a node.</summary>
     /// <param name="j">Node index along y.</param>
-    /// <returns>The coordinate, in metres.</returns>
+    /// <returns>The coordinate, in meters.</returns>
     public double Y(int j) => OriginY + (j * SpacingY);
 
     /// <summary>Row-major index of a node.</summary>
@@ -221,8 +221,8 @@ public sealed class Grid2D
     public int Index(int i, int j) => (j * CountX) + i;
 
     /// <summary>Whether a point lies inside the grid box.</summary>
-    /// <param name="x">x, in metres.</param>
-    /// <param name="y">y, in metres.</param>
+    /// <param name="x">x, in meters.</param>
+    /// <param name="y">y, in meters.</param>
     /// <returns><see langword="true"/> when inside or on the boundary.</returns>
     /// <remarks>
     /// For a grid built by <see cref="OverBox(double, double, double, double, int, int?)"/> the far

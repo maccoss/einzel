@@ -16,7 +16,7 @@ a person with the shell open and an agent joining them on the same document.
 So the subject here is the session. It is not a second spelling of the CLI, and
 the server says so in its own instructions, because the failure to guard against is
 an agent treating it as a remote command line, looking for `run` and `sweep` and
-`optimise`, not finding them, and concluding the platform cannot do those things.
+`optimize`, not finding them, and concluding the platform cannot do those things.
 
 ## What was actually missing
 
@@ -164,20 +164,20 @@ attribution for none at all.
 | `model_undo` | reverse the most recent edit that still stands |
 | `session_journal` | who did what, in order |
 | `model_validate` | units, bounds, expressions, geometry, regime |
-| `model_preview` | AGT-5's cheap tier, permanently labelled |
+| `model_preview` | AGT-5's cheap tier, permanently labeled |
 
 **A full run is not here**, and the reason is not that it would be hard. It
 belongs with the shell, where there is a progress surface and a viewport to put
 the answer in. Until then `einzel run` is the better spelling and is one process
 launch away. Preview *is* here because AGT-5 built it for exactly this case —
-seconds, and a result GRD-5 marks so it cannot be quoted, exported or optimised
+seconds, and a result GRD-5 marks so it cannot be quoted, exported or optimized
 against.
 
 ### Results are the CLI's own JSON, byte for byte
 
 Every tool returns `CommandJson.Write` of the same outcome record the CLI
-serialises for `--json`. That is AGT-2 made literal instead of asserted: there is
-one serialiser and one command object behind both surfaces, so they cannot drift.
+serializes for `--json`. That is AGT-2 made literal instead of asserted: there is
+one serializer and one command object behind both surfaces, so they cannot drift.
 
 It carries GRD-2 for free. The warnings are fields on the outcome, so they reach
 an MCP client *by being there* rather than by anyone remembering to copy them
@@ -237,7 +237,7 @@ agent's goes over a transport, and they meet in one journal.
 ## The dependency
 
 The official MCP C# SDK, which §20's table names and marks "verify current version
-and licence". Verified rather than remembered:
+and license". Verified rather than remembered:
 
 - `ModelContextProtocol.Core` **2.2.0** declares `Apache-2.0` as an SPDX
   expression in its own nuspec.
@@ -265,5 +265,5 @@ SDK showed both requests handled and both responses sent. What happens is that a
 file on stdin hits EOF immediately, the transport tears down, and the outbound
 writes are dropped — a real client holds stdin open and never sees this. The
 lesson is the general one: **when a harness and the thing under test disagree,
-establish which one is the artefact before changing either.** Half an hour went
+establish which one is the artifact before changing either.** Half an hour went
 into the server before the logger said the server was fine.

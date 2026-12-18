@@ -71,7 +71,7 @@
       "unit": "V",
       "minimum": 0.0,
       "maximum": 500.0,
-      "description": "How far below the conductance limit the first electrode of the next stage sits. Not published in either paper (Kim 2000 feeds an octopole, Page 2006 a quadrupole); without it the region behind the conductance limit is field-free, an ion stalls inside the 0.5 mm hole with no axial pull, and the last ring's RF fringe shakes it into the hole wall within ten cycles - which is what the first version of this model did to every ion. Forty volts over five millimetres is a guess for what the real optics and the gas jet through the hole together provide; the transmission's sensitivity to it is the thing to scan."
+      "description": "How far below the conductance limit the first electrode of the next stage sits. Not published in either paper (Kim 2000 feeds an octopole, Page 2006 a quadrupole); without it the region behind the conductance limit is field-free, an ion stalls inside the 0.5 mm hole with no axial pull, and the last ring's RF fringe shakes it into the hole wall within ten cycles - which is what the first version of this model did to every ion. Forty volts over five millimeters is a guess for what the real optics and the gas jet through the hole together provide; the transmission's sensitivity to it is the thing to scan."
     },
     "exitGap": {
       "value": 5.0,
@@ -113,7 +113,7 @@
       "unit": "mm",
       "minimum": 0,
       "maximum": 100,
-      "description": "Where along the stack the ions are released. Not published: the ions arrive in a gas jet from an inlet capillary with a 6.5 mm jet disrupter about 20 mm in; neither is modelled, so the packet starts where the disrupter ends."
+      "description": "Where along the stack the ions are released. Not published: the ions arrive in a gas jet from an inlet capillary with a 6.5 mm jet disrupter about 20 mm in; neither is modeled, so the packet starts where the disrupter ends."
     },
     "launchSpread": {
       "value": 3.0,
@@ -127,7 +127,7 @@
       "unit": "mm",
       "minimum": 0.05,
       "maximum": 1,
-      "description": "Requested cell size for the field solve. Four cells per pitch; the cut-cell boundaries carry the half-millimetre plates."
+      "description": "Requested cell size for the field solve. Four cells per pitch; the cut-cell boundaries carry the half-millimeter plates."
     },
     "meshShift": {
       "expression": "-cellSize / 10",
@@ -157,7 +157,7 @@
     "detectorX": {
       "expression": "clX + plateThickness + pitch",
       "unit": "mm",
-      "description": "A plane one pitch (a millimetre) behind the conductance limit, in the extraction field. Whatever crosses it was transmitted; whatever hit the conductance limit or a ring was not, and the loss is itemised by the electrode's name."
+      "description": "A plane one pitch (a millimeter) behind the conductance limit, in the extraction field. Whatever crosses it was transmitted; whatever hit the conductance limit or a ring was not, and the loss is itemized by the electrode's name."
     },
     "domainMinX": {
       "expression": "-2 * pitch",

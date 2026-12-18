@@ -4,8 +4,8 @@ namespace Einzel.Transport.Integration;
 
 /// <summary>One sampled point on a trajectory.</summary>
 /// <param name="TimeSeconds">Elapsed flight time.</param>
-/// <param name="Position">Position, in metres.</param>
-/// <param name="Velocity">Velocity, in metres per second.</param>
+/// <param name="Position">Position, in meters.</param>
+/// <param name="Velocity">Velocity, in meters per second.</param>
 public readonly record struct TrajectorySample(double TimeSeconds, Vec3 Position, Vec3 Velocity);
 
 /// <summary>
@@ -20,8 +20,8 @@ public readonly record struct TrajectorySample(double TimeSeconds, Vec3 Position
 /// </para>
 /// <para>
 /// Both halves of that show up here. Inside a mirror the integrator may take
-/// hundreds of steps across a few millimetres, which a figure does not need; over
-/// a metres-long field-free drift it takes one analytic advance, which a figure
+/// hundreds of steps across a few millimeters, which a figure does not need; over
+/// a meters-long field-free drift it takes one analytic advance, which a figure
 /// does need both ends of. So the recorder samples on elapsed time, and
 /// additionally forces a sample at each end of an analytic advance so a straight
 /// segment keeps its endpoints.
@@ -47,7 +47,7 @@ public readonly record struct TrajectorySample(double TimeSeconds, Vec3 Position
 /// Supplying a recorder makes the integration allocate, in proportion to the
 /// sample count. The allocation-free guarantee in
 /// <see cref="TrajectoryIntegrator"/> applies when no recorder is supplied, which
-/// is the case for ensembles and optimisation, where nothing is being drawn.
+/// is the case for ensembles and optimization, where nothing is being drawn.
 /// </para>
 /// </remarks>
 public sealed class TrajectoryRecorder

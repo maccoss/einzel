@@ -236,7 +236,7 @@ model = {
                 "ions to the slit. This template has the differential and not the float, "
                 "because the float needs a downstream reference the document cannot declare: "
                 "the patent lenses 310 and liner 380. Pushing from the outer rod against "
-                "earth is that differential written one-sided; the bound is 2 kV so the "
+                "ground is that differential written one-sided; the bound is 2 kV so the "
                 "sourced numbers are reachable.",
         },
         "launchHalfTurns": {"value": 0.125, "unit": "1", "minimum": 0.0, "maximum": 1.0},

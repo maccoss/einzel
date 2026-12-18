@@ -4,7 +4,7 @@ using Einzel.Core.Units;
 
 namespace Einzel.Sweeps;
 
-/// <summary>A parameter an optimiser may vary, and the interval it may vary it over.</summary>
+/// <summary>A parameter an optimizer may vary, and the interval it may vary it over.</summary>
 /// <param name="Parameter">The declared parameter's name.</param>
 /// <param name="Minimum">
 /// Lower bound. Omit to use the bound the model declares.
@@ -24,7 +24,7 @@ namespace Einzel.Sweeps;
 /// <para>
 /// The bound usually comes from the model, which is the point of schema 0.2
 /// declaring it. A device template already says a quadrupole's inscribed radius
-/// is between 1 and 50 mm, and an optimiser should be told that by the device
+/// is between 1 and 50 mm, and an optimizer should be told that by the device
 /// rather than by whoever is driving it.
 /// </para>
 /// </remarks>
@@ -51,7 +51,7 @@ public sealed record DesignVariable(string Parameter, Quantity? Minimum = null, 
                 Path = path,
                 Constraint = $"'{Parameter}' is not a parameter of this model",
                 Suggestion = surface.FreeParameters.Count == 0
-                    ? "the model declares no free parameters to optimise"
+                    ? "the model declares no free parameters to optimize"
                     : $"free parameters are: {string.Join(", ", surface.FreeParameters.Select(p => p.Name))}",
             });
         }
@@ -63,7 +63,7 @@ public sealed record DesignVariable(string Parameter, Quantity? Minimum = null, 
                 Code = ErrorCodes.SchemaInvalid,
                 Path = path,
                 Constraint = $"'{Parameter}' is derived from other parameters and cannot be varied directly",
-                Suggestion = "optimise the parameters its expression depends on instead",
+                Suggestion = "optimize the parameters its expression depends on instead",
             });
         }
 
@@ -98,7 +98,7 @@ public sealed record DesignVariable(string Parameter, Quantity? Minimum = null, 
                 Path = path,
                 Constraint = $"'{Parameter}' declares no {which} and none was supplied",
                 Suggestion = $"add a \"{which}\" to the parameter in the model, or give one on the design "
-                    + "variable. A box optimiser has no scale to work at without one, and inventing a range "
+                    + "variable. A box optimizer has no scale to work at without one, and inventing a range "
                     + "from the nominal value would be a guess that does not appear in the answer",
             });
         }

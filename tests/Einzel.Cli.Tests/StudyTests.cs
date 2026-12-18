@@ -4,7 +4,7 @@ using Einzel.Cli;
 namespace Einzel.Cli.Tests;
 
 /// <summary>
-/// Studies as files: a tolerance sweep and an optimisation, driven the way an
+/// Studies as files: a tolerance sweep and an optimization, driven the way an
 /// agent would drive them.
 /// </summary>
 /// <remarks>
@@ -74,7 +74,7 @@ public sealed class StudyTests : IDisposable
     {
         // The third kind of study, and the operation every curve this engine has
         // produced was hand-written C# for. A sweep collapses a range into a
-        // distribution and an optimiser reports only where it stopped; neither
+        // distribution and an optimizer reports only where it stopped; neither
         // answers what section 12's Class B asks, which is what the figure looks
         // like across a range.
         Project();
@@ -262,7 +262,7 @@ public sealed class StudyTests : IDisposable
         var swings = sensitivity.EnumerateArray().Select(c => c.GetProperty("swing").GetDouble()).ToArray();
         Assert.True(swings[0] >= swings[1], "the ranking is not ordered by swing");
 
-        // A fifth of a millimetre of mirror depth moves the flight time further
+        // A fifth of a millimeter of mirror depth moves the flight time further
         // than five volts on the cap does, which is the sort of thing the study
         // exists to establish rather than to assume.
         Assert.Equal(
@@ -297,7 +297,7 @@ public sealed class StudyTests : IDisposable
     }
 
     [Fact]
-    public void AnOptimisationSearchesTheDeclaredParameters()
+    public void AnOptimizationSearchesTheDeclaredParameters()
     {
         Project();
 
@@ -315,7 +315,7 @@ public sealed class StudyTests : IDisposable
             }
             """);
 
-        var (_, stdout, _) = Run("optimise", study, "--json");
+        var (_, stdout, _) = Run("optimize", study, "--json");
 
         using var document = JsonDocument.Parse(stdout);
         var root = document.RootElement;
@@ -323,7 +323,7 @@ public sealed class StudyTests : IDisposable
         // The sense came from the figure of merit rather than the file: a
         // resolving power is better larger, and making the author restate that is
         // an invitation to state it wrongly.
-        Assert.Equal("Maximise", root.GetProperty("sense").GetString());
+        Assert.Equal("Maximize", root.GetProperty("sense").GetString());
         Assert.Equal(0, root.GetProperty("failures").GetInt32());
 
         var best = root.GetProperty("best").GetProperty("capPotential");
@@ -360,7 +360,7 @@ public sealed class StudyTests : IDisposable
             }
             """);
 
-        var (exitCode, stdout, _) = Run("optimise", study, "--json");
+        var (exitCode, stdout, _) = Run("optimize", study, "--json");
 
         // A best-so-far is not an optimum, and a caller branching on the exit code
         // should not have to parse output to find that out.
@@ -394,7 +394,7 @@ public sealed class StudyTests : IDisposable
     public void AHalfWidthWithoutAUnitIsRefused()
     {
         // SI internally, units explicit at every boundary. A bare 0.1 could be a
-        // tenth of a millimetre or a tenth of a metre, and an agent writing from
+        // tenth of a millimeter or a tenth of a meter, and an agent writing from
         // prose is the likeliest to leave it out.
         Project();
 
@@ -791,7 +791,7 @@ public sealed class VerifyTests : IDisposable
     }
 
     [Fact]
-    public void AChangedSolverBehaviourInvalidatesButAChangedBuildDoesNot()
+    public void AChangedSolverBehaviorInvalidatesButAChangedBuildDoesNot()
     {
         // FLD-3 keeps these two apart on purpose: "after an engine update a cache
         // computed by the previous solver is silently wrong and nothing else would
@@ -807,21 +807,21 @@ public sealed class VerifyTests : IDisposable
         // changes nothing passes for the wrong reason.
         var original = Einzel.Project.RunManifest.FromJson(File.ReadAllText(path))!;
 
-        // A different build, same numerical behaviour: a note, not drift.
+        // A different build, same numerical behavior: a note, not drift.
         File.WriteAllText(path, (original with { EngineVersion = "0.0.9-other" }).ToJson());
 
         var (buildCode, buildOut, _) = Run("verify", _root);
         Assert.Equal(0, buildCode);
         Assert.Contains("note:", buildOut, StringComparison.Ordinal);
 
-        // Different numerical behaviour: drift.
+        // Different numerical behavior: drift.
         File.WriteAllText(
             path,
-            (original with { SolverBehaviourVersion = original.SolverBehaviourVersion + 1 }).ToJson());
+            (original with { SolverBehaviorVersion = original.SolverBehaviorVersion + 1 }).ToJson());
 
         var (solverCode, _, solverErr) = Run("verify", _root);
         Assert.Equal(1, solverCode);
-        Assert.Contains("solver has changed behaviour", solverErr, StringComparison.Ordinal);
+        Assert.Contains("solver has changed behavior", solverErr, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -961,7 +961,7 @@ public sealed class ProjectTestTests : IDisposable
     [Fact]
     public void AnExpectationInTheWrongDimensionIsARefusalNotAFailure()
     {
-        // A flight time expected in millimetres is not a wrong answer, it is a
+        // A flight time expected in millimeters is not a wrong answer, it is a
         // wrong question, and reporting it as a failed assertion would send
         // someone looking at the physics.
         Assert.Equal(0, Run("init", _root).ExitCode);
@@ -1252,7 +1252,7 @@ public sealed class CloudRunTests : IDisposable
         // In a uniform extraction field the turn-around width goes as the thermal
         // velocity, so as the square root of temperature. This reflectron sits at
         // its FIRST-ORDER ENERGY FOCUS: the mirror is arranged so an ion launched
-        // slightly fast goes deeper and takes longer there, cancelling the time it
+        // slightly fast goes deeper and takes longer there, canceling the time it
         // saved in the drift. The first-order term is gone by construction, so
         // what a velocity spread leaves is the second-order term - the square of
         // the offset - and the width goes as the temperature itself.
@@ -1283,7 +1283,7 @@ public sealed class CloudRunTests : IDisposable
         var hot = TurnAround(800.0);
         var ratio = hot / cold;
 
-        // Linear in temperature, to a few per cent on three hundred sampled ions.
+        // Linear in temperature, to a few percent on three hundred sampled ions.
         // A square-root scaling here would mean the focus was not working, and a
         // resolving power computed through it would be optimistic.
         Assert.InRange(ratio, 13.0, 19.0);
@@ -1308,7 +1308,7 @@ public sealed class CloudRunTests : IDisposable
     }
 
     [Fact]
-    public void ADensePacketSaysThatSpaceChargeIsNotModelled()
+    public void ADensePacketSaysThatSpaceChargeIsNotModeled()
     {
         // The hole this closes. Ten thousand ions is a number someone would type
         // without thinking - it is roughly what ACC-5 asks for to pin down a
@@ -1361,8 +1361,8 @@ public sealed class CloudRunTests : IDisposable
         // is, so the figure is reported either way and only the warning is
         // conditional.
         // Genuinely sparse, which is a stricter requirement than it used to be:
-        // the corrected estimate makes 200 ions in a third of a millimetre a dense
-        // packet, not a quiet one. Twenty ions spread over three millimetres is
+        // the corrected estimate makes 200 ions in a third of a millimeter a dense
+        // packet, not a quiet one. Twenty ions spread over three millimeters is
         // sparse by the mechanism that actually governs - the surface acceleration
         // goes as the population over the radius squared, so both moves count.
         var model = WithCloud("""
@@ -1459,10 +1459,10 @@ public sealed class CloudRunTests : IDisposable
         var minor = ensemble.GetProperty("emittanceMinorMmMrad").GetDouble();
         Assert.InRange(minor / emittance, 0.9, 1.0);
 
-        // Normalised is the same area against transverse momentum, so it is the
+        // Normalized is the same area against transverse momentum, so it is the
         // geometric one scaled by the axial speed over c.
-        var normalised = ensemble.GetProperty("normalisedEmittanceMmMrad").GetDouble();
-        Assert.InRange(normalised / emittance, axial / 299792458.0 * 0.99, axial / 299792458.0 * 1.01);
+        var normalized = ensemble.GetProperty("normalizedEmittanceMmMrad").GetDouble();
+        Assert.InRange(normalized / emittance, axial / 299792458.0 * 0.99, axial / 299792458.0 * 1.01);
 
         // Diverging by the time it lands, having started at a waist.
         Assert.True(ensemble.GetProperty("packetTwissAlpha").GetDouble() < 0.0);
@@ -1474,7 +1474,7 @@ public sealed class CloudRunTests : IDisposable
         // Spatial spread with no temperature makes every ion exactly parallel,
         // which is a real packet with a real emittance of exactly zero. It is also
         // the case where the Twiss orientation is undefined - there is no ellipse
-        // to be tilted - and an undefined orientation reaching the serialiser as a
+        // to be tilted - and an undefined orientation reaching the serializer as a
         // not-a-number takes the whole document down, silently and only on --json.
         // The same failure has happened here before, on a different field.
         var model = WithCloud("""
@@ -1503,7 +1503,7 @@ public sealed class CloudRunTests : IDisposable
     }
 
     [Fact]
-    public void LossesAreItemisedByNamedSurface()
+    public void LossesAreItemizedByNamedSurface()
     {
         // ACC-5: "Transmission itemized by loss surface and mechanism, with
         // intervals. Never 92 percent." The rectilinear trap is the device that
@@ -1529,12 +1529,12 @@ public sealed class CloudRunTests : IDisposable
         // transmission figure from this device means nothing.
         Assert.NotEmpty(losses);
 
-        // Every ion accounted for: through, or on a named surface. An itemisation
+        // Every ion accounted for: through, or on a named surface. An itemization
         // that does not add up is worse than none, because it reads as complete.
         Assert.Equal(launched, arrived + losses.Sum(l => l.GetProperty("ions").GetInt32()));
 
         // Named, not numbered. "frontPlateLeft" is a thing to move; "surface 3" is
-        // not, and neither is 51 per cent.
+        // not, and neither is 51 percent.
         Assert.Contains(
             losses,
             l => l.GetProperty("surface").GetString()!.StartsWith("frontPlate", StringComparison.Ordinal));
@@ -1545,7 +1545,7 @@ public sealed class CloudRunTests : IDisposable
     }
 
     [Fact]
-    public void AModelWithNoLossesReportsAnEmptyItemisation()
+    public void AModelWithNoLossesReportsAnEmptyItemization()
     {
         // Empty is a statement, not an omission: this instrument lost nothing, as
         // against this instrument was not asked. The shipped reflectron has no
@@ -1568,7 +1568,7 @@ public sealed class CloudRunTests : IDisposable
         // printing a number there would look like a diagnostic and mean nothing.
         //
         // JSON has no not-a-number, so before FiniteDoubleConverter this took the
-        // whole document down at the serialiser, after the run had already
+        // whole document down at the serializer, after the run had already
         // succeeded. That had happened three times before on three other fields.
         // The converter makes it a property of the surface: a non-finite double is
         // written as null, which is the policy the rest of the surface follows.

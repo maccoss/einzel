@@ -366,7 +366,7 @@ public sealed class SuperposedMagneticField : IMagneticField
     /// <inheritdoc />
     /// <remarks>
     /// Each element's members, in order: two abutting magnets are two members whose surfaces
-    /// coincide at the shared face, so the face is landed on where the combined sign cancelled.
+    /// coincide at the shared face, so the face is landed on where the combined sign canceled.
     /// </remarks>
     public int MagneticDiscontinuityMembers => _offsets[^1];
 

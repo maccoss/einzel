@@ -84,7 +84,7 @@ public sealed class HeldConductorTests(ITestOutputHelper output)
     public void AConductorClearOfEveryEdgeIsTracedExactlyAsDeclared()
     {
         var solve = Solve("einzel-lens");
-        var center = solve.Electrodes.Single(e => e.Name == "centre") with { MaxY = 10.0 * Millimeter };
+        var center = solve.Electrodes.Single(e => e.Name == "center") with { MaxY = 10.0 * Millimeter };
 
         var held = HeldConductor.Distance(solve, center, 1e-9);
 
@@ -120,7 +120,7 @@ public sealed class HeldConductorTests(ITestOutputHelper output)
     public void AFaceOnAGroundedEdgeClosesTheOutlineJustInsideIt()
     {
         var solve = Solve("einzel-lens");
-        var center = solve.Electrodes.Single(e => e.Name == "centre");
+        var center = solve.Electrodes.Single(e => e.Name == "center");
         var sampling = new Sampling(solve);
         var step = Math.Min(sampling.StepU, sampling.StepV);
 

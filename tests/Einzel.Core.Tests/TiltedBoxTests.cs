@@ -10,10 +10,10 @@ namespace Einzel.Core.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// An asymmetric-track analyser's two mirrors converge by a couple of hundred microns over
-/// a third of a metre, and that convergence is the <b>mechanism</b> rather than a tolerance:
+/// An asymmetric-track analyzer's two mirrors converge by a couple of hundred microns over
+/// a third of a meter, and that convergence is the <b>mechanism</b> rather than a tolerance:
 /// it is what makes the drift decelerate and reverse. Without it the model is a generic
-/// multi-reflection analyser wearing the right dimensions.
+/// multi-reflection analyzer wearing the right dimensions.
 /// </para>
 /// <para>
 /// <b>Written as a rotation of the query, not as a fourth shape.</b> A tilted box is a box;
@@ -26,7 +26,7 @@ namespace Einzel.Core.Tests;
 /// </remarks>
 public sealed class TiltedBoxTests(ITestOutputHelper output)
 {
-    /// <summary>A 10 x 2 x 10 mm plate centred on the origin, tilted about x.</summary>
+    /// <summary>A 10 x 2 x 10 mm plate centered on the origin, tilted about x.</summary>
     private static CompiledElectrode3D Plate(double halfTurns, CylinderAxis about = CylinderAxis.X) =>
         new()
         {
@@ -202,9 +202,9 @@ public sealed class TiltedBoxTests(ITestOutputHelper output)
     /// <remarks>
     /// <para>
     /// <b>The case this exists for.</b> Two hundred microns over 350 mm is 5.7e-4 radians,
-    /// or 1.8e-4 half turns — and on the 1.2 mm mesh such an analyser is solved at, the whole
-    /// convergence is a sixth of a cell. A rasterised boundary would round it to nothing on
-    /// every cell and the two mirrors would come out exactly parallel: the analyser would
+    /// or 1.8e-4 half turns — and on the 1.2 mm mesh such an analyzer is solved at, the whole
+    /// convergence is a sixth of a cell. A rasterized boundary would round it to nothing on
+    /// every cell and the two mirrors would come out exactly parallel: the analyzer would
     /// model, converge, and produce a drift that never reverses.
     /// </para>
     /// <para>
@@ -287,7 +287,7 @@ public sealed class TiltedBoxTests(ITestOutputHelper output)
         Assert.Equal(expected, separation, 8);
 
         // And the thing that makes it worth having: this is a fraction of a cell on the
-        // mesh such an analyser is actually solved at.
+        // mesh such an analyzer is actually solved at.
         const double Cell = 1.24e-3;
 
         output.WriteLine($"as a fraction of a {Cell * 1e3:F2} mm cell: {Convergence / Cell:F3}");
@@ -295,7 +295,7 @@ public sealed class TiltedBoxTests(ITestOutputHelper output)
         Assert.True(
             Convergence < Cell,
             "if the convergence were larger than a cell this test would no longer be about "
-            + "the case that matters, which is a tilt a rasterised boundary would lose");
+            + "the case that matters, which is a tilt a rasterized boundary would lose");
     }
 
     /// <summary>A tilted box's bounding box grows, and by the right amount.</summary>
@@ -321,7 +321,7 @@ public sealed class TiltedBoxTests(ITestOutputHelper output)
         Assert.Equal(flat.MinX, tilted.MinX);
         Assert.Equal(flat.MaxX, tilted.MaxX);
 
-        // Exact rather than bounded: a box's corners realise the extent, so the half-extent
+        // Exact rather than bounded: a box's corners realize the extent, so the half-extent
         // is |hy cos| + |hz sin| and nothing is left over.
         var cos = Math.Abs(double.CosPi(0.1));
         var sin = Math.Abs(double.SinPi(0.1));

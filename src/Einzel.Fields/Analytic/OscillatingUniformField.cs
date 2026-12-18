@@ -19,10 +19,10 @@ namespace Einzel.Fields.Analytic;
 /// isolation efficiency against notch width.
 /// </para>
 /// <para>
-/// <strong>Uniform is the right idealisation and not a shortcut.</strong> A dipolar
+/// <strong>Uniform is the right idealization and not a shortcut.</strong> A dipolar
 /// excitation across two electrodes produces, near the axis, a field that is
 /// constant to first order — that is what makes it a <em>dipole</em> rather than a
-/// second quadrupole. Modelling it as uniform is therefore the leading term of the
+/// second quadrupole. Modeling it as uniform is therefore the leading term of the
 /// real thing rather than a different thing, and a solved geometry supplies the
 /// corrections when one is available.
 /// </para>
@@ -49,7 +49,7 @@ public sealed class OscillatingUniformField : ITimeVaryingField
     }
 
     /// <summary>Creates an oscillating uniform field.</summary>
-    /// <param name="amplitude">The peak field vector, in volts per metre.</param>
+    /// <param name="amplitude">The peak field vector, in volts per meter.</param>
     /// <param name="frequency">The fundamental frequency of the waveform.</param>
     /// <param name="waveform">The shape over one cycle. Defaults to a sinusoid.</param>
     /// <returns>The field.</returns>
@@ -64,7 +64,7 @@ public sealed class OscillatingUniformField : ITimeVaryingField
         return new OscillatingUniformField(amplitude, hertz, waveform ?? new RfWaveform.Sinusoid());
     }
 
-    /// <summary>The peak field vector, in volts per metre.</summary>
+    /// <summary>The peak field vector, in volts per meter.</summary>
     public Vec3 AmplitudeSi => _amplitude;
 
     /// <summary>The fundamental frequency, in hertz.</summary>

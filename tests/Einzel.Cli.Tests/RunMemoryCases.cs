@@ -18,7 +18,7 @@ namespace Einzel.Cli.Tests;
 /// <para>
 /// A kind is a geometry and a configuration, and a size is the density grid's intervals along
 /// each axis. The geometry is a Cartesian <c>tube</c> with nothing in it, or a cylindrical
-/// <c>bore</c> whose earthed wall lies inside the density grid. The configurations are the ones
+/// <c>bore</c> whose grounded wall lies inside the density grid. The configurations are the ones
 /// <c>einzel estimate</c> bills differently, one for each term of its statement:
 /// </para>
 /// <list type="bullet">

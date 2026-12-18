@@ -47,7 +47,7 @@ public sealed class PathListTests
     }
 
     [Fact]
-    public void AnEntryWrittenWithAVariableIsRecognisedThroughTheExpander()
+    public void AnEntryWrittenWithAVariableIsRecognizedThroughTheExpander()
     {
         var path = @"C:\tools;%LOCALAPPDATA%\MacCossLab.Einzel\current";
 

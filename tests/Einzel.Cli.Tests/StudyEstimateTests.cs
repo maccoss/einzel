@@ -97,7 +97,7 @@ public sealed class StudyEstimateTests(ITestOutputHelper output) : IDisposable
     /// the test was measuring the runner's variance. SPEC.md Amendment 27, again.
     /// </para>
     /// <para>
-    /// The lesson generalises past this file: <b>where a value is derived from a measurement
+    /// The lesson generalizes past this file: <b>where a value is derived from a measurement
     /// of the machine, assert the arithmetic that consumes it, not the value.</b>
     /// </para>
     /// </remarks>
@@ -212,7 +212,7 @@ public sealed class StudyEstimateTests(ITestOutputHelper output) : IDisposable
 
         // And the short one says why it did not, rather than silently costing at the
         // nominal and letting that read as a measurement of the range. It names the number
-        // of pilots it declined to spend, because "too short" without a cost is a judgement
+        // of pilots it declined to spend, because "too short" without a cost is a judgment
         // the reader cannot check - and because there are two other reasons a range goes
         // unsampled, each with its own wording.
         Assert.Contains("too short to spend", brief.Basis, StringComparison.Ordinal);
@@ -258,7 +258,7 @@ public sealed class StudyEstimateTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>A ceiling is reported as a ceiling.</summary>
     /// <remarks>
-    /// A scan computes every point it declares; an optimiser stops when it converges and a
+    /// A scan computes every point it declares; an optimizer stops when it converges and a
     /// bisection when its bracket closes. Reporting a ceiling as a certainty overstates a
     /// search that usually converges early - and reporting a certainty as a ceiling would
     /// let somebody plan for less work than there is, which is the worse direction.
@@ -266,13 +266,13 @@ public sealed class StudyEstimateTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void ASearchBudgetIsACeilingAndAScansPointsAreNot()
     {
-        var optimisation = Study(
+        var optimization = Study(
             "{ \"schemaVersion\": \"0.1\", \"name\": \"shape\", \"model\": \"MODEL\", "
             + "\"figureOfMerit\": \"resolvingPower\", \"ions\": 9, \"algorithm\": \"nelderMead\", "
             + "\"maximumEvaluations\": 120, \"variables\": [ { \"parameter\": \"capToCap\", "
             + "\"minimum\": 700, \"maximum\": 800, \"unit\": \"mm\" } ] }");
 
-        var search = EstimateCommand.ForStudy(optimisation).Study!;
+        var search = EstimateCommand.ForStudy(optimization).Study!;
         var grid = EstimateCommand.ForStudy(Scan(9)).Study!;
 
         output.WriteLine($"{search.Kind,-13} {search.Evaluations,4} evaluations, "
@@ -280,7 +280,7 @@ public sealed class StudyEstimateTests(ITestOutputHelper output) : IDisposable
         output.WriteLine($"{grid.Kind,-13} {grid.Evaluations,4} evaluations, "
             + $"ceiling {grid.EvaluationsAreACeiling}");
 
-        Assert.Equal("optimisation", search.Kind);
+        Assert.Equal("optimization", search.Kind);
         Assert.Equal(120, search.Evaluations);
         Assert.True(search.EvaluationsAreACeiling);
 

@@ -38,7 +38,7 @@ public sealed class ImplicitDiffusionTests(ITestOutputHelper output)
     /// Every term in the Gauss-Seidel update is non-negative - the densities, the flux
     /// coefficients and the step - so the iterate cannot go negative at any sweep
     /// count. Checked at a step a thousand times the explicit limit and at a cell
-    /// Peclet far into the drift-dominated regime, which is where a centred scheme
+    /// Peclet far into the drift-dominated regime, which is where a centered scheme
     /// oscillates and produces the negative densities Scharfetter-Gummel exists to
     /// prevent.
     /// </remarks>
@@ -84,10 +84,10 @@ public sealed class ImplicitDiffusionTests(ITestOutputHelper output)
     /// </para>
     /// <para>
     /// That makes it a test of the implicit solve specifically. Equilibrium is a
-    /// property of the space discretisation, so backward Euler must hold it exactly at
+    /// property of the space discretization, so backward Euler must hold it exactly at
     /// <em>any</em> step: the right-hand side is already the fixed point. An implicit
     /// operator assembled with a wrong coefficient, a wrong sign, or the wrong
-    /// neighbour would still be stable and still be non-negative - and would drift off
+    /// neighbor would still be stable and still be non-negative - and would drift off
     /// the equilibrium. Stability tests cannot see that; this one can.
     /// </para>
     /// <para>

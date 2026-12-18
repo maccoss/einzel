@@ -63,7 +63,7 @@ public sealed class LinearIonTrapStudy(ITestOutputHelper output)
         // rod's halves, 28 on the others, where the closed slot puts two corners on one point
         // and they merge. BOTH x rods are slotted - the released instrument ejects radially
         // either way, through a slit in each with a detector behind it, and the single slit of
-        // the 2002 paper is the prototype it predicts 88 per cent for against its own 44.
+        // the 2002 paper is the prototype it predicts 88 percent for against its own 44.
         foreach (var e in solve.Electrodes.Where(e => e.Name.StartsWith("rod", StringComparison.Ordinal)))
         {
             Assert.Equal(e.Name.StartsWith("rodX", StringComparison.Ordinal) ? 29 : 28, e.Vertices.Count);
@@ -137,7 +137,7 @@ public sealed class LinearIonTrapStudy(ITestOutputHelper output)
     /// weakening that rod's share of the quadrupole. <b>A slit in each x rod is symmetric
     /// about x, so those odd orders cancel</b>, which is what the released instrument has:
     /// it ejects radially both ways through a slit in each with a detector behind it. The
-    /// 2002 paper's device is the prototype, measures 44 per cent scan-out on it, assumes
+    /// 2002 paper's device is the prototype, measures 44 percent scan-out on it, assumes
     /// half the ions are lost on the rod opposite, and predicts 88 for the pair.
     /// </para>
     /// <para>
@@ -236,12 +236,12 @@ public sealed class LinearIonTrapStudy(ITestOutputHelper output)
     /// <summary>
     /// The quadrupole coefficient per applied volt against rod truncation and housing
     /// distance. Infinite hyperbolae give exactly one; a truncated rod with a flat
-    /// back and a grounded housing gives within a tenth of a per cent of it, so the
+    /// back and a grounded housing gives within a tenth of a percent of it, so the
     /// nominal Mathieu q is the real one to that precision.
     /// </summary>
     /// <remarks>
     /// The paper calibrates q from the ideal formula and finds the secular frequency
-    /// at q = 0.83 to be 368 kHz - the ideal value to a tenth of a per cent - which is
+    /// at q = 0.83 to be 368 kHz - the ideal value to a tenth of a percent - which is
     /// consistent with this. The first expectation, that wider rods bring the
     /// coefficient monotonically toward one, was wrong: measured, it drifts from
     /// 0.9994 to 0.9976 as the truncation widens from 6 to 12 mm, and the housing
@@ -286,12 +286,12 @@ public sealed class LinearIonTrapStudy(ITestOutputHelper output)
     /// microseconds. The ideal formula assumes every rod's vertex is at r0, and the
     /// paper's stretched x pair is at 4.75 mm. Measured two ways that share nothing but
     /// the solved field: the quadrupole coefficient from a multipole projection at half
-    /// the inscribed radius, and the field gradient on the axis at half a millimetre,
+    /// the inscribed radius, and the field gradient on the axis at half a millimeter,
     /// which carries the octupole's contribution as well and comes out slightly lower.
     /// </para>
     /// <para>
     /// The paper quotes the isolation point as "a q of 0.83, which corresponded to a
-    /// frequency of 368 kHz" - the ideal beta(0.83) to a tenth of a per cent - so its q
+    /// frequency of 368 kHz" - the ideal beta(0.83) to a tenth of a percent - so its q
     /// scale is the effective one, inferred from frequency as every trap's is, and the
     /// voltage that reaches a given q in this model is the ideal formula's divided by
     /// this coefficient. The study driver uses it that way.

@@ -12,7 +12,7 @@ namespace Einzel.Transport.Interaction;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The pairwise sum is a packet in free space and particle-in-cell an earthed box that travels
+/// The pairwise sum is a packet in free space and particle-in-cell a grounded box that travels
 /// with it, so neither has the metal of the instrument in it. This adds what both leave out, as
 /// the force <c>-q grad(phi_img)</c> on each macroparticle, where <c>phi_img</c> is the
 /// potential of the induced charge, solved for by <see cref="ImageChargeSolver3D"/> on the

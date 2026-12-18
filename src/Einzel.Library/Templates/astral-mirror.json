@@ -1,14 +1,14 @@
 {
   "schemaVersion": "0.7",
   "name": "astral-mirror",
-  "description": "One mirror of the Thermo Astral analyser, at its published potentials. Stewart et al. (J. Mass Spectrom. 2024) give the mirror's electrical design completely - five electrodes, 'one grounded U0, one strongly accelerating to provide spatial focusing U1, and three reflecting U2-U4' - with each potential as a coefficient of the nominal ion energy, optimised in simulation to give a flat time of flight over 4000 V +/- 100 V. WHAT NO PAPER STATES IS THE ELECTRODE LENGTHS, which is what decides where those potential steps sit along the axis. So d1..d4 are the free parameters here and the coefficients are not: this is an inverse problem, find a geometry consistent with the published potentials and the published acceptance window, rather than a reproduction of a stated design. The ion accelerates hard on entry - c1 is negative, so U1 is 7,360 V below earth for a 4 keV beam - and turns between U3 and U4, because reflection happens where the potential reaches the beam energy and only U4 is above it. This is the SYMMETRIC pair. The instrument's mirrors converge slightly so that ions drift down their length and successive reflections sample different field, which is what the name ASymmetric TRAck Lossless refers to and what this model deliberately does not include.",
+  "description": "One mirror of the Thermo Astral analyzer, at its published potentials. Stewart et al. (J. Mass Spectrom. 2024) give the mirror's electrical design completely - five electrodes, 'one grounded U0, one strongly accelerating to provide spatial focusing U1, and three reflecting U2-U4' - with each potential as a coefficient of the nominal ion energy, optimized in simulation to give a flat time of flight over 4000 V +/- 100 V. WHAT NO PAPER STATES IS THE ELECTRODE LENGTHS, which is what decides where those potential steps sit along the axis. So d1..d4 are the free parameters here and the coefficients are not: this is an inverse problem, find a geometry consistent with the published potentials and the published acceptance window, rather than a reproduction of a stated design. The ion accelerates hard on entry - c1 is negative, so U1 is 7,360 V below ground for a 4 keV beam - and turns between U3 and U4, because reflection happens where the potential reaches the beam energy and only U4 is above it. This is the SYMMETRIC pair. The instrument's mirrors converge slightly so that ions drift down their length and successive reflections sample different field, which is what the name ASymmetric TRAck Lossless refers to and what this model deliberately does not include.",
   "parameters": {
     "ionEnergy": {
       "value": 4000.0,
       "unit": "V",
       "minimum": 100.0,
       "maximum": 20000.0,
-      "description": "Nominal beam energy. Stewart et al.: ions are accelerated to 4 keV on entering the analyser."
+      "description": "Nominal beam energy. Stewart et al.: ions are accelerated to 4 keV on entering the analyzer."
     },
     "c1": {
       "value": -1.84,
@@ -43,7 +43,7 @@
       "unit": "mm",
       "minimum": 2.0,
       "maximum": 200.0,
-      "description": "Thickness of the first stage, from the mirror entrance inward. FREE: no paper states the electrode lengths, and they are what the published coefficients were optimised against."
+      "description": "Thickness of the first stage, from the mirror entrance inward. FREE: no paper states the electrode lengths, and they are what the published coefficients were optimized against."
     },
     "stage2": {
       "value": 30.0,

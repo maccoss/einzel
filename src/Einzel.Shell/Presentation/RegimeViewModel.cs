@@ -36,16 +36,16 @@ public sealed class RegimeRow
     /// <summary>When, in microseconds.</summary>
     public string Time { get; }
 
-    /// <summary>Where along the axis, in millimetres.</summary>
+    /// <summary>Where along the axis, in millimeters.</summary>
     public string Position { get; }
 
-    /// <summary>How fast, in metres per second.</summary>
+    /// <summary>How fast, in meters per second.</summary>
     public string Speed { get; }
 
     /// <summary>Local pressure, in millibar.</summary>
     public string Pressure { get; }
 
-    /// <summary>Local mean free path, in millimetres.</summary>
+    /// <summary>Local mean free path, in millimeters.</summary>
     public string MeanFreePath { get; }
 
     /// <summary>Mean free path over the tightest constriction.</summary>
@@ -309,15 +309,15 @@ public sealed class RegimeViewModel : INotifyPropertyChanged
             + $"{profile.Excursions.Count} stretch(es)");
     }
 
-    /// <summary>A length in millimetres, without exponent notation for ordinary sizes.</summary>
+    /// <summary>A length in millimeters, without exponent notation for ordinary sizes.</summary>
     /// <remarks>
-    /// "1E+03 mm" is a correct rendering of a metre and an unreadable one. G-format reaches
+    /// "1E+03 mm" is a correct rendering of a meter and an unreadable one. G-format reaches
     /// for an exponent at four significant figures, which is exactly the range instrument
     /// dimensions live in.
     /// </remarks>
-    private static string Length(double millimetres) =>
-        millimetres.ToString(
-            Math.Abs(millimetres) is >= 0.01 and < 100_000.0 ? "0.###" : "G3",
+    private static string Length(double millimeters) =>
+        millimeters.ToString(
+            Math.Abs(millimeters) is >= 0.01 and < 100_000.0 ? "0.###" : "G3",
             CultureInfo.InvariantCulture);
 
     private void Changed(string property) =>

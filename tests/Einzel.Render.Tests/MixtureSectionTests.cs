@@ -28,8 +28,8 @@ namespace Einzel.Render.Tests;
 /// </remarks>
 public sealed class MixtureSectionTests(ITestOutputHelper output)
 {
-    /// <summary>A packet of the given width centred where asked, on a shared grid.</summary>
-    private static DensityField Packet(Grid2D grid, double centreXm, double widthM, double peak)
+    /// <summary>A packet of the given width centered where asked, on a shared grid.</summary>
+    private static DensityField Packet(Grid2D grid, double centerXm, double widthM, double peak)
     {
         var density = new DensityField(grid);
 
@@ -37,7 +37,7 @@ public sealed class MixtureSectionTests(ITestOutputHelper output)
         {
             for (var i = 0; i < grid.CountX; i++)
             {
-                var dx = grid.X(i) - centreXm;
+                var dx = grid.X(i) - centerXm;
                 var dy = grid.Y(j);
 
                 density[i, j] = peak * Math.Exp(-((dx * dx) + (dy * dy)) / (2.0 * widthM * widthM));
@@ -67,8 +67,8 @@ public sealed class MixtureSectionTests(ITestOutputHelper output)
 
         var grid = Grid2D.OverBox(-0.02, -0.006, 0.06, 0.006, 128, 32);
 
-        double[] centres = [0.0, 0.02, 0.04];
-        var packets = centres.Select(c => Packet(grid, c, 2.5e-3, 1e12)).ToArray();
+        double[] centers = [0.0, 0.02, 0.04];
+        var packets = centers.Select(c => Packet(grid, c, 2.5e-3, 1e12)).ToArray();
 
         var one = SectionRenderer.Render(model, spec, null, [packets[0]]);
         var all = SectionRenderer.Render(model, spec, null, packets);

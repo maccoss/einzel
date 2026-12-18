@@ -10,7 +10,7 @@ using Xunit.Abstractions;
 namespace Einzel.Transport.Tests;
 
 /// <summary>
-/// Localising a step-size underflow at a sequencer switch.
+/// Localizing a step-size underflow at a sequencer switch.
 /// </summary>
 /// <remarks>
 /// <para>

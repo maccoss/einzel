@@ -69,7 +69,7 @@ public sealed class FaceCoefficients
     public static (int Di, int Dj)[] Offsets => [.. FaceOffsets];
 
     /// <summary>
-    /// The offsets, once. <see cref="Neighbour"/> is asked four times a node a step, and read
+    /// The offsets, once. <see cref="Neighbor"/> is asked four times a node a step, and read
     /// through <see cref="Offsets"/> it made a new array each time: 224 bytes of garbage a node
     /// a step, 3.7 MB a step on a 129 by 129 grid, in a loop that is meant to allocate nothing
     /// (CMP-1). Found by a memory test bounding what a run holds between two of its arrays.
@@ -99,7 +99,7 @@ public sealed class FaceCoefficients
     /// <param name="cell">The cell index.</param>
     /// <param name="face">Which face, indexing <see cref="Offsets"/>.</param>
     /// <param name="here">This cell's density.</param>
-    /// <param name="there">The neighbour's density, or zero across a leaving face.</param>
+    /// <param name="there">The neighbor's density, or zero across a leaving face.</param>
     /// <returns>The outward flux per unit volume, in reciprocal seconds times density.</returns>
     /// <remarks>
     /// <b>The factored form is kept deliberately.</b> Storing the two products
@@ -124,7 +124,7 @@ public sealed class FaceCoefficients
     /// <returns>A non-negative rate, in reciprocal seconds.</returns>
     public double Out(int cell, int face) => Flux(cell, face, 1.0, 0.0);
 
-    /// <summary>The coefficient on the neighbour's density, across one face.</summary>
+    /// <summary>The coefficient on the neighbor's density, across one face.</summary>
     /// <param name="cell">The cell index.</param>
     /// <param name="face">Which face, indexing <see cref="Offsets"/>.</param>
     /// <returns>A non-negative rate, in reciprocal seconds.</returns>
@@ -143,7 +143,7 @@ public sealed class FaceCoefficients
     /// <summary>Whether a face leads out of the domain or into a conductor.</summary>
     /// <param name="cell">The cell index.</param>
     /// <param name="face">Which face, indexing <see cref="Offsets"/>.</param>
-    /// <returns>True where what crosses is lost rather than delivered to a neighbour.</returns>
+    /// <returns>True where what crosses is lost rather than delivered to a neighbor.</returns>
     /// <remarks>
     /// A leaving face has <see cref="In"/> of zero by construction - there is no
     /// density beyond an open edge and none inside metal - so it needs no separate
@@ -167,10 +167,10 @@ public sealed class FaceCoefficients
     /// <summary>Assembles the operator for one run.</summary>
     /// <param name="density">The density field, for the mesh and its cell volumes.</param>
     /// <param name="grid">The grid.</param>
-    /// <param name="driftX">Drift along x at each node, in metres per second.</param>
-    /// <param name="driftY">Drift along y at each node, in metres per second.</param>
-    /// <param name="gasX">Gas velocity along x at each node, in metres per second.</param>
-    /// <param name="gasY">Gas velocity along y at each node, in metres per second.</param>
+    /// <param name="driftX">Drift along x at each node, in meters per second.</param>
+    /// <param name="driftY">Drift along y at each node, in meters per second.</param>
+    /// <param name="gasX">Gas velocity along x at each node, in meters per second.</param>
+    /// <param name="gasY">Gas velocity along y at each node, in meters per second.</param>
     /// <param name="diffusion">The diffusion coefficient at each node, in m^2/s.</param>
     /// <param name="potential">The potential at each node, in volts.</param>
     /// <param name="thermal">The thermal voltage, signed by the charge.</param>
@@ -287,12 +287,12 @@ public sealed class FaceCoefficients
         return built;
     }
 
-    /// <summary>The neighbour a face leads to, or -1 where it leaves the domain.</summary>
+    /// <summary>The neighbor a face leads to, or -1 where it leaves the domain.</summary>
     /// <param name="cell">The cell index.</param>
     /// <param name="face">Which face, indexing <see cref="Offsets"/>.</param>
     /// <param name="countY">Rows in the grid.</param>
-    /// <returns>The neighbour's cell index, or -1.</returns>
-    public int Neighbour(int cell, int face, int countY)
+    /// <returns>The neighbor's cell index, or -1.</returns>
+    public int Neighbor(int cell, int face, int countY)
     {
         var (di, dj) = FaceOffsets[face];
 
@@ -347,7 +347,7 @@ public sealed class FaceCoefficients
 
         var k = (j * grid.CountX) + i;
 
-        // A neighbour inside metal is an open edge with a name. The two cases are the
+        // A neighbor inside metal is an open edge with a name. The two cases are the
         // same physics - the density beyond is zero and nothing comes back - so they
         // share the accounting rather than getting a second path through it, and the
         // ions land under the surface's own name rather than under a domain edge they
@@ -366,7 +366,7 @@ public sealed class FaceCoefficients
         if (outside)
         {
             // Beyond an open edge the density is zero: ions that reach it are gone,
-            // and nothing comes back. There is no neighbour to take a potential
+            // and nothing comes back. There is no neighbor to take a potential
             // difference against, so the cell's own field stands in for one - which is
             // exact for the linear potential the scheme assumes anyway.
             faceDiffusion = diffusion[k];
@@ -381,14 +381,14 @@ public sealed class FaceCoefficients
         }
         else
         {
-            var neighbour = (nj * grid.CountX) + ni;
+            var neighbor = (nj * grid.CountX) + ni;
 
-            faceDiffusion = 0.5 * (diffusion[k] + diffusion[neighbour]);
+            faceDiffusion = 0.5 * (diffusion[k] + diffusion[neighbor]);
 
             // P = q (phi_here - phi_there) / kT, with the thermal voltage carrying the
             // sign of the charge. Antisymmetric between the two cells by construction,
             // which is what makes the flux conservative.
-            drop = (potential[k] - potential[neighbour]) / thermal;
+            drop = (potential[k] - potential[neighbor]) / thermal;
 
             // The gas adds a velocity the potential cannot express: advection by a
             // moving neutral is not the gradient of anything, so it enters the
@@ -399,12 +399,12 @@ public sealed class FaceCoefficients
             // total drift.
             //
             // Averaged over the two nodes of the face, and signed by which way the
-            // face points. Both are what keep it conservative: the neighbour computes
+            // face points. Both are what keep it conservative: the neighbor computes
             // the same average with the opposite sign, so the two cells sharing a face
-            // agree about how much crossed it. Sampling the gas at the cell centre
+            // agree about how much crossed it. Sampling the gas at the cell center
             // instead would repeat, exactly, the bug that made a seeded Boltzmann
             // equilibrium drain from the middle.
-            var faceGas = 0.5 * (gasDrift[k] + gasDrift[neighbour]);
+            var faceGas = 0.5 * (gasDrift[k] + gasDrift[neighbor]);
 
             if (faceGas != 0.0)
             {

@@ -28,7 +28,7 @@ public sealed class HeldAndEdgeLimitTests(ITestOutputHelper output)
 {
     private static readonly Vec3 Probe = new(0.0, 1.0e-3, 0.0);
 
-    private static UniformField Uniform(double voltsPerMetre) => UniformField.Create(new Vec3(voltsPerMetre, 0.0, 0.0));
+    private static UniformField Uniform(double voltsPerMeter) => UniformField.Create(new Vec3(voltsPerMeter, 0.0, 0.0));
 
     /// <summary>A held sequence is one state on both sides of every boundary, and reports no switch.</summary>
     [Fact]

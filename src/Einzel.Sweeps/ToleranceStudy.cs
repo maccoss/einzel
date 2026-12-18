@@ -41,7 +41,7 @@ public sealed record ChannelSensitivity(
 /// </param>
 /// <param name="Distribution">
 /// The figure of merit across the stochastic draws, as a GRD-1 envelope. Null when
-/// too few draws succeeded to characterise it.
+/// too few draws succeeded to characterize it.
 /// </param>
 /// <param name="Nominal">The figure of merit at unperturbed parameters.</param>
 public sealed record ToleranceStudyResult(

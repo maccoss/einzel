@@ -25,7 +25,7 @@ namespace Einzel.Commands;
 /// <b>A person can also orbit, pan and zoom, and none of it is a named view.</b> Zoom and pan
 /// are kept apart from the fitted frame, as a scale and a shift applied in clip space after
 /// it, so a named view or <see cref="Fit()"/> is still exact and still repeatable whatever was
-/// done with the mouse in between. An orbit keeps the scale and the centre it started from
+/// done with the mouse in between. An orbit keeps the scale and the center it started from
 /// and turns about them: refitting at every angle, as a named view does, would make the
 /// picture swell and shrink under the cursor - a long thin analyzer turned end-on fills the
 /// screen - which is the frame changing because the camera moved, not because the person
@@ -185,20 +185,20 @@ public sealed class ViewportCamera
         }
     }
 
-    /// <summary>Turns the camera by an amount, keeping the scale and the centre.</summary>
+    /// <summary>Turns the camera by an amount, keeping the scale and the center.</summary>
     /// <param name="azimuth">How far to turn about the vertical, in degrees.</param>
     /// <param name="elevation">How far to tilt, in degrees; held between straight up and down.</param>
     /// <returns>The new frame.</returns>
     /// <remarks>
     /// <para>
-    /// <b>Not a refit.</b> The frame keeps its centre and its half-extents, so the instrument
+    /// <b>Not a refit.</b> The frame keeps its center and its half-extents, so the instrument
     /// turns in place at the size it was; <see cref="Turn"/> and <see cref="Fit()"/> refit.
     /// </para>
     /// <para>
     /// <b>The depth needs no change.</b> <see cref="Framing.Matrix"/> gives the frame a depth of
     /// twice its largest half-extent, and a box with those half-extents fits inside a sphere
     /// of at most the square root of three times the largest, so nothing that was in the
-    /// frame can be carried past the near or far plane by turning about its centre. A first
+    /// frame can be carried past the near or far plane by turning about its center. A first
     /// version measured the scene's reach and widened the depth to it; breaking that changed
     /// no test, which is how it was found to be redundant.
     /// </para>

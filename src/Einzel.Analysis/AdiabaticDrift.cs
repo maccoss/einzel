@@ -8,7 +8,7 @@ namespace Einzel.Analysis;
 /// separate, described by the effective potential the slow motion feels.
 /// </summary>
 /// <param name="TurningPoint">
-/// Where the slow motion reverses, in metres along the slow coordinate, measured
+/// Where the slow motion reverses, in meters along the slow coordinate, measured
 /// from the launch point.
 /// </param>
 /// <param name="HalfPeriod">
@@ -32,7 +32,7 @@ public sealed record SlowMotion(double TurningPoint, double HalfPeriod, bool Bra
 /// timescale hierarchy: an ion crosses a structure many times while advancing
 /// slowly along it. In an asymmetric-track multi-reflection analyzer the ion
 /// reflects between two mirrors thousands of times while drifting along their
-/// length; in an ion funnel or a travelling-wave guide it quivers at the drive
+/// length; in an ion funnel or a traveling-wave guide it quivers at the drive
 /// frequency while drifting axially. In each case the slow motion does not feel
 /// the field at a point, it feels the field <b>averaged over the fast orbit</b>,
 /// and the useful description is a one-dimensional conservative motion in that
@@ -44,12 +44,12 @@ public sealed record SlowMotion(double TurningPoint, double HalfPeriod, bool Bra
 /// dearer: a drift period of four hundred microseconds takes seconds of wall
 /// clock per evaluation, where the quadrature here takes under a millisecond. For
 /// the multi-reflection analyzer that difference decides whether the drift
-/// electrode's shape can be optimised at all. It also decides what can be
+/// electrode's shape can be optimized at all. It also decides what can be
 /// asserted: measured against the published design of the Thermo Astral
 /// analyzer, the quadrature reproduces an isochronicity of one part in a million
 /// where the paper claims two, and a flight of the same configuration agrees with
 /// the quadrature rather than with the paper - which located the model's error in
-/// the drift electrode's discretisation rather than in the mesh or the
+/// the drift electrode's discretization rather than in the mesh or the
 /// integrator. See <c>docs/astral-log.md</c> sections 47 to 50.
 /// </para>
 /// <para>
@@ -78,7 +78,7 @@ public static class AdiabaticDrift
     /// </summary>
     /// <param name="potentialAt">
     /// Potential in volts at a point, given a fast-orbit sample and a position
-    /// along the slow coordinate in metres.
+    /// along the slow coordinate in meters.
     /// </param>
     /// <param name="orbit">
     /// One period of the fast orbit as weights summing to one. The weight of a
@@ -86,7 +86,7 @@ public static class AdiabaticDrift
     /// at uniform time carries equal weights and one sampled at uniform arc length
     /// does not.
     /// </param>
-    /// <param name="slowPositions">Positions along the slow coordinate, in metres.</param>
+    /// <param name="slowPositions">Positions along the slow coordinate, in meters.</param>
     /// <returns>Effective potential in volts, one per slow position.</returns>
     /// <exception cref="ArgumentException">
     /// The orbit is empty, or its weights do not sum to one within a part in a
@@ -143,14 +143,14 @@ public static class AdiabaticDrift
     /// </summary>
     /// <param name="effectivePotentialVolts">
     /// Effective potential in volts at a position along the slow coordinate in
-    /// metres. Only differences from the launch point matter.
+    /// meters. Only differences from the launch point matter.
     /// </param>
     /// <param name="slowEnergyVolts">
     /// Kinetic energy of the slow motion at launch, in volts. Positive.
     /// </param>
     /// <param name="chargeToMass">Charge to mass ratio in coulombs per kilogram.</param>
     /// <param name="searchTo">
-    /// Far end of the range searched for a turning point, in metres. A slow motion
+    /// Far end of the range searched for a turning point, in meters. A slow motion
     /// that does not turn inside it is reported as unbracketed rather than
     /// extrapolated.
     /// </param>
@@ -232,7 +232,7 @@ public static class AdiabaticDrift
     /// perturbation the slow motion accumulates along the way. The <i>slow period</i> decides
     /// how many oscillations happen. The <i>accumulated perturbation</i> decides when the ion
     /// arrives. Measured on the Thermo Astral's published design the two differ by a factor
-    /// of 1.7 million over the same range - the slow period varies by a per cent while the
+    /// of 1.7 million over the same range - the slow period varies by a percent while the
     /// arrival time is flat to parts per billion. See <c>docs/astral-log.md</c>
     /// section 53, and note that four earlier sections of that document measured the first
     /// and reported it as the second.
@@ -249,7 +249,7 @@ public static class AdiabaticDrift
     /// </remarks>
     /// <param name="retardingVolts">
     /// The part of the effective potential that <i>lengthens</i> the fast oscillation, in
-    /// volts at a position along the slow coordinate in metres.
+    /// volts at a position along the slow coordinate in meters.
     /// </param>
     /// <param name="hasteningVolts">
     /// The part that <i>shortens</i> it. The slow motion feels the sum of the two; the
@@ -257,7 +257,7 @@ public static class AdiabaticDrift
     /// </param>
     /// <param name="slowEnergyVolts">Slow kinetic energy at launch, in volts.</param>
     /// <param name="chargeToMass">Charge to mass ratio in coulombs per kilogram.</param>
-    /// <param name="searchTo">Far end of the turning-point search, in metres.</param>
+    /// <param name="searchTo">Far end of the turning-point search, in meters.</param>
     /// <param name="intervals">Quadrature intervals.</param>
     /// <param name="accelerationVolts">
     /// The potential the ion was accelerated through. It enters because the perturbation to
@@ -346,7 +346,7 @@ public static class AdiabaticDrift
     /// <param name="hasteningVolts">As for <see cref="ArrivalTimeError"/>.</param>
     /// <param name="slowEnergyVolts">Slow kinetic energy at nominal, in volts.</param>
     /// <param name="chargeToMass">Charge to mass ratio in coulombs per kilogram.</param>
-    /// <param name="searchTo">Far end of the turning-point search, in metres.</param>
+    /// <param name="searchTo">Far end of the turning-point search, in meters.</param>
     /// <param name="energyFraction">Half-range of slow energy scanned, as a fraction.</param>
     /// <param name="samples">Odd number of samples, at least three.</param>
     /// <param name="accelerationVolts">As for <see cref="ArrivalTimeError"/>.</param>
@@ -415,7 +415,7 @@ public static class AdiabaticDrift
     /// <param name="effectivePotentialVolts">As for <see cref="Motion"/>.</param>
     /// <param name="slowEnergyVolts">Slow kinetic energy at nominal, in volts.</param>
     /// <param name="chargeToMass">Charge to mass ratio in coulombs per kilogram.</param>
-    /// <param name="searchTo">Far end of the turning-point search, in metres.</param>
+    /// <param name="searchTo">Far end of the turning-point search, in meters.</param>
     /// <param name="energyFraction">
     /// Half-range of slow energy scanned, as a fraction of nominal. The drift
     /// energy goes as the square of the injection angle, so a fractional range in

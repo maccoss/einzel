@@ -237,12 +237,12 @@ public sealed class ProbeTests : IDisposable
     {
         var model = Model("template", "einzel-lens");
 
-        // Deep inside the centre tube's wall, which is held at 500 V.
+        // Deep inside the center tube's wall, which is held at 500 V.
         using var inside = Probe(model, "--at-mm", "50,8,0");
         var sample = Sample(inside, 0);
 
         Assert.Equal("inside-conductor", sample.GetProperty("status").GetString());
-        Assert.Equal("centre", sample.GetProperty("conductor").GetString());
+        Assert.Equal("center", sample.GetProperty("conductor").GetString());
         Assert.Equal(500.0, Potential(sample), 6);
         Assert.True(sample.GetProperty("conductorDistanceMm").GetDouble() < 0.0);
         Assert.Contains("probe.inside-conductor", Codes(inside));
@@ -296,10 +296,10 @@ public sealed class ProbeTests : IDisposable
         var model = Model("example", "orbital-trap-frequency");
 
         // phi(z) - phi(0) = k z^2 / 2 at fixed radius, with k = 20 V/mm^2 declared: 90 V at 3 mm.
-        using var centre = Probe(model, "--at-mm", "0,10,0");
+        using var center = Probe(model, "--at-mm", "0,10,0");
         using var off = Probe(model, "--at-mm", "3,10,0");
 
-        Assert.Equal(90.0, Potential(Sample(off, 0)) - Potential(Sample(centre, 0)), 6);
+        Assert.Equal(90.0, Potential(Sample(off, 0)) - Potential(Sample(center, 0)), 6);
         Assert.Equal(-60000.0, Field(Sample(off, 0))[0], 3);
     }
 

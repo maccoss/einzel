@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.12",
   "name": "tims-tandem",
-  "description": "Silveira's second-generation TIMS tunnel with both funnels: 96 mm rather than 46, holding an ion accumulation trap upstream of the analysis region so that one population is accumulated while a previous one is mobility-analysed - the parallel-accumulation mode that gives a 100 per cent duty cycle. The storage region is a long rising edge, which is where the ion capacity the longer tunnel was built for comes from; the analysis region downstream of it is a shorter rising edge and a plateau ions elute across. The field on a rising edge goes as the square root of position, which the paper reports gives equivalent axial storage per mobility interval. The sequence is the published one: accumulate-and-elute at the same time, then a short transfer pulse that sweeps the stored population into the analysis region. It is run through a second accumulate-and-elute, because the first scan has nothing in the analysis region to elute: the packet reaches the detector in the second. Giving the cloud a rate (source.cloud.rate) turns the packet into a continuous beam, taken during every phase. This runs at the commercial operating point - 150 m/s of gas puts the parked ion near 47 townsend - so the declared low-field mobility is outside its fitted range and the run says so. It declares no space charge as shipped, so it shows the timing benefit of two regions and not the capacity limit; setting transport.spaceCharge to meanField adds the packet's own field. Behind the tunnel a four-plate exit funnel starts at the potential the tunnel's profile ends at and falls from there, so an eluted ion meets no barrier on its way to the detector plane.",
+  "description": "Silveira's second-generation TIMS tunnel with both funnels: 96 mm rather than 46, holding an ion accumulation trap upstream of the analysis region so that one population is accumulated while a previous one is mobility-analyzed - the parallel-accumulation mode that gives a 100 percent duty cycle. The storage region is a long rising edge, which is where the ion capacity the longer tunnel was built for comes from; the analysis region downstream of it is a shorter rising edge and a plateau ions elute across. The field on a rising edge goes as the square root of position, which the paper reports gives equivalent axial storage per mobility interval. The sequence is the published one: accumulate-and-elute at the same time, then a short transfer pulse that sweeps the stored population into the analysis region. It is run through a second accumulate-and-elute, because the first scan has nothing in the analysis region to elute: the packet reaches the detector in the second. Giving the cloud a rate (source.cloud.rate) turns the packet into a continuous beam, taken during every phase. This runs at the commercial operating point - 150 m/s of gas puts the parked ion near 47 townsend - so the declared low-field mobility is outside its fitted range and the run says so. It declares no space charge as shipped, so it shows the timing benefit of two regions and not the capacity limit; setting transport.spaceCharge to meanField adds the packet's own field. Behind the tunnel a four-plate exit funnel starts at the potential the tunnel's profile ends at and falls from there, so an eluted ion meets no barrier on its way to the detector plane.",
   "parameters": {
     "ringCount": {
       "value": 55,
@@ -35,7 +35,7 @@
       "unit": "mm",
       "minimum": 1,
       "maximum": 20,
-      "description": "Half the 8 mm tunnel bore, held constant along the analyser.",
+      "description": "Half the 8 mm tunnel bore, held constant along the analyzer.",
       "provenance": "published",
       "source": "Hernandez et al., Analyst 2014;139:1913"
     },
@@ -134,7 +134,7 @@
       "unit": "V",
       "minimum": 0,
       "maximum": 400,
-      "description": "Zero-to-peak RF on each segment about its DC. Ridgeway's 200 Vpp is read as each segment swinging +-100 V with its neighbours in antiphase, so adjacent segments differ by 200 V zero to peak; the other reading - 200 Vpp between neighbours - is half this and a quarter of the well depth. Zero switches the confinement off.",
+      "description": "Zero-to-peak RF on each segment about its DC. Ridgeway's 200 Vpp is read as each segment swinging +-100 V with its neighbors in antiphase, so adjacent segments differ by 200 V zero to peak; the other reading - 200 Vpp between neighbors - is half this and a quarter of the well depth. Zero switches the confinement off.",
       "provenance": "chosen"
     },
     "rfQuadrupoleFraction": {
@@ -255,7 +255,7 @@
       "unit": "mm",
       "minimum": 0,
       "maximum": 20,
-      "description": "Over what distance the tunnel's quadrupolar RF rises from nothing at the tunnel entrance to full strength inside. A hard edge held 42 per cent of the delivered packet against the well; a real segmented ring's field decays over about a bore radius, and that is the value taken.",
+      "description": "Over what distance the tunnel's quadrupolar RF rises from nothing at the tunnel entrance to full strength inside. A hard edge held 42 percent of the delivered packet against the well; a real segmented ring's field decays over about a bore radius, and that is the value taken.",
       "provenance": "guess"
     },
     "storageStart": {
@@ -263,7 +263,7 @@
       "unit": "mm",
       "minimum": 0,
       "maximum": 96,
-      "description": "Where the storage region's rising edge begins along the tunnel. The accumulation trap. Its rising edge takes most of the tunnel, which is where the capacity the longer tunnel was built for comes from - a mobility parks where the field balances the gas, so a longer edge spreads the same mobility range over more millimetres and more rings. The short plateau at the top is the barrier that holds everything parked behind it until the transfer pulse.",
+      "description": "Where the storage region's rising edge begins along the tunnel. The accumulation trap. Its rising edge takes most of the tunnel, which is where the capacity the longer tunnel was built for comes from - a mobility parks where the field balances the gas, so a longer edge spreads the same mobility range over more millimeters and more rings. The short plateau at the top is the barrier that holds everything parked behind it until the transfer pulse.",
       "provenance": "drawn",
       "source": "Silveira et al., IJMS 2017;413:168 fig. 1b - the storage and analysis bars, read off the figure"
     },

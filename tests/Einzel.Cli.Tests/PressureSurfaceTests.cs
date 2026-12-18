@@ -8,7 +8,7 @@ namespace Einzel.Cli.Tests;
 /// <remarks>
 /// REG-2 is the requirement under test: the engine computes the governing
 /// dimensionless numbers and raises a non-suppressible warning when the selected
-/// mode is outside validity. That is engine behaviour rather than documentation
+/// mode is outside validity. That is engine behavior rather than documentation
 /// because the defining risk of this whole project is an agent producing fifty
 /// plausible numbers in an afternoon, three of them computed outside the validity
 /// of the model used.
@@ -51,7 +51,7 @@ public sealed class PressureSurfaceTests : IDisposable
     {
       "schemaVersion": "0.4",
       "name": "tube",
-      "description": "A metre of field-free drift, for measuring what a gas does to a flight.",
+      "description": "A meter of field-free drift, for measuring what a gas does to a flight.",
       "ion": { "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 1 },
       "source": {
         "position": { "value": [0, 0, 0], "unit": "mm" },
@@ -116,7 +116,7 @@ public sealed class PressureSurfaceTests : IDisposable
         Assert.True(regime.GetProperty("knudsen").GetDouble() > 1.0);
         Assert.True(regime.GetProperty("meanFreePathMm").GetDouble() > 0.0);
 
-        // Some ions collide over a metre at this pressure and some do not, which is
+        // Some ions collide over a meter at this pressure and some do not, which is
         // exactly what residual-gas scattering is.
         var ensemble = document.RootElement.GetProperty("ensemble");
 
@@ -163,8 +163,8 @@ public sealed class PressureSurfaceTests : IDisposable
 
         // Taint, never block: the run completes and writes its result. But CLI-3
         // gives a regime violation its own exit code so a caller can tell it from a
-        // flight that merely failed to converge - and at 1 mbar the ion thermalises
-        // within a millimetre and never reaches the detector, which would otherwise
+        // flight that merely failed to converge - and at 1 mbar the ion thermalizes
+        // within a millimeter and never reaches the detector, which would otherwise
         // be reported as a convergence failure and hide the reason.
         Assert.Equal(2, exitCode);
 

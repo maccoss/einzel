@@ -82,7 +82,7 @@ public sealed class AbsorbingCellsTests(ITestOutputHelper output)
     [Fact]
     public void ANodeReportsWhichSurfaceOwnsIt()
     {
-        // ACC-5's currency: a loss itemised by the name the model author wrote, so
+        // ACC-5's currency: a loss itemized by the name the model author wrote, so
         // the answer is a thing to move rather than a percentage.
         var cells = new AbsorbingCells([-1, 0, 1, -1], ["frontPlate", "backPlate"]);
 

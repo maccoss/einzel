@@ -106,7 +106,7 @@ public sealed class AxisymmetricReconstructionTests(ITestOutputHelper output)
         output.WriteLine($"first Bessel zero                        {FirstBesselZero:F5}");
         output.WriteLine($"the plane operator would give pi/2 =     {Math.PI / 2.0:F5}");
 
-        // Monotone toward the limit, and from below. The cap is a disc at uniform
+        // Monotone toward the limit, and from below. The cap is a disk at uniform
         // potential, whose expansion coefficients go as 1 / (j_n J1(j_n)) - and
         // J1 alternates in sign at its zeros, so the second mode enters negative.
         // Near the cap it subtracts, which makes the sum decay more slowly than the

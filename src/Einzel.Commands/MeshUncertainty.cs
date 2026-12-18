@@ -28,7 +28,7 @@ public sealed record MeshEstimate(
     double? ResidualSi, ValidityWarning? Note, double CompanionFlightTimeSeconds = double.NaN)
 {
     /// <summary>
-    /// What the companion solve's own mesh was found to do, each message labelled as the
+    /// What the companion solve's own mesh was found to do, each message labeled as the
     /// companion's; empty where nothing was found or no estimate was made.
     /// </summary>
     public IReadOnlyList<ValidityWarning> CompanionWarnings { get; init; } = [];
@@ -440,7 +440,7 @@ public static class MeshUncertainty
             // Qualified, so the check above lets it through; the declared mesh's own
             // instance of it is already on the result, but not the companion's.
             //
-            // Not declined but carried, labelled as the companion's, with the estimate (GRD-2):
+            // Not declined but carried, labeled as the companion's, with the estimate (GRD-2):
             // the shipped einzel lens carries a grounded-face finding on both its meshes, one
             // measured to move nothing, and declining on it would take the estimate from the
             // model it was built for. Every mesh finding the companion's build reports goes,

@@ -77,7 +77,7 @@ public sealed class PaulTrapEndcapHoleDynamics(ITestOutputHelper output)
 
     /// <summary>
     /// An ion ejected along the axis through the exit hole arrives at the detector; one
-    /// that meets the exit endcap off the hole is itemised on <c>endcapExit</c>.
+    /// that meets the exit endcap off the hole is itemized on <c>endcapExit</c>.
     /// </summary>
     /// <remarks>
     /// The launches differ in how far off axis the ion starts. Driven past the stability edge
@@ -86,7 +86,7 @@ public sealed class PaulTrapEndcapHoleDynamics(ITestOutputHelper output)
     /// the detector as the only stop, so the outcome is the engine's own.
     /// </remarks>
     [Fact]
-    public void AnIonThroughTheExitHoleArrivesAndOneOffItIsItemised()
+    public void AnIonThroughTheExitHoleArrivesAndOneOffItIsItemized()
     {
         var trap = Trap("exit hole only");
 
@@ -134,11 +134,11 @@ public sealed class PaulTrapEndcapHoleDynamics(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// An ion ejected through the entrance hole strikes <c>entranceStop</c> and is itemised
+    /// An ion ejected through the entrance hole strikes <c>entranceStop</c> and is itemized
     /// there, rather than coasting out of the domain and reading as still confined.
     /// </summary>
     [Fact]
-    public void AnIonThroughTheEntranceHoleIsItemisedOnTheStop()
+    public void AnIonThroughTheEntranceHoleIsItemizedOnTheStop()
     {
         var trap = new Solved(("endcapEntranceHoleFraction", HoleFraction));
 
@@ -162,7 +162,7 @@ public sealed class PaulTrapEndcapHoleDynamics(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Every way out of the solve domain is itemised, with the endcaps solid: an ion that has
+    /// Every way out of the solve domain is itemized, with the endcaps solid: an ion that has
     /// got behind an endcap or beside the ring strikes a stop or reaches the detector, and none
     /// coasts out of the domain to be read as still confined.
     /// </summary>
@@ -173,7 +173,7 @@ public sealed class PaulTrapEndcapHoleDynamics(ITestOutputHelper output)
     /// endcap strikes <c>entranceStop</c>, whose face is the domain's entrance edge; one
     /// behind the exit endcap reaches the detector plane; and one near the outer radius leaves
     /// through the domain's outer edge and strikes <c>outerStop</c>, a cell outside it. Before
-    /// the outer stop existed that last ion coasted for the whole hold, ending a metre away
+    /// the outer stop existed that last ion coasted for the whole hold, ending a meter away
     /// with the outcome a held ion has. Both stops are present whether or not a hole is open.
     /// </para>
     /// <para>
@@ -183,7 +183,7 @@ public sealed class PaulTrapEndcapHoleDynamics(ITestOutputHelper output)
     /// </para>
     /// </remarks>
     [Fact]
-    public void AnIonLeavingTheSolveDomainIsItemisedWhicheverWayItGoes()
+    public void AnIonLeavingTheSolveDomainIsItemizedWhicheverWayItGoes()
     {
         var trap = Trap("ideal");
 
@@ -261,7 +261,7 @@ public sealed class PaulTrapEndcapHoleDynamics(ITestOutputHelper output)
 
         // The edge in q_eff, at 800 cycles and the shipped mesh. With holes it is a strip and
         // not a step, and where a bisection lands in it moves with the integrator's tolerance
-        // and with a micrometre of launch: both holes 0.9171 to 0.9195 over tolerances of 1e-8,
+        // and with a micrometer of launch: both holes 0.9171 to 0.9195 over tolerances of 1e-8,
         // 1e-9 and 1e-10, holes plus stretch 0.9141 to 0.9162, one hole 0.9100 to 0.9105, the
         // ideal trap 0.9056 to 0.9058 at all three. Each window is that measured spread with
         // 0.0015 or more either side. The ideal trap, one hole, and the two-holed geometries
@@ -348,7 +348,7 @@ public sealed class PaulTrapEndcapHoleDynamics(ITestOutputHelper output)
     /// Both holes, 0.25 V steps across the edge: amplitudes are held above the first one lost,
     /// up to 1.50 V above it (759.00 and 760.50 V), so the edge is several crossings rather
     /// than one, and a bisection lands on whichever its midpoints meet. On the bore this study
-    /// first used, 12.5 micrometres larger, the strip ran to 762.50 V, which a bisection from
+    /// first used, 12.5 micrometers larger, the strip ran to 762.50 V, which a bisection from
     /// 600 and 1000 V meets as its fifth midpoint: held there, the search climbed to
     /// 762.5-763.3 V, and lost there, it fell to 759.4-760.2 V - the two results two platforms
     /// gave, so one marginal flight was the whole difference (<c>docs/device-templates.md</c>).

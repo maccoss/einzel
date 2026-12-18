@@ -16,8 +16,8 @@ public sealed class FramingTests(ITestOutputHelper output)
     /// <b>This is a defect the vector renderer had for as long as it had sections.</b> A
     /// model with no declared solve domain took its extent from the instrument's own points,
     /// and in a reflectron the source and the detector are the SAME POINT - the ion is caught
-    /// where it launched - so the page was a tenth of a millimetre around a flight of 1.3 m
-    /// and the turning point was drawn a hundred metres off it. The control is the second
+    /// where it launched - so the page was a tenth of a millimeter around a flight of 1.3 m
+    /// and the turning point was drawn a hundred meters off it. The control is the second
     /// assertion: conductors alone would frame this scene half as wide.
     /// </remarks>
     [Fact]
@@ -99,7 +99,7 @@ public sealed class FramingTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A diffusive model with no electrodes is framed by its packet, not by a millimetre at
+    /// A diffusive model with no electrodes is framed by its packet, not by a millimeter at
     /// the origin.
     /// </summary>
     /// <remarks>
@@ -108,7 +108,7 @@ public sealed class FramingTests(ITestOutputHelper output)
     /// model produces no trajectories, and it need not declare electrodes either - the drift
     /// tube these tests use has a uniform analytic field and no metal at all. Measured from
     /// conductors and paths alone that scene is empty, the framing falls back to a
-    /// millimetre, and a packet spanning forty is drawn entirely outside the frustum.
+    /// millimeter, and a packet spanning forty is drawn entirely outside the frustum.
     /// </para>
     /// <para>
     /// The control is the second assertion: the same scene WITHOUT the density still falls
@@ -129,7 +129,7 @@ public sealed class FramingTests(ITestOutputHelper output)
         Assert.Equal(19.0, framing.HalfWidthMm, 9);
         Assert.Equal(1.0, nothing.HalfWidthMm, 12);
 
-        // And it is centred on the packet rather than on the origin it was launched from.
+        // And it is centered on the packet rather than on the origin it was launched from.
         Assert.Equal(21.0, framing.CenterMm.X, 6);
     }
 
@@ -137,8 +137,8 @@ public sealed class FramingTests(ITestOutputHelper output)
     /// A frame only grows, so a packet that drifts out of its opening box is still drawn.
     /// </summary>
     /// <remarks>
-    /// A TIMS elution is seeded near the entrance and elutes forty millimetres away. Framing
-    /// each arriving frame on its own would keep the packet centred and make the camera
+    /// A TIMS elution is seeded near the entrance and elutes forty millimeters away. Framing
+    /// each arriving frame on its own would keep the packet centered and make the camera
     /// breathe with it; framing once loses it. The union does neither.
     /// </remarks>
     [Fact]
@@ -239,7 +239,7 @@ public sealed class FramingTests(ITestOutputHelper output)
 
     private static DensityShell Shell(double low, double high) =>
         new(
-            DensityPerCubicMetre: 1e10,
+            DensityPerCubicMeter: 1e10,
             DecadesBelowPeak: 0,
             VerticesMm: [low, -1.0, -1.0, high, -1.0, -1.0, high, 1.0, 1.0, low, 1.0, 1.0],
             Normals: [.. Enumerable.Repeat(0.0, 12)],
@@ -273,7 +273,7 @@ public sealed class FramingTests(ITestOutputHelper output)
             LowestPotentialVolts: null,
             HighestPotentialVolts: null,
             Density: [],
-            PeakDensityPerCubicMetre: null,
+            PeakDensityPerCubicMeter: null,
             DensityAtUs: null,
             Ends: null,
             Warnings: Array.Empty<ValidityWarning>());

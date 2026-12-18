@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.10",
   "name": "compact-astral-3d",
-  "description": "The published Thermo Astral analyzer at a chosen scale - one fifth as shipped - as a complete three-dimensional instrument: the compact asymmetric-track multi-reflection time-of-flight analyzer this project is designing. GENERATED from astral-3d.json by generators/compact-astral-3d.py: every length and duration is its full-size value (kept as a parameter with its provenance) times `scale`, and every potential and angle is the published instrument's. That is exact rather than approximate: electrostatics has no length scale, so at fixed voltages an ion of the same energy follows the same path scaled by the same factor, and every flight time scales with it. The meshes scale too, so the solve is the full-size discrete problem in smaller units and costs the same. What does not scale is anything with an absolute duration - the detector's response and the ions' turn-around time - so this analyzer keeps the full-size one's aberrations and loses resolving power only to those. See astral-3d for what is published and what is reconstructed, and docs/astral-log.md for how. The full-size description follows. The Thermo Astral analyser: an asymmetric-track multi-reflection time-of-flight instrument, modelled entirely from published information. Two elongated mirrors face each other across a 41.43 mm board gap; ions oscillate between them while drifting along their length, and the mirrors converge slightly so the drift decelerates and reverses. Each mirror is a two-dimensional cross-section whose extrusion axis is tilted by half the convergence, which makes the field anisotropy Ez/Ex exactly tan(alpha) instead of a quantity no affordable three-dimensional mesh can resolve - see docs/astral-log.md sections 12 and 13. The two solves carry one mirror at potential with the other grounded, which is the ordinary basis decomposition and therefore exact. The third element is the ion foil: a volume solve carrying the four plates carrying sixteen slice biases fitted to the published drift pseudopotential with every mirror strip grounded, which is the basis field psi_foil. The tilt supplies a0 = 0.84 of the drift pseudopotential and the stripe the remaining 0.16, which Grinfeld et al. give in closed form; an earlier revision of this template said the tilt was only 31 to 38 per cent of what was needed, and that was an artefact of a tilt baseline wrong by a factor of two. Measured here at a0 = 0.8504 against the published 0.83999. The mirror electrodes are placed from the design paper's Fig. 1 (five per mirror, with gaps, electrode 0 grounded) and carry the crowd-control paper's Table 1 voltages with the sign of U2 corrected to positive; the board gap, U3 and U4 are solved for the design paper's own three-point condition - the drift period stationary at 4000 eV and at 4000 plus or minus 100 - giving a 41.43 mm gap, U3 0.9740 against the table's 0.916 and U4 1.4815 against 1.503. There the mirror reproduces the published period-slope curve, and the published on-axis potential to 0.159 kV rms at sixteen points, which is a check the solve never saw. See docs/astral-log.md sections 58-65.",
+  "description": "The published Thermo Astral analyzer at a chosen scale - one fifth as shipped - as a complete three-dimensional instrument: the compact asymmetric-track multi-reflection time-of-flight analyzer this project is designing. GENERATED from astral-3d.json by generators/compact-astral-3d.py: every length and duration is its full-size value (kept as a parameter with its provenance) times `scale`, and every potential and angle is the published instrument's. That is exact rather than approximate: electrostatics has no length scale, so at fixed voltages an ion of the same energy follows the same path scaled by the same factor, and every flight time scales with it. The meshes scale too, so the solve is the full-size discrete problem in smaller units and costs the same. What does not scale is anything with an absolute duration - the detector's response and the ions' turn-around time - so this analyzer keeps the full-size one's aberrations and loses resolving power only to those. See astral-3d for what is published and what is reconstructed, and docs/astral-log.md for how. The full-size description follows. The Thermo Astral analyzer: an asymmetric-track multi-reflection time-of-flight instrument, modeled entirely from published information. Two elongated mirrors face each other across a 41.43 mm board gap; ions oscillate between them while drifting along their length, and the mirrors converge slightly so the drift decelerates and reverses. Each mirror is a two-dimensional cross-section whose extrusion axis is tilted by half the convergence, which makes the field anisotropy Ez/Ex exactly tan(alpha) instead of a quantity no affordable three-dimensional mesh can resolve - see docs/astral-log.md sections 12 and 13. The two solves carry one mirror at potential with the other grounded, which is the ordinary basis decomposition and therefore exact. The third element is the ion foil: a volume solve carrying the four plates carrying sixteen slice biases fitted to the published drift pseudopotential with every mirror strip grounded, which is the basis field psi_foil. The tilt supplies a0 = 0.84 of the drift pseudopotential and the stripe the remaining 0.16, which Grinfeld et al. give in closed form; an earlier revision of this template said the tilt was only 31 to 38 percent of what was needed, and that was an artifact of a tilt baseline wrong by a factor of two. Measured here at a0 = 0.8504 against the published 0.83999. The mirror electrodes are placed from the design paper's Fig. 1 (five per mirror, with gaps, electrode 0 grounded) and carry the crowd-control paper's Table 1 voltages with the sign of U2 corrected to positive; the board gap, U3 and U4 are solved for the design paper's own three-point condition - the drift period stationary at 4000 eV and at 4000 plus or minus 100 - giving a 41.43 mm gap, U3 0.9740 against the table's 0.916 and U4 1.4815 against 1.503. There the mirror reproduces the published period-slope curve, and the published on-axis potential to 0.159 kV rms at sixteen points, which is a check the solve never saw. See docs/astral-log.md sections 58-65.",
   "parameters": {
     "scale": {
       "value": 0.2,
@@ -41,14 +41,14 @@
       "unit": "mm",
       "minimum": 50.0,
       "maximum": 3000.0,
-      "description": "The full-size value, before scaling. Cap plate to cap plate. 720 puts the cap 360 mm from the mid-plane, 5 mm past electrode 4. The effective mirror separation the paper quotes (641 mm) is set by the electrode positions and voltages, not by the cap, and measures 656 at this geometry - 2.3 per cent long, section 65."
+      "description": "The full-size value, before scaling. Cap plate to cap plate. 720 puts the cap 360 mm from the mid-plane, 5 mm past electrode 4. The effective mirror separation the paper quotes (641 mm) is set by the electrode positions and voltages, not by the cap, and measures 656 at this geometry - 2.3 percent long, section 65."
     },
     "boardGapFullSize": {
       "value": 41.43,
       "unit": "mm",
       "minimum": 5.0,
       "maximum": 120.0,
-      "description": "The full-size value, before scaling. Distance between the two mirror boards across the beam. Published in neither paper. One of the three unknowns solved for the published three-point focusing condition (c1 = 0, c3 = 0, c2 = -1.25e-3 c4; handoff sections 70-71) together with U3 and U4, on a layout whose back wall and electrode-0 gap are read off the figure. It is also the gap at which a voltage fit to the published on-axis potential reproduced U1 to 1 per cent (section 62). Two routes, one number.",
+      "description": "The full-size value, before scaling. Distance between the two mirror boards across the beam. Published in neither paper. One of the three unknowns solved for the published three-point focusing condition (c1 = 0, c3 = 0, c2 = -1.25e-3 c4; handoff sections 70-71) together with U3 and U4, on a layout whose back wall and electrode-0 gap are read off the figure. It is also the gap at which a voltage fit to the published on-axis potential reproduced U1 to 1 percent (section 62). Two routes, one number.",
       "provenance": "fitted",
       "source": "solved for the design paper's own three-point condition: the drift period stationary at 4000 eV and at 4000 +/- 100"
     },
@@ -109,79 +109,79 @@
       "maximum": 400.0,
       "description": "The full-size value, before scaling. Outer edge of the grounded electrode 0, from the mid-plane. The figure shows a gap between electrodes 0 and 1; its lower panel draws only the live electrodes, so the width is not published. 8.6 mm - the width of the other small gaps - is what the on-axis potential across 150-230 mm chooses (section 71: rms 0.421 kV abutting, 0.228 at 8.6 mm, 0.263 at 12.3).",
       "provenance": "drawn",
-      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the grey electrode blocks"
+      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the gray electrode blocks"
     },
     "e1InFullSize": {
       "value": 204.3,
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 400.0,
-      "description": "The full-size value, before scaling. Inner edge of electrode 1, the accelerating lens. Measured pixel by pixel off Fig. 1 of Grinfeld et al. 2024 (NIM-A 1060, 169017), the grey blocks under the on-axis potential plot, at 500 dpi with both mirrors agreeing to 0.5 mm. Distance from the mid-plane between the mirrors. See docs/astral-log.md section 58.",
+      "description": "The full-size value, before scaling. Inner edge of electrode 1, the accelerating lens. Measured pixel by pixel off Fig. 1 of Grinfeld et al. 2024 (NIM-A 1060, 169017), the gray blocks under the on-axis potential plot, at 500 dpi with both mirrors agreeing to 0.5 mm. Distance from the mid-plane between the mirrors. See docs/astral-log.md section 58.",
       "provenance": "drawn",
-      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the grey electrode blocks"
+      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the gray electrode blocks"
     },
     "e1OutFullSize": {
       "value": 249.5,
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 400.0,
-      "description": "The full-size value, before scaling. Outer edge of electrode 1. Measured pixel by pixel off Fig. 1 of Grinfeld et al. 2024 (NIM-A 1060, 169017), the grey blocks under the on-axis potential plot, at 500 dpi with both mirrors agreeing to 0.5 mm. Distance from the mid-plane between the mirrors. See docs/astral-log.md section 58.",
+      "description": "The full-size value, before scaling. Outer edge of electrode 1. Measured pixel by pixel off Fig. 1 of Grinfeld et al. 2024 (NIM-A 1060, 169017), the gray blocks under the on-axis potential plot, at 500 dpi with both mirrors agreeing to 0.5 mm. Distance from the mid-plane between the mirrors. See docs/astral-log.md section 58.",
       "provenance": "drawn",
-      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the grey electrode blocks"
+      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the gray electrode blocks"
     },
     "e2InFullSize": {
       "value": 258.1,
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 400.0,
-      "description": "The full-size value, before scaling. Inner edge of electrode 2. The 8.6 mm gap before it is bare board. Measured pixel by pixel off Fig. 1 of Grinfeld et al. 2024 (NIM-A 1060, 169017), the grey blocks under the on-axis potential plot, at 500 dpi with both mirrors agreeing to 0.5 mm. Distance from the mid-plane between the mirrors. See docs/astral-log.md section 58.",
+      "description": "The full-size value, before scaling. Inner edge of electrode 2. The 8.6 mm gap before it is bare board. Measured pixel by pixel off Fig. 1 of Grinfeld et al. 2024 (NIM-A 1060, 169017), the gray blocks under the on-axis potential plot, at 500 dpi with both mirrors agreeing to 0.5 mm. Distance from the mid-plane between the mirrors. See docs/astral-log.md section 58.",
       "provenance": "drawn",
-      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the grey electrode blocks"
+      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the gray electrode blocks"
     },
     "e2OutFullSize": {
       "value": 267.7,
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 400.0,
-      "description": "The full-size value, before scaling. Outer edge of electrode 2. Measured pixel by pixel off Fig. 1 of Grinfeld et al. 2024 (NIM-A 1060, 169017), the grey blocks under the on-axis potential plot, at 500 dpi with both mirrors agreeing to 0.5 mm. Distance from the mid-plane between the mirrors. See docs/astral-log.md section 58.",
+      "description": "The full-size value, before scaling. Outer edge of electrode 2. Measured pixel by pixel off Fig. 1 of Grinfeld et al. 2024 (NIM-A 1060, 169017), the gray blocks under the on-axis potential plot, at 500 dpi with both mirrors agreeing to 0.5 mm. Distance from the mid-plane between the mirrors. See docs/astral-log.md section 58.",
       "provenance": "drawn",
-      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the grey electrode blocks"
+      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the gray electrode blocks"
     },
     "e3InFullSize": {
       "value": 282.3,
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 400.0,
-      "description": "The full-size value, before scaling. Inner edge of electrode 3. Measured pixel by pixel off Fig. 1 of Grinfeld et al. 2024 (NIM-A 1060, 169017), the grey blocks under the on-axis potential plot, at 500 dpi with both mirrors agreeing to 0.5 mm. Distance from the mid-plane between the mirrors. See docs/astral-log.md section 58.",
+      "description": "The full-size value, before scaling. Inner edge of electrode 3. Measured pixel by pixel off Fig. 1 of Grinfeld et al. 2024 (NIM-A 1060, 169017), the gray blocks under the on-axis potential plot, at 500 dpi with both mirrors agreeing to 0.5 mm. Distance from the mid-plane between the mirrors. See docs/astral-log.md section 58.",
       "provenance": "drawn",
-      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the grey electrode blocks"
+      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the gray electrode blocks"
     },
     "e3OutFullSize": {
       "value": 297.8,
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 400.0,
-      "description": "The full-size value, before scaling. Outer edge of electrode 3. Measured pixel by pixel off Fig. 1 of Grinfeld et al. 2024 (NIM-A 1060, 169017), the grey blocks under the on-axis potential plot, at 500 dpi with both mirrors agreeing to 0.5 mm. Distance from the mid-plane between the mirrors. See docs/astral-log.md section 58.",
+      "description": "The full-size value, before scaling. Outer edge of electrode 3. Measured pixel by pixel off Fig. 1 of Grinfeld et al. 2024 (NIM-A 1060, 169017), the gray blocks under the on-axis potential plot, at 500 dpi with both mirrors agreeing to 0.5 mm. Distance from the mid-plane between the mirrors. See docs/astral-log.md section 58.",
       "provenance": "drawn",
-      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the grey electrode blocks"
+      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the gray electrode blocks"
     },
     "e4InFullSize": {
       "value": 306.5,
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 400.0,
-      "description": "The full-size value, before scaling. Inner edge of electrode 4, the reflector. Measured pixel by pixel off Fig. 1 of Grinfeld et al. 2024 (NIM-A 1060, 169017), the grey blocks under the on-axis potential plot, at 500 dpi with both mirrors agreeing to 0.5 mm. Distance from the mid-plane between the mirrors. See docs/astral-log.md section 58.",
+      "description": "The full-size value, before scaling. Inner edge of electrode 4, the reflector. Measured pixel by pixel off Fig. 1 of Grinfeld et al. 2024 (NIM-A 1060, 169017), the gray blocks under the on-axis potential plot, at 500 dpi with both mirrors agreeing to 0.5 mm. Distance from the mid-plane between the mirrors. See docs/astral-log.md section 58.",
       "provenance": "drawn",
-      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the grey electrode blocks"
+      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the gray electrode blocks"
     },
     "e4OutFullSize": {
       "value": 360.0,
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 400.0,
-      "description": "The full-size value, before scaling. Outer edge of electrode 4, where it wraps round into the back wall of the mirror. The figure shows electrode 4 running past 347 mm off the plot edge and its upper panel shows the plate turning down into a wall, so the end of the mirror is at U4 rather than at earth. Where the earth was 11 mm behind a flat plate ending at 355, the axis at 340 mm read 4.75 kV against the figure 5.90 and the third-order coefficient was off by 0.17 (sections 70-71).",
+      "description": "The full-size value, before scaling. Outer edge of electrode 4, where it wraps round into the back wall of the mirror. The figure shows electrode 4 running past 347 mm off the plot edge and its upper panel shows the plate turning down into a wall, so the end of the mirror is at U4 rather than at ground. Where the ground was 11 mm behind a flat plate ending at 355, the axis at 340 mm read 4.75 kV against the figure 5.90 and the third-order coefficient was off by 0.17 (sections 70-71).",
       "provenance": "drawn",
-      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the grey electrode blocks"
+      "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the gray electrode blocks"
     },
     "wallThicknessFullSize": {
       "value": 4.0,
@@ -329,7 +329,7 @@
       "unit": "V",
       "minimum": 100.0,
       "maximum": 20000.0,
-      "description": "Nominal beam energy. Stewart et al.: 4 keV entering the analyser.",
+      "description": "Nominal beam energy. Stewart et al.: 4 keV entering the analyzer.",
       "provenance": "published",
       "source": "Grinfeld et al., Nucl. Instrum. Methods Phys. Res. A 1060 (2024) 169017, table 1"
     },
@@ -380,7 +380,7 @@
     "detectorZ": {
       "expression": "driftLength - detectorInset",
       "unit": "mm",
-      "description": "kept for reference: where a detector at the FAR end of the drift would sit. The shipped detector is behind the launch point instead, because an asymmetric-track analyser's ions drift out, reverse, and come back - catching them at the far end measures only the outbound half and hides the behaviour the device is named for."
+      "description": "kept for reference: where a detector at the FAR end of the drift would sit. The shipped detector is behind the launch point instead, because an asymmetric-track analyzer's ions drift out, reverse, and come back - catching them at the far end measures only the outbound half and hides the behavior the device is named for."
     },
     "mirrorTilt": {
       "expression": "asinPi(spacerThickness / tiltBaseline)",
@@ -459,7 +459,7 @@
     "foilReach": {
       "expression": "midPlane - mouth",
       "unit": "mm",
-      "description": "Distance from the analyser mid-plane to a mirror mouth, the scale the foil plate positions are expressed as fractions of."
+      "description": "Distance from the analyzer mid-plane to a mirror mouth, the scale the foil plate positions are expressed as fractions of."
     },
     "foilOuter": {
       "expression": "foilOuterFrac * foilReach",
@@ -488,144 +488,144 @@
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 0 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 0 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     },
     "v1": {
       "value": 0.7565,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 1 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 1 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     },
     "v2": {
       "value": -1.87,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 2 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 2 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     },
     "v3": {
       "value": -4.0603,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 3 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 3 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     },
     "v4": {
       "value": -6.2244,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 4 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 4 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     },
     "v5": {
       "value": -7.6135,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 5 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 5 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     },
     "v6": {
       "value": -8.0377,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 6 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 6 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     },
     "v7": {
       "value": -7.3507,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 7 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 7 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     },
     "v8": {
       "value": -5.7957,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 8 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 8 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     },
     "v9": {
       "value": -3.2656,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 9 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 9 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     },
     "v10": {
       "value": -0.1358,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 10 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 10 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     },
     "v11": {
       "value": 3.3439,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 11 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 11 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     },
     "v12": {
       "value": 7.4765,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 12 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 12 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     },
     "v13": {
       "value": 11.2679,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 13 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 13 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     },
     "v14": {
       "value": 14.8609,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 14 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 14 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     },
     "v15": {
       "value": 21.639,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 15 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 per cent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 15 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 per cent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
     }
   },
   "ion": {
@@ -684,11 +684,11 @@
           "expression": "mirrorTilt",
           "unit": "1"
         },
-        "tiltCentreX": {
+        "tiltCenterX": {
           "expression": "midPlane",
           "unit": "mm"
         },
-        "tiltCentreZ": {
+        "tiltCenterZ": {
           "expression": "driftLength / 2",
           "unit": "mm"
         },
@@ -1251,11 +1251,11 @@
           "expression": "-mirrorTilt",
           "unit": "1"
         },
-        "tiltCentreX": {
+        "tiltCenterX": {
           "expression": "midPlane",
           "unit": "mm"
         },
-        "tiltCentreZ": {
+        "tiltCenterZ": {
           "expression": "driftLength / 2",
           "unit": "mm"
         },

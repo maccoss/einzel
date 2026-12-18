@@ -11,18 +11,18 @@ namespace Einzel.Io;
 /// <remarks>
 /// <para>
 /// AGT-1 requires the model to be declarative, schema-validated, diffable JSON.
-/// The serialiser settings here serve the "diffable" half: indented output,
+/// The serializer settings here serve the "diffable" half: indented output,
 /// camel-case names, and property order fixed by declaration order, so that two
 /// models differing in one parameter differ in one line.
 /// </para>
 /// <para>
-/// Deserialisation failures are translated into AGT-3 error objects. A raw
+/// Deserialization failures are translated into AGT-3 error objects. A raw
 /// <see cref="JsonException"/> names a .NET type and a byte offset, which is
 /// useless to an agent; the translated form names a JSON Pointer and says what
 /// was expected.
 /// </para>
 /// <para>
-/// <strong>An unrecognised property is an error, not something to ignore.</strong>
+/// <strong>An unrecognized property is an error, not something to ignore.</strong>
 /// This is the same rule as requiring a unit on every quantity, applied to the key
 /// instead of the value, and for the same reason: section 5's whole argument is
 /// that an agent building from prose is the actor most likely to introduce a
@@ -40,7 +40,7 @@ namespace Einzel.Io;
 /// </remarks>
 public static class ModelJson
 {
-    /// <summary>The serialiser options used for every model document.</summary>
+    /// <summary>The serializer options used for every model document.</summary>
     public static JsonSerializerOptions Options { get; } = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -65,7 +65,7 @@ public static class ModelJson
     {
         try
         {
-            var document = JsonSerializer.Deserialize<ModelDocument>(json, Options);
+            var document = JsonSerializer.Deserialize<ModelDocument>(LegacySpelling.ModelText(json), Options);
 
             if (document is null)
             {
@@ -85,15 +85,21 @@ public static class ModelJson
             var unmapped = failure.Message.Contains(
                 "could not be mapped", StringComparison.OrdinalIgnoreCase);
 
+            // A key spelled the way it was before 0.33, in a document that declares 0.33 or
+            // later: say what it is called now instead of sending the reader to the schema.
+            var respelled = unmapped ? RespelledKeyIn(failure.Message) : null;
+
             throw new EinzelException(new EinzelError
             {
                 Code = ErrorCodes.SchemaInvalid,
                 Path = PointerFrom(failure.Path),
                 Constraint = failure.Message,
-                Suggestion = unmapped
+                Suggestion = respelled is not null
+                    ? respelled
+                    : unmapped
                     ? "this property is not part of the model format. Check the spelling against "
                         + "'einzel schema', which is generated from the document types and so "
-                        + "cannot be out of date. An unrecognised property is refused rather than "
+                        + "cannot be out of date. An unrecognized property is refused rather than "
                         + "ignored, because a misspelled field that is silently dropped gives a "
                         + "model that validates and answers a different question"
                     : "check that quantities are written as {\"value\": ..., \"unit\": \"...\"}",
@@ -101,7 +107,30 @@ public static class ModelJson
         }
     }
 
-    /// <summary>Serialises a model document.</summary>
+    /// <summary>
+    /// What to say when the property a reader could not place is one the format had under
+    /// another spelling before schema 0.33, or null when it is not.
+    /// </summary>
+    private static string? RespelledKeyIn(string message)
+    {
+        var open = message.IndexOf('\'', StringComparison.Ordinal);
+        var close = open < 0 ? -1 : message.IndexOf('\'', open + 1);
+
+        if (close < 0)
+        {
+            return null;
+        }
+
+        var key = message[(open + 1)..close];
+
+        return LegacySpelling.ModelKeyNow(key) is { } now
+            ? $"'{key}' is spelled '{now}' from schema {LegacySpelling.FirstAmericanVersion} on. "
+                + "Write it that way, or declare the schema version the document was written for; "
+                + "a document that declares an earlier version is still read with the old spelling"
+            : null;
+    }
+
+    /// <summary>Serializes a model document.</summary>
     /// <param name="document">The document.</param>
     /// <returns>The document text, newline terminated.</returns>
     public static string Write(ModelDocument document) =>

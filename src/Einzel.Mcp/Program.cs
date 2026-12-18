@@ -41,7 +41,7 @@ for (var i = 1; i < args.Length; i++)
         continue;
     }
 
-    Console.Error.WriteLine($"einzel-mcp: unrecognised argument '{args[i]}'");
+    Console.Error.WriteLine($"einzel-mcp: unrecognized argument '{args[i]}'");
 
     return 2;
 }

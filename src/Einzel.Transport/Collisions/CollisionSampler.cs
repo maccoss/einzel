@@ -276,12 +276,12 @@ public sealed class CollisionSampler
         Deflect(ref velocity, DrawNeutral(in position));
 
     /// <summary>
-    /// Elastic scattering off one neutral: isotropic in the centre-of-mass frame.
+    /// Elastic scattering off one neutral: isotropic in the center-of-mass frame.
     /// </summary>
     /// <remarks>
     /// Exact kinematics rather than a drag coefficient. The relative speed is
     /// unchanged - that is what elastic means - and the ion's share of the
-    /// centre-of-mass motion is what damps it. Isotropic in the centre of mass is
+    /// center-of-mass motion is what damps it. Isotropic in the center of mass is
     /// right for hard spheres by construction, and is the standard treatment of a
     /// Langevin capture, which deflects strongly enough that the incoming direction
     /// is forgotten.
@@ -295,10 +295,10 @@ public sealed class CollisionSampler
             return;
         }
 
-        var centreOfMass = ((velocity * _ionMass) + (neutral * _gas.MassSi)) / total;
+        var centerOfMass = ((velocity * _ionMass) + (neutral * _gas.MassSi)) / total;
         var relative = (velocity - neutral).Length;
 
-        velocity = centreOfMass + (IsotropicDirection() * (relative * _gas.MassSi / total));
+        velocity = centerOfMass + (IsotropicDirection() * (relative * _gas.MassSi / total));
     }
 
     /// <summary>A direction drawn uniformly over the sphere.</summary>
@@ -306,7 +306,7 @@ public sealed class CollisionSampler
     /// The cosine of the polar angle is uniform, not the angle itself. Drawing the
     /// angle uniformly instead is the classic mistake and concentrates directions at
     /// the poles, which for a damping calculation shows up as too little
-    /// randomisation of the transverse motion.
+    /// randomization of the transverse motion.
     /// </remarks>
     private Vec3 IsotropicDirection()
     {
