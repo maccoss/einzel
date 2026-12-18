@@ -1058,3 +1058,6 @@ Carried forward from v26.1.0 until they change:
   "in flight ... at the time limit". The `--json` ledger is unchanged.
 - The `einzel-lens` template no longer warns on its first solve: its center tube ends a cell
   past the grounded edge instead of exactly on it. Its results are unchanged.
+- **New example, `segmented-quad-cad`**: a three-section RF quadrupole whose rods were drawn
+  in a CAD program and are read from STEP files. `einzel new models/quad.json --from-example
+  segmented-quad-cad` writes the model with its parts.
