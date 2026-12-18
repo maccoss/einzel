@@ -4265,7 +4265,10 @@ the UI and render threads.
     at 512 and about 0.24 then 0.19 extrapolated, on the law from 8 to 32 ms and flatter
     than it from 32 to 128 ms, for a reason not established. A 512 ms ramp at 256
     intervals reads R = 66.93 where the law carried on from the 256-interval 128 ms rung
-    gives 72.3, an exponent of 0.194: the flat slope holds into Hernandez's ramp times. The published measurements do not flatten (Michelmann 2015 is linear in the fourth root over a fifteenfold range; Hernandez 2014 rises to 450 ms), so the flattening is the model's - likeliest its linear-slope analyzer with no field plateau, untested. A position, a transit or a transmission from these runs stands; a width or a
+    gives 72.3, an exponent of 0.194: the flat slope holds into Hernandez's ramp times. The published measurements do not flatten (Michelmann 2015 is linear in the fourth root over a fifteenfold range; Hernandez 2014 rises to 450 ms), so the flattening is the model's. **It is not the missing field plateau (tested 2026-12-14)**:
+    with the field constant over the second half of the tunnel R rises 12 percent at 128 and at
+    512 ms (57.03 and 74.65) and the exponent between them is the same 0.194. The cause is not
+    established. A position, a transit or a transmission from these runs stands; a width or a
     resolving power carries the caveat. The gap to Hernandez's 100-250 is now arithmetic: his ramps
     (×1.3-1.8), his flow (×1.3), and an accumulation plateau this tunnel lacks, leaving
     ~1.5 unresolved in the width. `mobilityResolvingPower` is a Class B figure of merit.

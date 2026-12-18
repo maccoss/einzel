@@ -1240,10 +1240,39 @@ figures, so approximate to a few units of R:
 
 So over the same sixteenfold range of ramp time where this model reads an exponent of 0.19,
 the measurements read about 0.25, and the one flattening on record has a cause these runs
-did not contain: none carried space charge. **The flattening is the model's**, and the
-likeliest reason is structural: this analyzer is one linear field slope, while the real
-tunnel releases ions from a field plateau, and the slow-ramp scaling comes from the transit
-across that plateau. A plateau in the template and two slow ramps would test it; not done.
+did not contain: none carried space charge. **The flattening is the model's**, and the first
+suspect was structural: this analyzer is one linear field slope, while the real tunnel
+releases ions from a field plateau, and the theory's slow-ramp scaling comes from the
+transit across that plateau.
+
+**A plateau was put in and the flattening stayed.** The same study with the ring potentials
+changed so that the axial field rises linearly over the first half of the tunnel and is
+constant over the second, at the same 100 V, gas profile, ion and 256 intervals, walked to
+zero over each of four ramp times, all 100,000 ions collected every time:
+
+| ramp | R, one slope | R, with a plateau | ratio | released at, with a plateau |
+| --- | --- | --- | --- | --- |
+| 8 ms | 21.906 | 20.174 | 0.921 | 62.64 V |
+| 32 ms | 37.306 | 39.169 | 1.050 | 73.90 V |
+| 128 ms | 51.124 | 57.028 | 1.115 | 78.79 V |
+| 512 ms | 66.926 | 74.651 | 1.115 | 80.93 V |
+
+| exponent of R against ramp time | 8 to 32 ms | 32 to 128 ms | 128 to 512 ms |
+| --- | --- | --- | --- |
+| one slope | 0.384 | 0.227 | 0.194 |
+| with a plateau | 0.479 | 0.271 | 0.194 |
+| the law | 0.250 | 0.250 | 0.250 |
+
+The plateau is worth 12 percent of resolving power on a slow ramp and costs 8 percent on
+the fastest, where the packet has further to go before the field lets it out. But from 128 to
+512 ms the two climb at the same rate, 0.194 to three figures, so **the missing plateau is not
+why R flattens**. The law carried on from the plateau's own 128 ms rung would give 80.6 at
+512 ms. With only the first three rungs the answer had looked like the opposite, since 0.271
+from 32 to 128 ms sits above the law; that was the fast end's steepness dying away and not
+the slow end's slope. What the cause is remains open. Two things it is not shown to be: the
+packet's own parked width, still untested, and the mesh, since the plateau runs have no
+second rung (the one-slope model's factor at 128 ms was 1.008). Hand-run studies, the 512 ms
+one 17.2 hours; no template changed and no test holds them.
 
 **And a declared ramp is not a simulated window.** The rate sets β and so the physics; how
 much of the sequence is computed is separate, and these runs declared both at full length -
