@@ -9283,3 +9283,33 @@ Two findings from Stage 1 that bear on the spec:
   warn. The list of shipped models on a grounded face is pinned empty
   (`SharedFaceCorpusTests`), with the flush lens as one of its controls; two tests that
   borrowed the lens's warning to check that warnings travel now make the flush lens themselves.
+
+- **The corpus has an example built from CAD parts: `segmented-quad-cad`.** A three-section RF
+  quadrupole drawn in SolidCraft (field radius 4 mm, round rods of 1.1468 of it, sections of
+  22, 66 and 22 mm, rounded ends, tapped holes in the backs) and read from two STEP files, an
+  end rod and a main rod, which `repeat`, `rotate` and `offsetZ` make into twelve. It is the
+  corpus's 44th and the first with imported geometry, so the release gate now reads a STEP file.
+
+  **Both expected numbers are arithmetic**: every ion arrives at a Mathieu q of 0.403, and the
+  flight is three straight runs at 5, 7 and 9 eV, 71.545 us, against 71.698 measured, 0.21
+  percent long, for the width of the steps and the fringes. What each would catch, run by hand:
+
+  | the same model | ions through, of 60 | flight time |
+  | --- | --- | --- |
+  | as shipped | 60 | 71.698 us |
+  | RF off | 18 | 71.698 us |
+  | no DC steps | 60 | 83.505 us |
+  | 800 V, q = 0.98 | 0 | - |
+  | mesh twice as fine | 60 | 71.700 us |
+
+  On the CAD assembly it came from, at the finer mesh, the field in the middle of the main
+  section is within 0.2 percent of `2 V x / r0^2` and of the same rods typed as cylinders, and
+  transmission falls from 93 percent at 740 V to none at 750 V, where q = 0.908 is 743 V.
+  Those were hand runs, in no test.
+
+  An example could carry `.vti` files beside it and not parts; `.step` files are embedded and
+  written the same way now. The box round the rods is 19.2 mm and not 19: at 19 a plane of
+  nodes passed a thousandth of a cell from the wall of a tapped hole, and the solve said so.
+  **There are no housing walls in it**, so that the rods can be seen, and ions thrown out
+  between the rods at high RF therefore fly away uncounted on any surface; its description says
+  that. `AnExampleBuiltFromPartsBringsThem`.

@@ -99,6 +99,34 @@ public sealed class ExampleCorpusTests(ITestOutputHelper output) : IDisposable
         output.WriteLine($"{ExampleModels.Names.Count} examples, each with a test");
     }
 
+    /// <summary>
+    /// An example whose electrodes were drawn in a CAD program brings its parts: written beside
+    /// the model under the names the model refers to, and byte for byte the shipped ones.
+    /// </summary>
+    [Fact]
+    public void AnExampleBuiltFromPartsBringsThem()
+    {
+        Assert.Equal(0, Run("init", _root).ExitCode);
+
+        var path = Path.Combine(_root, "models", "quad.json");
+        Assert.Equal(0, Run("new", path, "--from-example", "segmented-quad-cad").ExitCode);
+
+        var named = Io.ModelJson.Parse(File.ReadAllText(path)).Fields![0].Solve3d!.Electrodes!
+            .Select(e => e.File!).Distinct().Order(StringComparer.Ordinal).ToList();
+
+        Assert.Equal(["segmented-quad-cad.end-rod.step", "segmented-quad-cad.main-rod.step"], named);
+        Assert.Equal(named, ExampleModels.Assets("segmented-quad-cad"));
+
+        // The parts are there and are read: without one of them the model is refused, naming it.
+        Assert.Equal(0, Run("validate", path).ExitCode);
+        File.Delete(Path.Combine(_root, "models", named[1]));
+
+        var (exit, stdout, stderr) = Run("validate", path, "--json");
+
+        Assert.Equal(1, exit);
+        Assert.Contains("segmented-quad-cad.main-rod.step", stdout + stderr, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void EveryExampleDescribesItself()
     {
