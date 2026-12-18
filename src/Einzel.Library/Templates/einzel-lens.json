@@ -88,7 +88,7 @@
             "minX": { "expression": "centreStart", "unit": "mm" },
             "maxX": { "expression": "centreEnd", "unit": "mm" },
             "minY": { "expression": "boreRadius", "unit": "mm" },
-            "maxY": { "expression": "outerRadius", "unit": "mm" },
+            "maxY": { "expression": "outerRadius + cellSize", "unit": "mm" },
             "potential": { "expression": "centrePotential", "unit": "V" }
           },
           {
