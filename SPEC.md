@@ -359,7 +359,8 @@ examples are cleared now** (2026-12-12): the ring stacks by moving their mesh a 
 carrying their ring past the wall, which is not. **The Paul trap template is cleared too**
 (2026-12-13): its ring's outline is carried a cell past the wall, which changes the solve by
 rounding, so every edge its holed variants publish was measured again first and no conclusion
-moved. One remains pinned, the einzel lens, on purpose. Item 11 of *What to do next* has what moved and what is left.
+moved. The einzel lens was the last, and is cleared by the same cell (2026-12-17), so none is
+pinned now. Item 11 of *What to do next* has what moved and what is left.
 
 **Two traps in measuring it, both general.** Moving the domain face itself moved the mesh: the
 ion funnel's radius is exactly 64 cells, and growing it by anything made it 128, which the first
@@ -3603,9 +3604,10 @@ the top-level help omitting `render still`, and `einzel new` onto an existing fi
   was found to quote a solved model's integrator-only width, and those two are updated. The
   twelve shipped templates and examples now declined by the electrode rule were surveyed by
   arithmetic on their grids, not run.
-- **The shipped `einzel-lens` warns on its first solve** (`mesh.node-on-shared-face`, 148 nodes
-  - one of the seventeen recorded under item 11), so the namesake template's first run is a
-  caveat. The tutorial edits one bound to clear it; the template should not need that.
+- ~~**The shipped `einzel-lens` warns on its first solve**~~ (`mesh.node-on-shared-face`, 148
+  nodes) - **done, 2026-12-17**: its center tube ends a cell past the grounded wall, which is
+  the same solve to the bit on 66,625 nodes (`CarriedPastTheWallTheSolveIsTheOneItWas`), so no
+  shipped model carries the warning now. The tutorial causes it on purpose and puts it right.
 - ~~**No figure of merit says where a ray crosses the axis**~~ - **done, 2026-12-07**:
   `axisCrossing` (mm) is where the nominal ion first crosses the x axis, its offset measured
   along the direction it started off axis, landed on exactly as a detector plane is. Against a
@@ -4797,10 +4799,10 @@ the UI and render threads.
        cell, arriving every time (`docs/pressure.md`). **Not re-measured**: the PNNL funnel's
        low-m/z cutoff (a hand study in trajectory mode, already a realization on older
        collision streams).
-     - *The einzel lens, 148*: left as it is on purpose. The first tutorial's first warning is
-       this one, on this template, and it teaches the reader to clear it by carrying the
-       center tube past the wall (`TutorialFirstLensTests` requires the warning before the edit
-       and none after). Clearing it in the template would take the lesson away.
+     - *The einzel lens, 148*: **done, 2026-12-17**, the same solve to the bit. It had been left
+       because the first tutorial taught the reader to clear it; the tutorial now has the reader
+       cause it on purpose and put it right, so a newcomer's first solve says nothing
+       (`TutorialFirstLensTests` requires both).
      - *The Paul trap's two examples, 35 each*: **done, 2026-12-12.** Their ring is a rectangle
        (the flat-annulus geometry), carried a cell past the wall: `einzel run --json` and the
        exported field are the same before and after, value for value, with the warning gone.
@@ -4821,7 +4823,7 @@ the UI and render threads.
        that most of the endcap-hole write-up's tables (200-ion clouds, eight paired clouds,
        2000-cycle holds, three tolerances) were measured by hand and are in no test, so
        clearing the warning honestly means re-running that study. **That study has been
-       re-run, and the lens is the only pinned template left.**
+       re-run, and no template is pinned now.**
    - **The single-conductor coin**: a face on a node plane makes the arms lying in that plane cut
      or graze on the last bit. Measure how common it is (the funnel's first and last rings have
      it; round-number geometry on round-number meshes will often), then decide whether it wants a

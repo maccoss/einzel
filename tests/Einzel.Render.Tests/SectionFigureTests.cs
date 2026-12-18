@@ -224,15 +224,9 @@ public sealed class SectionFigureTests(ITestOutputHelper output)
         Assert.Equal(6, conductors);
         Assert.Contains(figure.Scene.Paths, p => p.Layer == "axis");
 
-        // One warning and no other. The 500 V center tube runs out to the grounded outer
-        // wall, so the edge nodes on its outer face hold 500 V or zero on the last bit - and
-        // the equipotentials drawn within a cell or two of that contact depend on which. The
-        // lens itself does not: moving that face a hair either side leaves the flight time
-        // bit-identical and every potential more than three cells from the wall unchanged.
-        var warning = Assert.Single(figure.Warnings);
-
-        Assert.Equal(SharedFaceNodes.Code, warning.Code);
-        Assert.Contains("'center' meets the grounded top edge", warning.Message, StringComparison.Ordinal);
+        // Nothing to say about it: the 500 V center tube is carried a cell past the grounded
+        // outer wall, so no edge node is claimed by both, and a newcomer's first figure is clean.
+        Assert.Empty(figure.Warnings);
     }
 
     /// <summary>

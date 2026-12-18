@@ -9271,6 +9271,19 @@ Two findings from Stage 1 that bear on the spec:
   template changed. `docs/device-templates.md`, "The mesh is not the same at both ends of the
   ramp".
 
+- **The einzel lens, the last shipped model with a warning on its first solve, has none.** Its
+  center tube ended exactly on the grounded edge of its solve, so 148 nodes were claimed by a
+  500 V conductor and a 0 V boundary, and the first thing a newcomer saw the program say was a
+  caveat. It had been left on purpose because the first tutorial taught a reader to clear it.
+  The tube is written a cell past the edge now, as the other templates' electrodes are, and it
+  is **the same solve to the bit**: none of 66,625 node values differs and the tutorial's
+  quoted numbers did not move. The tutorial keeps the lesson the other way round: the first
+  solve is clean, the reader stops the tube on the edge to see a warning, and puts it back.
+  `TutorialFirstLensTests` now requires the first solve to say nothing and the edited one to
+  warn. The list of shipped models on a grounded face is pinned empty
+  (`SharedFaceCorpusTests`), with the flush lens as one of its controls; two tests that
+  borrowed the lens's warning to check that warnings travel now make the flush lens themselves.
+
 - **Everything is spelled the American way, and what was written before still reads (schema
   0.33).** The code was British from its first commit and everything added was written to
   match: `centreX` in the model format, an `optimise` verb, `licence` in an extension's <!-- legacy-spelling -->

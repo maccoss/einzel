@@ -53,10 +53,10 @@ namespace Einzel.Library.Tests;
 /// solve and fly as they did, to the bit. The Paul trap template's ring is an outline:
 /// carried past the wall it trips on nothing and solves about 1.7e-15 V of a volt
 /// differently, which moved edges its holed variants publish within their own scatter, so it
-/// was carried past only once those were measured again (the changelog has what moved). One
-/// is left on purpose: the einzel lens, whose warning the first tutorial teaches a reader to
-/// clear. So the list is pinned, and any change to it - a new trip, or one gone - fails until
-/// somebody measures it.
+/// was carried past only once those were measured again (the changelog has what moved). The
+/// einzel lens came last: its warning was kept for the first tutorial to teach a reader to
+/// clear, and a newcomer's first solve should have nothing to say. So the list is pinned
+/// empty, and a new trip fails until somebody measures it.
 /// </para>
 /// </remarks>
 public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposable
@@ -67,7 +67,6 @@ public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposabl
     /// </summary>
     private static readonly Dictionary<string, int> AgainstTheGroundedWall = new(StringComparer.Ordinal)
     {
-        ["template einzel-lens, field 0"] = 148,
     };
 
     /// <summary>The templates whose electrodes are carried past a grounded wall, and what each tripped flush with it.</summary>
@@ -78,6 +77,7 @@ public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposabl
     /// </remarks>
     public static TheoryData<string, int, int> CarriedPast => new()
     {
+        { "einzel-lens", 148, 0 },
         { "kingdon-trap", 2, 0 },
         { "tims-analyzer", 373, 0 },
         { "tims-front-end", 105, 0 },
@@ -226,9 +226,10 @@ public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposabl
         var solve = model.Fields[index].Solve!;
         var nudge = 1e-7 * (solve.MaxY - solve.MinY);
 
+        // Flush with the wall and a nudge from it; the template itself ends a cell past.
         CompiledModel Moved(double by) => With(model, index, solve with
         {
-            Electrodes = [.. solve.Electrodes.Select(e => e.Name == "center" ? e with { MaxY = e.MaxY + by } : e)],
+            Electrodes = [.. solve.Electrodes.Select(e => e.Name == "center" ? e with { MaxY = solve.MaxY + by } : e)],
         });
 
         var grid = GeometryBuilder.BuildGrid(solve);
