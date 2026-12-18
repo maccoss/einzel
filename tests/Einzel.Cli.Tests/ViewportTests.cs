@@ -372,16 +372,16 @@ public sealed class ViewportTests(ITestOutputHelper output) : IDisposable
             $"the conductors stop at {drawn:F1} mm and the ions reach {reach:F1} mm");
     }
 
-    /// <summary>A driven electrode is not reported as earthed.</summary>
+    /// <summary>A driven electrode is not reported as grounded.</summary>
     /// <remarks>
     /// <b>The fifth appearance of one mistake, guarded rather than repeated.</b> A
     /// quadrupole's rods hold zero volts of DC and all of their potential as drive, so an
-    /// electrode reported by its DC alone paints a mass filter as an earthed box —
+    /// electrode reported by its DC alone paints a mass filter as a grounded box —
     /// exactly what <c>einzel solve</c> did for every driven 2-D geometry, and what
     /// <c>CanDoWork</c> did three times.
     /// </remarks>
     [Fact]
-    public void ADrivenElectrodeIsNotReportedAsEarthed()
+    public void ADrivenElectrodeIsNotReportedAsGrounded()
     {
         var outcome = ViewportCommand.Execute(Example("quadrupole-rf-stable"));
 

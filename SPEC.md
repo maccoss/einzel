@@ -197,7 +197,14 @@ so its stored results read as stale until it is run again.
 **What was left alone.** r06 itself, which is the record of intent, and so quotations of it
 in this file are now in American spelling where r06 has British. Words quoted from a
 published paper. `.METRE.`, the unit's name in a STEP file. And vocabulary, which is not
-spelling: "earthed", "disc", "towards".
+spelling ("towards"), with two exceptions asked for by name.
+
+**Two words that are vocabulary were changed with the spellings.** A potential reference is
+"ground" and what is held at it is "grounded", where the text said the British word for
+both; and a round electrode is a `disk`. The second is a value of the format: a
+cross-section electrode's and a hole's `"shape": "disk"`. A model that declares a schema
+version before 0.33 may still give the old value, and one that declares 0.33 is refused it
+with the new spelling, as for the keys.
 
 **Kept by a test.** `AmericanSpellingTests` reads the repository and fails on a British
 spelling in a name, a key, a file name, a comment or a page. A rename is only kept by
@@ -533,7 +540,7 @@ a **color legend** under the viewport, neither of them a §16 view and neither o
 Both are built now - the stop cooperative, keeping what it drew, with the token reaching the
 listener the run asks at every step rather than only `Task.Run`; the legend from
 `ViewportPicture.Scales` in the command layer, since the potential ramp's ends are symmetric
-about earth rather than the observed range. The lesson is the comparison rather than the two
+about ground rather than the observed range. The lesson is the comparison rather than the two
 features: **a list drawn up from a requirements document does not cover what a window grew
 that no requirement asked for.** **And it was wrong a third time**, found a month later on going
 to draw a detector's planes: the WPF viewport marked the source, the detector and where each ion
@@ -791,7 +798,7 @@ forty amplitudes below the edge, none loses its ion, and the condition now misse
 That identification was right, and an octupole is what a flat annulus buys.
 
 **One defect in the primitive is worth the spec's attention because it is a class.** Deciding
-whether a profile edge is an annular disc or a cone by asking `dh == 0.0` is an exact test on
+whether a profile edge is an annular disk or a cone by asking `dh == 0.0` is an exact test on
 a computed quantity. An outline is written as expressions, so a face meant to be flat is flat
 only to rounding — the C-trap's inner rod has an edge sloping by 8.7e-19 m over three
 millimeters of radius, which against zero is a cone of slope 2e15 whose quadratic root is
@@ -1247,7 +1254,7 @@ answers.
 
 r06 chooses finite-difference multigrid on the grounds that it is straightforward
 to implement correctly. That holds for boundary-value geometries and **not** for
-interior electrodes, which every device except a planar mirror has: four discs in a
+interior electrodes, which every device except a planar mirror has: four disks in a
 box reached 1e134 V.
 
 The textbooks point at Galerkin coarsening. What actually fixed it was **cut cells**
@@ -1395,7 +1402,7 @@ The cylindrical Poisson operator is written in conservative form — flux throug
 ring's outer face minus its inner face, over the ring's own volume — and r06's own
 reasoning for it is recorded. **The cylindrical density solver was not**, and
 computed a flux per unit area as though the two cells sharing a radial face had the
-same volume. They do not: on the axis a cell is a disc rather than a ring and the
+same volume. They do not: on the axis a cell is a disk rather than a ring and the
 weight is **4**, the same factor of four the Laplacian carries there.
 
 The error was largest on the axis, which is exactly where a funnel concentrates its
@@ -1846,7 +1853,7 @@ built, and one kernel does not justify it; PERF-5's GPU stability scan is what w
 
 §9 and §10 describe electrodes as primitives with closed-form signed distance so the
 cut-cell discretization can place a surface between nodes, and the 2-D primitives were a
-rectangle, a disc and an edge profile. Every shipped device fitted them - round rods, flat
+rectangle, a disk and an edge profile. Every shipped device fitted them - round rods, flat
 plates, tubes, rings - until the radial-ejection linear ion trap of Schwartz, Senko and
 Syka (2002): hyperbolic rods, one with a 0.25 mm slot cut through it, the pair moved out
 0.75 mm. Not awkward to write; **not expressible at all**. That is LIB-1's signal, and it
@@ -1855,7 +1862,7 @@ a tilted box), and for the first time it asked for a shape rather than a functio
 
 **What was added.** A `polygon`: any closed outline, convex or not, at one potential, with a
 closed-form signed distance (nearest edge, signed by the even-odd rule) and a closed-form
-first crossing of a grid link, so its faces are cut cells exactly as a disc's are. A square
+first crossing of a grid link, so its faces are cut cells exactly as a disk's are. A square
 written as four vertices solves to the rectangle's field to 1e-13 of the applied potential;
 a rod written as two halves meeting on a line solves to the whole rod to the bit, which is
 how a slotted rod is written so that a slot of zero height is a rod. Refused rather than
@@ -2111,7 +2118,7 @@ field they produce**, so their profile satisfies
 
 which is transcendental in r: an `r^2` and a `ln r` in the same equation, invertible only
 through Lambert W. The expression grammar has `sqrt` and `log` and no way to invert that,
-and the 2-D shape vocabulary is rectangle, disc and edge profile - none of which is a curve
+and the 2-D shape vocabulary is rectangle, disk and edge profile - none of which is a curve
 a document can name. So the analyzer cannot be declared as geometry either.
 
 The two facts together are the finding: **an exact orbital analyzer can be modeled alone
@@ -2485,7 +2492,7 @@ Every view §16 requires:
 
 | View | State | What it needs beyond a window |
 | --- | --- | --- |
-| 3D viewport — geometry, potentials by color, equipotentials, trajectory bundles | **Built** | Geometry, the field, and the bundle, on Avalonia over an OpenGL control written here (the WPF shell drew it on Helix Toolkit 3.1.2 / DirectX 11, which went with that project). **Every conductor is the zero level set of its own signed distance** (invariant 2), so one routine draws them all — and what differs between symmetries is what the solve claims about the third dimension: a cross-section extrudes (uncapped, because the electrode really does extend past what is drawn, with the depth named as a drawing convention per GRD-12), an axisymmetric half-plane revolves, a volume is extracted by surface nets. Checked against closed forms: a sphere's volume 0.99038 / 0.99760 / 0.99940 under refinement, every edge shared by exactly two triangles, normals exact to 1.000000, a revolved tube against Pappus to 0.99990. **Those revolve and extrude checks ran on profiles built by hand, and the outlines the viewport actually traces were drawn open until this was found**: `Contours` drops a closed run's repeated first point while `Revolve` and `Extrude` looked for it, so every closed 2-D conductor lost its closing segment (a traced tube: 96 open edges, now none, and the Pappus volume of its own polygon to 1e-12); and a face lying on a grounded domain edge was never traced at all, so the einzel lens's 7 mm tube walls drew as thin sleeves with flanges. Both renderers now trace a 2-D conductor as the solve holds it, clipped at every edge that is not a mirror, bit-identical for every conductor clear of such an edge; the lens's tubes enclose 0.99755 / 0.99847 / 0.99882 of the inscribed Pappus volume (`docs/shell.md`, "A face on the domain's edge was not drawn"). Equipotentials on the section plane rather than as surfaces, because a nest of closed surfaces hides the trajectories. Two color scales, both anchored once across everything drawn — viridis for energy, and a **diverging ramp symmetric about zero** for potential, because earth is what every other potential is measured against and a ramp stretched over the observed range puts the neutral color at 250 V for a lens holding 0 and 500. RND-8 withholds the paths and not the instrument. Helix's status, and the bet that was called when it left with the WPF shell, is Amendment 26 |
+| 3D viewport — geometry, potentials by color, equipotentials, trajectory bundles | **Built** | Geometry, the field, and the bundle, on Avalonia over an OpenGL control written here (the WPF shell drew it on Helix Toolkit 3.1.2 / DirectX 11, which went with that project). **Every conductor is the zero level set of its own signed distance** (invariant 2), so one routine draws them all — and what differs between symmetries is what the solve claims about the third dimension: a cross-section extrudes (uncapped, because the electrode really does extend past what is drawn, with the depth named as a drawing convention per GRD-12), an axisymmetric half-plane revolves, a volume is extracted by surface nets. Checked against closed forms: a sphere's volume 0.99038 / 0.99760 / 0.99940 under refinement, every edge shared by exactly two triangles, normals exact to 1.000000, a revolved tube against Pappus to 0.99990. **Those revolve and extrude checks ran on profiles built by hand, and the outlines the viewport actually traces were drawn open until this was found**: `Contours` drops a closed run's repeated first point while `Revolve` and `Extrude` looked for it, so every closed 2-D conductor lost its closing segment (a traced tube: 96 open edges, now none, and the Pappus volume of its own polygon to 1e-12); and a face lying on a grounded domain edge was never traced at all, so the einzel lens's 7 mm tube walls drew as thin sleeves with flanges. Both renderers now trace a 2-D conductor as the solve holds it, clipped at every edge that is not a mirror, bit-identical for every conductor clear of such an edge; the lens's tubes enclose 0.99755 / 0.99847 / 0.99882 of the inscribed Pappus volume (`docs/shell.md`, "A face on the domain's edge was not drawn"). Equipotentials on the section plane rather than as surfaces, because a nest of closed surfaces hides the trajectories. Two color scales, both anchored once across everything drawn — viridis for energy, and a **diverging ramp symmetric about zero** for potential, because ground is what every other potential is measured against and a ramp stretched over the observed range puts the neutral color at 250 V for a lens holding 0 and 500. RND-8 withholds the paths and not the instrument. Helix's status, and the bet that was called when it left with the WPF shell, is Amendment 26 |
 | Density clouds instead of trajectories for diffusive regions (TRN-2) | **Built** | The viewport draws the density as **nested shells at decades below its peak** - reusing the marching-squares contours the section already draws and the same extrude-or-revolve rule the conductors follow, so a cross-section repeats along z and an axisymmetric half-plane is a solid of revolution. RND-8 on its own is entirely negative: it forbids lines through a diffusive region and, alone, leaves an empty box for the whole pressure range the mode exists to cover - and an empty box is indistinguishable from a model that lost everything. **Drawn at an instant, and the end of the run is the wrong one**: the shipped drift tube collects 9,999.76 of 10,000 ions and leaves 1.8e-302 behind, so anchoring to the end draws nothing for exactly the models that work. The instant is chosen as the middle of those that still hold a packet, is reported rather than implied (GRD-12), and the caller may name its own - which is also the seam animation scrubbing needs. Measured on the corpus drift tube: three shells at 4.555e7 / 4.555e6 / 4.555e5 per m3, nesting outward at 208 / 260 / 292 vertices, the densest spanning **9.7 mm of a 42 mm tracked region centered at 35.2 mm** - a packet three-quarters of the way down the tube rather than a uniform gas |
 | Figure composer | **Seam built** | `RenderSpec` is already text in `figures/` that the CLI executes. A composer edits one of these and nothing else — which is UI-1's own test, and the reason it can be built last |
 | Animation timeline, per-phase playback rates, scrubbing, frame export | **Partial** | Per-phase playback rates and frame export are built: `einzel render animation` on a declared mapping, with the rate stamped on every frame and a `frames.json` schedule beside them. Scrubbing is a shell interaction and needs the window |
@@ -2583,7 +2590,7 @@ in a table.
 | `ACC-2` | Same, high-resolution validation mode ≤ 0.25 ppm To reproduce published R = 80k results | Not built | No separate high-resolution validation mode exists. Analytic cases already clear 0.25 ppm; nothing selects a tighter tier. |
 | `ACC-3` | Field interpolation contribution ≤ 0.5 × | **Met** | Tricubic enforced; a forbidden interpolant is refused on a trajectory path. Bilinear measured at 9.4e-6 against bicubic 6.4e-8. |
 | `ACC-4` | Energy drift, static field ≤ 1 ppm Cheap conserved-quantity diagnostic | **Met** | 1e-9 to 1e-15 in static fields. Reports NaN in a driven field, where energy drift is not a diagnostic. |
-| `ACC-5` | Class S transmission interval ≤ 1% abs, 95% Drives minimum ensemble size per point | **Met** | Losses itemized by the surface name the author wrote; checked against erf for a slit at 0.95 sigma on 20,000 ions. **The name was not an identity until it was made one**: every unnamed electrode was called `electrode` and nothing stopped two in one solve sharing a name, so two plates were tallied as one surface - and in a driven or sequenced solve, whose channels are keyed by name, solved at one potential (a deflector of two unnamed plates bent its ion 1.6e-8 mm where named it bends 0.595). An unnamed electrode is now `electrode-N` after its place in the list and a repeated name within a solve is refused; across field elements a shared name is the same metal and stays allowed (`ElectrodeNameTests`, `ElectrodeNameValidationTests`). A transmission of **zero** is now expressible - see Amendment 15, where it was not. **And where the population is continuous, "arrived" needed a floor** rather than being non-empty: Scharfetter-Gummel's flux across a collecting face behind a barrier *is* the Boltzmann factor of that barrier, so a held packet emits a stream of values hundreds of orders below one ion from its first step, and the TIMS front end reported a mean arrival and a spread in microseconds over 7.74e-245 of them. Arrivals must now reach a millionth of the launched population, or the arrival figures are absent with `sequence.nothing-eluted` saying which and why - a fraction rather than a count, because "less than one ion arrived" is a real answer for a low transmission while 1e-245 of one is not an answer at all. See Amendment 45. Diffusive collection is restricted explicitly to an aligned grid face; an internal detector is refused rather than silently moved (`AnUnrepresentableDiffusiveDetectorIsRefused`; Amendment 47). **Since 2026-12-05 the detector itself may be a named loss**: `detector.radius` makes it a disc, a crossing outside it is itemized as `missed the detector`, and an unbounded plane that counted an ion outside the shadow of every solved domain says so (`detector.arrivals-beyond-instrument`); `DetectorExtentTests` checks the fraction through a disc against the Rayleigh form in zero field; a density meets the radius as a window on its collecting face (`CollectingWindowTests`) |
+| `ACC-5` | Class S transmission interval ≤ 1% abs, 95% Drives minimum ensemble size per point | **Met** | Losses itemized by the surface name the author wrote; checked against erf for a slit at 0.95 sigma on 20,000 ions. **The name was not an identity until it was made one**: every unnamed electrode was called `electrode` and nothing stopped two in one solve sharing a name, so two plates were tallied as one surface - and in a driven or sequenced solve, whose channels are keyed by name, solved at one potential (a deflector of two unnamed plates bent its ion 1.6e-8 mm where named it bends 0.595). An unnamed electrode is now `electrode-N` after its place in the list and a repeated name within a solve is refused; across field elements a shared name is the same metal and stays allowed (`ElectrodeNameTests`, `ElectrodeNameValidationTests`). A transmission of **zero** is now expressible - see Amendment 15, where it was not. **And where the population is continuous, "arrived" needed a floor** rather than being non-empty: Scharfetter-Gummel's flux across a collecting face behind a barrier *is* the Boltzmann factor of that barrier, so a held packet emits a stream of values hundreds of orders below one ion from its first step, and the TIMS front end reported a mean arrival and a spread in microseconds over 7.74e-245 of them. Arrivals must now reach a millionth of the launched population, or the arrival figures are absent with `sequence.nothing-eluted` saying which and why - a fraction rather than a count, because "less than one ion arrived" is a real answer for a low transmission while 1e-245 of one is not an answer at all. See Amendment 45. Diffusive collection is restricted explicitly to an aligned grid face; an internal detector is refused rather than silently moved (`AnUnrepresentableDiffusiveDetectorIsRefused`; Amendment 47). **Since 2026-12-05 the detector itself may be a named loss**: `detector.radius` makes it a disk, a crossing outside it is itemized as `missed the detector`, and an unbounded plane that counted an ion outside the shadow of every solved domain says so (`detector.arrivals-beyond-instrument`); `DetectorExtentTests` checks the fraction through a disk against the Rayleigh form in zero field; a density meets the radius as a window on its collecting face (`CollectingWindowTests`) |
 | `ACC-6` | Class B boundary resolution ≤ 1/500 of scan Enough to resolve a mass filter peak shape | **Met** | `einzel boundary` bisects onto the crossing and reports it as an envelope whose interval **is** the bracket. Measured: a step at a known value bracketed to 1 part in 512 in 11 evaluations, against 501 for a grid; the quadrupole low-mass cut-off at **q = 0.90508 +/- 0.00039** against a tabulated 0.90804. The search now also **walks outward from its converged bracket** looking for the predicate flipping back, which is the one thing bisection structurally cannot see - every step of its own path is consistent with a single crossing by construction. `boundary.multiple-crossings` is a validity violation; the confirmation is reported whether or not anything was found. |
 | `ACC-7` | Rendered geometric tolerance ≤ 0.1% of extent Default decimation bound for vector output; recorded per | **Met** | Ramer-Douglas-Peucker measured tight against its bound: 4,000 points to 577 at a worst deviation of 0.010000 mm against 0.01. |
 
@@ -3441,7 +3448,7 @@ published numbers.
   of 57 to 134 mm before the gallery cut them by hand). Transmission includes those escapees.
   **Confirmed still present before the fix** (every counting site compared the outcome with
   `StopConditionMet` and nothing else). **Done:** `detector.radius` (schema 0.16, an expression
-  like any placement) makes the detector a disc; a crossing outside it is the named loss
+  like any placement) makes the detector a disk; a crossing outside it is the named loss
   `missed the detector` on every path that counts arrivals - the cloud loop, the pushed packet,
   the single-ion figures, a sequenced trajectory leg, the mode comparison - and `MissedDetector`
   in the per-ion ledger and on a single-ion run. With none declared every count is unchanged
@@ -3479,7 +3486,7 @@ published numbers.
   (the same compiled-once defect, pre-existing; no shipped model does it); an `ext:` objective's
   built-in figures are evaluated with no warning sink, so their warnings never reach the study's
   ledger (pre-existing). **Since
-  done:** the viewport and stills draw the disc, as the circle of its radius, and every further
+  done:** the viewport and stills draw the disk, as the circle of its radius, and every further
   plane (`DetectorPlanesTests`, the drawn cases). **Not done:** the einzel-lens
   template declares no radius and the other rows of `docs/gallery-einzel-lens.md` were **not
   re-measured** (they remain the hand cut at 3 mm); no shipped template or example was given a
@@ -3761,7 +3768,7 @@ flight of its own. **Subtraction, for volume electrodes (2026-12-09, schema 0.21
 `solved3d` electrode cuts boxes, spheres and cylinders out of it, so a plate with a hole is
 one electrode. Evidence, `ElectrodeHoleTests` and `ElectrodeSubtractTests`: a slot through a
 plate is met where the two plates it leaves are, along 20,000 segments, and meshes to the
-same nodes and cut arms to the bit; a bore through a disc is the ring a revolved rectangle
+same nodes and cut arms to the bit; a bore through a disk is the ring a revolved rectangle
 makes, entry for entry, and solves to the same field; an ion goes through a bore to a
 detector behind the plate and ends on the plate at 5.0000 mm without one. Union needs no
 feature - electrodes at one potential may overlap - except that the pieces keep their own
@@ -3784,7 +3791,7 @@ angle; four rods from one file turned by quarter turns solve to within 3e-8 V of
 typed; a plate written at half size on its edge, scaled and turned from parameters, flies
 the corpus's plate example as the plate typed does. **Subtraction in a
 cross-section too (2026-12-11, schema 0.25)**: `subtract` on a `solved2d` electrode cuts
-rectangles and discs out of a rectangle, a disc or a polygon, which is the one thing an outline
+rectangles and disks out of a rectangle, a disk or a polygon, which is the one thing an outline
 could not write - metal all the way round a hole. Evidence, `PlaneElectrodeHoleTests`,
 `PlaneElectrodeSubtractTests` and `SectionHoleTests`: a rod in a bored block has the coaxial
 logarithm to 3.2e-2 / 8.3e-3 / 2.1e-3 V of 100 at 64 / 128 / 256 intervals; a slot through a
@@ -3895,7 +3902,7 @@ mask to the bit; each of fourteen ways of moving metal is meshed again), `Redraw
 every redraw: validation, the equipotentials, the continuation of a field that is a sum,
 and the flight itself, which on the Astral is now the whole of it. `docs/shell.md`.
 
-**R6. Space charge that knows about the electrodes.** PIC solves in an earthed box round the
+**R6. Space charge that knows about the electrodes.** PIC solves in a grounded box round the
 packet: ~~no image charge on a conductor~~, no continuous-beam mode.
 **Image charges are built for a volume solve (2026-12-12, schema 0.32).**
 `"transport": { "spaceCharge": "direct", "imageCharges": true }` (or `pic`). The potential of
@@ -3926,10 +3933,10 @@ form, and a real packet's result with and without. `docs/numerics.md`, "Image ch
 charge a packet draws onto the electrodes". The measurement below is what it was ranked by,
 in a cross-section, which this does not cover.
 **What is being left out is now measured (2026-12-11), and in the linear ion trap it is
-small.** One Poisson solve on the trap's own cross-section mesh, every electrode earthed and
+small.** One Poisson solve on the trap's own cross-section mesh, every electrode grounded and
 a line packet's charge as the source, gives the packet's field with its images; at the middle
 of a round packet its own field is nothing, so what is read there is the images' alone. The
-reading is held to a closed form first - a line charge between two earthed planes, whose
+reading is held to a closed form first - a line charge between two grounded planes, whose
 images sum to a cotangent - to 1.2e-4 and 3.7e-5 at an eighth and a quarter of the gap, and to
 nothing half way. In `linear-ion-trap`, as a fraction of the packet's own largest field:
 
@@ -3945,7 +3952,7 @@ nothing half way. In `linear-ion-trap`, as a fraction of the packet's own larges
 The image field does not depend on the packet's width (the two widths agree to five figures
 out to 3 mm), so against the packet's own field it goes as the width: a cloud cooled to
 50 um feels a third of a percent of its own field from its images a millimeter off the axis.
-Four rods with gaps between them draw 0.62 of what an earthed pipe of the same radius would
+Four rods with gaps between them draw 0.62 of what a grounded pipe of the same radius would
 at 1 mm, and nearly all of it by 3 mm. So for a cooled cloud near the axis the images are a
 percent-level correction to a self-field whose effect on the scan was itself measured as
 nothing (`docs/changelog.md`, the Kohn-theorem entry); they matter in the last two
@@ -4499,15 +4506,15 @@ the UI and render threads.
     being its quadrupole term (0.8207 of ideal at the 0.5 mm cell against 0.8223, converging
     with the mesh); ~~**the slot's exit optics**~~ - **measured, and the
     extraction field is not the missing piece**: a plate behind the rods takes the shipped
-    relieved slot from 38.0 to 49.7 percent between earth and a kilovolt and the straight
-    channel from 6.6 to 9.5, against a 31-point gap between the two profiles at earth, so the
+    relieved slot from 38.0 to 49.7 percent between ground and a kilovolt and the straight
+    channel from 6.6 to 9.5, against a 31-point gap between the two profiles at ground, so the
     profile dominates the field at every voltage tried and the efficiency stays a sensitivity
     to the geometry the paper does not give. **A slot is a waveguide below cutoff for an
     electrostatic field**: at the mouth, where the aperture lens acts, a kilovolt is worth six
     tenths of a millivolt, and the decay length is `h/pi` - checked on the 2 mm relief cavity
     at **0.6392 mm against 0.6366**, with the 0.25 mm channel 18 percent high on two cells, in
     the direction under-resolution predicts. What the field reaches is the **relief cavity and
-    the gap**: the relief's walls take 51 ions at earth and 32 at a kilovolt while the slot's
+    the gap**: the relief's walls take 51 ions at ground and 32 at a kilovolt while the slot's
     own take 23 either way, so **a relief is what lets an extraction field inside the rod at
     all**, its reach set by the relief's height rather than its length or the voltage. The
     control is a positive plate, which costs half the transmission and puts 12 ions on the
@@ -5158,7 +5165,7 @@ cannot load" call for three different things from a reader.
    note. Declaring the analyzer as solved geometry so its own domain bounds it fails:
    its electrodes are equipotentials of the field they produce, so their profile
    satisfies `-r^2/2 + Rm^2 ln(r/Rm) = A - z^2` — transcendental in `r`, invertible
-   only through Lambert W — and the 2-D shape vocabulary is rectangle, disc and edge
+   only through Lambert W — and the 2-D shape vocabulary is rectangle, disk and edge
    profile, none of which is a curve a document can name.
 
    What it needs is a box outside which an analytic element contributes nothing. The

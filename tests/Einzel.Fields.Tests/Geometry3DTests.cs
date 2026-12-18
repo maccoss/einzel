@@ -193,7 +193,7 @@ public sealed class Geometry3DTests(ITestOutputHelper output)
         // a short cylinder whose half-length is its smallest feature.
         var electrode = new CompiledElectrode3D
         {
-            Name = "disc",
+            Name = "disk",
             Shape = Electrode3DShape.Cylinder,
             Axis = CylinderAxis.Z,
             CenterX = 0.0,
@@ -206,7 +206,7 @@ public sealed class Geometry3DTests(ITestOutputHelper output)
 
         // 17 mm across and 32 mm long at a 1 mm cell: x rounds 17 intervals up to
         // 32 and z takes 32 exactly, so the spacings come out 0.53 and 1.00 mm on
-        // the same grid. The disc is 5 mm thick, so the second coarsening - 2.13 and
+        // the same grid. The disk is 5 mm thick, so the second coarsening - 2.13 and
         // 4.00 mm - straddles it: representable by the finest axis, and not by the
         // coarsest. That is the level this rule declines and the old one took.
         var geometry = new Geometry3D(
@@ -250,7 +250,7 @@ public sealed class Geometry3DTests(ITestOutputHelper output)
         Assert.True(
             report.ConvergenceFactor < 0.26,
             $"the residual fell by a factor of {report.ConvergenceFactor:F4} per cycle, which is what "
-            + "this geometry does when the hierarchy descends one level past the disc - the guard is "
+            + "this geometry does when the hierarchy descends one level past the disk - the guard is "
             + "asking the finest of the three spacings again");
     }
 

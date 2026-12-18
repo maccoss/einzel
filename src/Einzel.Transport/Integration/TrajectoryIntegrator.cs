@@ -207,7 +207,7 @@ public static class TrajectoryIntegrator
         fieldEvaluations++;
 
         // A LAUNCH SPEED TOO SMALL TO MATTER IS NO SPEED. Released where the potential is a
-        // rounding residue rather than exactly zero - 1e-14 V inside a solved lens held at earth -
+        // rounding residue rather than exactly zero - 1e-14 V inside a solved lens held at ground -
         // the total energy gives a characteristic speed of a fraction of a millimeter a second.
         // Neither resting-path guard then applied, and the turning-point cap, that speed over the
         // deceleration, held the flight to 4.8 million steps over 5 us. So a launch whose speed is
@@ -243,7 +243,7 @@ public static class TrajectoryIntegrator
         // UNLESS THE LAUNCH GIVES NO SPEED. Released at rest at zero potential the total energy is
         // zero, so is the characteristic speed, and the cap above is infinite for the whole flight:
         // 96 resolution lengths in one step from rest in a uniform field, and a review probe's ion
-        // held at earth then pushed through a solved lens arrived 4.6 percent early. Then the cap
+        // held at ground then pushed through a solved lens arrived 4.6 percent early. Then the cap
         // is taken each step from the speed and acceleration the ion has now - what the space-
         // charge packet does (PacketIntegrator) - and a step that carried the ion more than two of
         // these lengths is refused after the fact, for a field ramping up from zero, where at the

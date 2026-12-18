@@ -278,7 +278,7 @@ cycle. Zero is still the instant drawn; what differs is that it is chosen.
 structure beside a kilovolt one.** The three-section linear ion trap holds 257 V of RF next to
 conversion dynodes at -15 kV, so its levels were 2.6 kV apart, none fell inside the trap, and
 the picture showed the detectors' field and not the instrument's. The rods were drawn a
-hundredth of the way from earth's white. Found by trying to use the template as the example of a
+hundredth of the way from ground's white. Found by trying to use the template as the example of a
 user guide (`docs/guide-linear-ion-trap.md`).
 
 **Where the drawn electrodes fall into groups more than a decade apart** (`Shading.Knee`: their
@@ -286,14 +286,14 @@ distinct nonzero peak potentials sorted, the widest ratio between neighbors past
 ten), two things change:
 
 - **Colors use an arcsinh scale.** A value `V` sits at `asinh(V / knee) / asinh(span / knee)` of
-  the way from earth to an end, with the knee a tenth of the potential just below the gap. That
-  is linear within a few knees of earth and logarithmic beyond, and odd, so earth stays the
+  the way from ground to an end, with the knee a tenth of the potential just below the gap. That
+  is linear within a few knees of ground and logarithmic beyond, and odd, so ground stays the
   neutral color and a rod pair in antiphase stays a pair of opposite colors. Field lines,
   electrodes and their outlines are all colored on it, so a line and an electrode at one
   potential are still one color, and **the legend says so** under each potential row ("arcsinh
   scale: linear within about ±26 V, logarithmic beyond").
 - **The lower group gets lines of its own.** The twelve evenly spaced levels stay where they
-  were, and three more either side of earth are added inside the lower group, at a quarter, a
+  were, and three more either side of ground are added inside the lower group, at a quarter, a
   half and three quarters of its top (`ViewportCommand.LevelValues`). On the trap: ±65, ±130 and
   ±195 V among the rods, beside the twelve 2.6 kV apart around the dynodes.
 
@@ -318,7 +318,7 @@ to the bit, and its levels the evenly spaced ones. Which shipped models bend is 
 scene nodes is what makes that impossible. Every path goes into one vertex buffer with its
 own per-vertex colors, and the scene holds a single `LineGeometryModel3D`.
 
-### Two color scales, and the potential one is centered on earth
+### Two color scales, and the potential one is centered on ground
 
 §16 asks for bundles colored by energy and electrodes colored by potential. Those are
 different kinds of quantity and get different ramps.
@@ -346,18 +346,18 @@ The instinct was to *lighten* the background, and the measurement says the oppos
 
 **Potential is signed and gets a diverging ramp, symmetric about zero.** Stretching a ramp
 across the observed range puts the neutral color at the arithmetic middle, which for a lens
-holding 0 V and 500 V is 250 V — an earthed tube would then be painted the same blue as a
+holding 0 V and 500 V is 250 V — a grounded tube would then be painted the same blue as a
 genuinely negative one. Cool for negative, warm for positive, **and bright at both ends**:
 the print-standard cool-warm ramp runs from a dark navy to a dark crimson and both sink into
 a dark viewport, so the ends of the scale — the electrodes doing the most — become the
-hardest things to see. The figure on paper is drawn by `Einzel.Render` and does not use this. Earth is the value a reader looks for first: it is where an ion feels
+hardest things to see. The figure on paper is drawn by `Einzel.Render` and does not use this. Ground is the value a reader looks for first: it is where an ion feels
 no force and what every other potential is measured against, so the neutral color has to
 sit there. The legend shows the scale's own ends rather than the observed range, or it would
 not describe the picture.
 
 **An electrode is colored by the peak its drive reaches, not the DC it sits at.** A
 quadrupole's rods hold zero volts of DC and all of their potential as drive, so coloring by
-the DC alone paints a mass filter as an earthed box — the sixth appearance of one mistake,
+the DC alone paints a mass filter as a grounded box — the sixth appearance of one mistake,
 guarded by a test this time.
 
 ### The color scale is anchored across the bundle, and that is why it lives in the command
@@ -740,7 +740,7 @@ invented in the other.
 
 **Both the DC and the drive**, because reading one is a mistake this project has now made
 six times — a quadrupole's rods hold zero volts of DC and all of their potential as drive,
-so an editor showing the DC alone would present a mass filter as an earthed box that never
+so an editor showing the DC alone would present a mass filter as a grounded box that never
 changes.
 
 **It shows rather than edits.** A sequence is a block in the model document, so editing one
@@ -970,7 +970,7 @@ previews is an inconsistency rather than a preference.
 Viridis is now **darkened toward black at its bright end by 0.50**, the exact mirror of the
 0.44 lift it carried before, and 0.50 is again where the two requirements meet: 0.60 reaches
 6.74 and stops being monotone in lightness, which is the property viridis was chosen for. The
-diverging ramp moved from a near-white neutral to a **mid-gray** one — the neutral is earth,
+diverging ramp moved from a near-white neutral to a **mid-gray** one — the neutral is ground,
 the value a reader looks for first, and a near-white center is right on black and invisible
 on white.
 
@@ -1035,7 +1035,7 @@ lines in the composed picture, so the window and a still draw the same ones:
   fate's name, since a surface may be called anything.
 
 The camera's frame is fitted to the source and detector marks with everything else drawn,
-because a detector's disc can be the widest thing in the picture; the stop marks sit on
+because a detector's disk can be the widest thing in the picture; the stop marks sit on
 points the frame already holds. Lines and not the solid marker and translucent quad of the
 first window: a line layer needs nothing new of either renderer, and a translucent quad
 across a beam hides where the beam lands.
@@ -1226,7 +1226,7 @@ asserts the **step count** against the same run unstopped, because a token reach
 **The legend.** A trajectory bundle is colored by energy and a field by potential, and a
 color standing for a number is the one place a reader cannot recompute it - GRD-1's argument
 applied to a drawing. The rows come from `ViewportPicture.Scales`, in the command layer,
-because **the ends are not the observed range**: the potential ramp is symmetric about earth,
+because **the ends are not the observed range**: the potential ramp is symmetric about ground,
 so a lens holding 0 and 500 V is drawn on a ramp running -500 to +500, and a legend that
 worked that out for itself would be a second copy of a rule the picture already applies - the
 WPF window kept exactly that rule in a comment in its code-behind. The swatch is sampled at

@@ -198,7 +198,7 @@ instead (below), since one rate on the source does not say which
 population is arriving. The beam is on in every diffusive phase; what a gate does with it
 is the field's business. `docs/pressure.md`, "A beam that keeps arriving".
 
-**A detector may have an edge (schema 0.16).** `radius` makes it a disc in the plane,
+**A detector may have an edge (schema 0.16).** `radius` makes it a disk in the plane,
 centered on `planePoint`; like every placement it may be an expression over the
 parameters. **A sequence phase may not change it**: the radius is compiled once and
 every counting path reads that one value, so a stage or a ramp that sets a parameter
@@ -278,10 +278,10 @@ another potential shares no metal with the plate; and in a drawing.
 - Under a `repeat`, a hole's placement may use the repeat's index.
 
 **And a cross-section electrode may (schema 0.25).** `subtract` on a `solved2d` electrode
-lists rectangles and discs where it has no metal. A slot that opens on a face could always
+lists rectangles and disks where it has no metal. A slot that opens on a face could always
 be written - two rectangles, or a polygon - but an outline is one closed line and cannot
 go round a hole: a block with a bore through it, a housing round a rod set, a shield round
-a beam. Those are a rectangle less a disc.
+a beam. Those are a rectangle less a disk.
 
 ```json
 { "name": "housing", "shape": "rectangle",
@@ -289,14 +289,14 @@ a beam. Those are a rectangle less a disc.
   "minY": { "value": -8, "unit": "mm" }, "maxY": { "value": 8, "unit": "mm" },
   "potential": { "value": 0, "unit": "V" },
   "subtract": [
-    { "shape": "disc",
+    { "shape": "disk",
       "centerX": { "value": 0, "unit": "mm" }, "centerY": { "value": 0, "unit": "mm" },
       "radius": { "value": 5, "unit": "mm" } } ] }
 ```
 
 Everything the volume's list says holds here, with these differences:
 
-- **A hole is a `rectangle` or a `disc`.** A `rectangle`, a `disc` or a `polygon` may be
+- **A hole is a `rectangle` or a `disk`.** A `rectangle`, a `disk` or a `polygon` may be
   cut; an `edgeProfile` may not, since it is the edge of its solve and has no metal.
 - A rectangle of no width cuts nothing and is refused, though as an electrode it is a thin
   plate.
@@ -365,11 +365,11 @@ than the radius from the detector point, measured along the face, gives its ions
 `missed the detector` and not to the collected count. No coefficient changes, so the
 density is the same to the bit with and without a radius, and the window's edge sits
 on a cell boundary within half a cell of where it was declared. On a cylindrical
-grid the face coordinate is the radius and the window is the disc, and a detector
+grid the face coordinate is the radius and the window is the disk, and a detector
 point off the axis is refused. On a cross-section the density is uniform along z,
 so the window is a strip of that half-width, and the run says so with
 `detector.radius-as-strip` - also when the strip is wider than the face and loses
-nothing, since a trajectory run of the same model still measures the disc. On a
+nothing, since a trajectory run of the same model still measures the disk. On a
 cross-section grid that is a mirrored half (its lower y edge at or above zero, so
 reflecting) every collected cell stands for its image too, and a radius centered
 off that edge is refused rather than collected twice.
@@ -874,8 +874,8 @@ is left is the sampling of the circle rather than the operator.
 
 **The first crossing is closed form, because every revolved edge is a quadric.** An edge
 whose radius varies linearly with the axial coordinate sweeps a cone; one parallel to the
-axis a cylinder; one perpendicular an annular disc. So a link's crossings are roots of a
-quadratic — or, for the disc, a single linear crossing — and the intervals between them are
+axis a cylinder; one perpendicular an annular disk. So a link's crossings are roots of a
+quadratic — or, for the disk, a single linear crossing — and the intervals between them are
 decided by `Contains` at their midpoints. No bisection anywhere, which is what a cut cell
 needs.
 
@@ -883,7 +883,7 @@ needs.
 flat only to rounding, because an outline is written as expressions: the C-trap's inner rod
 has its last hyperbola vertex at 3.0000000000000009 mm meeting a corner written
 3.0000000000000001, an edge sloping by 8.7e-19 m over three millimeters of radius. Tested
-against zero that is not a disc but a cone of slope 2e15, whose quadratic is so
+against zero that is not a disk but a cone of slope 2e15, whose quadratic is so
 ill-conditioned that the root is lost or badly displaced. The same rod's other face *was*
 exactly flat, because `-rodHalfWidth` and the run's first vertex round the same way — so one
 side of a mirror-symmetric electrode got its cut cells and the other did not, the conductor
@@ -1083,7 +1083,7 @@ an antiphase electrode from picking up a quadrature component of pure round-off.
 
 ## A polygon electrode
 
-Rectangle and disc build every device the templates shipped for two years, and cannot
+Rectangle and disk build every device the templates shipped for two years, and cannot
 say one thing: a rod whose face is a hyperbola with a slot cut through it, which is what
 a radial-ejection linear ion trap is. A `polygon` is the general cross-section - any
 closed outline, convex or not, at one potential:
@@ -1118,7 +1118,7 @@ sampled every quarter millimeter, two orders below the cell it sits in.
 
 **Exact where it matters.** The signed distance is closed form (nearest edge, signed by
 even-odd) and so is the first crossing of a grid link, so a polygon face is a cut cell
-like a disc's - a slot a quarter of a millimeter wide is located below one cell rather
+like a disk's - a slot a quarter of a millimeter wide is located below one cell rather
 than rasterized onto whichever row of nodes it falls on. A square written as four
 vertices solves to the rectangle's field to 1e-13 of the applied potential (the two
 compute a cut fraction by different arithmetic, and round differently in the last bit),
@@ -1394,7 +1394,7 @@ budget, and presented as an intermittent transmission loss rather than a fault.
 
 ### Electrodes
 
-Three primitives to begin with - `rectangle`, `disc` and `edgeProfile` - chosen for
+Three primitives to begin with - `rectangle`, `disk` and `edgeProfile` - chosen for
 coverage rather than convenience; a fourth,
 `polygon`, takes any closed outline and has its own section below.
 
@@ -1403,7 +1403,7 @@ coverage rather than convenience; a fourth,
   "minX": …, "minY": …, "maxX": …, "maxY": …,
   "potential": { "value": 0, "unit": "V" } }
 
-{ "name": "rodXPlus", "shape": "disc",
+{ "name": "rodXPlus", "shape": "disk",
   "centerX": …, "centerY": …, "radius": …,
   "potential": { "expression": "rodPotential", "unit": "V" } }
 
@@ -1415,7 +1415,7 @@ coverage rather than convenience; a fourth,
 ```
 
 A **rectangle** gives plates, apertures, and any stripe of a printed board. A
-**disc** is a rod in cross-section, which is what a quadrupole, hexapole, or
+**disk** is a rod in cross-section, which is what a quadrupole, hexapole, or
 octopole is. An **edge profile** is a domain edge whose potential varies along it
 by piecewise-linear interpolation, which is how a printed-circuit mirror applies
 its ramp — one electrode spanning many nodes, because that is how it is driven:
@@ -1555,7 +1555,7 @@ spacings. Raising it past the match buys a worse answer *and* a cubic cost, so
 crosses a threshold, and names the node count that would match.
 
 `padding` sets the box half-width in packet RMS radii. A packet in flight is in
-free space and this puts it in an earthed box; centering the box on the packet is
+free space and this puts it in a grounded box; centering the box on the packet is
 what makes that cheap, since a centered distribution induces almost no field at its
 own center.
 
@@ -1852,6 +1852,7 @@ Nothing written before stops reading:
 
 - **A model that declares a schema version before 0.33 may use the old keys.** They are
   `centreX`, `centreY`, `centreZ`, `tiltCentreX`, `tiltCentreZ` and `centre`. <!-- legacy-spelling -->
+  So is the old value of a round electrode's or a round hole's `shape`, which is `disk` now.
   Declaring a version is what says which spelling a document is in. A parameter of that
   name, or one a phase sets, is the author's own name and is left alone.
 - **A model that declares 0.33 and uses an old key is refused**, as any property the format

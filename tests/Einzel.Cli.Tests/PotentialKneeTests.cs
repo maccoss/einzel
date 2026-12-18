@@ -44,7 +44,7 @@ public sealed class PotentialKneeTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void ElectrodesWithinADecadeKeepALinearScale()
     {
-        // A lens: one potential beside earth.
+        // A lens: one potential beside ground.
         Assert.Null(Shading.Knee([Rod("entrance", 0, 0), Rod("center", 500, 0), Rod("exit", 0, 0)]));
 
         // A quadrupole in antiphase: one magnitude.
@@ -62,7 +62,7 @@ public sealed class PotentialKneeTests(ITestOutputHelper output) : IDisposable
     /// </summary>
     /// <remarks>
     /// The three-section trap's drawn electrodes: center rods at +-257 V of RF, end rods at
-    /// 3 V of DC on that RF (peaks 260 and -254), 20 V lenses, earthed housing and shields, and
+    /// 3 V of DC on that RF (peaks 260 and -254), 20 V lenses, grounded housing and shields, and
     /// -15 kV dynodes. The widest gap between neighbors is 260 V to 15 kV, a factor of 58, so
     /// the knee is 26 V; the 20 V to 254 V step, a factor of 12.7, is the smaller gap and is not
     /// the one chosen.
@@ -85,7 +85,7 @@ public sealed class PotentialKneeTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(26.0, knee!.Value, 12);
     }
 
-    /// <summary>On a bent scale earth stays neutral, antiphase stays opposite, and the ends are the ends.</summary>
+    /// <summary>On a bent scale ground stays neutral, antiphase stays opposite, and the ends are the ends.</summary>
     [Fact]
     public void TheBentScaleIsOddAndMonotone()
     {
@@ -108,7 +108,7 @@ public sealed class PotentialKneeTests(ITestOutputHelper output) : IDisposable
             previous = at;
         }
 
-        // The point of it: the trap's rods are no longer a pale sliver beside earth. Linear,
+        // The point of it: the trap's rods are no longer a pale sliver beside ground. Linear,
         // 257 V of 15 kV is 0.509 of the way along; bent at 26 V it is past 0.69.
         Assert.True(Shading.Fraction(257.0, span, null) < 0.51);
         Assert.True(Shading.Fraction(257.0, span, knee) > 0.69);
@@ -131,7 +131,7 @@ public sealed class PotentialKneeTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>
     /// Without a knee the levels are the twelve evenly spaced ones; with one, the same twelve and
-    /// three more either side of earth inside the lower group.
+    /// three more either side of ground inside the lower group.
     /// </summary>
     /// <remarks>
     /// The evenly spaced levels are kept where they were whatever the knee, because the first
@@ -167,7 +167,7 @@ public sealed class PotentialKneeTests(ITestOutputHelper output) : IDisposable
     /// several do.
     /// </para>
     /// <para>
-    /// The control is the template as shipped, every wall earthed: no knee, and its levels are
+    /// The control is the template as shipped, every wall grounded: no knee, and its levels are
     /// exactly the evenly spaced ones between the range's ends.
     /// </para>
     /// </remarks>

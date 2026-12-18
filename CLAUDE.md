@@ -34,7 +34,8 @@ than hand-written, applied to the one document here that is not generated.
 
 Identifiers, keys of the formats, verbs, warning codes, file names, comments and pages:
 `center`, `optimize`, `behavior`, `meter`, `analyzer`, `modeled`, `license`, `gray`,
-`artifact`, "percent". The repository was British for its first year and was renamed before
+`artifact`, "percent"; and two words of vocabulary, "grounded" for a conductor at zero
+potential and `disk` for a round electrode. The repository was British for its first year and was renamed before
 the first release (SPEC.md Amendment 60); `AmericanSpellingTests` reads every source file,
 page and file name and fails on a British spelling, naming the word.
 
@@ -278,7 +279,7 @@ constrains the error at two points where the fine one constrains it over two pla
 That is precisely what `R A P` fixes. Details in `docs/numerics.md`.
 
 
-The multigrid V-cycle assumes coarsening preserves the problem. That holds for boundary-only Dirichlet geometries — Stage 3 measured 8→7→7→7 cycles from 32 to 256 intervals — but **not for interior electrodes** such as rods or apertures. An electrode occupies a fixed physical size, so each coarsening halves how many nodes represent it, and past a few levels it is not represented at all; the coarse grid then solves a different problem and its correction, prolonged back, drives the iteration apart. Four discs in a box reached **1e134 V** that way.
+The multigrid V-cycle assumes coarsening preserves the problem. That holds for boundary-only Dirichlet geometries — Stage 3 measured 8→7→7→7 cycles from 32 to 256 intervals — but **not for interior electrodes** such as rods or apertures. An electrode occupies a fixed physical size, so each coarsening halves how many nodes represent it, and past a few levels it is not represented at all; the coarse grid then solves a different problem and its correction, prolonged back, drives the iteration apart. Four disks in a box reached **1e134 V** that way.
 
 Measured convergence factors with interior electrodes degrade with refinement rather than holding steady: 0.028 / 0.061 / 0.141 at 32 / 64 / 128 intervals with a grounded box, and 0.43 at 64 intervals without one. **This is mitigated, not solved.** The shipped templates are sized where it demonstrably converges, `InteriorElectrodeSolveTests` asserts the maximum principle (no potential anywhere may exceed the applied value — the cheapest exact check that a solve has not diverged), and a retention check refuses the clearest dissolving coarsenings. A real fix is Galerkin coarsening or operator-dependent interpolation, and it should happen before anyone solves a large rod geometry.
 

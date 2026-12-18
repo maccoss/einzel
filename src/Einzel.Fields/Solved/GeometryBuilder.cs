@@ -168,8 +168,8 @@ public static class GeometryBuilder
                     RasterizeRectangle(mask, grid, electrode, potential, slack);
                     break;
 
-                case ElectrodeShape.Disc:
-                    RasterizeDisc(mask, grid, electrode, potential, slack);
+                case ElectrodeShape.Disk:
+                    RasterizeDisk(mask, grid, electrode, potential, slack);
                     break;
 
                 case ElectrodeShape.Polygon:
@@ -864,7 +864,7 @@ public static class GeometryBuilder
             ElectrodeShape.Rectangle or ElectrodeShape.Polygon =>
                 (electrode.MinX, electrode.MinY, electrode.MaxX, electrode.MaxY),
 
-            ElectrodeShape.Disc => (
+            ElectrodeShape.Disk => (
                 electrode.CenterX - electrode.Radius, electrode.CenterY - electrode.Radius,
                 electrode.CenterX + electrode.Radius, electrode.CenterY + electrode.Radius),
 
@@ -971,7 +971,7 @@ public static class GeometryBuilder
         return (low, high);
     }
 
-    private static void RasterizeDisc(
+    private static void RasterizeDisk(
         DirichletMask mask, Grid2D grid, CompiledElectrode electrode, double potential, double slack)
     {
         var radiusSquared = electrode.Radius * electrode.Radius;

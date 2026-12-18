@@ -2065,7 +2065,7 @@ summed charge, so it is charged once, plus that sum's own array: 69.3 to 69.4 wi
 It was not billed at all - the diffusive figure's own remarks said "a mean-field solve adds its
 own grids". `DiffusiveMemoryTests` measures it through a real run at 0.90 to 1.02 of the
 statement, as the difference between the same run with the self-field and without - 61.0 to 61.5
-on a Cartesian tube and on a cylindrical bore whose earthed wall lies inside the density grid, so
+on a Cartesian tube and on a cylindrical bore whose grounded wall lies inside the density grid, so
 the self-field's mask fixes every absorbing node, at 129 by 129, and 61.2 to 61.4 at 257 by 257 -
 asserting that the self-field was solved inside the loop at least once. It is read at each array
 the run allocates, in a child process; it used to be sampled from a second thread, five times

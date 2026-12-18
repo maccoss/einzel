@@ -358,7 +358,7 @@ public sealed class FieldProbe
     /// <summary>
     /// The range the potential can take anywhere, from what the conductors hold: for a model
     /// whose every field element is a solved geometry, the sum over elements of the lowest and
-    /// highest potential any of its conductors holds, earth included.
+    /// highest potential any of its conductors holds, ground included.
     /// </summary>
     /// <param name="atSeconds">The instant; for a cycle mean, the operating point.</param>
     /// <param name="cycleMean">Whether the range is of the mean over one drive cycle.</param>
@@ -370,7 +370,7 @@ public sealed class FieldProbe
     /// <remarks>
     /// A solved field has no charge in it, so it obeys the maximum principle: nowhere in the
     /// domain is it above the highest potential on its boundary or below the lowest, and the
-    /// boundary is the conductors and the earthed edge. A reading outside that range is not the
+    /// boundary is the conductors and the grounded edge. A reading outside that range is not the
     /// field's - it is the interpolant overshooting beside a step, which a cubic does by a few
     /// percent - so this is what a picture's scale and its stated range are held to.
     /// </remarks>
@@ -397,13 +397,13 @@ public sealed class FieldProbe
     /// <param name="pointMeters">The point, in meters.</param>
     /// <param name="atSeconds">The instant; for a cycle mean, the operating point.</param>
     /// <param name="cycleMean">Whether the range is of the mean over one drive cycle.</param>
-    /// <returns>The range in volts, earth included; null where <see cref="AppliedRange"/> is null.</returns>
+    /// <returns>The range in volts, ground included; null where <see cref="AppliedRange"/> is null.</returns>
     /// <remarks>
     /// <see cref="AppliedRange"/> is a bound for anywhere, and so for an overlapping reflected
     /// solve it is twice the element's range everywhere - which let a 560 V overshoot beside a
     /// 500 V face, far from where the halves overlap, pass under a bound of 1000 V. Asked per
     /// point, it is doubled only where both halves answer, and an element whose solve does not
-    /// reach the point adds nothing (a solve answers zero outside its box, which earth already
+    /// reach the point adds nothing (a solve answers zero outside its box, which ground already
     /// covers). Never under what the field can be: each half's sum is within its range wherever
     /// it answers, and it answers nowhere else.
     /// </remarks>
@@ -512,7 +512,7 @@ public sealed class FieldProbe
                 member = _leaves[k].Element == index ? k : -1;
             }
 
-            // Earth is on every solve's boundary, or may be: including it can only widen the range.
+            // Ground is on every solve's boundary, or may be: including it can only widen the range.
             double elementLow = 0.0, elementHigh = 0.0;
 
             foreach (var (name, profiled, profile) in electrodes)
@@ -550,7 +550,7 @@ public sealed class FieldProbe
 
     // Elements whose occupied boxes meet - touching counts, since a shared face is in both - are
     // summed; groups that do not meet are each their own range, and the whole is their union. A
-    // range always contains earth, so the union is the lowest low and the highest high.
+    // range always contains ground, so the union is the lowest low and the highest high.
     private (double Low, double High) Combined(List<(int Index, double Low, double High)> ranges)
     {
         var group = Enumerable.Range(0, ranges.Count).ToArray();

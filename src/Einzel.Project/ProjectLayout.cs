@@ -155,7 +155,7 @@ public static class EngineBuild
     /// <para>
     /// 5: a single ion released at rest where the potential is zero had no resolution step cap - its
     /// launch gave no speed to derive one from - and now takes one each step from its speed and
-    /// acceleration, so every such flight through a gridded field (a trap held at earth, a staged
+    /// acceleration, so every such flight through a gridded field (a trap held at ground, a staged
     /// extraction) takes different steps and moves within its tolerance.
     /// </para>
     /// <para>

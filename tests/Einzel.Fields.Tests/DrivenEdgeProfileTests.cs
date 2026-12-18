@@ -37,7 +37,7 @@ public sealed class DrivenEdgeProfileTests(ITestOutputHelper output)
     private const double Half = 6.0e-3;
     private const double PlateVolts = -500.0;
 
-    /// <summary>A plate on the axis, earthed, which carries the drive when there is one.</summary>
+    /// <summary>A plate on the axis, grounded, which carries the drive when there is one.</summary>
     private static CompiledElectrode Post(IReadOnlyList<CompiledTap> taps) =>
         new()
         {
@@ -172,10 +172,10 @@ public sealed class DrivenEdgeProfileTests(ITestOutputHelper output)
     public void AGroundedEdgeProfileConjuresNoChannel()
     {
         var live = GeometryBuilder.SolveChannels(Box(PlateVolts, driven: true)).Count;
-        var earthed = GeometryBuilder.SolveChannels(Box(0.0, driven: true)).Count;
+        var grounded = GeometryBuilder.SolveChannels(Box(0.0, driven: true)).Count;
 
-        output.WriteLine($"{live} channels at {PlateVolts} V, {earthed} at earth");
+        output.WriteLine($"{live} channels at {PlateVolts} V, {grounded} at ground");
         Assert.Equal(2, live);
-        Assert.Equal(1, earthed);
+        Assert.Equal(1, grounded);
     }
 }

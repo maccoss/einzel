@@ -807,7 +807,7 @@ the same volume. In an axisymmetric solve they do not.
 The weight a face needs is its area over the cell's volume, `A hy / V`, which is
 identically **1** in the plane — so an isotropic solve multiplies by one and is
 unchanged to the last bit — and `1 ± hy/2r` in a cylindrical one. **On the axis it
-is 4**, because the inner face has no area and the cell is a disc rather than a
+is 4**, because the inner face has no area and the cell is a disk rather than a
 ring: the same factor of four the cylindrical Laplacian carries there, from the same
 geometry.
 
@@ -1768,7 +1768,7 @@ the grid the density is already tracked on, one Poisson solve gives the potentia
 and that potential is added per node to the applied one — so the drift, the
 Scharfetter–Gummel exponent and the stability limit all come from **one** field rather than
 from two that agree by construction. Conductors screen it exactly, because the self-potential
-is held at zero on their cells; reflecting edges are Neumann and open ones earthed.
+is held at zero on their cells; reflecting edges are Neumann and open ones grounded.
 
 Re-solved only when the density has moved, against a declared tolerance, and the solve count
 and peak potential are reported on every such run — REG-2's rule applied to a new quantity.

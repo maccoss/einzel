@@ -119,7 +119,7 @@ public sealed class ViewportBoardTests(ITestOutputHelper output) : IDisposable
 
         Assert.True(worst < 1e-6, $"a piece departs from the declared profile by {worst:E3} V");
 
-        // And the ramp is actually there: the cap end is near the cap, the field-free end is earth.
+        // And the ramp is actually there: the cap end is near the cap, the field-free end is ground.
         Assert.True(pieces.Max(p => p.PotentialVolts) > 0.95 * CapVolts);
         Assert.Equal(0.0, pieces.Min(p => p.PotentialVolts), 12);
     }
@@ -214,7 +214,7 @@ public sealed class ViewportBoardTests(ITestOutputHelper output) : IDisposable
     /// <remarks>
     /// Two knots at one place are a step, and at the step the profile answers with the value
     /// before it. The cap is given the cap potential up to the mid-height, a step down to
-    /// earth there, and a ramp back up: the upper stretch's two ends then read the same, and a
+    /// ground there, and a ramp back up: the upper stretch's two ends then read the same, and a
     /// flatness test that asked the ends drew it as one piece at half the cap potential.
     /// </remarks>
     [Fact]
@@ -231,10 +231,10 @@ public sealed class ViewportBoardTests(ITestOutputHelper output) : IDisposable
             new() { ["at"] = at.DeepClone(), ["potential"] = potential.DeepClone() };
 
         var middle = new System.Text.Json.Nodes.JsonObject { ["value"] = 0, ["unit"] = "mm" };
-        var earth = new System.Text.Json.Nodes.JsonObject { ["value"] = 0, ["unit"] = "V" };
+        var ground = new System.Text.Json.Nodes.JsonObject { ["value"] = 0, ["unit"] = "V" };
 
         cap["profile"] = new System.Text.Json.Nodes.JsonArray(
-            Knot(profile[0]!["at"]!, volts), Knot(middle, volts), Knot(middle, earth), Knot(profile[1]!["at"]!, volts));
+            Knot(profile[0]!["at"]!, volts), Knot(middle, volts), Knot(middle, ground), Knot(profile[1]!["at"]!, volts));
         File.WriteAllText(path, model.ToJsonString());
 
         var pieces = Half(ViewportCommand.Execute(path), "cap", declared: true);
@@ -243,7 +243,7 @@ public sealed class ViewportBoardTests(ITestOutputHelper output) : IDisposable
 
         output.WriteLine($"{lower.Count} piece(s) below the step, {upper.Count} above it");
 
-        // Flat below the step: one piece. A ramp above it: many, from near earth to near the cap.
+        // Flat below the step: one piece. A ramp above it: many, from near ground to near the cap.
         Assert.Single(lower);
         Assert.True(upper.Count > 10, $"{upper.Count} pieces for a ramp");
         Assert.True(upper.Min(p => p.PotentialVolts) < 0.1 * CapVolts);

@@ -205,7 +205,7 @@ public sealed class ModelRoundTripTests
               "maxY": { "value": 10, "unit": "mm" },
               "cellSize": { "value": 0.5, "unit": "mm" },
               "electrodes": [{
-                "name": "blocker", "shape": "disc",
+                "name": "blocker", "shape": "disk",
                 "centerX": { "value": 0, "unit": "mm" },
                 "centerY": { "value": 0, "unit": "mm" },
                 "radius": { "value": 2, "unit": "mm" },

@@ -114,7 +114,7 @@ public sealed class SpaceChargeMethodTests : IDisposable
     /// <remarks>
     /// GRD-1 wants the approximation stated, and the two approximate different things:
     /// the sum softens at short range, the grid smooths at the cell and stands the
-    /// packet in an earthed box. One line saying "space charge was modeled" is not
+    /// packet in a grounded box. One line saying "space charge was modeled" is not
     /// enough to read either number by.
     /// </remarks>
     [Fact]
@@ -132,7 +132,7 @@ public sealed class SpaceChargeMethodTests : IDisposable
         Assert.Equal(0, exit);
         Assert.Contains("16 nodes", stderr, StringComparison.Ordinal);
         Assert.Contains("3.0 RMS radii", stderr, StringComparison.Ordinal);
-        Assert.Contains("earthed box", stderr, StringComparison.Ordinal);
+        Assert.Contains("grounded box", stderr, StringComparison.Ordinal);
         Assert.DoesNotContain("summation over every pair", stderr, StringComparison.Ordinal);
     }
 

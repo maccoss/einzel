@@ -177,7 +177,7 @@ public static class PoissonSolver2D
     /// few levels they stop being represented at all. The coarse grid then
     /// computes a correction for a domain with no electrodes in it: not a worse
     /// approximation but a different one, and prolonging it back drives the
-    /// iteration apart. Four discs in a box reached 1e134 V that way.
+    /// iteration apart. Four disks in a box reached 1e134 V that way.
     /// </para>
     /// <para>
     /// The rule applies only to interior electrodes, and only they need it. A
@@ -185,7 +185,7 @@ public static class PoissonSolver2D
     /// manufactured-solution tests hold 8, 7, 7, 7 cycles from 32 to 256 intervals
     /// doing exactly that — so limiting every geometry would cost those cases
     /// their multigrid for nothing. Note that a total-node test does not work
-    /// here: a disc loses three quarters of its nodes per level, which is
+    /// here: a disk loses three quarters of its nodes per level, which is
     /// precisely the rate healthy coarsening produces, so the ratio stays flat
     /// until the rod disappears and then it is too late.
     /// </para>
@@ -596,7 +596,7 @@ public static class PoissonSolver2D
     /// </para>
     /// <para>
     /// On the axis the inner face has zero area, so no flux crosses it and the ring
-    /// is a disc. That limit gives 4(phi_1 - phi_0)/h^2 for a uniform arm - twice
+    /// is a disk. That limit gives 4(phi_1 - phi_0)/h^2 for a uniform arm - twice
     /// what a mirrored plane stencil gives, which is the factor a solve gets wrong
     /// if it treats the axis as an ordinary symmetry plane.
     /// </para>

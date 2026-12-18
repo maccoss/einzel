@@ -100,7 +100,7 @@ for section, lower, upper, x_dc, y_dc, x_slot, x_minus_slot in sections:
 
 # The detector behind each ejection slit, from Figure 3 of the 2002 paper: a conversion dynode
 # cup seen face-on from above, inside a ring taken here to be its grounded shield. The cup is a
-# disc and CUP_RINGS - 1 rings, each face lower than the last on a parabola, since no primitive
+# disk and CUP_RINGS - 1 rings, each face lower than the last on a parabola, since no primitive
 # here is a dish; the shield is two half rings and a cap. Each side is a solve of its own, on
 # its own coarser mesh, starting at the trap solve's grounded outer face.
 CUP_RINGS = 6

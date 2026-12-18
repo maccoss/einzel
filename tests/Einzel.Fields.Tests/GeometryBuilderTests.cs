@@ -82,12 +82,12 @@ public sealed class GeometryBuilderTests
     }
 
     [Fact]
-    public void ADiscFixesNodesWithinItsRadius()
+    public void ADiskFixesNodesWithinItsRadius()
     {
         var electrode = new CompiledElectrode
         {
             Name = "rod",
-            Shape = ElectrodeShape.Disc,
+            Shape = ElectrodeShape.Disk,
             CenterX = 0.003,
             CenterY = -0.002,
             Radius = 0.0025,
@@ -110,7 +110,7 @@ public sealed class GeometryBuilderTests
             }
         }
 
-        // A disc of radius five cells should cover roughly pi r squared nodes,
+        // A disk of radius five cells should cover roughly pi r squared nodes,
         // counted in cells of whatever shape this grid has.
         var expected = Math.PI * 0.0025 * 0.0025 / (grid.SpacingX * grid.SpacingY);
         Assert.InRange(mask.FixedCount, expected * 0.85, expected * 1.15);
@@ -162,7 +162,7 @@ public sealed class GeometryBuilderTests
         var interior = Field(new CompiledElectrode
         {
             Name = "rod",
-            Shape = ElectrodeShape.Disc,
+            Shape = ElectrodeShape.Disk,
             CenterX = 0.0,
             CenterY = 0.0,
             Radius = 0.002,

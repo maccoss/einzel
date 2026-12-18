@@ -13,7 +13,7 @@ namespace Einzel.Commands;
 /// <remarks>
 /// <b>Both the DC and the drive, because reading one is a mistake this project has made six
 /// times.</b> A quadrupole's rods hold zero volts of DC and all of their potential as drive,
-/// so an editor showing the DC alone would present a mass filter as an earthed box that
+/// so an editor showing the DC alone would present a mass filter as a grounded box that
 /// never changes.
 /// </remarks>
 public sealed record PhaseElectrode(

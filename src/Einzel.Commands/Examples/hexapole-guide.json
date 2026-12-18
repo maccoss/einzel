@@ -160,7 +160,7 @@
         "electrodes": [
           {
             "name": "rod",
-            "shape": "disc",
+            "shape": "disk",
             "repeat": {
               "count": {
                 "expression": "poleCount"

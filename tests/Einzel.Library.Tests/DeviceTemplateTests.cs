@@ -77,7 +77,7 @@ public sealed class DeviceTemplateTests(ITestOutputHelper output)
     {
         // Spec section 21 phase 5 asks for "a second, unrelated instrument". This
         // is that test in miniature: nothing about a quadrupole exists anywhere in
-        // the codebase. It is four discs and a box in a JSON file.
+        // the codebase. It is four disks and a box in a JSON file.
         var model = Compile("quadrupole");
         var field = FieldAssembly.Build(model);
 

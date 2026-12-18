@@ -22,7 +22,7 @@ public sealed class ShadingTests(ITestOutputHelper output)
     /// introduced in carrying it across.
     /// </para>
     /// <para>
-    /// The assertion is that the two are on OPPOSITE SIDES of earth rather than merely
+    /// The assertion is that the two are on OPPOSITE SIDES of ground rather than merely
     /// unequal: a version that scaled them differently but kept both positive would pass
     /// "not equal" and still draw a quadrupole as four rods doing the same thing.
     /// </para>
@@ -51,14 +51,14 @@ public sealed class ShadingTests(ITestOutputHelper output)
         Assert.Equal(0.0, fractions[3], 12);
     }
 
-    /// <summary>Earth is drawn as earth, whatever else is in the scene.</summary>
+    /// <summary>Ground is drawn as ground, whatever else is in the scene.</summary>
     /// <remarks>
     /// The neutral is the value a reader looks for first, so it must land at the middle of
     /// the ramp rather than at the middle of the observed range - a lens holding 0 and 500 V
-    /// would otherwise paint its earthed tube a quarter of the way along.
+    /// would otherwise paint its grounded tube a quarter of the way along.
     /// </remarks>
     [Fact]
-    public void AnEarthedElectrodeSitsAtTheNeutral()
+    public void AnGroundedElectrodeSitsAtTheNeutral()
     {
         ConductorSurface[] lens =
         [
@@ -96,7 +96,7 @@ public sealed class ShadingTests(ITestOutputHelper output)
         Assert.Equal(230.0, span, 12);
 
         // Both inside the scale, and on opposite sides of the neutral, because the chain
-        // does not lift the antiphase ring above earth.
+        // does not lift the antiphase ring above ground.
         Assert.True(Shading.Fraction(rings[0], span) > 0.5);
         Assert.True(Shading.Fraction(rings[1], span) < 0.5);
     }
@@ -107,7 +107,7 @@ public sealed class ShadingTests(ITestOutputHelper output)
     {
         Assert.Equal(1.0, Shading.Span([]), 12);
 
-        // And a scene of nothing but earth, where the widest excursion really is zero.
+        // And a scene of nothing but ground, where the widest excursion really is zero.
         Assert.Equal(1.0, Shading.Span([Rod("housing", 0.0, 0.0)]), 12);
         Assert.Equal(0.5, Shading.Fraction(Rod("housing", 0.0, 0.0), 0.0), 12);
     }

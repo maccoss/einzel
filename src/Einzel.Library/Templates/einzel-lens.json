@@ -10,7 +10,7 @@
     },
     "entranceLength": {
       "value": 30.0, "unit": "mm", "minimum": 2.0, "maximum": 200.0,
-      "description": "Length of the earthed entrance tube. Long enough that the middle electrode's field has decayed before the tube ends, which for a grounded tube means several bore radii - the decay goes as exp(-2.405 x / r)."
+      "description": "Length of the grounded entrance tube. Long enough that the middle electrode's field has decayed before the tube ends, which for a grounded tube means several bore radii - the decay goes as exp(-2.405 x / r)."
     },
     "centerLength": {
       "value": 24.0, "unit": "mm", "minimum": 1.0, "maximum": 200.0,
@@ -22,7 +22,7 @@
     },
     "driftLength": {
       "value": 100.0, "unit": "mm", "minimum": 5.0, "maximum": 1000.0,
-      "description": "Earthed exit tube, long enough to contain the focus. An ion crosses the axis inside it, and where it does is the focal length."
+      "description": "Grounded exit tube, long enough to contain the focus. An ion crosses the axis inside it, and where it does is the focal length."
     },
     "wallThickness": {
       "value": 7.0, "unit": "mm", "minimum": 0.5, "maximum": 100.0,

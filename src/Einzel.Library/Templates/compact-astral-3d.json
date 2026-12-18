@@ -179,7 +179,7 @@
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 400.0,
-      "description": "The full-size value, before scaling. Outer edge of electrode 4, where it wraps round into the back wall of the mirror. The figure shows electrode 4 running past 347 mm off the plot edge and its upper panel shows the plate turning down into a wall, so the end of the mirror is at U4 rather than at earth. Where the earth was 11 mm behind a flat plate ending at 355, the axis at 340 mm read 4.75 kV against the figure 5.90 and the third-order coefficient was off by 0.17 (sections 70-71).",
+      "description": "The full-size value, before scaling. Outer edge of electrode 4, where it wraps round into the back wall of the mirror. The figure shows electrode 4 running past 347 mm off the plot edge and its upper panel shows the plate turning down into a wall, so the end of the mirror is at U4 rather than at ground. Where the ground was 11 mm behind a flat plate ending at 355, the axis at 340 mm read 4.75 kV against the figure 5.90 and the third-order coefficient was off by 0.17 (sections 70-71).",
       "provenance": "drawn",
       "source": "Stewart, Grinfeld et al., Anal. Chem. 2023;95(42):15656, figure 1, read off the rendered page, the gray electrode blocks"
     },

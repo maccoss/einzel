@@ -22,8 +22,8 @@ namespace Einzel.Transport.Interaction;
 /// resolution that resolves the packet, so the box is built around the packet itself
 /// and rebuilt as it changes. That makes the boundary condition a modeling choice
 /// rather than a physical one: a real packet in flight is in free space, and this
-/// puts it in an earthed box. Centering the box on the packet is what keeps that
-/// cheap - a centered charge distribution in a symmetric earthed box induces almost no
+/// puts it in a grounded box. Centering the box on the packet is what keeps that
+/// cheap - a centered charge distribution in a symmetric grounded box induces almost no
 /// field at its own center, so the error is second order in how far the packet sits
 /// off center and in how much the box departs from a sphere. <see cref="Padding"/>
 /// buys it down and is reported.
@@ -482,7 +482,7 @@ public sealed class ParticleInCell : ISelfField
         || Math.Abs(radius - _solvedRadius) > RefreshTolerance * _solvedRadius;
 
     // The quadratic stencil reaches a cell and a half from a node and the outermost nodes are
-    // earthed, so two cells in from the face is the most of the box a member may be gathered in.
+    // grounded, so two cells in from the face is the most of the box a member may be gathered in.
     private double Usable(double halfWidth) => halfWidth * (1.0 - (4.0 / _nodes));
 
     // The least eigenvalue of a symmetric three-by-three matrix, in closed form (the
@@ -604,7 +604,7 @@ public sealed class ParticleInCell : ISelfField
     /// <summary>Holds every face of the box at zero.</summary>
     /// <remarks>
     /// The approximation to free space, and the reason <see cref="Padding"/> exists.
-    /// A packet centered in a symmetric earthed box induces almost no field at its own
+    /// A packet centered in a symmetric grounded box induces almost no field at its own
     /// center, so this is cheaper than it looks - but it is still a box, and the
     /// residual is what a padding study measures.
     /// </remarks>

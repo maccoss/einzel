@@ -89,17 +89,17 @@ public sealed class EdgeProfileValidationTests
     }
 
     /// <summary>
-    /// The control: a board at earth really cannot move anything, and the refusal must
+    /// The control: a board at ground really cannot move anything, and the refusal must
     /// survive. Without this, filling the gap above could have been "always true".
     /// </summary>
     [Fact]
-    public void AnEarthedProfiledBoardStillCannotMoveAnIonFromRest()
+    public void AnGroundedProfiledBoardStillCannotMoveAnIonFromRest()
     {
-        var earthed = ModelValidator.Validate(ModelJson.Parse(
+        var grounded = ModelValidator.Validate(ModelJson.Parse(
             Head.Replace("\"value\": -400", "\"value\": 0", StringComparison.Ordinal)
             + Field("", "boardVolts") + Tail));
 
-        Assert.Contains(earthed.Errors, e => e.Path == "/source/accelerationPotential");
+        Assert.Contains(grounded.Errors, e => e.Path == "/source/accelerationPotential");
     }
 
     /// <summary>

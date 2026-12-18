@@ -1558,7 +1558,7 @@ public sealed record CompiledElectrode3D
     /// <para>
     /// <b>Closed form, because every edge of the profile revolves into a quadric.</b> A
     /// slanted edge sweeps a cone, one parallel to the axis a cylinder, one perpendicular to
-    /// it an annular disc - and a segment meets each of those at the roots of a quadratic.
+    /// it an annular disk - and a segment meets each of those at the roots of a quadratic.
     /// So this is the prism's method with the edge lines replaced by the surfaces they turn
     /// into: find every crossing exactly, then decide each interval between consecutive
     /// crossings at its midpoint, since between two crossings the segment is wholly inside
@@ -1630,7 +1630,7 @@ public sealed record CompiledElectrode3D
             // An outline is written as expressions, so a face meant to be flat comes out flat
             // only to rounding: the C-trap's inner rod has its last hyperbola vertex at
             // 3.0000000000000009 mm meeting a corner at 3.0000000000000001, an edge sloping by
-            // 8.7e-19 m. Compared with zero that is not a disc but a cone of slope 2e15, whose
+            // 8.7e-19 m. Compared with zero that is not a disk but a cone of slope 2e15, whose
             // quadratic is so ill-conditioned that the root is lost and the crossing simply
             // disappears. The same rod's other face WAS exactly flat, because -rodHalfWidth and
             // the run's first vertex round the same way - so one side of a mirror-symmetric
@@ -1641,7 +1641,7 @@ public sealed record CompiledElectrode3D
 
             if (Math.Abs(dh) <= 1e-12 * scale)
             {
-                // An annular disc: one plane, met once, at a radius the edge has to span.
+                // An annular disk: one plane, met once, at a radius the edge has to span.
                 if (dAlong == 0.0)
                 {
                     continue;

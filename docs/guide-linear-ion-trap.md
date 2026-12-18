@@ -68,7 +68,7 @@ The view buttons above the viewport turn the camera: **Iso** (the view above), *
 How to read the picture:
 
 - **Electrodes are colored by the potential they reach**: red positive, blue negative, white at
-  earth. A driven electrode is colored by the peak of its drive, with its sign, so the trap's two
+  ground. A driven electrode is colored by the peak of its drive, with its sign, so the trap's two
   rod pairs, which are driven in antiphase, are red and blue. The -15 kV dynodes are deep blue.
 - **The field is drawn as equipotential lines on the plane through the middle of the trap** (z =
   0), in the same colors.

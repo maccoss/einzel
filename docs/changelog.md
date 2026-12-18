@@ -224,7 +224,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 **LIB-1 is now satisfied.** Schema 0.2 adds a declared parameter surface (named values with units, bounds, descriptions, and derived expressions checked dimensionally) and a `solved2d` field type carrying electrode geometry as data. Device templates are embedded JSON in `Einzel.Library/Templates/`, not classes:
 
 - `planar-mirror-pair.json` — 11 parameters, an edge-profile board pair, a cap, and a declared reflection.
-- `quadrupole.json` — four discs. **Shares no code with the mirror at all**, which is the point: adding a device is a new file, not a new class. Verified against the analytic form — Φ(x) = −Φ(y) exactly, and Ex/x constant to **0.17%** across the central 45% of r₀, i.e. a linear restoring force. Ratio to the ideal hyperbolic field is 0.926, the expected round-rod approximation.
+- `quadrupole.json` — four disks. **Shares no code with the mirror at all**, which is the point: adding a device is a new file, not a new class. Verified against the analytic form — Φ(x) = −Φ(y) exactly, and Ex/x constant to **0.17%** across the central 45% of r₀, i.e. a linear restoring force. Ratio to the ideal hyperbolic field is 0.926, the expected round-rod approximation.
 - `rectilinear-trap.json` — four flat plates round a square aperture at r₀ = 2 mm, the front one split by a 1 mm extraction slot, with corner gaps. The Ion Processor cross-section, carrying both configurations: side plates against front and back and it is a trap, back plate high and it extracts.
 - `kingdon-trap.json` — a wire on the axis of a cylinder: the electrostatic orbital trap, and the Orbitrap's ancestor. **The first device combining an axisymmetric solve with genuinely three-dimensional motion** — the geometry is two coaxial cylinders solved in a half-plane, and the ion circles. Its closed forms are exact and strange: in φ = A ln(r) the force goes as 1/r, so the circular-orbit condition loses its radius entirely and **every orbit has the same speed** — 1.5, 4.0 and 7.5 mm all orbit at 2047.02 m/s, from `sqrt(qV/(m log(b/a)))`, which contains no radius. Angular momentum is conserved to **2.9e-12** over 16 orbits and the axial excursion is **exactly zero**, because an axisymmetric field has no azimuthal component to make a torque from — a tolerance-free invariant of the same class as the maximum principle. The departure from the logarithm is largest **near the wire** (0.28 V of 100 at r = 2 mm, 0.0002 V at r = 8 mm), which is where a 0.1 mm wire on a 0.25 mm cell is under-resolved: an error largest where the mesh is worst is discretization, one that is uniform is a wrong operator. It needed **`log` in the expression grammar**, which did not exist — the same shape as `multipole-guide` finding no trigonometry. Does not confine axially; a real one adds end electrodes.
 
@@ -255,7 +255,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **Not modeled:** mesh and grid electrodes, which real instruments use and which are transparent to most of the beam. There is no way to declare one, and a mesh cannot be modeled as its wires either, because the wires run along the invariant axis of a 2D solve.
 
-- **Cylindrical symmetry (SYM-1), and with it the device this platform is named after.** `"symmetry": "cylindrical"` on a solve makes x the axis of rotation and y the radius. It is not presentation — the radial part of the Laplacian becomes (1/r) d/dr (r dφ/dr), written in **conservative form** (flux through a ring's outer face minus its inner face, over the ring's own volume) so cut cells carry over unchanged and the axis is stable. **On the axis the inner face has zero area**, so the ring is a disc and the limit is 4(φ₁−φ₀)/h² — *twice* what a mirrored plane stencil gives, which is the factor a solve gets wrong if it treats the axis as an ordinary symmetry plane.
+- **Cylindrical symmetry (SYM-1), and with it the device this platform is named after.** `"symmetry": "cylindrical"` on a solve makes x the axis of rotation and y the radius. It is not presentation — the radial part of the Laplacian becomes (1/r) d/dr (r dφ/dr), written in **conservative form** (flux through a ring's outer face minus its inner face, over the ring's own volume) so cut cells carry over unchanged and the axis is stable. **On the axis the inner face has zero area**, so the ring is a disk and the limit is 4(φ₁−φ₀)/h² — *twice* what a mirrored plane stencil gives, which is the factor a solve gets wrong if it treats the axis as an ordinary symmetry plane.
 
   | | |
   | --- | --- |
@@ -402,7 +402,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
 - **A cylindrical density was not conserving ions, and closing the ledger is what found it.** The cylindrical *Poisson* operator is written in conservative form — flux through a ring's outer face minus its inner face, over the ring's own volume — and that reasoning is recorded in `docs/numerics.md`. The *density* solver, on the same grid class with the same `Cylindrical` flag, computed a flux per unit area and applied it to both neighbors as though their volumes were equal. In an axisymmetric solve they are not.
 
-  The weight is `A_face·h/V`: identically **1** in the plane, so an isotropic solve multiplies by one and is unchanged to the last bit, and `1 ± h/2r` in a cylindrical one. **On the axis it is 4**, because the inner face has no area and the cell is a disc rather than a ring — the *same* factor of four the Laplacian carries there, already written down one file away. The stability limit follows: a weighted face scales the outward coefficient, so the explicit step on the axis is four times shorter than the unweighted rate says, and `estimate` takes the weight from the same function `run` does.
+  The weight is `A_face·h/V`: identically **1** in the plane, so an isotropic solve multiplies by one and is unchanged to the last bit, and `1 ± h/2r` in a cylindrical one. **On the axis it is 4**, because the inner face has no area and the cell is a disk rather than a ring — the *same* factor of four the Laplacian carries there, already written down one file away. The stability limit follows: a weighted face scales the outward coefficient, so the explicit step on the axis is four times shorter than the unweighted rate says, and `estimate` takes the weight from the same function `run` does.
 
   **The shipped funnel's ion ledger closed to 95.99%. It closes to 100.0001%.** The error goes as `h/2r`, so it is negligible at the wall and total on the axis — which is where a funnel puts its ions, and a funnel is the device this mode exists for.
 
@@ -523,7 +523,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **What is deliberately not claimed:** whether a higher order accepts a larger offset. The template launches on a 45° diagonal, which for a quadrupole is the *widest* gap between rods — an ion enters at r = 4.95 mm and still arrives, outside the 4 mm inscribed radius — and for a hexapole is not, so the comparison measures the angular gap at least as much as the order. Measured anyway for the record: at 200 V the hexapole accepts 0.68 r₀ and the octupole 0.58, and at 300 V that **reverses** to 0.46 and 0.48. A non-monotone ordering that flips with amplitude is a sign the scanned variable is not the one that matters; settling it needs a scan over launch *angle* and an acceptance defined as a solid angle rather than one ray.
 
-- **`paul-trap` — the 3-D quadrupole trap, a figure of merit that is not an arrival, and a boundary that was not one.** **THIS ENTRY'S NUMBERS WERE MEASURED ON FLAT ANNULI. The electrodes are hyperboloids now — see the rebuild entry at the end of this list and `docs/device-templates.md` for the current figures.** A driven ring between two earthed endcaps on the axis of rotation. **Axisymmetric, so it is a half-plane solve rather than a volume** — SYM-1 is what makes a three-dimensional trap cost what a cross-section costs — and because the endcaps are earthed, three electrodes reduce to **one basis solve** (10 cycles, factor 0.0587).
+- **`paul-trap` — the 3-D quadrupole trap, a figure of merit that is not an arrival, and a boundary that was not one.** **THIS ENTRY'S NUMBERS WERE MEASURED ON FLAT ANNULI. The electrodes are hyperboloids now — see the rebuild entry at the end of this list and `docs/device-templates.md` for the current figures.** A driven ring between two grounded endcaps on the axis of rotation. **Axisymmetric, so it is a half-plane solve rather than a volume** — SYM-1 is what makes a three-dimensional trap cost what a cross-section costs — and because the endcaps are grounded, three electrodes reduce to **one basis solve** (10 cycles, factor 0.0587).
 
   **A trap cannot be measured by anything that counts arrivals.** A trapped ion never arrives anywhere, so a transmission reads zero for a trap that works and zero again for one that lost everything. `confined` is the complement — still inside at the end of the hold, having struck nothing and reached no detector — and the model puts its detector **outside** the trap so the three outcomes stay distinct: struck, escaped, held.
 
@@ -554,7 +554,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **So `einzel boundary` now checks its own premise.** Every step of a bisection is consistent with a single crossing *by construction*, so a clean edge and a frayed one produce identical histories and the result looks equally confident either way. It now walks outward from the converged bracket at geometrically growing offsets asking whether the predicate flips back — about log2 of the range over the bracket width, roughly doubling an 11-evaluation search against a grid's 501. `boundary.multiple-crossings` is a **validity violation**; the confirmation is reported with its probe count whether or not anything was found. Two limits stated rather than papered over: the walk stays inside the declared range, and its first step is the bracket width, so a flip narrower than that is stepped over.
 
-  **What it cost below the library was a bug, not a capability — and it is the third time the same mistake has been made.** `ModelValidator.CanDoWork` decided whether a source may start at rest by asking whether any electrode held non-zero **DC**. A Paul trap holds zero DC and all of its potential as drive, so the archetypal start-at-rest device was refused as one in which nothing could move an ion; the 3-D arm of the same switch inspected nothing at all and passed by default, the same bug wearing the opposite mask. `einzel solve` had already been wrong this way twice — reporting the DC pattern for every driven 2-D geometry, and answering `converged: true` over an empty list of 3-D elements. **Reading only the DC of a driven electrode is a recurring mistake here**; grep for `.Potential` the next time something driven behaves as though it were earthed. Recorded in `docs/lessons.md`.
+  **What it cost below the library was a bug, not a capability — and it is the third time the same mistake has been made.** `ModelValidator.CanDoWork` decided whether a source may start at rest by asking whether any electrode held non-zero **DC**. A Paul trap holds zero DC and all of its potential as drive, so the archetypal start-at-rest device was refused as one in which nothing could move an ion; the 3-D arm of the same switch inspected nothing at all and passed by default, the same bug wearing the opposite mask. `einzel solve` had already been wrong this way twice — reporting the DC pattern for every driven 2-D geometry, and answering `converged: true` over an empty list of 3-D elements. **Reading only the DC of a driven electrode is a recurring mistake here**; grep for `.Potential` the next time something driven behaves as though it were grounded. Recorded in `docs/lessons.md`.
 
   Also fixed while here: **`InferProjectRoot` fell back to the working directory**, so a study kept outside any project wrote `results/` into whatever tree the caller happened to be standing in and said only "wrote results\x.json". It now falls back to the file's own directory.
 
@@ -725,15 +725,15 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **Three and a half orders of magnitude**, and the mismatched column is what makes the matched one a property of the *symmetry* rather than of the grid being fine. Half the neighbor field felt by a particle from itself is a packet that expands for a reason nobody put in — and a tricubic gather, which is *more accurate* for a smooth field, would do exactly that. **ACC-3 is not violated**: it forbids trilinear interpolation on a *trajectory path*, and this is the interpolation of a self-consistent field whose accuracy the deposit already bounds. The applied field an ion flies through is still tricubic.
 
-  It is **not exactly zero** and the test says so: the cancellation is exact on a uniform periodic grid with centered differences, and an earthed box breaks it slightly through its images. So the assertion is a ratio to the scale that would matter, not a claim of zero.
+  It is **not exactly zero** and the test says so: the cancellation is exact on a uniform periodic grid with centered differences, and a grounded box breaks it slightly through its images. So the assertion is a ratio to the scale that would matter, not a claim of zero.
 
-  A uniform ball of 20,000 macroparticles reproduces Qr/(4πε₀R³) and Q/(4πε₀r²) to 1–8% in 11 cycles at factor 0.110 — the residual being the earthed cube rather than the method, since the closed form is for a sphere alone in space.
+  A uniform ball of 20,000 macroparticles reproduces Qr/(4πε₀R³) and Q/(4πε₀r²) to 1–8% in 11 cycles at factor 0.110 — the residual being the grounded cube rather than the method, since the closed form is for a sphere alone in space.
 
   **Left for SC-1:** the integration — which grid a drifting packet deposits onto, when to re-solve, and the comparison against the direct sum on the same configuration. Every piece exists; nothing wires them to `PacketIntegrator` yet. In `docs/numerics.md`.
 
 - **Particle-in-cell, wired to the packet integrator — and an argument of mine that was right about accuracy and wrong about cost.** Both methods are now `ISelfField` peers (positions in, accelerations accumulated out), which is what lets them be handed the same configuration and differenced. SC-1's "validated against" means nothing without that.
 
-  **Three design questions, answered in the code.** The grid is *the packet's own, in the packet's frame* — a packet crossing a meter cannot have a grid over the instrument at any useful resolution — so every deposit and gather is relative to the centroid and **uniform translation is exact** (1e-11 across 250 mm) and free. Because translation is exact, the only thing that ages is *shape*, so the refresh criterion is a fractional change in RMS radius rather than a step count. And the boundary is an earthed box, which a packet in flight is not in; centering it is what keeps that cheap, since a centered distribution induces almost no field at its own center.
+  **Three design questions, answered in the code.** The grid is *the packet's own, in the packet's frame* — a packet crossing a meter cannot have a grid over the instrument at any useful resolution — so every deposit and gather is relative to the centroid and **uniform translation is exact** (1e-11 across 250 mm) and free. Because translation is exact, the only thing that ages is *shape*, so the refresh criterion is a fractional change in RMS radius rather than a step count. And the boundary is a grounded box, which a packet in flight is not in; centering it is what keeps that cheap, since a centered distribution induces almost no field at its own center.
 
   **The finding.** The cloud-in-cell commit argued that ACC-3's ban on trilinear interpolation does not reach a self-consistent field whose accuracy the deposit already bounds, and that the deposit/gather symmetry buys more than the extra order would. **Right about accuracy, wrong about cost** — a trilinear force kinks at every cell face and an embedded Runge–Kutta estimator reads a kink as error:
 
@@ -878,7 +878,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **Surface nets rather than marching cubes**, checked against closed forms the code had no part in: a sphere's volume **0.99038 / 0.99760 / 0.99940** at 24/48/96 cells (improving under refinement, which is the half that says it is discretization), every one of 11,970 edges shared by exactly two triangles, the worst normal against the true outward radius **1.000000**, and a revolved tube against Pappus at **0.99990**. **Orientation comes from the field, not the winding**: each normal is the gradient of the same signed distance that defined the surface, and triangles are flipped to agree — which is needed because `Contours` emits deliberately undirected segments, and a sign error there gives a shape lit from inside that looks like a hole.
 
-  **Two color scales, and the potential one is centered on earth.** Energy is sequential and gets viridis; a potential is signed and gets a diverging ramp **symmetric about zero**, because stretching a ramp across the observed range puts the neutral color at the arithmetic middle — 250 V for a lens holding 0 and 500 — and an earthed tube would be painted the same blue as a genuinely negative one. Earth is the value a reader looks for first. **An electrode is colored by the peak its drive reaches**, not the DC it sits at: the sixth appearance of that mistake, guarded by a test this time.
+  **Two color scales, and the potential one is centered on ground.** Energy is sequential and gets viridis; a potential is signed and gets a diverging ramp **symmetric about zero**, because stretching a ramp across the observed range puts the neutral color at the arithmetic middle — 250 V for a lens holding 0 and 500 — and a grounded tube would be painted the same blue as a genuinely negative one. Ground is the value a reader looks for first. **An electrode is colored by the peak its drive reaches**, not the DC it sits at: the sixth appearance of that mistake, guarded by a test this time.
 
   **RND-8 withholds the paths and not the instrument.** A funnel drawn with no rings and no field is a picture of nothing at all, and the requirement was never about that.
 
@@ -963,7 +963,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **Leaving the drive on refocuses the ejection, and does it through the cycle average.** 20.8× at 38.37 mm quiet, against 6.1–8.8× at 11.07–12.21 mm driven — three times sooner and two and a half times worse, so an analyzer placed at the quiet focus would be in the wrong place. **The phase sweep refuted the guess that prompted it**: an ejection into a field reversing at 3 MHz looks like it should depend on where in the cycle the push arrived, and over a whole cycle the focus moves **1.10×** against the drive's own **3.14×**. So what acts is the pseudopotential, not the instantaneous field — the ion crosses ~17 RF periods reaching the waist, and the tenth that remains is the one partial cycle at the start.
 
-  **Three defects found getting there, none by a failing test.** The RF at 500 V against a 60 V push meant ions left at 11–23° off radial and four of five struck the slot — *a device driven outside the regime an effect lives in reports the effect's absence*. `ejectVolts` put the inner rod at −V, so an ion fell V through the slot and climbed the same V back out into the grounded interior, arriving with nothing left; it now pushes against **earth**, which leaves that space field-free, and field-free is where a converging packet converges. And **`slotHalfTurns` meant the gap between bead *centers*** rather than the opening between *surfaces* — 14.7° eaten a side, so 27° declared opened −2°. It now means the opening, which needed **`asinPi`** in the grammar: placing something by angle from a length ratio needs an inverse sine, in half turns so it composes with `cosPi`/`sinPi` and no `pi` appears in a document. Fourth device to find a gap one level down, and the fourth time it was a *function* rather than an abstraction.
+  **Three defects found getting there, none by a failing test.** The RF at 500 V against a 60 V push meant ions left at 11–23° off radial and four of five struck the slot — *a device driven outside the regime an effect lives in reports the effect's absence*. `ejectVolts` put the inner rod at −V, so an ion fell V through the slot and climbed the same V back out into the grounded interior, arriving with nothing left; it now pushes against **ground**, which leaves that space field-free, and field-free is where a converging packet converges. And **`slotHalfTurns` meant the gap between bead *centers*** rather than the opening between *surfaces* — 14.7° eaten a side, so 27° declared opened −2°. It now means the opening, which needed **`asinPi`** in the grammar: placing something by angle from a length ratio needs an inverse sine, in half turns so it composes with `cosPi`/`sinPi` and no `pi` appears in a document. Fourth device to find a gap one level down, and the fourth time it was a *function* rather than an abstraction.
 
   **C-trap to orbital analyzer, as far as it can go: the handover is one number.** The two cannot share a document, so what is measured instead is what one delivers against what the other needs — and **the currency is time, not space**, because in a quadro-logarithmic field the axial frequency depends on nothing but m/q (pinned directly in `QuadroLogarithmicFieldTests`). The analyzer is indifferent to orbit radius, axial amplitude and energy; two ions at one frequency still cancel if they start at different *phases*, and phase is set by when an ion arrived. So the injection specification is the packet's arrival spread over the axial period — both numbers taken from the shipped templates rather than written down here.
 
@@ -1205,10 +1205,10 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   front end - has hyperbolic rods with 0.25 mm ejection slits and the x pair moved out
   0.75 mm. **The released instrument ejects radially both ways, a slit in each x rod with a
   detector behind each**; the paper's device is the prototype, cuts one, measures 44 percent
-  scan-out on it and predicts 88 for the pair. Not awkward to write in rectangle and disc: **not expressible at all**. LIB-1's
+  scan-out on it and predicts 88 for the pair. Not awkward to write in rectangle and disk: **not expressible at all**. LIB-1's
   signal fired for the sixth time, and for the first time asked for a shape: `polygon`, any
   closed outline at one potential, with a closed-form signed distance and first crossing so
-  its faces are cut cells like a disc's. A square as four vertices solves to the rectangle's
+  its faces are cut cells like a disk's. A square as four vertices solves to the rectangle's
   field to 1e-13; a rod as two halves meeting on a line solves to the whole rod to the bit,
   which is how a slotted rod is written so that a slot of zero height is a rod. Schema 0.9.
 
@@ -1718,7 +1718,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   **Gauss's law is why, and it means their neglect of the electrodes is not an approximation
   for this quantity.** Induced charge on an axisymmetric bore sits at larger radius than the
   point being read, and a cylindrical shell contributes exactly nothing inside itself. Which
-  boundary condition applies is not a free choice: made no-flux instead of earthed — a mirror
+  boundary condition applies is not a free choice: made no-flux instead of grounded — a mirror
   rather than a wall — the same bore takes **31%** out of the field, because a mirror images
   the line charge and an image is not a shell. My first wall study also reported a
   *non-monotone* approach that read as physics and was my own grid: at a fixed interval count
@@ -2120,7 +2120,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **And the C-trap's drive-phase conclusion is withdrawn with the geometry that produced it.** On beaded rods the drive moved the focal distance 3.14× while a whole cycle of phase moved it 1.10×, and the reading was that the pseudopotential steers the packet. On swept rods the two are the same size — 1.26× against 1.25× — so the instantaneous field does as much as its average and **no single number describes a driven ejection**. What leaving the drive on costs is the focus itself: 45.9× quiet against 2.6–4.1× at four phases.
 
-  **One defect in the primitive is a class.** Deciding whether a profile edge is an annular disc or a cone by asking `dh == 0.0` is an exact test on a computed quantity. An outline is written as expressions, so a face meant to be flat is flat only to rounding — the C-trap's inner rod has an edge sloping by 8.7e-19 m over three millimeters of radius, which against zero is a cone of slope 2e15 whose quadratic root is lost. The same rod's other face **was** exactly flat, so one side of a mirror-symmetric electrode got its cut cells and the other did not, **the conductor mask was symmetric either way**, and the field came out **11% asymmetric** across a plane the geometry is symmetric about. Fixed with a relative tolerance; cut-fraction asymmetry 1.0 → 1.9e-13. **A symmetric Dirichlet mask is not a symmetric discretization**, so nothing that checks a geometry by asking which nodes are inside can see this.
+  **One defect in the primitive is a class.** Deciding whether a profile edge is an annular disk or a cone by asking `dh == 0.0` is an exact test on a computed quantity. An outline is written as expressions, so a face meant to be flat is flat only to rounding — the C-trap's inner rod has an edge sloping by 8.7e-19 m over three millimeters of radius, which against zero is a cone of slope 2e15 whose quadratic root is lost. The same rod's other face **was** exactly flat, so one side of a mirror-symmetric electrode got its cut cells and the other did not, **the conductor mask was symmetric either way**, and the field came out **11% asymmetric** across a plane the geometry is symmetric about. Fixed with a relative tolerance; cut-fraction asymmetry 1.0 → 1.9e-13. **A symmetric Dirichlet mask is not a symmetric discretization**, so nothing that checks a geometry by asking which nodes are inside can see this.
 
   **Three tests were carrying the old geometry in their source, each failing differently**: a hardcoded constant (`EffectiveMm = 3.8195`, over-predicting every secular line by 10%), a quoted sentence printed as output beside an assertion on a range around it, and a **vacuous truth** — `TheBeadsOverlapAlongEachRod` grouped electrodes by name stem and compared consecutive members; with the rods swept each group has one member, the loop never runs, and the worst spacing stays at the zero it was initialized to. It passed. And a **control** that stopped discriminating rather than failing: β's amplitude-independence was checked against a deliberate imperfection, so when the imperfection went the control asserted nothing, and had to move from a 0.20 mm launch out to 1.6 mm where the truncation of the hyperboloids bites. **A control fails when the thing it measures is fixed.** `docs/lessons.md`.
 
@@ -2162,8 +2162,8 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   field and the cross-section ends 1.5 mm behind the rod in a grounded wall, so the efficiency
   was recorded as *a sensitivity, not a prediction*. **Closing that gap does not make it a
   prediction.** A plate behind the rods, 300 ions a point, takes the shipped relieved slot from
-  **38.0 to 49.7 percent** between earth and a kilovolt and the straight channel from **6.6 to
-  9.5**, against a **31-point gap between the two profiles at earth**: the profile dominates
+  **38.0 to 49.7 percent** between ground and a kilovolt and the straight channel from **6.6 to
+  9.5**, against a **31-point gap between the two profiles at ground**: the profile dominates
   the field at every voltage tried.
 
   **A slot is a waveguide below cutoff for an electrostatic field**, and the plate's own basis
@@ -2176,12 +2176,12 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   eighty e-foldings over 7.25 mm of rod.
 
   So what an extraction field reaches is the **relief cavity and the gap**, never the mouth,
-  which the loss columns say independently: the relief's walls take **51 ions at earth and 32
+  which the loss columns say independently: the relief's walls take **51 ions at ground and 32
   at a kilovolt** while the slot's own walls do not move (23 against 23). **A relief is not
   only mechanical clearance - it is what lets an extraction field inside the rod at all**, and
   its reach is set by the relief's height rather than by its length or the voltage. The control
   is a positive plate, which must make things worse and does: +200 V costs the relieved slot
-  nearly half its transmission and puts **12 ions on the rod's back face against 1 at earth**.
+  nearly half its transmission and puts **12 ions on the rod's back face against 1 at ground**.
 
   **An engine defect found by needing the plate, and it is the recurring shape.** An
   `edgeProfile` electrode keeps its volts in its `profile` and every shipped one leaves the
@@ -2485,8 +2485,8 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   Recorded as open (SPEC.md item 11), not fixed.
 
   Mutation-checked seven ways. Boundary pass disabled fails the 12 positive tests and none of the
-  controls; profiled edges grounded fails the edge-profile test; earthed conductors counted fails
-  the earthed-plate and stage tests; stages ignored fails the stage test; the mirror lift removed
+  controls; profiled edges grounded fails the edge-profile test; grounded conductors counted fails
+  the grounded-plate and stage tests; stages ignored fails the stage test; the mirror lift removed
   fails the three mirror tests; tolerance zero fails the six that nudge a face or lean on the lift,
   which is ten tolerances. **Neumann faces treated as grounded first failed nothing** - the mirror
   rule hides a face flush with a mirror, so both Neumann tests were passing for the wrong reason -
@@ -2588,7 +2588,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   as thin tubes with flanges - the faces lying on the solve domain's edge are not drawn, a
   viewport defect older than the ruler and its own change.
 
-- **Two unnamed electrodes in a driven or sequenced solve were solved at the same potential, and a name is now an identity.** An electrode's name was optional, every unnamed one was called `electrode`, and nothing required two in one solve to differ. `DriveChannels` keys each supply's coefficients by name and wrote them with `=`, so the later of two same-named electrodes set both. Confirmed end to end on a deflector of two plates at +2 V and -2 V beside a small driven disc: named, the ion is bent **0.595 mm**; unnamed, or both called `plate`, it flies **1.6e-8 mm** off axis - the deflector switched off, on a run that validated, converged and exited 0. The same in a volume (0.178 mm against 2e-6) and in a sequenced cross-section with no drive. The static control is right (0.5952 mm unnamed), because a static mask is built electrode by electrode; PR #56 found the same dictionary in the static channel's *export* and left this path for its own change.
+- **Two unnamed electrodes in a driven or sequenced solve were solved at the same potential, and a name is now an identity.** An electrode's name was optional, every unnamed one was called `electrode`, and nothing required two in one solve to differ. `DriveChannels` keys each supply's coefficients by name and wrote them with `=`, so the later of two same-named electrodes set both. Confirmed end to end on a deflector of two plates at +2 V and -2 V beside a small driven disk: named, the ion is bent **0.595 mm**; unnamed, or both called `plate`, it flies **1.6e-8 mm** off axis - the deflector switched off, on a run that validated, converged and exited 0. The same in a volume (0.178 mm against 2e-6) and in a sequenced cross-section with no drive. The static control is right (0.5952 mm unnamed), because a static mask is built electrode by electrode; PR #56 found the same dictionary in the static channel's *export* and left this path for its own change.
 
   **Fixed in the validator rather than by keying the decomposition by position**, because four readers key on the name - the decomposition, ACC-5's loss tally, the diffusive seed-loss ledger and the viewport's electrode count - and a positional key would have fixed the field while an ion lost on either plate was still reported as striking `electrode`. An unnamed electrode is now `electrode-N` after its place in the list (matching the path an error gives, and stable when another electrode gains a name), a repeat's copies `name-0`, `name-1` as before, and **two electrodes in one solve sharing a name are refused** at the second's `name`, once per pair of declarations however many repeat copies collide. `DriveChannels.Decompose` refuses a repeated name too, so a caller that bypasses the validator is stopped rather than given a quieter field. **Within one solve, not across the model**: `astral-3d` and `compact-astral-3d` declare all twenty-two boards in both mirror solves under the same names, which is right - it is one metal - and a model-wide rule would have refused them. The price, stated rather than fixed: unnamed electrodes in two elements share default names as well, each element having an `electrode-0`, and a loss on either is tallied as one surface. None of the 62 shipped templates and examples has an unnamed electrode or a repeated name in one solve, so nothing shipped moves.
 
@@ -2818,7 +2818,7 @@ Two findings from Stage 1 that bear on the spec:
   the *third* in this one function: `einzel solve` reporting the DC of a driven geometry;
   `CanDoWork` asking only about DC and refusing the Paul trap; its 3-D arm inspecting
   nothing at all; and now the stages. The advice already written down — "grep for
-  `.Potential` the next time something driven behaves as though it were earthed" — does
+  `.Potential` the next time something driven behaves as though it were grounded" — does
   not catch the fourth, because it is not about the drive. The wider statement: **a check
   that asks what an instrument is doing must ask over every configuration it has**, and a
   sequenced one has as many as it has stages. The control is asserted too: a sequence
@@ -3023,7 +3023,7 @@ Two findings from Stage 1 that bear on the spec:
   density it was solved for and a mask - 25 bytes a node - and refreshes a plane Poisson solve as
   the density moves. Measured live over a five-microsecond flight it adds **61.3 to 61.4, flat
   from 66 k to 1.05 M nodes**; two species add 69.3 to 69.4, the same solve plus the summed
-  charge's array; a cylindrical bore whose earthed wall lies inside the density grid reads 59.3,
+  charge's array; a cylindrical bore whose grounded wall lies inside the density grid reads 59.3,
   so the figure holds where the self-field's mask fixes every absorbing node. The diffusive
   constant's own remarks said "a mean-field solve adds its own grids", and nothing was charged.
 
@@ -3215,7 +3215,7 @@ Two findings from Stage 1 that bear on the spec:
   **The legend is GRD-1 applied to a drawing**: a color standing for a number is the one
   place a reader cannot recompute it. `ViewportPicture.Scales` decides the rows in the command
   layer, because **the ends are not the observed range** - the potential ramp is symmetric
-  about earth, so a lens holding 0 and 500 V is drawn on a ramp running -500 to +500, and the
+  about ground, so a lens holding 0 and 500 V is drawn on a ramp running -500 to +500, and the
   WPF window kept that rule in a comment in its own code-behind. Five mutations fail the five
   tests. It also exposed a wrinkle rather than creating one: the equipotentials anchor on the
   solved field's extremes and the metal on the peak each electrode reaches, and contour levels
@@ -3359,7 +3359,7 @@ Two findings from Stage 1 that bear on the spec:
 
   **A height with no scale is a shape**, so the scale is stated three ways: `heightMmPerUnit`,
   `unitsPerMm`, `lowest` and `highest` in `--json`, a text chunk in the PNG, and a labeled bar on
-  the picture. Earth is drawn at the plane itself. `--height energy` draws q·phi for the model's
+  the picture. Ground is drawn at the plane itself. `--height energy` draws q·phi for the model's
   ion in electronvolts; `--csv` writes the sampled grid with the conductor named on each row.
 
   **`--cycle-mean` draws the part of a driven field that does not oscillate**, taken in closed
@@ -3621,7 +3621,7 @@ Two findings from Stage 1 that bear on the spec:
   drawing**, which would be the silent version of the same fix. A sample on the face of a
   conductor carried to its solve's edge is the conductor's - at distance zero it was "not
   inside", which was the 537 V. Where an element is analytic there is no bound to state. Also:
-  earth is always labeled on the bar; `--out` and `--csv` naming a directory were exit 6 and
+  ground is always labeled on the bar; `--out` and `--csv` naming a directory were exit 6 and
   the picture was written before the table was tried - one helper checks destinations before any
   work, writes all or none, and refuses at the flag; `--relief 1e308` drew a picture from
   heights that were not numbers and called it written; `--relief` with an explicit scale was
@@ -3863,7 +3863,7 @@ Two findings from Stage 1 that bear on the spec:
   picture - the four surface pictures are identical to the previous build's, and translucent layers
   listed before opaque ones now blend over them. A rollback that cannot read a backup to compare it
   keeps both files and says it could not tell, instead of restoring over a file that may be the
-  untouched original. Bar labels take their precision from the span the bar draws, from earth, and
+  untouched original. Bar labels take their precision from the span the bar draws, from ground, and
   a repeated label is merged with every requested tick kept. Only named file extensions make a
   word a path for the note after `--progress`. The declared half declares no surface on the
   image's side, through the same rule as the image (`Reflection.WhereAbsent`). Path flags are read
@@ -3930,7 +3930,7 @@ Two findings from Stage 1 that bear on the spec:
   **A thirty-second review, and the plane bounded by the box.** Declared at every y and z, the plane
   gave an ion crossing it far outside the solve's box a landing and a cut drift on every crossing,
   where neither half has field. It is a surface now only over the part of the plane the box covers
-  (`PlaneRegion`, a disc for an axisymmetric solve), still decided from geometry and the boundary
+  (`PlaneRegion`, a disk for an axisymmetric solve), still decided from geometry and the boundary
   condition and from no field value: a crossing outside is one analytic advance, the same to the
   bit as through the union with no plane surface. A cross-section declaring
   `boundaryIsDiscontinuous: false` gets no plane surface again, whatever its edge - that flag is
@@ -5171,7 +5171,7 @@ Two findings from Stage 1 that bear on the spec:
   each caught. Left: the per-verb help says which flags a verb reads and whether
   each takes a value, not what each means. `docs/cli.md`.
 
-- **A solve now checks its own potential against what was applied, and says so when it is outside.** The maximum principle - a potential with no charge in it takes its extremes on its boundaries - is this project's cheapest exact detector of a solve that went somewhere else, and it lived only in tests. `einzel solve` printed each channel's peak potential and compared it with nothing, so the two failures on record here (486 V in a box whose electrodes held 100, reported as converged at a healthy factor; four discs reaching 1e134 V) were caught by a test and by the coarsening guard and would not have been caught by a run. Recorded as R0 in the 2026-11-14 review and still true on this checkout: neither solver, no builder and no verb read a node value against a range.
+- **A solve now checks its own potential against what was applied, and says so when it is outside.** The maximum principle - a potential with no charge in it takes its extremes on its boundaries - is this project's cheapest exact detector of a solve that went somewhere else, and it lived only in tests. `einzel solve` printed each channel's peak potential and compared it with nothing, so the two failures on record here (486 V in a box whose electrodes held 100, reported as converged at a healthy factor; four disks reaching 1e134 V) were caught by a test and by the coarsening guard and would not have been caught by a run. Recorded as R0 in the 2026-11-14 review and still true on this checkout: neither solver, no builder and no verb read a node value against a range.
 
   **One pass at the end of every source-free solve, in the solver** (`MaximumPrinciple.Check`, 2-D and 3-D), because that is the one place every solve passes through with its mask in hand. The range is everything the mask applied: the fixed nodes (electrodes, edge profiles, grounded faces), the potentials on cut arms of free nodes, and the zero a Dirichlet face no node holds falls back to. Per solve, so a driven or staged geometry is checked channel by channel against that channel's own pattern, and the finding names the channel. A node outside by more than 1e-9 of the applied scale, or not finite, is **`field.outside-applied-range`**, a ValidityViolation on `SolveReport.Warnings`, giving the count, the range, the worst node and where it is. It is exact for the discretization and not only for the continuum - every stencil here writes a free node as a positively weighted mean of what its arms reach - so the tolerance allows for an unconverged iterate and nothing else. About nodes: a bicubic through the step at a conductor reads above 100 V of 100 applied by construction, and a test pins that as not a finding. **A solve with a source is exempt**, with the control that the check itself would have fired on it.
 
@@ -5635,7 +5635,7 @@ Two findings from Stage 1 that bear on the spec:
   from the axis of a lens with a 3 mm bore. The gallery had cut them by hand.
 
   **Two changes, and the second is the one that matters for a model nobody edits.** `detector.radius`
-  (schema **0.16**, an expression like any placement) makes the detector a disc about its plane
+  (schema **0.16**, an expression like any placement) makes the detector a disk about its plane
   point. A crossing outside it still ends the flight - the ion is past the detector - and is the
   named loss `missed the detector` (ACC-5), `MissedDetector` in the per-ion ledger and on a
   single-ion run, on every path that counts: the cloud loop, the pushed packet, the single-ion
@@ -5658,8 +5658,8 @@ Two findings from Stage 1 that bear on the spec:
 
   | check, in exactly zero field | expected | measured |
   | --- | --- | --- |
-  | parallel Gaussian beam, sigma 1 mm, through a 1.5 mm disc, 4,000 ions | `1 - exp(-R^2/2 sigma^2)` = 0.6753 | within 4 standard errors |
-  | thermal point source, 300 K, 1 kV, 1 m, through a 4 mm disc | Rayleigh at `sqrt(kT/m) L / v` = 3.595 mm | within 4 standard errors |
+  | parallel Gaussian beam, sigma 1 mm, through a 1.5 mm disk, 4,000 ions | `1 - exp(-R^2/2 sigma^2)` = 0.6753 | within 4 standard errors |
+  | thermal point source, 300 K, 1 kV, 1 m, through a 4 mm disk | Rayleigh at `sqrt(kT/m) L / v` = 3.595 mm | within 4 standard errors |
   | the same beam with and without a radius | the same crossings | equal to the bit, every ion |
   | arrivals outside a 10 mm strip's shadow, 515 mm downstream | `erfc(h / sigma root 2)` | within 4 standard errors, and the warning's count equals the ledger's |
 
@@ -5741,8 +5741,8 @@ Two findings from Stage 1 that bear on the spec:
   mirrored half - its lower y edge at or above zero, so reflecting - centered the strip on the
   detector point wherever that was, and every cell on the collecting face stands for its mirror
   image too: a radius about a point off the mirror collected a second strip about the image and
-  reported about twice what a trajectory run's one disc does. It is refused now, at
-  `/detector/radius`, as an off-axis disc on a cylindrical grid already was; the same radius on the
+  reported about twice what a trajectory run's one disk does. It is refused now, at
+  `/detector/radius`, as an off-axis disk on a cylindrical grid already was; the same radius on the
   mirror runs. And the shadow ignored an unbounded analytic field, so a deflector filling all space
   that carried the beam past the solved domains made its ions read as escapees - a false
   non-suppressible warning, the one direction the box was argued never to err in. The box is now
@@ -5752,7 +5752,7 @@ Two findings from Stage 1 that bear on the spec:
   packet is silent; the same field along the detector normal keeps the warning. Both mutation-checked
   (the refusal skipped; each axis's opening dropped).
 
-  **Not done.** The viewport and stills do not draw the disc. A phase that moves the detector's
+  **Not done.** The viewport and stills do not draw the disk. A phase that moves the detector's
   plane point or normal is not refused yet - the same compiled-once defect as the radius, older than
   this branch, and no shipped model does it. An `ext:` objective's built-in figures are still
   evaluated with no sink, so a warning one of them earns is dropped before the study's ledger -
@@ -5923,7 +5923,7 @@ Two findings from Stage 1 that bear on the spec:
   energy. Released at rest at zero potential the total energy is zero, so the cap was infinite
   for the whole flight: from rest in a uniform field that declares a 0.1 mm resolution, one step
   crossed 96 resolution lengths, and with the field ramping up from zero, 32. A review probe had
-  measured what that costs on a solved geometry - an ion held at earth by a staged field, then
+  measured what that costs on a solved geometry - an ion held at ground by a staged field, then
   pushed through a lens 400 mm on, arrived 4.6 percent early - while the space-charge packet,
   given a per-step cap for this case in #79, was 3e-8 from its reference.
 
@@ -5940,7 +5940,7 @@ Two findings from Stage 1 that bear on the spec:
   reason - the first version of the test passed without the prediction); without the after-step
   check the ramp fails; a cap of one length instead of four fails the uniform case. The solver-
   behavior version goes to 5, since every at-rest flight through a gridded field - a trap held at
-  earth, a staged extraction - takes different steps and moves within its tolerance.
+  ground, a staged extraction - takes different steps and moves within its tolerance.
 
   **From review, three more, each reproduced first.** The after-step check measured displacement
   only, so a(t) = A u (1 - 2u) carried an ion from rest some 350 lengths out and nearly back in
@@ -6897,8 +6897,8 @@ Two findings from Stage 1 that bear on the spec:
   | --- | --- |
   | a slot through a plate against the two plates it leaves, 20,000 segments | met at the same fraction, 0 apart, on the 11,887 that meet metal |
   | the same as meshes, 33 x 33 x 17 | the same 5,106 nodes fixed and 1,020 arms cut, potentials equal to the bit |
-  | a bore through a disc against a revolved rectangle, 20,000 segments | 0 apart on 11,376; the two solved fields 0 V apart |
-  | potential at the middle of the bore, disc at 100 V | 81.8 V |
+  | a bore through a disk against a revolved rectangle, 20,000 segments | 0 apart on 11,376; the two solved fields 0 V apart |
+  | potential at the middle of the bore, disk at 100 V | 81.8 V |
   | an ion released between two plates, detector behind the far one | ends on the plate at 5.0000 mm; with a 2 mm bore, reaches the detector at 9.0000 mm |
   | a rod at another potential through a bore | validates; through solid metal, refused as sharing it |
 
@@ -6940,7 +6940,7 @@ Two findings from Stage 1 that bear on the spec:
   leaves, bit for bit; without the rule the two differ in fixed nodes. **Also from review**:
   the point a coarse level pins an unresolved electrode at was its middle, which for an
   aperture is in the hole, on the beam's axis. It is the deepest metal on a lattice over the
-  electrode's box when the middle is not metal (a disc bored through is pinned 0.5 mm inside
+  electrode's box when the middle is not metal (a disk bored through is pinned 0.5 mm inside
   its metal, at (-2.67, -1.78, 0) mm), and the middle otherwise, as before. Four more
   mutations, each failing its test. **Left as it is and said in the format page**: the
   distance `einzel probe` prints near a cut electrode is a lower bound, not the distance to
@@ -7094,7 +7094,7 @@ Two findings from Stage 1 that bear on the spec:
   potential ramp reads as a ramp, and the cap, now a board, came out as ninety-six sheets of
   one color where it had been one. A stretch between two breaks whose ends hold the same
   potential is flat, the profile being linear between breaks, and is drawn as one piece: the
-  cap, and the earthed stretch of each mirror board. Stills of the templates are unchanged in
+  cap, and the grounded stretch of each mirror board. Stills of the templates are unchanged in
   what they show.
 
   `SharedFaceCorpusTests` pins fifteen elements where it pinned seventeen, and
@@ -7140,7 +7140,7 @@ Two findings from Stage 1 that bear on the spec:
   it. The potentials are the same to the bit: the same solver call with the same arguments,
   and the 57 existing sweep tests pass unchanged.
 
-  `WhatTheSolvesSaidOfThemselvesIsReturned`: the tests' model is clean; with its earthed
+  `WhatTheSolvesSaidOfThemselvesIsReturned`: the tests' model is clean; with its grounded
   plate holding five volts in the grounded edge it returns `mesh.node-on-shared-face`, from
   the campaign and from the check; at a tolerance of 1e-17 it returns `field.not-converged`
   (2.8e-16 after 400 cycles). Four mutations each fail it: mesh findings left off the report,
@@ -7821,15 +7821,15 @@ Two findings from Stage 1 that bear on the spec:
 
 - **Image charges, measured before building them: a percent of a cooled packet's own field
   in the linear ion trap.** The two space-charge methods that fly trajectories leave the
-  electrodes out - the direct sum is a packet in free space, particle-in-cell an earthed box
+  electrodes out - the direct sum is a packet in free space, particle-in-cell a grounded box
   that travels with it - so neither has the charge a packet draws onto the metal beside it.
   It has stood on the list as missing. What it would add was not known.
 
   **Read with one Poisson solve.** The trap's own cross-section mesh, every electrode
-  earthed, a line packet's charge as the source: that is the packet's field with its images.
+  grounded, a line packet's charge as the source: that is the packet's field with its images.
   At the middle of a round packet the packet's own field is nothing by symmetry, so the
   field at that node is the images' alone and nothing has to be subtracted. Held first to a
-  closed form the engine has no part in - a line charge between two earthed planes, whose
+  closed form the engine has no part in - a line charge between two grounded planes, whose
   images sum to `-(lambda / 4 epsilon0 H) cot(pi d / H)` - to **1.2e-4 and 3.7e-5** at an
   eighth and a quarter of the gap, and to nothing half way.
 
@@ -7844,7 +7844,7 @@ Two findings from Stage 1 that bear on the spec:
 
   A packet twice as wide reads the same image field to five figures, so the fraction goes
   as the width: a cloud cooled to 50 um feels a third of a percent a millimeter off the
-  axis. Four rods with gaps draw 0.62 of what an earthed pipe of the rods' radius would at a
+  axis. Four rods with gaps draw 0.62 of what a grounded pipe of the rods' radius would at a
   millimeter (0.518 against 0.835 V/m) and nearly all of it close to a rod (11.34 against
   11.08).
 
@@ -7927,7 +7927,7 @@ Two findings from Stage 1 that bear on the spec:
   **Which of the three endings is decided from the outcome, not the name.** Each path
   carries a `PathEnd` set where its fate is named; reading "arrived" back out of the fate
   string would be a proxy that an electrode called `arrived` breaks. The camera's frame is
-  fitted to the source and detector marks as it is to everything drawn: a 200 mm disc behind
+  fitted to the source and detector marks as it is to everything drawn: a 200 mm disk behind
   a beam 15 mm wide is framed 200 mm high, where the beam alone is framed 15.
 
   | check | result |
@@ -7938,12 +7938,12 @@ Two findings from Stage 1 that bear on the spec:
   | one plane, two planes, one of each kind | one tile; two tiles; one tile and one circle |
   | the source, launched along (0.6, 0.8, 0) | the shaft ends four spans along it; two barbs meet at the tip |
   | counted, missed and out-of-time flights | three arms at each path's last point, in the color of its ending |
-  | a still of a 60 mm disc | dark pixels at sixteen points round the circle, where the camera's own matrix puts them |
+  | a still of a 60 mm disk | dark pixels at sixteen points round the circle, where the camera's own matrix puts them |
 
   **Three tests of mine did not test, and the deliberate breaks said so.** The still test first
-  used a 6 mm disc, and with the marks taken out of the picture it still passed: a thermal
-  beam lands all over a disc that size, so every pixel on the circle was already dark with
-  paths. It uses a disc four times the beam's width now. And the tilted-plane test failed in
+  used a 6 mm disk, and with the marks taken out of the picture it still passed: a thermal
+  beam lands all over a disk that size, so every pixel on the circle was already dark with
+  paths. It uses a disk four times the beam's width now. And the tilted-plane test failed in
   every break, the unbroken one included - its normal faced away from the source, which the
   validator refuses - so for one run it was reporting nothing. And taking the stop marks out of
   the picture failed nothing, because every test asked the function that makes them and none
@@ -7964,7 +7964,7 @@ Two findings from Stage 1 that bear on the spec:
 
 - **A shape may be cut out of a cross-section electrode (schema 0.25), and doing it found
   the volume's holes losing their rims.** `subtract` on a `solved2d` electrode lists
-  rectangles and discs where it has no metal. The volume got this in schema 0.21 and the
+  rectangles and disks where it has no metal. The volume got this in schema 0.21 and the
   cross-section was left out as low value: a slot that opens on a face is two rectangles or
   a polygon. What an outline cannot write is a hole with metal all round it - a block with a
   bore, a housing round a rod set - since a polygon is one closed line.
@@ -7974,7 +7974,7 @@ Two findings from Stage 1 that bear on the spec:
   walks into the solid, across any hole it is in, and into the solid again - so the cut
   cells, an ion's strike, a density's absorber and the 3-D drawing see a hole with no code of
   their own. Three places decide things by shape and needed telling: the raster of a
-  rectangle and a disc (which keep their own arithmetic for the solid and ask only whether a
+  rectangle and a disk (which keep their own arithmetic for the solid and ask only whether a
   node is in a hole), the plane's overlap check (exact pair tests on the declared shapes,
   which a rod through a bore fails; with holes it goes on to look for a point strictly inside
   both), and the stage check that an electrode has not moved.
@@ -7985,7 +7985,7 @@ Two findings from Stage 1 that bear on the spec:
   | a slot through a plate against the two plates it leaves, 20,000 segments | the same points metal; 13,239 segments meet metal, at the same fraction to the bit |
   | the two meshed, faces between lines of nodes | the same operator and boundary values, bit for bit |
   | the two meshed, faces on lines of nodes, slot through and slot flush | the same 322 nodes fixed, node for node |
-  | a disc less a disc | 293 nodes free in the bore, 868 fixed in the wall, 100.000000 V inside the ring |
+  | a disk less a disk | 293 nodes free in the bore, 868 fixed in the wall, 100.000000 V inside the ring |
   | the corpus's slit as one slotted plate | 1,363 of 2,000 arrive and 637 are lost, as with two jaws; with no slot, none arrive |
   | a rod through a bore, a rod that just fits one, a rod through the metal, a rod beside a bore | allowed, allowed, refused, refused |
   | three repeated plates, slots aligned and stepped by the index | through all three; onto the second, at 4.000 mm |
@@ -8027,7 +8027,7 @@ Two findings from Stage 1 that bear on the spec:
   a hole's edge never asked, the size ignoring holes. In the validator: a hole in an edge
   profile, any shape as a hole, a hole with no inside, a hole clear of its electrode, a
   stage moving a hole, and a single or a repeated electrode losing its holes. In the mesh:
-  a rectangle or a disc rastered over its holes. In the overlap check: holes ignored, and
+  a rectangle or a disk rastered over its holes. In the overlap check: holes ignored, and
   holed electrodes never overlapping. In the drawing: the bore as a second block, the SVG
   without its rule or without its ring, the PDF painted by the ordinary operator. **Two
   passed at first** - the slack not turned round, and the arm along an edge never asked -
@@ -8954,7 +8954,7 @@ Two findings from Stage 1 that bear on the spec:
 
 - **Image charges in a packet's self-field (schema 0.32).** The two space-charge methods that
   fly trajectories leave the electrodes out - the pairwise sum is a packet in free space,
-  particle-in-cell an earthed box that travels with it - and the measurement in
+  particle-in-cell a grounded box that travels with it - and the measurement in
   `ImageChargeStudy` had ranked what that leaves out as a percent where a cooled cloud lives
   and large within two millimeters of a rod. `"transport": { "spaceCharge": "direct",
   "imageCharges": true }` (or `pic`) now adds it, for a model whose field is one `solved3d`
@@ -9197,12 +9197,12 @@ Two findings from Stage 1 that bear on the spec:
   uses it.** Trying to make the three-section linear ion trap the worked example of a window guide
   found the picture empty where it mattered: twelve equipotentials evenly spaced over the range the
   -15 kV conversion dynodes set were 2.6 kV apart, none fell inside the trap's 257 V of RF, and the
-  rods were drawn a hundredth of the way from earth's white.
+  rods were drawn a hundredth of the way from ground's white.
 
   **Where the drawn electrodes fall into groups more than a decade apart** - the widest ratio between
   neighboring peak potentials past ten (`Shading.Knee`) - the picture now colors field lines,
   electrodes and their outlines on an arcsinh scale, `asinh(V / knee) / asinh(span / knee)`, with the
-  knee a tenth of the potential below the gap, and adds three equipotentials either side of earth
+  knee a tenth of the potential below the gap, and adds three equipotentials either side of ground
   inside the lower group (`ViewportCommand.LevelValues`). The legend states the scale and its knee.
   On the trap the knee is 26 V and the added levels ±65, ±130 and ±195 V; the twelve evenly spaced
   levels around the dynodes stay. **The first version respaced all twelve levels on the arcsinh scale
@@ -9304,7 +9304,15 @@ Two findings from Stage 1 that bear on the spec:
   read as stale until it is run again.
 
   **Left alone**: r06 (quotations of it elsewhere are now American where it is British),
-  words quoted from a paper, `.METRE.` in a STEP file, and vocabulary ("earthed", "disc").
+  words quoted from a paper, `.METRE.` in a STEP file, and vocabulary ("towards").
+
+  **Two words that are vocabulary were changed too, asked for by name.** A potential
+  reference is "ground" and what is held at it "grounded" (about 320 places, the article
+  before it corrected in 40), and a round electrode is a `disk`. The second is a value of
+  the format, the `shape` of a cross-section electrode and of a hole cut out of one. An
+  earlier document may still give the old value; one declaring 0.33 is refused it at its
+  `shape`, with the new spelling in the refusal. An electrode an author happened to name
+  with the old word keeps its name.
 
   **`AmericanSpellingTests` keeps it**: it reads every source file, page and file name and
   fails on a British spelling, naming the word. A line that has to name an old spelling

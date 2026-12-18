@@ -83,7 +83,7 @@ public sealed class FieldNearConductorTests(ITestOutputHelper output)
                 new CompiledElectrode
                 {
                     Name = "rod",
-                    Shape = ElectrodeShape.Disc,
+                    Shape = ElectrodeShape.Disk,
                     CenterX = 0.0,
                     CenterY = 0.0,
                     Radius = InnerRadius,
@@ -764,7 +764,7 @@ public sealed class FieldNearConductorTests(ITestOutputHelper output)
         var h = grid.SpacingX;
 
         // Two points 2e-7 of a cell apart, against the field ten cells of free space would
-        // hold between the body and earth.
+        // hold between the body and ground.
         var apart = 1e-7 * h;
         var nominal = Applied / (10.0 * h);
 

@@ -592,7 +592,7 @@ public sealed class ImportedMagneticModelTests(ITestOutputHelper output) : IDisp
         var bare = FieldProbe.Open(plain).AppliedRange(0.0, cycleMean: false);
         var beside = FieldProbe.Open(mapped).AppliedRange(0.0, cycleMean: false);
 
-        // The lens holds earth and its 500 V center tube.
+        // The lens holds ground and its 500 V center tube.
         Assert.Equal((0.0, 500.0), bare);
         Assert.Equal(bare, beside);
     }

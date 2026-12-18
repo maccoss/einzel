@@ -10,7 +10,7 @@ namespace Einzel.Library.Tests;
 /// <remarks>
 /// The failure this guards against was not subtle in its effect and was entirely
 /// invisible in its cause: potentials of 1e134 V from a geometry that is four
-/// discs in a box. Coarsening past the point where an electrode is resolved gives
+/// disks in a box. Coarsening past the point where an electrode is resolved gives
 /// the coarse grid a different problem to solve, and its correction, prolonged
 /// back, drives the iteration apart. The tell is a convergence factor that
 /// worsens with refinement rather than holding steady.
@@ -20,7 +20,7 @@ public sealed class InteriorElectrodeSolveTests(ITestOutputHelper output)
     [Fact]
     public void InteriorDirichletRegions()
     {
-        // Four discs in a box, which is the quadrupole reduced to its essentials.
+        // Four disks in a box, which is the quadrupole reduced to its essentials.
         // Stage 3 only ever pinned boundary nodes; interior regions are new.
         foreach (var intervals in new[] { 32, 64, 128 })
         {
@@ -40,10 +40,10 @@ public sealed class InteriorElectrodeSolveTests(ITestOutputHelper output)
                 mask.Fix(grid.CountX - 1, j, 0.0);
             }
 
-            AddDisc(mask, grid, 0.010734, 0.0, 0.005734, 100.0);
-            AddDisc(mask, grid, -0.010734, 0.0, 0.005734, 100.0);
-            AddDisc(mask, grid, 0.0, 0.010734, 0.005734, -100.0);
-            AddDisc(mask, grid, 0.0, -0.010734, 0.005734, -100.0);
+            AddDisk(mask, grid, 0.010734, 0.0, 0.005734, 100.0);
+            AddDisk(mask, grid, -0.010734, 0.0, 0.005734, 100.0);
+            AddDisk(mask, grid, 0.0, 0.010734, 0.005734, -100.0);
+            AddDisk(mask, grid, 0.0, -0.010734, 0.005734, -100.0);
 
             var (potential, report) = PoissonSolver2D.Solve(mask, 1e-10, maximumCycles: 200);
 
@@ -82,10 +82,10 @@ public sealed class InteriorElectrodeSolveTests(ITestOutputHelper output)
         var grid = Grid2D.OverBox(-0.02, -0.02, 0.02, 0.02, 64);
         var mask = new DirichletMask(grid);
 
-        AddDisc(mask, grid, 0.010734, 0.0, 0.005734, 100.0);
-        AddDisc(mask, grid, -0.010734, 0.0, 0.005734, 100.0);
-        AddDisc(mask, grid, 0.0, 0.010734, 0.005734, -100.0);
-        AddDisc(mask, grid, 0.0, -0.010734, 0.005734, -100.0);
+        AddDisk(mask, grid, 0.010734, 0.0, 0.005734, 100.0);
+        AddDisk(mask, grid, -0.010734, 0.0, 0.005734, 100.0);
+        AddDisk(mask, grid, 0.0, 0.010734, 0.005734, -100.0);
+        AddDisk(mask, grid, 0.0, -0.010734, 0.005734, -100.0);
 
         var (potential, report) = PoissonSolver2D.Solve(mask, 1e-10, maximumCycles: 200);
 
@@ -104,7 +104,7 @@ public sealed class InteriorElectrodeSolveTests(ITestOutputHelper output)
         Assert.True(peak <= 100.0 + 1e-6, $"peak potential {peak:E3} V exceeds the applied 100 V");
     }
 
-    private static void AddDisc(
+    private static void AddDisk(
         DirichletMask mask, Grid2D grid, double cx, double cy, double radius, double potential)
     {
         var r2 = radius * radius;

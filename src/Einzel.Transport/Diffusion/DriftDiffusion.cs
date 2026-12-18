@@ -620,7 +620,7 @@ public static class DriftDiffusion
 
         // A weighted radial face scales the outward coefficient with it, so the
         // largest weight anywhere scales the limit. One in the plane; four on the
-        // axis of a cylindrical solve, where the cell is a disc rather than a ring.
+        // axis of a cylindrical solve, where the cell is a disk rather than a ring.
         // Taking the step from the unweighted rate there is stepping four times too
         // far, at the one place a funnel puts most of its ions.
         var weight = Math.Max(1.0, largestRadialWeight);

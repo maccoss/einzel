@@ -788,7 +788,7 @@ still the convention `render.extruded-depth` says it is.
   einzel lens (iso, side, and iso seen through) and the C-trap (iso, side) at 480 by 320.
 - **In the conductor's own color, darkened to 0.45 of it (`RimShade`), and not in the ink of
   the marks.** End-on the rim is all that is drawn of an electrode, so it has to say which
-  one it is - the trap's back plate at a kilovolt and its four earthed plates are two colors
+  one it is - the trap's back plate at a kilovolt and its four grounded plates are two colors
   there, a quadrupole's two rod pairs red and blue - and an outline in ink beside a
   detector's tile in ink would be two rectangles with nothing to tell them apart. **0.45
   because of the light**: a face square to x, y or z is drawn at 0.48, 0.66 or 0.83 of its
@@ -884,7 +884,7 @@ einzel render surface models/trap.json [--plane xy|xz|yz] [--offset-mm d] [--box
 
 SIMION's potential-energy view: one plane through the instrument, with the potential on it
 drawn as **height** above the plane - a wire mesh over a lightly shaded surface, colored by
-the potential with the same diverging ramp, centered on earth, that the viewport colors
+the potential with the same diverging ramp, centered on ground, that the viewport colors
 electrodes and equipotentials with. A conductor the plane cuts is a **flat dark plateau at its
 own potential**, and the free-space surface climbs to meet its edge, so a well between two
 higher electrodes is a valley and a quadrupole is a saddle between four plateaus.
@@ -962,7 +962,7 @@ driven one the first member containing the point, and a drawing is no place to c
 **The range a surface states is what its conductors hold**, where every field element is a solved
 geometry (`FieldProbe.AppliedRange`). A solve has no charge in it, so its potential is nowhere above
 the highest potential on its boundary or below the lowest, and the boundary is the conductors and
-the earthed edge; a reading outside that is the cubic interpolant overshooting beside a step, by an
+the grounded edge; a reading outside that is the cubic interpolant overshooting beside a step, by an
 amount that moves with the sampling. The shipped einzel lens, 0 and 500 V, read -25 to 500 V at 61
 samples, -32 to 500 at 241 and -14.8 to 537 at 1001, and the relief and the scale bar followed. Two
 layers fix it. **A sample on the face of a conductor carried to the edge of its solve is the
@@ -974,12 +974,12 @@ conductors' (`appliedLowest`, `appliedHighest`); `sampledLowest` and `sampledHig
 extremes; and `render.interpolant-overshoot` says how far past and where. **The drawing is held
 to the same range** (`PotentialSurface.Drawn`): heights and colors are the samples clamped to
 what the conductors hold, so the surface ends where its bar does - drawn from the raw samples the
-einzel lens dipped 32 V below the earth its own bar stopped at. The CSV carries the raw samples.
+einzel lens dipped 32 V below the ground its own bar stopped at. The CSV carries the raw samples.
 **The mirror plane of a reflected solve is counted once**: a point on it is its own image, and
 the declared half and its image both answered there, so a half lens with a 500 V electrode read
 999.5 V on the plane; the plane belongs to the declared half (`ReflectedField`). Where
 an element is analytic there is no such bound (it fills all space), the applied range is absent,
-and the range is the sampled one as before. **Earth is always labeled on the bar**, an end that
+and the range is the sampled one as before. **Ground is always labeled on the bar**, an end that
 would sit on it giving way. **`--relief` is more than 0 and at most 10**, it and an explicit
 `--height-mm-per-v` are alternatives and are refused together, and a scale that would draw the
 surface more than a thousand times taller than the plane is long is refused by its flag.
@@ -1059,10 +1059,10 @@ slot; it is also inside the end lenses' 2 mm aperture, which is why the lenses s
 **A height with no scale is a shape, not a measurement.** The scale is stated three ways: in
 `--json` (`heightMmPerUnit`, `unitsPerMm`, `lowest`, `highest`, the unit), in the PNG's `Scale`
 text chunk, and on the picture as a vertical bar labeled in volts at the top and bottom of the
-drawn range, at earth, and at each plateau's level where there is room. By default the whole range
-- from earth, or from the lowest value if lower, to the highest - is drawn at `--relief` (0.35)
+drawn range, at ground, and at each plateau's level where there is room. By default the whole range
+- from ground, or from the lowest value if lower, to the highest - is drawn at `--relief` (0.35)
 of the box's longer side; `--height-mm-per-v` (or `--height-mm-per-ev`) gives an explicit scale,
-for pictures meant to be compared. Earth is always drawn at the plane itself, so a height reads as
+for pictures meant to be compared. Ground is always drawn at the plane itself, so a height reads as
 a potential rather than as a difference from an arbitrary floor. The orthographic camera gives
 every vertical the same screen length per millimeter wherever it stands, which is what lets the
 bar stand beside the surface and be read against any part of it.

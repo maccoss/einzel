@@ -48,7 +48,7 @@ the optimum.
 ### The einzel lens, against an independent vendor's figures
 
 **Mass Spec Pro, "Einzel Lens"** (massspecpro.com/technology/ion-optics/einzel-lens-0)
-— three coaxial cylinders, outer two earthed, center "uphill". Three parametric studies,
+— three coaxial cylinders, outer two grounded, center "uphill". Three parametric studies,
 each drawn as ray bundles with no numbers on the axes, and each therefore stating an
 **ordering** rather than a value. That is the useful kind of target: an ordering cannot
 be satisfied by a coincidence and is not a number this engine produced and then had
@@ -839,12 +839,12 @@ down. Where they differ, the paper is what shipped.
 | `rfAmplitude` 500 V zero-to-peak = 1000 V p-p | **sourced**, mid-range of 500-2000 p-p |
 | bend radius 20 mm | **GUESSED** - neither source gives one |
 | `inscribedRadius` 3 mm, `rodHalfWidth`, `rodDepth`, `slotHalfWidth` | **GUESSED** - no cross-section dimensions in either source |
-| ejection as a push on the outer rod against earth | **a simplification**, see below |
+| ejection as a push on the outer rod against ground | **a simplification**, see below |
 
 **Not modeled, each a stated gap.**
 
 - **No float.** The instrument puts all four electrodes near 1100 V and differentials of ±100 V
-  on top; this template pushes the outer rod against earth. The float is what accelerates the
+  on top; this template pushes the outer rod against ground. The float is what accelerates the
   packet toward the analyzer, and modeling it needs a downstream reference this document does
   not have - the patent's lenses 310 and liner 380. That is also why an earlier attempt to put
   the inner rod at -V failed: without the float and the lens, an ion falls through the slit and
@@ -1396,7 +1396,7 @@ percent. **Their neglect of the electrodes is therefore not an approximation for
 quantity at all**, rather than being conservative.
 
 Which boundary condition applies is not a free choice, and swapping it is what shows the wall
-is doing anything: made no-flux instead of earthed — a mirror rather than a wall — the same
+is doing anything: made no-flux instead of grounded — a mirror rather than a wall — the same
 bore takes **31%** out of the field at 2 mm, because a mirror *images* the line charge and an
 image is not a shell.
 
@@ -1450,7 +1450,7 @@ mass peak rather than its stability boundary.
 
 A purpose-written trajectory code, constant-cross-section electrodes only. **Fringe fields
 are ignored**: the field starts the moment an ion leaves the source and an ion counts as
-transmitted if it reaches a circular exit disc (r0 wide) having never been farther than r0
+transmitted if it reaches a circular exit disk (r0 wide) having never been farther than r0
 from the axis, so the axial speed is constant and the problem is two-dimensional.
 Hyperbolic rods use the analytic field. Round rods use a relaxation solve of Laplace's
 equation on an eighth of the cross-section (rod radius 1.148 r0, a grounded cylindrical
@@ -1497,7 +1497,7 @@ four rods and scanning it with `einzel scan` gives transmission as a function of
 phase, one ion per point; the phase average is then the mean of that column. A mass scan
 is a V scan at fixed U/V (q goes as V/m), so peak shape is a transmission-against-V scan
 repeated over phases. Cycle count is a detector position. Aperture radius is the cloud's
-transverse spread, but that is Gaussian where the paper's entrance is a disc.
+transverse spread, but that is Gaussian where the paper's entrance is a disk.
 
 **Blocked, or only approximately met.**
 - *Hyperbolic electrodes in a cross-section.* The only hyperbolic bodies are the polygon
@@ -1527,7 +1527,7 @@ and above 0.710, with a single peak of 7.5 percent (3 of 40 phases) at q = 0.700
 should put it and shows it a few grid points wide, which is consistent with the paper's
 width near 0.7 m/z at this eta (resolution of order 50 to 60), but the grid is too coarse
 to say more. **It is not a comparison**: one radius, zero transverse speed and 40 samples
-mean the 7.5 percent is a count of 3, the paper's 13 percent is for a 0.35 r0 disc, and
+mean the 7.5 percent is a count of 3, the paper's 13 percent is for a 0.35 r0 disk, and
 no width was extracted. It only shows the workaround runs in seconds.
 
 ### What a full reproduction would take
@@ -1538,7 +1538,7 @@ phase and everything below depends on it; **(2)** a peak-width figure of merit a
 fraction of height, plus a low-mass-tail measure, which is what the paper's headline
 (factor-of-two resolution loss, a tail) is about; **(3)** a hyperbolic-rod cross-section
 template with housing, or an `idealQuadrupoleRf` that can stop ions at r0, for the baseline
-curves; **(4)** a uniform-disc entrance in the cloud; **(5)** a rejection radius option. The
+curves; **(4)** a uniform-disk entrance in the cloud; **(5)** a rejection radius option. The
 peak shift of the round-rod trailing edge needs only (1) to (3).
 
 ## 9. Quadrupole ion trap: three-program comparison (Forbes 1999)

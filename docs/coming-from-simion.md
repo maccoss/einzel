@@ -98,14 +98,14 @@ and can import STL.
 
 Einzel electrodes are primitives declared in the model file:
 
-- **2-D:** `rectangle`, `disc`, `polygon` (any closed outline, with vertex runs so a
+- **2-D:** `rectangle`, `disk`, `polygon` (any closed outline, with vertex runs so a
   hyperbola is written once) and `edgeProfile` (a domain edge whose potential varies
   piecewise-linearly along it, for printed-circuit mirrors).
 - **3-D:** `box` (optionally tilted), `sphere`, `cylinder`, `prism` (a polygon
   extruded along an axis), `revolve` (a polygon swept round an axis) and `mesh` (a part
   read from an STL or STEP file).
 - **`subtract`** on an electrode cuts shapes out of it: boxes, spheres and cylinders
-  from a 3-D electrode, rectangles and discs from a 2-D one. A plate with an aperture, a
+  from a 3-D electrode, rectangles and disks from a 2-D one. A plate with an aperture, a
   block with a bore.
 - **`"transparent": true`** makes an electrode an ideal grid: it holds its potential
   and stops nothing.
@@ -162,7 +162,7 @@ packet may start at rest for a pulsed extraction. See
 What differs:
 
 - **One source per model unless a species has its own, and a detector made of planes.** A detector is a plane with a
-  normal, optionally a disc of a given radius; it may have further named planes (schema
+  normal, optionally a disk of a given radius; it may have further named planes (schema
   0.24) and electrodes that collect, and a flight ends at whichever it reaches first.
   Electrodes also stop ions and every loss is named by electrode.
   The nearest thing to a list of particle groups is `species`, below.

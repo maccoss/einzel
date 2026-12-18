@@ -193,7 +193,7 @@ public sealed class CutCellTests(ITestOutputHelper output)
                 new CompiledElectrode
                 {
                     Name = "rod",
-                    Shape = ElectrodeShape.Disc,
+                    Shape = ElectrodeShape.Disk,
                     CenterX = 0.0,
                     CenterY = 0.0,
                     Radius = innerRadius,

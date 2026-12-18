@@ -75,7 +75,7 @@
         "cellSize": { "expression": "cellSize", "unit": "mm" },
         "electrodes": [
           {
-            "name": "rodXPlus", "shape": "disc",
+            "name": "rodXPlus", "shape": "disk",
             "centerX": { "expression": "rodCenter", "unit": "mm" },
             "centerY": { "value": 0, "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
@@ -83,7 +83,7 @@
             "driveAmplitude": { "expression": "rfAmplitude", "unit": "V" }
           },
           {
-            "name": "rodXMinus", "shape": "disc",
+            "name": "rodXMinus", "shape": "disk",
             "centerX": { "expression": "-rodCenter", "unit": "mm" },
             "centerY": { "value": 0, "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
@@ -91,7 +91,7 @@
             "driveAmplitude": { "expression": "rfAmplitude", "unit": "V" }
           },
           {
-            "name": "rodYPlus", "shape": "disc",
+            "name": "rodYPlus", "shape": "disk",
             "centerX": { "value": 0, "unit": "mm" },
             "centerY": { "expression": "rodCenter", "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },
@@ -99,7 +99,7 @@
             "driveAmplitude": { "expression": "-rfAmplitude", "unit": "V" }
           },
           {
-            "name": "rodYMinus", "shape": "disc",
+            "name": "rodYMinus", "shape": "disk",
             "centerX": { "value": 0, "unit": "mm" },
             "centerY": { "expression": "-rodCenter", "unit": "mm" },
             "radius": { "expression": "rodRadius", "unit": "mm" },

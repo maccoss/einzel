@@ -25,7 +25,7 @@ namespace Einzel.Fields.Tests;
 /// why this is a feature rather than a workaround: an orbital trap's electrodes are
 /// equipotentials of the field they produce, so their profile satisfies
 /// <c>-r^2/2 + Rm^2 ln(r/Rm) = A - z^2</c> — transcendental in r, invertible only through
-/// Lambert W — and the 2-D shape vocabulary is rectangle, disc and edge profile, none of
+/// Lambert W — and the 2-D shape vocabulary is rectangle, disk and edge profile, none of
 /// which is a curve a document can name.
 /// </para>
 /// </remarks>

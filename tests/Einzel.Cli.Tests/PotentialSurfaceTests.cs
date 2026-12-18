@@ -317,7 +317,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
 
         using var outcome = JsonDocument.Parse(stdout);
 
-        // The scale: the whole range, earth to each extreme, is drawn at the relief's fraction
+        // The scale: the whole range, ground to each extreme, is drawn at the relief's fraction
         // of the longer side.
         var across = outcome.RootElement.GetProperty("acrossMm");
         var longer = across[1].GetDouble() - across[0].GetDouble();
@@ -911,7 +911,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     /// <remarks>
     /// <para>
     /// Three conductors that no reflection maps onto themselves: +50 V in the upper right of the
-    /// plane (x and y positive), -50 V in the lower left, and an earthed one in the lower right.
+    /// plane (x and y positive), -50 V in the lower left, and a grounded one in the lower right.
     /// Each is found in the picture by its plateau's color - warm, cool, neutral - with no
     /// projection of the test's own, so nothing here shares arithmetic with the camera.
     /// </para>
@@ -941,13 +941,13 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
 
         Place(0, "plus", 8, 14, 3, 8, 50.0);
         Place(1, "minus", -16, -10, -8, -3, -50.0);
-        Place(2, "earth", 8, 14, -8, -3, 0.0);
+        Place(2, "ground", 8, 14, -8, -3, 0.0);
 
         var path = Path.Combine(_root, "asymmetric.json");
         File.WriteAllText(path, node.ToJsonString());
 
         // Where each plateau is in a picture, in pixels with y UP: the centroid of its color.
-        ((double X, double Y) Plus, (double X, double Y) Minus, (double X, double Y) Earth) Find(string view)
+        ((double X, double Y) Plus, (double X, double Y) Minus, (double X, double Y) Ground) Find(string view)
         {
             var png = Path.Combine(_root, $"asymmetric-{view}.png");
             Assert.Equal(0, Cli("render", "surface", path, "--view", view, "--no-scale", "--width-px", "600", "--height-px", "400", "--out", png).ExitCode);
@@ -976,7 +976,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
                 }
             }
 
-            output.WriteLine($"{view}: plus {sums[0].N} px, minus {sums[1].N} px, earth {sums[2].N} px");
+            output.WriteLine($"{view}: plus {sums[0].N} px, minus {sums[1].N} px, ground {sums[2].N} px");
             Assert.All(sums, s => Assert.True(s.N > 150, $"a plateau was not found in the {view} view"));
 
             return ((sums[0].X / sums[0].N, sums[0].Y / sums[0].N),
@@ -984,19 +984,19 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
                 (sums[2].X / sums[2].N, sums[2].Y / sums[2].N));
         }
 
-        // Which way round plus, minus, earth go: positive is counter-clockwise, y up.
+        // Which way round plus, minus, ground go: positive is counter-clockwise, y up.
         static double Turn(((double X, double Y) P, (double X, double Y) M, (double X, double Y) E) at) =>
             ((at.M.X - at.P.X) * (at.E.Y - at.P.Y)) - ((at.M.Y - at.P.Y) * (at.E.X - at.P.X));
 
         // In the model, looked at from +z with x right and y up: plus (11, 5.5), minus (-13, -5.5),
-        // earth (11, -5.5) go round counter-clockwise.
+        // ground (11, -5.5) go round counter-clockwise.
         Assert.True(Turn(((11, 5.5), (-13, -5.5), (11, -5.5))) > 0.0);
 
         var top = Find("top");
 
         Assert.True(top.Plus.X > 300 && top.Plus.Y > 200, $"plus is upper right in the section; here ({top.Plus.X:F0}, {top.Plus.Y:F0})");
         Assert.True(top.Minus.X < 300 && top.Minus.Y < 200, $"minus is lower left; here ({top.Minus.X:F0}, {top.Minus.Y:F0})");
-        Assert.True(top.Earth.X > 300 && top.Earth.Y < 200, $"earth is lower right; here ({top.Earth.X:F0}, {top.Earth.Y:F0})");
+        Assert.True(top.Ground.X > 300 && top.Ground.Y < 200, $"ground is lower right; here ({top.Ground.X:F0}, {top.Ground.Y:F0})");
         Assert.True(Turn(top) > 0.0);
 
         // Any view from above the plane is a rotation of that, so the three go round the same way.
@@ -1273,7 +1273,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     /// The rods of <c>quadrupole-rf</c> hold nothing of DC and 500 V of drive at 1 MHz: an eighth
     /// of a cycle in, 500 cos(pi/4) = 353.553 V, and over a cycle nothing. A second stage at
     /// 1000 V holds 1000 V at a whole number of cycles. Read as the DC alone - the recurring way
-    /// a driven electrode has been read as earthed here - every one of these is zero.
+    /// a driven electrode has been read as grounded here - every one of these is zero.
     /// </remarks>
     [Fact]
     public void ADrivenPlateauIsItsPotentialAtTheInstant()
@@ -1736,7 +1736,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     /// <para>
     /// Two layers. A sample on the face of a conductor carried to the edge of its solve is the
     /// conductor's - which is what removed the 537 V. And what the samples still read past the
-    /// conductors' range, on the earthed edge beside the tube's end, is reported as overshoot
+    /// conductors' range, on the grounded edge beside the tube's end, is reported as overshoot
     /// and not as the field: the stated range, the scale and the bar are the conductors'.
     /// </para>
     /// </remarks>
@@ -1902,7 +1902,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     /// </summary>
     /// <remarks>
     /// The range, the ramp and the bar were held to the conductors' range and the vertices were
-    /// not, so the einzel lens's surface dipped 32 V below the earth its own bar ended at.
+    /// not, so the einzel lens's surface dipped 32 V below the ground its own bar ended at.
     /// </remarks>
     [Fact]
     public void TheSurfaceIsDrawnNoFurtherThanItsScale()
@@ -2069,25 +2069,25 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     }
 
     /// <summary>
-    /// Earth is always labeled on the scale; an end that would sit on top of it gives way.
+    /// Ground is always labeled on the scale; an end that would sit on top of it gives way.
     /// </summary>
     /// <remarks>
-    /// Both ends were labeled whatever they collided with and earth only if it had room, so a
+    /// Both ends were labeled whatever they collided with and ground only if it had room, so a
     /// minimum a hair below zero took the foot's label and <c>0 V</c> was left out.
     /// </remarks>
     [Fact]
-    public void EarthIsAlwaysLabeledOnTheScale()
+    public void GroundIsAlwaysLabeledOnTheScale()
     {
         // 500 V over 500 pixels, text 20 pixels tall.
         static double Row(double volts) => 600.0 - volts;
 
-        // A minimum a hair below earth: earth is labeled, the minimum is not.
+        // A minimum a hair below ground: ground is labeled, the minimum is not.
         Assert.Equal([0.0, 500.0], SurfaceCommand.ScaleTicks(-0.4, 500.0, [], Row, 20.0));
 
-        // The control: a minimum clear of earth is labeled with it.
+        // The control: a minimum clear of ground is labeled with it.
         Assert.Equal([0.0, 500.0, -200.0], SurfaceCommand.ScaleTicks(-200.0, 500.0, [], Row, 20.0));
 
-        // A surface wholly above earth still has earth at its foot, and a plateau where it fits.
+        // A surface wholly above ground still has ground at its foot, and a plateau where it fits.
         Assert.Equal([0.0, 500.0, 250.0], SurfaceCommand.ScaleTicks(100.0, 500.0, [250.0, 495.0, 10.0], Row, 20.0));
 
         // A flat surface has the one label.
@@ -2946,7 +2946,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
         Assert.Equal("9e-4", SurfaceCommand.Format(0.0009, small));
         Assert.Equal("8.5e-4", SurfaceCommand.Format(0.00085, small));
 
-        // A bar runs from earth, and its labels are read against the span it draws: a range of a
+        // A bar runs from ground, and its labels are read against the span it draws: a range of a
         // few microvolts at 1234.5 V on a bar from 0 is written to the bar's three figures.
         var bar = SurfaceCommand.LabelScale.OfBar(1234.5, 1234.50003);
         Assert.Equal("1235", SurfaceCommand.Format(1234.50003, bar));
@@ -2974,13 +2974,13 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
     }
 
     /// <summary>
-    /// The scale's marks are labeled against the span the bar draws, from earth, and a repeated
+    /// The scale's marks are labeled against the span the bar draws, from ground, and a repeated
     /// label is merged while every requested mark keeps its tick.
     /// </summary>
     [Fact]
     public void EveryRequestedMarkIsKeptAndLabeledOnTheBarsSpan()
     {
-        // Earth, the top, and a plateau a rounding below it, on a bar from 0 to 1234.50003 V.
+        // Ground, the top, and a plateau a rounding below it, on a bar from 0 to 1234.50003 V.
         var marks = SurfaceCommand.ScaleMarks(1234.5, 1234.50003, [0.0, 1234.50003, 1234.50001], "V");
 
         Assert.Equal([0.0, 1234.50003, 1234.50001], marks.Select(m => m.Value));
@@ -2990,7 +2990,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
         // The plateau's text repeats the top's: merged into that one label, its mark kept.
         Assert.Null(marks[2].Label);
 
-        // A flat scale near earth: the same, never a mark dropped.
+        // A flat scale near ground: the same, never a mark dropped.
         var flat = SurfaceCommand.ScaleMarks(0.0, 1e-300, [0.0, 1e-300, 0.0], "V");
         Assert.Equal(3, flat.Count);
     }

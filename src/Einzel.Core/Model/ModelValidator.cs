@@ -816,7 +816,7 @@ public static class ModelValidator
     private static bool Energized(IReadOnlyList<CompiledElectrode> electrodes) =>
         electrodes.Any(e => e.Potential != 0.0 || e.IsDriven || HoldsAProfile(e));
 
-    /// <summary>Whether an edge profile is held anywhere above earth along its edge.</summary>
+    /// <summary>Whether an edge profile is held anywhere above ground along its edge.</summary>
     private static bool HoldsAProfile(CompiledElectrode electrode) =>
         electrode.Shape == ElectrodeShape.EdgeProfile
         && electrode.Profile.Any(point => point.Potential != 0.0);
@@ -5220,7 +5220,7 @@ public static class ModelValidator
     }
 
     /// <summary>The shapes a hole in a cross-section electrode may be.</summary>
-    private static readonly string[] PlaneHoleShapes = ["rectangle", "disc"];
+    private static readonly string[] PlaneHoleShapes = ["rectangle", "disk"];
 
     /// <summary>Compiles the shapes cut out of a cross-section electrode and attaches them.</summary>
     /// <returns>The electrode with its holes, or null when a hole was refused.</returns>
@@ -5253,7 +5253,7 @@ public static class ModelValidator
                 Constraint =
                     $"'{electrode.Name}' is an edge profile, which is the edge of its solve and has no "
                     + "metal to cut a shape out of",
-                Suggestion = "remove 'subtract', or write the conductor as a rectangle, a disc or a polygon",
+                Suggestion = "remove 'subtract', or write the conductor as a rectangle, a disk or a polygon",
             });
 
             return null;
@@ -5275,11 +5275,12 @@ public static class ModelValidator
                     Code = ErrorCodes.SchemaInvalid,
                     Path = $"{at}/shape",
                     Constraint =
-                        $"a shape cut out of electrode '{electrode.Name}' is a rectangle or a disc, "
+                        $"a shape cut out of electrode '{electrode.Name}' is a rectangle or a disk, "
                         + $"and this one is {(hole.Shape is null ? "not given" : $"'{hole.Shape}'")}",
-                    Suggestion =
-                        "use \"rectangle\" or \"disc\"; a cut-out of another outline that opens on a face "
-                        + "is written into the electrode's own polygon",
+                    Suggestion = LegacySpelling.ModelValueNow("shape", hole.Shape) is { } holeNow
+                        ? LegacySpelling.RespelledValueAdvice(hole.Shape!, holeNow)
+                        : "use \"rectangle\" or \"disk\"; a cut-out of another outline that opens on a face "
+                            + "is written into the electrode's own polygon",
                 });
 
                 refused = true;
@@ -5353,7 +5354,7 @@ public static class ModelValidator
 
     /// <summary>The box round a cross-section electrode that has an inside.</summary>
     private static (double MinX, double MinY, double MaxX, double MaxY) PlaneBounds(CompiledElectrode electrode) =>
-        electrode.Shape == ElectrodeShape.Disc
+        electrode.Shape == ElectrodeShape.Disk
             ? (electrode.CenterX - electrode.Radius, electrode.CenterY - electrode.Radius,
                 electrode.CenterX + electrode.Radius, electrode.CenterY + electrode.Radius)
             : (electrode.MinX, electrode.MinY, electrode.MaxX, electrode.MaxY);
@@ -5494,7 +5495,7 @@ public static class ModelValidator
                 // parameter arithmetic - a derived half-width that goes negative
                 // when a gap grows past a radius - so it is exactly the kind of
                 // silent geometry failure a tolerance sweep would attribute to
-                // physics. The disc case has always rejected a non-positive
+                // physics. The disk case has always rejected a non-positive
                 // radius; this is the same check for the other primitive.
                 //
                 // Equality is allowed. A rectangle of zero extent in one axis is a
@@ -5538,7 +5539,7 @@ public static class ModelValidator
                     };
             }
 
-            case "disc":
+            case "disk":
             {
                 var centerX = TryQuantity(electrode.CenterX, $"{path}/centerX", length, p, errors);
                 var centerY = TryQuantity(electrode.CenterY, $"{path}/centerY", length, p, errors);
@@ -5557,7 +5558,7 @@ public static class ModelValidator
                     {
                         Code = ErrorCodes.ValueOutOfBounds,
                         Path = $"{path}/radius",
-                        Constraint = "a disc electrode must have positive radius",
+                        Constraint = "a disk electrode must have positive radius",
                         Observed = new ObservedValue(radius.Value.SiValue, "m"),
                         Suggestion = "supply a positive radius",
                     });
@@ -5567,7 +5568,7 @@ public static class ModelValidator
                 return new CompiledElectrode
                 {
                     Name = name,
-                    Shape = ElectrodeShape.Disc,
+                    Shape = ElectrodeShape.Disk,
                     CenterX = centerX.Value.SiValue,
                     CenterY = centerY.Value.SiValue,
                     Radius = radius.Value.SiValue,
@@ -5669,9 +5670,11 @@ public static class ModelValidator
                 {
                     Code = ErrorCodes.SchemaInvalid,
                     Path = $"{path}/shape",
-                    Constraint = "an electrode must declare one of: rectangle, disc, polygon, edgeProfile",
+                    Constraint = "an electrode must declare one of: rectangle, disk, polygon, edgeProfile",
                     Observed = new ObservedValue(0.0, electrode.Shape ?? "null"),
-                    Suggestion = "'disc' is a round rod in cross-section, 'polygon' is any other outline, 'edgeProfile' is a printed board",
+                    Suggestion = LegacySpelling.ModelValueNow("shape", electrode.Shape) is { } now
+                        ? LegacySpelling.RespelledValueAdvice(electrode.Shape!, now)
+                        : "'disk' is a round rod in cross-section, 'polygon' is any other outline, 'edgeProfile' is a printed board",
                 });
                 return null;
         }
@@ -5964,7 +5967,7 @@ public static class ModelValidator
                 Constraint = "a detector's radius must be a positive, finite length; a detector "
                     + "of no size collects nothing",
                 Observed = new ObservedValue(value.Value.SiValue, "m"),
-                Suggestion = "give the radius of the collecting disc about planePoint, or omit "
+                Suggestion = "give the radius of the collecting disk about planePoint, or omit "
                     + "\"radius\" for a plane that collects everywhere",
             });
 
@@ -6293,7 +6296,7 @@ public static class ModelValidator
     /// <remarks>
     /// The radius is compiled once, off the base surface, and every counting path - each
     /// trajectory leg and each diffusive collecting window - reads that one value. A phase
-    /// that resized it would validate and then count against the baseline disc throughout,
+    /// that resized it would validate and then count against the baseline disk throughout,
     /// so it is refused at the phase, as a stage that moves an electrode is: a stage may
     /// change what the instrument holds, not where it is or how big its parts are. Both
     /// ends of a ramp are asked, since a ramp may only reach a different radius at its end.
@@ -6747,7 +6750,7 @@ public static class ModelValidator
                 Code = ErrorCodes.ValueOutOfBounds,
                 Path = "/transport/spaceChargeGrid/padding",
                 Constraint =
-                    "the box must be wider than the packet, or its earthed walls are inside the charge",
+                    "the box must be wider than the packet, or its grounded walls are inside the charge",
                 Observed = new ObservedValue(padding, "1"),
                 Suggestion = "4 is the default: a box four RMS radii across, which stands in for "
                     + "free space well because the packet sits at its center",

@@ -17,7 +17,7 @@ namespace Einzel.Cli.Tests;
 /// The detector was a plane and nothing else, so an ion that left the electrodes through a
 /// gap, flew on in a straight line and crossed that plane tens of millimeters from anything
 /// was counted as transmitted. Every expectation here is geometry in a field that is
-/// exactly zero - a Gaussian beam through a disc is a Rayleigh fraction, through a strip an
+/// exactly zero - a Gaussian beam through a disk is a Rayleigh fraction, through a strip an
 /// error function - or an exact count taken from the per-ion ledger of the same flight with
 /// no radius declared. None is a number this engine produced and had enshrined.
 /// </para>
@@ -46,11 +46,11 @@ public sealed class DetectorExtentTests : IDisposable
     }
 
     /// <summary>
-    /// A parallel Gaussian beam through a disc: the fraction inside is the Rayleigh
+    /// A parallel Gaussian beam through a disk: the fraction inside is the Rayleigh
     /// distribution's, <c>1 - exp(-R^2 / 2 sigma^2)</c>, and the rest is one named loss.
     /// </summary>
     [Fact]
-    public void AParallelGaussianBeamThroughADiscIsTheRayleighFraction()
+    public void AParallelGaussianBeamThroughADiskIsTheRayleighFraction()
     {
         const int Ions = 4000;
         const double SigmaMm = 1.0;
@@ -121,7 +121,7 @@ public sealed class DetectorExtentTests : IDisposable
     }
 
     /// <summary>
-    /// A thermal point source diverges with a known angle, so the fraction a disc a meter
+    /// A thermal point source diverges with a known angle, so the fraction a disk a meter
     /// away collects is the Rayleigh fraction at <c>sigma = sqrt(kT/m) L / v</c>.
     /// </summary>
     /// <remarks>
@@ -132,7 +132,7 @@ public sealed class DetectorExtentTests : IDisposable
     /// error asserted against.
     /// </remarks>
     [Fact]
-    public void AThermalBeamOfKnownDivergenceThroughADiscIsTheRayleighFraction()
+    public void AThermalBeamOfKnownDivergenceThroughADiskIsTheRayleighFraction()
     {
         const int Ions = 4000;
         const double MassToCharge = 500.0;
@@ -382,7 +382,7 @@ public sealed class DetectorExtentTests : IDisposable
     /// </para>
     /// <para>
     /// The extent is honored in both transport modes or it is declared in one and dropped
-    /// in the other. On a cross-section the window is a strip and not a disc, and the run
+    /// in the other. On a cross-section the window is a strip and not a disk, and the run
     /// says so.
     /// </para>
     /// </remarks>
@@ -444,7 +444,7 @@ public sealed class DetectorExtentTests : IDisposable
         Assert.True(SaysStrip(narrow));
 
         // A radius that covers the face is no window at all - and is still a strip, not a
-        // disc: a trajectory run of this model rejects a crossing at y = 0, z = 5 mm that the
+        // disk: a trajectory run of this model rejects a crossing at y = 0, z = 5 mm that the
         // density, uniform along z, collects. So the note is owed here too.
         Assert.Equal(Collected(open), Collected(covering));
         Assert.Equal(0.0, Lost(covering, DetectorTally.MissedChannel));
@@ -646,7 +646,7 @@ public sealed class DetectorExtentTests : IDisposable
     }
 
     /// <summary>
-    /// On a cylindrical density grid the window is a disc only about the axis, so a radius
+    /// On a cylindrical density grid the window is a disk only about the axis, so a radius
     /// about an off-axis detector point is refused rather than collected as something else.
     /// </summary>
     [Fact]

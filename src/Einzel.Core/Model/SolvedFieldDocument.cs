@@ -30,7 +30,7 @@ public enum BoundaryKind
 /// <remarks>
 /// <para>
 /// Three primitives, chosen for coverage rather than convenience. A rectangle
-/// gives plates, apertures, and any stripe of a printed board. A disc gives round
+/// gives plates, apertures, and any stripe of a printed board. A disk gives round
 /// rods, which is what a quadrupole, hexapole, or octopole cross-section is. An
 /// edge profile gives a potential that varies along a boundary, which is how a
 /// printed-circuit mirror applies its ramp.
@@ -47,7 +47,7 @@ public enum ElectrodeShape
     Rectangle,
 
     /// <summary>A filled circle held at one potential. A rod, in cross-section.</summary>
-    Disc,
+    Disk,
 
     /// <summary>
     /// A domain edge whose potential varies along it, given as a piecewise-linear
@@ -58,7 +58,7 @@ public enum ElectrodeShape
     /// <summary>
     /// A closed polygon held at one potential, given by its vertices in order. The
     /// general cross-section: a hyperbolic rod face, a rod with a slot cut through
-    /// it, a wedge, anything a rectangle or a disc cannot say.
+    /// it, a wedge, anything a rectangle or a disk cannot say.
     /// </summary>
     /// <remarks>
     /// Convexity is not required and the winding direction does not matter; the
@@ -172,7 +172,7 @@ public sealed record ElectrodeDocument : ITappedElectrode
     /// </summary>
     public string? Name { get; init; }
 
-    /// <summary>One of <c>rectangle</c>, <c>disc</c>, <c>polygon</c>, or <c>edgeProfile</c>.</summary>
+    /// <summary>One of <c>rectangle</c>, <c>disk</c>, <c>polygon</c>, or <c>edgeProfile</c>.</summary>
     public string? Shape { get; init; }
 
     /// <summary>Rectangle: lower x bound.</summary>
@@ -187,13 +187,13 @@ public sealed record ElectrodeDocument : ITappedElectrode
     /// <summary>Rectangle: upper y bound.</summary>
     public QuantityValue? MaxY { get; init; }
 
-    /// <summary>Disc: center x.</summary>
+    /// <summary>Disk: center x.</summary>
     public QuantityValue? CenterX { get; init; }
 
-    /// <summary>Disc: center y.</summary>
+    /// <summary>Disk: center y.</summary>
     public QuantityValue? CenterY { get; init; }
 
-    /// <summary>Disc: radius.</summary>
+    /// <summary>Disk: radius.</summary>
     public QuantityValue? Radius { get; init; }
 
     /// <summary>Edge profile: which edge, one of <c>left</c>, <c>right</c>, <c>bottom</c>, <c>top</c>.</summary>
@@ -221,13 +221,13 @@ public sealed record ElectrodeDocument : ITappedElectrode
 
     /// <summary>
     /// Shapes cut out of this electrode: where one is, the electrode has no metal
-    /// (schema 0.25). A rectangle, a disc or a polygon may have them; an edge profile may not.
+    /// (schema 0.25). A rectangle, a disk or a polygon may have them; an edge profile may not.
     /// </summary>
     /// <remarks>
     /// <para>
     /// What an outline cannot say. A polygon is one closed line, so it can draw a slot that
     /// opens on a face and cannot draw a hole with metal all round it: a block with a bore
-    /// through it, a housing round a rod set, a shield round a beam. A rectangle less a disc
+    /// through it, a housing round a rod set, a shield round a beam. A rectangle less a disk
     /// is that block.
     /// </para>
     /// <para>
@@ -276,7 +276,7 @@ public sealed record ElectrodeDocument : ITappedElectrode
     /// </remarks>
     public IReadOnlyList<TapTermDocument>? Taps { get; init; }
 
-    /// <summary>Rectangle and disc: the potential held. The DC part, when driven.</summary>
+    /// <summary>Rectangle and disk: the potential held. The DC part, when driven.</summary>
     public QuantityValue? Potential { get; init; }
 }
 
@@ -285,7 +285,7 @@ public sealed record ElectrodeDocument : ITappedElectrode
 /// </summary>
 /// <remarks>
 /// <para>
-/// A rectangle or a disc, written with the properties those shapes take as electrodes. It
+/// A rectangle or a disk, written with the properties those shapes take as electrodes. It
 /// holds no potential and has no name: a hole is where metal is not.
 /// </para>
 /// <para>
@@ -296,7 +296,7 @@ public sealed record ElectrodeDocument : ITappedElectrode
 /// </remarks>
 public sealed record PlaneHoleDocument
 {
-    /// <summary>The shape cut out: <c>rectangle</c> or <c>disc</c>.</summary>
+    /// <summary>The shape cut out: <c>rectangle</c> or <c>disk</c>.</summary>
     public string? Shape { get; init; }
 
     /// <summary>A rectangle's lower x bound.</summary>
@@ -311,13 +311,13 @@ public sealed record PlaneHoleDocument
     /// <summary>A rectangle's upper y bound.</summary>
     public QuantityValue? MaxY { get; init; }
 
-    /// <summary>A disc's center x.</summary>
+    /// <summary>A disk's center x.</summary>
     public QuantityValue? CenterX { get; init; }
 
-    /// <summary>A disc's center y.</summary>
+    /// <summary>A disk's center y.</summary>
     public QuantityValue? CenterY { get; init; }
 
-    /// <summary>A disc's radius.</summary>
+    /// <summary>A disk's radius.</summary>
     public QuantityValue? Radius { get; init; }
 }
 
@@ -360,13 +360,13 @@ public sealed record CompiledElectrode
     /// <summary>Rectangle bounds, in meters.</summary>
     public double MaxY { get; init; }
 
-    /// <summary>Disc center, in meters.</summary>
+    /// <summary>Disk center, in meters.</summary>
     public double CenterX { get; init; }
 
-    /// <summary>Disc center, in meters.</summary>
+    /// <summary>Disk center, in meters.</summary>
     public double CenterY { get; init; }
 
-    /// <summary>Disc radius, in meters.</summary>
+    /// <summary>Disk radius, in meters.</summary>
     public double Radius { get; init; }
 
     /// <summary>Edge profile: which edge.</summary>
@@ -384,18 +384,18 @@ public sealed record CompiledElectrode
 
     /// <summary>
     /// Shapes cut out of this electrode: where one is, there is no metal. Each is a
-    /// rectangle or a disc, the convex shapes; empty for an electrode with none.
+    /// rectangle or a disk, the convex shapes; empty for an electrode with none.
     /// </summary>
     /// <remarks>
     /// The cross-section's counterpart of a volume electrode's holes, and built the same
     /// way: every consumer asks an electrode for a signed distance and a first entry, and
     /// both answer for the cut shape, so the solver's cut cells, an ion's strike, a
     /// density's absorber and the drawing all see the hole with no code of their own.
-    /// A bore through a block, which no outline can say, is a rectangle less a disc.
+    /// A bore through a block, which no outline can say, is a rectangle less a disk.
     /// </remarks>
     public IReadOnlyList<CompiledElectrode> Holes { get; init; } = [];
 
-    /// <summary>Rectangle and disc: the potential held, in volts. The DC part.</summary>
+    /// <summary>Rectangle and disk: the potential held, in volts. The DC part.</summary>
     public double Potential { get; init; }
 
     /// <summary>Every generator this electrode is tapped off, in declaration order.</summary>
@@ -457,7 +457,7 @@ public sealed record CompiledElectrode
     /// <summary>The smallest half-extent of the shape as declared, its holes not yet cut.</summary>
     private double SolidSize => Shape switch
     {
-        ElectrodeShape.Disc => Radius,
+        ElectrodeShape.Disk => Radius,
         ElectrodeShape.Rectangle => 0.5 * Math.Min(Math.Abs(MaxX - MinX), Math.Abs(MaxY - MinY)),
         ElectrodeShape.Polygon => 0.5 * Math.Min(
             Vertices.Max(v => v.X) - Vertices.Min(v => v.X),
@@ -516,7 +516,7 @@ public sealed record CompiledElectrode
     {
         switch (Shape)
         {
-            case ElectrodeShape.Disc:
+            case ElectrodeShape.Disk:
             {
                 var dx = x - CenterX;
                 var dy = y - CenterY;
@@ -625,7 +625,7 @@ public sealed record CompiledElectrode
     /// <remarks>
     /// The half of <see cref="Contains(double, double, double)"/> that is about holes, on its
     /// own so that a raster which decides the solid's nodes by its own arithmetic - a
-    /// rectangle's range of rows and columns, a disc's squared radius - can keep that
+    /// rectangle's range of rows and columns, a disk's squared radius - can keep that
     /// arithmetic and ask only this.
     /// </remarks>
     public bool InHole(double x, double y, double slack)
@@ -886,7 +886,7 @@ public sealed record CompiledElectrode
 
     /// <summary>
     /// The fractions of a segment over which it lies inside this shape, for the shapes that
-    /// are convex: a rectangle and a disc.
+    /// are convex: a rectangle and a disk.
     /// </summary>
     /// <returns>False when the segment's line misses the shape altogether.</returns>
     private bool ConvexInterval(
@@ -910,7 +910,7 @@ public sealed record CompiledElectrode
                 return true;
             }
 
-            case ElectrodeShape.Disc:
+            case ElectrodeShape.Disk:
             {
                 var dx = toX - fromX;
                 var dy = toY - fromY;
@@ -941,7 +941,7 @@ public sealed record CompiledElectrode
 
             default:
                 throw new InvalidOperationException(
-                    $"a {Shape} is not convex, and only a rectangle or a disc is cut out of an electrode");
+                    $"a {Shape} is not convex, and only a rectangle or a disk is cut out of an electrode");
         }
     }
 
@@ -955,7 +955,7 @@ public sealed record CompiledElectrode
         switch (Shape)
         {
             case ElectrodeShape.Rectangle:
-            case ElectrodeShape.Disc:
+            case ElectrodeShape.Disk:
             {
                 if (!ConvexInterval(fromX, fromY, toX, toY, slack, out low, out high))
                 {

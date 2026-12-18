@@ -192,7 +192,7 @@ public sealed class ViewportRimTests(ITestOutputHelper output) : IDisposable
             }
         }
 
-        // The back plate at a kilovolt and four earthed plates: two colors, neither the ink
+        // The back plate at a kilovolt and four grounded plates: two colors, neither the ink
         // the source and the detector are marked in.
         var colors = ViewportPicture.Rims(scene).Select(line => (line.R, line.G, line.B)).Distinct().ToList();
 

@@ -156,15 +156,15 @@ public sealed class PolygonSolveTests(ITestOutputHelper output)
             ],
         };
 
-        static CompiledElectrode Disc(string name, double x, double y, double potential) =>
-            new() { Name = name, Shape = ElectrodeShape.Disc, CenterX = x, CenterY = y, Radius = R0, Potential = potential };
+        static CompiledElectrode Disk(string name, double x, double y, double potential) =>
+            new() { Name = name, Shape = ElectrodeShape.Disk, CenterX = x, CenterY = y, Radius = R0, Potential = potential };
 
         var round = hyperbolic with
         {
             Electrodes =
             [
-                Disc("xPlus", 2.0 * R0, 0.0, 100.0), Disc("xMinus", -2.0 * R0, 0.0, 100.0),
-                Disc("yPlus", 0.0, 2.0 * R0, -100.0), Disc("yMinus", 0.0, -2.0 * R0, -100.0),
+                Disk("xPlus", 2.0 * R0, 0.0, 100.0), Disk("xMinus", -2.0 * R0, 0.0, 100.0),
+                Disk("yPlus", 0.0, 2.0 * R0, -100.0), Disk("yMinus", 0.0, -2.0 * R0, -100.0),
             ],
         };
 

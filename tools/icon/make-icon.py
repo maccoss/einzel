@@ -1,7 +1,7 @@
 """Draws the Einzel application icon: an einzel lens in section, focusing a beam.
 
 Everything drawn is real. The electrodes are the tubes of the shipped `einzel-lens` template
-(coaxial, outer two earthed, center at 850 V) cut along the axis, at their true proportions in
+(coaxial, outer two grounded, center at 850 V) cut along the axis, at their true proportions in
 mm, and the rays are trajectories the engine computed through the solved field. x and y share
 ONE scale (pixels per mm); nothing is stretched. Nothing is clipped: the whole outer radius
 fits in the frame. The rays are mirrored about the axis (the lens is axisymmetric), and the

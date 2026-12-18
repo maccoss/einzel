@@ -104,7 +104,7 @@ Almost always the second."*
 The first implementation of a mirror was a C# class, and it worked. Applying
 LIB-1's test — what would a quadrupole need? — showed the abstraction was wrong,
 because a quadrupole would have needed a second class. Reworking geometry into
-document data made a quadrupole four discs in a JSON file sharing no code with
+document data made a quadrupole four disks in a JSON file sharing no code with
 the mirror.
 
 The requirement earned its keep as a design check, not as documentation.
@@ -121,7 +121,7 @@ device except a planar mirror has.
 An electrode occupies a fixed physical size, so each coarsening halved how many
 nodes represented it and past a few levels it was not represented at all. The
 coarse grid then solved a different problem and its correction drove the fine
-iteration apart: four discs in a box reached 1e134 V. Limiting the coarsening
+iteration apart: four disks in a box reached 1e134 V. Limiting the coarsening
 kept it stable at the cost of the thing multigrid is for — two levels and a
 convergence factor of 0.55, which is smoothing wearing a V-cycle.
 

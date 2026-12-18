@@ -84,12 +84,12 @@ public static class ColorRamp
     /// <summary>The diverging scale at five points, evenly spaced from zero to one.</summary>
     /// <remarks>
     /// <para>
-    /// Cool-warm for a light ground: a deep blue, a mid blue, a mid-gray neutral at earth, a
+    /// Cool-warm for a light ground: a deep blue, a mid blue, a mid-gray neutral at ground, a
     /// warm terracotta, a deep red.
     /// </para>
     /// <para>
     /// <b>The neutral is the anchor that decides this.</b> A near-white center is right on a
-    /// dark ground and disappears on a light one - and it is earth, the value a reader looks
+    /// dark ground and disappears on a light one - and it is ground, the value a reader looks
     /// for first. Measured against white, worst contrast anywhere on the ramp is 3.03 here,
     /// against 1.09 for the bright dark-ground anchors and 1.26 for the print-standard
     /// cool-warm, whose neutral is a light gray for paper that is being printed on rather
@@ -118,9 +118,9 @@ public static class ColorRamp
     /// <para>
     /// <b>A potential is signed and a sequential ramp cannot say so.</b> Viridis is right
     /// for an energy, which has a floor at zero; a quadrupole's rods sit at plus and minus
-    /// the same voltage about an earth that is the interesting value, and a scale with no
+    /// the same voltage about a ground that is the interesting value, and a scale with no
     /// middle puts that middle at an arbitrary color. This one is pale at the center and
-    /// saturated at both ends, so earth reads as earth.
+    /// saturated at both ends, so ground reads as ground.
     /// </para>
     /// <para>
     /// Cool for negative and warm for positive, which is the convention in every field plot
@@ -131,7 +131,7 @@ public static class ColorRamp
     /// <b>Saturated at both ends and gray in the middle, because the viewport draws on
     /// white.</b> A ramp bright at both ends washes out against a light ground - the ends of
     /// the scale, which are the electrodes doing the most, become the hardest things to see -
-    /// and a near-white neutral makes earth invisible, which is the one value a reader looks
+    /// and a near-white neutral makes ground invisible, which is the one value a reader looks
     /// for first.
     /// </para>
     /// </remarks>

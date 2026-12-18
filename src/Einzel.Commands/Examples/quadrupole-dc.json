@@ -119,7 +119,7 @@
         "electrodes": [
           {
             "name": "rodXPlus",
-            "shape": "disc",
+            "shape": "disk",
             "centerX": {
               "expression": "rodCenter",
               "unit": "mm"
@@ -139,7 +139,7 @@
           },
           {
             "name": "rodXMinus",
-            "shape": "disc",
+            "shape": "disk",
             "centerX": {
               "expression": "-rodCenter",
               "unit": "mm"
@@ -159,7 +159,7 @@
           },
           {
             "name": "rodYPlus",
-            "shape": "disc",
+            "shape": "disk",
             "centerX": {
               "value": 0,
               "unit": "mm"
@@ -179,7 +179,7 @@
           },
           {
             "name": "rodYMinus",
-            "shape": "disc",
+            "shape": "disk",
             "centerX": {
               "value": 0,
               "unit": "mm"

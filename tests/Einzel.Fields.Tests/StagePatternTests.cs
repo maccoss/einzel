@@ -71,7 +71,7 @@ public sealed class StagePatternTests(ITestOutputHelper output)
     [Fact]
     public void AStageThatReshapesItsPotentialsGetsThemBoth()
     {
-        // Stage one holds the right plate at earth; stage two lifts it while the left plate
+        // Stage one holds the right plate at ground; stage two lifts it while the left plate
         // stays where it was. No single scaling takes one to the other.
         var solve = Sequenced(("first", 100.0, 0.0), ("second", 100.0, 50.0));
         var (built, _) = GeometryBuilder.Build(solve);
@@ -100,8 +100,8 @@ public sealed class StagePatternTests(ITestOutputHelper output)
         Assert.Equal(leftFirst, leftSecond, 0.5);
         Assert.True(leftFirst > 40.0, $"the left plate's 100 V reads {leftFirst:F2} V under it - the stage has no field");
 
-        // And the right plate goes from earth to 50 V, which is the whole point.
-        Assert.True(rightFirst < 5.0, $"the earthed right plate reads {rightFirst:F2} V under it");
+        // And the right plate goes from ground to 50 V, which is the whole point.
+        Assert.True(rightFirst < 5.0, $"the grounded right plate reads {rightFirst:F2} V under it");
         Assert.True(rightSecond > 20.0, $"the right plate's 50 V reads {rightSecond:F2} V under it in the second stage");
     }
 

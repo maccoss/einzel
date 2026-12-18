@@ -1281,7 +1281,7 @@ public static class RunCommand
             // The two methods approximate different things and each says which,
             // because "space charge was modeled" is not enough to read a number by:
             // the direct sum softens at short range, and the grid method smooths at
-            // the cell and stands the packet in an earthed box.
+            // the cell and stands the packet in a grounded box.
             var grid = model.SpaceChargeGrid;
 
             var method = grid is null
@@ -1293,7 +1293,7 @@ public static class RunCommand
                 ? "the force between two of them closer together than the mean macroparticle "
                     + "spacing is softened rather than Coulombic"
                 : "the mutual force is smoothed at the scale of one cell, and the packet is solved "
-                    + "in an earthed box centered on itself rather than in free space";
+                    + "in a grounded box centered on itself rather than in free space";
 
             return
             [

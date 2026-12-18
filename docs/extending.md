@@ -163,7 +163,7 @@ geometry — a function is best tested through something that would visibly brea
   witness search over every shipped cross-section — a completely different algorithm on the
   same geometries — found **0 witnesses**, agreeing with the plane check's exact pair tests
   everywhere. That is corroboration rather than coverage, which is why it is recorded here
-  and not kept as a test: `CompiledElectrode.SignedDistance` is defined for `Disc`,
+  and not kept as a test: `CompiledElectrode.SignedDistance` is defined for `Disk`,
   `Rectangle` and `Polygon`, exactly the three the plane switch already tests exactly, so the
   search shares the plane check's blind spot for an **edge profile** and could not have
   caught it. The volume check has no matching gap, because there is no volume analog of an
@@ -189,7 +189,7 @@ drawn as the zero level set of its own signed distance.
   supplies.**
 
 - **An exact test on a computed quantity is a test that will be wrong.** The `revolve`
-  primitive decides whether a profile edge is an annular disc or a cone by asking whether its
+  primitive decides whether a profile edge is an annular disk or a cone by asking whether its
   two endpoints share an axial coordinate, and the first version asked `dh == 0.0`. An outline
   is written as expressions, so a face meant to be flat is flat only to rounding: the C-trap's
   inner rod has its last hyperbola vertex at 3.0000000000000009 mm meeting a corner written
@@ -243,8 +243,8 @@ The slack is turned round for a hole: an arm in the plane of a hole's wall is in
 the side a node on a face is given.
 
 **The cross-section's electrode has the same thing the same way** (schema 0.25), with
-rectangles and discs as its convex shapes. Two things there are worth knowing before
-touching either. The raster of a rectangle and of a disc decides the solid's nodes by its
+rectangles and disks as its convex shapes. Two things there are worth knowing before
+touching either. The raster of a rectangle and of a disk decides the solid's nodes by its
 own arithmetic and asks the electrode only whether a node is in a hole (`InHole`), so a
 rectangle with no hole is still fixed by `FixRectangle` exactly as it was. And the plane's
 overlap check is exact pair tests on the declared shapes, which a rod through a bore fails;

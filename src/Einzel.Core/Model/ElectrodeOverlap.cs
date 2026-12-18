@@ -25,8 +25,8 @@ namespace Einzel.Core.Model;
 /// closing in on the axis.
 /// </para>
 /// <para>
-/// Only the shape pairs that can be tested exactly are tested: disc against disc,
-/// rectangle against rectangle, and disc against rectangle. An edge profile lives on
+/// Only the shape pairs that can be tested exactly are tested: disk against disk,
+/// rectangle against rectangle, and disk against rectangle. An edge profile lives on
 /// the domain boundary and is skipped, which is a stated gap rather than an
 /// oversight - a boundary profile and an interior electrode that touch are a
 /// different question from two interior conductors intersecting.
@@ -277,7 +277,7 @@ public static class ElectrodeOverlap
 
     /// <summary>The box round a shape that has an inside.</summary>
     private static (double MinX, double MinY, double MaxX, double MaxY) Box(CompiledElectrode electrode) =>
-        electrode.Shape == ElectrodeShape.Disc
+        electrode.Shape == ElectrodeShape.Disk
             ? (electrode.CenterX - electrode.Radius, electrode.CenterY - electrode.Radius,
                 electrode.CenterX + electrode.Radius, electrode.CenterY + electrode.Radius)
             : (electrode.MinX, electrode.MinY, electrode.MaxX, electrode.MaxY);
@@ -286,13 +286,13 @@ public static class ElectrodeOverlap
     private static bool SolidsIntersect(CompiledElectrode a, CompiledElectrode b) =>
         (a.Shape, b.Shape) switch
         {
-            (ElectrodeShape.Disc, ElectrodeShape.Disc) => DiscDisc(a, b),
+            (ElectrodeShape.Disk, ElectrodeShape.Disk) => DiskDisk(a, b),
             (ElectrodeShape.Rectangle, ElectrodeShape.Rectangle) => RectangleRectangle(a, b),
-            (ElectrodeShape.Disc, ElectrodeShape.Rectangle) => DiscRectangle(a, b),
-            (ElectrodeShape.Rectangle, ElectrodeShape.Disc) => DiscRectangle(b, a),
+            (ElectrodeShape.Disk, ElectrodeShape.Rectangle) => DiskRectangle(a, b),
+            (ElectrodeShape.Rectangle, ElectrodeShape.Disk) => DiskRectangle(b, a),
             (ElectrodeShape.Polygon, ElectrodeShape.Polygon) => PolygonPolygon(a.Vertices, b.Vertices),
-            (ElectrodeShape.Polygon, ElectrodeShape.Disc) => PolygonDisc(a, b),
-            (ElectrodeShape.Disc, ElectrodeShape.Polygon) => PolygonDisc(b, a),
+            (ElectrodeShape.Polygon, ElectrodeShape.Disk) => PolygonDisk(a, b),
+            (ElectrodeShape.Disk, ElectrodeShape.Polygon) => PolygonDisk(b, a),
             (ElectrodeShape.Polygon, ElectrodeShape.Rectangle) => PolygonPolygon(a.Vertices, Corners(b)),
             (ElectrodeShape.Rectangle, ElectrodeShape.Polygon) => PolygonPolygon(Corners(a), b.Vertices),
             _ => false,
@@ -302,11 +302,11 @@ public static class ElectrodeOverlap
         [(rectangle.MinX, rectangle.MinY), (rectangle.MaxX, rectangle.MinY), (rectangle.MaxX, rectangle.MaxY), (rectangle.MinX, rectangle.MaxY)];
 
     /// <summary>
-    /// Whether a disc's interior reaches into a polygon: its center is nearer the
-    /// polygon than its radius. Tangency is allowed, as for two discs.
+    /// Whether a disk's interior reaches into a polygon: its center is nearer the
+    /// polygon than its radius. Tangency is allowed, as for two disks.
     /// </summary>
-    private static bool PolygonDisc(CompiledElectrode polygon, CompiledElectrode disc) =>
-        polygon.SolidDistance(disc.CenterX, disc.CenterY) < disc.Radius * (1.0 - 1e-12);
+    private static bool PolygonDisk(CompiledElectrode polygon, CompiledElectrode disk) =>
+        polygon.SolidDistance(disk.CenterX, disk.CenterY) < disk.Radius * (1.0 - 1e-12);
 
     /// <summary>
     /// Whether two polygons share interior: an edge of one crosses an edge of the
@@ -315,7 +315,7 @@ public static class ElectrodeOverlap
     /// <remarks>
     /// Proper crossings and strict containment, so two polygons sharing an edge -
     /// the two halves of a slotted rod with the slot closed, say - are tangent
-    /// rather than overlapping, which is the same allowance two touching discs get.
+    /// rather than overlapping, which is the same allowance two touching disks get.
     /// A vertex exactly on the other's surface counts as touching.
     /// </remarks>
     private static bool PolygonPolygon(IReadOnlyList<(double X, double Y)> a, IReadOnlyList<(double X, double Y)> b)
@@ -366,7 +366,7 @@ public static class ElectrodeOverlap
         return false;
     }
 
-    private static bool DiscDisc(CompiledElectrode a, CompiledElectrode b)
+    private static bool DiskDisk(CompiledElectrode a, CompiledElectrode b)
     {
         var dx = a.CenterX - b.CenterX;
         var dy = a.CenterY - b.CenterY;
@@ -381,14 +381,14 @@ public static class ElectrodeOverlap
     private static bool RectangleRectangle(CompiledElectrode a, CompiledElectrode b) =>
         a.MinX < b.MaxX && b.MinX < a.MaxX && a.MinY < b.MaxY && b.MinY < a.MaxY;
 
-    private static bool DiscRectangle(CompiledElectrode disc, CompiledElectrode rectangle)
+    private static bool DiskRectangle(CompiledElectrode disk, CompiledElectrode rectangle)
     {
-        var x = Math.Clamp(disc.CenterX, rectangle.MinX, rectangle.MaxX);
-        var y = Math.Clamp(disc.CenterY, rectangle.MinY, rectangle.MaxY);
+        var x = Math.Clamp(disk.CenterX, rectangle.MinX, rectangle.MaxX);
+        var y = Math.Clamp(disk.CenterY, rectangle.MinY, rectangle.MaxY);
 
-        var dx = disc.CenterX - x;
-        var dy = disc.CenterY - y;
+        var dx = disk.CenterX - x;
+        var dy = disk.CenterY - y;
 
-        return (dx * dx) + (dy * dy) < disc.Radius * disc.Radius * (1.0 - 1e-12);
+        return (dx * dx) + (dy * dy) < disk.Radius * disk.Radius * (1.0 - 1e-12);
     }
 }

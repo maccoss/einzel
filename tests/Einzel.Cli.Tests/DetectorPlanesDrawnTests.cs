@@ -19,23 +19,23 @@ namespace Einzel.Cli.Tests;
 /// </remarks>
 public sealed partial class DetectorPlanesTests
 {
-    private const double DiscMm = 6.0;
-    private const double SideDiscMm = 2.0;
+    private const double DiskMm = 6.0;
+    private const double SideDiskMm = 2.0;
 
     /// <summary>A declared radius is drawn as the circle of that radius, in its plane.</summary>
     [Fact]
     public void APlaneWithARadiusIsDrawnAsThatCircle()
     {
-        var scene = ViewportCommand.Execute(Write(WithDisc(Beam(planes: Side(radius: SideDiscMm)), DiscMm)));
+        var scene = ViewportCommand.Execute(Write(WithDisk(Beam(planes: Side(radius: SideDiskMm)), DiskMm)));
         var circles = Circles(ViewportPicture.EndMarks(scene));
 
         Assert.Equal(2, circles.Count);
 
         // The detector's own plane: at x = 40 mm, facing back along x, about the axis.
-        AssertCircle(circles[0], center: (LengthMm, 0.0, 0.0), normal: (-1.0, 0.0, 0.0), DiscMm);
+        AssertCircle(circles[0], center: (LengthMm, 0.0, 0.0), normal: (-1.0, 0.0, 0.0), DiskMm);
 
         // The further plane: at y = 3 mm, facing down, about its own point.
-        AssertCircle(circles[1], center: (10.0, HeightMm, 0.0), normal: (0.0, -1.0, 0.0), SideDiscMm);
+        AssertCircle(circles[1], center: (10.0, HeightMm, 0.0), normal: (0.0, -1.0, 0.0), SideDiskMm);
     }
 
     /// <summary>A plane that faces along no axis has its circle in its own plane all the same.</summary>
@@ -43,14 +43,14 @@ public sealed partial class DetectorPlanesTests
     public void ATiltedPlanesCircleLiesInItsPlane()
     {
         const string straight = "\"normal\": { \"value\": [0, -1, 0] }";
-        var json = Beam(planes: Side(radius: SideDiscMm));
+        var json = Beam(planes: Side(radius: SideDiskMm));
 
         Assert.Contains(straight, json, StringComparison.Ordinal);
 
         var tilted = json.Replace(straight, "\"normal\": { \"value\": [-0.48, -0.6, -0.64] }", StringComparison.Ordinal);
         var circle = Assert.Single(Circles(ViewportPicture.EndMarks(ViewportCommand.Execute(Write(tilted)))));
 
-        AssertCircle(circle, center: (10.0, HeightMm, 0.0), normal: (-0.48, -0.6, -0.64), SideDiscMm);
+        AssertCircle(circle, center: (10.0, HeightMm, 0.0), normal: (-0.48, -0.6, -0.64), SideDiskMm);
     }
 
     /// <summary>A plane with no radius is a square tile with a cross, never a circle.</summary>
@@ -99,7 +99,7 @@ public sealed partial class DetectorPlanesTests
     {
         var one = ViewportPicture.EndMarks(ViewportCommand.Execute(Write(Beam(planes: null), "one")));
         var two = ViewportPicture.EndMarks(ViewportCommand.Execute(Write(Beam(planes: Side(radius: null)), "two")));
-        var mixed = ViewportPicture.EndMarks(ViewportCommand.Execute(Write(Beam(planes: Side(radius: SideDiscMm)), "mixed")));
+        var mixed = ViewportPicture.EndMarks(ViewportCommand.Execute(Write(Beam(planes: Side(radius: SideDiskMm)), "mixed")));
 
         Assert.Single(Tiles(one));
         Assert.Equal(2, Tiles(two).Count);
@@ -200,7 +200,7 @@ public sealed partial class DetectorPlanesTests
     [Fact]
     public void ThePictureCarriesBothLayersOfMarks()
     {
-        var scene = ViewportCommand.Execute(Write(Beam(planes: Side(radius: SideDiscMm))));
+        var scene = ViewportCommand.Execute(Write(Beam(planes: Side(radius: SideDiskMm))));
         var picture = ViewportPicture.Compose(scene);
 
         var ends = Assert.Single(picture, layer => layer.Name == "ends");
@@ -216,39 +216,39 @@ public sealed partial class DetectorPlanesTests
             + FormattableString.Invariant($" | {line.R} {line.G} {line.B}");
     }
 
-    /// <summary>The camera's frame holds a detector's disc, which can be the widest thing drawn.</summary>
+    /// <summary>The camera's frame holds a detector's disk, which can be the widest thing drawn.</summary>
     [Fact]
-    public void TheCameraFramesTheDisc()
+    public void TheCameraFramesTheDisk()
     {
         var narrow = ViewportCommand.Execute(Write(Beam(planes: null), "narrow"));
-        var wide = ViewportCommand.Execute(Write(WithDisc(Beam(planes: null), 200.0), "wide"));
+        var wide = ViewportCommand.Execute(Write(WithDisk(Beam(planes: null), 200.0), "wide"));
 
         // Seen from the side, the frame's half-height is what the picture reaches in y.
         var before = Framing.Measure(narrow, 0.0, 0.0);
         var after = Framing.Measure(wide, 0.0, 0.0);
 
-        output.WriteLine($"half-height with no radius {before.HalfHeightMm:F2} mm, with a 200 mm disc {after.HalfHeightMm:F2} mm");
+        output.WriteLine($"half-height with no radius {before.HalfHeightMm:F2} mm, with a 200 mm disk {after.HalfHeightMm:F2} mm");
 
         // A 300 K beam at one volt spreads some fifteen millimeters over this flight, far
-        // inside the disc.
+        // inside the disk.
         Assert.True(before.HalfHeightMm < 50.0, $"a thermal beam over 40 mm was framed {before.HalfHeightMm:F1} mm high");
-        Assert.True(after.HalfHeightMm >= 200.0, $"a 200 mm disc was framed {after.HalfHeightMm:F1} mm high");
+        Assert.True(after.HalfHeightMm >= 200.0, $"a 200 mm disk was framed {after.HalfHeightMm:F1} mm high");
     }
 
-    /// <summary>A still has the disc in it, where the camera puts it.</summary>
+    /// <summary>A still has the disk in it, where the camera puts it.</summary>
     /// <remarks>
     /// Points of the circle are carried through the framing the still uses and those pixels
     /// read out of the file. The ground is white and the marks are dark, so a pixel that is
-    /// still white there means the circle was not drawn. The disc is four times as wide as
+    /// still white there means the circle was not drawn. The disk is four times as wide as
     /// the beam that lands on it, so nothing else is drawn where its edge is.
     /// </remarks>
     [Fact]
-    public void AStillHasTheDiscInIt()
+    public void AStillHasTheDiskInIt()
     {
         const double wideMm = 60.0;
 
-        var model = Write(WithDisc(Beam(planes: null), wideMm));
-        var png = Path.Combine(_root, "figures", "disc.png");
+        var model = Write(WithDisk(Beam(planes: null), wideMm));
+        var png = Path.Combine(_root, "figures", "disk.png");
 
         var (code, stdout, stderr) = Cli("render", "still", model, "--out", png, "--width-px", "1200", "--height-px", "800", "--project", _root);
 
@@ -277,11 +277,11 @@ public sealed partial class DetectorPlanesTests
                 }
             }
 
-            Assert.True(darkest < 170, $"the disc is not drawn at turn {turn:F3}: pixel ({px}, {py}) is no darker than {darkest}");
+            Assert.True(darkest < 170, $"the disk is not drawn at turn {turn:F3}: pixel ({px}, {py}) is no darker than {darkest}");
         }
     }
 
-    private static string WithDisc(string json, double radiusMm)
+    private static string WithDisk(string json, double radiusMm)
     {
         const string normal = "\"normal\": { \"value\": [-1, 0, 0] }";
 

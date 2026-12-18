@@ -178,7 +178,7 @@ public sealed class MaskAllocationTests(ITestOutputHelper output)
     private static CompiledElectrode3D[] Curved() =>
     [
         // A quarter-turn sector about z, so both caps are crossed, with a slanted profile edge
-        // (a cone), a flat one (an annular disc) and a vertical one (a cylinder).
+        // (a cone), a flat one (an annular disk) and a vertical one (a cylinder).
         new()
         {
             Name = "sector", Shape = Electrode3DShape.Revolve, Potential = 1.0, Axis = CylinderAxis.Z,

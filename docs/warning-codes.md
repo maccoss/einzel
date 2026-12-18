@@ -339,12 +339,12 @@ The single flown ion crossed the detector plane outside the declared radius.
 
 ### detector.radius-as-strip
 
-A diffusive run on a cross-section applied the detector's radius as a strip, not a disc.
+A diffusive run on a cross-section applied the detector's radius as a strip, not a disk.
 
 - **Severity:** Qualified
 - **Raised by:** `run` (diffusive and sequenced)
-- **When:** `/detector/radius` is declared, the density grid is a cross-section (not cylindrical), whatever the radius's width against the collecting face. Where the face is wider than the radius, density crossing it farther than the radius from the detector point, measured along the face, is the loss `missed the detector`; where the radius reaches past both ends of the face the strip covers it and the density loses nothing to it, and the note is still said, because a trajectory run of the same model rejects a crossing whose z puts it outside the disc. On a mirrored half - a grid whose lower y edge is at or above zero, and so reflecting - a radius whose center is off that edge is refused, since every collected cell stands for its image too. On a cylindrical grid the face coordinate is the radius, the window is the disc, and nothing is said.
-- **What to do:** Nothing if a slit is what is meant. A cross-section's density is uniform along z, so a disc cannot be measured in it; a trajectory run of the same model measures the disc, and the two modes do not count the same detector.
+- **When:** `/detector/radius` is declared, the density grid is a cross-section (not cylindrical), whatever the radius's width against the collecting face. Where the face is wider than the radius, density crossing it farther than the radius from the detector point, measured along the face, is the loss `missed the detector`; where the radius reaches past both ends of the face the strip covers it and the density loses nothing to it, and the note is still said, because a trajectory run of the same model rejects a crossing whose z puts it outside the disk. On a mirrored half - a grid whose lower y edge is at or above zero, and so reflecting - a radius whose center is off that edge is refused, since every collected cell stands for its image too. On a cylindrical grid the face coordinate is the radius, the window is the disk, and nothing is said.
+- **What to do:** Nothing if a slit is what is meant. A cross-section's density is uniform along z, so a disk cannot be measured in it; a trajectory run of the same model measures the disk, and the two modes do not count the same detector.
 - **Source:** `Einzel.Commands/DiffusionRun.cs:1162`, `Einzel.Commands/DiffusionRun.cs:1177`
 
 ## Analysis and figures of merit
@@ -1449,7 +1449,7 @@ Samples of a potential surface read outside the range its conductors hold.
 
 - **Severity:** Qualified
 - **Raised by:** `render surface`
-- **When:** Every field element is a solved geometry, so the potential is bounded by what its conductors hold (earth included), and a sample is outside that range by more than rounding. A field with no charge in it obeys the maximum principle, so the excess is the cubic interpolant overshooting beside a step on the boundary - typically where a conductor's edge meets the earthed edge of its solve - by a few percent of the step, and by an amount that depends on where the samples fall.
+- **When:** Every field element is a solved geometry, so the potential is bounded by what its conductors hold (ground included), and a sample is outside that range by more than rounding. A field with no charge in it obeys the maximum principle, so the excess is the cubic interpolant overshooting beside a step on the boundary - typically where a conductor's edge meets the grounded edge of its solve - by a few percent of the step, and by an amount that depends on where the samples fall.
 - **What to do:** Nothing: `lowest`, `highest`, the height scale, the scale bar and the drawing itself are held to the conductors' range, and `sampledLowest`, `sampledHighest` and the CSV carry what was read. A finer `cellSize` narrows where it happens and not how far.
 - **Source:** `src/Einzel.Commands/SurfaceCommand.cs`
 

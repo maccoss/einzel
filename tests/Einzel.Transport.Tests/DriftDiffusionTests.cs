@@ -745,7 +745,7 @@ public sealed class DriftDiffusionTests(ITestOutputHelper output)
         // conservation figure that a wrong weight can still nearly pass. A face's
         // flux has to be scaled by its area over the cell's volume, and in a
         // cylindrical solve those differ: the outward weight is 1 + h/2r, the inward
-        // one 1 - h/2r, and on the axis the cell is a disc rather than a ring so the
+        // one 1 - h/2r, and on the axis the cell is a disk rather than a ring so the
         // outward weight is 4 and the inward one 0.
         //
         // That four is the same factor the cylindrical Laplacian carries on the axis

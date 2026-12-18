@@ -17,7 +17,7 @@ namespace Einzel.Cli.Tests;
 /// </para>
 /// <para>
 /// <b>In the command layer because the ends are not the observed range.</b> The potential
-/// ramp is symmetric about earth, so a legend reading the lowest and highest potentials
+/// ramp is symmetric about ground, so a legend reading the lowest and highest potentials
 /// would describe a ramp the picture is not painted with - and the window that worked that
 /// out for itself kept the rule in a comment in its code-behind, which is how two surfaces
 /// come to say different things about one model.
@@ -52,22 +52,22 @@ public sealed class ColorScaleTests(ITestOutputHelper output)
         Assert.False(energy.Diverging, "energy is sequential, not diverging");
     }
 
-    /// <summary>The potential scale is symmetric about earth, not the observed range.</summary>
+    /// <summary>The potential scale is symmetric about ground, not the observed range.</summary>
     /// <remarks>
     /// <para>
     /// <b>A lens holding 0 and 500 V is drawn on a ramp running -500 to +500</b>, because
     /// stretching the ramp across what was observed puts the neutral color at 250 V and
-    /// paints an earthed tube the same as a genuinely negative one. Earth is the value a
+    /// paints a grounded tube the same as a genuinely negative one. Ground is the value a
     /// reader looks for first.
     /// </para>
     /// <para>
     /// So the discriminating assertion is that the low end is NEGATIVE on a geometry whose
-    /// every electrode is at or above earth. A legend reporting the observed range passes
+    /// every electrode is at or above ground. A legend reporting the observed range passes
     /// nothing here; one reporting the span as a width passes "high is 500" and fails this.
     /// </para>
     /// </remarks>
     [Fact]
-    public void ThePotentialScaleIsSymmetricAboutEarth()
+    public void ThePotentialScaleIsSymmetricAboutGround()
     {
         // The contours stop well short of the metal, which is ordinary: levels are chosen
         // inside the domain. Well short rather than a volt short, so the two are genuinely
@@ -115,7 +115,7 @@ public sealed class ColorScaleTests(ITestOutputHelper output)
         // reaches a little PAST the metal. The wider is what is stated, since a scale has to
         // contain everything drawn on it.
         var outcome = Outcome(
-            conductors: [Rod("plate", -400.0, 0.0), Rod("earth", 0.0, 0.0)],
+            conductors: [Rod("plate", -400.0, 0.0), Rod("ground", 0.0, 0.0)],
             equipotentials: [Level(-401.6), Level(-200.0), Level(0.0)],
             lowVolts: -401.6,
             highVolts: 0.0);
@@ -133,7 +133,7 @@ public sealed class ColorScaleTests(ITestOutputHelper output)
     /// <remarks>
     /// <b>The seventh place this has had to be said.</b> A quadrupole's rods hold zero volts
     /// of DC and all of their potential as drive, so a scale built from the DC would report
-    /// a mass filter's metal as an earthed box - and the picture beside it would be four
+    /// a mass filter's metal as a grounded box - and the picture beside it would be four
     /// rods in four colors against a legend saying they are all at zero.
     /// </remarks>
     [Fact]
@@ -160,11 +160,11 @@ public sealed class ColorScaleTests(ITestOutputHelper output)
     /// <b>Three cases, and each is a different way of having nothing to say.</b> A diffusive
     /// model computes a density and has no trajectories, so an energy row under it would
     /// state a range over an empty set - the same argument RND-8 makes about drawing the
-    /// paths themselves. A geometry whose every electrode sits at earth has no potential
+    /// paths themselves. A geometry whose every electrode sits at ground has no potential
     /// range. And a bundle with neither has no legend at all.
     /// </para>
     /// <para>
-    /// The earthed case is the one a plausible implementation gets wrong: the span the
+    /// The grounded case is the one a plausible implementation gets wrong: the span the
     /// shading divides by falls back to one volt so the fraction cannot divide by zero, and
     /// a legend reading that would invent a range of -1 to 1 V for a model that has none.
     /// </para>
@@ -181,11 +181,11 @@ public sealed class ColorScaleTests(ITestOutputHelper output)
         Assert.DoesNotContain(
             ViewportPicture.Scales(diffusive), s => s.Quantity == "energy");
 
-        var earthed = Outcome(conductors: [Rod("housing", 0.0, 0.0), Rod("wall", 0.0, 0.0)]);
+        var grounded = Outcome(conductors: [Rod("housing", 0.0, 0.0), Rod("wall", 0.0, 0.0)]);
 
-        output.WriteLine($"earthed geometry: {ViewportPicture.Scales(earthed).Count} scales");
+        output.WriteLine($"grounded geometry: {ViewportPicture.Scales(grounded).Count} scales");
 
-        Assert.Empty(ViewportPicture.Scales(earthed));
+        Assert.Empty(ViewportPicture.Scales(grounded));
         Assert.Empty(ViewportPicture.Scales(Outcome()));
     }
 

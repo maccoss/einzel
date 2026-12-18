@@ -31,8 +31,9 @@ namespace Einzel.Cli.Tests;
 /// edited); a line carrying the marker <c>legacy-spelling</c>, and a file carrying
 /// <c>legacy-spelling: file</c> near its top, which is how the old spellings that are still
 /// <em>read</em> can be named; links; and <c>METRE</c> in capitals, which is the unit's name
-/// in a STEP file and ISO's to spell. Vocabulary is not spelling, and is not looked at:
-/// "earthed", "disc" and "towards" pass.
+/// in a STEP file and ISO's to spell. Two words that are vocabulary and not spelling are
+/// looked for because they were asked for by name: a potential reference is "ground" and a
+/// round plate a "disk". Other vocabulary is not looked at: "towards" passes.
 /// </para>
 /// </remarks>
 public sealed partial class AmericanSpellingTests(ITestOutputHelper output)
@@ -88,6 +89,8 @@ public sealed partial class AmericanSpellingTests(ITestOutputHelper output)
         new("^.*grey(s|ed|ing|scale|ish|er|est)?$"),
         new("^.*(judgement|acknowledgement)(s|al)?$"),
         new("^(ageing|maths|anticlockwise|whilst|amongst|speciality|orientated)$"),
+        new("^earth(s|ed|ing)?$"),
+        new("^disc(s)?$"),
         new("^.*(skil|wil)ful(ly)?$"),
         new("^.*sceptic(s|al|ally|ism)?$"),
         new("^.*focuss(ed|ing|es)$"),
@@ -238,6 +241,10 @@ public sealed partial class AmericanSpellingTests(ITestOutputHelper output)
     [InlineData("catalogue")]
     [InlineData("neighbouring")]
     [InlineData("polarisability")]
+    [InlineData("an earthed box")]
+    [InlineData("held at earth")]
+    [InlineData("\"shape\": \"disc\"")]
+    [InlineData("TwoDiscsAtTheSamePotential")]
     [InlineData("12 per cent")]
     [InlineData("/// the second ten per\n/// cent slower")]
     public void ABritishSpellingIsSeen(string text) => Assert.NotEmpty(Find(text));
@@ -253,7 +260,8 @@ public sealed partial class AmericanSpellingTests(ITestOutputHelper output)
     [InlineData("SI_UNIT(.MILLI.,.METRE.)")]
     [InlineData("see https://example.org/colour/centre for the behaviour")]
     [InlineData("the key was centreX before 0.33 (legacy-spelling)")]
-    [InlineData("earthed, disc, towards, afterwards, cancellation")]
+    [InlineData("grounded, disk, towards, afterwards, cancellation")]
+    [InlineData("discard a discrete discovery; unearthing it")]
     public void AnAmericanOrSharedSpellingIsNot(string text)
     {
         // The link case has a British word outside its link on purpose, to show the rest of

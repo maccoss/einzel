@@ -40,7 +40,11 @@ public static class LegacySpelling
     /// <summary>The old spelling of a study's <c>minimize</c>, still accepted.</summary>
     public const string Minimize = "minimise";
 
-    /// <summary>Model keys as they were spelled before 0.33, with what each is now.</summary>
+    /// <summary>
+    /// Model keys as they were spelled before 0.33, with what each is now. Two words were
+    /// also changed that are vocabulary and not spelling, and one of them was a value: see
+    /// <see cref="ModelValues"/>.
+    /// </summary>
     public static IReadOnlyDictionary<string, string> ModelKeys { get; } =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -50,6 +54,16 @@ public static class LegacySpelling
             ["tiltCentreX"] = "tiltCenterX",
             ["tiltCentreZ"] = "tiltCenterZ",
             ["centre"] = "center",
+        };
+
+    /// <summary>
+    /// Model values as they were spelled before 0.33, by the key they are values of, with
+    /// what each is now. A round electrode's shape was the one.
+    /// </summary>
+    public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> ModelValues { get; } =
+        new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)
+        {
+            ["shape"] = new Dictionary<string, string>(StringComparer.Ordinal) { ["disc"] = "disk" },
         };
 
     /// <summary>
@@ -80,6 +94,24 @@ public static class LegacySpelling
     public static string? ModelKeyNow(string key) =>
         ModelKeys.TryGetValue(key, out var now) ? now : null;
 
+    /// <summary>The present spelling of a model value that was spelled otherwise before 0.33.</summary>
+    /// <param name="key">The property the value is a value of.</param>
+    /// <param name="value">The value as written.</param>
+    /// <returns>The present spelling, or null if the value was never one of the old ones.</returns>
+    public static string? ModelValueNow(string key, string? value) =>
+        value is not null && ModelValues.TryGetValue(key, out var values) && values.TryGetValue(value, out var now)
+            ? now
+            : null;
+
+    /// <summary>What a refusal says of a value spelled the way it was before 0.33.</summary>
+    /// <param name="was">The value as written.</param>
+    /// <param name="now">Its present spelling.</param>
+    /// <returns>A sentence for an error's suggestion.</returns>
+    public static string RespelledValueAdvice(string was, string now) =>
+        $"'{was}' is spelled '{now}' from schema {FirstAmericanVersion} on. Write it that way, or declare "
+        + "the schema version the document was written for; a document that declares an earlier "
+        + "version is still read with the old spelling";
+
     /// <summary>
     /// A model document's text with its old keys respelled, if it declares a schema version
     /// from before 0.33. Any other text is returned as it came.
@@ -95,7 +127,7 @@ public static class LegacySpelling
     {
         ArgumentNullException.ThrowIfNull(json);
 
-        if (!Mentions(json, ModelKeys))
+        if (!Mentions(json, ModelKeys) && !MentionsValue(json))
         {
             return json;
         }
@@ -108,7 +140,7 @@ public static class LegacySpelling
             return json;
         }
 
-        return Respell(root, ModelKeys, isNamedByTheAuthor: false).ToJsonString();
+        return Respell(root, ModelKeys, isNamedByTheAuthor: false, ModelValues).ToJsonString();
     }
 
     /// <summary>
@@ -167,6 +199,22 @@ public static class LegacySpelling
         return false;
     }
 
+    private static bool MentionsValue(string json)
+    {
+        foreach (var values in ModelValues.Values)
+        {
+            foreach (var value in values.Keys)
+            {
+                if (json.Contains("\"" + value + "\"", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private static JsonNode? Parse(string json)
     {
         try
@@ -186,7 +234,11 @@ public static class LegacySpelling
     /// are the author's own names. A key present in both spellings is left as it is, so the
     /// reader refuses the old one by name.
     /// </summary>
-    private static JsonNode Respell(JsonNode node, IReadOnlyDictionary<string, string> keys, bool isNamedByTheAuthor)
+    private static JsonNode Respell(
+        JsonNode node,
+        IReadOnlyDictionary<string, string> keys,
+        bool isNamedByTheAuthor,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? values = null)
     {
         switch (node)
         {
@@ -201,9 +253,22 @@ public static class LegacySpelling
                             ? respelled
                             : name;
 
+                    // A value of one of the keys whose values were respelled, where the key
+                    // is the format's and not a name the author chose.
+                    if (!isNamedByTheAuthor
+                        && values is not null
+                        && value is JsonValue written
+                        && written.TryGetValue<string>(out var text)
+                        && values.TryGetValue(name, out var respellings)
+                        && respellings.TryGetValue(text, out var valueNow))
+                    {
+                        copy[now] = valueNow;
+                        continue;
+                    }
+
                     copy[now] = value is null
                         ? null
-                        : Respell(value, keys, !isNamedByTheAuthor && NamedByTheAuthor.Contains(name));
+                        : Respell(value, keys, !isNamedByTheAuthor && NamedByTheAuthor.Contains(name), values);
                 }
 
                 return copy;
@@ -213,7 +278,7 @@ public static class LegacySpelling
 
                 foreach (var item in items)
                 {
-                    array.Add(item is null ? null : Respell(item, keys, isNamedByTheAuthor: false));
+                    array.Add(item is null ? null : Respell(item, keys, isNamedByTheAuthor: false, values));
                 }
 
                 return array;

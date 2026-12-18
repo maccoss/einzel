@@ -453,10 +453,10 @@ public sealed class SolveMemoryTests(MeasuredBuilds builds, ITestOutputHelper ou
             Tolerance = 1e-10,
             Electrodes =
             [
-                Disc("xPlus", 0.0045, 0.0, 100.0),
-                Disc("xMinus", -0.0045, 0.0, 100.0),
-                Disc("yPlus", 0.0, 0.0045, -100.0) with { Taps = tap },
-                Disc("yMinus", 0.0, -0.0045, -100.0) with { Taps = tap },
+                Disk("xPlus", 0.0045, 0.0, 100.0),
+                Disk("xMinus", -0.0045, 0.0, 100.0),
+                Disk("yPlus", 0.0, 0.0045, -100.0) with { Taps = tap },
+                Disk("yMinus", 0.0, -0.0045, -100.0) with { Taps = tap },
             ],
             Drives = driven ? [new CompiledDrive(1.0e6, DriveWaveform.Sinusoid, 0.5)] : [],
         };
@@ -682,10 +682,10 @@ public sealed class SolveMemoryTests(MeasuredBuilds builds, ITestOutputHelper ou
             Potential = v,
         };
 
-    private static CompiledElectrode Disc(string name, double x, double y, double volts) => new()
+    private static CompiledElectrode Disk(string name, double x, double y, double volts) => new()
     {
         Name = name,
-        Shape = ElectrodeShape.Disc,
+        Shape = ElectrodeShape.Disk,
         CenterX = x,
         CenterY = y,
         Radius = 0.002,

@@ -54,7 +54,7 @@ public sealed class AstralMirrorStudy(ITestOutputHelper output)
     /// <remarks>
     /// U0 is grounded and is the profile's entrance. U1 is strongly accelerating — negative
     /// for a positive ion, so the beam is sped up on entry, which is what provides the
-    /// spatial focusing. U2 is still below earth; U3 and U4 straddle the beam energy, so an
+    /// spatial focusing. U2 is still below ground; U3 and U4 straddle the beam energy, so an
     /// ion at the nominal 4 keV turns between them.
     /// </remarks>
     private static readonly string[] Names = ["stage1", "stage2", "stage3", "stage4"];

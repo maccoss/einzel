@@ -135,7 +135,7 @@ Checks with no tolerance at all, which are the strongest kind available.
   conservative only between cells of equal volume, and in an axisymmetric solve a
   cell is a ring. Weighting each radial face by its own area over the cell's volume
   closes it exactly — and the weight on the axis is **4**, because the cell there is
-  a disc rather than a ring. Asserted on the weights themselves as well as on the
+  a disk rather than a ring. Asserted on the weights themselves as well as on the
   population, because a conservation figure can be nearly right with a wrong weight
   and the exact 4 cannot.
 - **A conductor takes and never gives**: with the density on the far side of a face

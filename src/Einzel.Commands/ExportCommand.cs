@@ -409,7 +409,7 @@ public static class ExportCommand
     /// because a gray mesh of eleven identical-looking plates is not much use for a figure and
     /// the number a reader wants to color by is the one the model declared. The drive
     /// amplitude is written too where there is one: an electrode holding zero DC and all of its
-    /// potential as RF reads as earthed otherwise, which is the mistake this project has made
+    /// potential as RF reads as grounded otherwise, which is the mistake this project has made
     /// six times.
     /// </para>
     /// </remarks>

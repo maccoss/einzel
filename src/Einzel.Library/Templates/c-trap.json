@@ -70,7 +70,7 @@
       "unit": "V",
       "minimum": -2000.0,
       "maximum": 2000.0,
-      "description": "A SIMPLIFICATION of what the paper describes, and the difference matters. The instrument pulses 1200 V on the push-out electrode, 1000 V on the pull-out and 1100 V on the upper and lower - a common 1100 V float, which is the acceleration toward the analyzer, with 100 V either side of it to drive ions to the slit. This template has the differential and not the float, because the float needs a downstream reference the document cannot declare: the patent lenses 310 and liner 380. Pushing from the outer rod against earth is that differential written one-sided; the bound is 2 kV so the sourced numbers are reachable."
+      "description": "A SIMPLIFICATION of what the paper describes, and the difference matters. The instrument pulses 1200 V on the push-out electrode, 1000 V on the pull-out and 1100 V on the upper and lower - a common 1100 V float, which is the acceleration toward the analyzer, with 100 V either side of it to drive ions to the slit. This template has the differential and not the float, because the float needs a downstream reference the document cannot declare: the patent lenses 310 and liner 380. Pushing from the outer rod against ground is that differential written one-sided; the bound is 2 kV so the sourced numbers are reachable."
     },
     "launchHalfTurns": {
       "value": 0.125,

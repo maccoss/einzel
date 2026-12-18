@@ -737,7 +737,7 @@ public static class GeometryBuilder3D
     /// Nodes only, for the reason the plane gives: a face node is fixed either way and the face
     /// is never a cut target. "Holds something other than zero" is the overlap check's reading,
     /// asked of the electrode against itself stripped of its excitation. A Neumann face is a
-    /// mirror and takes no part - <c>astral-3d</c>'s earthed boards end on its Neumann z faces
+    /// mirror and takes no part - <c>astral-3d</c>'s grounded boards end on its Neumann z faces
     /// and flip between fixed and free at zero volts, which is an ordinary cut cell - and neither
     /// does a zero-volt electrode against a grounded face, since either answer is zero.
     /// </para>

@@ -183,7 +183,7 @@ public sealed record PotentialSurface
     public double SampledHighest { get; init; }
 
     /// <summary>
-    /// The lowest value the field can take on this plane, from what the conductors hold (earth
+    /// The lowest value the field can take on this plane, from what the conductors hold (ground
     /// included), in <see cref="Unit"/>: the lowest of the per-node bounds; null where that is not
     /// known - a model with an analytic element, which fills all space and has no such bound. See
     /// <c>FieldProbe.AppliedRangeAt</c>.
@@ -259,7 +259,7 @@ public sealed record PotentialSurface
     /// <remarks>
     /// The scale and the bar are made from the conductors' range, so a surface drawn from the
     /// raw samples stood past its own bar wherever the interpolant overshot - the einzel lens
-    /// dipped 32 V below an earth it cannot go below. The drawing agrees with its scale; the
+    /// dipped 32 V below a ground it cannot go below. The drawing agrees with its scale; the
     /// raw value is <see cref="At"/>, which is what the CSV carries.
     /// </remarks>
     public double Drawn(int i, int j)
@@ -341,7 +341,7 @@ public sealed record SurfaceOutcome
     public double? ChargeNumber { get; init; }
 
     /// <summary>
-    /// The height scale: millimeters of drawn height per volt (or per electronvolt). Earth - zero -
+    /// The height scale: millimeters of drawn height per volt (or per electronvolt). Ground - zero -
     /// is drawn at the height of the plane itself.
     /// </summary>
     public required double HeightMmPerUnit { get; init; }
@@ -373,7 +373,7 @@ public sealed record SurfaceOutcome
     public required double SampledHighest { get; init; }
 
     /// <summary>
-    /// The lowest value the conductors hold, earth included, in <see cref="Unit"/>; absent where
+    /// The lowest value the conductors hold, ground included, in <see cref="Unit"/>; absent where
     /// the model has an analytic element, which has no such bound.
     /// </summary>
     public required double? AppliedLowest { get; init; }
@@ -998,7 +998,7 @@ public static class SurfaceCommand
                     "render.interpolant-overshoot",
                     string.Create(
                         CultureInfo.InvariantCulture,
-                        $"the samples reach {values[worst]:G6} {unit} at {Name(across)} = {us[worst / nv]:G6} mm, {Name(deep)} = {vs[worst % nv]:G6} mm, {over:G4} {unit} outside the {nodeLow![worst]:G6} to {nodeHigh![worst]:G6} {unit} the conductors hold there: a field with no charge in it is nowhere outside what its boundary holds, so that is the interpolant overshooting beside a step in what the boundary holds - at a conductor's face, and most where its edge meets the earthed edge of its solve - and not the field. The range stated, the height scale and the scale bar are the conductors' range, and the drawing is held to it: the surface is drawn no further than its bar. The raw readings are in the CSV and in sampledLowest and sampledHighest"),
+                        $"the samples reach {values[worst]:G6} {unit} at {Name(across)} = {us[worst / nv]:G6} mm, {Name(deep)} = {vs[worst % nv]:G6} mm, {over:G4} {unit} outside the {nodeLow![worst]:G6} to {nodeHigh![worst]:G6} {unit} the conductors hold there: a field with no charge in it is nowhere outside what its boundary holds, so that is the interpolant overshooting beside a step in what the boundary holds - at a conductor's face, and most where its edge meets the grounded edge of its solve - and not the field. The range stated, the height scale and the scale bar are the conductors' range, and the drawing is held to it: the surface is drawn no further than its bar. The raw readings are in the CSV and in sampledLowest and sampledHighest"),
                     WarningSeverity.Qualified));
             }
         }
@@ -1164,7 +1164,7 @@ public static class SurfaceCommand
     /// <param name="request">The request, for the relief or an explicit scale.</param>
     /// <returns>Millimeters of drawn height per volt (or electronvolt).</returns>
     /// <remarks>
-    /// The range is measured from earth as well as across the values, so a surface that never
+    /// The range is measured from ground as well as across the values, so a surface that never
     /// crosses zero is still drawn with zero at the plane - the height then reads as a potential
     /// rather than as a difference from an arbitrary floor.
     /// </remarks>
@@ -1197,7 +1197,7 @@ public static class SurfaceCommand
     /// <remarks>
     /// <para>
     /// The picture's own frame: x runs along the across axis, y is the drawn height (volts times
-    /// the scale), z runs along or against the deep axis. Earth is at y = 0, the plane itself.
+    /// the scale), z runs along or against the deep axis. Ground is at y = 0, the plane itself.
     /// </para>
     /// <para>
     /// <b>The surface writes depth and the mesh is tested against it with a bias</b>, so lines on
@@ -1353,7 +1353,7 @@ public static class SurfaceCommand
 
         var lines = WireMesh(surface, mmPerUnit, meshLines, Ramp, out drawn);
 
-        // The plane itself at earth, so a reader can see where zero is drawn.
+        // The plane itself at ground, so a reader can see where zero is drawn.
         var (fr, fg, fb) = (0.55, 0.55, 0.58);
         var (a0, a1, d0, d1) = (surface.Across[0], surface.Across[^1], zs[0], zs[^1]);
         lines.Add(new PictureLine([a0, 0, d0, a1, 0, d0, a1, 0, d1, a0, 0, d1, a0, 0, d0], fr, fg, fb));
@@ -1761,10 +1761,10 @@ public static class SurfaceCommand
         public static LabelScale Of(double low, double high) =>
             For(Math.Max(double.IsFinite(low) ? Math.Abs(low) : 0.0, double.IsFinite(high) ? Math.Abs(high) : 0.0), high - low);
 
-        /// <summary>The scale for the labels of a bar drawn from earth to a range's ends.</summary>
+        /// <summary>The scale for the labels of a bar drawn from ground to a range's ends.</summary>
         /// <param name="low">The range's lower end.</param>
         /// <param name="high">Its upper end.</param>
-        /// <returns>The choice, from the span the bar actually draws: earth to the farther end.</returns>
+        /// <returns>The choice, from the span the bar actually draws: ground to the farther end.</returns>
         /// <remarks>
         /// A surface's bar runs from <c>min(low, 0)</c> to <c>max(high, 0)</c>, and its labels are
         /// read against that: precision taken from <c>high - low</c> alone labeled a 0 to 1234.5 V
@@ -2074,7 +2074,7 @@ public static class SurfaceCommand
     }
 
     /// <summary>
-    /// A curtain down each edge of the sampled rectangle, from the surface to the plane at earth.
+    /// A curtain down each edge of the sampled rectangle, from the surface to the plane at ground.
     /// </summary>
     /// <remarks>
     /// Without it, an electrode running out to the edge of the box - an einzel lens's tube to the
@@ -2281,9 +2281,9 @@ public static class SurfaceCommand
     /// <param name="unit">The unit, after each label.</param>
     /// <returns>Each value, with its label or null where it shares the label above it.</returns>
     /// <remarks>
-    /// Two marks a rounding apart - on a bar from earth to 1000 V, the top and a plateau a
+    /// Two marks a rounding apart - on a bar from ground to 1000 V, the top and a plateau a
     /// nanovolt below it - write the same text, and the first version dropped the repeat together
-    /// with its tick on a flat scale: a requested mark, earth or a plateau, gone without a word.
+    /// with its tick on a flat scale: a requested mark, ground or a plateau, gone without a word.
     /// Every mark is kept; repeated text is merged into the one label.
     /// </remarks>
     internal static IReadOnlyList<(double Value, string? Label)> ScaleMarks(double low, double high, IEnumerable<double> values, string unit)
@@ -2307,7 +2307,7 @@ public static class SurfaceCommand
     }
 
     /// <summary>
-    /// The values labeled on the vertical scale, in the order they are chosen: earth, the two
+    /// The values labeled on the vertical scale, in the order they are chosen: ground, the two
     /// ends, then the plateaus by size - each kept only where its label has room.
     /// </summary>
     /// <param name="low">The lowest value of the surface.</param>
@@ -2317,11 +2317,11 @@ public static class SurfaceCommand
     /// <param name="textHeightPx">The height of a label's text, in pixels.</param>
     /// <returns>The values to label.</returns>
     /// <remarks>
-    /// <b>Earth first, always.</b> The bar runs from the lower of the lowest value and zero to
+    /// <b>Ground first, always.</b> The bar runs from the lower of the lowest value and zero to
     /// the higher of the highest and zero, so zero is on it; it is the level the picture is
     /// drawn about and the one a reader looks for. Both ends used to be labeled whatever they
-    /// collided with and earth only if it had room, so a minimum a hair below zero took the
-    /// foot's label and left <c>0 V</c> out. An end that would sit on top of earth gives way.
+    /// collided with and ground only if it had room, so a minimum a hair below zero took the
+    /// foot's label and left <c>0 V</c> out. An end that would sit on top of ground gives way.
     /// </remarks>
     public static IReadOnlyList<double> ScaleTicks(
         double low, double high, IEnumerable<double> plateaus, Func<double, double> rowOf, double textHeightPx)
@@ -2407,7 +2407,7 @@ public static class SurfaceCommand
     /// <returns>Volts; zero for a model with no electrodes.</returns>
     /// <remarks>
     /// Over every state and every tap, because reading the DC alone - the recurring way this
-    /// project has read a driven electrode as earthed - made an RF-only model at rest look like
+    /// project has read a driven electrode as grounded - made an RF-only model at rest look like
     /// a model of nothing, so its rounding was stretched to the full relief.
     /// </remarks>
     public static double PeakElectrodePotential(Core.Model.CompiledModel model)
@@ -2517,7 +2517,7 @@ public static class SurfaceCommand
                 $"einzel render surface: the {outcome.Height} on the {outcome.Plane} plane at {outcome.OffsetMm:G6} mm, {outcome.AcrossAxis} from {outcome.AcrossMm[0]:G6} to {outcome.AcrossMm[1]:G6} mm across and {outcome.DeepAxis} from {outcome.DeepMm[0]:G6} to {outcome.DeepMm[1]:G6} mm deep, {outcome.Samples[0]} by {outcome.Samples[1]} samples, drawn as height in the {outcome.View} view; {when}; conductors are flat plateaus at their own potential")),
             ("Scale", string.Create(
                 invariant,
-                $"height {outcome.HeightMmPerUnit:G6} mm per {outcome.Unit} ({outcome.UnitsPerMm:G6} {outcome.Unit} per drawn mm), earth at the plane; drawn values from {outcome.Lowest:G6} to {outcome.Highest:G6} {outcome.Unit}")),
+                $"height {outcome.HeightMmPerUnit:G6} mm per {outcome.Unit} ({outcome.UnitsPerMm:G6} {outcome.Unit} per drawn mm), ground at the plane; drawn values from {outcome.Lowest:G6} to {outcome.Highest:G6} {outcome.Unit}")),
         };
 
         // Numbered keywords, with the conductor's name in the text: a PNG keyword is at most 79

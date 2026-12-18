@@ -795,7 +795,7 @@ public sealed record DetectorDocument
     public DirectionValue? Normal { get; init; }
 
     /// <summary>
-    /// Optional: the radius of the detector, a disc in the plane centered on
+    /// Optional: the radius of the detector, a disk in the plane centered on
     /// <see cref="PlanePoint"/>. Absent means the whole plane collects, which is what
     /// every earlier document had.
     /// </summary>
@@ -916,7 +916,7 @@ public sealed record DetectorPlaneDocument
     public DirectionValue? Normal { get; init; }
 
     /// <summary>
-    /// Optional: the radius of this detector, a disc in the plane centered on its plane
+    /// Optional: the radius of this detector, a disk in the plane centered on its plane
     /// point. Absent means the whole plane collects. A crossing outside it ends the flight
     /// and is the loss <c>missed</c> followed by the plane's name.
     /// </summary>
@@ -1191,7 +1191,7 @@ public sealed record GasDocument
 /// <remarks>
 /// Both numbers are approximation knobs rather than conveniences, so both are
 /// declarable and both are reported on the result: the node count sets how well the
-/// packet is resolved, and the padding sets how nearly the earthed box stands in for
+/// packet is resolved, and the padding sets how nearly the grounded box stands in for
 /// free space. They pull against each other at a fixed cost, which is what makes them
 /// worth stating rather than burying.
 /// </remarks>
@@ -1205,7 +1205,7 @@ public sealed record SpaceChargeGridDocument
 
     /// <summary>Box half-width as a multiple of the packet's RMS radius.</summary>
     /// <remarks>
-    /// A packet in flight is in free space and this puts it in an earthed box.
+    /// A packet in flight is in free space and this puts it in a grounded box.
     /// Centering the box on the packet is what keeps that cheap - a centered
     /// distribution induces almost no field at its own center - and this buys the
     /// residual down, at the cost of resolving the packet with fewer cells.

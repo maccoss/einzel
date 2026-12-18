@@ -157,7 +157,7 @@ public sealed class LegendRowTests(ITestOutputHelper output)
     /// <summary>The two ramps are different ramps.</summary>
     /// <remarks>
     /// The control for the rest: a row that ignored <see cref="ColorScale.Diverging"/> would
-    /// pass every assertion above and paint a potential scale in viridis, so an earthed
+    /// pass every assertion above and paint a potential scale in viridis, so a grounded
     /// electrode would be drawn in the color the legend gives to the middle of nothing.
     /// </remarks>
     [Fact]

@@ -441,7 +441,7 @@ Multigrid assumes coarsening preserves the problem. An interior electrode — a
 rod, an aperture — occupies a fixed physical size, so each coarsening halves how
 many nodes represent it, and past a few levels it is not represented at all. The
 coarse grid then solves a *different* problem, and prolonging its correction back
-drives the iteration apart. Four discs in a box reached **1e134 V**.
+drives the iteration apart. Four disks in a box reached **1e134 V**.
 
 The tell, before divergence, is a convergence factor that **worsens with
 refinement** instead of holding steady. A healthy V-cycle is grid-independent;
@@ -455,7 +455,7 @@ Three fixes were tried. Only the third works, and the failures are instructive:
 - **A flat depth floor** stops small grids coarsening at all, costing a
   33-node case its multigrid entirely.
 - **A total fixed-node retention ratio** fails for a subtle reason worth knowing:
-  a disc loses three quarters of its nodes per level, which is *exactly* the rate
+  a disk loses three quarters of its nodes per level, which is *exactly* the rate
   healthy coarsening produces, so the ratio stays flat right up until the rod
   vanishes. Counting only **interior** fixed nodes separates the case that must be
   limited from the case that must not.
@@ -844,7 +844,7 @@ count crossing a face is created on one side and destroyed on the other.
 
 The weight a face needs is `A_face · h / V`, identically 1 in the plane and
 `1 ± h/2r` in a cylindrical one. **On the axis it is 4** — the inner face has no
-area, so the cell is a disc rather than a ring. That is the *same* factor of four
+area, so the cell is a disk rather than a ring. That is the *same* factor of four
 the Laplacian carries on the axis, and it was already documented, one file away, as
 the thing a plane operator gets wrong there.
 
@@ -931,7 +931,7 @@ been the bug three separate times, in three unrelated places:
   empty list. `converged: true`, exit 0, for a field it never touched.
 - **`einzel solve`, 2-D.** Fixed in three dimensions and still wrong in two: it
   built one mask from the electrodes' DC potentials. For the shipped `quadrupole-rf`,
-  whose every electrode holds zero DC, that was a solve of an earthed box — **peak
+  whose every electrode holds zero DC, that was a solve of a grounded box — **peak
   potential 0 V, zero cycles, converged, exit 0.**
 - **`ModelValidator.CanDoWork`.** A source at rest is legal exactly when some field
   could accelerate it, and the test was `Electrodes.Any(e => e.Potential != 0)`. So
@@ -941,7 +941,7 @@ been the bug three separate times, in three unrelated places:
   same bug wearing the opposite mask, one over-refusing and one under-refusing.
 
 **Why it keeps happening.** `e.Potential` is the obvious spelling, it is correct for
-every DC device, and every failure is silent and confident: an earthed box solves
+every DC device, and every failure is silent and confident: a grounded box solves
 fine, and a refusal names a plausible-sounding constraint. Nothing about the
 symptom points at the drive.
 
@@ -949,7 +949,7 @@ The generalizable rule is the one already recorded under *the evidence was compu
 and then thrown away*: **when a quantity has two parts, the shortest spelling must
 not be the one that silently drops a part.** `IsDriven` exists on both electrode
 records precisely so the complete question has a short name. It is worth grepping
-for `.Potential` the next time something driven behaves as though it were earthed.
+for `.Potential` the next time something driven behaves as though it were grounded.
 
 ## The refinement ladder tightened a floor into meaninglessness
 
@@ -1026,7 +1026,7 @@ This is the fourth appearance of the same pattern, and the third in this one fun
 4. `CanDoWork` reads the base potentials and not the **stages**.
 
 The repository's own advice was already written down - *"grep for `.Potential` the next
-time something driven behaves as though it were earthed"* - and it is not enough, because
+time something driven behaves as though it were grounded"* - and it is not enough, because
 the fourth case is not about the drive at all. The wider statement: **a check that asks
 what an instrument is doing must ask over every configuration the instrument has**, and a
 sequenced one has as many configurations as it has stages.
@@ -4530,7 +4530,7 @@ for the new caller.
 
 The `revolve` primitive decides what each edge of a profile sweeps into. An edge whose radius
 varies with the axial coordinate makes a cone, one parallel to the axis a cylinder, one
-**perpendicular** an annular disc — and only the disc is handled separately, because for it
+**perpendicular** an annular disk — and only the disk is handled separately, because for it
 the quadratic that finds a link's crossing degenerates. The first version asked
 `if (dh == 0.0)`.
 
@@ -4539,7 +4539,7 @@ rounding.** The C-trap's inner rod traces a hyperbola from `-rodHalfWidth` to `+
 and then closes with a corner at the same half-width. The run's last vertex arrives at
 `3.0000000000000009` mm; the corner is written `3.0000000000000001`. The edge between them
 slopes by **8.7e-19 m** over three millimeters of radius. Tested against zero that is not a
-disc but a cone of slope 2e15, whose quadratic is so ill-conditioned that its root is lost
+disk but a cone of slope 2e15, whose quadratic is so ill-conditioned that its root is lost
 or displaced by a quarter of the link.
 
 **What made it expensive is that the other face of the same rod was exactly flat**, because

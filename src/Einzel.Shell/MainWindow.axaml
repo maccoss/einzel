@@ -230,7 +230,7 @@
         recompute the number for themselves.
 
         What each row says is ViewportPicture.Scales' decision, not this window's - the
-        potential ramp is symmetric about earth rather than stretched across the observed
+        potential ramp is symmetric about ground rather than stretched across the observed
         range, and a legend that worked that out for itself would be a second copy of a rule
         the picture already applies. Rows appear only where they mean something, so a
         diffusive model shows no energy scale.

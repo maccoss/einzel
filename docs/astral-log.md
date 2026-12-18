@@ -770,7 +770,7 @@ template's zero padding costs about 11 percent of the answer, and the caveat is 
 an order of magnitude too small to matter for the question this model exists to ask.
 
 **And grounding those faces instead is not a slightly different answer, it is a different
-instrument.** With `lowerZEdge`/`upperZEdge` removed, the domain walls become earthed
+instrument.** With `lowerZEdge`/`upperZEdge` removed, the domain walls become grounded
 plates 10 mm from where the ion is trying to turn round, and the mirror stack at kilovolts
 against them digs an axial well the ion simply sits in: **z = 168.0 mm at c = 0.10 and
 169.1 mm at c = 0.80**, launched at 167.5, for the whole 450 µs. It does not drift at all.
@@ -5736,16 +5736,16 @@ cannot see this solution, and section 69's claim that it would is withdrawn.
 0.04 kV. At 340 mm it is 1.15 kV low (4.75 against 5.90), and from 150 to 210 mm it is too
 shallow by up to 0.76 kV. The first is the back of the mirror: electrode 4 ended at 355 mm
 with the grounded domain edge 11 mm behind it, and **the figure shows electrode 4 wrapping
-round into the mirror's back wall** - the end of the mirror is at `U4`, not at earth. The
+round into the mirror's back wall** - the end of the mirror is at `U4`, not at ground. The
 second is a gap between electrodes 0 and 1 that the figure shows and the model does not have.
 
 **E21 asked whether the back end matters for the focusing, and it does.** At the E19 solution:
 
 | back end | c1 | c2 | c3 | c4 | axis 320 | axis 340 |
 | --- | --- | --- | --- | --- | --- | --- |
-| e4 to 355, earth at 366 (E19) | +0.0001 | −0.0066 | +0.0001 | 5.2 | 5.34 | 4.75 |
-| e4 to 355, earth at 406 | −0.0115 | −0.0315 | −0.096 | 4.5 | 5.45 | 5.25 |
-| e4 to 395, earth at 406 | −0.0243 | −0.0559 | −0.171 | 3.9 | **5.59** | **5.88** |
+| e4 to 355, ground at 366 (E19) | +0.0001 | −0.0066 | +0.0001 | 5.2 | 5.34 | 4.75 |
+| e4 to 355, ground at 406 | −0.0115 | −0.0315 | −0.096 | 4.5 | 5.45 | 5.25 |
+| e4 to 395, ground at 406 | −0.0243 | −0.0559 | −0.171 | 3.9 | **5.59** | **5.88** |
 | figure | | | | | 5.52 | 5.90 |
 
 A long electrode 4 reproduces the figure's back end to 0.07 kV - and moves `c3` by 0.17 and
@@ -5761,13 +5761,13 @@ any flight (E22a, E23a):
 
 | | axis 320 / 340 mm | axis 150-230 rms | rms, all 16 points |
 | --- | --- | --- | --- |
-| E19 layout: flat electrode 4 to 355, earth at 366 | 5.34 / 4.75 | 0.421 kV | 0.400 kV |
+| E19 layout: flat electrode 4 to 355, ground at 366 | 5.34 / 4.75 | 0.421 kV | 0.400 kV |
 | electrode 4 wraps into a back wall at `U4` | 5.60 / 5.93 | 0.421 | 0.295 |
 | + electrode 0 stops 8.6 mm short of electrode 1 | 5.60 / 5.93 | **0.228** | **0.184** |
 | figure | 5.52 / 5.90 | | |
 
 The back wall is what the upper panel of the figure shows; *where* it is does not matter (a
-wall at 360, 380 or 395 mm, or a long flat plate with earth behind, all give the axis to 0.05
+wall at 360, 380 or 395 mm, or a long flat plate with ground behind, all give the axis to 0.05
 kV), so 360 mm is a convention. The e0-e1 gap is not published (the lower panel draws only the
 live electrodes) and 8.6 mm - the width of the figure's other small gaps - is what the axis
 across 150-230 mm chooses over 5.3 (0.248) and 12.3 (0.263). Both are recorded as read off a

@@ -195,7 +195,7 @@ public sealed class SilveiraLineChargeTests(ITestOutputHelper output)
     /// </para>
     /// <para>
     /// <b>Which boundary condition applies is not a free choice, and swapping it shows why.</b>
-    /// Made no-flux instead of earthed - a mirror rather than a wall - the same bore takes 31
+    /// Made no-flux instead of grounded - a mirror rather than a wall - the same bore takes 31
     /// percent out of the field at 2 mm, because a mirror images the line charge and an image
     /// is not a shell. So the absence of screening is a property of a conductor held at a
     /// fixed potential, which is what a real bore is, rather than an artifact of a boundary

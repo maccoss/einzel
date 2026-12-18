@@ -14,13 +14,13 @@ physics or the abstraction is wrong, and almost always the second.
 | `planar-mirror-pair` | **A cross-section study of a compact mirror pair**: two printed-circuit ion mirrors facing each other, solved across the board gap and reflected to make the pair. The mirrors' energy focusing, with no drift, no tilt and no reversal - the compact analyzer as an instrument is `compact-astral-3d` |
 | `quadrupole` | Four round rods in cross-section, alternating potential |
 | `rectilinear-trap` | Four flat plates around a square aperture, the front one split by an extraction slot |
-| `einzel-lens` | Three coaxial tubes, outer two earthed, solved axisymmetrically |
+| `einzel-lens` | Three coaxial tubes, outer two grounded, solved axisymmetrically |
 | `quadrupole-rf` | The same four rods, driven: a mass filter |
 | `ion-funnel` | A tapering stack of RF rings with a DC gradient, written as one ring repeated |
 | `segmented-quadrupole` | Three axial sections at their own working points, solved in three dimensions |
 | `traveling-wave-guide` | A ring stack whose drive phase ramps along it, so the potential travels |
 | `multipole-guide` | Any even order — quadrupole, hexapole, octupole, and beyond — from one file |
-| `paul-trap` | A driven ring between two earthed endcaps: the three-dimensional quadrupole trap, solved axisymmetrically |
+| `paul-trap` | A driven ring between two grounded endcaps: the three-dimensional quadrupole trap, solved axisymmetrically |
 | `kingdon-trap` | A wire on the axis of a cylinder: the electrostatic orbital trap, and the ancestor of the Orbitrap |
 | `orbital-trap` | A quadro-logarithmic field: ions circle a spindle while oscillating along it, and the axial frequency is the measurement |
 | `c-trap` | Four rods bent around an arc: the curved RF trap that injects an orbital analyzer |
@@ -28,7 +28,7 @@ physics or the abstraction is wrong, and almost always the second.
 | `linear-ion-trap` | The radial-ejection linear ion trap of Schwartz, Senko and Syka (2002) in cross-section: hyperbolic rods as polygons, a 0.25 mm ejection slot, the x pair stretched 0.75 mm, main RF and a dipole excitation on two generators, helium |
 | `stellar-ion-trap` | The Stellar's analyzing cell from its paper (Remes 2024): the Velos Pro trap, four-fold stretch of 0.76 mm, slots in all four rods for symmetric RF with a detector behind each of the x pair, helium at 0.5 mTorr - from the same generator as the LTQ |
 | `linear-ion-trap-3d` | The 2002 trap as a volume: the same hyperbolic half-rods as prisms in three axial sections at their own DC, the slot only in the center, a plate lens at each end, and a conversion dynode behind each slit |
-| `astral-mirror` | A cross-section study of one mirror of the published Thermo Astral analyzer at its published potentials (Stewart 2024): five electrodes, one earthed, one strongly accelerating for spatial focusing, three reflecting. The electrode *lengths* are in no paper and are this model's own reconstruction. The instrument is `astral-3d` |
+| `astral-mirror` | A cross-section study of one mirror of the published Thermo Astral analyzer at its published potentials (Stewart 2024): five electrodes, one grounded, one strongly accelerating for spatial focusing, three reflecting. The electrode *lengths* are in no paper and are this model's own reconstruction. The instrument is `astral-3d` |
 | `tims-front-end` | The analyzer with Hernandez's entrance funnel and gate in front of it: a 50 mm funnel tapering 26 to 8 mm with plate-alternating RF delivers a wide packet to the tunnel's own balance point at 99.8 percent, and the fill-trap-ramp sequence runs as phases |
 | `tims-analyzer` | The separating tunnel of a trapped ion mobility spectrometer, which is the Bruker timsTOF analyzer: 27 rings over 46 mm of 8 mm bore, holding ions still against a 50 m/s counterflow while a quadrupolar RF on the ring segments — entering as its pseudopotential, 1.27 of a hyperbolic quadrupole by the solved cross-section — holds them off the bore. Each mobility parks at its own position, which is the elution relation `E_e = v_g / K`, and a ramped phase elutes them in mobility order |
 | `astral-3d` | The whole published analyzer: two elongated mirrors facing each other across a 41.43 mm board gap, ions oscillating between them while drifting along their length, the mirrors **converging** so the drift decelerates and reverses. Modeled entirely from public information |
@@ -283,7 +283,7 @@ as its wires is still out of reach of a cross-section.
 
 ## The einzel lens, and why it needed a new operator
 
-Three coaxial tubes, the outer two earthed and the middle one at a voltage. It is
+Three coaxial tubes, the outer two grounded and the middle one at a voltage. It is
 the device the platform is named after and **it could not be modeled at all until
 this turn**, because a translational cross-section turns three tubes into three
 pairs of bars - which deflect rather than focus. `"symmetry": "cylindrical"` on the
@@ -323,7 +323,7 @@ focuses to a blur; a paraxial field would put every ray in the same place.
 
 ### What "unipotential" means, measured
 
-Both outer electrodes are earthed, so an ion that starts and ends inside them has
+Both outer electrodes are grounded, so an ion that starts and ends inside them has
 fallen through no net potential. The check is exact and it passes - **total energy
 is conserved to 6.4e-10** across a path that crosses a strong field twice.
 
@@ -497,7 +497,7 @@ run said so plainly: the ion ended 3 meters upstream.
 
 ## The quadrupole, as a worked example
 
-It is four discs and a box:
+It is four disks and a box:
 
 ```json
 "parameters": {
@@ -511,7 +511,7 @@ It is four discs and a box:
 }
 ```
 
-with four `disc` electrodes at ±`rodCenter` on each axis, the x-pair at
+with four `disk` electrodes at ±`rodCenter` on each axis, the x-pair at
 `+rodPotential` and the y-pair at `−rodPotential`. The 1.1468 ratio is the
 classical optimum for approximating a hyperbolic field with round rods.
 
@@ -598,7 +598,7 @@ relative of, **entirely from published information**. They are a literature targ
 than a design: what the papers give is reproduced, what they do not give is reconstructed
 and labeled as reconstruction.
 
-`astral-mirror` is one mirror at its published potentials - five electrodes, one earthed,
+`astral-mirror` is one mirror at its published potentials - five electrodes, one grounded,
 one strongly accelerating to give spatial focusing, three reflecting, each stated as a
 coefficient of the nominal ion energy. **What no paper states is the electrode lengths**,
 and those are what decide where the turning point falls, so they are this model's own fit
@@ -1675,7 +1675,7 @@ is not a width, and reading it as one overstates the packet by 1.9x.
 
 ## What is missing
 
-The two-dimensional primitives are `rectangle`, `disc`, `polygon` and `edgeProfile`; three
+The two-dimensional primitives are `rectangle`, `disk`, `polygon` and `edgeProfile`; three
 dimensions add `box`, `sphere`, `cylinder`, `prism`, `revolve` and `mesh`. Symmetry covers translational
 invariance, an axis of rotation, mirror planes and discrete periodicity, so an einzel lens,
 a funnel and a stacked-ring guide are each one file.
@@ -1851,10 +1851,10 @@ before the case rather than a fix after it.
 
 ## `paul-trap` — the 3-D quadrupole trap, and where its cut-off really is
 
-A driven ring with an earthed endcap either side of it, on the axis of rotation.
+A driven ring with a grounded endcap either side of it, on the axis of rotation.
 **Axisymmetric, so it is a half-plane solve rather than a volume** — SYM-1 is what
 makes a three-dimensional trap cost what a two-dimensional cross-section costs.
-Three electrodes, and because the endcaps are earthed there is only one thing that
+Three electrodes, and because the endcaps are grounded there is only one thing that
 moves: **one basis solve**, 10 cycles at a convergence factor of 0.0587.
 
 The classical geometry has `r0² = 2z0²`, which collapses
@@ -1887,7 +1887,7 @@ A quadrupole trap's electrodes are the equipotentials of the field it is meant t
 the ring is one sheet of a hyperboloid, `r = r0 sqrt(1 + (z/z0)^2)`, and each endcap is one
 sheet of a two-sheeted one, `z = z0 sqrt(1 + (r/r0)^2)`. This template declared **three
 flat annuli** instead, because when it was written the cross-section vocabulary had no
-curve — rectangles and discs, and a hyperbola is neither.
+curve — rectangles and disks, and a hyperbola is neither.
 
 A flat annulus at the nominal radius lies *inside* the hyperbola sharing its vertex
 everywhere except at that vertex: at z = 2.23 mm the ring hyperbola would be at r = 5.09 mm
@@ -2065,7 +2065,7 @@ Same shape as two defects already recorded: `einzel solve` reporting the DC patt
 for a driven geometry, and the 3-D verb reporting `converged: true` for a field it
 never touched. **Reading only the DC of a driven electrode is a recurring mistake
 here**, and it is worth grepping for the next time something driven behaves as
-though it were earthed.
+though it were grounded.
 
 ### Holes in the endcaps, and the stretched trap
 
@@ -2681,13 +2681,13 @@ arc while it is being pushed out and clips the far edge. A real C-trap cools its
 nitrogen at about 1 mTorr before ejecting them, and modeling that is what makes the ejection
 work. `launchVolts` is that temperature, written the way a source declares one.
 
-### The push has to be against earth
+### The push has to be against ground
 
-`ejectVolts` puts the outer rod at +V and the inner rods at **earth**, not at −V. The
+`ejectVolts` puts the outer rod at +V and the inner rods at **ground**, not at −V. The
 difference is the whole flight. The space inside the arc is bounded by the grounded domain
-and sits near earth, so with the inner rod at −V an ion falls V through the slot and then
+and sits near ground, so with the inner rod at −V an ion falls V through the slot and then
 climbs the same V back out — it arrives where the analyzer would be with nothing left, and
-turns round. Pushing against earth leaves that space field-free, and a field-free space is
+turns round. Pushing against ground leaves that space field-free, and a field-free space is
 where a converging packet does its converging.
 
 This was not found by a failing test. It was found by asking where the energy goes, after the
@@ -2904,7 +2904,7 @@ writes it, and is the thing to edit - because its eight half-rods are one functi
 eight ways.
 
 **It is the device that forced the polygon.** A hyperbolic face with a slot through it is
-not a rectangle or a disc, and it could not be written at all until it could; each rod is
+not a rectangle or a disk, and it could not be written at all until it could; each rod is
 two polygons meeting at the slot, so a slot of zero height is a whole rod and the
 symmetric design with slots in all four rods is four numbers. The face is one *run* of
 twenty-five vertices on the hyperbola, written once (see the model format).
@@ -3258,12 +3258,12 @@ as a fraction of the ions ejected toward the slotted rod, which is about 165 of 
 rest go the other way onto the unslotted rod, and a dipole excitation drives both.
 
 **A kilovolt buys the relieved slot twelve points and the straight channel three.** Neither
-comes near closing the gap between the two profiles, which is 31 points at earth and 40 at a
+comes near closing the gap between the two profiles, which is 31 points at ground and 40 at a
 kilovolt. **The profile dominates the field at every voltage tried**, so the efficiency stays
 a sensitivity to the geometry the paper does not give.
 
 **Why, measured rather than argued: a slot is a waveguide below cutoff for an electrostatic
-field.** The plate's own basis - the same geometry with the rods earthed and the drive off,
+field.** The plate's own basis - the same geometry with the rods grounded and the drive off,
 so the exported field is the plate's contribution and nothing else - sampled along the slot's
 own line:
 
@@ -3279,7 +3279,7 @@ as a fraction of the plate. **At the slot mouth a kilovolt is worth six tenths o
 millivolt**, and the mouth is where the aperture lens acts - so no achievable extraction
 voltage can oppose the 5e5 V/m the ion is leaving. What the field does instead is act in the
 **relief cavity and the gap**, which is exactly what the loss columns say: the relief's walls
-take 51 ions at earth and 32 at a kilovolt, while the slot's own walls do not move (23
+take 51 ions at ground and 32 at a kilovolt, while the slot's own walls do not move (23
 against 23).
 
 **The decay length is `h / pi`, the lowest mode of a channel of full height h**, and the
@@ -3298,7 +3298,7 @@ or by the voltage.
 
 **And the control is the positive plate**, which must make things worse and does: +200 V
 costs the relieved slot nearly half its transmission and puts **12 ions on the rod's back
-face against 1 at earth** - ions that cleared the relief and were pushed back across the gap.
+face against 1 at ground** - ions that cleared the relief and were pushed back across the gap.
 A field that only ever helps would be indistinguishable from an arithmetic error.
 
 **Measured on a 3 mm clearance** rather than the template's 1.5, to leave room for the plate
@@ -3391,7 +3391,7 @@ template now carries a dynode behind **each** slit, since the released instrumen
 both ways; each is a solve of its own on a 1 mm mesh, starting at the trap solve's grounded
 outer face.
 
-**What the figure gives, scaled from the 37 mm center section**: the dynode face-on, a disc
+**What the figure gives, scaled from the 37 mm center section**: the dynode face-on, a disk
 of 15.8 mm radius whose axis is 34.5 mm behind the rod's back face, inside a ring of 22.3
 and 26.9 mm radii. So the dynode faces across the direction the ions leave in, above their
 plane, and pulls them sideways onto itself. **What it cannot give is height**, and the ring
@@ -3418,7 +3418,7 @@ landing 30 to 33 mm behind the rods within 7 mm of the middle.
 cell wide on this mesh, and that number is the cross-section's 80.6 percent. The grounded
 face between the trap's solve and a detector's stands where nothing may stand in the
 instrument, so a dynode's field does not reach into the cut-away behind the slit. The cup
-is a disc and five rings stepped on a parabola. The gas is the trap's helium everywhere.
+is a disk and five rings stepped on a parabola. The gas is the trap's helium everywhere.
 And the channeltron is not modeled: an ion's end on the dynode is where the model stops.
 Held by `LinearIonTrapDynodeTests`.
 

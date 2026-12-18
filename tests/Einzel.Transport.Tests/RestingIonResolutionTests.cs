@@ -15,7 +15,7 @@ namespace Einzel.Transport.Tests;
 /// <em>launch</em> speed - the speed the ion would have at zero potential, from its total energy.
 /// Released at rest at zero potential, the total energy is zero, that speed is zero, and the cap
 /// was infinite for the whole flight. A review probe measured what that costs: an ion held at
-/// earth by a staged field, then pushed through a solved lens, arrived 4.6 percent early at
+/// ground by a staged field, then pushed through a solved lens, arrived 4.6 percent early at
 /// 10,845 m/s where the potentials allow 5,564 - while the space-charge packet, given a per-step
 /// cap for the same case (PacketTimeGuardTests), was 3e-8 from a reference.
 /// </para>

@@ -96,10 +96,10 @@ become a feature release without being renamed twice.
   way - their command objects take no cancellation - so the button is the watch's alone.
 - **A legend under the viewport, saying what the colors mean.** Trajectories are colored by
   energy and the field by potential, with the ends and their units written out. The potential
-  scale is symmetric about earth rather than stretched across what happens to be in the
-  picture, so an earthed electrode is always the neutral color. Rows appear only where they
+  scale is symmetric about ground rather than stretched across what happens to be in the
+  picture, so a grounded electrode is always the neutral color. Rows appear only where they
   mean something: a model that computes a density has no energy scale, and a geometry entirely
-  at earth has no legend at all.
+  at ground has no legend at all.
 - **`einzel run --progress <seconds>`** reports where a long run has got to on the diagnostic
   stream, thirty seconds by default, and leaves `results/<name>.progress.json` behind. The
   checkpoint is removed when the run writes its answer, so finding one means the run did not
@@ -192,7 +192,7 @@ become a feature release without being renamed twice.
   scale and the scale bar no longer follow interpolant overshoot, which changed with `--samples`
   (the shipped einzel lens read -25, -32 or -14.8 V for its 0 V floor); the raw extremes are
   `sampledLowest` and `sampledHighest`, the conductors' range `appliedLowest` and
-  `appliedHighest`, and `render.interpolant-overshoot` says how far past and where. Earth is
+  `appliedHighest`, and `render.interpolant-overshoot` says how far past and where. Ground is
   always labeled on the bar. `--relief` is at most 10 and is refused together with an explicit
   scale; a scale that makes the heights infinite is refused where it drew a picture.
 - **A reflected solve is no longer doubled on its mirror plane.** A point exactly on the plane
@@ -351,7 +351,7 @@ become a feature release without being renamed twice.
   verb, exit-code, assembly, shell-view and release-archive counts to the code and the release
   workflow.
 - **A detector may have an edge.** `detector.radius` (model schema 0.16, an expression like any
-  other placement) makes the detector a disc about its plane point. An ion that crosses the
+  other placement) makes the detector a disk about its plane point. An ion that crosses the
   plane outside it is not an arrival: it is itemized as the loss `missed the detector`, in a
   run, in every figure of merit, in a pushed packet, in a sequenced leg and on the trajectory
   side of `einzel compare`. A diffusive run
@@ -718,7 +718,7 @@ become a feature release without being renamed twice.
   unchanged.
 
 - **Everything is spelled the American way.** Model keys are `centerX`, `centerY`, `centerZ`,
-  `tiltCenterX`, `tiltCenterZ` and `center`; the verb is `einzel optimize`; a study says
+  `tiltCenterX`, `tiltCenterZ` and `center`; a round electrode's shape is `disk`; the verb is `einzel optimize`; a study says
   `minimize` or `maximize`; an extension's manifest says `license`; warning codes are
   `optimizer.*` and `spacecharge.modeled`; the template is `traveling-wave-guide` and the
   examples `traveling-wave-*` and `thermalization`. The model schema is 0.33. **Files written
@@ -891,7 +891,7 @@ Carried forward from v26.1.0 until they change:
   the instrument.
 
 - **Holes in 2-D electrodes (schema 0.25).** `subtract` on a `solved2d` electrode cuts
-  rectangles and discs out of a rectangle, a disc or a polygon. This is for a hole with
+  rectangles and disks out of a rectangle, a disk or a polygon. This is for a hole with
   metal all round it, which an outline could not describe: a block with a bore through it,
   a housing round a rod set. The hole is seen by the solve, by ions (which fly through it),
   by a density, by the overlap check (a rod through a bore at another voltage is allowed)
@@ -1044,7 +1044,7 @@ Carried forward from v26.1.0 until they change:
   twelve equipotentials evenly across the whole potential range, so on the three-section linear
   ion trap, whose -15 kV conversion dynodes sit beside 257 V of RF, the lines were 2.6 kV apart
   and none fell inside the trap. Where a model's electrodes fall into groups more than a decade
-  apart, the picture now adds three equipotentials either side of earth inside the lower group
+  apart, the picture now adds three equipotentials either side of ground inside the lower group
   and colors everything on an arcsinh scale, so the trap's rods and field are drawn in color
   rather than near-white; the legend says so, with the scale's knee. A model whose electrodes are
   all within a decade of each other is drawn exactly as before. Of the shipped models that fly

@@ -209,7 +209,7 @@ public sealed class HeldMaskTests(ITestOutputHelper output) : IDisposable
     [Theory]
     [InlineData("a face moved a micrometer")]
     [InlineData("a radius a micrometer larger")]
-    [InlineData("a disc moved a micrometer")]
+    [InlineData("a disk moved a micrometer")]
     [InlineData("a hole a micrometer wider")]
     [InlineData("a vertex moved a micrometer")]
     [InlineData("a finer cell")]
@@ -714,12 +714,12 @@ public sealed class HeldMaskTests(ITestOutputHelper output) : IDisposable
                             ["potential"] = Q(100.0, "V"),
                             ["subtract"] = new JsonArray(new JsonObject
                             {
-                                ["shape"] = "disc", ["centerX"] = Q(5.4), ["centerY"] = Q(6.6), ["radius"] = Q(1.1),
+                                ["shape"] = "disk", ["centerX"] = Q(5.4), ["centerY"] = Q(6.6), ["radius"] = Q(1.1),
                             }),
                         },
                         new JsonObject
                         {
-                            ["name"] = "rod", ["shape"] = "disc",
+                            ["name"] = "rod", ["shape"] = "disk",
                             ["centerX"] = Q(11.3), ["centerY"] = Q(10.2), ["radius"] = Q(1.3),
                             ["potential"] = Q(-60.0, "V"),
                         },
@@ -769,7 +769,7 @@ public sealed class HeldMaskTests(ITestOutputHelper output) : IDisposable
                 PlaneElectrode(model, "rod")["radius"]!["value"] = 1.3 + micrometer;
                 break;
 
-            case "a disc moved a micrometer":
+            case "a disk moved a micrometer":
                 PlaneElectrode(model, "rod")["centerX"]!["value"] = 11.3 + micrometer;
                 break;
 

@@ -13,7 +13,7 @@ namespace Einzel.Fields.Tests;
 /// <remarks>
 /// <para>
 /// This is the physics under the linear ion trap's ejection slot, isolated from it. Laplace's
-/// equation in a channel of full height h between earthed walls separates into modes
+/// equation in a channel of full height h between grounded walls separates into modes
 /// <c>sin(n pi y / h) exp(-n pi z / h)</c>; every one of them vanishes on the walls, so a
 /// potential applied at the channel's mouth decays inward with a length of <b>h / pi</b> at
 /// the slowest. A 0.25 mm slot therefore admits an external field over 0.08 mm, and a rod is
@@ -33,7 +33,7 @@ public sealed class SlotScreeningTests(ITestOutputHelper output)
     private const double SlabFront = 5.0e-3;
     private const double SlabBack = 12.0e-3;
 
-    /// <summary>A slotted slab with a plate behind it: two earthed jaws and one live plate.</summary>
+    /// <summary>A slotted slab with a plate behind it: two grounded jaws and one live plate.</summary>
     private static CompiledSolvedField Slotted(double halfHeightMeters) =>
         new()
         {

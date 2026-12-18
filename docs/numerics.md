@@ -313,7 +313,7 @@ Astral as the control that has to trip.
   face, where the grounded boards' ends coincide with it: the last node plane is
   `origin + 256 * spacing`, which rounds either side of the declared maximum (1.4e-14 mm
   over it in the compact analyzer, exactly on it at full size). That face is Neumann and the
-  boards are earthed, so both outcomes sit near zero volts, and the flight does not see it:
+  boards are grounded, so both outcomes sit near zero volts, and the flight does not see it:
   all three full-size runs either side of the step hold those 454 nodes inside the boards -
   checked - so the step is the foil's arms alone, and the +1e-7 run reproduces the compact
   analyzer's 784.32 with the boundary in the opposite state, which bounds the boundary's share
@@ -376,7 +376,7 @@ code, `mesh.node-on-shared-face`, with its own sentence and its own fix. The rul
   bound - which is how the compact analyzer's upper face landed 1.4e-14 mm outside its own
   domain. The test builds a box from 0.002 to 0.018 m whose last node is an ulp outside it.
 - **"Holds something other than zero" is the overlap checks' reading**, asked of the electrode
-  against itself stripped of its excitation, in every state the instrument has. An earthed
+  against itself stripped of its excitation, in every state the instrument has. A grounded
   conductor against a grounded face is harmless; a driven one at zero DC is not.
 - **An edge carrying an edge profile is not grounded anywhere** - the profile claims every
   node on it - and takes no part.
@@ -574,7 +574,7 @@ Coarsening assumes it preserves the problem, and with a rasterized boundary that
 fixed physical size, so each coarsening halved how many nodes represented it, and
 past a few levels it was not represented at all. The coarse grid then solved a
 different problem and prolonging its correction back drove the iteration apart:
-four discs in a box reached **1e134 V**.
+four disks in a box reached **1e134 V**.
 
 Cut cells fix this, because they change what "represented" means. A surface has a
 position at any spacing, whether or not a node happens to fall behind it, so the
@@ -628,7 +628,7 @@ Three approaches were tried and rejected, recorded so they are not re-tried:
   from 0.075 to 0.31 at 64 intervals and 0.15 to 0.47 at 128.
 - **A flat depth floor** stops small grids coarsening at all, and cost the
   32-interval manufactured-solution case its multigrid entirely (factor 0.508).
-- **A total fixed-node retention ratio** does not work either: a disc loses three
+- **A total fixed-node retention ratio** does not work either: a disk loses three
   quarters of its nodes per level, exactly the rate healthy coarsening produces,
   so the ratio stays flat until the rod disappears and then it is too late. Only
   counting *interior* fixed nodes separates the two cases.
@@ -1010,7 +1010,7 @@ at radius rho with arms reaching fSouth and fNorth has faces at rho - fSouth/2 a
 rho + fNorth/2, and the ring's measure is the difference of their squares.
 
 **On the axis the inner face has zero area**, so no flux crosses it and the ring is
-a disc. That limit gives 4(phi_1 - phi_0)/h^2 for a uniform arm - **twice** what a
+a disk. That limit gives 4(phi_1 - phi_0)/h^2 for a uniform arm - **twice** what a
 mirrored plane stencil gives. A solve that treats the axis as an ordinary symmetry
 plane is wrong by that factor and converges contentedly.
 
@@ -1784,7 +1784,7 @@ neighbor field, felt by a particle from itself, is not a small error - it is a p
 that expands for a reason nobody put in.
 
 It is not exactly zero, and saying so matters: the cancellation is exact on a uniform
-periodic grid with centered differences, and here the box is earthed, whose images break
+periodic grid with centered differences, and here the box is grounded, whose images break
 the symmetry slightly. So the assertion is a ratio to the scale that would matter, not
 a claim of zero.
 
@@ -1796,7 +1796,7 @@ flies through is still tricubic.
 
 ### Against the closed form
 
-A uniformly charged ball, 20,000 macroparticles, 48 cells across an 8 mm earthed cube,
+A uniformly charged ball, 20,000 macroparticles, 48 cells across an 8 mm grounded cube,
 against `Qr/(4πε₀R³)` inside and `Q/(4πε₀r²)` outside:
 
 | r | measured | closed form | ratio |
@@ -1808,7 +1808,7 @@ against `Qr/(4πε₀R³)` inside and `Q/(4πε₀r²)` outside:
 
 Eleven cycles at a convergence factor of 0.110. The 1.0 mm point is the ball's own
 surface, where the closed form has a kink the grid cannot resolve, and the whole
-comparison carries the earthed box: the closed form is for a sphere alone in space and
+comparison carries the grounded box: the closed form is for a sphere alone in space and
 this one sits in a cube whose images pull the potential down. **That is a boundary
 condition rather than a solver error**, and tightening it means a bigger box rather
 than a better method.
@@ -1842,8 +1842,8 @@ the criterion is a fractional change in RMS radius, defaulting to 5%. That is a
 statement about the approximation rather than a number chosen to make something
 finish.
 
-**What is the boundary?** An earthed box, which a packet in flight is not in. Centering
-the box is what keeps that cheap — a centered distribution in a symmetric earthed box
+**What is the boundary?** A grounded box, which a packet in flight is not in. Centering
+the box is what keeps that cheap — a centered distribution in a symmetric grounded box
 induces almost no field at its own center — and `Padding` buys the residual down and
 is reported.
 
@@ -2215,18 +2215,18 @@ energy conservation, the two checks that span the components.
 
 ## Image charges: what the flown space-charge methods leave out, measured
 
-The direct sum is a packet in free space, and particle-in-cell solves in an earthed box of
+The direct sum is a packet in free space, and particle-in-cell solves in a grounded box of
 its own that travels with the packet. Neither has the electrodes in it, so neither has the
 charge a packet draws onto the metal beside it. (The mean-field method for a density does:
 its Poisson solve is on the instrument's mesh, and the conductors screen it exactly.)
 
-**How it is read.** One Poisson solve on the instrument's own mesh, every electrode earthed,
+**How it is read.** One Poisson solve on the instrument's own mesh, every electrode grounded,
 with the packet's charge as the source: the packet's field with its images in it. At the
 middle of a round packet the packet's own field is nothing by symmetry - and a central
 difference of an even function is nothing exactly - so the field read at the middle node is
 the images' alone, with no free-space field to subtract.
 
-**Held to a closed form.** A line charge between two earthed planes a distance `H` apart has
+**Held to a closed form.** A line charge between two grounded planes a distance `H` apart has
 images of alternating sign at `-d + 2nH` and `d + 2nH`. The second family cancels in pairs
 and the first sums to `-(lambda / 4 epsilon0 H) cot(pi d / H)`, toward the nearer plane; as
 `H` grows that is the one image of a single plane. In a box eight times as wide as it is
@@ -2241,7 +2241,7 @@ tall, on a quarter-millimeter cell, with a packet a millimeter across:
 **In the linear ion trap's cross-section**, a line packet moved from the axis toward an x
 rod, per picocoulomb a meter:
 
-| from the axis | image field | of a 0.25 mm packet's own largest field | an earthed pipe of 4.75 mm |
+| from the axis | image field | of a 0.25 mm packet's own largest field | a grounded pipe of 4.75 mm |
 | --- | --- | --- | --- |
 | 0 | 0 | 0 | 0 |
 | 0.45 mm | 0.205 V/m | 0.63 % | 0.358 V/m |

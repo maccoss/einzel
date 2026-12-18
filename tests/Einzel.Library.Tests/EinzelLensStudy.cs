@@ -13,7 +13,7 @@ namespace Einzel.Library.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Three coaxial tubes, the outer two earthed and the middle one at a voltage.
+/// Three coaxial tubes, the outer two grounded and the middle one at a voltage.
 /// Until cylindrical symmetry existed this could not be modeled at all: what makes
 /// it a lens is that each electrode wraps the whole way round, and the same
 /// declaration in a translational cross-section is three pairs of bars, which
@@ -165,7 +165,7 @@ public sealed class EinzelLensStudy(ITestOutputHelper output)
     {
         // The defining property of an einzel lens, and the reason it can sit in a
         // beamline without changing anything downstream. It is exact: both outer
-        // electrodes are earthed, so an ion that starts and ends inside them has
+        // electrodes are grounded, so an ion that starts and ends inside them has
         // fallen through no net potential whatever the middle electrode did to it
         // on the way.
         //

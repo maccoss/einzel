@@ -47,7 +47,7 @@ public sealed class MagneticSpaceChargeTests : IDisposable
     }
 
     /// <summary>
-    /// The corpus's cyclotron example with a cloud: a disc of ions a millimeter across, all
+    /// The corpus's cyclotron example with a cloud: a disk of ions a millimeter across, all
     /// launched along +x from the plane x = 0 at one speed, pushing on each other.
     /// </summary>
     private static JsonObject Cyclotron(string method, long population, bool longitudinal, double spreadMm = 1.0)

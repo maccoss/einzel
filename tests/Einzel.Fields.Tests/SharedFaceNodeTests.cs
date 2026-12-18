@@ -511,7 +511,7 @@ public sealed class SharedFaceNodeTests(ITestOutputHelper output)
     [Fact]
     public void ADisagreementDuringOneStageCounts()
     {
-        // Both earthed as declared, so the base state agrees - and a stage that pushes one of
+        // Both grounded as declared, so the base state agrees - and a stage that pushes one of
         // them makes the node on their face a coin toss for exactly the duration of the push.
         var grid = PlaneGrid();
         var held = Plane(grid.X(10), 0.0, 0.0);

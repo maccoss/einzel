@@ -85,7 +85,7 @@ public sealed class DensityField
         var radius = Grid.Y(j);
 
         // The ring between the cell's faces. On the axis the inner face has zero
-        // radius and the cell is a disc, which this gives without a special case.
+        // radius and the cell is a disk, which this gives without a special case.
         var outer = radius + (0.5 * Grid.SpacingY);
         var inner = Math.Max(0.0, radius - (0.5 * Grid.SpacingY));
 
@@ -115,7 +115,7 @@ public sealed class DensityField
     /// </para>
     /// <para>
     /// <strong>On the axis it is 4.</strong> The inner face has zero area, so the
-    /// cell is a disc rather than a ring and the outward weight is 4 rather than 1.
+    /// cell is a disk rather than a ring and the outward weight is 4 rather than 1.
     /// That is the same factor of four the cylindrical Laplacian carries on the axis,
     /// arrived at from the same geometry - and the field solver had it while this did
     /// not. It is also where the error was largest, which is exactly where a funnel

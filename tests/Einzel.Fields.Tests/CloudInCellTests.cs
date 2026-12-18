@@ -194,7 +194,7 @@ public sealed class CloudInCellTests(ITestOutputHelper output)
         // contribution cancels in the sum.
         //
         // Not to zero, and saying so matters. The cancellation is exact on a uniform
-        // periodic grid with centered differences; here the box is earthed, which
+        // periodic grid with centered differences; here the box is grounded, which
         // breaks the symmetry slightly through its images, and the difference stencil
         // is one-sided at the faces. What is asserted is therefore the RATIO to the
         // field a neighbor one cell away would feel - the scale the self-force would
@@ -341,7 +341,7 @@ public sealed class CloudInCellTests(ITestOutputHelper output)
 
             // Ten percent, and the reason it is not tighter is the grounded box:
             // the closed form is for a sphere alone in space, and this one sits in a
-            // 8 mm earthed cube whose image charge pulls the potential down. That is
+            // 8 mm grounded cube whose image charge pulls the potential down. That is
             // a boundary condition rather than a solver error, and tightening it
             // means a bigger box rather than a better method.
             Assert.InRange(measured / exact, 0.85, 1.15);

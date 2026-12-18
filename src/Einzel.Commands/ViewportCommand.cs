@@ -60,7 +60,7 @@ public enum PathEnd
 /// <b>The DC potential and the drive amplitude both, because reading only the first is a
 /// mistake this project has made five times.</b> A quadrupole's rods hold zero volts of DC
 /// and all of their potential as drive; an electrode colored by its DC alone would paint
-/// a mass filter as an earthed box.
+/// a mass filter as a grounded box.
 /// </remarks>
 public sealed record ConductorSurface(
     string Name,
@@ -1766,7 +1766,7 @@ public static class ViewportCommand
 
             // The profile is linear between two breaks, so two equal values are one
             // potential throughout and one piece says so: a cap written as a board, or the
-            // earthed stretch of a mirror's board, is a single sheet and not ninety-six
+            // grounded stretch of a mirror's board, is a single sheet and not ninety-six
             // alike. Asked at the middle and the far end and not at the near end: where two
             // knots share a place the profile steps, and at the step it answers with the
             // value before it, which belongs to the stretch on the other side.
@@ -2057,7 +2057,7 @@ public static class ViewportCommand
     /// <para>
     /// <b>The evenly spaced levels are always drawn, where they always were.</b> Where the
     /// electrodes fall into groups more than a decade apart, a further
-    /// <see cref="LowerGroupLevels"/> either side of earth are added inside the lower group - at a
+    /// <see cref="LowerGroupLevels"/> either side of ground are added inside the lower group - at a
     /// quarter, a half and three quarters of its top, which is ten knees - so the lower group's
     /// field is drawn as well as the higher's. On the three-section linear ion trap that is
     /// +-65, +-130 and +-195 V among the rods, beside twelve levels 2.6 kV apart around the dynodes.
@@ -2309,7 +2309,7 @@ public static class ViewportCommand
     /// <summary>Equipotential levels drawn between the lowest and highest potential.</summary>
     private const int EquipotentialCount = 12;
 
-    /// <summary>Levels added either side of earth inside a lower group of electrodes (<see cref="LevelValues"/>).</summary>
+    /// <summary>Levels added either side of ground inside a lower group of electrodes (<see cref="LevelValues"/>).</summary>
     private const int LowerGroupLevels = 3;
 
     /// <summary>Differencing step for the outward normal, in meters.</summary>

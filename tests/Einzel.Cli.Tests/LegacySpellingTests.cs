@@ -81,6 +81,15 @@ public sealed class LegacySpellingTests(ITestOutputHelper output) : IDisposable
             respelled = respelled.Replace("\"" + now + "\":", "\"" + was + "\":", StringComparison.Ordinal);
         }
 
+        foreach (var (key, values) in LegacySpelling.ModelValues)
+        {
+            foreach (var (was, now) in values)
+            {
+                respelled = respelled.Replace(
+                    "\"" + key + "\":\"" + now + "\"", "\"" + key + "\":\"" + was + "\"", StringComparison.Ordinal);
+            }
+        }
+
         // Asserted, because a replacement that matched nothing would compare a document
         // with itself.
         Assert.NotEqual(text, respelled);
@@ -122,6 +131,52 @@ public sealed class LegacySpellingTests(ITestOutputHelper output) : IDisposable
 
         Assert.Equal(ErrorCodes.SchemaInvalid, refused.Error.Code);
         Assert.Contains("'" + was + "' is spelled '" + now + "'", refused.Error.Suggestion, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("quadrupole", "0.32", true)]
+    [InlineData("quadrupole", "0.33", false)]
+    public void ARoundElectrodesOldShapeReadsOnlyInAnEarlierDocument(string template, string version, bool reads)
+    {
+        var text = Template(template, version, oldKeys: false);
+        var old = text.Replace("\"shape\":\"disk\"", "\"shape\":\"disc\"", StringComparison.Ordinal);
+
+        Assert.NotEqual(text, old);
+
+        var (compiled, errors) = ModelValidator.Validate(ModelJson.Parse(old));
+
+        foreach (var error in errors)
+        {
+            output.WriteLine($"{error.Path}: {error.Suggestion}");
+        }
+
+        if (reads)
+        {
+            Assert.Empty(errors);
+            Assert.NotNull(compiled);
+            Assert.Equal(ModelJson.Write(ModelJson.Parse(text)), ModelJson.Write(ModelJson.Parse(old)));
+        }
+        else
+        {
+            // Refused where it is, with the new spelling: once for each of the four rods.
+            Assert.Equal(4, errors.Count(e => e.Path.EndsWith("/shape", StringComparison.Ordinal)
+                && e.Suggestion!.Contains("'disc' is spelled 'disk'", StringComparison.Ordinal)));
+        }
+    }
+
+    [Fact]
+    public void AnAuthorsOwnValueOfThatNameIsLeftAlone()
+    {
+        // A parameter's description may say anything, and an electrode may be called what a
+        // shape used to be called: neither is the format's value.
+        var document = JsonNode.Parse(Template("quadrupole", "0.32", oldKeys: true))!.AsObject();
+        var electrode = First(document, "shape")!;
+
+        electrode["name"] = "disc";
+
+        var parsed = ModelJson.Parse(document.ToJsonString());
+
+        Assert.Contains("\"name\": \"disc\"", ModelJson.Write(parsed), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -283,7 +283,7 @@ public sealed record Framing(
         }
 
         // The marks of where the flight begins and is caught, because they are drawn: a
-        // detector's disc can be the widest thing in the picture.
+        // detector's disk can be the widest thing in the picture.
         foreach (var mark in ViewportPicture.EndMarks(scene))
         {
             for (var i = 0; i + 2 < mark.PointsMm.Count; i += 3)

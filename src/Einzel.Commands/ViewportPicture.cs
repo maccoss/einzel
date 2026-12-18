@@ -80,7 +80,7 @@ public sealed record PictureLayer(
 /// </para>
 /// <para>
 /// <b>Here rather than in the window, because the ends are not the observed range.</b> The
-/// potential ramp is symmetric about earth: a legend reading the lowest and highest
+/// potential ramp is symmetric about ground: a legend reading the lowest and highest
 /// potentials would not describe the picture, since a lens holding 0 and 500 V is drawn on
 /// a ramp running -500 to +500. The window that computed that for itself had the rule in a
 /// comment in its code-behind, which is how two surfaces come to say different things about
@@ -288,7 +288,7 @@ public static class ViewportPicture
     /// <param name="outcome">The bundle the picture is composed from.</param>
     /// <returns>
     /// Energy where there are trajectories, then the potential scales, in drawing order;
-    /// empty for a picture whose layers carry no quantity, such as bare geometry at earth.
+    /// empty for a picture whose layers carry no quantity, such as bare geometry at ground.
     /// </returns>
     /// <remarks>
     /// <para>
@@ -335,7 +335,7 @@ public static class ViewportPicture
         var knee = outcome.PotentialKneeVolts;
 
         // The TRUE widest rather than Shading.Span, whose fallback of one volt exists so the
-        // fraction it feeds cannot divide by zero. A geometry entirely at earth has no
+        // fraction it feeds cannot divide by zero. A geometry entirely at ground has no
         // potential scale to state, and stating a one-volt one would invent a range. Over the
         // conductors that are DRAWN, as the paint's span is: metal with no triangles is not
         // on the screen and must not widen a scale stated for what is.
@@ -371,9 +371,9 @@ public static class ViewportPicture
     }
 
     /// <summary>
-    /// How far either way the diverging ramp runs: symmetric about earth, because stretching
-    /// it across the observed range puts the neutral color at the arithmetic middle and an
-    /// earthed electrode would be painted like a negative one.
+    /// How far either way the diverging ramp runs: symmetric about ground, because stretching
+    /// it across the observed range puts the neutral color at the arithmetic middle and a
+    /// grounded electrode would be painted like a negative one.
     /// </summary>
     private static double PotentialSpan(ViewportOutcome outcome) => Math.Max(
         Math.Abs(outcome.LowestPotentialVolts ?? 0.0),
@@ -449,7 +449,7 @@ public static class ViewportPicture
     /// </para>
     /// <para>
     /// Public so that the camera fits its frame to these as it does to everything else drawn
-    /// (<see cref="Framing"/>): a detector's disc can be the widest thing in a picture.
+    /// (<see cref="Framing"/>): a detector's disk can be the widest thing in a picture.
     /// </para>
     /// </remarks>
     public static IReadOnlyList<PictureLine> EndMarks(ViewportOutcome outcome)
@@ -691,7 +691,7 @@ public static class ViewportPicture
     /// 0.83 of its color, and a line at 0.83 of its own (<see cref="LineBrightness"/>). At
     /// 0.45 a rim is drawn at 0.375 of the conductor's color: under the darkest of those
     /// faces, so the edge of a plate's open end shows against the walls on both sides of it,
-    /// and well above black, so earth's gray, a positive plate's red and a negative one's
+    /// and well above black, so ground's gray, a positive plate's red and a negative one's
     /// blue are still three colors.
     /// </para>
     /// <para>

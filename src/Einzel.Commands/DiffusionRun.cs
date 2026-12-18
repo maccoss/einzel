@@ -950,7 +950,7 @@ public static class DiffusionRun
         electrode.Shape switch
         {
             ElectrodeShape.Rectangle => (electrode.MinX, electrode.MinY, electrode.MaxX, electrode.MaxY),
-            ElectrodeShape.Disc => (
+            ElectrodeShape.Disk => (
                 electrode.CenterX - electrode.Radius,
                 electrode.CenterY - electrode.Radius,
                 electrode.CenterX + electrode.Radius,
@@ -1246,9 +1246,9 @@ public static class DiffusionRun
     /// </para>
     /// <para>
     /// <b>Exact on a cylindrical grid</b>, whose face coordinate is the radius, provided the
-    /// detector point is on the axis; off it the disc is not a figure of revolution and the
+    /// detector point is on the axis; off it the disk is not a figure of revolution and the
     /// model is refused. <b>A strip on a cross-section</b>, whose density is uniform along
-    /// z and so has no third coordinate to measure a disc in:
+    /// z and so has no third coordinate to measure a disk in:
     /// <see cref="DetectorWindowWarnings"/> says so on the run.
     /// </para>
     /// </remarks>
@@ -1270,7 +1270,7 @@ public static class DiffusionRun
                 Code = ErrorCodes.SchemaInvalid,
                 Path = "/detector/radius",
                 Constraint = "on a cylindrical density grid a detector with a radius must be centered "
-                    + "on the axis: a disc about an off-axis point is not a figure of revolution",
+                    + "on the axis: a disk about an off-axis point is not a figure of revolution",
                 Observed = new ObservedValue(Math.Sqrt((point.Y * point.Y) + (point.Z * point.Z)), "m"),
                 Suggestion = "put /detector/planePoint on the axis, or omit /detector/radius",
             });
@@ -1280,8 +1280,8 @@ public static class DiffusionRun
         // above y = 0 has a reflecting edge there, and every cell on the collecting face stands
         // for its mirror image as well - so a strip about a point off that edge would collect a
         // second strip about the point's image, roughly doubling the count, while a trajectory
-        // run measures one disc. The window is the declared disc only when it is centered on
-        // the mirror, and anything else is refused, as an off-axis disc on a cylindrical grid is.
+        // run measures one disk. The window is the declared disk only when it is centered on
+        // the mirror, and anything else is refused, as an off-axis disk on a cylindrical grid is.
         if (!cylindrical && mirrored && alongX && Math.Abs(point.Y - grid.OriginY) > 1e-9 * spacing)
         {
             throw new EinzelException(new EinzelError
@@ -1303,7 +1303,7 @@ public static class DiffusionRun
             ? (grid.OriginY, grid.Y(grid.CountY - 1))
             : (grid.OriginX, grid.X(grid.CountX - 1));
 
-        // A node exactly on the edge of the disc is on the detector whichever way the last
+        // A node exactly on the edge of the disk is on the detector whichever way the last
         // bit of its coordinate fell.
         var halfWidth = radius + (1e-9 * spacing);
 
@@ -1333,7 +1333,7 @@ public static class DiffusionRun
 
         // A STRIP WIDE ENOUGH TO COVER THE FACE IS STILL A STRIP. The density then loses
         // nothing to the radius, while a trajectory run of the same model rejects a crossing
-        // whose z puts it outside the disc - so the two modes still count different detectors,
+        // whose z puts it outside the disk - so the two modes still count different detectors,
         // and the note is owed here as much as where the strip is narrower than the face.
         if (edges.Window is not { } window)
         {
@@ -1345,8 +1345,8 @@ public static class DiffusionRun
                     + $"{(radius * 1e3).ToString("G4", invariant)} mm reaches past both ends of the "
                     + "density grid's collecting face, so as a strip it covers the whole face and the "
                     + "density loses nothing to it. A cross-section's density is uniform along z and has "
-                    + "no third coordinate to measure a disc in; a trajectory run of the same model "
-                    + "measures the disc, and rejects a crossing whose z puts it outside, so the two "
+                    + "no third coordinate to measure a disk in; a trajectory run of the same model "
+                    + "measures the disk, and rejects a crossing whose z puts it outside, so the two "
                     + "modes do not count the same detector here",
                     WarningSeverity.Qualified),
             ];
@@ -1360,10 +1360,10 @@ public static class DiffusionRun
                 + $"{(radius * 1e3).ToString("G4", invariant)} mm was applied to the "
                 + "density as a strip of that half-width about "
                 + $"{(window.Center * 1e3).ToString("G4", invariant)} mm on the collecting face, not as a "
-                + "disc: a cross-section's density is uniform along z and has no third coordinate to "
-                + "measure a disc in. Density crossing the face outside the strip is the loss '"
+                + "disk: a cross-section's density is uniform along z and has no third coordinate to "
+                + "measure a disk in. Density crossing the face outside the strip is the loss '"
                 + DetectorTally.MissedChannel + "'. A trajectory run of the same model measures the "
-                + "disc, so the two modes do not count the same detector here",
+                + "disk, so the two modes do not count the same detector here",
                 WarningSeverity.Qualified),
         ];
     }
