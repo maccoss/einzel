@@ -144,13 +144,13 @@ public sealed class CollisionTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void AnIonThermalisesToTheGasTemperature()
+    public void AnIonThermalizesToTheGasTemperature()
     {
         // The sharpest check available, because equipartition is exact and is not
         // something this code knows: an ion left in a gas long enough must arrive at
         // a mean kinetic energy of (3/2)kT whatever it started with. It tests the
         // scattering kinematics, the Maxwellian draw, and the isotropy of the
-        // deflection all at once - get the centre-of-mass share wrong and the ion
+        // deflection all at once - get the center-of-mass share wrong and the ion
         // settles at the wrong temperature.
         var gas = Nitrogen(1.0, CollisionModel.Langevin);
         var species = IonSpecies.FromMassToCharge(500.0, 1);
@@ -255,7 +255,7 @@ public sealed class CollisionTests(ITestOutputHelper output)
         output.WriteLine($"discrepancy        {Math.Abs(measured - expected) / standardError:F2} standard errors");
 
         // Consistent, at the precision the ensemble actually has. First-order
-        // Chapman-Enskog is itself approximate - good to a per cent or so for a
+        // Chapman-Enskog is itself approximate - good to a percent or so for a
         // rigid-sphere interaction at low field - so this is the sharper of the two
         // numbers being tested only because the ensemble is large enough.
         Assert.InRange(measured, expected - (3.0 * standardError), expected + (3.0 * standardError));

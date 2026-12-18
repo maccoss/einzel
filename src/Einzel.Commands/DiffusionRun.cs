@@ -72,7 +72,7 @@ public static class DiffusionRun
     /// caller has no model directory to resolve one against.
     /// </param>
     /// <returns>What happened.</returns>
-    /// <param name="scheme">Which time discretisation to step the density with.</param>
+    /// <param name="scheme">Which time discretization to step the density with.</param>
     /// <param name="stepGain">
     /// How many times the explicit stability limit to step, for the implicit scheme.
     /// </param>
@@ -181,7 +181,7 @@ public static class DiffusionRun
         warnings.AddRange(BeamWarnings(beam, result.Injected, result.ElapsedSeconds));
 
         // The seed's overlap with metal joins the same ledger the run fills, so the
-        // itemisation adds back up to the launched population.
+        // itemization adds back up to the launched population.
         if (seedLoss.Count > 0)
         {
             var merged = new Dictionary<string, double>(result.Lost, StringComparer.Ordinal);
@@ -367,7 +367,7 @@ public static class DiffusionRun
     }
 
     /// <summary>
-    /// What the time discretisation cost and bought, reported either way.
+    /// What the time discretization cost and bought, reported either way.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -386,9 +386,9 @@ public static class DiffusionRun
     /// <para>
     /// Backward Euler is first order, so the accuracy cost is stated as the gain
     /// rather than estimated: the error is linear in it, measured over 5 us on the
-    /// shipped funnel at 0.008, 0.028, 0.108, 0.427 and 1.673 per cent for gains of 4,
+    /// shipped funnel at 0.008, 0.028, 0.108, 0.427 and 1.673 percent for gains of 4,
     /// 16, 64, 256 and 1024 - and <em>falling</em> over a longer flight rather than
-    /// accumulating, 0.057 per cent at gain 64 over 50 us. Nothing here measures the
+    /// accumulating, 0.057 percent at gain 64 over 50 us. Nothing here measures the
     /// accuracy of a step it has not taken, and saying so is better than an estimate
     /// with no evidence under it.
     /// </para>
@@ -410,7 +410,7 @@ public static class DiffusionRun
                 + $"stability limit - {result.StepSeconds * 1e9:F3} ns - taking {result.Steps:N0} "
                 + $"steps at {perStep:F1} Gauss-Seidel sweeps each, so about "
                 + $"{perStep / result.StepGain:P0} of the explicit work. Backward Euler is first "
-                + "order, so the time-discretisation "
+                + "order, so the time-discretization "
                 + $"error is about {result.StepGain:N0}x what the explicit scheme would leave",
                 WarningSeverity.Provenance),
         };
@@ -517,7 +517,7 @@ public static class DiffusionRun
     /// <para>
     /// This is what the 1e-2 to 10 mbar band needed: trajectory integration is outside
     /// its validity there and the diffusive mode could not see a drive at all, so an ion
-    /// funnel or a travelling-wave guide - the devices that actually run at those
+    /// funnel or a traveling-wave guide - the devices that actually run at those
     /// pressures - had no mode that described them.
     /// </para>
     /// <para>
@@ -561,7 +561,7 @@ public static class DiffusionRun
         // ramp - "what a slow ion feels from a ramp is the field at this instant" - and
         // the case it did not cover is a ramp superposed WITH a drive, which is every
         // elution scan. Measured before the fix at 1.9e-5 of the well per step on the
-        // shipped TIMS analyser, and it is why the well cache saved nothing there.
+        // shipped TIMS analyzer, and it is why the well cache saved nothing there.
         //
         // The instant is required rather than defaulted: a caller that does not know
         // which operating point it means cannot be given a safe guess, and for a field
@@ -756,8 +756,8 @@ public static class DiffusionRun
 
         var population = model.Cloud.Population ?? Math.Max(1, model.Cloud.Ions);
 
-        var centreX = model.SourcePosition.X;
-        var centreY = model.SourcePosition.Y;
+        var centerX = model.SourcePosition.X;
+        var centerY = model.SourcePosition.Y;
 
         // The spreads are declared transverse and longitudinal to the beam, and the
         // beam here runs along whichever axis the source direction mostly does.
@@ -773,11 +773,11 @@ public static class DiffusionRun
 
         for (var j = 0; j < grid.CountY; j++)
         {
-            var dy = (grid.Y(j) - centreY) / spreadY;
+            var dy = (grid.Y(j) - centerY) / spreadY;
 
             for (var i = 0; i < grid.CountX; i++)
             {
-                var dx = (grid.X(i) - centreX) / spreadX;
+                var dx = (grid.X(i) - centerX) / spreadX;
                 var weight = Math.Exp(-0.5 * ((dx * dx) + (dy * dy)));
 
                 density[i, j] = weight;
@@ -796,7 +796,7 @@ public static class DiffusionRun
             });
         }
 
-        // Normalised so the field holds exactly the declared population, whatever
+        // Normalized so the field holds exactly the declared population, whatever
         // the grid did to the Gaussian at its edges.
         var scale = population / total;
 
@@ -939,7 +939,7 @@ public static class DiffusionRun
 
     /// <summary>An electrode's bounding box, or null for one with no interior to contain a node.</summary>
     /// <param name="electrode">The electrode.</param>
-    /// <returns>Its extent in metres, or null for an edge profile.</returns>
+    /// <returns>Its extent in meters, or null for an edge profile.</returns>
     /// <exception cref="InvalidOperationException">A shape this does not know.</exception>
     /// <remarks>
     /// A shape added to the format is refused here rather than given a box: the scan visits only
@@ -950,11 +950,11 @@ public static class DiffusionRun
         electrode.Shape switch
         {
             ElectrodeShape.Rectangle => (electrode.MinX, electrode.MinY, electrode.MaxX, electrode.MaxY),
-            ElectrodeShape.Disc => (
-                electrode.CentreX - electrode.Radius,
-                electrode.CentreY - electrode.Radius,
-                electrode.CentreX + electrode.Radius,
-                electrode.CentreY + electrode.Radius),
+            ElectrodeShape.Disk => (
+                electrode.CenterX - electrode.Radius,
+                electrode.CenterY - electrode.Radius,
+                electrode.CenterX + electrode.Radius,
+                electrode.CenterY + electrode.Radius),
             ElectrodeShape.Polygon when electrode.Vertices.Count > 0 => (
                 electrode.Vertices.Min(v => v.X),
                 electrode.Vertices.Min(v => v.Y),
@@ -971,7 +971,7 @@ public static class DiffusionRun
     /// </summary>
     /// <remarks>
     /// <para>
-    /// ACC-5 wants transmission itemised by loss surface, and in this description a
+    /// ACC-5 wants transmission itemized by loss surface, and in this description a
     /// loss is density that flowed into metal rather than an ion that stopped moving.
     /// The mask is built once and handed to the solver, which empties those cells at
     /// every step - so an electrode is a boundary for the whole run rather than only
@@ -983,7 +983,7 @@ public static class DiffusionRun
     /// The seed's own overlap is returned rather than discarded. It used to be
     /// silently deleted after the launched population had already been counted, so
     /// launched, collected, remaining and the named losses did not add up - and an
-    /// itemisation that does not add up is worse than none, because it reads as
+    /// itemization that does not add up is worse than none, because it reads as
     /// complete.
     /// </para>
     /// </remarks>
@@ -1110,7 +1110,7 @@ public static class DiffusionRun
                 species.ChargeSi)
             : null;
 
-    /// <summary>What a mean-field run has to say about the charge it modelled.</summary>
+    /// <summary>What a mean-field run has to say about the charge it modeled.</summary>
     /// <param name="selfField">The solver the run used.</param>
     /// <param name="result">What the run produced.</param>
     /// <param name="gas">The gas, for its temperature.</param>
@@ -1119,7 +1119,7 @@ public static class DiffusionRun
     /// Reported whether or not it crosses a threshold, per REG-2: a reader who sees a peak
     /// self-potential of a millivolt against a thermal 26 mV knows the packet's own charge was
     /// asked about and did not matter, and one who sees nothing cannot tell that from its
-    /// never having been modelled. The comparison is against kT/q rather than against the
+    /// never having been modeled. The comparison is against kT/q rather than against the
     /// applied field, because what the self-potential competes with in setting a held cloud's
     /// width is the thermal energy - a well is only as sharp as the temperature lets it be.
     /// </remarks>
@@ -1246,9 +1246,9 @@ public static class DiffusionRun
     /// </para>
     /// <para>
     /// <b>Exact on a cylindrical grid</b>, whose face coordinate is the radius, provided the
-    /// detector point is on the axis; off it the disc is not a figure of revolution and the
+    /// detector point is on the axis; off it the disk is not a figure of revolution and the
     /// model is refused. <b>A strip on a cross-section</b>, whose density is uniform along
-    /// z and so has no third coordinate to measure a disc in:
+    /// z and so has no third coordinate to measure a disk in:
     /// <see cref="DetectorWindowWarnings"/> says so on the run.
     /// </para>
     /// </remarks>
@@ -1270,7 +1270,7 @@ public static class DiffusionRun
                 Code = ErrorCodes.SchemaInvalid,
                 Path = "/detector/radius",
                 Constraint = "on a cylindrical density grid a detector with a radius must be centered "
-                    + "on the axis: a disc about an off-axis point is not a figure of revolution",
+                    + "on the axis: a disk about an off-axis point is not a figure of revolution",
                 Observed = new ObservedValue(Math.Sqrt((point.Y * point.Y) + (point.Z * point.Z)), "m"),
                 Suggestion = "put /detector/planePoint on the axis, or omit /detector/radius",
             });
@@ -1280,8 +1280,8 @@ public static class DiffusionRun
         // above y = 0 has a reflecting edge there, and every cell on the collecting face stands
         // for its mirror image as well - so a strip about a point off that edge would collect a
         // second strip about the point's image, roughly doubling the count, while a trajectory
-        // run measures one disc. The window is the declared disc only when it is centered on
-        // the mirror, and anything else is refused, as an off-axis disc on a cylindrical grid is.
+        // run measures one disk. The window is the declared disk only when it is centered on
+        // the mirror, and anything else is refused, as an off-axis disk on a cylindrical grid is.
         if (!cylindrical && mirrored && alongX && Math.Abs(point.Y - grid.OriginY) > 1e-9 * spacing)
         {
             throw new EinzelException(new EinzelError
@@ -1303,7 +1303,7 @@ public static class DiffusionRun
             ? (grid.OriginY, grid.Y(grid.CountY - 1))
             : (grid.OriginX, grid.X(grid.CountX - 1));
 
-        // A node exactly on the edge of the disc is on the detector whichever way the last
+        // A node exactly on the edge of the disk is on the detector whichever way the last
         // bit of its coordinate fell.
         var halfWidth = radius + (1e-9 * spacing);
 
@@ -1333,7 +1333,7 @@ public static class DiffusionRun
 
         // A STRIP WIDE ENOUGH TO COVER THE FACE IS STILL A STRIP. The density then loses
         // nothing to the radius, while a trajectory run of the same model rejects a crossing
-        // whose z puts it outside the disc - so the two modes still count different detectors,
+        // whose z puts it outside the disk - so the two modes still count different detectors,
         // and the note is owed here as much as where the strip is narrower than the face.
         if (edges.Window is not { } window)
         {
@@ -1345,8 +1345,8 @@ public static class DiffusionRun
                     + $"{(radius * 1e3).ToString("G4", invariant)} mm reaches past both ends of the "
                     + "density grid's collecting face, so as a strip it covers the whole face and the "
                     + "density loses nothing to it. A cross-section's density is uniform along z and has "
-                    + "no third coordinate to measure a disc in; a trajectory run of the same model "
-                    + "measures the disc, and rejects a crossing whose z puts it outside, so the two "
+                    + "no third coordinate to measure a disk in; a trajectory run of the same model "
+                    + "measures the disk, and rejects a crossing whose z puts it outside, so the two "
                     + "modes do not count the same detector here",
                     WarningSeverity.Qualified),
             ];
@@ -1360,10 +1360,10 @@ public static class DiffusionRun
                 + $"{(radius * 1e3).ToString("G4", invariant)} mm was applied to the "
                 + "density as a strip of that half-width about "
                 + $"{(window.Center * 1e3).ToString("G4", invariant)} mm on the collecting face, not as a "
-                + "disc: a cross-section's density is uniform along z and has no third coordinate to "
-                + "measure a disc in. Density crossing the face outside the strip is the loss '"
+                + "disk: a cross-section's density is uniform along z and has no third coordinate to "
+                + "measure a disk in. Density crossing the face outside the strip is the loss '"
                 + DetectorTally.MissedChannel + "'. A trajectory run of the same model measures the "
-                + "disc, so the two modes do not count the same detector here",
+                + "disk, so the two modes do not count the same detector here",
                 WarningSeverity.Qualified),
         ];
     }
@@ -1422,7 +1422,7 @@ public static class DiffusionRun
 
         warnings.Add(new ValidityWarning(
             "rf.effective-potential",
-            $"the drive is modelled as an effective potential: the cycle-averaged well a slow ion "
+            $"the drive is modeled as an effective potential: the cycle-averaged well a slow ion "
             + $"feels, not the field at any instant. Collisions damp the quiver and weaken that well "
             + $"by a factor of {field.Suppression:G4} against the collisionless "
             + $"q^2 E^2 / (4 m Omega^2) that is usually quoted, at a momentum-transfer rate of "
@@ -1461,7 +1461,7 @@ public static class DiffusionRun
     /// So both cases are named. A model that declares a flow gets the number that
     /// says whether the gas or the field is carrying its ions; one that declares
     /// none, at a pressure where the specification says it should have, gets told -
-    /// because a stationary gas is a modelling choice and it does not look like one
+    /// because a stationary gas is a modeling choice and it does not look like one
     /// in the output. It is exactly REG-2's argument: a reader who sees the ratio
     /// knows the question was asked, and one who sees nothing cannot tell that from
     /// its not having been asked.
@@ -1662,7 +1662,7 @@ public static class DiffusionRun
 
     /// <summary>How many cells the packet is wide, and whether that is enough.</summary>
     /// <param name="grid">The tracked grid.</param>
-    /// <param name="seeded">The spread the run started with, in metres.</param>
+    /// <param name="seeded">The spread the run started with, in meters.</param>
     /// <param name="result">What the run did, for the density and the surviving population.</param>
     /// <param name="launched">Ions seeded, against which survival is judged.</param>
     /// <returns>One note on every run, and a violation where the mesh is too coarse.</returns>
@@ -1673,16 +1673,16 @@ public static class DiffusionRun
     /// nothing cannot tell that from its not having been checked.
     /// </para>
     /// <para>
-    /// <b>The threshold is measured rather than chosen.</b> On the shipped TIMS analyser's own
+    /// <b>The threshold is measured rather than chosen.</b> On the shipped TIMS analyzer's own
     /// operating point, refining 256 to 512 to 1024 intervals gives arrival widths of 133.52,
     /// 114.55 and 107.31 us - an observed order of 1.39 extrapolating to 102.8 - at 2.7, 5.3
-    /// and 10.6 cells per sigma. So about 30 per cent wide at three cells, 11 per cent at
-    /// five, 4 per cent at ten. Four cells is where the error passes a fifth, and that is the
+    /// and 10.6 cells per sigma. So about 30 percent wide at three cells, 11 percent at
+    /// five, 4 percent at ten. Four cells is where the error passes a fifth, and that is the
     /// bar.
     /// </para>
     /// <para>
     /// <b>What this cannot see.</b> The packet is measured at its seed and at the end, and a
-    /// TIMS analyser's is narrowest in between, parked at its balance point - the equilibrium
+    /// TIMS analyzer's is narrowest in between, parked at its balance point - the equilibrium
     /// `sigma_z^2 = (kT/q)/|dE/dx|` the register carries, which is narrower than either. So
     /// this is a floor on the coarseness, not a certificate: a run that passes here may still
     /// have been under-resolved at its narrowest. Sampling every step would cost a full grid
@@ -1690,7 +1690,7 @@ public static class DiffusionRun
     /// </para>
     /// <para>
     /// <b>And the error is in the width alone.</b> The same refinement moves the elution
-    /// voltage by 0.14 per cent - 21.119, 21.141, 21.149 V - so a figure that is a position,
+    /// voltage by 0.14 percent - 21.119, 21.141, 21.149 V - so a figure that is a position,
     /// a transit time or a transmission is not at risk here, and one that is a width or a
     /// resolving power is.
     /// </para>
@@ -1743,8 +1743,8 @@ public static class DiffusionRun
             warnings.Add(new ValidityWarning(
                 "diffusion.packet-under-resolved",
                 $"{cells:F1} cells across the packet is too few for its width to be the "
-                + "model's rather than the mesh's. Measured on the shipped TIMS analyser: "
-                + "2.7 cells gives an arrival width 30 per cent wide, 5.3 gives 11 per cent "
+                + "model's rather than the mesh's. Measured on the shipped TIMS analyzer: "
+                + "2.7 cells gives an arrival width 30 percent wide, 5.3 gives 11 percent "
                 + "and 10.6 gives 4, converging at an observed order of 1.39. Raise "
                 + "'densityGrid.intervalsX' until the width stops moving - the elution "
                 + "voltage will not move with it, so only the width and anything derived "

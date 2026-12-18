@@ -17,7 +17,7 @@ namespace Einzel.Commands;
 /// <remarks>
 /// <b>A command-layer shape rather than the wire one, and the invariant test is why.</b>
 /// The first version handed callers <c>Einzel.Io.MeasuredJson</c> directly, which is what
-/// the CLI serialises - convenient, and it made the shell acquire a reference to
+/// the CLI serializes - convenient, and it made the shell acquire a reference to
 /// <c>Einzel.Io</c> merely by reading a property off it. UI-1 gives the shell no file
 /// format knowledge, so a command's return type is part of that boundary: exposing a lower
 /// assembly's type on a public surface pulls every consumer's reference along with it,
@@ -45,7 +45,7 @@ public sealed record FigureEnvelope(
 /// <b>Absent with a reason, never zero.</b> A resolving power a run could not compute
 /// because two ions arrived is a different statement from a resolving power of zero, and
 /// a reader cannot tell them apart if both print as a number. This project has had that
-/// exact failure four times through non-finite doubles reaching a serialiser; the rule it
+/// exact failure four times through non-finite doubles reaching a serializer; the rule it
 /// reached is that an undefined measurement is missing rather than nought.
 /// </remarks>
 public sealed record ReportedFigure(
@@ -163,7 +163,7 @@ public static class ResultsCommand
     /// <remarks>
     /// <para>
     /// <b>A full run writes a manifest and a result, which is correct rather than a side
-    /// effect to apologise for.</b> Amendment 25 requires every shell action to be
+    /// effect to apologize for.</b> Amendment 25 requires every shell action to be
     /// expressible as a CLI invocation, and the invocation here is <c>einzel run</c> -
     /// which writes both. A view that computed the same numbers without leaving the
     /// record behind would be a capability the command line does not have.
@@ -289,7 +289,7 @@ public static class ResultsCommand
                 + "reported here, because this build computes them only as bare numbers for "
                 + "a study to rank by and has no GRD-1 envelope for them: "
                 + string.Join(", ", missing)
-                + ". They are obtainable through 'einzel sweep' and 'einzel optimise', "
+                + ". They are obtainable through 'einzel sweep' and 'einzel optimize', "
                 + "without an uncertainty",
                 WarningSeverity.Provenance),
                 .. hasCloud

@@ -7,7 +7,7 @@ namespace Einzel.Core.Geometry;
 /// <para>
 /// Deliberately not <see cref="System.Numerics.Vector3"/>, which is single
 /// precision. Float carries about seven significant decimal digits; ACC-1 asks
-/// for flight-time error below 1 ppm over a path of several metres, which needs
+/// for flight-time error below 1 ppm over a path of several meters, which needs
 /// roughly ten. A float position would lose the budget before the integrator ran
 /// a single step.
 /// </para>
@@ -125,7 +125,7 @@ public readonly record struct Vec3(double X, double Y, double Z)
         (left.X * right.Y) - (left.Y * right.X));
 
     /// <summary>Returns the unit vector in the same direction.</summary>
-    /// <returns>The normalised vector.</returns>
+    /// <returns>The normalized vector.</returns>
     /// <exception cref="InvalidOperationException">The vector has zero length.</exception>
     public Vec3 Normalized()
     {
@@ -133,7 +133,7 @@ public readonly record struct Vec3(double X, double Y, double Z)
 
         if (length == 0.0)
         {
-            throw new InvalidOperationException("cannot normalise a zero-length vector");
+            throw new InvalidOperationException("cannot normalize a zero-length vector");
         }
 
         return this / length;

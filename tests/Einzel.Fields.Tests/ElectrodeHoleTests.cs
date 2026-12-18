@@ -13,7 +13,7 @@ namespace Einzel.Fields.Tests;
 /// <para>
 /// Nothing here is a number this engine produced and then had enshrined. A slot cut right
 /// through a plate leaves two plates, which the format could always write; a bore through a
-/// disc leaves a ring, which a revolved rectangle already is. So each cut electrode has an
+/// disk leaves a ring, which a revolved rectangle already is. So each cut electrode has an
 /// uncut twin made by code that knows nothing of holes, and the two must agree.
 /// </para>
 /// </remarks>
@@ -33,13 +33,13 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output)
         };
 
     private static CompiledElectrode3D Cylinder(
-        string name, double radius, double lower, double upper, double volts = 0.0, double centreX = 0.0) =>
+        string name, double radius, double lower, double upper, double volts = 0.0, double centerX = 0.0) =>
         new()
         {
             Name = name,
             Shape = Electrode3DShape.Cylinder,
             Axis = CylinderAxis.Z,
-            CentreX = centreX * Mm,
+            CenterX = centerX * Mm,
             Radius = radius * Mm,
             Lower = lower * Mm,
             Upper = upper * Mm,
@@ -60,9 +60,9 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output)
         Box("right", 1, -4, -0.5, 4, 4, 0.5, volts),
     ];
 
-    /// <summary>A disc with a bore through it.</summary>
-    private static CompiledElectrode3D BoredDisc(double volts) =>
-        Cylinder("disc", 4, -0.5, 0.5, volts) with { Holes = [Cylinder("bore", 1.5, -1, 1)] };
+    /// <summary>A disk with a bore through it.</summary>
+    private static CompiledElectrode3D BoredDisk(double volts) =>
+        Cylinder("disk", 4, -0.5, 0.5, volts) with { Holes = [Cylinder("bore", 1.5, -1, 1)] };
 
     /// <summary>The same ring as a rectangle turned about z.</summary>
     private static CompiledElectrode3D Ring(double volts) =>
@@ -179,19 +179,19 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A bore through a disc is the ring a rectangle turned about the axis makes: the two are
+    /// A bore through a disk is the ring a rectangle turned about the axis makes: the two are
     /// first met at the same place along any segment, and solve to the same field.
     /// </summary>
     /// <remarks>
-    /// The ring's entry code is the revolve's - cones, discs and cylinders from a profile's
+    /// The ring's entry code is the revolve's - cones, disks and cylinders from a profile's
     /// edges - and shares nothing with a cylinder's or with the walk along a segment that
     /// cuts a hole. Its faces are the same four surfaces, so the agreement asked for is that of
     /// two exact answers computed two ways.
     /// </remarks>
     [Fact]
-    public void ABoreThroughADiscIsTheRingARevolveMakes()
+    public void ABoreThroughADiskIsTheRingARevolveMakes()
     {
-        var bored = BoredDisc(100.0);
+        var bored = BoredDisk(100.0);
         var ring = Ring(100.0);
         var random = new Random(4242);
 
@@ -233,7 +233,7 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output)
             apart = Math.Max(apart, Math.Abs(cutField.PotentialAt(at) - ringField.PotentialAt(at)));
         }
 
-        // In the middle of the bore the potential is below the disc's: there is no metal there.
+        // In the middle of the bore the potential is below the disk's: there is no metal there.
         inBore = cutField.PotentialAt(new Vec3(0, 0, 0));
 
         output.WriteLine(
@@ -253,7 +253,7 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output)
     [Fact]
     public void TheDistanceIsPositiveInAHoleAndNeverMoreThanTheTruth()
     {
-        var bored = BoredDisc(0.0);
+        var bored = BoredDisk(0.0);
 
         // On the axis, in the middle of the bore: the nearest metal is the bore's wall, 1.5 mm
         // off. What is reported is the hole's own depth there, 1 mm to the end of the cylinder
@@ -264,7 +264,7 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output)
         // In the metal, between the bore and the rim, a quarter of a millimeter under a face.
         Assert.Equal(-0.25 * Mm, bored.SignedDistance(2.75 * Mm, 0, 0.25 * Mm), 12);
 
-        // Outside altogether, above the disc over the bore: the truth is the distance to the
+        // Outside altogether, above the disk over the bore: the truth is the distance to the
         // bore's upper rim, and what is reported may be less and may not be more.
         var above = bored.SignedDistance(0, 0, 2 * Mm);
         var truth = Math.Sqrt((1.5 * 1.5) + (1.5 * 1.5)) * Mm;
@@ -458,16 +458,16 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output)
     [Fact]
     public void ThePointAnElectrodeIsPinnedAtIsMetal()
     {
-        var bored = BoredDisc(100.0);
-        var (x, y, z) = bored.Centre;
+        var bored = BoredDisk(100.0);
+        var (x, y, z) = bored.Center;
 
-        output.WriteLine($"a bored disc is pinned at ({x / Mm:F3}, {y / Mm:F3}, {z / Mm:F3}) mm, {bored.SignedDistance(x, y, z) / Mm:F3} mm from its surface");
+        output.WriteLine($"a bored disk is pinned at ({x / Mm:F3}, {y / Mm:F3}, {z / Mm:F3}) mm, {bored.SignedDistance(x, y, z) / Mm:F3} mm from its surface");
 
         Assert.True(bored.SignedDistance(x, y, z) < 0.0);
 
         // With no hole through the middle it is the middle, as it always was.
-        Assert.Equal((0.0, 0.0, 0.0), Cylinder("disc", 4, -0.5, 0.5).Centre);
-        Assert.Equal((0.0, 0.0, 0.0), (Cylinder("disc", 4, -0.5, 0.5) with { Holes = [Cylinder("off", 0.5, -1, 1, centreX: 3)] }).Centre);
+        Assert.Equal((0.0, 0.0, 0.0), Cylinder("disk", 4, -0.5, 0.5).Center);
+        Assert.Equal((0.0, 0.0, 0.0), (Cylinder("disk", 4, -0.5, 0.5) with { Holes = [Cylinder("off", 0.5, -1, 1, centerX: 3)] }).Center);
     }
 
     /// <summary>A hole smaller than its electrode is the electrode's smallest feature.</summary>
@@ -475,10 +475,10 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output)
     public void ASmallHoleIsTheSmallestFeature()
     {
         Assert.Equal(0.5 * Mm, Box("plate", -4, -4, -0.5, 4, 4, 0.5).CharacteristicSize, 15);
-        Assert.Equal(0.5 * Mm, BoredDisc(0.0).CharacteristicSize, 15);
+        Assert.Equal(0.5 * Mm, BoredDisk(0.0).CharacteristicSize, 15);
         Assert.Equal(
             0.1 * Mm,
-            (Cylinder("disc", 4, -0.5, 0.5) with { Holes = [Cylinder("pinhole", 0.1, -1, 1)] }).CharacteristicSize,
+            (Cylinder("disk", 4, -0.5, 0.5) with { Holes = [Cylinder("pinhole", 0.1, -1, 1)] }).CharacteristicSize,
             15);
     }
 
@@ -489,7 +489,7 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output)
     [Fact]
     public void ASymmetricHoleIsCutSymmetrically()
     {
-        var bored = BoredDisc(0.0);
+        var bored = BoredDisk(0.0);
         var random = new Random(7);
         var compared = 0;
 
@@ -517,7 +517,7 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output)
     {
         var cut = SlottedPlate(0.0) with
         {
-            Holes = [Box("slot", -1, -5, -1, 1, 5, 1), Cylinder("bore", 0.5, -1, 1, centreX: 3)],
+            Holes = [Box("slot", -1, -5, -1, 1, 5, 1), Cylinder("bore", 0.5, -1, 1, centerX: 3)],
         };
 
         double Sweep()

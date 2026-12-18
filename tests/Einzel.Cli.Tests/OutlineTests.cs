@@ -54,7 +54,7 @@ public sealed class OutlineTests(ITestOutputHelper output) : IDisposable
         }
     }
 
-    /// <summary>A shipped template, materialised so there is a real model to read.</summary>
+    /// <summary>A shipped template, materialized so there is a real model to read.</summary>
     private string Quadrupole()
     {
         Assert.Equal(0, Cli("init", _root).ExitCode);
@@ -102,7 +102,7 @@ public sealed class OutlineTests(ITestOutputHelper output) : IDisposable
         Assert.False(string.IsNullOrWhiteSpace(radius.Description));
 
         // And what it currently works out to, in SI - which is what the rest of the
-        // engine uses, and is worth showing beside the millimetres the person typed.
+        // engine uses, and is worth showing beside the millimeters the person typed.
         //
         // Asserted as the relationship rather than against the template's current
         // default: pinning 5 mm here would fail the day somebody legitimately changes

@@ -1,7 +1,7 @@
 namespace Einzel.Analysis;
 
 /// <summary>
-/// The energy-focusing behaviour of an analyzer, as the coefficients of its
+/// The energy-focusing behavior of an analyzer, as the coefficients of its
 /// flight time expanded in fractional energy offset.
 /// </summary>
 /// <param name="Coefficients">
@@ -10,14 +10,14 @@ namespace Einzel.Analysis;
 /// offset from nominal.
 /// </param>
 /// <param name="BindingOrder">
-/// The lowest order whose coefficient has not been cancelled by the design. One
+/// The lowest order whose coefficient has not been canceled by the design. One
 /// for an uncompensated analyzer, two for a single-stage mirror at its focus,
 /// three for a two-stage mirror at second-order focus.
 /// </param>
 /// <param name="NominalFlightTime">Flight time at nominal energy, in seconds.</param>
 /// <param name="ResidualOfFit">
 /// Root-mean-square residual of the fit, relative to the nominal flight time.
-/// Large means the expansion did not capture the behaviour and the reported
+/// Large means the expansion did not capture the behavior and the reported
 /// order should not be believed.
 /// </param>
 /// <param name="StandardErrors">
@@ -97,7 +97,7 @@ public static class FocusingAnalysis
     /// </param>
     /// <param name="maximumOrder">Highest power to fit. Three is usually enough.</param>
     /// <param name="cancellationThreshold">
-    /// A coefficient smaller than this is treated as cancelled by design rather
+    /// A coefficient smaller than this is treated as canceled by design rather
     /// than merely small.
     /// </param>
     /// <returns>The focusing coefficients and the binding order.</returns>
@@ -405,7 +405,7 @@ public static class FocusingAnalysis
     /// design is already poor. It is adequate here because the fit is to third
     /// order over offsets of a few percent, where the columns are well separated;
     /// a fit to higher order, or over a narrower span, would want a QR
-    /// factorisation instead.
+    /// factorization instead.
     /// </remarks>
     private static double[] SolveLeastSquares(double[,] design, double[] target, int rows, int columns)
     {

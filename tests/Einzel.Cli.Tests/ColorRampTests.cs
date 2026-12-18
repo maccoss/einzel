@@ -6,14 +6,14 @@ using Xunit.Abstractions;
 namespace Einzel.Cli.Tests;
 
 /// <summary>
-/// The two colour scales every picture is drawn with, and the degenerate range that would
+/// The two color scales every picture is drawn with, and the degenerate range that would
 /// paint a bundle NaN (§16).
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>These came across when the WPF shell was deleted, and finding that they had to is the
 /// point.</b> `ColorRamp` is what the cross-platform viewport and every `einzel render still`
-/// colour from, and it had no tests at all: the only ones were in `Einzel.Wpf.Tests`, against
+/// color from, and it had no tests at all: the only ones were in `Einzel.Wpf.Tests`, against
 /// the shell's own copy of the same table. The copy's doc comments cite measured contrast
 /// figures that nothing checked, and the live one would have kept those comments with the
 /// tests gone.
@@ -26,7 +26,7 @@ namespace Einzel.Cli.Tests;
 /// </remarks>
 public sealed class ColorRampTests(ITestOutputHelper output)
 {
-    /// <summary>Every colour on both ramps is legible against the viewport's ground.</summary>
+    /// <summary>Every color on both ramps is legible against the viewport's ground.</summary>
     /// <remarks>
     /// <para>
     /// <b>The property that was missing, and it is not a style preference.</b> Viridis spans
@@ -38,7 +38,7 @@ public sealed class ColorRampTests(ITestOutputHelper output)
     /// </para>
     /// <para>
     /// Asserted as a WCAG contrast ratio because that is a published measure of exactly this -
-    /// whether two colours are distinguishable - rather than a threshold invented to fit. 3.0
+    /// whether two colors are distinguishable - rather than a threshold invented to fit. 3.0
     /// is the large-text floor, which is the right comparison for a line.
     /// </para>
     /// </remarks>
@@ -86,7 +86,7 @@ public sealed class ColorRampTests(ITestOutputHelper output)
     /// <para>
     /// <b>Monotone lightness is the property the choice was made for.</b> A rainbow ramp - the
     /// default almost everywhere - has non-monotone lightness, so it invents boundaries where
-    /// the data is smooth and collapses under the commonest colour vision deficiencies.
+    /// the data is smooth and collapses under the commonest color vision deficiencies.
     /// Asserting it here is what stops the ramp being "improved" into one.
     /// </para>
     /// <para>
@@ -122,7 +122,7 @@ public sealed class ColorRampTests(ITestOutputHelper output)
         Assert.Equal(ColorRamp.At(1.0), ColorRamp.At(5.0));
     }
 
-    /// <summary>A bundle of one energy is drawn in a colour, not divided by nothing (§16).</summary>
+    /// <summary>A bundle of one energy is drawn in a color, not divided by nothing (§16).</summary>
     /// <remarks>
     /// <para>
     /// A packet whose ions all carry the same energy has a range of zero width, and that is
@@ -135,11 +135,11 @@ public sealed class ColorRampTests(ITestOutputHelper output)
     /// <b>Half rather than zero or one</b>, because there is no top or bottom of a scale with
     /// no width, and either end would read as a statement about the energy that is not being
     /// made. The control is a bundle that does span a range, whose two paths must then differ
-    /// - without it this passes against a composition that paints everything one colour.
+    /// - without it this passes against a composition that paints everything one color.
     /// </para>
     /// </remarks>
     [Fact]
-    public void ABundleOfOneEnergyIsDrawnInAColour()
+    public void ABundleOfOneEnergyIsDrawnInAColor()
     {
         var flat = Composed(Scene(4000.0, 4000.0));
 
@@ -159,7 +159,7 @@ public sealed class ColorRampTests(ITestOutputHelper output)
         Assert.Equal((r, g, b), (flat[0].R, flat[0].G, flat[0].B));
         Assert.Equal((flat[0].R, flat[0].G, flat[0].B), (flat[1].R, flat[1].G, flat[1].B));
 
-        // The control: a real range colours its two ends differently, so the equality above is
+        // The control: a real range colors its two ends differently, so the equality above is
         // the degenerate rule rather than a composition that cannot tell paths apart.
         var spread = Composed(Scene(1000.0, 4000.0));
 
@@ -182,7 +182,7 @@ public sealed class ColorRampTests(ITestOutputHelper output)
             LowestPotentialVolts: null,
             HighestPotentialVolts: null,
             Density: [],
-            PeakDensityPerCubicMetre: null,
+            PeakDensityPerCubicMeter: null,
             DensityAtUs: null,
             Ends: null,
             Warnings: Array.Empty<ValidityWarning>());

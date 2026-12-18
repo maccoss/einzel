@@ -79,14 +79,14 @@ public sealed class SectionPlane
     public Vec3 Up { get; }
 
     /// <summary>Where a pair of in-plane coordinates sits in space.</summary>
-    /// <param name="u">Distance along <see cref="Right"/>, in metres.</param>
-    /// <param name="v">Distance along <see cref="Up"/>, in metres.</param>
-    /// <returns>The point, in metres.</returns>
+    /// <param name="u">Distance along <see cref="Right"/>, in meters.</param>
+    /// <param name="v">Distance along <see cref="Up"/>, in meters.</param>
+    /// <returns>The point, in meters.</returns>
     public Vec3 At(double u, double v) => Through + (Right * u) + (Up * v);
 
     /// <summary>Where a point in space projects to in the plane.</summary>
-    /// <param name="point">The point, in metres.</param>
-    /// <returns>Its in-plane coordinates, in metres.</returns>
+    /// <param name="point">The point, in meters.</param>
+    /// <returns>Its in-plane coordinates, in meters.</returns>
     /// <remarks>
     /// Orthographic, per RND-3: the projection that keeps a dimension measurable
     /// off the page, which is what a figure with dimensioned callouts is for.
@@ -99,7 +99,7 @@ public sealed class SectionPlane
     }
 
     /// <summary>How far a point lies off the plane.</summary>
-    /// <param name="point">The point, in metres.</param>
-    /// <returns>Signed distance along the normal, in metres.</returns>
+    /// <param name="point">The point, in meters.</param>
+    /// <returns>Signed distance along the normal, in meters.</returns>
     public double Offset(in Vec3 point) => Vec3.Dot(point - Through, Normal);
 }

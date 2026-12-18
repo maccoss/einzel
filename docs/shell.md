@@ -13,7 +13,7 @@ Journal, Results, Regime, Sequence, Project and Extensions are tabs beside it.
 Windows-only; `Einzel.Shell` was written beside it on Avalonia, carried every view across,
 and the WPF project was deleted once nothing was left that only it had. Much of this page
 was written about that shell, because the decisions it records - the level-set extraction,
-the two colour ramps, RND-8 on the face of the viewport, the camera - are the ones the
+the two color ramps, RND-8 on the face of the viewport, the camera - are the ones the
 current shell inherited or deliberately reversed. Where a section is about the WPF window
 it says so. [How the shell came to be on Avalonia](#how-the-shell-came-to-be-on-avalonia)
 is the port itself.
@@ -21,7 +21,7 @@ is the port itself.
 **UI-1 is the whole design.** The shell owns layout, input, the interactive viewport and
 the update check. It owns no physics, no validation rules, no file format knowledge and
 no render output. **Amendment 25** adds the constructive half: every shell action must be
-*expressible* as a CLI invocation and journalled as one — so a capability with no command
+*expressible* as a CLI invocation and journaled as one — so a capability with no command
 spelling cannot be added to the window, and a person's session hands over to an agent in
 the same vocabulary.
 
@@ -114,12 +114,12 @@ server was the caller that stopped being told.
 
 ## The 3D viewport
 
-§16: geometry, electrode potentials by colour, equipotential surfaces or slices,
-trajectory bundles coloured by energy, m/z or fate, and density clouds rather than
+§16: geometry, electrode potentials by color, equipotential surfaces or slices,
+trajectory bundles colored by energy, m/z or fate, and density clouds rather than
 trajectories for diffusive regions. **All of that is built.**
 
 The window draws the instrument, the field on its section plane, and the ions, each on a
-colour scale anchored once across everything shown. Layers can be turned off individually,
+color scale anchored once across everything shown. Layers can be turned off individually,
 and the electrodes are semi-transparent by default — the whole reason to look at metal and
 an ion together is to see where the ion goes relative to the metal, and an opaque rod in
 front of the axis makes that the one thing the picture cannot show.
@@ -143,7 +143,7 @@ It is taken because **§17 makes this path screen tuning, not an artifact**. The
 publication figure comes from `Einzel.Render` — vector, headless, no third-party
 dependency — so the archived library is confined to a window, and its failure mode is that
 the window stops working, not that a figure cannot be produced. LIC-1 is verified rather
-than assumed: MIT from the embedded licence file, and the transitive closure is MIT
+than assumed: MIT from the embedded license file, and the transitive closure is MIT
 throughout.
 
 **The failure mode it was being insured against never arrived, and the dependency left by
@@ -204,7 +204,7 @@ error there gives a shape lit from the inside, which looks like a hole.
 three-dimensional example produced **no conductors at all**, silently. The extraction now
 runs over the electrode's own bounding box, which is both correct and much cheaper — and
 the box is asked of the electrode rather than switched on its shape, because that switch is
-exactly what invariant 2 forbids. `CompiledElectrode3D.Bounds` sits beside `Centre` and
+exactly what invariant 2 forbids. `CompiledElectrode3D.Bounds` sits beside `Center` and
 `CharacteristicSize`, in the one file that already owns the shape cases.
 
 **A closed outline was revolved and extruded open, and this paragraph is why.** It used to
@@ -278,7 +278,7 @@ cycle. Zero is still the instant drawn; what differs is that it is chosen.
 structure beside a kilovolt one.** The three-section linear ion trap holds 257 V of RF next to
 conversion dynodes at -15 kV, so its levels were 2.6 kV apart, none fell inside the trap, and
 the picture showed the detectors' field and not the instrument's. The rods were drawn a
-hundredth of the way from earth's white. Found by trying to use the template as the example of a
+hundredth of the way from ground's white. Found by trying to use the template as the example of a
 user guide (`docs/guide-linear-ion-trap.md`).
 
 **Where the drawn electrodes fall into groups more than a decade apart** (`Shading.Knee`: their
@@ -286,14 +286,14 @@ distinct nonzero peak potentials sorted, the widest ratio between neighbors past
 ten), two things change:
 
 - **Colors use an arcsinh scale.** A value `V` sits at `asinh(V / knee) / asinh(span / knee)` of
-  the way from earth to an end, with the knee a tenth of the potential just below the gap. That
-  is linear within a few knees of earth and logarithmic beyond, and odd, so earth stays the
+  the way from ground to an end, with the knee a tenth of the potential just below the gap. That
+  is linear within a few knees of ground and logarithmic beyond, and odd, so ground stays the
   neutral color and a rod pair in antiphase stays a pair of opposite colors. Field lines,
   electrodes and their outlines are all colored on it, so a line and an electrode at one
   potential are still one color, and **the legend says so** under each potential row ("arcsinh
   scale: linear within about ±26 V, logarithmic beyond").
 - **The lower group gets lines of its own.** The twelve evenly spaced levels stay where they
-  were, and three more either side of earth are added inside the lower group, at a quarter, a
+  were, and three more either side of ground are added inside the lower group, at a quarter, a
   half and three quarters of its top (`ViewportCommand.LevelValues`). On the trap: ±65, ±130 and
   ±195 V among the rods, beside the twelve 2.6 kV apart around the dynodes.
 
@@ -316,11 +316,11 @@ to the bit, and its levels the evenly spaced ones. Which shipped models bend is 
 
 §16's reason for requiring a DirectX path is 10⁴ trajectories drawn interactively, and 10⁴
 scene nodes is what makes that impossible. Every path goes into one vertex buffer with its
-own per-vertex colours, and the scene holds a single `LineGeometryModel3D`.
+own per-vertex colors, and the scene holds a single `LineGeometryModel3D`.
 
-### Two colour scales, and the potential one is centred on earth
+### Two color scales, and the potential one is centered on ground
 
-§16 asks for bundles coloured by energy and electrodes coloured by potential. Those are
+§16 asks for bundles colored by energy and electrodes colored by potential. Those are
 different kinds of quantity and get different ramps.
 
 **Energy is sequential and gets viridis** — a floor at zero and no special interior value.
@@ -335,35 +335,35 @@ turning point, which are the interesting ones.
 
 **What works is lifting the ramp off the ground and then putting the ground as far below it
 as it will go.** Blending toward white by an amount that falls to zero at the bright end
-keeps the hue progression, the ordering and the top colour exactly. **0.44 is where the two
+keeps the hue progression, the ordering and the top color exactly. **0.44 is where the two
 requirements meet**: lifting further breaks monotone lightness — the lifted floor rises
 above the mid-ramp and the scale dips in the middle — which is the property the ramp was
-chosen for. Jointly optimised with the ground, the worst contrast anywhere becomes **4.70 on
+chosen for. Jointly optimized with the ground, the worst contrast anywhere becomes **4.70 on
 the energy scale and 6.77 on the potential one, against 1.01 and 2.49 before**, and a test
 asserts both stay above 3.
 
 The instinct was to *lighten* the background, and the measurement says the opposite.
 
 **Potential is signed and gets a diverging ramp, symmetric about zero.** Stretching a ramp
-across the observed range puts the neutral colour at the arithmetic middle, which for a lens
-holding 0 V and 500 V is 250 V — an earthed tube would then be painted the same blue as a
+across the observed range puts the neutral color at the arithmetic middle, which for a lens
+holding 0 V and 500 V is 250 V — a grounded tube would then be painted the same blue as a
 genuinely negative one. Cool for negative, warm for positive, **and bright at both ends**:
 the print-standard cool-warm ramp runs from a dark navy to a dark crimson and both sink into
 a dark viewport, so the ends of the scale — the electrodes doing the most — become the
-hardest things to see. The figure on paper is drawn by `Einzel.Render` and does not use this. Earth is the value a reader looks for first: it is where an ion feels
-no force and what every other potential is measured against, so the neutral colour has to
+hardest things to see. The figure on paper is drawn by `Einzel.Render` and does not use this. Ground is the value a reader looks for first: it is where an ion feels
+no force and what every other potential is measured against, so the neutral color has to
 sit there. The legend shows the scale's own ends rather than the observed range, or it would
 not describe the picture.
 
-**An electrode is coloured by the peak its drive reaches, not the DC it sits at.** A
-quadrupole's rods hold zero volts of DC and all of their potential as drive, so colouring by
-the DC alone paints a mass filter as an earthed box — the sixth appearance of one mistake,
+**An electrode is colored by the peak its drive reaches, not the DC it sits at.** A
+quadrupole's rods hold zero volts of DC and all of their potential as drive, so coloring by
+the DC alone paints a mass filter as a grounded box — the sixth appearance of one mistake,
 guarded by a test this time.
 
-### The colour scale is anchored across the bundle, and that is why it lives in the command
+### The color scale is anchored across the bundle, and that is why it lives in the command
 
-§16 asks for bundles coloured by energy. **A scale taken per path gives every ion the same
-colours whatever its energy** — so two ions a kilovolt apart look identical and the picture
+§16 asks for bundles colored by energy. **A scale taken per path gives every ion the same
+colors whatever its energy** — so two ions a kilovolt apart look identical and the picture
 says they were the same. `ViewportOutcome` reports the range over everything drawn, once.
 
 That is the same failure the animation's contour levels had in the other axis: anchored per
@@ -374,7 +374,7 @@ margin is 1.5e-5 on a packet launched from rest, and thin. What discriminates wh
 magnitudes are is that **no single path owns both ends of the scale**: any per-path
 anchoring reports some one path's own extremes, and fails.
 
-A **degenerate range gives a colour, not a division**. A packet whose ions all carry the
+A **degenerate range gives a color, not a division**. A packet whose ions all carry the
 same energy is a monoenergetic beam in a field-free drift — the simplest model anyone
 writes — and a scale that divided by a zero width would paint the whole bundle NaN. Half,
 rather than either end, because there is no top or bottom of a scale with no width.
@@ -382,7 +382,7 @@ rather than either end, because there is no top or bottom of a scale with no wid
 **Viridis, and the reason is not taste.** The ramp is part of how a quantity is read. A
 rainbow — the default almost everywhere, and what a naive blue-to-red gives — has
 non-monotone lightness, so it invents boundaries where the data is smooth and hides them
-where it is not, and it collapses under the commonest colour vision deficiencies. The test
+where it is not, and it collapses under the commonest color vision deficiencies. The test
 asserts monotone luminance by the Rec. 709 weights over 65 samples, which is what stops
 the ramp being "improved" into a rainbow later.
 
@@ -473,7 +473,7 @@ instinct is to go looking at the data.
 
 RND-8 forbids trajectories through a diffusive region. On its own that is entirely
 negative: the viewport drew the instrument and the field and nothing else, so the mode's
-principal result could be summarised into a transmission and a transit time and looked at
+principal result could be summarized into a transmission and a transit time and looked at
 in no other form. **An empty box and a model that lost everything look the same.**
 
 The density is drawn as **nested shells at decades below its peak** — the same rule the
@@ -505,7 +505,7 @@ Measured on the corpus drift tube:
 | Shells | 4.555e7 / 4.555e6 / 4.555e5 ions per m³ |
 | Vertices, nesting outward | 208 / 260 / 292 |
 | Tracked region in x | 42.0 mm |
-| Densest shell | **9.7 mm, centred at 35.2 mm** |
+| Densest shell | **9.7 mm, centered at 35.2 mm** |
 | Normals off unit length, worst of 760 | 2.2e-16 |
 
 The densest shell spanning under a quarter of the tracked region, three-quarters of the
@@ -562,7 +562,7 @@ come to disagree about what was drawn; a test asserts they do not.
 
 **Measured on the shipped `tims-analyzer`:** a redraw is **685 s in Debug** — about 210 s in
 Release at the 3.27x this project measured — and produces **3 shells at a peak of 1.29e14 ions
-per cubic metre, drawn at 500 us of its 1000 us hold**. So the packet parked against the gas at
+per cubic meter, drawn at 500 us of its 1000 us hold**. So the packet parked against the gas at
 its balance point is now something the window shows, and it takes minutes to show it.
 
 **What is still open, and this measurement is why it matters:** nothing gates the wait. GRD-8
@@ -648,7 +648,7 @@ a core.
 finishes faster than a window could draw it part way through, so a watch would be a slower route
 to the answer the ordinary viewport gives at once. The refusal names what to do instead (AGT-3).
 
-**Amendment 25 holds**: the action is journalled as `einzel run <model> --progress 5`, which is
+**Amendment 25 holds**: the action is journaled as `einzel run <model> --progress 5`, which is
 the same transport writing a checkpoint instead of a picture. The run is the same run; what
 differs is who is told about it.
 
@@ -685,7 +685,7 @@ envelope; `results.no-envelope` names all thirteen.
 highlighted", and the *along* is the substance. Every run already computes these numbers —
 at the **worst** point anywhere in the gas, which is the right answer for a warning and
 useless for deciding what to change. `RegimeDiagnostics.MeasureAt` reports one point
-instead, so "outside validity" becomes "outside validity between 12 and 31 millimetres".
+instead, so "outside validity" becomes "outside validity between 12 and 31 millimeters".
 
 The two share a private core and are asserted **bit-identical** wherever the gas is
 uniform, because a uniform gas makes them the same question. Where it is not, they must
@@ -740,7 +740,7 @@ invented in the other.
 
 **Both the DC and the drive**, because reading one is a mistake this project has now made
 six times — a quadrupole's rods hold zero volts of DC and all of their potential as drive,
-so an editor showing the DC alone would present a mass filter as an earthed box that never
+so an editor showing the DC alone would present a mass filter as a grounded box that never
 changes.
 
 **It shows rather than edits.** A sequence is a block in the model document, so editing one
@@ -750,7 +750,7 @@ missing is the input surface, not the path underneath it.
 ## The project view
 
 Section 16 asks for model-drift and engine-drift state. `einzel verify` computes both and
-already separates them - an edited model or a changed solver-behaviour version invalidates
+already separates them - an edited model or a changed solver-behavior version invalidates
 a stored result, while a different engine build with identical numerics does not - so the
 view is presentation over it, plus one field verify structurally cannot supply.
 
@@ -815,7 +815,7 @@ tolerance; a sum is within the sum of the coefficients' sizes times that. So:
 - a held solution answers only a request at its own tolerance or looser;
 - **only the redraw uses it.** Results, the regime view, a watched run, and every command
   line - including the `einzel render section` the session journals for the redraw - solve.
-  Amendment 25 is not touched: the journalled command computes the same picture, from a
+  Amendment 25 is not touched: the journaled command computes the same picture, from a
   fresh solve, to the solve's tolerance.
 
 It holds up to six solutions for each of four geometries and 512 MiB of node values in
@@ -937,7 +937,7 @@ depends on the flight; and on the Astral the redraw is now the one 24-oscillatio
   device this mode exists for is a funnel, which is nothing but electrodes.
 - **Equipotential surfaces** as opposed to slices. §16 offers either; the slice was chosen
   because a nest of closed surfaces hides the trajectories.
-- **Colouring a bundle by m/z or by fate.** §16 offers all three and energy is built; the
+- **Coloring a bundle by m/z or by fate.** §16 offers all three and energy is built; the
   data for the other two is already on each path.
 - **Scrubbing**, which is the animation timeline's shell half. Per-phase playback rates and
   frame export are built.
@@ -970,11 +970,11 @@ previews is an inconsistency rather than a preference.
 Viridis is now **darkened toward black at its bright end by 0.50**, the exact mirror of the
 0.44 lift it carried before, and 0.50 is again where the two requirements meet: 0.60 reaches
 6.74 and stops being monotone in lightness, which is the property viridis was chosen for. The
-diverging ramp moved from a near-white neutral to a **mid-grey** one — the neutral is earth,
-the value a reader looks for first, and a near-white centre is right on black and invisible
+diverging ramp moved from a near-white neutral to a **mid-gray** one — the neutral is ground,
+the value a reader looks for first, and a near-white center is right on black and invisible
 on white.
 
-**The ground and the ramps are one decision, so they live in one file.** `ColourRamp.Ground`
+**The ground and the ramps are one decision, so they live in one file.** `ColorRamp.Ground`
 holds the background and the XAML takes it from there, because a white ground with the old
 bright ramps measures **1.09** — worse than either arrangement. The contrast test reads that
 same constant rather than restating it, so the two cannot be edited apart; making exactly
@@ -984,7 +984,7 @@ that mistake fails the test at 1.26.
 
 The viewport drew conductors, a field and trajectories, and nothing saying where a flight
 started or whether it finished. That was tolerable while every model was a beamline read
-left to right, and stopped being so with an analyser whose ions launch part-way along a
+left to right, and stopped being so with an analyzer whose ions launch part-way along a
 drift, reverse, and are caught **behind their own launch point** — nothing in the picture
 said which end was which.
 
@@ -995,12 +995,12 @@ Three things, all from `ViewportCommand` because UI-1 leaves the window computin
   thing distinguishing the end the ions leave from the end they return to.
 - **The detector**, a translucent quad on its plane, in **blue** — red is reserved for an ion
   that struck something.
-- **Where each ion stopped**, coloured by what stopped it: green arrived, red struck, amber
+- **Where each ion stopped**, colored by what stopped it: green arrived, red struck, amber
   anything else. The fate was already computed and only ever shown as a text line reading
   "1 arrived", which is true and does not answer the question a viewer is asking, which is
   whether *that* path reached *that* plane.
 
-**Three outcomes get three colours, which is not tidiness.** Amber is almost always the
+**Three outcomes get three colors, which is not tidiness.** Amber is almost always the
 flight-time ceiling, and folding it into either green or red is how "the run stopped early"
 comes to look like "the ion was confined" — a conflation this project has already had to fix
 in the exit codes and in `einzel compare`.
@@ -1035,7 +1035,7 @@ lines in the composed picture, so the window and a still draw the same ones:
   fate's name, since a surface may be called anything.
 
 The camera's frame is fitted to the source and detector marks with everything else drawn,
-because a detector's disc can be the widest thing in the picture; the stop marks sit on
+because a detector's disk can be the widest thing in the picture; the stop marks sit on
 points the frame already holds. Lines and not the solid marker and translucent quad of the
 first window: a line layer needs nothing new of either renderer, and a translucent quad
 across a beam hides where the beam lands.
@@ -1076,18 +1076,18 @@ composed and in stills, and the window draws the same composition.
 ## The extension manager, and the half of LIC-2 a command could not satisfy
 
 **LIC-2 has two halves and only one of them is the engine's.** An extension carries a
-licence - `licence` on the manifest, scaffolded by `ext register` so a new extension answers
+license - `license` on the manifest, scaffolded by `ext register` so a new extension answers
 from the first minute - and `einzel ext list` prints it. The requirement's other half is
 that *the extension manager surfaces them*, and until there was a pane there was no manager.
 
-The Extensions tab lists name, version, kind, trust, licence, what it does, and why this
+The Extensions tab lists name, version, kind, trust, license, what it does, and why this
 engine refuses it where it does. Three decisions in it are worth keeping.
 
-**An undeclared licence says `NOT DECLARED`, in red, rather than showing an empty cell.**
+**An undeclared license says `NOT DECLARED`, in red, rather than showing an empty cell.**
 That is the CLI's decision carried into the window, and the reason is the same: the
 extension somebody most needs to ask about must not be the one whose row is quietest. It is
 also the one field on the row a reader cannot recompute for themselves - they can see the
-version and the directory, and they cannot infer a licence that was never stated.
+version and the directory, and they cannot infer a license that was never stated.
 
 **What the sandbox does not enforce is on the pane, not behind a control.** `einzel ext list`
 prints those gaps on stderr on every single listing, because a containment measure claimed
@@ -1099,7 +1099,7 @@ dropping one of these does.
 
 **And it was laid out wrongly at first, which no test could have said.** The pane began as
 a seven-column grid; in a 270 px panel that truncated the headers to "Exte / Li / Wh / Re"
-and the licences to "Ap" and "NC", so the field the pane exists for was the field it cut
+and the licenses to "Ap" and "NC", so the field the pane exists for was the field it cut
 off. The four view-model tests passed throughout. Driving the window and reading the
 screenshot is what found it, as it was for the camera that opened in the wrong view; it is
 now a stacked template, and the containment lines wrap rather than clipping mid-word.
@@ -1149,7 +1149,7 @@ record of what had to be carried across before the other could go.
 | Rotate, pan and zoom with the mouse | yes (Helix) | **yes** |
 | Stop a watched run, keeping what it drew | yes | **yes** |
 | Stop a results run or a regime walk | no | **yes** |
-| A legend saying what the colours mean | yes | **yes** |
+| A legend saying what the colors mean | yes | **yes** |
 
 **Nothing was left that only the WPF shell had**, so it was deleted: 3,575 lines, 2,819 of
 them the window and 756 its tests, with one archived 3-D dependency going out of the graph
@@ -1157,7 +1157,7 @@ with them and three of its tests ported onto the live types they were really abo
 last three rows are not §16 views, and each was missing from this table until something
 went looking for it. Helix gave the WPF viewport orbit, pan and zoom for nothing, and the
 Avalonia viewport had the four named views and no gestures at all; **the Stop button and the
-colour legend were found by a review of the deletion itself**, after this page had already
+color legend were found by a review of the deletion itself**, after this page had already
 said nothing was left that only the WPF shell had. That claim was made by walking §16's
 views and the deleted project's *tests*, and both of these were in the toolbar and under the
 viewport - **a comparison drawn up from a requirements list does not cover what a window grew
@@ -1179,7 +1179,7 @@ moved: the view models went to `Einzel.Shell/Presentation/` with their tests, an
 watch is covered by `WatchedRunTests` on both runners.
 
 **Three were not covered, and one of them was the only test of a type that is still live.**
-They were written against `Einzel.Wpf.ColourRamp`, a copy, and what they were really about
+They were written against `Einzel.Wpf.ColorRamp`, a copy, and what they were really about
 is `Einzel.Commands.ColorRamp` - which the port had left with **no tests of its own**:
 
 - `BothRampsAreLegibleAgainstTheViewportGround` - WCAG contrast above 3.0 for both ramps
@@ -1187,7 +1187,7 @@ is `Einzel.Commands.ColorRamp` - which the port had left with **no tests of its 
   the ramps being rechecked.
 - `TheRampRisesInLightnessThroughout` - Rec. 709 luminance monotone over 65 samples, which
   is what stops viridis being "improved" into a rainbow later.
-- `ABundleOfOneEnergyIsDrawnInAColour` - a degenerate range gives the middle of the ramp
+- `ABundleOfOneEnergyIsDrawnInAColor` - a degenerate range gives the middle of the ramp
   rather than a division by zero, with a spread range as the control. A monoenergetic beam
   in a field-free drift is the simplest model anyone writes.
 
@@ -1214,7 +1214,7 @@ to and is the reason somebody pressed it; the status says the run is partial rat
 drawing being taken away to say so.
 
 **The token has to reach the listener, not only `Task.Run`.** `Task.Run`'s token decides
-whether the work ever starts and is never consulted again once it has, so a watch cancelled
+whether the work ever starts and is never consulted again once it has, so a watch canceled
 a second in would run to completion with a Stop button that did nothing visible for twenty
 minutes. The run offers to be interrupted at exactly one place - it asks the listener whether
 it wants a frame at every step - so `ShellSession.WatchAsync` wraps whatever listener it is
@@ -1223,10 +1223,10 @@ the shortest spelling should be the safe one. `StoppingAWatchKeepsWhatItDrewAndT
 asserts the **step count** against the same run unstopped, because a token reaching only
 `Task.Run` passes any assertion about the exception alone.
 
-**The legend.** A trajectory bundle is coloured by energy and a field by potential, and a
-colour standing for a number is the one place a reader cannot recompute it - GRD-1's argument
+**The legend.** A trajectory bundle is colored by energy and a field by potential, and a
+color standing for a number is the one place a reader cannot recompute it - GRD-1's argument
 applied to a drawing. The rows come from `ViewportPicture.Scales`, in the command layer,
-because **the ends are not the observed range**: the potential ramp is symmetric about earth,
+because **the ends are not the observed range**: the potential ramp is symmetric about ground,
 so a lens holding 0 and 500 V is drawn on a ramp running -500 to +500, and a legend that
 worked that out for itself would be a second copy of a rule the picture already applies - the
 WPF window kept exactly that rule in a comment in its code-behind. The swatch is sampled at
@@ -1324,7 +1324,7 @@ its reports are the only places it can be stopped, and with the reports comes th
 interrupted `einzel run` does, and it says in its own note that the run did not finish; the
 next run to finish removes it.
 
-Nothing is journalled for a stop, as nothing is for a stopped watch: the line on record is the
+Nothing is journaled for a stop, as nothing is for a stopped watch: the line on record is the
 run that was started, which is the command that would repeat it.
 
 `StoppedResultsAndRegimeTests` asks for each stop from inside the work - on the line that
@@ -1337,12 +1337,12 @@ rows afterwards are the very objects that were there before. **Not checked: the 
 itself.** No test here opens a window.
 
 **The cheap three are read when their tab is first opened**, not when the window opens: each
-read is journalled as a command, and a journal that opens with five reads nobody asked for
+read is journaled as a command, and a journal that opens with five reads nobody asked for
 buries the ones they did. An edit forgets the timeline and the project, which it can change,
 and re-reads whichever is on screen.
 
 The tables became stacked rows where a column of a 400-pixel panel would truncate, as the WPF
-extension pane once did to its licences. The regime table keeps its columns and scrolls
+extension pane once did to its licenses. The regime table keeps its columns and scrolls
 sideways, with its header scrolling with it so a column is never read under the wrong name.
 The results panel shows the evidence behind each figure on its own line, which the WPF one
 did not show at all; GRD-1 counts it as part of the envelope.
@@ -1356,7 +1356,7 @@ nothing of the mouse behind, so pressing one is the same picture every time.
 **The bookkeeping is in `ViewportCamera`, where it is tested; the window only maps pixels.**
 Zoom and pan are a scale and a shift in clip space applied after the fitted frame, so an
 untouched camera draws exactly what a still of the same view draws, and the ruler over the
-viewport reads the zoomed matrix and stays true. **An orbit keeps the scale and the centre
+viewport reads the zoomed matrix and stays true. **An orbit keeps the scale and the center
 and turns about them.** Refitting at every angle, as a named view does, makes the picture
 swell and shrink under the cursor - a 100 mm rod turned end-on is 2 mm across and would fill
 the screen - and the test for it uses exactly that rod, against a refit as the control. An
@@ -1367,7 +1367,7 @@ slit to see what an edit does to it stays on the slit.
 instrument the wrong way: measured on the near corner of a plate, a 25-pixel drag right moved
 it 53 pixels left. The point under the cursor now follows it both ways (the same drag moves the
 corner 56 pixels right, and Iso puts it back to the pixel). And the orbit's first version
-widened the depth to the scene's reach from the centre, so nothing would be clipped at a new
+widened the depth to the scene's reach from the center, so nothing would be clipped at a new
 angle; breaking that changed no test, and the reason is that it was redundant - the frame's
 depth is already twice its largest half-extent, and a box fits in a sphere of the square root
 of three times that. It was deleted rather than kept untested.
@@ -1410,7 +1410,7 @@ cannot be:
   viewport keeps the last picture it could draw and the status line says that is what it is
   showing, since a model that does not compile has no field to draw and blanking the viewport
   would hide the instrument a person is in the middle of changing.
-- **A refusal is a third colour**, amber, because it is about what was just typed rather than
+- **A refusal is a third color**, amber, because it is about what was just typed rather than
   about the document, and a person should not have to read the sentence to tell which.
 
 **One defect the window would have produced, found by looking for its cause.** An edit
@@ -1477,7 +1477,7 @@ it is a ruler in the scene rather than a flat bar, and how the corner is chosen)
 Over the GL control rather than inside it, because an annotation must not be hidden by the
 instrument; it takes no pointer input. It is
 redrawn when the framing changes - a named view, or a watched packet growing the frame, which
-happens on the render thread and is marshalled to the UI thread - and when the window is
+happens on the render thread and is marshaled to the UI thread - and when the window is
 resized, since the ruler is sized from the picture's smaller side.
 
 **Text as strokes, because two fonts for one layout disagree.** Opened in a live window on
@@ -1588,7 +1588,7 @@ can reach it:
   broken on purpose and fails its own test.
 - **`PanelTests`** runs results, preview and regime through the background path and checks
   each reports what the foreground one did and is recorded as the same command; a refusal
-  comes back as a status line; and "not run" colours as neither a problem nor a success.
+  comes back as a status line; and "not run" colors as neither a problem nor a success.
 - **`CoalescingTests`** pins the redraw's scheduling: requests during a run fold into one more
   run, never two at once; an idle request runs; only the last run's failure is reported; and
   the window is told both when it starts and when it is done. Each rule broken on purpose
@@ -1649,7 +1649,7 @@ checking it needs a GL context. It is `Shading` now, which needs none, and
 `ShadingTests.AntiphaseDrivenRodsAreDrawnAtOppositeEnds` fails with the old expression
 restored. **A decision that needs a platform to observe is a decision nothing will check.**
 
-**And a diffusive model with no electrodes was framed at a millimetre.** `Framing.Measure`
+**And a diffusive model with no electrodes was framed at a millimeter.** `Framing.Measure`
 spanned conductors and trajectories. RND-8 means a diffusive model has no trajectories by
 construction, and it need not declare electrodes either — the drift tube in this assembly's
 own test has a uniform analytic field and no metal at all. Nothing was measured, the

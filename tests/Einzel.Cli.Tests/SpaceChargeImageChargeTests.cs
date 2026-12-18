@@ -96,7 +96,7 @@ public sealed class SpaceChargeImageChargeTests : IDisposable
         string disturbed;
 
         // Only a solve with something nonzero in it: the applied field here is every conductor
-        // at earth and solves to exactly zero everywhere, and a disturbed applied field is
+        // at ground and solves to exactly zero everywhere, and a disturbed applied field is
         // refused outright, before any packet is flown. The image potential is never zero.
         Einzel.Fields.Solved.MaximumPrinciple.DisturbForTest.Value = values =>
         {

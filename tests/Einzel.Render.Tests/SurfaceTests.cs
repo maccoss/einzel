@@ -18,7 +18,7 @@ public sealed class SurfaceTests(ITestOutputHelper output)
     private static Surfaces.SignedDistance Sphere(double radius) =>
         (x, y, z) => Math.Sqrt((x * x) + (y * y) + (z * z)) - radius;
 
-    /// <summary>The mesh's total area, in square metres.</summary>
+    /// <summary>The mesh's total area, in square meters.</summary>
     private static double Area(SurfaceMesh mesh)
     {
         var total = 0.0;
@@ -47,7 +47,7 @@ public sealed class SurfaceTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The volume the mesh encloses, by the divergence theorem, in cubic metres.
+    /// The volume the mesh encloses, by the divergence theorem, in cubic meters.
     /// </summary>
     /// <remarks>
     /// A signed sum of tetrahedra on the origin. It is only correct for a closed surface
@@ -84,9 +84,9 @@ public sealed class SurfaceTests(ITestOutputHelper output)
     /// where the surface is. A hole, a flipped patch or a systematic offset all move it.
     /// </para>
     /// <para>
-    /// Surface nets rounds by about a cell, so agreement is expected to a per cent or so
+    /// Surface nets rounds by about a cell, so agreement is expected to a percent or so
     /// rather than to machine precision — and to <em>improve under refinement</em>, which
-    /// is the half that says it is a discretisation rather than a bug.
+    /// is the half that says it is a discretization rather than a bug.
     /// </para>
     /// </remarks>
     [Fact]
@@ -126,7 +126,7 @@ public sealed class SurfaceTests(ITestOutputHelper output)
     /// Watertightness is a property of the algorithm rather than of the shape — one quad
     /// per sign-changing lattice edge, and each of the four cells around it contributes one
     /// vertex — so a failure here is a defect in the stitching rather than a resolution
-    /// artefact. Checked separately from the volume because a mesh can enclose the right
+    /// artifact. Checked separately from the volume because a mesh can enclose the right
     /// volume with two coincident holes in it.
     /// </remarks>
     [Fact]
@@ -439,14 +439,14 @@ public sealed class SurfaceTests(ITestOutputHelper output)
 }
 
 /// <summary>
-/// A long thin slab has to mesh, and it is the shape a real analyser is made of.
+/// A long thin slab has to mesh, and it is the shape a real analyzer is made of.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Sub-cell geometry has been lost twice, in two different ways.</b> First by sampling
 /// over the whole solve domain, where a 1 mm plate in a 60 mm box at 48 cells falls between
 /// lattice planes; that was fixed by extracting over the electrode's own bounding box. Then
-/// by the box's own <em>aspect ratio</em>: an analyser's stripe electrode is 4 mm thick and
+/// by the box's own <em>aspect ratio</em>: an analyzer's stripe electrode is 4 mm thick and
 /// 635 mm long, so 48 cells across the longest span still gives 15 mm cells and the metal
 /// again lies between two sample planes.
 /// </para>
@@ -458,7 +458,7 @@ public sealed class SurfaceTests(ITestOutputHelper output)
 /// </remarks>
 public sealed class ThinSlabSurfaceTests(ITestOutputHelper output)
 {
-    /// <summary>An axis-aligned slab, in metres: 20 x 4 x 635 mm.</summary>
+    /// <summary>An axis-aligned slab, in meters: 20 x 4 x 635 mm.</summary>
     private static double Slab(double x, double y, double z)
     {
         var dx = Math.Abs(x) - 0.010;
@@ -473,7 +473,7 @@ public sealed class ThinSlabSurfaceTests(ITestOutputHelper output)
         return outside + Math.Min(Math.Max(dx, Math.Max(dy, dz)), 0.0);
     }
 
-    /// <summary>An analyser stripe meshes, and keeps its thickness.</summary>
+    /// <summary>An analyzer stripe meshes, and keeps its thickness.</summary>
     /// <remarks>
     /// The thickness is the assertion with teeth. A surface can be extracted and be a
     /// <i>sheet</i> — the two faces collapsed onto one — which has triangles, looks

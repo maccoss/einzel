@@ -115,7 +115,7 @@ public sealed class SubprocessRunner
     /// The scrub was a bare <c>Clear()</c>, and on an ordinary Windows desktop that killed
     /// every extension before its first line: "Fatal Python error:
     /// _Py_HashRandomization_Init: failed to get random numbers to initialize Python".
-    /// CPython seeds its hash randomisation from the operating system's random source at
+    /// CPython seeds its hash randomization from the operating system's random source at
     /// start-up, and up to 3.10 it reaches that source through CryptoAPI
     /// (<c>CryptAcquireContext</c>), which does not work in a process whose environment
     /// has no <c>SYSTEMROOT</c>. Measured with the sandbox's own <c>-I -B</c>: with an

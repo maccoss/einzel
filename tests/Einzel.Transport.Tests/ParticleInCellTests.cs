@@ -124,7 +124,7 @@ public sealed class ParticleInCellTests(ITestOutputHelper output)
                 $"{(bin + 0.5) / 5.0,6:F1}   {meanDirect,15:E4}   {meanGrid,13:E4}   "
                 + $"{meanGrid / meanDirect,7:F4}   {n,4}"));
 
-            // Both outward, and agreeing to about a per cent through the body of the
+            // Both outward, and agreeing to about a percent through the body of the
             // packet. The outermost bin is the worst and has to be: it straddles the
             // ball's surface, where the density steps to zero, and a smoothed deposit
             // and a point-softened sum disagree about a discontinuity by construction.
@@ -212,7 +212,7 @@ public sealed class ParticleInCellTests(ITestOutputHelper output)
 
         Accelerate(grid, expanded);
 
-        output.WriteLine($"after expanding by 20 per cent: {grid.Solves} solve(s)");
+        output.WriteLine($"after expanding by 20 percent: {grid.Solves} solve(s)");
         Assert.Equal(2, grid.Solves);
     }
 
@@ -381,7 +381,7 @@ public sealed class ParticleInCellTests(ITestOutputHelper output)
             direct.RmsMm > 1.5 * initial,
             $"the packet should have expanded: {initial:F4} to {direct.RmsMm:F4} mm");
 
-        // And the two agree to a few per cent, which is the same bound the static
+        // And the two agree to a few percent, which is the same bound the static
         // comparison gives - so nothing accumulates over a flight that was not
         // already there in one evaluation.
         Assert.InRange(grid.RmsMm / direct.RmsMm, 0.95, 1.05);
@@ -494,7 +494,7 @@ public sealed class ParticleInCellTests(ITestOutputHelper output)
             Flight).RmsMm;
 
         // The sum has a limit and reaches it: a further tenfold reduction in softening
-        // moves the answer by a fraction of a per cent.
+        // moves the answer by a fraction of a percent.
         var softened = Sum(spacing);
         var nearlyPoint = Sum(0.1 * spacing);
         var point = Sum(0.01 * spacing);
@@ -554,7 +554,7 @@ public sealed class ParticleInCellTests(ITestOutputHelper output)
         Assert.True(rms[2] > rms[1], $"{rms[1]:F5} then {rms[2]:F5} mm");
 
         // And the crossing is near a cell of one spacing rather than anywhere in the
-        // bracket: the middle mesh, at 1.5 spacings, is already within a few per cent.
+        // bracket: the middle mesh, at 1.5 spacings, is already within a few percent.
         // Measured at a cell of 0.92 spacings on a larger packet: 0.08%.
         Assert.Equal(point, rms[1], 0.06 * point);
 

@@ -50,7 +50,7 @@ public sealed class RfValidityRegressionTests
 
     /// <summary>A small bounded drive can change wholly between the old spatial probes.</summary>
     [Fact]
-    public void LocalisedAmplitudeChangeInvalidatesTheCache()
+    public void LocalizedAmplitudeChangeInvalidatesTheCache()
     {
         PonderomotiveField Local(double amplitude) => Well((ITimeVaryingField)BoundedField.Around(
             Rf(amplitude), new FieldRegion(-0.002, 0.002, -0.002, 0.002, -0.002, 0.002)));

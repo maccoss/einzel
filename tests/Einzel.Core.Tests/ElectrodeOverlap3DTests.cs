@@ -49,9 +49,9 @@ public sealed class ElectrodeOverlap3DTests(ITestOutputHelper output)
         {
             Name = name,
             Shape = Electrode3DShape.Sphere,
-            CentreX = x,
-            CentreY = y,
-            CentreZ = z,
+            CenterX = x,
+            CenterY = y,
+            CenterZ = z,
             Radius = radius,
             Potential = potential,
         };
@@ -177,7 +177,7 @@ public sealed class ElectrodeOverlap3DTests(ITestOutputHelper output)
     /// A bounding-box screen is not enough, and this is the geometry that says so.
     /// </summary>
     /// <remarks>
-    /// A sphere at the centre of a hollow shell's bounding box shares that box entirely
+    /// A sphere at the center of a hollow shell's bounding box shares that box entirely
     /// and shares no metal at all. The C-trap is the shipped case: its five rods are
     /// nested arcs about one axis, so <c>rodInnerUpper</c>'s box sits wholly inside
     /// <c>rodOuter</c>'s while the metal is nowhere near it. A check that refused on boxes
@@ -208,7 +208,7 @@ public sealed class ElectrodeOverlap3DTests(ITestOutputHelper output)
     /// The search proves an overlap by finding a point inside both, and the thinner the
     /// shared metal the harder that point is to find. It is not a limit of the bound -
     /// the pruning is sound - but of the probe budget. Recorded as a measurement rather
-    /// than asserted as a guarantee: a micron of shared metal on a centimetre box is
+    /// than asserted as a guarantee: a micron of shared metal on a centimeter box is
     /// found, and this is the test to extend if a real geometry is ever missed.
     /// </remarks>
     [Theory]

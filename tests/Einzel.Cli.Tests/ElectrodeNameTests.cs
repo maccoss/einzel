@@ -162,7 +162,7 @@ public sealed class ElectrodeNameTests : IDisposable
     private static string NameOf(string? name) => name is null ? string.Empty : $"\"name\": \"{name}\",";
 
     /// <summary>
-    /// Two plates either side of the beam at +2 V and -2 V, and a small driven disc well clear
+    /// Two plates either side of the beam at +2 V and -2 V, and a small driven disk well clear
     /// of it so the geometry is solved through the channel decomposition.
     /// </summary>
     /// <param name="upper">The upper plate's name, or null for none.</param>
@@ -170,7 +170,7 @@ public sealed class ElectrodeNameTests : IDisposable
     /// <param name="sequenced">
     /// Whether the plates are switched on by a sequence phase instead, with no drive at all.
     /// </param>
-    /// <param name="rfTaps">How the disc taps the drive, if not one 1 V tap.</param>
+    /// <param name="rfTaps">How the disk taps the drive, if not one 1 V tap.</param>
     private static string Plane(string? upper, string? lower, bool sequenced = false, string? rfTaps = null)
     {
         var drive = sequenced
@@ -219,8 +219,8 @@ public sealed class ElectrodeNameTests : IDisposable
                   "minX": { "value": -8, "unit": "mm" }, "maxX": { "value": 8, "unit": "mm" },
                   "minY": { "value": -3.1, "unit": "mm" }, "maxY": { "value": -2.1, "unit": "mm" },
                   "potential": { "expression": "-plateVolts", "unit": "V" } },
-                { "name": "rf", "shape": "disc",
-                  "centreX": { "value": 10.6, "unit": "mm" }, "centreY": { "value": 0.1, "unit": "mm" },
+                { "name": "rf", "shape": "disk",
+                  "centerX": { "value": 10.6, "unit": "mm" }, "centerY": { "value": 0.1, "unit": "mm" },
                   "radius": { "value": 0.5, "unit": "mm" },
                   {{rf}}
                   "potential": { "value": 0, "unit": "V" } }

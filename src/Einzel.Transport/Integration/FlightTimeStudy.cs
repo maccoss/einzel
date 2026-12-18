@@ -131,13 +131,13 @@ public static class FlightTimeStudy
             //
             // A floor states what is negligible, and for velocity that does not change
             // because a more accurate answer was asked for. Scaled, the deepest rung
-            // reached 1e-11 m/s - ten picometres per second, against thermal speeds of
-            // hundreds of metres - which is not an accuracy requirement but round-off.
+            // reached 1e-11 m/s - ten picometers per second, against thermal speeds of
+            // hundreds of meters - which is not an accuracy requirement but round-off.
             // And it is load-bearing: this floor is what stops ErrorNorm being a
             // position-error controller, which section 11's findings turn on.
             //
             // What scaling it cost: an ion at rest when a field switches on could not be
-            // integrated at all. The normalised velocity error is then unsatisfiable at
+            // integrated at all. The normalized velocity error is then unsatisfiable at
             // any step size, so the step halves 63 times and reports StepSizeUnderflow -
             // a numerical failure standing in for ordinary physics, the same sentence
             // the collision path already carries. A pulsed-extraction trap is the
@@ -172,7 +172,7 @@ public static class FlightTimeStudy
                 // were previously the same one. An ion that struck an electrode or was
                 // still held when the declared flight time elapsed is a RESULT - the
                 // integration did what the document asked, and the transmission, the
-                // itemised losses and `confined` say what became of it. An integration
+                // itemized losses and `confined` say what became of it. An integration
                 // that underflowed its step floor or exhausted its step budget did not
                 // finish, and its numbers stop part way for a numerical reason.
                 var completed = run.Outcome.Completed();
@@ -182,7 +182,7 @@ public static class FlightTimeStudy
                     completed
                         ? $"an integration ended as {run.Outcome} rather than reaching the "
                           + "stopping surface. The run is complete and this is its result: "
-                          + "see the transmission, the itemised losses and, for a trap, the "
+                          + "see the transmission, the itemized losses and, for a trap, the "
                           + "confined fraction"
                         : $"an integration ended as {run.Outcome}, which is the integrator "
                           + "giving up rather than the ion arriving anywhere: the trajectory "

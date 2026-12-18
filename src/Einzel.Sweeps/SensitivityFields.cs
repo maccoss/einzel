@@ -20,7 +20,7 @@ public sealed record SensitivityField(string Parameter, ScalarField2D Derivative
 /// <summary>What a linearity check found.</summary>
 /// <param name="Draws">How many perturbed geometries were fully re-solved.</param>
 /// <param name="WorstRelativeResidual">
-/// The largest departure of the linearised potential from a full re-solve,
+/// The largest departure of the linearized potential from a full re-solve,
 /// relative to the potential scale of the geometry.
 /// </param>
 /// <param name="WorstFieldResidual">The same for the electric field.</param>
@@ -62,9 +62,9 @@ public sealed record LinearityCheck(
 /// <para>
 /// FLD-2 is the part that keeps it honest, and it **gates rather than annotates**:
 /// a stratified subset of draws is fully re-solved and compared against the
-/// linearised field, and if the residual exceeds the budget the study is marked
+/// linearized field, and if the residual exceeds the budget the study is marked
 /// invalid rather than qualified. The premise — that a hundred to three hundred
-/// microns against a ten millimetre standoff is a one to three percent
+/// microns against a ten millimeter standoff is a one to three percent
 /// perturbation and therefore linear — is an assumption and not a theorem, which
 /// is exactly why the subset is not optional.
 /// </para>
@@ -258,9 +258,9 @@ public static class SensitivityFields
     /// <param name="nominal">The nominal potential.</param>
     /// <param name="fields">The sensitivity fields.</param>
     /// <param name="offsets">Parameter offsets from nominal, in SI.</param>
-    /// <returns>The linearised potential.</returns>
+    /// <returns>The linearized potential.</returns>
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
-    public static ScalarField2D Linearise(
+    public static ScalarField2D Linearize(
         ScalarField2D nominal,
         IReadOnlyList<SensitivityField> fields,
         IReadOnlyDictionary<string, double> offsets)
@@ -284,14 +284,14 @@ public static class SensitivityFields
 
     /// <summary>
     /// Re-solves a stratified subset of perturbed geometries and compares them
-    /// against the linearised field.
+    /// against the linearized field.
     /// </summary>
     /// <param name="document">The model.</param>
     /// <param name="channels">The channels.</param>
     /// <param name="nominal">The nominal potential.</param>
     /// <param name="fields">The sensitivity fields.</param>
     /// <param name="budget">
-    /// Relative residual the linearisation must stay within. ACC-1's 1 ppm is the
+    /// Relative residual the linearization must stay within. ACC-1's 1 ppm is the
     /// value FLD-2 names.
     /// </param>
     /// <param name="draws">How many geometries to re-solve.</param>
@@ -301,7 +301,7 @@ public static class SensitivityFields
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
     /// <remarks>
     /// Draws are stratified toward the tails rather than sampled uniformly. The
-    /// linearisation is exact at nominal and worst at the extremes, so sampling
+    /// linearization is exact at nominal and worst at the extremes, so sampling
     /// the middle would measure the case that cannot fail and report it as
     /// evidence about the case that can.
     /// </remarks>
@@ -339,7 +339,7 @@ public static class SensitivityFields
                 var parameter = baseline.Parameters[channel.Parameter];
 
                 // Stratified to the tails: the sign is random, the magnitude sits
-                // in the outer half of the range where the linearisation is
+                // in the outer half of the range where the linearization is
                 // weakest.
                 var magnitude = channel.HalfWidth.SiValue * (0.5 + (0.5 * random.NextDouble()));
                 var offset = random.Next(2) == 0 ? -magnitude : magnitude;
@@ -368,7 +368,7 @@ public static class SensitivityFields
             // it is raised rather than skipped.
             RequireSameGrid(nominal, exact, string.Join(", ", offsets.Keys));
 
-            var linear = Linearise(nominal, fields, offsets);
+            var linear = Linearize(nominal, fields, offsets);
             performed++;
 
             for (var k = 0; k < exact.Values.Length; k++)
@@ -393,7 +393,7 @@ public static class SensitivityFields
     /// <remarks>
     /// <para>
     /// The most dangerous outcome this code can produce, and it is silent. An
-    /// electrode is rasterised onto grid nodes, so moving it by less than a cell
+    /// electrode is rasterized onto grid nodes, so moving it by less than a cell
     /// changes which nodes it occupies not at all: the perturbed solve comes back
     /// bit-identical to the nominal, the difference is exactly zero, and the
     /// derivative field is identically zero. A tolerance study built on it would
@@ -423,7 +423,7 @@ public static class SensitivityFields
 
         throw new ArgumentException(
             $"perturbing '{channel.Parameter}' by {step:G4} SI units changed nothing: the finite-difference "
-            + $"step is smaller than the mesh spacing of {spacing:G4} m, so the rasterised geometry occupied "
+            + $"step is smaller than the mesh spacing of {spacing:G4} m, so the rasterized geometry occupied "
             + "identical nodes and the derivative is identically zero. Left unchecked this reports a parameter "
             + "as having no influence, which is the opposite of what a sub-cell tolerance usually means. Refine "
             + "the mesh until the perturbation spans several cells, or represent the boundary in a way that "

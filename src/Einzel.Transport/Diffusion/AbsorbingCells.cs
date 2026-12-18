@@ -8,7 +8,7 @@ namespace Einzel.Transport.Diffusion;
 /// Interior geometry as a boundary. In the trajectory description an electrode
 /// stops an ion by being a surface the flight lands on; in this one there are no
 /// flights, so an electrode is a region the density flows into and does not come
-/// back from. Same requirement - ACC-5 wants losses itemised by the surface name
+/// back from. Same requirement - ACC-5 wants losses itemized by the surface name
 /// the model author wrote - reached by a different mechanism.
 /// </para>
 /// <para>

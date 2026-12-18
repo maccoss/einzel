@@ -13,7 +13,7 @@ namespace Einzel.Cli.Tests;
 /// <remarks>
 /// The engine can cross a transport-mode boundary; this is about whether a model author
 /// can reach that. A capability nothing can invoke is the "named in a csproj and nowhere
-/// else" state this project keeps finding and criticising.
+/// else" state this project keeps finding and criticizing.
 /// </remarks>
 public sealed class SequencedSurfaceTests(ITestOutputHelper output) : IDisposable
 {
@@ -231,9 +231,9 @@ public sealed class SequencedSurfaceTests(ITestOutputHelper output) : IDisposabl
         Assert.DoesNotContain("NaN", human, StringComparison.Ordinal);
         Assert.DoesNotContain("flight time", human, StringComparison.Ordinal);
 
-        // What it says instead: the packet's centre, labelled as a centre because there
+        // What it says instead: the packet's center, labeled as a center because there
         // is no single ion whose final position it could be.
-        Assert.Contains("packet centre", human, StringComparison.Ordinal);
+        Assert.Contains("packet center", human, StringComparison.Ordinal);
     }
 
     /// <summary>Every conversion warning reaches the caller (GRD-2).</summary>
@@ -326,7 +326,7 @@ public sealed class SequencedSurfaceTests(ITestOutputHelper output) : IDisposabl
         Assert.Equal("diffusion", phases[0].GetProperty("mode").GetString());
         Assert.Equal("trajectory", phases[1].GetProperty("mode").GetString());
 
-        // And the terminal shows it beside the centre, because for a mobility analyser the
+        // And the terminal shows it beside the center, because for a mobility analyzer the
         // two together are the measurement.
         Assert.Contains("+-", Run("run", Project()).Stdout, StringComparison.Ordinal);
     }
@@ -478,7 +478,7 @@ public sealed class SequencedSurfaceTests(ITestOutputHelper output) : IDisposabl
     /// <remarks>
     /// <para>
     /// <b>`--vtu` on a sequenced model wrote nothing at all.</b> A manifest, an arrivals
-    /// file and a result - and no density, so a sequenced packet could be summarised into a
+    /// file and a result - and no density, so a sequenced packet could be summarized into a
     /// centroid and a width and looked at in no other form. That is exactly the state the
     /// wholly diffusive path was in before RND-8's argument was answered for it, and the
     /// same "wired into N-1 of N paths" shape as this path lacking a result document and
@@ -535,7 +535,7 @@ public sealed class SequencedSurfaceTests(ITestOutputHelper output) : IDisposabl
         var written = File.ReadAllText(density);
 
         Assert.Contains("density_per_m3", written, StringComparison.Ordinal);
-        Assert.Contains("ions per cubic metre", written, StringComparison.Ordinal);
+        Assert.Contains("ions per cubic meter", written, StringComparison.Ordinal);
         Assert.Contains("engine:", written, StringComparison.Ordinal);
 
         // Which phase left it there, because a sequenced density is one instant of a

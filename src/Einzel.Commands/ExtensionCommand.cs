@@ -28,9 +28,9 @@ public sealed record ExtensionEntry
     /// </summary>
     /// <remarks>
     /// Null rather than a placeholder, so a caller cannot mistake "did not declare one"
-    /// for a licence it recognises. The renderers say "not declared" in words.
+    /// for a license it recognizes. The renderers say "not declared" in words.
     /// </remarks>
-    public string? Licence { get; init; }
+    public string? License { get; init; }
 
     /// <summary>Where it lives, relative to the project root.</summary>
     public required string Directory { get; init; }
@@ -39,7 +39,7 @@ public sealed record ExtensionEntry
     public string? Incompatibility { get; init; }
 }
 
-/// <summary>What the extension catalogue holds.</summary>
+/// <summary>What the extension catalog holds.</summary>
 public sealed record ExtensionListOutcome
 {
     /// <summary>The engine version the compatibility check was made against.</summary>
@@ -94,7 +94,7 @@ public static class ExtensionCommand
 {
     /// <summary>Lists what is installed.</summary>
     /// <param name="project">The project.</param>
-    /// <returns>The catalogue.</returns>
+    /// <returns>The catalog.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="project"/> is null.</exception>
     public static ExtensionListOutcome List(ProjectLayout project)
     {
@@ -102,7 +102,7 @@ public static class ExtensionCommand
 
         var entries = new List<ExtensionEntry>();
 
-        foreach (var installed in ExtensionCatalogue.Discover(project.Extensions))
+        foreach (var installed in ExtensionCatalog.Discover(project.Extensions))
         {
             entries.Add(new ExtensionEntry
             {
@@ -111,10 +111,10 @@ public static class ExtensionCommand
                 Kind = installed.Manifest.Kind.ToString(),
                 Trust = installed.Manifest.Trust.ToString(),
                 Description = installed.Manifest.Description,
-                Licence = installed.Manifest.Licence,
+                License = installed.Manifest.License,
                 Directory = Path.GetRelativePath(project.Root, installed.Directory),
                 Incompatibility =
-                    ExtensionCatalogue.Incompatibility(installed.Manifest, EngineBuild.Version),
+                    ExtensionCatalog.Incompatibility(installed.Manifest, EngineBuild.Version),
             });
         }
 
@@ -140,7 +140,7 @@ public static class ExtensionCommand
         ArgumentNullException.ThrowIfNull(project);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
-        var installed = ExtensionCatalogue.Discover(project.Extensions)
+        var installed = ExtensionCatalog.Discover(project.Extensions)
             .FirstOrDefault(e => string.Equals(e.Manifest.Name, name, StringComparison.Ordinal))
             ?? throw new EinzelException(new EinzelError
             {
@@ -212,7 +212,7 @@ public static class ExtensionCommand
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
         var folder = Path.Combine(project.Extensions, name);
-        var manifestPath = Path.Combine(folder, ExtensionCatalogue.ManifestName);
+        var manifestPath = Path.Combine(folder, ExtensionCatalog.ManifestName);
         var entryPath = Path.Combine(folder, "extension.py");
 
         if (File.Exists(manifestPath))
@@ -252,11 +252,11 @@ public static class ExtensionCommand
             Version = "0.1.0",
             Description = $"An objective composing the engine's own figures of merit.",
 
-            // Scaffolded with a licence already in it, for the reason `init` writes a
+            // Scaffolded with a license already in it, for the reason `init` writes a
             // model that runs: a field that has to be added later is one that gets left
             // out. Apache-2.0 matches this repository's own, and an author who wants
             // something else edits one line - which is a better prompt than an absence.
-            Licence = "Apache-2.0",
+            License = "Apache-2.0",
             Kind = kind,
             Trust = ExtensionTrust.Sandboxed,
             Entry = "extension.py",
@@ -274,7 +274,7 @@ public static class ExtensionCommand
 
         File.WriteAllText(
             manifestPath,
-            System.Text.Json.JsonSerializer.Serialize(manifest, ExtensionCatalogue.Options) + "\n");
+            System.Text.Json.JsonSerializer.Serialize(manifest, ExtensionCatalog.Options) + "\n");
 
         File.WriteAllText(entryPath, """
         \"\"\"An objective extension.
@@ -284,7 +284,7 @@ public static class ExtensionCommand
         the manifest asked for; a figure that could not be computed is None rather
         than missing, so losing the beam is distinguishable from not asking.
 
-        Return a dict with a numeric 'value'. An optimiser minimises it.
+        Return a dict with a numeric 'value'. An optimizer minimizes it.
         \"\"\"
 
 

@@ -39,7 +39,7 @@ public static class ElectrodePlacement
         if (a.Shape != b.Shape
             || a.MinX != b.MinX || a.MaxX != b.MaxX
             || a.MinY != b.MinY || a.MaxY != b.MaxY
-            || a.CentreX != b.CentreX || a.CentreY != b.CentreY || a.Radius != b.Radius
+            || a.CenterX != b.CenterX || a.CenterY != b.CenterY || a.Radius != b.Radius
             || !a.Vertices.SequenceEqual(b.Vertices)
             || a.Holes.Count != b.Holes.Count)
         {
@@ -76,7 +76,7 @@ public static class ElectrodePlacement
             || a.MinX != b.MinX || a.MaxX != b.MaxX
             || a.MinY != b.MinY || a.MaxY != b.MaxY
             || a.MinZ != b.MinZ || a.MaxZ != b.MaxZ
-            || a.CentreX != b.CentreX || a.CentreY != b.CentreY || a.CentreZ != b.CentreZ
+            || a.CenterX != b.CenterX || a.CenterY != b.CenterY || a.CenterZ != b.CenterZ
             || a.Radius != b.Radius || a.Lower != b.Lower || a.Upper != b.Upper
             || a.TiltAxis != b.TiltAxis || a.TiltHalfTurns != b.TiltHalfTurns
             || a.FromHalfTurns != b.FromHalfTurns || a.ToHalfTurns != b.ToHalfTurns

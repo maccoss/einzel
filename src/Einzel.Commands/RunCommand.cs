@@ -46,9 +46,9 @@ public sealed record ValidateOutcome
 /// <param name="Outcome">The integrator's outcome name.</param>
 /// <param name="Surface">The electrode struck, by name, or null.</param>
 /// <param name="TimeUs">When the flight ended, in microseconds from launch.</param>
-/// <param name="XMm">Where the flight ended, x in millimetres: the impact point for a strike, the crossing for an arrival.</param>
-/// <param name="YMm">Where the flight ended, y in millimetres.</param>
-/// <param name="ZMm">Where the flight ended, z in millimetres.</param>
+/// <param name="XMm">Where the flight ended, x in millimeters: the impact point for a strike, the crossing for an arrival.</param>
+/// <param name="YMm">Where the flight ended, y in millimeters.</param>
+/// <param name="ZMm">Where the flight ended, z in millimeters.</param>
 public sealed record IonEventJson(int Ion, string Outcome, string? Surface, double TimeUs, double XMm, double YMm, double ZMm);
 
 /// <summary>What a cloud of ions did, when a model launches one.</summary>
@@ -107,7 +107,7 @@ public sealed record EnsembleOutcome
     /// Where the ions that did not arrive went, by surface, largest first.
     /// </summary>
     /// <remarks>
-    /// ACC-5 refuses a bare transmission figure and asks for it itemised by loss
+    /// ACC-5 refuses a bare transmission figure and asks for it itemized by loss
     /// surface and mechanism. Empty when everything arrived, which is a statement
     /// rather than an omission.
     /// </remarks>
@@ -198,7 +198,7 @@ public sealed record EnsembleOutcome
 
     /// <summary>
     /// Geometric emittance of the arriving packet in its wider transverse plane,
-    /// in millimetre-milliradians.
+    /// in millimeter-milliradians.
     /// </summary>
     /// <remarks>
     /// The phase-space area the packet occupies, and what decides whether it fits
@@ -215,7 +215,7 @@ public sealed record EnsembleOutcome
     public required double? EmittanceMmMrad { get; init; }
 
     /// <summary>
-    /// The same area in the narrower plane, in millimetre-milliradians.
+    /// The same area in the narrower plane, in millimeter-milliradians.
     /// </summary>
     /// <remarks>
     /// Both planes, because a packet is rarely round and a single figure would
@@ -224,7 +224,7 @@ public sealed record EnsembleOutcome
     public required double? EmittanceMinorMmMrad { get; init; }
 
     /// <summary>
-    /// Normalised emittance in the wider plane, in millimetre-milliradians.
+    /// Normalized emittance in the wider plane, in millimeter-milliradians.
     /// </summary>
     /// <remarks>
     /// Measured against transverse momentum rather than angle, so acceleration
@@ -232,11 +232,11 @@ public sealed record EnsembleOutcome
     /// raising the beam energy; this one cannot, which makes it the fair way to
     /// compare two sources.
     /// </remarks>
-    public required double? NormalisedEmittanceMmMrad { get; init; }
+    public required double? NormalizedEmittanceMmMrad { get; init; }
 
     /// <summary>
     /// Root-mean-square radius of the arriving packet in its wider plane, in
-    /// millimetres.
+    /// millimeters.
     /// </summary>
     public required double? PacketRadiusMm { get; init; }
 
@@ -254,7 +254,7 @@ public sealed record EnsembleOutcome
     /// Null when the packet has no phase-space area to form an ellipse from - every
     /// ion exactly parallel, which a cloud with spatial spread and no temperature
     /// is. There is no orientation to report, and reporting one anyway is how a
-    /// not-a-number reaches a serialiser that has no way to write it.
+    /// not-a-number reaches a serializer that has no way to write it.
     /// </para>
     /// </remarks>
     public required double? PacketTwissAlpha { get; init; }
@@ -277,10 +277,10 @@ public sealed record RegimeJson
     /// <summary>Which collision description was used.</summary>
     public required string CollisionModel { get; init; }
 
-    /// <summary>Ion mean free path, in millimetres.</summary>
+    /// <summary>Ion mean free path, in millimeters.</summary>
     public required double MeanFreePathMm { get; init; }
 
-    /// <summary>The length the Knudsen number was taken against, in millimetres.</summary>
+    /// <summary>The length the Knudsen number was taken against, in millimeters.</summary>
     public required double ApertureMm { get; init; }
 
     /// <summary>Mean free path over that length. Below 1 the gas is a continuum.</summary>
@@ -360,7 +360,7 @@ public sealed record MixtureJson(
 /// </param>
 /// <param name="CentroidMm">Where the packet was when the phase ended.</param>
 /// <param name="SpreadMm">
-/// How wide it was, as one standard deviation of position along each axis in millimetres.
+/// How wide it was, as one standard deviation of position along each axis in millimeters.
 /// Absent where there is nothing to take a width over - a single trajectory, or a phase that
 /// lost everything - because zero is a real width.
 /// </param>
@@ -458,7 +458,7 @@ public sealed record SequenceJson(
     /// placed on the instrument's clock, in microseconds. Absent when nothing arrived.
     /// </summary>
     /// <remarks>
-    /// For a mobility analyser this is the elution time, and the number a spectrum is
+    /// For a mobility analyzer this is the elution time, and the number a spectrum is
     /// calibrated on. It is the diffusive legs' arrivals only: a trajectory leg counts its
     /// arrivals but records no instants for them here.
     /// </remarks>
@@ -512,14 +512,14 @@ public sealed record DiffusionJson
     /// <summary>Spread of transit times, in microseconds.</summary>
     public double? TransitSpreadUs { get; init; }
 
-    /// <summary>Mobility used, in square metres per volt-second.</summary>
+    /// <summary>Mobility used, in square meters per volt-second.</summary>
     public required double MobilitySi { get; init; }
 
     /// <summary>Whether that mobility was derived rather than declared (TRN-1).</summary>
     public required bool MobilityDerived { get; init; }
 
     /// <summary>
-    /// Bulk speed of the neutral gas, in metres per second, or null where it is
+    /// Bulk speed of the neutral gas, in meters per second, or null where it is
     /// standing still.
     /// </summary>
     /// <remarks>
@@ -532,18 +532,18 @@ public sealed record DiffusionJson
 
     /// <summary>
     /// How many times the density's own self-potential was solved, or null where space charge
-    /// was not modelled.
+    /// was not modeled.
     /// </summary>
     /// <remarks>
     /// Absent rather than zero, which is the rule the rest of this surface follows: zero is a
     /// real answer - a run whose density never moved enough to need a second solve - and a
-    /// reader cannot tell that from a run that never modelled charge at all.
+    /// reader cannot tell that from a run that never modeled charge at all.
     /// </remarks>
     public int? SelfFieldSolves { get; init; }
 
     /// <summary>
     /// The largest self-potential anywhere in the tracked region, in volts, or null where
-    /// space charge was not modelled.
+    /// space charge was not modeled.
     /// </summary>
     public double? PeakSelfPotentialVolts { get; init; }
 
@@ -556,7 +556,7 @@ public sealed record DiffusionJson
     /// <summary>Simulated time, in microseconds.</summary>
     public required double ElapsedUs { get; init; }
 
-    /// <summary>Final density spread, x then y, in millimetres.</summary>
+    /// <summary>Final density spread, x then y, in millimeters.</summary>
     /// <remarks>
     /// What replaces a packet size when there are no particles to take a variance
     /// over. For a funnel the y figure is the radial compression the device exists
@@ -582,7 +582,7 @@ public sealed record RunOutcome
     /// <para>
     /// <b>Not whether the instrument performed.</b> An ion that struck an electrode, or
     /// that was still held when the declared flight time elapsed, is a result; the
-    /// transmission, the itemised losses and <c>confined</c> say what became of it. Only an
+    /// transmission, the itemized losses and <c>confined</c> say what became of it. Only an
     /// integrator that gave up - a step-size underflow, an exhausted step budget - leaves
     /// numbers that stop part way with no bound on how wrong they are.
     /// </para>
@@ -595,7 +595,7 @@ public sealed record RunOutcome
     /// </remarks>
     public required bool Completed { get; init; }
 
-    /// <summary>Where the ion ended, in millimetres.</summary>
+    /// <summary>Where the ion ended, in millimeters.</summary>
     public required IReadOnlyList<double> FinalPositionMm { get; init; }
 
     /// <summary>Largest relative departure of total energy over the flight (ACC-4).</summary>
@@ -628,7 +628,7 @@ public sealed record RunOutcome
     /// <summary>Accepted integrator steps, finest tolerance.</summary>
     public required int AcceptedSteps { get; init; }
 
-    /// <summary>Distance advanced analytically through field-free regions, in metres.</summary>
+    /// <summary>Distance advanced analytically through field-free regions, in meters.</summary>
     public required double AnalyticDriftDistanceM { get; init; }
 
     /// <summary>Files written by this run, relative to the project root.</summary>
@@ -653,7 +653,7 @@ public sealed record RunOutcome
     /// being asked, and it stops being equivalent the moment a mode is added. Required rather
     /// than defaulted so that a fifth kind of run fails to compile until somebody decides which
     /// it is, which is the same reason <c>TrajectoryOutcome.Completed</c> throws on an
-    /// unrecognised outcome.
+    /// unrecognized outcome.
     /// </para>
     /// </remarks>
     public required bool HasFlightTime { get; init; }
@@ -763,7 +763,7 @@ public static class RunCommand
         // Null when fewer than two ions arrived: an arrival peak needs two points to
         // have a width. The flight is still a result, and this used to return null
         // outright - so a packet that lost everything reported no ensemble at all,
-        // and its itemised losses went with it. That is backwards. ACC-5's whole
+        // and its itemized losses went with it. That is backwards. ACC-5's whole
         // subject is transmission by named surface, and the reading most worth
         // having is the one where the transmission is zero.
         var peak = flight.Peak;
@@ -887,12 +887,12 @@ public static class RunCommand
             SpaceChargeTimingFraction = charge.TimingFraction,
             SpaceChargePopulationLimit = limit,
 
-            // A micrometre is a millimetre-milliradian, since a radian is
-            // dimensionless. The engine carries metres and the report carries the
+            // A micrometer is a millimeter-milliradian, since a radian is
+            // dimensionless. The engine carries meters and the report carries the
             // unit the field is quoted in.
-            EmittanceMmMrad = packet?.Wider.MillimetreMilliradian,
-            EmittanceMinorMmMrad = packet?.Narrower.MillimetreMilliradian,
-            NormalisedEmittanceMmMrad = packet?.Wider.NormalisedM * 1e6,
+            EmittanceMmMrad = packet?.Wider.MillimeterMilliradian,
+            EmittanceMinorMmMrad = packet?.Narrower.MillimeterMilliradian,
+            NormalizedEmittanceMmMrad = packet?.Wider.NormalizedM * 1e6,
             PacketRadiusMm = packet?.Wider.RmsSizeM * 1e3,
 
             // A packet with no area has no ellipse and so no orientation. Left
@@ -968,7 +968,7 @@ public static class RunCommand
     /// limit: 3.68 cells per spacing gives -15.1%, 1.84 gives -4.2%, 0.92 gives
     /// +0.08%, 0.46 gives +4.4%. So the intuitive move - raise the node count for a
     /// better answer - makes it worse past the match, and does so silently. Confirmed
-    /// as a sampling artefact rather than a resolution one by holding the cell fixed
+    /// as a sampling artifact rather than a resolution one by holding the cell fixed
     /// and raising the macroparticle count: at 128 nodes the error falls 4.42% to
     /// 1.55% to 0.93% as macroparticles per cell go 0.012 to 0.049 to 0.195.
     /// </para>
@@ -1133,7 +1133,7 @@ public static class RunCommand
     /// <para>
     /// A cloud is measured at three sigma of its declared energy spread rather than at
     /// nominal, because the tail is the population that overshoots first and a warning that
-    /// waits for the centre of the distribution to cross would stay silent through the whole
+    /// waits for the center of the distribution to cross would stay silent through the whole
     /// range where the effect is a selective loss rather than a total one.
     /// </para>
     /// </remarks>
@@ -1258,7 +1258,7 @@ public static class RunCommand
                     ? $". The softening exceeds the packet's thin dimension {ratio:F1}-fold, so the force across it is "
                       + $"suppressed and the packet's own charge is largely not being felt; about {needed} macroparticles "
                       + "would bring the spacing below that dimension, or a grid method resolves it at the cell"
-                    : ", inside it, so the force between neighbours is Coulombic at the scale the packet has"),
+                    : ", inside it, so the force between neighbors is Coulombic at the scale the packet has"),
                 ratio > 1.0 ? WarningSeverity.ValidityViolation : WarningSeverity.Provenance),
         ];
     }
@@ -1271,7 +1271,7 @@ public static class RunCommand
             // The estimate exists to say "this matters and the engine is not doing
             // it". Here the engine is doing it, so repeating the warning would be
             // false - and staying silent would leave a reader unable to tell a run
-            // that modelled the mutual force from one that found it negligible.
+            // that modeled the mutual force from one that found it negligible.
             //
             // What replaces it is provenance: the method used, and the fact that
             // the trajectories are macroparticles rather than ions wherever the
@@ -1279,9 +1279,9 @@ public static class RunCommand
             // sampled packet as a real one.
             //
             // The two methods approximate different things and each says which,
-            // because "space charge was modelled" is not enough to read a number by:
+            // because "space charge was modeled" is not enough to read a number by:
             // the direct sum softens at short range, and the grid method smooths at
-            // the cell and stands the packet in an earthed box.
+            // the cell and stands the packet in a grounded box.
             var grid = model.SpaceChargeGrid;
 
             var method = grid is null
@@ -1293,12 +1293,12 @@ public static class RunCommand
                 ? "the force between two of them closer together than the mean macroparticle "
                     + "spacing is softened rather than Coulombic"
                 : "the mutual force is smoothed at the scale of one cell, and the packet is solved "
-                    + "in an earthed box centred on itself rather than in free space";
+                    + "in a grounded box centered on itself rather than in free space";
 
             return
             [
                 new ValidityWarning(
-                    "spacecharge.modelled",
+                    "spacecharge.modeled",
                     $"the ions in this packet push on each other, {method}. "
                     + $"The screening estimate for the same packet is "
                     + $"{charge.TimingFraction / 1e-6:F2} ppm and is reported alongside as a cross-check, "
@@ -1366,7 +1366,7 @@ public static class RunCommand
 
     /// <summary>A population limit, rendered so a limit below one ion does not print as none.</summary>
     /// <remarks>
-    /// The corrected estimate puts a dense half-millimetre packet's 1 ppm capacity
+    /// The corrected estimate puts a dense half-millimeter packet's 1 ppm capacity
     /// in the single figures, and "holds about 0 ions" reads as a defect in the
     /// message rather than as the finding it is.
     /// </remarks>
@@ -1500,7 +1500,7 @@ public static class RunCommand
             // outcome parsed the document, so it carries the version.
             SchemaVersion = validation.SchemaVersion!,
             EngineVersion = EngineBuild.Version,
-            SolverBehaviourVersion = EngineBuild.SolverBehaviourVersion,
+            SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
 
             // Every mode the run used, in the order the phases used them. One mode
             // recorded here would make a manifest claim to determine a run it does not
@@ -1520,7 +1520,7 @@ public static class RunCommand
 
         var last = outcome.Phases[^1];
 
-        // The arrival instants from the diffusive legs, which for a mobility analyser are
+        // The arrival instants from the diffusive legs, which for a mobility analyzer are
         // the spectrum. Written whole as an artifact - one line per step that collected
         // anything - because a spectrum reduced to a mean and a width has lost its shape,
         // and the shape is what a resolving power is read off.
@@ -1662,7 +1662,7 @@ public static class RunCommand
 
         // WHAT --vtu MEANS FOR A SEQUENCED RUN, which until now was nothing at all: it
         // wrote a manifest, an arrivals file and a result, and no density - so a sequenced
-        // packet could be summarised into a centroid and a width and looked at in no other
+        // packet could be summarized into a centroid and a width and looked at in no other
         // form. That is the state the wholly diffusive path was in before RND-8's argument
         // was answered for it, and this is the same answer: the file it writes is the thing
         // it actually computed.
@@ -1685,7 +1685,7 @@ public static class RunCommand
                     + $"{last.EndsAtSeconds * 1e6:G6} us",
                 $"ions: {outcome.Arrived:G6} collected, {last.Population:G6} still tracked",
                 $"the density at the end of '{last.Name}', where the sequence left it",
-                "units: ions per cubic metre, at grid nodes",
+                "units: ions per cubic meter, at grid nodes",
             };
 
             // The severity is on the line, not only the code. A reader deciding whether
@@ -1723,9 +1723,9 @@ public static class RunCommand
             Outcome = "SequenceCompleted",
             Completed = true,
 
-            // The packet's centre where the sequence left it. Not a single ion's final
+            // The packet's center where the sequence left it. Not a single ion's final
             // position - there is no single ion - which is why this is a centroid and is
-            // labelled as one in the sequence block.
+            // labeled as one in the sequence block.
             FinalPositionMm = last.CentroidMm,
 
             // A driven or switched field does work deliberately, so energy drift stops
@@ -1758,7 +1758,7 @@ public static class RunCommand
         //
         // `einzel verify` was not the thing broken, and the first version of this comment
         // said it was. Verify enumerates manifests and checks the model hash and the
-        // solver-behaviour version without reading a result at all, so it reported a
+        // solver-behavior version without reading a result at all, so it reported a
         // sequenced run as current all along - correctly, about drift, over an answer that
         // was not there. Found while building the report Amendment 43 asks for, which does
         // read these files, on a project holding four manifests and no results.
@@ -1828,7 +1828,7 @@ public static class RunCommand
             // outcome parsed the document, so it carries the version.
             SchemaVersion = validation.SchemaVersion!,
             EngineVersion = EngineBuild.Version,
-            SolverBehaviourVersion = EngineBuild.SolverBehaviourVersion,
+            SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
             TransportMode = model.TransportMode,
             ComputePath = EngineBuild.ComputePath,
             Machine = Environment.MachineName,
@@ -1911,7 +1911,7 @@ public static class RunCommand
                     $"transport: diffusion, {result.Steps} shared steps over "
                         + $"{result.ElapsedSeconds:G6} s, step set by '{result.StepSetBy}'",
                     $"ions: {member.Collected:G6} collected, {member.Population:G6} still in the domain",
-                    "units: ions per cubic metre, at grid nodes",
+                    "units: ions per cubic meter, at grid nodes",
                 };
 
                 // Named, because a mixture's whole point is that the populations differ and a
@@ -1920,7 +1920,7 @@ public static class RunCommand
                     result.SelfFieldSolves > 0
                         ? $"space charge: the potential of ALL populations, {result.SelfFieldSolves} "
                           + $"solve(s), peak {result.PeakSelfPotentialVolts:G4} V"
-                        : "space charge: not modelled; the populations did not feel one another");
+                        : "space charge: not modeled; the populations did not feel one another");
 
                 provenance.AddRange(outcome.Warnings.Select(w => $"{w.Severity}: {w.Code}: {w.Message}"));
 
@@ -2032,7 +2032,7 @@ public static class RunCommand
                     Path.GetRelativePath(project.Root, validation.ModelPath)),
                 validation.ModelHash,
                 EngineBuild.Version,
-                EngineBuild.SolverBehaviourVersion,
+                EngineBuild.SolverBehaviorVersion,
                 Environment.MachineName,
                 DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)));
     }
@@ -2105,7 +2105,7 @@ public static class RunCommand
             // outcome parsed the document, so it carries the version.
             SchemaVersion = validation.SchemaVersion!,
             EngineVersion = EngineBuild.Version,
-            SolverBehaviourVersion = EngineBuild.SolverBehaviourVersion,
+            SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
             TransportMode = model.TransportMode,
             ComputePath = EngineBuild.ComputePath,
             Machine = Environment.MachineName,
@@ -2232,7 +2232,7 @@ public static class RunCommand
                 $"transport: diffusion, {result.Steps} steps over {result.ElapsedSeconds:G6} s",
                 $"ions: {outcome.Launched:G6} launched, {result.Collected:G6} collected, "
                     + $"{result.Remaining:G6} still in the domain",
-                "units: ions per cubic metre, at grid nodes",
+                "units: ions per cubic meter, at grid nodes",
             };
 
             provenance.AddRange(outcome.Warnings.Select(w => $"{w.Severity}: {w.Code}: {w.Message}"));
@@ -2256,7 +2256,7 @@ public static class RunCommand
     }
 
     /// <summary>
-    /// The tightest constriction an ion must pass, in metres.
+    /// The tightest constriction an ion must pass, in meters.
     /// </summary>
     /// <remarks>
     /// What the Knudsen number is taken against. The honest choice is the narrowest
@@ -2269,7 +2269,7 @@ public static class RunCommand
     /// conservative Knudsen number.
     /// </remarks>
     /// <summary>
-    /// The tightest constriction the ion has to pass through, in metres.
+    /// The tightest constriction the ion has to pass through, in meters.
     /// </summary>
     /// <remarks>
     /// Internal rather than private because the regime inspector needs the same length:
@@ -2800,7 +2800,7 @@ public static class RunCommand
                 Path.GetRelativePath(project.Root, validation.ModelPath)),
             SchemaVersion = schemaVersion,
             EngineVersion = EngineBuild.Version,
-            SolverBehaviourVersion = EngineBuild.SolverBehaviourVersion,
+            SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
             TransportMode = model.TransportMode,
             ComputePath = EngineBuild.ComputePath,
             Machine = Environment.MachineName,
@@ -2899,7 +2899,7 @@ public static class RunCommand
         };
 
         // A model that launches a cloud gets the Class S half of a result too. The
-        // single-ion flight time stays: it is the centre of the peak and it is the
+        // single-ion flight time stays: it is the center of the peak and it is the
         // number with a convergence study behind it, so removing it would trade a
         // measured uncertainty for a sampled one.
         // What the model asks to have recorded at planes: of every ion of the cloud where it

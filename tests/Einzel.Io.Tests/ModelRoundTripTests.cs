@@ -159,7 +159,7 @@ public sealed class ModelRoundTripTests
 
             // The reflectron declares no gas, so the diffusive mode is refused for
             // that reason rather than for its name - which is the point: the mode is
-            // recognised, and what it lacks is said.
+            // recognized, and what it lacks is said.
             Assert.DoesNotContain(validation.Errors, e => e.Path == "/transport/mode");
         }
     }
@@ -205,9 +205,9 @@ public sealed class ModelRoundTripTests
               "maxY": { "value": 10, "unit": "mm" },
               "cellSize": { "value": 0.5, "unit": "mm" },
               "electrodes": [{
-                "name": "blocker", "shape": "disc",
-                "centreX": { "value": 0, "unit": "mm" },
-                "centreY": { "value": 0, "unit": "mm" },
+                "name": "blocker", "shape": "disk",
+                "centerX": { "value": 0, "unit": "mm" },
+                "centerY": { "value": 0, "unit": "mm" },
                 "radius": { "value": 2, "unit": "mm" },
                 "potential": { "value": 10, "unit": "V" }
               }]
@@ -248,7 +248,7 @@ public sealed class ModelRoundTripTests
     }
 
     [Fact]
-    public void DirectionsAreNormalisedRatherThanRequiredToBeUnitVectors()
+    public void DirectionsAreNormalizedRatherThanRequiredToBeUnitVectors()
     {
         var json = Reflectron.Replace(
             "\"direction\": { \"value\": [1, 0, 0] }",

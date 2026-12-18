@@ -14,7 +14,7 @@ namespace Einzel.Fields.Tests;
 /// <para>
 /// An instrument symmetric about a plane costs twice what it needs to: the far half is the
 /// near half seen backwards. The plane path has had <c>reflectAboutX</c> from the beginning;
-/// the volume path — where the solve is 94 per cent of a run and the saving is therefore
+/// the volume path — where the solve is 94 percent of a run and the saving is therefore
 /// worth most — did not.
 /// </para>
 /// <para>
@@ -81,9 +81,9 @@ public sealed class ReflectedVolumeTests(ITestOutputHelper output)
     /// <para>
     /// The agreement is not exact and should not be expected to be: the full solve meshes
     /// 2 x Mid of domain and the half meshes Mid, and each axis rounds its own interval count
-    /// up to a power of two, so the two are discretisations of the same problem rather than
-    /// the same discretisation. What is asserted is that they agree to a fraction of the
-    /// applied potential far below any physical effect being modelled.
+    /// up to a power of two, so the two are discretizations of the same problem rather than
+    /// the same discretization. What is asserted is that they agree to a fraction of the
+    /// applied potential far below any physical effect being modeled.
     /// </para>
     /// </remarks>
     [Fact]
@@ -122,7 +122,7 @@ public sealed class ReflectedVolumeTests(ITestOutputHelper output)
         Assert.True(
             worst < 0.5,
             $"the mirrored half differs from the full solve by {worst:F4} V of 100 applied. "
-            + "The two are different discretisations of one problem, so exact agreement is not "
+            + "The two are different discretizations of one problem, so exact agreement is not "
             + "expected - but half a volt is far more than that explains");
     }
 

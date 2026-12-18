@@ -50,7 +50,7 @@ controller: `ErrorNorm` weights velocity error with its own absolute floor, so i
 refines the turnaround on its own without being told to. The requirement's *goal*
 is met; its prescribed *mechanism* is redundant here.
 
-The cap remains implemented and on by default, so the code honours the spec as
+The cap remains implemented and on by default, so the code honors the spec as
 written. The evidence says `TurningPointStepFactor` should default to 0, and that
 §11 should be reworded to state the goal — the turning point must be resolved —
 rather than the mechanism.
@@ -67,7 +67,7 @@ information below its node spacing. Launch an ion in a field-free region, and th
 local acceleration is near zero, so the step heuristic proposes an enormous step
 and the embedded error estimator *correctly* certifies it — for a straight line.
 The ion then flies through the entire instrument without sampling it. Observed:
-39 metres in one step, through both mirrors of a pair.
+39 meters in one step, through both mirrors of a pair.
 
 **A step may not straddle a declared field discontinuity.** Dormand–Prince stage 4
 carries the coefficient −56/15, so intermediate stage samples fall outside the
@@ -104,7 +104,7 @@ Almost always the second."*
 The first implementation of a mirror was a C# class, and it worked. Applying
 LIB-1's test — what would a quadrupole need? — showed the abstraction was wrong,
 because a quadrupole would have needed a second class. Reworking geometry into
-document data made a quadrupole four discs in a JSON file sharing no code with
+document data made a quadrupole four disks in a JSON file sharing no code with
 the mirror.
 
 The requirement earned its keep as a design check, not as documentation.
@@ -121,7 +121,7 @@ device except a planar mirror has.
 An electrode occupies a fixed physical size, so each coarsening halved how many
 nodes represented it and past a few levels it was not represented at all. The
 coarse grid then solved a different problem and its correction drove the fine
-iteration apart: four discs in a box reached 1e134 V. Limiting the coarsening
+iteration apart: four disks in a box reached 1e134 V. Limiting the coarsening
 kept it stable at the cost of the thing multigrid is for — two levels and a
 convergence factor of 0.55, which is smoothing wearing a V-cycle.
 
@@ -168,7 +168,7 @@ smooth enough that the controller had no reason to refine.
 **§22** names validation against SIMION as historically the largest overrun in
 this class of project.
 
-No SIMION licence is available — its cost is part of why this project exists — so
+No SIMION license is available — its cost is part of why this project exists — so
 that tier cannot be run, and the §22 risk does not apply. What carries the load
 instead: the analytic tier becomes the primary reference, literature regression is
 promoted to the main external check, and agreement between an analytic path and a
@@ -177,7 +177,7 @@ specifically, a free FEM code out of process (Elmer, FEniCS, deal.II) is the
 practical independent check.
 
 Recommend §19 and §22 be rewritten around that, since the schedule implication is
-favourable and the validation implication is not.
+favorable and the validation implication is not.
 
 ---
 
@@ -191,12 +191,12 @@ recommends spiking the linearity assumption before Phase 2 commits, at an
 estimated two weeks.
 
 The spike was run twice. The first run failed, and not for the reason §10
-anticipates; the second, after the discretisation was changed, passes.
+anticipates; the second, after the discretization was changed, passes.
 
 ### What failed
 
 Measured on a plate inside a fixed domain with a 0.94 mm mesh, at a nominal
-position of 40 mm, with the boundary rasterised onto nodes:
+position of 40 mm, with the boundary rasterized onto nodes:
 
 | half-width | % of nominal | cells moved | potential residual | within 1 ppm |
 | --- | --- | --- | --- | --- |
@@ -215,14 +215,14 @@ FLD-2 gates on. There was no step size in between: the two failure modes met.
 
 The premise §10 argues from is that 100–300 µm against a 10 mm standoff is a
 1–3% perturbation and therefore linear. The *physics* is linear there. The
-**discretisation was not**. So the assumption that failed is not "the field
+**discretization was not**. So the assumption that failed is not "the field
 responds linearly to a small geometry change" — it is the unstated one
 underneath: *that the discrete problem varies smoothly with the geometry
 parameter at all.*
 
 ### What fixed it
 
-A cut-cell (Shortley–Weller) discretisation, which was the smallest of the three
+A cut-cell (Shortley–Weller) discretization, which was the smallest of the three
 routes and the only one that keeps the Cartesian multigrid. Same fixture, same
 mesh, boundary now placed sub-cell:
 
@@ -246,23 +246,23 @@ form −1000·x/L² to **6.5e-6** relative across forty probe points.
 ### What this changes for the specification
 
 FLD-1 is usable, with a stated and predictable limit rather than an unstated one.
-The linearisation error is (δ/L)², so:
+The linearization error is (δ/L)², so:
 
 - 1 ppm holds out to δ/L ≈ 10⁻³ — about 40 µm on a 39 mm standoff.
-- A 100 µm tolerance linearises to ≈ 7e-6; 300 µm to ≈ 6e-5.
+- A 100 µm tolerance linearizes to ≈ 7e-6; 300 µm to ≈ 6e-5.
 
 So the memo's 100–300 µm channels do **not** meet a 1 ppm gate, and FLD-2 will
 correctly refuse them. That is now a legible engineering trade with a formula
-attached — refine the mesh, narrow the channel, or accept a 1e-5 linearisation —
-rather than a discretisation artefact that could not be reasoned about.
+attached — refine the mesh, narrow the channel, or accept a 1e-5 linearization —
+rather than a discretization artifact that could not be reasoned about.
 
-Recommend §10 state the discretisation requirement explicitly: sensitivity fields
+Recommend §10 state the discretization requirement explicitly: sensitivity fields
 need a boundary representation that varies continuously with the parameter, and
 a node-by-node one does not. Recommend §23 record that the two-week spike was the
 right call: it returned a negative result first, which is what a spike is for.
 
 Note the contrast that made the diagnosis clean throughout: a **voltage** channel
-linearises to 1.5e-14, and superposition reproduces a re-solve to 6.4e-12 V on
+linearizes to 1.5e-14, and superposition reproduces a re-solve to 6.4e-12 V on
 1150 V. The machinery was always right. It was the moving boundary the mesh could
 not represent.
 
@@ -276,7 +276,7 @@ until sweeps existed. FLD-1's economic argument is that one solve campaign of
 cheap — and while the coarsening limit was in force it was not. A campaign over a
 513 × 257 grid **brought down the test host**.
 
-Measured against it: 500 linearised draws cost 25 ms where a single solve cost
+Measured against it: 500 linearized draws cost 25 ms where a single solve cost
 142 ms, so the superposition side of the argument was always sound. It was the
 campaign side that needed the solver fixed, and cut cells fixed it — the
 `Einzel.Sweeps` suite went from 2 m 15 s to 4 s.
@@ -297,7 +297,7 @@ the result to land on the declared `maxY`, and nothing reported that it had not.
 The overshoot depended entirely on the aspect ratio. The shipped templates were
 fine: `quadrupole` exact, `planar-mirror-pair` 0.4 mm short on a 0.92 mm cell,
 well under half a cell. But a 60 × 20 mm box at a 1 mm cell needs 21.3 intervals
-in y, rounds to 32, and **was solved as a 60 × 30 mm box** — fifty per cent taller
+in y, rounds to 32, and **was solved as a 60 × 30 mm box** — fifty percent taller
 than asked for, silently.
 
 That is not a rounding detail, it is a different problem. It was found because a
@@ -321,7 +321,7 @@ that is bounded and printed in the grid's own description.
 
 Recommend §10 say what a cell size means when the box does not divide by it. The
 specification is silent, and the two readings — keep the cells square, or keep
-the domain — differ by fifty per cent on an ordinary geometry.
+the domain — differ by fifty percent on an ordinary geometry.
 
 ---
 
@@ -366,20 +366,20 @@ statistical diffusion lands, and will be the sharpest one in it.
 ## The parameter surface reaches scalars but not vector components
 
 **Spec §9** makes the declared parameter surface the thing sweeps vary and
-optimisers search. A scalar field in a model may carry an expression, so
+optimizers search. A scalar field in a model may carry an expression, so
 `capPotential` and `turningDepth` are drivable from parameters. A **vector** field
 may not: `VectorValue` holds three literal numbers and a unit, with no per-component
 expression.
 
-So a source position, a detector plane, or an electrode centre given as a vector
+So a source position, a detector plane, or an electrode center given as a vector
 cannot be driven by a parameter, and a tolerance study cannot ask where the source
 is. That is a real restriction on what a study can express, and it bites on an
 obvious case: in a single-stage reflectron the first-order energy focus needs the
 field-free path to be four penetration depths, and the path is set by the source
-and detector positions. The condition is not expressible, so the optimiser cannot
+and detector positions. The condition is not expressible, so the optimizer cannot
 be asked to rediscover it.
 
-The shipped example works around it by parameterising the mirror rather than the
+The shipped example works around it by parameterizing the mirror rather than the
 drift, which answers a different and still useful question. Recommend
 `VectorValue` gain per-component expressions, evaluated the same way scalar ones
 are; the evaluator and the dimensional checking already exist and would not
@@ -392,7 +392,7 @@ change.
 ## Notes on the companion memo
 
 **Memo §6 item 1** asks for the six-oscillation mirror pair at 20,000 across
-±3–5% energy acceptance. Modelled result: a single-stage pair tuned to first-order
+±3–5% energy acceptance. Modeled result: a single-stage pair tuned to first-order
 focus reaches R = 8,347 at ±3%, short by 2.4×, with a second-order coefficient of
 0.130 binding it. A two-stage profile cancels that term and clears the target.
 
@@ -432,7 +432,7 @@ impossible**, and neither section is wrong on its own.
 
 Section 9 is unambiguous - "every placement is a parametric expression, never a
 baked number" - and section 13's entire tolerance apparatus rests on it. Scalars
-honoured it. Vectors did not: `VectorValue` carried components and a unit and no
+honored it. Vectors did not: `VectorValue` carried components and a unit and no
 way to derive either.
 
 It went unnoticed because both shipped devices are symmetric about something

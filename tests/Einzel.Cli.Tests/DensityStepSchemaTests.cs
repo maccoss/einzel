@@ -5,7 +5,7 @@ using Einzel.Core.Model;
 namespace Einzel.Cli.Tests;
 
 /// <summary>
-/// That the density's time discretisation is declarable, and refused where it would
+/// That the density's time discretization is declarable, and refused where it would
 /// mean nothing.
 /// </summary>
 /// <remarks>
@@ -73,7 +73,7 @@ public sealed class DensityStepSchemaTests : IDisposable
     /// </summary>
     /// <remarks>
     /// The explicit scheme is bounded by its own stability limit and cannot take a
-    /// longer step. Honouring the block while ignoring half of it would leave the
+    /// longer step. Honoring the block while ignoring half of it would leave the
     /// author concluding the scheme is slow rather than that the request went nowhere.
     /// </remarks>
     [Fact]

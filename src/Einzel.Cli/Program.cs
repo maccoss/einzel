@@ -1,3 +1,4 @@
+using Einzel.Core.Model;
 using System.Globalization;
 using Einzel.Commands;
 using Einzel.Core.Errors;
@@ -200,7 +201,7 @@ public static class Program
             "probe" => Probe(options),
             "run" => Run(options),
             "sweep" => Sweep(options),
-            "optimise" or "optimize" => Optimise(options),
+            "optimize" or "optimise" => Optimize(options), // legacy-spelling: still accepted, not advertised
             "scan" => Scan(options),
             "boundary" => Boundary(options),
             "preview" => Preview(options),
@@ -1342,18 +1343,18 @@ public static class Program
         return line.Length <= 72 ? line : line[..69] + "...";
     }
 
-    private static int Optimise(CommandLine options)
+    private static int Optimize(CommandLine options)
     {
         if (options.Positional.Count == 0)
         {
-            Console.Error.WriteLine("usage: einzel optimise <study.json> [--project <dir>] [--dry-run] [--json]");
+            Console.Error.WriteLine("usage: einzel optimize <study.json> [--project <dir>] [--dry-run] [--json]");
             Console.Error.WriteLine("run 'einzel schema --study' for the shape of a study file");
             return (int)ExitCode.ValidationFailure;
         }
 
         var studyPath = Path.GetFullPath(options.Positional[0]);
         var root = options.PathValue(PathOption.Project) ?? InferProjectRoot(studyPath);
-        var outcome = StudyCommand.Optimise(studyPath, new ProjectLayout(root), options.Has("dry-run"));
+        var outcome = StudyCommand.Optimize(studyPath, new ProjectLayout(root), options.Has("dry-run"));
 
         if (options.Has("json"))
         {
@@ -1395,7 +1396,7 @@ public static class Program
             stream.WriteLine($"  [{warning.Severity}] {warning.Code}: {warning.Message}");
         }
 
-        // What the evaluations earned on the way. An optimiser walks towards
+        // What the evaluations earned on the way. An optimizer walks towards
         // whatever scores best, so a corner of the box where the solve stops
         // converging is somewhere it will actively go - and it used to arrive there
         // silently.
@@ -1535,7 +1536,7 @@ public static class Program
     /// The agent acceptance suite: list the tasks, set one up, score an attempt.
     /// </summary>
     /// <remarks>
-    /// A development and release tool rather than something a modelling session
+    /// A development and release tool rather than something a modeling session
     /// reaches for, but it lives behind the same command objects as everything
     /// else (AGT-2) so a harness can drive it the same way. The agent under test
     /// is never given this verb - it gets a project directory and the rest of the
@@ -1908,7 +1909,7 @@ public static class Program
 
             Console.Error.WriteLine(
                 $"this is above the {limit} s cost threshold, which is why this exits 3. "
-                + "The study itself is not blocked - sweep, scan, boundary and optimise will "
+                + "The study itself is not blocked - sweep, scan, boundary and optimize will "
                 + "run it. Pass --threshold <seconds> to say the cost is expected");
 
             return (int)ExitCode.CostGateRefused;
@@ -2022,7 +2023,7 @@ public static class Program
         + "                                 [--csv <file>] [--dry-run] [--json]\n"
         + "the potential and electric field of the field a run flies through, at one point or along a\n"
         + "line (both ends included, N >= 2, 21 by default)\n"
-        + "  --at-mm / --line-mm / --to-mm  coordinates in millimetres: the unit is in the flag's name\n"
+        + "  --at-mm / --line-mm / --to-mm  coordinates in millimeters: the unit is in the flag's name\n"
         + "  --at-us  the instant, in microseconds, for a driven or sequenced field (it is the field at\n"
         + "           t = 0 and says so when not given)\n";
 
@@ -2256,7 +2257,7 @@ public static class Program
         {
             if (options.Has(bare))
             {
-                Refuse(options, bare, $"--{bare} has no unit.", $"Say it in the flag's name: --{bare}-mm x,y,z (millimetres).");
+                Refuse(options, bare, $"--{bare} has no unit.", $"Say it in the flag's name: --{bare}-mm x,y,z (millimeters).");
                 return (int)ExitCode.ValidationFailure;
             }
         }
@@ -2281,7 +2282,7 @@ public static class Program
 
         if (!TryVec3(options.Value(fromFlag), out var from))
         {
-            Refuse(options, fromFlag, $"--{fromFlag} takes three numbers, x,y,z, in millimetres (no spaces), and '{options.Value(fromFlag)}' is not that.");
+            Refuse(options, fromFlag, $"--{fromFlag} takes three numbers, x,y,z, in millimeters (no spaces), and '{options.Value(fromFlag)}' is not that.");
             return (int)ExitCode.ValidationFailure;
         }
 
@@ -2296,8 +2297,8 @@ public static class Program
                     options,
                     "to-mm",
                     options.Value("to-mm") is { } given
-                        ? $"--to-mm takes three numbers, x,y,z, in millimetres (no spaces), and '{given}' is not that."
-                        : "--line-mm needs --to-mm x,y,z, the other end, in millimetres.");
+                        ? $"--to-mm takes three numbers, x,y,z, in millimeters (no spaces), and '{given}' is not that."
+                        : "--line-mm needs --to-mm x,y,z, the other end, in millimeters.");
                 return (int)ExitCode.ValidationFailure;
             }
 
@@ -2527,7 +2528,7 @@ public static class Program
         if (options.Has("json"))
         {
             // Warnings go out in the wire form every other verb uses: the severity as a
-            // name and GRD-3's suppressibility spelled out. Serialising the engine's own
+            // name and GRD-3's suppressibility spelled out. Serializing the engine's own
             // record here would emit the severity as a bare integer and drop
             // `suppressible` entirely - a reader could not tell a note from a violation,
             // which is the one thing GRD-3 is about.
@@ -2810,7 +2811,7 @@ public static class Program
             {
                 if (!TryNumbers(box, 6, out var v))
                 {
-                    Refuse(options, "box-mm", $"--box-mm takes six numbers, x0,y0,z0,x1,y1,z1, in millimetres (no spaces), and '{box}' is not that.");
+                    Refuse(options, "box-mm", $"--box-mm takes six numbers, x0,y0,z0,x1,y1,z1, in millimeters (no spaces), and '{box}' is not that.");
                     return (int)ExitCode.ValidationFailure;
                 }
 
@@ -2818,7 +2819,7 @@ public static class Program
                 boxMax = new Core.Geometry.Vec3(v[3], v[4], v[5]);
             }
 
-            if (!TryNumberFlag(options, "step-mm", "a number of millimetres", out var step)
+            if (!TryNumberFlag(options, "step-mm", "a number of millimeters", out var step)
                 || !TryNumberFlag(options, "at-us", "a number of microseconds", out var instant))
             {
                 return (int)ExitCode.ValidationFailure;
@@ -2910,7 +2911,7 @@ public static class Program
             Console.Error.WriteLine(
                 "  --at-us  the instant to draw a driven field, or a diffusive density, at");
             Console.Error.WriteLine(
-                "  --width-mm  the page width in millimetres of paper (160 is a page, 80 a column), not a window onto the model");
+                "  --width-mm  the page width in millimeters of paper (160 is a page, 80 a column), not a window onto the model");
 
             return UsageRefusal(options, string.Empty, kind is null && positional.Count == 0 ? "render needs a kind and a model" : "render section needs a model");
         }
@@ -2918,7 +2919,7 @@ public static class Program
         // TryParse rather than Parse: "5us" is the caller's mistake, and Parse threw it through
         // to the handler for defects in the engine, exit 6.
         if (!TryNumberFlag(options, "at-us", "a time in microseconds", out var sectionAt)
-            || !TryNumberFlag(options, "width-mm", "a width in millimetres", out var sectionWidth)
+            || !TryNumberFlag(options, "width-mm", "a width in millimeters", out var sectionWidth)
             || !TryWholeFlag(options, "equipotentials", 0, 0, 1000, out var sectionLevels, "a whole number of contour levels")
             || !TryChoiceFlag(options, "format", FormatNames, out var sectionFormat))
         {
@@ -2993,7 +2994,7 @@ public static class Program
     /// <remarks>
     /// <para>
     /// The pixel sizes carry their unit in the flag's name, the way <c>--width-mm</c> and
-    /// <c>--at-us</c> do: a bare <c>--width</c> beside a section's millimetres would be one
+    /// <c>--at-us</c> do: a bare <c>--width</c> beside a section's millimeters would be one
     /// word meaning two things in one verb.
     /// </para>
     /// <para>
@@ -3122,10 +3123,10 @@ public static class Program
 
         var invariant = CultureInfo.InvariantCulture;
 
-        if (!TryNumberFlag(options, "offset-mm", "a number of millimetres", out var offset)
+        if (!TryNumberFlag(options, "offset-mm", "a number of millimeters", out var offset)
             || !TryNumberFlag(options, "relief", "a number", out var relief)
-            || !TryNumberFlag(options, "height-mm-per-v", "a number of millimetres per volt", out var perVolt)
-            || !TryNumberFlag(options, "height-mm-per-ev", "a number of millimetres per electronvolt", out var perEv)
+            || !TryNumberFlag(options, "height-mm-per-v", "a number of millimeters per volt", out var perVolt)
+            || !TryNumberFlag(options, "height-mm-per-ev", "a number of millimeters per electronvolt", out var perEv)
             || !TryNumberFlag(options, "at-us", "a time in microseconds", out var at)
             || !TrySurfaceSamples(options, out var samples, out var deepSamples)
             || !TryWholeFlag(options, "mesh-lines", SurfaceCommand.DefaultMeshLines, SurfaceCommand.MinimumMeshLines, int.MaxValue, out var meshLines, "a whole number of mesh lines")
@@ -3170,7 +3171,7 @@ public static class Program
         {
             if (!TryNumbers(boxText, 4, out var numbers))
             {
-                Refuse(options, "box-mm", $"--box-mm takes four numbers, a0,b0,a1,b1, in millimetres in the plane's own axis order (no spaces), and '{boxText}' is not that.");
+                Refuse(options, "box-mm", $"--box-mm takes four numbers, a0,b0,a1,b1, in millimeters in the plane's own axis order (no spaces), and '{boxText}' is not that.");
                 return (int)ExitCode.ValidationFailure;
             }
 
@@ -3294,7 +3295,7 @@ public static class Program
         // Before the file is opened, as the section reads its own: a typo in a flag is the
         // caller's mistake whatever the file holds, and Parse threw it through to the handler
         // for defects in the engine, exit 6.
-        if (!TryNumberFlag(options, "width-mm", "a width in millimetres", out var width)
+        if (!TryNumberFlag(options, "width-mm", "a width in millimeters", out var width)
             || !TryWholeFlag(options, "fps", 0, 1, 1000, out var fps, "a whole number of frames per second")
             || !TryChoiceFlag(options, "format", FormatNames, out var format)
             || !TryProgress(options, out var animationProgress))
@@ -3441,12 +3442,12 @@ public static class Program
         foreach (var entry in outcome.Extensions)
         {
             // LIC-2. An extension is third-party code run against this engine,
-            // and a missing licence is printed as MISSING rather than left off the
+            // and a missing license is printed as MISSING rather than left off the
             // line: the one extension worth asking about must not look like the
             // ones that answered.
             Console.Out.WriteLine(
                 $"  {entry.Name} {entry.Version}  {entry.Kind}/{entry.Trust}"
-                + $"  licence {entry.Licence ?? "NOT DECLARED"}"
+                + $"  license {entry.License ?? "NOT DECLARED"}"
                 + $"{(entry.Incompatibility is null ? string.Empty : "  INCOMPATIBLE: " + entry.Incompatibility)}");
         }
 
@@ -3972,7 +3973,7 @@ public static class Program
         // The question, rather than a list of the outcome names that answered it when
         // this line was written. That list had to be widened once for diffusive runs and
         // once for sequenced ones, and still called six of the thirty-seven shipped
-        // examples failures - three traps and thermalisations ending at their declared
+        // examples failures - three traps and thermalizations ending at their declared
         // hold, and three deliberate losses that are the control halves of pairs.
         return run.Completed ? (int)ExitCode.Success : (int)ExitCode.ConvergenceFailure;
     }
@@ -4117,9 +4118,9 @@ public static class Program
 
         if (run.FinalPositionMm.Count > 0)
         {
-            // A sequenced run has no single ion, so what this is is the packet's centre
+            // A sequenced run has no single ion, so what this is is the packet's center
             // - said in the label rather than left for the reader to assume.
-            var what = run.Sequence is null ? "final x      " : "packet centre";
+            var what = run.Sequence is null ? "final x      " : "packet center";
 
             Console.Out.WriteLine(string.Create(
                 invariant,
@@ -4139,7 +4140,7 @@ public static class Program
                 var carried = phase.Mode == "trajectory"
                     ? phase.Trajectories.ToString(invariant)
                     : "-";
-                // The width beside the centre, because for a mobility analyser the two
+                // The width beside the center, because for a mobility analyzer the two
                 // together are the measurement: where a packet parks is which mobility it
                 // has, and how wide it is when the ramp releases it is the floor on the
                 // resolving power. A dash rather than a zero where there is nothing to take
@@ -4148,12 +4149,12 @@ public static class Program
                     ? string.Create(invariant, $"{spread[0],7:F3}")
                     : "      -";
 
-                // A phase the packet never reached has no centre to report, which is a
-                // different statement from a centre at the origin - the same argument the
+                // A phase the packet never reached has no center to report, which is a
+                // different statement from a center at the origin - the same argument the
                 // dash above makes for a trajectory count. Padded to the width of the
                 // populated form so the `converted` marker stays in one column: this is a
-                // table, and a row that is shorter than its neighbours moves the column.
-                var centre = phase.CentroidMm.Count > 0
+                // table, and a row that is shorter than its neighbors moves the column.
+                var center = phase.CentroidMm.Count > 0
                     ? string.Create(
                         invariant, $"x {phase.CentroidMm[0],8:F3} +- {wide} mm")
                     : "packet empty";
@@ -4162,7 +4163,7 @@ public static class Program
                     invariant,
                     $"  {phase.Name,-12} {phase.Mode,-11} to {phase.EndsAtUs,8:F2} us  "
                     + $"{phase.Population,10:G6} ions in {carried,5} trajectories  "
-                    + $"{centre,-24}"
+                    + $"{center,-24}"
                     + $"{(phase.Converted ? "  converted" : string.Empty)}"));
             }
 
@@ -4228,7 +4229,7 @@ public static class Program
                 + $"{mixture.StepUs * 1e3:F3} ns set by '{mixture.StepSetBy}'"));
 
             // Absent rather than zero: a run that did not model the populations' charge and one
-            // that modelled it and found none are different runs, and the second is worth
+            // that modeled it and found none are different runs, and the second is worth
             // knowing about.
             Console.Out.WriteLine(
                 mixture.SelfFieldSolves is { } solves
@@ -4236,7 +4237,7 @@ public static class Program
                         invariant,
                         $"space charge  {solves} solve(s), peak {mixture.PeakSelfPotentialVolts:G4} V "
                         + $"over a net {mixture.NetChargeSi:G4} C")
-                    : "space charge  not modelled: the populations do not feel one another, so this "
+                    : "space charge  not modeled: the populations do not feel one another, so this "
                       + "is what separate runs would give");
         }
 
@@ -4257,7 +4258,7 @@ public static class Program
             //
             // Absent, not zero, where fewer than two ions arrived: a peak needs two
             // points to have a width, and a printed 0.000 ns reads as an infinitely
-            // sharp one. The transmission and the itemised losses above are still
+            // sharp one. The transmission and the itemized losses above are still
             // reported, and they are the whole of what such a run has to say.
             if (ensemble.CentralWidthNs is { } central && ensemble.GaussianFwhmNs is { } gaussian)
             {
@@ -4340,7 +4341,7 @@ public static class Program
                 Console.Out.WriteLine(string.Create(
                     invariant,
                     $"emittance     {major:G4} x {ensemble.EmittanceMinorMmMrad:G4} mm.mrad, "
-                    + $"normalised {ensemble.NormalisedEmittanceMmMrad:G4}"));
+                    + $"normalized {ensemble.NormalizedEmittanceMmMrad:G4}"));
 
                 // No alpha means no ellipse: every ion exactly parallel, so there
                 // is no waist to be on one side of.
@@ -4535,7 +4536,7 @@ public static class Program
           sweep <study.json>            tolerance Monte Carlo, and which parameter binds first
           scan <study.json>             one parameter across a range, one row per point
           boundary <study.json>         bisect onto a stability boundary (Class B, ACC-6)
-          optimise <study.json>         search the declared parameters for a better design
+          optimize <study.json>         search the declared parameters for a better design
           export <model.json>           write the solved field as VTK ImageData
                 --composite             the summed field and E at one instant, on a grid
           compare <model.json>          run both transport modes and report the disagreement

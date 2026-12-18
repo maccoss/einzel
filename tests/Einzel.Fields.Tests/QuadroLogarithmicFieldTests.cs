@@ -74,7 +74,7 @@ public sealed class QuadroLogarithmicFieldTests(ITestOutputHelper output)
             new Vec3(1e-3, 18e-3, 4e-3),
         })
         {
-            var centre = field.PotentialAt(in point);
+            var center = field.PotentialAt(in point);
             var sum = 0.0;
 
             foreach (var axis in new[] { new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1) })
@@ -82,7 +82,7 @@ public sealed class QuadroLogarithmicFieldTests(ITestOutputHelper output)
                 var plus = point + (axis * H);
                 var minus = point - (axis * H);
 
-                sum += (field.PotentialAt(in plus) - (2.0 * centre) + field.PotentialAt(in minus))
+                sum += (field.PotentialAt(in plus) - (2.0 * center) + field.PotentialAt(in minus))
                     / (H * H);
             }
 
@@ -262,7 +262,7 @@ public sealed class QuadroLogarithmicFieldTests(ITestOutputHelper output)
 
     /// <summary>The frequency goes as the inverse square root of mass to charge.</summary>
     /// <remarks>
-    /// The calibration law an orbital analyser runs on. Asserted across a factor of ten in
+    /// The calibration law an orbital analyzer runs on. Asserted across a factor of ten in
     /// mass so that a linear or otherwise wrong dependence could not pass — the frequencies
     /// differ by more than three times across the range.
     /// </remarks>

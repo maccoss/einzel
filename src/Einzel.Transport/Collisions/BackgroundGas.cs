@@ -49,7 +49,7 @@ public enum CollisionModel
 /// <para>
 /// The gas is stationary by default, which spec figure 4 marks as adequate below
 /// about 10^-2 mbar. A bulk velocity may be declared; a full neutral velocity
-/// <em>field</em>, which the figure requires above that, is not modelled.
+/// <em>field</em>, which the figure requires above that, is not modeled.
 /// </para>
 /// </remarks>
 public sealed record BackgroundGas
@@ -76,9 +76,9 @@ public sealed record BackgroundGas
     /// <b>Refuses rather than quietly dropping an imported field, and that is the
     /// whole point of the signature.</b> Resolving a declared field needs the model
     /// document's own directory, which this function is not given - so the two
-    /// possible behaviours are to refuse, or to hand back a gas that is uniform and
+    /// possible behaviors are to refuse, or to hand back a gas that is uniform and
     /// standing still while the document says otherwise. The second is precisely the
-    /// defect where <c>driftVelocity</c> was honoured by one transport mode and
+    /// defect where <c>driftVelocity</c> was honored by one transport mode and
     /// dropped by the other, and it does not announce itself: the run succeeds and
     /// answers about a different instrument.
     /// </para>
@@ -167,13 +167,13 @@ public sealed record BackgroundGas
     /// <summary>Mass of one neutral, in kilograms.</summary>
     public double MassSi { get; init; }
 
-    /// <summary>Collision cross section, in square metres. Hard sphere only.</summary>
+    /// <summary>Collision cross section, in square meters. Hard sphere only.</summary>
     public double CrossSectionSi { get; init; }
 
-    /// <summary>Polarizability volume, in cubic metres. Langevin only.</summary>
+    /// <summary>Polarizability volume, in cubic meters. Langevin only.</summary>
     public double PolarizabilitySi { get; init; }
 
-    /// <summary>Bulk velocity of the neutral gas, in metres per second.</summary>
+    /// <summary>Bulk velocity of the neutral gas, in meters per second.</summary>
     /// <remarks>
     /// The uniform case, and what a model document declares. Prefer
     /// <see cref="VelocityAt"/> over reading this directly: a caller that reads the
@@ -192,8 +192,8 @@ public sealed record BackgroundGas
     /// </remarks>
     public IGasFlow? Flow { get; init; }
 
-    /// <summary>Bulk velocity of the neutral gas at a point, in metres per second.</summary>
-    /// <param name="point">Where, in metres.</param>
+    /// <summary>Bulk velocity of the neutral gas at a point, in meters per second.</summary>
+    /// <param name="point">Where, in meters.</param>
     /// <returns>The velocity.</returns>
     public Vec3 VelocityAt(in Vec3 point) =>
         Flow is null ? DriftVelocitySi : Flow.VelocityAt(in point);
@@ -202,7 +202,7 @@ public sealed record BackgroundGas
     public bool IsFlowing =>
         Flow is null ? DriftVelocitySi.LengthSquared > 0.0 : Flow.IsMoving;
 
-    /// <summary>The fastest bulk gas speed anywhere, in metres per second.</summary>
+    /// <summary>The fastest bulk gas speed anywhere, in meters per second.</summary>
     public double FastestBulkSpeedSi =>
         Flow is null ? DriftVelocitySi.Length : Flow.FastestSpeedSi;
 
@@ -218,20 +218,20 @@ public sealed record BackgroundGas
     /// </remarks>
     public IGasDensity? Density { get; init; }
 
-    /// <summary>Neutral number density at a point, in reciprocal cubic metres.</summary>
-    /// <param name="point">Where, in metres.</param>
+    /// <summary>Neutral number density at a point, in reciprocal cubic meters.</summary>
+    /// <param name="point">Where, in meters.</param>
     /// <returns>The density.</returns>
     /// <remarks>
     /// Prefer this over <see cref="NumberDensitySi"/> wherever a position is in
     /// hand. A caller that reads the scalar is a caller that will not see a pressure
     /// field when one exists - which is the shape of defect that let
-    /// <c>driftVelocity</c> be honoured by one transport mode and dropped by the
+    /// <c>driftVelocity</c> be honored by one transport mode and dropped by the
     /// other.
     /// </remarks>
     public double NumberDensityAt(in Vec3 point) =>
         Density is null ? NumberDensitySi : Density.NumberDensityAt(in point);
 
-    /// <summary>The most gas anywhere, in reciprocal cubic metres.</summary>
+    /// <summary>The most gas anywhere, in reciprocal cubic meters.</summary>
     /// <remarks>
     /// What a null-collision bound is taken against, and what a worst-case regime
     /// check reads. A rate bounding the densest region bounds every region.
@@ -239,7 +239,7 @@ public sealed record BackgroundGas
     public double HighestNumberDensitySi =>
         Density is null ? NumberDensitySi : Density.HighestNumberDensitySi;
 
-    /// <summary>The least gas anywhere, in reciprocal cubic metres.</summary>
+    /// <summary>The least gas anywhere, in reciprocal cubic meters.</summary>
     public double LowestNumberDensitySi =>
         Density is null ? NumberDensitySi : Density.LowestNumberDensitySi;
 
@@ -249,12 +249,12 @@ public sealed record BackgroundGas
     /// <summary>Whether this gas does anything at all.</summary>
     public bool IsPresent => Model != CollisionModel.None && PressureSi > 0.0;
 
-    /// <summary>Neutral number density, in reciprocal cubic metres.</summary>
+    /// <summary>Neutral number density, in reciprocal cubic meters.</summary>
     /// <remarks>The ideal gas law: n = P / kT. Nothing here runs near a critical point.</remarks>
     public double NumberDensitySi => PressureSi / (BoltzmannSi * TemperatureK);
 
     /// <summary>
-    /// The most probable speed of a neutral, in metres per second.
+    /// The most probable speed of a neutral, in meters per second.
     /// </summary>
     /// <remarks>
     /// sqrt(2kT/m), the peak of the Maxwell-Boltzmann speed distribution, and the
@@ -272,7 +272,7 @@ public sealed record BackgroundGas
         MassSi > 0.0 ? ionMassSi * MassSi / (ionMassSi + MassSi) : ionMassSi;
 
     /// <summary>
-    /// The Langevin rate coefficient for an ion, in cubic metres per second.
+    /// The Langevin rate coefficient for an ion, in cubic meters per second.
     /// </summary>
     /// <param name="ionMassSi">Ion mass, in kilograms.</param>
     /// <param name="chargeSi">Ion charge, in coulombs.</param>
@@ -306,11 +306,11 @@ public sealed record BackgroundGas
     }
 
     /// <summary>
-    /// The mean free path of an ion moving much faster than the gas, in metres.
+    /// The mean free path of an ion moving much faster than the gas, in meters.
     /// </summary>
     /// <param name="ionMassSi">Ion mass, in kilograms.</param>
     /// <param name="chargeSi">Ion charge, in coulombs.</param>
-    /// <param name="speedSi">Ion speed, in metres per second.</param>
+    /// <param name="speedSi">Ion speed, in meters per second.</param>
     /// <returns>The mean free path.</returns>
     /// <remarks>
     /// The distance an ion covers per collision on average, which is what the
@@ -335,7 +335,7 @@ public sealed record BackgroundGas
     /// </summary>
     /// <param name="ionMassSi">Ion mass, in kilograms.</param>
     /// <param name="chargeSi">Ion charge, in coulombs.</param>
-    /// <param name="speedSi">Ion speed relative to the bulk gas, in metres per second.</param>
+    /// <param name="speedSi">Ion speed relative to the bulk gas, in meters per second.</param>
     /// <returns>The rate.</returns>
     public double CollisionRateSi(double ionMassSi, double chargeSi, double speedSi) => Model switch
     {
@@ -345,7 +345,7 @@ public sealed record BackgroundGas
     };
 
     /// <summary>
-    /// Low-field mobility from Mason-Schamp, in square metres per volt-second.
+    /// Low-field mobility from Mason-Schamp, in square meters per volt-second.
     /// </summary>
     /// <param name="ionMassSi">Ion mass, in kilograms.</param>
     /// <param name="chargeSi">Ion charge, in coulombs.</param>

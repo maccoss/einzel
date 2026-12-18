@@ -15,14 +15,14 @@ namespace Einzel.Sweeps;
 public enum ObjectiveSense
 {
     /// <summary>Smaller is better. Aberration coefficients, spot sizes, envelopes.</summary>
-    Minimise,
+    Minimize,
 
     /// <summary>Larger is better. Resolving power, transmission, acceptance.</summary>
-    Maximise,
+    Maximize,
 }
 
 /// <summary>Which search to run.</summary>
-public enum OptimisationAlgorithm
+public enum OptimizationAlgorithm
 {
     /// <summary>
     /// Nelder-Mead simplex. Spec section 13's choice for small problems: cheap per
@@ -43,7 +43,7 @@ public enum OptimisationAlgorithm
 }
 
 /// <summary>How a search is run.</summary>
-public sealed record OptimisationSettings
+public sealed record OptimizationSettings
 {
     /// <summary>Ceiling on objective evaluations.</summary>
     /// <remarks>
@@ -76,7 +76,7 @@ public sealed record OptimisationSettings
     /// <summary>The dimension of the objective, for the reported envelope.</summary>
     /// <remarks>
     /// Dimensionless by default, which covers resolving power, transmission, and
-    /// aberration coefficients. An objective in seconds or metres should say so,
+    /// aberration coefficients. An objective in seconds or meters should say so,
     /// since GRD-1 reports it as a quantity and a quantity without its dimension
     /// is exactly the bare number the rule exists to prevent.
     /// </remarks>
@@ -97,7 +97,7 @@ public sealed record OptimisationSettings
 /// <param name="Evaluation">Which evaluation produced it.</param>
 /// <param name="Objective">The objective there, in the caller's sense.</param>
 /// <param name="Parameters">The parameter values, in SI.</param>
-public sealed record OptimisationStep(
+public sealed record OptimizationStep(
     int Evaluation,
     double Objective,
     IReadOnlyDictionary<string, double> Parameters);
@@ -115,15 +115,15 @@ public sealed record OptimisationStep(
 /// <param name="Failures">Evaluations that produced no figure of merit.</param>
 /// <param name="Converged">Whether the search met its tolerance rather than its budget.</param>
 /// <param name="History">Every improvement on the best-so-far, in order.</param>
-public sealed record OptimisationResult(
-    OptimisationAlgorithm Algorithm,
+public sealed record OptimizationResult(
+    OptimizationAlgorithm Algorithm,
     IReadOnlyDictionary<string, Measured> Best,
     Measured Objective,
     int Evaluations,
     int Iterations,
     int Failures,
     bool Converged,
-    IReadOnlyList<OptimisationStep> History)
+    IReadOnlyList<OptimizationStep> History)
 {
     /// <summary>Every warning on the result, deduplicated by code.</summary>
     /// <remarks>
@@ -139,7 +139,7 @@ public sealed record OptimisationResult(
 }
 
 /// <summary>
-/// Derivative-free optimisation over a model's declared parameters.
+/// Derivative-free optimization over a model's declared parameters.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -149,14 +149,14 @@ public sealed record OptimisationResult(
 /// is a property of the problem rather than of the caller.
 /// </para>
 /// <para>
-/// The optimiser knows nothing about what it is optimising. It takes a model, a
+/// The optimizer knows nothing about what it is optimizing. It takes a model, a
 /// set of design variables, and a function from a validated model to a number, so
 /// the same driver tunes a mirror's second-order coefficient, a quadrupole's rod
 /// ratio, or a lens's spot size without alteration - the same seam
 /// <see cref="ToleranceStudy"/> uses, and for the same reason.
 /// </para>
 /// <para>
-/// Everything happens in a normalised box. Each variable is mapped affinely onto
+/// Everything happens in a normalized box. Each variable is mapped affinely onto
 /// the unit interval, so the search takes steps of comparable size in a length, a
 /// voltage, and a dimensionless ratio without anyone tuning per-variable scales.
 /// A candidate outside the box is repaired to its face and charged a penalty
@@ -165,7 +165,7 @@ public sealed record OptimisationResult(
 /// simplex to slide along.
 /// </para>
 /// </remarks>
-public static class Optimiser
+public static class Optimizer
 {
     /// <summary>Runs a search.</summary>
     /// <param name="document">The model to vary.</param>
@@ -176,7 +176,7 @@ public static class Optimiser
     /// than ending the search: an impossible geometry partway through a search is
     /// a result about that geometry, not a crash.
     /// </param>
-    /// <param name="sense">Whether the objective is to be minimised or maximised.</param>
+    /// <param name="sense">Whether the objective is to be minimized or maximized.</param>
     /// <param name="algorithm">Which search to run.</param>
     /// <param name="settings">How to run it.</param>
     /// <returns>The optimum, with its envelope and its warnings.</returns>
@@ -191,13 +191,13 @@ public static class Optimiser
     /// imported gas field is then refused rather than run in a gas it does not
     /// describe.
     /// </param>
-    public static OptimisationResult Run(
+    public static OptimizationResult Run(
         ModelDocument document,
         IReadOnlyList<DesignVariable> variables,
         Func<CompiledModel, double?> objective,
-        ObjectiveSense sense = ObjectiveSense.Minimise,
-        OptimisationAlgorithm algorithm = OptimisationAlgorithm.NelderMead,
-        OptimisationSettings? settings = null,
+        ObjectiveSense sense = ObjectiveSense.Minimize,
+        OptimizationAlgorithm algorithm = OptimizationAlgorithm.NelderMead,
+        OptimizationSettings? settings = null,
         string? sourceDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -209,7 +209,7 @@ public static class Optimiser
             throw new ArgumentException("a search needs at least one design variable", nameof(variables));
         }
 
-        var resolved = settings ?? new OptimisationSettings();
+        var resolved = settings ?? new OptimizationSettings();
 
         // At least enough to evaluate the starting point. Below that the search
         // would return an optimum it had never looked at, which is worse than
@@ -223,8 +223,8 @@ public static class Optimiser
 
         var (bestPoint, spread, iterations, converged) = algorithm switch
         {
-            OptimisationAlgorithm.NelderMead => NelderMead.Search(problem),
-            OptimisationAlgorithm.CmaEs => CmaEs.Search(problem),
+            OptimizationAlgorithm.NelderMead => NelderMead.Search(problem),
+            OptimizationAlgorithm.CmaEs => CmaEs.Search(problem),
             _ => throw new ArgumentOutOfRangeException(nameof(algorithm), algorithm, "unknown algorithm"),
         };
 
@@ -244,7 +244,7 @@ internal sealed class SearchProblem
     private readonly ResolvedParameter[] _parameters;
     private readonly double[] _low;
     private readonly double[] _high;
-    private readonly List<OptimisationStep> _history = [];
+    private readonly List<OptimizationStep> _history = [];
 
     private double _bestValue = double.PositiveInfinity;
     private double[] _bestPoint = [];
@@ -254,7 +254,7 @@ internal sealed class SearchProblem
         IReadOnlyList<DesignVariable> variables,
         Func<CompiledModel, double?> objective,
         ObjectiveSense sense,
-        OptimisationSettings settings,
+        OptimizationSettings settings,
         string? sourceDirectory = null)
     {
         _document = document;
@@ -305,12 +305,12 @@ internal sealed class SearchProblem
                 Path = "/",
                 Constraint = "the starting design produced no figure of merit",
                 Suggestion = "a search cannot improve on a point it cannot evaluate; check the objective at "
-                    + "nominal parameters before optimising",
+                    + "nominal parameters before optimizing",
             });
         }
     }
 
-    internal OptimisationSettings Settings { get; }
+    internal OptimizationSettings Settings { get; }
 
     internal int Dimension => _parameters.Length;
 
@@ -325,7 +325,7 @@ internal sealed class SearchProblem
     internal double[] BestPoint => _bestPoint;
 
     /// <summary>
-    /// Evaluates a normalised point, always as something to minimise.
+    /// Evaluates a normalized point, always as something to minimize.
     /// </summary>
     /// <remarks>
     /// Three things fold together here so neither search has to know about any of
@@ -383,16 +383,16 @@ internal sealed class SearchProblem
             return FailedObjective;
         }
 
-        var minimised = (_sense == ObjectiveSense.Maximise ? -value : value) + (BoundaryPenalty * penalty);
+        var minimized = (_sense == ObjectiveSense.Maximize ? -value : value) + (BoundaryPenalty * penalty);
 
-        if (minimised < _bestValue)
+        if (minimized < _bestValue)
         {
-            _bestValue = minimised;
+            _bestValue = minimized;
             _bestPoint = [.. point.Select(u => Math.Clamp(u, 0.0, 1.0))];
-            _history.Add(new OptimisationStep(Evaluations, Sensed(minimised), Physical(_bestPoint)));
+            _history.Add(new OptimizationStep(Evaluations, Sensed(minimized), Physical(_bestPoint)));
         }
 
-        return minimised;
+        return minimized;
     }
 
     /// <summary>What a failed evaluation is worth.</summary>
@@ -407,7 +407,7 @@ internal sealed class SearchProblem
 
     private const double BoundaryPenalty = 1e6;
 
-    private double Sensed(double minimised) => _sense == ObjectiveSense.Maximise ? -minimised : minimised;
+    private double Sensed(double minimized) => _sense == ObjectiveSense.Maximize ? -minimized : minimized;
 
     private Dictionary<string, double> Physical(double[] point)
     {
@@ -423,13 +423,13 @@ internal sealed class SearchProblem
 
     /// <summary>Assembles the GRD-1 envelopes and the warnings that go with them.</summary>
     /// <param name="algorithm">Which search ran.</param>
-    /// <param name="best">The optimum, normalised.</param>
-    /// <param name="spread">Per-variable spread of the final simplex or population, normalised.</param>
+    /// <param name="best">The optimum, normalized.</param>
+    /// <param name="spread">Per-variable spread of the final simplex or population, normalized.</param>
     /// <param name="iterations">Iterations taken.</param>
     /// <param name="converged">Whether the tolerance was met.</param>
     /// <returns>The result.</returns>
-    internal OptimisationResult Report(
-        OptimisationAlgorithm algorithm, double[] best, double[] spread, int iterations, bool converged)
+    internal OptimizationResult Report(
+        OptimizationAlgorithm algorithm, double[] best, double[] spread, int iterations, bool converged)
     {
         var warnings = new List<ValidityWarning>();
 
@@ -443,7 +443,7 @@ internal sealed class SearchProblem
             var parameterMet = widest <= Settings.ParameterTolerance;
 
             warnings.Add(new ValidityWarning(
-                "optimiser.budget-exhausted",
+                "optimizer.budget-exhausted",
                 $"the search stopped after {Evaluations} evaluations without meeting both convergence "
                 + "tests, so this is the best design found rather than an optimum. The final spread was "
                 + $"{widest:G3} of the box against parameterTolerance {Settings.ParameterTolerance:G3}, "
@@ -459,7 +459,7 @@ internal sealed class SearchProblem
             var fraction = (double)Failures / Evaluations;
 
             warnings.Add(new ValidityWarning(
-                "optimiser.failed-evaluations",
+                "optimizer.failed-evaluations",
                 $"{Failures} of {Evaluations} evaluations produced no figure of merit ({fraction:P1}). The "
                 + "search treated them as very poor designs and continued",
                 fraction > 0.25 ? WarningSeverity.Qualified : WarningSeverity.Advisory));
@@ -477,9 +477,9 @@ internal sealed class SearchProblem
 
         if (atBound.Count > 0)
         {
-            // The most useful thing an optimiser can say, and the easiest to miss.
+            // The most useful thing an optimizer can say, and the easiest to miss.
             warnings.Add(new ValidityWarning(
-                "optimiser.optimum-at-bound",
+                "optimizer.optimum-at-bound",
                 $"the optimum sits on a bound in {string.Join(", ", atBound)}. What is reported is where the "
                 + "search was stopped by the box, not a stationary point of the objective; widen the bound to "
                 + "find out where the objective actually turns",
@@ -491,14 +491,14 @@ internal sealed class SearchProblem
         for (var k = 0; k < best.Length; k++)
         {
             var scale = _high[k] - _low[k];
-            var centre = _low[k] + (best[k] * scale);
+            var center = _low[k] + (best[k] * scale);
             var half = 0.5 * spread[k] * scale;
             var dimension = _parameters[k].Value.Dimension;
 
             envelopes[_parameters[k].Name] = new Measured(
-                Quantity.Si(centre, dimension),
+                Quantity.Si(center, dimension),
                 UncertaintyInterval.Symmetric(
-                    Quantity.Si(centre, dimension), Quantity.Si(half, dimension), 1.0),
+                    Quantity.Si(center, dimension), Quantity.Si(half, dimension), 1.0),
                 new Evidence.Search(Evaluations, converged, spread[k] * scale),
                 warnings);
         }
@@ -514,7 +514,7 @@ internal sealed class SearchProblem
             new Evidence.Search(Evaluations, converged, spread.Length == 0 ? 0.0 : spread.Max()),
             warnings);
 
-        return new OptimisationResult(
+        return new OptimizationResult(
             algorithm, envelopes, objective, Evaluations, iterations, Failures, converged, _history);
     }
 }

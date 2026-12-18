@@ -9,23 +9,23 @@ using Xunit.Abstractions;
 namespace Einzel.Fields.Tests;
 
 /// <summary>
-/// A region on an analytic element, which is what lets an exact analyser be one device in
+/// A region on an analytic element, which is what lets an exact analyzer be one device in
 /// a beamline rather than the only device in a document.
 /// </summary>
 /// <remarks>
 /// <para>
 /// An analytic field has no extent, because a formula does not. A quadro-logarithmic
-/// potential grows as z squared, so an orbital analyser declared beside the trap that
+/// potential grows as z squared, so an orbital analyzer declared beside the trap that
 /// injects it puts an enormous field across that trap — the two instruments cannot be
 /// composed even though superposition is exact and the sequencer can express the handover.
 /// SPEC.md Amendment 32.
 /// </para>
 /// <para>
-/// <b>The escape of declaring the analyser as solved geometry does not exist</b>, which is
+/// <b>The escape of declaring the analyzer as solved geometry does not exist</b>, which is
 /// why this is a feature rather than a workaround: an orbital trap's electrodes are
 /// equipotentials of the field they produce, so their profile satisfies
 /// <c>-r^2/2 + Rm^2 ln(r/Rm) = A - z^2</c> — transcendental in r, invertible only through
-/// Lambert W — and the 2-D shape vocabulary is rectangle, disc and edge profile, none of
+/// Lambert W — and the 2-D shape vocabulary is rectangle, disk and edge profile, none of
 /// which is a curve a document can name.
 /// </para>
 /// </remarks>
@@ -83,7 +83,7 @@ public sealed class BoundedFieldTests(ITestOutputHelper output)
     /// <remarks>
     /// <b>Measured against what the unbounded field would have done there</b>, not merely
     /// asserted to be zero. A quadro-logarithmic potential grows as z squared, so at the
-    /// place a neighbouring instrument would sit it is not a small field being neglected —
+    /// place a neighboring instrument would sit it is not a small field being neglected —
     /// it is a large one, and the number below is what a C-trap would have been subjected
     /// to.
     /// </remarks>
@@ -94,26 +94,26 @@ public sealed class BoundedFieldTests(ITestOutputHelper output)
         var bounded = BoundedField.Around(inner, Box(0.030));
 
         // Where a C-trap would sit: 20 mm bend radius about a point 60 mm away.
-        var neighbour = new Vec3(0.060, 0.020, 0.0);
+        var neighbor = new Vec3(0.060, 0.020, 0.0);
 
-        var unbounded = inner.ElectricFieldAt(in neighbour);
-        var confined = bounded.ElectricFieldAt(in neighbour);
+        var unbounded = inner.ElectricFieldAt(in neighbor);
+        var confined = bounded.ElectricFieldAt(in neighbor);
 
         output.WriteLine(
-            $"at a neighbouring instrument, unbounded: {Math.Sqrt(Vec3.Dot(unbounded, unbounded)):N0} V/m, "
-            + $"potential {inner.PotentialAt(in neighbour):N0} V");
+            $"at a neighboring instrument, unbounded: {Math.Sqrt(Vec3.Dot(unbounded, unbounded)):N0} V/m, "
+            + $"potential {inner.PotentialAt(in neighbor):N0} V");
 
         output.WriteLine(
             $"                              bounded:   {Math.Sqrt(Vec3.Dot(confined, confined)):N0} V/m, "
-            + $"potential {bounded.PotentialAt(in neighbour):N0} V");
+            + $"potential {bounded.PotentialAt(in neighbor):N0} V");
 
         Assert.Equal(Vec3.Zero, confined);
-        Assert.Equal(0.0, bounded.PotentialAt(in neighbour));
+        Assert.Equal(0.0, bounded.PotentialAt(in neighbor));
 
         // And the thing being prevented is large rather than negligible.
         Assert.True(
             Math.Sqrt(Vec3.Dot(unbounded, unbounded)) > 1.0e5,
-            "the unbounded field at a neighbour's position was small, so this test is not "
+            "the unbounded field at a neighbor's position was small, so this test is not "
             + "demonstrating what a region is for");
     }
 

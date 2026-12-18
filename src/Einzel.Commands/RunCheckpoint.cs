@@ -25,7 +25,7 @@ public sealed record CheckpointPopulation(
 /// <param name="Model">The model, relative to the project root.</param>
 /// <param name="ModelHash">The hash of the model as it is being run.</param>
 /// <param name="EngineVersion">Which build is running it.</param>
-/// <param name="SolverBehaviourVersion">Which numerics.</param>
+/// <param name="SolverBehaviorVersion">Which numerics.</param>
 /// <param name="Machine">Where.</param>
 /// <param name="StartedUtc">When it started, rather than when it finished.</param>
 /// <remarks>
@@ -39,7 +39,7 @@ public sealed record RunCheckpointProvenance(
     string Model,
     string ModelHash,
     string EngineVersion,
-    int SolverBehaviourVersion,
+    int SolverBehaviorVersion,
     string Machine,
     string StartedUtc);
 

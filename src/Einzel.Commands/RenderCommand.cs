@@ -34,7 +34,7 @@ public sealed record RenderOutcome
     /// <summary>Whether the files were actually written.</summary>
     public required bool Written { get; init; }
 
-    /// <summary>Page size, width then height, in millimetres.</summary>
+    /// <summary>Page size, width then height, in millimeters.</summary>
     public required IReadOnlyList<double> PageMm { get; init; }
 
     /// <summary>Paths drawn, by layer.</summary>
@@ -44,7 +44,7 @@ public sealed record RenderOutcome
     public required int TextRuns { get; init; }
 
     /// <summary>
-    /// The geometric tolerance every decimated polyline respects, in millimetres.
+    /// The geometric tolerance every decimated polyline respects, in millimeters.
     /// </summary>
     /// <remarks>
     /// Reported, per GRD-12: a rendering never looks more precise than its data,
@@ -75,7 +75,7 @@ public sealed record RenderOutcome
 /// </para>
 /// <para>
 /// It also serves AGT-6 directly. A geometry error is obvious in a picture and
-/// invisible in JSON: an electrode a millimetre from where it was meant to be
+/// invisible in JSON: an electrode a millimeter from where it was meant to be
 /// reads as a plausible number and an unmistakable drawing.
 /// </para>
 /// </remarks>
@@ -164,7 +164,7 @@ public static class RenderCommand
         // has stopped matching the model beside it.
         var provenance = new List<string>
         {
-            $"einzel {EngineBuild.Version}, solver behaviour {EngineBuild.SolverBehaviourVersion}",
+            $"einzel {EngineBuild.Version}, solver behavior {EngineBuild.SolverBehaviorVersion}",
             $"model {Path.GetFileName(absolute)} hash {hash}",
         };
 
@@ -401,7 +401,7 @@ public static class RenderCommand
     /// </exception>
     /// <remarks>
     /// <para>
-    /// A numbered sequence and a manifest, not a video. Nothing here rasterises and
+    /// A numbered sequence and a manifest, not a video. Nothing here rasterizes and
     /// LIC-1 keeps ffmpeg out of the default build, so assembling the frames is an
     /// out-of-process step with a tool the user supplies - its absence degrades a
     /// feature rather than blocking the platform.
@@ -478,7 +478,7 @@ public static class RenderCommand
 
         var provenance = new List<string>
         {
-            $"einzel {EngineBuild.Version}, solver behaviour {EngineBuild.SolverBehaviourVersion}",
+            $"einzel {EngineBuild.Version}, solver behavior {EngineBuild.SolverBehaviorVersion}",
             $"model {Path.GetFileName(absolute)} hash {hash}",
             $"animation {animation.FramesPerSecond} fps over "
                 + $"{TimeMapping.PlaybackSeconds(animation):G4} s of playback",

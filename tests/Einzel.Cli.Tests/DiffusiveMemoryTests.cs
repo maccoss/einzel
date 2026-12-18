@@ -56,7 +56,7 @@ public sealed class DiffusiveMemoryTests(MeasuredRuns runs, ITestOutputHelper ou
     /// One case for each term of the estimate's statement, so that no term stands unmeasured: an
     /// estimate that runs under is discovered by the run failing, which is what GRD-8's gate is
     /// there to prevent. The plain run on a Cartesian tube is the run's own arrays; in a
-    /// cylindrical bore whose earthed wall lies inside the density grid it keeps the map of
+    /// cylindrical bore whose grounded wall lies inside the density grid it keeps the map of
     /// which conductor owns each node as well. Then the implicit scheme; an RF drive, whose
     /// cycle-averaged well is cached; four recorded instants; two species, each with all of it
     /// again; two species sharing a self-field; and a sequence whose second phase ramps the
@@ -145,7 +145,7 @@ public sealed class DiffusiveMemoryTests(MeasuredRuns runs, ITestOutputHelper ou
     /// </para>
     /// <para>
     /// <b>Two geometries for the self-field.</b> A Cartesian tube with nothing in it, where its
-    /// mask fixes only the edges; and a cylindrical bore whose earthed wall lies inside the
+    /// mask fixes only the edges; and a cylindrical bore whose grounded wall lies inside the
     /// density grid, where the mask fixes every absorbing node of the wall and the solve is the
     /// axisymmetric one.
     /// </para>
@@ -220,7 +220,7 @@ public sealed class DiffusiveMemoryTests(MeasuredRuns runs, ITestOutputHelper ou
     /// the wall reaches the density grid, so the estimate's difference is the map alone - four
     /// bytes a node, against nothing when the map was billed for any electrode anywhere. What
     /// the clear bore holds is read in <see cref="ADiffusiveRunHoldsWhatTheEstimateCharges"/>;
-    /// a four-byte term is narrower than a difference of two readings can bound to two per cent.
+    /// a four-byte term is narrower than a difference of two readings can bound to two percent.
     /// </remarks>
     [Fact]
     public void TheConductorMapIsBilledOnlyWhereAnElectrodeClaimsANode()

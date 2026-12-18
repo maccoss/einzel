@@ -205,7 +205,7 @@ public sealed class PacketMagneticTests(ITestOutputHelper output)
         //
         // clockwise seen from +z for a cation in B along +z, and -s w_E^2 / w_c = -2 k Q / (B d^3)
         // in the limit of a strong field - the drift E / B round a circle of radius d / 2. The
-        // weight is chosen so 4 w_E^2 / w_c^2 = 0.2, where the exact rate is 5.6 per cent from
+        // weight is chosen so 4 w_E^2 / w_c^2 = 0.2, where the exact rate is 5.6 percent from
         // that limit, so the test is of the exact solution.
         var species = Light;
         var b = fieldSense * FluxDensity;

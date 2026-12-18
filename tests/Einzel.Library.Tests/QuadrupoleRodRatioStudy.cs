@@ -7,7 +7,7 @@ using Xunit.Abstractions;
 namespace Einzel.Library.Tests;
 
 /// <summary>
-/// The optimiser against a published design constant: the round-rod ratio that
+/// The optimizer against a published design constant: the round-rod ratio that
 /// best approximates a hyperbolic quadrupole field.
 /// </summary>
 /// <remarks>
@@ -23,10 +23,10 @@ namespace Einzel.Library.Tests;
 /// It is a good target for two independent reasons. It is a real number from the
 /// literature rather than a self-consistency check, which spec section 19 leans on
 /// heavily now that the cross-code tier is unavailable. And the measurement is
-/// only possible at all because the rod surfaces are cut cells: a rasterised
+/// only possible at all because the rod surfaces are cut cells: a rasterized
 /// circle is a staircase, and a staircase radiates harmonics of its own into
 /// exactly the multipoles being measured. The quantity here is four parts in ten
-/// thousand of the main term, which a rasterised boundary would bury.
+/// thousand of the main term, which a rasterized boundary would bury.
 /// </para>
 /// </remarks>
 public sealed class QuadrupoleRodRatioStudy(ITestOutputHelper output)
@@ -41,7 +41,7 @@ public sealed class QuadrupoleRodRatioStudy(ITestOutputHelper output)
     /// order, so sampling too close to the rods weights the high orders up and too
     /// close to the axis buries them in interpolation error. Six tenths is a
     /// compromise, and the answer is checked against a second radius to make sure
-    /// it is not an artefact of the choice.
+    /// it is not an artifact of the choice.
     /// </remarks>
     private static (double A2, double A6, double A10) Multipoles(IElectrostaticField field, double radius)
     {
@@ -73,21 +73,21 @@ public sealed class QuadrupoleRodRatioStudy(ITestOutputHelper output)
     }
 
     [Fact]
-    public void TheOptimiserRecoversTheClassicalRodRatio()
+    public void TheOptimizerRecoversTheClassicalRodRatio()
     {
         var document = Io.ModelJson.Parse(DeviceTemplates.Read("quadrupole"));
 
-        // Minimising the magnitude puts a kink at the optimum rather than a smooth
+        // Minimizing the magnitude puts a kink at the optimum rather than a smooth
         // basin, which is the shape Nelder-Mead handles and a gradient method does
         // not. Squaring would smooth it and flatten it at the same time, which is
         // the wrong trade when the objective already carries solver noise.
-        var result = Optimiser.Run(
+        var result = Optimizer.Run(
             document,
             [new DesignVariable("rodRatio")],
             model => Math.Abs(TwelvePoleFraction(model, 0.6)),
-            ObjectiveSense.Minimise,
-            OptimisationAlgorithm.NelderMead,
-            new OptimisationSettings
+            ObjectiveSense.Minimize,
+            OptimizationAlgorithm.NelderMead,
+            new OptimizationSettings
             {
                 MaximumEvaluations = 60,
                 ParameterTolerance = 2e-3,
@@ -127,7 +127,7 @@ public sealed class QuadrupoleRodRatioStudy(ITestOutputHelper output)
 
         var found = ratio.In("1");
 
-        // Within one per cent of the published value, at this mesh. The remaining
+        // Within one percent of the published value, at this mesh. The remaining
         // difference is not search error and it is mostly not the housing either,
         // which was the first guess: refining from 16 to 32 to 64 cells across the
         // inscribed radius moves the answer 1.14148, 1.14426, 1.14487, which is
@@ -137,7 +137,7 @@ public sealed class QuadrupoleRodRatioStudy(ITestOutputHelper output)
         Assert.InRange(found, 1.135, 1.160);
 
         // And the objective really is near zero there, not merely the best of a
-        // bad set. The 12-pole at nominal is already small; cancelling it takes it
+        // bad set. The 12-pole at nominal is already small; canceling it takes it
         // to a few parts in a hundred thousand of the quadrupole term.
         Assert.True(
             Math.Abs(residual.In("1")) < 3e-5,
@@ -147,12 +147,12 @@ public sealed class QuadrupoleRodRatioStudy(ITestOutputHelper output)
 
         // The optimum is interior, so no bound warning: the answer is a property of
         // the field rather than of the search interval.
-        Assert.DoesNotContain(result.Warnings, w => w.Code == "optimiser.optimum-at-bound");
+        Assert.DoesNotContain(result.Warnings, w => w.Code == "optimizer.optimum-at-bound");
 
         var (_, converged, spread) = evidence switch
         {
             Core.Results.Evidence.Search s => (s.Evaluations, s.Converged, s.SpreadSi),
-            _ => throw new InvalidOperationException("an optimiser result should carry search evidence"),
+            _ => throw new InvalidOperationException("an optimizer result should carry search evidence"),
         };
 
         Assert.True(converged, "the search hit its budget rather than its tolerance");
@@ -166,12 +166,12 @@ public sealed class QuadrupoleRodRatioStudy(ITestOutputHelper output)
         // A disagreement with a published number is only interesting once it is
         // known which way it moves under refinement. Here it moves toward the
         // published value and slows down doing it, which says the difference is
-        // discretisation rather than a modelling error - and that is a different
-        // conclusion from "we are half a per cent out".
+        // discretization rather than a modeling error - and that is a different
+        // conclusion from "we are half a percent out".
         //
         // Two mesh densities here rather than three. The 64-cell case is a 513 by
         // 513 solve per evaluation and takes minutes; it was run once and is
-        // recorded in docs/optimisation.md rather than shipped in the suite.
+        // recorded in docs/optimization.md rather than shipped in the suite.
         var document = Io.ModelJson.Parse(DeviceTemplates.Read("quadrupole"));
         const double Published = 1.1468;
 
@@ -189,13 +189,13 @@ public sealed class QuadrupoleRodRatioStudy(ITestOutputHelper output)
                 },
             };
 
-            var result = Optimiser.Run(
+            var result = Optimizer.Run(
                 refined,
                 [new DesignVariable("rodRatio")],
                 model => Math.Abs(TwelvePoleFraction(model, 0.6)),
-                ObjectiveSense.Minimise,
-                OptimisationAlgorithm.NelderMead,
-                new OptimisationSettings
+                ObjectiveSense.Minimize,
+                OptimizationAlgorithm.NelderMead,
+                new OptimizationSettings
                 {
                     MaximumEvaluations = 45,
                     ParameterTolerance = 2e-3,
@@ -214,16 +214,16 @@ public sealed class QuadrupoleRodRatioStudy(ITestOutputHelper output)
         Assert.True(
             Math.Abs(optima[1] - Published) < Math.Abs(optima[0] - Published),
             $"refining moved the optimum from {optima[0]:F5} to {optima[1]:F5}, which is away from the "
-            + $"published {Published}, so the difference is not discretisation");
+            + $"published {Published}, so the difference is not discretization");
     }
 
     [Fact]
-    public void TheCancellationIsNotAnArtefactOfTheSamplingRadius()
+    public void TheCancellationIsNotAnArtifactOfTheSamplingRadius()
     {
         // A multipole fraction is a property of the field, not of the circle it is
         // measured on: A6/A2 at radius r scales as (r/r0) to the fourth, so the
         // radius where it crosses zero must not move. If it did, what is being
-        // measured would be an interpolation artefact rather than a multipole.
+        // measured would be an interpolation artifact rather than a multipole.
         var document = Io.ModelJson.Parse(DeviceTemplates.Read("quadrupole"));
 
         output.WriteLine("sampling radius   optimum rodRatio   12-pole there");
@@ -232,13 +232,13 @@ public sealed class QuadrupoleRodRatioStudy(ITestOutputHelper output)
 
         foreach (var fraction in new[] { 0.45, 0.6, 0.75 })
         {
-            var result = Optimiser.Run(
+            var result = Optimizer.Run(
                 document,
                 [new DesignVariable("rodRatio")],
                 model => Math.Abs(TwelvePoleFraction(model, fraction)),
-                ObjectiveSense.Minimise,
-                OptimisationAlgorithm.NelderMead,
-                new OptimisationSettings { MaximumEvaluations = 30, ParameterTolerance = 3e-3, Restarts = 0 });
+                ObjectiveSense.Minimize,
+                OptimizationAlgorithm.NelderMead,
+                new OptimizationSettings { MaximumEvaluations = 30, ParameterTolerance = 3e-3, Restarts = 0 });
 
             var (ratio, _, _, _) = result.Best["rodRatio"];
             var (residual, _, _, _) = result.Objective;

@@ -26,7 +26,7 @@ public sealed record LossChannel(string Surface, int Ions);
 /// <param name="Surface">The electrode struck, or the further detector plane crossed, by the name the model author wrote; null for an arrival at the detector's own plane and for an ion that ended on no surface.</param>
 /// <param name="TimeSeconds">When the flight ended, in seconds from launch.</param>
 /// <remarks>
-/// Kept per ion rather than summarised because a mass scan is read off exactly this: an
+/// Kept per ion rather than summarized because a mass scan is read off exactly this: an
 /// ion's ejection instant is its mass on the scan's axis, so a spectrum is a histogram
 /// of these times and cannot be recovered from a peak width and a transmission. The end
 /// position says where on a surface an ion struck, which is how an ejection slot's
@@ -34,7 +34,7 @@ public sealed record LossChannel(string Surface, int Ions);
 /// </remarks>
 public sealed record IonEvent(int Ion, string Outcome, string? Surface, double TimeSeconds)
 {
-    /// <summary>Where the flight ended, in metres: the impact point for a strike, the crossing for an arrival.</summary>
+    /// <summary>Where the flight ended, in meters: the impact point for a strike, the crossing for an arrival.</summary>
     public Core.Geometry.Vec3 Position { get; init; }
 }
 
@@ -64,7 +64,7 @@ public sealed record IonEvent(int Ion, string Outcome, string? Surface, double T
 /// <see cref="Peak"/> is null when fewer than two ions arrived, because an arrival
 /// peak needs two points to have a width. <strong>The flight is still a result.</strong>
 /// A packet that loses everything is exactly the case ACC-5 exists for - the losses
-/// are itemised by the surface the model author named, and they are most worth
+/// are itemized by the surface the model author named, and they are most worth
 /// reading when the transmission is zero. Treating no-peak as no-flight threw that
 /// away at the one point it mattered.
 /// </remarks>
@@ -107,7 +107,7 @@ public sealed record CloudFlight(
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The states a packet that never arrives still has. A thermalised cloud in a gas
+    /// The states a packet that never arrives still has. A thermalized cloud in a gas
     /// has no preferred direction and reaches no detector, so everything measurable
     /// about it is here rather than in <see cref="Arrived"/> - and a figure that read
     /// the arrivals would be selecting the fast members and reporting a temperature too

@@ -18,13 +18,13 @@ public sealed record IntegrationSettings
     public double RelativeTolerance { get; init; } = 1e-11;
 
     /// <summary>
-    /// Absolute position tolerance, in metres. Sets the floor near a coordinate
+    /// Absolute position tolerance, in meters. Sets the floor near a coordinate
     /// zero crossing, where the relative term vanishes.
     /// </summary>
     public double AbsolutePositionTolerance { get; init; } = 1e-13;
 
     /// <summary>
-    /// Absolute velocity tolerance, in metres per second. Its floor matters most
+    /// Absolute velocity tolerance, in meters per second. Its floor matters most
     /// at a turning point, where the speed passes through zero.
     /// </summary>
     public double AbsoluteVelocityTolerance { get; init; } = 1e-9;
@@ -136,7 +136,7 @@ public enum TrajectoryOutcome
     /// <remarks>
     /// A real outcome rather than a failure: this is what an aperture is for, and
     /// what makes a transmission figure mean something. The surface it struck is
-    /// named on the result, because ACC-5 asks for losses itemised by surface and
+    /// named on the result, because ACC-5 asks for losses itemized by surface and
     /// refuses a bare percentage.
     /// </remarks>
     StruckElectrode,
@@ -160,7 +160,7 @@ public static class TrajectoryOutcomes
     /// <para>
     /// This exists because the two were conflated, and the conflation was measurable:
     /// <b>six of the thirty-seven shipped examples exited with a failure code while
-    /// behaving exactly as designed</b> — three traps and thermalisations that end at their
+    /// behaving exactly as designed</b> — three traps and thermalizations that end at their
     /// declared hold, and three deliberate losses that are the control halves of pairs.
     /// A rule that calls a sixth of the reference corpus broken is measuring the wrong
     /// thing.
@@ -184,8 +184,8 @@ public static class TrajectoryOutcomes
         TrajectoryOutcome.StopConditionMet => true,
 
         // The declared flight time elapsed. For a beamline that means the ion never
-        // arrived, which the transmission and the itemised losses say; for a trap or a
-        // thermalisation it is the intended end of the run.
+        // arrived, which the transmission and the itemized losses say; for a trap or a
+        // thermalization it is the intended end of the run.
         TrajectoryOutcome.MaximumFlightTimeReached => true,
 
         // What an aperture is for, and what makes a transmission figure mean anything.

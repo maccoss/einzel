@@ -15,7 +15,7 @@
       "unit": "mm",
       "minimum": 1.0,
       "maximum": 200.0,
-      "description": "Inner radius of the outer cylinder, which is earthed. Only the ratio to the wire radius matters: it appears in every closed form here as log(cylinderRadius / wireRadius) and nowhere on its own."
+      "description": "Inner radius of the outer cylinder, which is grounded. Only the ratio to the wire radius matters: it appears in every closed form here as log(cylinderRadius / wireRadius) and nowhere on its own."
     },
     "wallThickness": {
       "value": 2.0,

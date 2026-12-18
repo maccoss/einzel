@@ -30,6 +30,20 @@ A status page that has drifted is worse than none, because it is trusted. This i
 the same argument that makes the platform layer of `AGENTS.md` generated rather
 than hand-written, applied to the one document here that is not generated.
 
+## Everything is spelled the American way, and a test holds it
+
+Identifiers, keys of the formats, verbs, warning codes, file names, comments and pages:
+`center`, `optimize`, `behavior`, `meter`, `analyzer`, `modeled`, `license`, `gray`,
+`artifact`, "percent"; and two words of vocabulary, "grounded" for a conductor at zero
+potential and `disk` for a round electrode. The repository was British for its first year and was renamed before
+the first release (SPEC.md Amendment 60); `AmericanSpellingTests` reads every source file,
+page and file name and fails on a British spelling, naming the word.
+
+**The spellings documents used before schema 0.33 are still read and never written.** They
+live in one file, `src/Einzel.Core/Model/LegacySpelling.cs`. A line that has to name an old
+spelling carries the marker the test's remarks describe. Do not add an old spelling anywhere
+else, and do not "fix" that file.
+
 ## Versions are `YY.feature.patch`, and bumped at release time
 
 Two-digit year, a feature number, a patch number: `26.1.0` is the first feature release of
@@ -52,14 +66,14 @@ release time so a planned patch can become a feature release without being renam
 break is the model format, which carries its own `schemaVersion` and its own tested
 compatibility rule. Putting a second compatibility promise on the package version would
 state the same claim in two places, and the two would eventually disagree.
-`solverBehaviourVersion` is separate again (PRJ-3): it changes when the numbers would
+`solverBehaviorVersion` is separate again (PRJ-3): it changes when the numbers would
 change, which is a different event from a release.
 
 ## What this repository is
 
-The goal is to **build the software described in the specification**: a general, open-source, agent-native ion-optics platform — an open replacement for SIMION. Spec §1's device table spans einzel lenses, quadrupole mass filters, ion funnels, stacked-ring and travelling-wave guides, multipole guides, linear and 3D traps, orthogonal accelerators, reflectrons and MR-TOFs.
+The goal is to **build the software described in the specification**: a general, open-source, agent-native ion-optics platform — an open replacement for SIMION. Spec §1's device table spans einzel lenses, quadrupole mass filters, ion funnels, stacked-ring and traveling-wave guides, multipole guides, linear and 3D traps, orthogonal accelerators, reflectrons and MR-TOFs.
 
-**The companion memo's MR-TOF is the first customer, not the design target.** It is a proof of concept that exercises the machinery end to end; the spec's own test of generality is §21 Phase 5 — "a second, unrelated instrument modelled by someone who did not write the code." Nothing device-specific may leak below `Einzel.Library` (architecture invariant 2). When adding capability, ask what it would take for a funnel or a quadrupole, not only for this analyzer.
+**The companion memo's MR-TOF is the first customer, not the design target.** It is a proof of concept that exercises the machinery end to end; the spec's own test of generality is §21 Phase 5 — "a second, unrelated instrument modeled by someone who did not write the code." Nothing device-specific may leak below `Einzel.Library` (architecture invariant 2). When adding capability, ask what it would take for a funnel or a quadrupole, not only for this analyzer.
 
 **Where the work is** — the stage-by-stage record of what has been built, measured and
 fixed — is kept in `docs/changelog.md` and imported here, so every session loads it at
@@ -126,7 +140,7 @@ einzel ext test|register | schema | templates | examples
 einzel agents-md | doctor | self-update
 ```
 
-That block is section 15's list. What is built is what the dispatcher in `src/Einzel.Cli/Program.cs` takes, and `docs/cli.md` lists it (a test holds that page to the dispatcher). It adds `outline`, `probe`, `scan`, `boundary`, `optimise`, `compare`, `project`, `report`, `render still`, `render surface`, `ext list` and `agents`; `einzel --help` prints all of it but `render still`, an omission recorded in SPEC.md. There is no `self-update` verb (the installed window checks at launch through `Einzel.Update`; the CLI never touches the network).
+That block is section 15's list. What is built is what the dispatcher in `src/Einzel.Cli/Program.cs` takes, and `docs/cli.md` lists it (a test holds that page to the dispatcher). It adds `outline`, `probe`, `scan`, `boundary`, `optimize`, `compare`, `project`, `report`, `render still`, `render surface`, `ext list` and `agents`; `einzel --help` prints all of it but `render still`, an omission recorded in SPEC.md. There is no `self-update` verb (the installed window checks at launch through `Einzel.Update`; the CLI never touches the network).
 
 CLI contract: `--json` on every verb, results on stdout and diagnostics on stderr, documented distinct exit codes per failure class, `--dry-run` on every mutating command, deterministic output ordering, and cold start to first output under 500 ms with no network call in that path (CLI-1..6, PERF-8).
 
@@ -153,13 +167,13 @@ Einzel.Update      release check, download, staging, version policy
 Einzel.Shell       shell, viewport, panels on Avalonia; plain net10.0, runs anywhere
 ```
 
-CLI, MCP server, and shell are **peers, not a stack** — all three drive the same serializable command objects. **All three now exist**, and the relationship is asserted rather than described: every MCP tool returns `CommandJson.Write` of the same outcome record the CLI serialises for `--json`, compared byte for byte by a test, and every shell action is journalled as the `einzel` invocation that would reproduce it. A shell that shelled out could not drive an interactive viewport at frame rate; a hundred milliseconds of process start per slider drag is not a shell.
+CLI, MCP server, and shell are **peers, not a stack** — all three drive the same serializable command objects. **All three now exist**, and the relationship is asserted rather than described: every MCP tool returns `CommandJson.Write` of the same outcome record the CLI serializes for `--json`, compared byte for byte by a test, and every shell action is journaled as the `einzel` invocation that would reproduce it. A shell that shelled out could not drive an interactive viewport at frame rate; a hundred milliseconds of process start per slider drag is not a shell.
 
 **The shell is a named deliverable, and the Windows GUI capability was part of why C# was chosen** — a rationale r06 never records, which is SPEC.md Amendment 25. **That decision was conditional and the condition fired.** Windows-only was the decision rather than an accident of WPF — Avalonia was considered and not chosen because the shell was not planned for use outside Windows, *and that gets revisited if the need appears*. It appeared (a user asked for it), it was revisited, and the bet paid: **`Einzel.Shell` is §16's views on Avalonia with an OpenGL viewport, targeting plain `net10.0` and referencing `Einzel.Commands` and nothing else.** No assembly below the shell changed and one file ported verbatim — a replacement of a presentation layer rather than a rewrite, exactly as invariant 1 (no UI type below the shell) and Amendment 25's CLI-expressibility were being banked for. SPEC.md Amendment 53.
 
-**The WPF shell is gone (2026-11-09), and with it Helix Toolkit and SharpDX.** Every view was carried across first — viewport with orbit, pan and zoom, model tree edited through the journal with undo, field, a watched run, journal, results, regime, sequence, project, extensions — and then 3,575 lines were deleted. **The claim that nothing was left that only WPF had was wrong twice**, found by a review of the deletion: the toolbar also carried a **Stop** for a watched run and a **colour legend** under the viewport, neither a §16 view and neither tested, so neither appeared in a comparison drawn up from the requirements list and the deleted tests. Both are built. **A list drawn up from a requirements document does not cover what a window grew that no requirement asked for** — when removing a surface, walk the surface. **There is now one shell, no `-windows` target anywhere in the solution, and no skipped test project**: `Einzel.Shell.Tests` targets plain `net10.0` and runs on both CI runners, because a cross-platform claim checked only on Windows is one nobody is checking. Three of the deleted tests were really about `Einzel.Commands.ColorRamp` rather than about WPF and are `ColorRampTests` in `Einzel.Cli.Tests` now — that type had no tests of its own, because the ones it had were running against a copy. **Put a new view's logic in a view model under `Presentation/`**, which targets plain `net10.0`, so what the view decides is testable without a window; the window itself should hold layout, input and nothing else. **The misreading to guard against is still the same one** — "the shell was Windows-only" and "the project is Windows-only" are a few words apart, and the second would undo the Linux CI that made the Avalonia shell cheap to build. What is wanted is interactive geometry, the solved field drawn over it, and animation. §22's scope-creep risk is managed by UI-1's prohibition (the shell owns layout, input, the viewport and the update check, and owns no physics, no validation, no format knowledge and no render output), not by deferring the window.
+**The WPF shell is gone (2026-11-09), and with it Helix Toolkit and SharpDX.** Every view was carried across first — viewport with orbit, pan and zoom, model tree edited through the journal with undo, field, a watched run, journal, results, regime, sequence, project, extensions — and then 3,575 lines were deleted. **The claim that nothing was left that only WPF had was wrong twice**, found by a review of the deletion: the toolbar also carried a **Stop** for a watched run and a **color legend** under the viewport, neither a §16 view and neither tested, so neither appeared in a comparison drawn up from the requirements list and the deleted tests. Both are built. **A list drawn up from a requirements document does not cover what a window grew that no requirement asked for** — when removing a surface, walk the surface. **There is now one shell, no `-windows` target anywhere in the solution, and no skipped test project**: `Einzel.Shell.Tests` targets plain `net10.0` and runs on both CI runners, because a cross-platform claim checked only on Windows is one nobody is checking. Three of the deleted tests were really about `Einzel.Commands.ColorRamp` rather than about WPF and are `ColorRampTests` in `Einzel.Cli.Tests` now — that type had no tests of its own, because the ones it had were running against a copy. **Put a new view's logic in a view model under `Presentation/`**, which targets plain `net10.0`, so what the view decides is testable without a window; the window itself should hold layout, input and nothing else. **The misreading to guard against is still the same one** — "the shell was Windows-only" and "the project is Windows-only" are a few words apart, and the second would undo the Linux CI that made the Avalonia shell cheap to build. What is wanted is interactive geometry, the solved field drawn over it, and animation. §22's scope-creep risk is managed by UI-1's prohibition (the shell owns layout, input, the viewport and the update check, and owns no physics, no validation, no format knowledge and no render output), not by deferring the window.
 
-**The thesis is the pair, and neither half is the product**: an agent drives the entire design process through CLI and MCP, and a human sees and manipulates the same design in a window. Amendment 25 strengthens AGT-2 to make that work — **every shell action should be expressible as a CLI invocation and journalled as one**. The shell still drives command objects in-process; what changes is that its journal is a list of commands somebody could run. A capability with no command spelling then cannot be added to the window, and a human's session hands over to an agent in the same vocabulary. Now that the shell exists, the thing to review is the in-process path acquiring an argument the command form has no spelling for - which is how the amendment gets broken, and it will look like a convenience at the time.
+**The thesis is the pair, and neither half is the product**: an agent drives the entire design process through CLI and MCP, and a human sees and manipulates the same design in a window. Amendment 25 strengthens AGT-2 to make that work — **every shell action should be expressible as a CLI invocation and journaled as one**. The shell still drives command objects in-process; what changes is that its journal is a list of commands somebody could run. A capability with no command spelling then cannot be added to the window, and a human's session hands over to an agent in the same vocabulary. Now that the shell exists, the thing to review is the in-process path acquiring an argument the command form has no spelling for - which is how the amendment gets broken, and it will look like a convenience at the time.
 
 Four invariants. Violating one is a design bug, not a shortcut:
 
@@ -177,7 +191,7 @@ The spec tags requirements (`AGT-`, `GRD-`, `PRJ-`, `EXT-`, `REG-`, `ACC-`, `FLD
 - **AGT-2, nothing exists only in the shell.** Every window capability is reachable from CLI and MCP through the same command object. The figure composer edits a text render spec that the CLI executes identically.
 - **SI internally, units explicit at every boundary.** `{"energy": 4000}` is a validation error, on purpose — unit ambiguity is the commonest source of silent wrongness and an agent building from prose is the likeliest to introduce it.
 - **AGT-3, errors are recovery instructions**: machine-readable code, offending path, violated constraint, observed value, suggested correction, severity.
-- **PRJ-3, a run manifest fully determines its run** (model hash, seeds, engine version, solver-behaviour version, transport mode, compute path, extension identities, machine). Results are regenerable rather than precious — which is what makes `.einzel/` safe to discard and version control optional (PRJ-4).
+- **PRJ-3, a run manifest fully determines its run** (model hash, seeds, engine version, solver-behavior version, transport mode, compute path, extension identities, machine). Results are regenerable rather than precious — which is what makes `.einzel/` safe to discard and version control optional (PRJ-4).
 - **Taint, never block.** A defective engine version, a preview-tier result, a decimated figure: all keep working and carry a non-suppressible mark (GRD-5, GRD-11, GRD-12, UPD-10/11). The platform never stops you working; it refuses to let a result look cleaner than it is.
 - **AGT-8, the environment is stable within a session.** The CLI never touches the network (UPD-2); only the shell checks for updates, only at launch (UPD-1). An agent issuing 300 commands sees one version throughout.
 - **REG-2, regime validity is computed, not assumed.** Trajectory integration and statistical diffusion are peer `ITransportMode` implementations. Selecting one outside its validity raises a non-suppressible warning, and in the overlap band running both and reporting the disagreement is a supported operation.
@@ -195,7 +209,7 @@ AGENTS.md    generated platform layer + hand-written project guidance
 .einzel/     field caches, trajectories, frames — large, binary, regenerable, ignored
 ```
 
-The platform layer of `AGENTS.md` is **generated (`einzel agents-md`) and version-stamped, never hand-written** — instructions shipped with v1.2 that describe v1.0 behaviour are worse than none, because an agent trusts them and cannot detect the drift.
+The platform layer of `AGENTS.md` is **generated (`einzel agents-md`) and version-stamped, never hand-written** — instructions shipped with v1.2 that describe v1.0 behavior are worse than none, because an agent trusts them and cannot detect the drift.
 
 ## Delivery phases (spec §21)
 
@@ -218,7 +232,7 @@ Two 1 mm slabs at a 0.25 mm cell: **1 level and a 274,625-node bottom becomes 6 
 and 27**, 45 cycles becomes 13, 160 s becomes 13 s. **The cycle count stops depending on
 the mesh** — 14 at 65³ against 13 at 129³, where it was 6 against 45. And it is the
 **same answer**, 1.1e-7 to 4.0e-7 relative, which is what separates it from the fast
-wrong one (deeper *rediscretised* coarsening was 30× faster and gave 486 V of 100).
+wrong one (deeper *rediscretized* coarsening was 30× faster and gave 486 V of 100).
 
 **Neither hierarchy dominates, so the solver picks from the geometry before solving
 anything**: 11.9× on the slabs, 4.6× on four rods, **0.64× on a sphere** — a loss, where
@@ -234,10 +248,10 @@ operator inherited the fine one's units — recomputing it per level would be wr
 per level and would still converge, to something else.
 
 **A test that failed on correct code, the right way round.** The first operator check
-asserted `R A P` reproduces the rediscretised 7-point Laplacian. That holds in *one*
+asserted `R A P` reproduces the rediscretized 7-point Laplacian. That holds in *one*
 dimension; in three the transfers are tensor products and `R_b P_b = [1/8, 3/4, 1/8]`,
 so the off-axis entries belong there. Deriving what they should be instead pinned every
-coefficient against arithmetic the code had no part in — centre 27/64, face −3/128, edge
+coefficient against arithmetic the code had no part in — center 27/64, face −3/128, edge
 −5/256, corner −3/512, to 1e-13, row summing to exactly zero.
 
 ## A solver limitation to know about
@@ -265,7 +279,7 @@ constrains the error at two points where the fine one constrains it over two pla
 That is precisely what `R A P` fixes. Details in `docs/numerics.md`.
 
 
-The multigrid V-cycle assumes coarsening preserves the problem. That holds for boundary-only Dirichlet geometries — Stage 3 measured 8→7→7→7 cycles from 32 to 256 intervals — but **not for interior electrodes** such as rods or apertures. An electrode occupies a fixed physical size, so each coarsening halves how many nodes represent it, and past a few levels it is not represented at all; the coarse grid then solves a different problem and its correction, prolonged back, drives the iteration apart. Four discs in a box reached **1e134 V** that way.
+The multigrid V-cycle assumes coarsening preserves the problem. That holds for boundary-only Dirichlet geometries — Stage 3 measured 8→7→7→7 cycles from 32 to 256 intervals — but **not for interior electrodes** such as rods or apertures. An electrode occupies a fixed physical size, so each coarsening halves how many nodes represent it, and past a few levels it is not represented at all; the coarse grid then solves a different problem and its correction, prolonged back, drives the iteration apart. Four disks in a box reached **1e134 V** that way.
 
 Measured convergence factors with interior electrodes degrade with refinement rather than holding steady: 0.028 / 0.061 / 0.141 at 32 / 64 / 128 intervals with a grounded box, and 0.43 at 64 intervals without one. **This is mitigated, not solved.** The shipped templates are sized where it demonstrably converges, `InteriorElectrodeSolveTests` asserts the maximum principle (no potential anywhere may exceed the applied value — the cheapest exact check that a solve has not diverged), and a retention check refuses the clearest dissolving coarsenings. A real fix is Galerkin coarsening or operator-dependent interpolation, and it should happen before anyone solves a large rod geometry.
 
@@ -282,7 +296,7 @@ Each of these presented as *physics* and turned out to be *numerics*. All four a
 
 ## Validation without SIMION
 
-**There is no SIMION licence available** (~$600/yr — its cost is part of why this project exists). Spec §19's cross-code tier is therefore unavailable, and §22's "validation against SIMION takes far longer than budgeted" risk does not apply. Do not plan work against either. What carries the load instead:
+**There is no SIMION license available** (~$600/yr — its cost is part of why this project exists). Spec §19's cross-code tier is therefore unavailable, and §22's "validation against SIMION takes far longer than budgeted" risk does not apply. Do not plan work against either. What carries the load instead:
 
 - **The analytic tier is the primary reference.** Closed-form fields with exact trajectories: free flight, parallel-plate, ideal single-stage reflectron focusing, Mathieu stability boundaries. Already the sharpest check available and now also the main one.
 - **Literature regression is promoted to the main external check.** Published reflectron, MR-TOF, quadrupole, and funnel geometries reproduced against reported performance. These catch conceptual errors that self-consistency cannot.
@@ -291,4 +305,4 @@ Each of these presented as *physics* and turned out to be *numerics*. All four a
 
 ## Caveats the spec places on itself
 
-Effort estimates, performance targets, regime boundaries, and the numerical error budget are **engineering judgement, not measured values**. Third-party library status, licence terms, MCP SDK capabilities, and CSnakes' Python version support were current at writing and must be re-checked before being committed to. §23 lists decisions still open — treat them as genuinely open rather than inferring an answer from elsewhere in the document. **Two of them are now closed and recorded in `docs/spec-findings.md`:** the FLD-1 linearity spike was run (it failed, then passed once cut cells landed), and the agent acceptance suite has been designed and built — see `docs/agent-acceptance.md` for what it measures and the recommended release gates.
+Effort estimates, performance targets, regime boundaries, and the numerical error budget are **engineering judgment, not measured values**. Third-party library status, license terms, MCP SDK capabilities, and CSnakes' Python version support were current at writing and must be re-checked before being committed to. §23 lists decisions still open — treat them as genuinely open rather than inferring an answer from elsewhere in the document. **Two of them are now closed and recorded in `docs/spec-findings.md`:** the FLD-1 linearity spike was run (it failed, then passed once cut cells landed), and the agent acceptance suite has been designed and built — see `docs/agent-acceptance.md` for what it measures and the recommended release gates.

@@ -19,7 +19,7 @@ namespace Einzel.Fields.Tests;
 /// Checked by the method of manufactured solutions, which is the sharpest thing
 /// available: pick a potential, differentiate it analytically to get the source that
 /// produces it, hand the solver that source, and compare. There is no reference
-/// implementation involved and no discretisation on the exact side.
+/// implementation involved and no discretization on the exact side.
 /// </para>
 /// </remarks>
 public sealed class PoissonSourceTests(ITestOutputHelper output)

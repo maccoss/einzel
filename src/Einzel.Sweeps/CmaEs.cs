@@ -1,7 +1,7 @@
 namespace Einzel.Sweeps;
 
 /// <summary>
-/// Covariance Matrix Adaptation Evolution Strategy, in the normalised box.
+/// Covariance Matrix Adaptation Evolution Strategy, in the normalized box.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -18,7 +18,7 @@ namespace Einzel.Sweeps;
 /// objective, and every objective in this codebase is noisy: each evaluation ends
 /// in a field solve at a finite tolerance, so the objective has numerical grit on
 /// it at some level, and a simplex will happily contract onto a grain of it.
-/// And it needs no derivatives and no scaling, since the normalised box and the
+/// And it needs no derivatives and no scaling, since the normalized box and the
 /// adapted covariance between them supply the scale.
 /// </para>
 /// <para>
@@ -35,7 +35,7 @@ internal static class CmaEs
     /// A quarter of the box, so the first generation samples most of it without
     /// spending itself on the corners. Hansen's advice is that sigma should be
     /// roughly a quarter of the range the optimum is expected within, and with a
-    /// normalised box that is exactly what this is.
+    /// normalized box that is exactly what this is.
     /// </remarks>
     private const double InitialSigma = 0.25;
 
@@ -174,7 +174,7 @@ internal static class CmaEs
             var pSigmaNorm = Math.Sqrt(pSigma.Sum(v => v * v));
 
             // Hansen's hsig. When the conjugate path is unusually long the search
-            // is travelling in a consistent direction and sigma is about to grow;
+            // is traveling in a consistent direction and sigma is about to grow;
             // feeding the rank-one path at the same time would let sigma and the
             // covariance inflate each other, so the path update is held back for
             // that generation and the covariance decay is corrected to compensate.
@@ -212,7 +212,7 @@ internal static class CmaEs
 
             if (generation % refreshEvery == 0)
             {
-                Symmetrise(covariance);
+                Symmetrize(covariance);
                 (basis, scales) = Decompose(covariance);
             }
 
@@ -268,7 +268,7 @@ internal static class CmaEs
         return matrix;
     }
 
-    private static void Symmetrise(double[][] matrix)
+    private static void Symmetrize(double[][] matrix)
     {
         for (var a = 0; a < matrix.Length; a++)
         {

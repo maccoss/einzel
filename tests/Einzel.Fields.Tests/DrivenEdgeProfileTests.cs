@@ -7,7 +7,7 @@ using Xunit.Abstractions;
 namespace Einzel.Fields.Tests;
 
 /// <summary>
-/// An edge profile keeps its potential in a driven geometry, where it used to be rasterised
+/// An edge profile keeps its potential in a driven geometry, where it used to be rasterized
 /// at zero and vanish without a word.
 /// </summary>
 /// <remarks>
@@ -16,7 +16,7 @@ namespace Einzel.Fields.Tests;
 /// potential, and every shipped one leaves that scalar null - the mirror pair's boards and
 /// the Astral's are written that way. The channel decomposition builds a supply from the
 /// scalar potential and the taps, so an edge profile joined no supply, appeared in no
-/// pattern, and was weighted at zero; the rasteriser multiplies the profile by that weight,
+/// pattern, and was weighted at zero; the rasterizer multiplies the profile by that weight,
 /// so the board was simply not in the solve.
 /// </para>
 /// <para>
@@ -37,7 +37,7 @@ public sealed class DrivenEdgeProfileTests(ITestOutputHelper output)
     private const double Half = 6.0e-3;
     private const double PlateVolts = -500.0;
 
-    /// <summary>A plate on the axis, earthed, which carries the drive when there is one.</summary>
+    /// <summary>A plate on the axis, grounded, which carries the drive when there is one.</summary>
     private static CompiledElectrode Post(IReadOnlyList<CompiledTap> taps) =>
         new()
         {
@@ -172,10 +172,10 @@ public sealed class DrivenEdgeProfileTests(ITestOutputHelper output)
     public void AGroundedEdgeProfileConjuresNoChannel()
     {
         var live = GeometryBuilder.SolveChannels(Box(PlateVolts, driven: true)).Count;
-        var earthed = GeometryBuilder.SolveChannels(Box(0.0, driven: true)).Count;
+        var grounded = GeometryBuilder.SolveChannels(Box(0.0, driven: true)).Count;
 
-        output.WriteLine($"{live} channels at {PlateVolts} V, {earthed} at earth");
+        output.WriteLine($"{live} channels at {PlateVolts} V, {grounded} at ground");
         Assert.Equal(2, live);
-        Assert.Equal(1, earthed);
+        Assert.Equal(1, grounded);
     }
 }

@@ -1,3 +1,4 @@
+using Einzel.Core.Model;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -7,7 +8,7 @@ using Einzel.Project;
 
 namespace Einzel.Commands;
 
-/// <summary>Serialiser settings shared by every command result.</summary>
+/// <summary>Serializer settings shared by every command result.</summary>
 /// <remarks>
 /// CLI-1 requires structured output from every command, and CLI-5 requires that
 /// ordering be deterministic. Property order follows declaration order, which is
@@ -22,7 +23,7 @@ public static class CommandJson
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
 
         // A non-finite double is written as null rather than taking the whole
-        // document down at the serialiser. See FiniteDoubleConverter for why this
+        // document down at the serializer. See FiniteDoubleConverter for why this
         // is a property of the surface rather than a guard on each field.
         Converters = { new FiniteDoubleConverter(), new FiniteNullableDoubleConverter() },
         WriteIndented = true,
@@ -30,7 +31,7 @@ public static class CommandJson
 
         // OMISSION IS HOW THIS SURFACE SPELLS NULL, SO A PROPERTY THAT MAY BE NULL IS NOT
         // REQUIRED ON THE WIRE. `WhenWritingNull` above omits a null, and C#'s `required`
-        // becomes a *deserialisation* requirement as well as a construction one - so a
+        // becomes a *deserialization* requirement as well as a construction one - so a
         // record carrying `required double? EmittanceMmMrad`, which is exactly how this
         // surface spells "the construction site must decide and the answer may be nothing",
         // wrote a document that would not read back into its own type.
@@ -110,7 +111,7 @@ public static class CommandJson
             && context.Create(declaration).ReadState == NullabilityState.Nullable;
     }
 
-    /// <summary>Serialises a command result.</summary>
+    /// <summary>Serializes a command result.</summary>
     /// <typeparam name="T">The result type.</typeparam>
     /// <param name="value">The result.</param>
     /// <returns>The JSON text, newline terminated.</returns>
@@ -124,7 +125,8 @@ public static class CommandJson
     /// The same options as <see cref="Write{T}"/>, so a document this platform wrote
     /// reads back as what it was - which is what a stored render spec depends on.
     /// </remarks>
-    public static T? Read<T>(string json) => JsonSerializer.Deserialize<T>(json, Options);
+    public static T? Read<T>(string json) =>
+        JsonSerializer.Deserialize<T>(LegacySpelling.StoredText(json), Options);
 }
 
 /// <summary>The outcome of creating a project.</summary>
@@ -146,7 +148,7 @@ public sealed record InitOutcome
 /// <remarks>
 /// PRJ-4: a plain folder is the default and fully supported. Nothing here
 /// touches version control; <c>--vcs git</c> (PRJ-5) adds an ignore file and
-/// nothing else, and its absence changes no behaviour anywhere in the platform.
+/// nothing else, and its absence changes no behavior anywhere in the platform.
 /// </remarks>
 public static class InitCommand
 {

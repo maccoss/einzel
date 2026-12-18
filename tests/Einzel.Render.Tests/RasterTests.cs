@@ -255,7 +255,7 @@ public sealed class RasterTests(ITestOutputHelper output)
     [Fact]
     public void ABiasMovesTheDepthTestAndNotTheStoredDepth()
     {
-        const double Bias = 0.2; // two millimetres, at a tenth of the clip box per millimetre
+        const double Bias = 0.2; // two millimeters, at a tenth of the clip box per millimeter
 
         var mesh = new RasterLayer([Square(z: 0.0, 1.0, 0.0, 0.0)], [], 1.0, WritesDepth: true, DepthBias: Bias);
         var line = new RasterLayer([], [new RasterLine([-10, 0, 0, 10, 0, 0], 1.0, 0.0, 0.0)], 1.0, WritesDepth: true, DepthBias: Bias);

@@ -2,7 +2,7 @@ namespace Einzel.Core.Model;
 
 /// <summary>
 /// A model document: the declarative, schema-versioned, diffable description of
-/// a modelling problem.
+/// a modeling problem.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -38,7 +38,7 @@ public sealed record ModelDocument
 
     /// <summary>
     /// The declared parameter surface (LIB-1). Names, units, bounds, and derived
-    /// expressions; what a sweep varies and an optimiser searches.
+    /// expressions; what a sweep varies and an optimizer searches.
     /// </summary>
     public IReadOnlyDictionary<string, ParameterDocument>? Parameters { get; init; }
 
@@ -203,15 +203,15 @@ public static class ModelSchema
     /// <remarks>
     /// 0.3 adds the source cloud, 0.5 the mutual Coulomb force, 0.6 the model-level
     /// sequence, 0.8 a tilt on a cross-section's extrusion axis, 0.9 the polygon
-    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence, 0.19 electrodes that collect, 0.20 a transparent electrode, 0.21 a shape cut out of a volume electrode, 0.22 an electrode read from an STL file, 0.23 that part's scale and turns, 0.24 further detector planes, 0.29 an electrode read from a STEP file, 0.30 a magnetic field read from a file, 0.31 a source on a species, 0.32 image charges in a packet's self-field. All additive, so every
+    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence, 0.19 electrodes that collect, 0.20 a transparent electrode, 0.21 a shape cut out of a volume electrode, 0.22 an electrode read from an STL file, 0.23 that part's scale and turns, 0.24 further detector planes, 0.29 an electrode read from a STEP file, 0.30 a magnetic field read from a file, 0.31 a source on a species, 0.32 image charges in a packet's self-field, 0.33 American spelling of the keys (<c>centerX</c> and its kin), the earlier spelling still read in a document that declares an earlier version. All additive, so every
     /// earlier document still reads - but a document whose ions push on each other
     /// genuinely is not a 0.4 document, and saying so is cheaper than an older build
     /// reading it, ignoring the field it does not know, and reporting a different flight
     /// with no indication that anything was dropped. A tilted extrusion axis is the same
     /// case in a sharper form: an older build would solve the untilted cross-section and
-    /// report a converging analyser as a parallel one.
+    /// report a converging analyzer as a parallel one.
     /// </remarks>
-    public const string CurrentVersion = "0.32";
+    public const string CurrentVersion = "0.33";
 
     /// <summary>Versions this build can read.</summary>
     /// <remarks>
@@ -221,7 +221,7 @@ public static class ModelSchema
     /// </remarks>
     public static IReadOnlyList<string> SupportedVersions { get; } =
         ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12",
-         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28", "0.29", "0.30", "0.31", "0.32"];
+         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28", "0.29", "0.30", "0.31", "0.32", "0.33"];
 }
 
 /// <summary>The ion being tracked.</summary>
@@ -248,7 +248,7 @@ public sealed record IonDocument
 /// <para>
 /// A model declares either <c>ion</c> or <c>species</c>, never both. One ion is the case almost
 /// every model is, and a list of one would be a worse way to say it; a mixture is what a real
-/// source produces and what a mobility analyser exists to separate, and it cannot be said at
+/// source produces and what a mobility analyzer exists to separate, and it cannot be said at
 /// all with a singular field.
 /// </para>
 /// <para>
@@ -323,7 +323,7 @@ public sealed record SourceDocument
     /// <summary>Starting position.</summary>
     public VectorValue? Position { get; init; }
 
-    /// <summary>Direction of travel; normalised on load.</summary>
+    /// <summary>Direction of travel; normalized on load.</summary>
     public DirectionValue? Direction { get; init; }
 
     /// <summary>
@@ -380,7 +380,7 @@ public sealed record CloudDocument
     /// <remarks>
     /// Set this to 1 when sampling an intrinsic source property one ion at a time,
     /// so that launching ten thousand samples is not read as a bunch of ten
-    /// thousand ions. Leave it alone when modelling a real packet.
+    /// thousand ions. Leave it alone when modeling a real packet.
     /// </remarks>
     public int? Population { get; init; }
 
@@ -486,7 +486,7 @@ public sealed record CloudDocument
 /// VTK ImageData, which is the format this engine already writes and the one every
 /// CFD code can export. Einzel <em>consumes</em> a velocity field and does not
 /// compute one - that boundary is deliberate, and is the same one §17 draws around
-/// visualisation.
+/// visualization.
 /// </remarks>
 public sealed record GasFlowDocument
 {
@@ -538,7 +538,7 @@ public sealed record GasPressureFieldDocument
     /// plausible.
     /// </para>
     /// <para>
-    /// The velocity field has no such field because a CFD velocity is metres per
+    /// The velocity field has no such field because a CFD velocity is meters per
     /// second essentially always. That is an asymmetry with a reason rather than an
     /// oversight.
     /// </para>
@@ -550,7 +550,7 @@ public sealed record GasPressureFieldDocument
 /// <remarks>
 /// A single record with a discriminator rather than a polymorphic hierarchy, so
 /// that an unknown or misspelled type produces one clear AGT-3 error naming the
-/// permitted values, instead of a deserialiser exception that names a .NET type
+/// permitted values, instead of a deserializer exception that names a .NET type
 /// an agent has never heard of.
 /// </remarks>
 public sealed record FieldDocument
@@ -696,7 +696,7 @@ public sealed record FieldDocument
 
     /// <summary>
     /// Quadro-logarithmic only: the axial potential curvature, of dimension volts per
-    /// metre squared.
+    /// meter squared.
     /// </summary>
     /// <remarks>
     /// It sets the axial oscillation frequency and nothing else, which is the whole
@@ -712,10 +712,10 @@ public sealed record FieldDocument
     public QuantityValue? CharacteristicRadius { get; init; }
 
     /// <summary>
-    /// Quadro-logarithmic only: where the axial well is centred. Absent means the
+    /// Quadro-logarithmic only: where the axial well is centered. Absent means the
     /// origin.
     /// </summary>
-    public VectorValue? Centre { get; init; }
+    public VectorValue? Center { get; init; }
 
     /// <summary>
     /// A box outside which this element contributes nothing. Analytic elements only.
@@ -723,7 +723,7 @@ public sealed record FieldDocument
     /// <remarks>
     /// <para>
     /// An analytic field has no extent, because a formula does not — it is defined
-    /// everywhere. That is harmless while such a field is an idealisation of a whole
+    /// everywhere. That is harmless while such a field is an idealization of a whole
     /// instrument, and stops being harmless the moment one is an exact statement of a
     /// real device sitting <b>next to</b> another. A quadro-logarithmic potential grows
     /// as z squared, so an orbital trap declared beside the trap that injects it puts an
@@ -743,7 +743,7 @@ public sealed record FieldDocument
 /// across it</b>, because a box is not an equipotential of anything interesting. The
 /// assembly measures the largest potential on the boundary and reports it: that is the
 /// energy an ion gains or loses per crossing, and placing the box where the field has
-/// decayed is what makes it small. The region says where the idealisation is meant to
+/// decayed is what makes it small. The region says where the idealization is meant to
 /// apply; it is not a conductor.
 /// </remarks>
 public sealed record RegionDocument
@@ -773,7 +773,7 @@ public sealed record RegionDocument
     /// </summary>
     /// <remarks>
     /// It stands in for the decay of a real electrode's field over about a bore radius, and
-    /// is a modelling choice rather than anything solved - the run says so. For a confining
+    /// is a modeling choice rather than anything solved - the run says so. For a confining
     /// RF it is the difference between a wall and an entrance: at a hard edge an ion at any
     /// radius meets the whole pseudopotential well at once and is held against it, while a
     /// fringe squeezes it toward the axis as the well grows under it. Must not exceed half
@@ -795,7 +795,7 @@ public sealed record DetectorDocument
     public DirectionValue? Normal { get; init; }
 
     /// <summary>
-    /// Optional: the radius of the detector, a disc in the plane centered on
+    /// Optional: the radius of the detector, a disk in the plane centered on
     /// <see cref="PlanePoint"/>. Absent means the whole plane collects, which is what
     /// every earlier document had.
     /// </summary>
@@ -916,7 +916,7 @@ public sealed record DetectorPlaneDocument
     public DirectionValue? Normal { get; init; }
 
     /// <summary>
-    /// Optional: the radius of this detector, a disc in the plane centered on its plane
+    /// Optional: the radius of this detector, a disk in the plane centered on its plane
     /// point. Absent means the whole plane collects. A crossing outside it ends the flight
     /// and is the loss <c>missed</c> followed by the plane's name.
     /// </summary>
@@ -1048,7 +1048,7 @@ public sealed record TransportDocument
 /// The field dependence is stated rather than assumed constant because it is not.
 /// Above a few tens of townsend an ion is heated by the field, its collision rate
 /// rises, and its mobility falls; treating it as constant there overestimates the
-/// drift by tens of per cent, which for a funnel is the difference between ions
+/// drift by tens of percent, which for a funnel is the difference between ions
 /// arriving and ions not.
 /// </remarks>
 public sealed record MobilityDocument
@@ -1191,7 +1191,7 @@ public sealed record GasDocument
 /// <remarks>
 /// Both numbers are approximation knobs rather than conveniences, so both are
 /// declarable and both are reported on the result: the node count sets how well the
-/// packet is resolved, and the padding sets how nearly the earthed box stands in for
+/// packet is resolved, and the padding sets how nearly the grounded box stands in for
 /// free space. They pull against each other at a fixed cost, which is what makes them
 /// worth stating rather than burying.
 /// </remarks>
@@ -1205,9 +1205,9 @@ public sealed record SpaceChargeGridDocument
 
     /// <summary>Box half-width as a multiple of the packet's RMS radius.</summary>
     /// <remarks>
-    /// A packet in flight is in free space and this puts it in an earthed box.
-    /// Centring the box on the packet is what keeps that cheap - a centred
-    /// distribution induces almost no field at its own centre - and this buys the
+    /// A packet in flight is in free space and this puts it in a grounded box.
+    /// Centering the box on the packet is what keeps that cheap - a centered
+    /// distribution induces almost no field at its own center - and this buys the
     /// residual down, at the cost of resolving the packet with fewer cells.
     /// </remarks>
     public double? Padding { get; init; }
@@ -1255,8 +1255,8 @@ public sealed record DensityStepDocument
     /// <remarks>
     /// Backward Euler is first order, so <strong>the error is linear in this</strong>:
     /// measured on the shipped funnel over 5 us at 0.008, 0.028, 0.108, 0.427 and
-    /// 1.673 per cent for gains of 4, 16, 64, 256 and 1024. Over a longer flight it
-    /// <em>falls</em> rather than accumulating - 0.057 per cent at gain 64 over 50 us
+    /// 1.673 percent for gains of 4, 16, 64, 256 and 1024. Over a longer flight it
+    /// <em>falls</em> rather than accumulating - 0.057 percent at gain 64 over 50 us
     /// against 0.108 over 5 - because the error is concentrated in the initial
     /// transient, while the speedup grows from 10.8x to 21.1x because the explicit
     /// cost is linear in the window and the sweeps per step are not. There is no

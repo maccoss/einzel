@@ -1,0 +1,294 @@
+{
+  "schemaVersion": "0.32",
+  "name": "segmented-quad-cad",
+  "description": "A three-section RF quadrupole whose rods are parts drawn in a CAD program (SolidCraft) and read from STEP files, and the corpus's only model with imported geometry. Two files make all twelve rods: an end rod 22 mm long and a main rod 66 mm long, each with its ends rounded to 0.5 mm and M3 tapped holes in its back, turned by quarter turns round the axis and, for the exit section, moved along it. The field radius is 4 mm and the rods are 1.1468 of it, with 1 mm between sections. The RF is 330 V on the main section, a Mathieu q of 0.4033 for m/z 500 at 1 MHz (q = 4 z e V / (m Omega^2 r0^2)), and 85 percent of that on the two end sections; the sections stand at 0, -2 and -4 V. THE EXPECTED NUMBERS ARE ARITHMETIC. Every ion must arrive, because q is far inside the stable region in all three sections - and without the RF a 300 K beam would not, since it spreads by about 5 mm in the time it takes. And the flight time is three straight runs at 5, 7 and 9 eV, changing at the middle of each gap: 24.5 mm, 67 mm and 24.5 mm, which is 71.55 us; what it leaves out is the width of each step and the fringe at the two ends, hence two percent. The detector is a disk of the field radius. There are no housing walls, so that the rods can be seen in the viewport: raise mainAmplitude past about 743 V, where q reaches 0.908, and ions are thrown out of the main section, some of them between the rods and away.",
+  "ion": {
+    "massToCharge": {
+      "value": 500,
+      "unit": "Da"
+    },
+    "chargeNumber": 1
+  },
+  "parameters": {
+    "mainAmplitude": {
+      "value": 330.0,
+      "unit": "V",
+      "minimum": 0,
+      "maximum": 3000,
+      "description": "RF amplitude on the main section, zero to peak, on the rods across x; those across y take its negative. 818 V is q = 1 for m/z 500."
+    },
+    "couplingRatio": {
+      "value": 0.85,
+      "unit": "1",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "What fraction of the main RF the two end sections see."
+    },
+    "preBias": {
+      "value": 0.0,
+      "unit": "V",
+      "minimum": -200,
+      "maximum": 200,
+      "description": "DC on all four entrance rods."
+    },
+    "mainBias": {
+      "value": -2.0,
+      "unit": "V",
+      "minimum": -200,
+      "maximum": 200,
+      "description": "DC on all four main rods."
+    },
+    "postBias": {
+      "value": -4.0,
+      "unit": "V",
+      "minimum": -200,
+      "maximum": 200,
+      "description": "DC on all four exit rods."
+    },
+    "driveFrequency": {
+      "value": 1.0,
+      "unit": "MHz",
+      "minimum": 0.1,
+      "maximum": 10,
+      "description": "RF frequency."
+    },
+    "ionEnergy": {
+      "value": 5.0,
+      "unit": "V",
+      "minimum": 0.1,
+      "maximum": 200,
+      "description": "Axial energy of the ions entering."
+    },
+    "beamRadius": {
+      "value": 0.4,
+      "unit": "mm",
+      "minimum": 0,
+      "maximum": 2,
+      "description": "Standard deviation of the beam across the axis where it starts."
+    },
+    "cellSize": {
+      "value": 1.2,
+      "unit": "mm",
+      "minimum": 0.2,
+      "maximum": 2,
+      "description": "Mesh cell asked for. Coarse, so that the example solves in seconds; 0.6 mm is the one to draw conclusions from."
+    },
+    "endAmplitude": {
+      "expression": "mainAmplitude * couplingRatio",
+      "unit": "V"
+    }
+  },
+  "source": {
+    "position": {
+      "value": [
+        0,
+        0,
+        -2
+      ],
+      "unit": "mm"
+    },
+    "direction": {
+      "value": [
+        0,
+        0,
+        1
+      ]
+    },
+    "accelerationPotential": {
+      "expression": "ionEnergy",
+      "unit": "V"
+    },
+    "cloud": {
+      "ions": 60,
+      "seed": 20261214,
+      "temperature": {
+        "value": 300,
+        "unit": "K"
+      },
+      "transverseSpread": {
+        "expression": "beamRadius",
+        "unit": "mm"
+      },
+      "birthWindow": {
+        "value": 1.0,
+        "unit": "us"
+      }
+    }
+  },
+  "fields": [
+    {
+      "type": "solved3d",
+      "solve3d": {
+        "drive": {
+          "frequency": {
+            "expression": "driveFrequency",
+            "unit": "MHz"
+          },
+          "waveform": "sinusoid"
+        },
+        "minX": {
+          "value": -19.2,
+          "unit": "mm"
+        },
+        "minY": {
+          "value": -19.2,
+          "unit": "mm"
+        },
+        "minZ": {
+          "value": -4,
+          "unit": "mm"
+        },
+        "maxX": {
+          "value": 19.2,
+          "unit": "mm"
+        },
+        "maxY": {
+          "value": 19.2,
+          "unit": "mm"
+        },
+        "maxZ": {
+          "value": 116,
+          "unit": "mm"
+        },
+        "cellSize": {
+          "expression": "cellSize",
+          "unit": "mm"
+        },
+        "tolerance": 1e-06,
+        "electrodes": [
+          {
+            "name": "entrance",
+            "shape": "mesh",
+            "file": "segmented-quad-cad.end-rod.step",
+            "chordTolerance": {
+              "value": 0.01,
+              "unit": "mm"
+            },
+            "repeat": {
+              "count": {
+                "value": 4,
+                "unit": "1"
+              },
+              "index": "k"
+            },
+            "rotate": [
+              {
+                "about": "z",
+                "halfTurns": {
+                  "expression": "k / 2",
+                  "unit": "1"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "preBias",
+              "unit": "V"
+            },
+            "driveAmplitude": {
+              "expression": "endAmplitude * (1 - 2 * mod(k, 2))",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "main",
+            "shape": "mesh",
+            "file": "segmented-quad-cad.main-rod.step",
+            "chordTolerance": {
+              "value": 0.01,
+              "unit": "mm"
+            },
+            "repeat": {
+              "count": {
+                "value": 4,
+                "unit": "1"
+              },
+              "index": "k"
+            },
+            "rotate": [
+              {
+                "about": "z",
+                "halfTurns": {
+                  "expression": "k / 2",
+                  "unit": "1"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "mainBias",
+              "unit": "V"
+            },
+            "driveAmplitude": {
+              "expression": "mainAmplitude * (1 - 2 * mod(k, 2))",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "exit",
+            "shape": "mesh",
+            "file": "segmented-quad-cad.end-rod.step",
+            "chordTolerance": {
+              "value": 0.01,
+              "unit": "mm"
+            },
+            "repeat": {
+              "count": {
+                "value": 4,
+                "unit": "1"
+              },
+              "index": "k"
+            },
+            "rotate": [
+              {
+                "about": "z",
+                "halfTurns": {
+                  "expression": "k / 2",
+                  "unit": "1"
+                }
+              }
+            ],
+            "offsetZ": {
+              "value": 90,
+              "unit": "mm"
+            },
+            "potential": {
+              "expression": "postBias",
+              "unit": "V"
+            },
+            "driveAmplitude": {
+              "expression": "endAmplitude * (1 - 2 * mod(k, 2))",
+              "unit": "V"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "detector": {
+    "planePoint": {
+      "value": [
+        0,
+        0,
+        114
+      ],
+      "unit": "mm"
+    },
+    "normal": {
+      "value": [
+        0,
+        0,
+        -1
+      ]
+    },
+    "radius": {
+      "value": 4,
+      "unit": "mm"
+    }
+  },
+  "transport": {
+    "mode": "trajectory",
+    "maximumFlightTime": {
+      "value": 400,
+      "unit": "us"
+    }
+  }
+}

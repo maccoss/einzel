@@ -9,9 +9,9 @@ namespace Einzel.Library.Tests;
 /// </summary>
 public sealed class AnalysisTests
 {
-    /// <summary>Arrivals spread uniformly about a centre.</summary>
-    private static double[] Uniform(double centre, double fullWidth, int count) =>
-        [.. Enumerable.Range(0, count).Select(k => centre - (fullWidth / 2.0) + (fullWidth * k / (count - 1)))];
+    /// <summary>Arrivals spread uniformly about a center.</summary>
+    private static double[] Uniform(double center, double fullWidth, int count) =>
+        [.. Enumerable.Range(0, count).Select(k => center - (fullWidth / 2.0) + (fullWidth * k / (count - 1)))];
 
     [Fact]
     public void ResolvingPowerFollowsTheHalfWidthConvention()
@@ -142,7 +142,7 @@ public sealed class AnalysisTests
     }
 
     [Fact]
-    public void ACancelledFirstOrderTermRaisesTheBindingOrder()
+    public void ACanceledFirstOrderTermRaisesTheBindingOrder()
     {
         var samples = new List<(double, double)>();
 
@@ -159,7 +159,7 @@ public sealed class AnalysisTests
     }
 
     [Fact]
-    public void FreeFlightIsRecognisableFromItsCoefficients()
+    public void FreeFlightIsRecognizableFromItsCoefficients()
     {
         // The signature that caught a structurally broken analyzer model: an
         // arrival time going as one over the square root of energy is free flight,

@@ -25,7 +25,7 @@ namespace Einzel.Analysis;
 /// <para>
 /// <b>What it measures, and what it does not.</b> This is the <em>sampling</em>
 /// uncertainty: how much of the number is the particular ions that were drawn. It is not
-/// the discretisation error, not the integrator's, and not the model's. A figure whose
+/// the discretization error, not the integrator's, and not the model's. A figure whose
 /// dominant error is any of those will report a tight interval and still be wrong, which
 /// is why the evidence says <see cref="Evidence.Ensemble"/> and names the sample size
 /// rather than claiming a confidence in the answer.

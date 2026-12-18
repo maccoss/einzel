@@ -10,7 +10,7 @@ namespace Einzel.Core.Tests;
 /// </summary>
 /// <remarks>
 /// A polygon is the general cross-section, so the sharpest test available is that it
-/// reproduces the specialised primitive exactly where they coincide: an axis-aligned
+/// reproduces the specialized primitive exactly where they coincide: an axis-aligned
 /// square written as four vertices has to give the rectangle's signed distance to the
 /// last bit, because the mask and the cut links are built from nothing else.
 /// </remarks>
@@ -149,7 +149,7 @@ public sealed class PolygonElectrodeTests(ITestOutputHelper output)
     /// <summary>
     /// A hyperbolic rod face as a polyline: the vertex sits at r0 and the chord
     /// error is the sagitta of one segment, microns on a rod sampled every quarter
-    /// millimetre.
+    /// millimeter.
     /// </summary>
     [Fact]
     public void AHyperbolicFaceIsResolvedToItsSagitta()
@@ -194,7 +194,7 @@ public sealed class PolygonElectrodeTests(ITestOutputHelper output)
 
     /// <summary>
     /// Two polygons sharing an edge are tangent, not overlapping; two that share
-    /// interior are refused; a disc reaching into a polygon is refused; a disc
+    /// interior are refused; a disk reaching into a polygon is refused; a disk
     /// tangent to it is not.
     /// </summary>
     [Fact]
@@ -219,16 +219,16 @@ public sealed class PolygonElectrodeTests(ITestOutputHelper output)
         ElectrodeOverlap.Check([upper with { Potential = 1.0 }, inner with { Potential = 2.0 }], [], "/f", errors);
         Assert.Single(errors);
 
-        var tangentDisc = new CompiledElectrode
+        var tangentDisk = new CompiledElectrode
         {
-            Name = "disc", Shape = ElectrodeShape.Disc, CentreX = 2.0, CentreY = 3.0, Radius = 1.0, Potential = 5.0,
+            Name = "disk", Shape = ElectrodeShape.Disk, CenterX = 2.0, CenterY = 3.0, Radius = 1.0, Potential = 5.0,
         };
         errors.Clear();
-        ElectrodeOverlap.Check([upper with { Potential = 1.0 }, tangentDisc], [], "/f", errors);
+        ElectrodeOverlap.Check([upper with { Potential = 1.0 }, tangentDisk], [], "/f", errors);
         Assert.Empty(errors);
 
         errors.Clear();
-        ElectrodeOverlap.Check([upper with { Potential = 1.0 }, tangentDisc with { CentreY = 2.5 }], [], "/f", errors);
+        ElectrodeOverlap.Check([upper with { Potential = 1.0 }, tangentDisk with { CenterY = 2.5 }], [], "/f", errors);
         Assert.Single(errors);
 
         // And a rectangle against a polygon goes through the same arithmetic.

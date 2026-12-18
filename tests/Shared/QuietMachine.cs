@@ -9,7 +9,7 @@ namespace Einzel.Testing;
 /// <remarks>
 /// <para>
 /// <b>Why it exists.</b> The test assemblies run in parallel, each its own process, on a CI
-/// runner's two to four cores. A measuring child is a whole process, fully optimised and forcing
+/// runner's two to four cores. A measuring child is a whole process, fully optimized and forcing
 /// full collections, for seconds to minutes; while one runs, a test that times an extension's
 /// timeout or compares two of its own timings is measuring the child as much as the code. A
 /// collection cannot keep them apart, because they are in different assemblies - so they take

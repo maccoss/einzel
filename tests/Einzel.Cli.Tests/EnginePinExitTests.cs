@@ -49,12 +49,12 @@ public sealed class EnginePinExitTests : IDisposable
           "variables": [
             { "parameter": "rodRatio", "minimum": 1.05, "maximum": 1.25, "unit": "1" }
           ],
-          "sense": "minimise", "algorithm": "nelderMead",
+          "sense": "minimize", "algorithm": "nelderMead",
           "maximumEvaluations": 3, "ions": 5, "seed": 7
         }
         """);
 
-        var (exit, stdout, stderr) = Run("optimise", study, "--project", _root, "--json");
+        var (exit, stdout, stderr) = Run("optimize", study, "--project", _root, "--json");
 
         if (expected >= 0)
         {

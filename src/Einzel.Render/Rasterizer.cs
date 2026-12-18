@@ -1,7 +1,7 @@
 namespace Einzel.Render;
 
 /// <summary>A triangle mesh to rasterize, already colored.</summary>
-/// <param name="VerticesMm">Positions as consecutive x, y, z triples, in millimetres.</param>
+/// <param name="VerticesMm">Positions as consecutive x, y, z triples, in millimeters.</param>
 /// <param name="Normals">Normals, one triple per vertex; need not be unit length.</param>
 /// <param name="Triangles">Vertex indices, three per triangle.</param>
 /// <param name="R">Red, zero to one.</param>
@@ -35,7 +35,7 @@ public sealed record RasterMesh(
 }
 
 /// <summary>A polyline to rasterize, already colored.</summary>
-/// <param name="PointsMm">Consecutive x, y, z triples, in millimetres.</param>
+/// <param name="PointsMm">Consecutive x, y, z triples, in millimeters.</param>
 /// <param name="R">Red, zero to one.</param>
 /// <param name="G">Green, zero to one.</param>
 /// <param name="B">Blue, zero to one.</param>
@@ -182,7 +182,7 @@ public static class Rasterizer
 
     /// <summary>Draws layers, in order, into an RGB image.</summary>
     /// <param name="layers">What to draw, in the order to draw it.</param>
-    /// <param name="matrix">Column-major 4x4 from millimetres to clip space.</param>
+    /// <param name="matrix">Column-major 4x4 from millimeters to clip space.</param>
     /// <param name="lighting">How surfaces and lines are lit.</param>
     /// <param name="ground">The background, as red, green and blue from zero to one.</param>
     /// <param name="width">Output width in pixels.</param>
@@ -260,7 +260,7 @@ public static class Rasterizer
 
             // A bias is a non-negative distance and an opacity a fraction: a NaN or a negative bias
             // drew nothing or everything with no word, and an opacity past one blended outside the
-            // colours the layer has.
+            // colors the layer has.
             if (!double.IsFinite(layers[l].DepthBias) || layers[l].DepthBias < 0.0)
             {
                 throw new ArgumentException(
@@ -457,7 +457,7 @@ public static class Rasterizer
         private readonly double[] _depth;
 
         // The nearest biased fragment of each sample that passes against the opaque depth: its
-        // true depth (infinity for none), colour and whether its layer writes depth - a biased
+        // true depth (infinity for none), color and whether its layer writes depth - a biased
         // layer is opaque, so there is no opacity to keep. Held
         // only when a picture has a biased layer at all.
         private readonly double[]? _biased;
@@ -542,7 +542,7 @@ public static class Rasterizer
             }
         }
 
-        /// <summary>Millimetres to pixel column, pixel row and depth.</summary>
+        /// <summary>Millimeters to pixel column, pixel row and depth.</summary>
         /// <remarks>
         /// Row zero is the top, as an image is stored, where clip space has +y up - the flip
         /// every framebuffer read-back needs. Smaller depth is nearer, which is the window's
@@ -627,7 +627,7 @@ public static class Rasterizer
                 var area = Edge(p0.X, p0.Y, p1.X, p1.Y, p2.X, p2.Y);
 
                 // Zero area covers no pixel center; drawn edge-on it is a line and the
-                // neighbouring faces carry it.
+                // neighboring faces carry it.
                 if (area == 0.0 || !double.IsFinite(area))
                 {
                     continue;

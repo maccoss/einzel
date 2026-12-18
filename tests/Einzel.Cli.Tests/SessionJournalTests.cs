@@ -261,7 +261,7 @@ public sealed class SessionJournalTests(ITestOutputHelper output) : IDisposable
         var broken = Document(4.0).Replace(
             "\"unit\": \"kV\"", "\"unit\": \"mm\"", StringComparison.Ordinal);
 
-        journal.Apply(Robot, "a kilovolt in millimetres", broken);
+        journal.Apply(Robot, "a kilovolt in millimeters", broken);
 
         var validation = journal.Validate();
 

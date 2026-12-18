@@ -32,17 +32,17 @@ public sealed class AdiabaticDriftTests(ITestOutputHelper output)
     [InlineData(3.8594, 11.52)]     // the published Astral drift energy and gradient
     [InlineData(1.0, 5.0)]
     [InlineData(25.0, 200.0)]
-    public void AConstantSlowForceMatchesItsClosedForm(double energyVolts, double gradientVoltsPerMetre)
+    public void AConstantSlowForceMatchesItsClosedForm(double energyVolts, double gradientVoltsPerMeter)
     {
-        var expectedTurning = energyVolts / gradientVoltsPerMetre;
+        var expectedTurning = energyVolts / gradientVoltsPerMeter;
         var expectedTime = Math.Sqrt(
-            2.0 * energyVolts / (ChargeToMass * gradientVoltsPerMetre * gradientVoltsPerMetre));
+            2.0 * energyVolts / (ChargeToMass * gradientVoltsPerMeter * gradientVoltsPerMeter));
 
         var m = AdiabaticDrift.Motion(
-            z => gradientVoltsPerMetre * z, energyVolts, ChargeToMass, searchTo: 10.0);
+            z => gradientVoltsPerMeter * z, energyVolts, ChargeToMass, searchTo: 10.0);
 
         output.WriteLine(
-            $"E {energyVolts} V, g {gradientVoltsPerMetre} V/m: turning {m.TurningPoint:F6} m "
+            $"E {energyVolts} V, g {gradientVoltsPerMeter} V/m: turning {m.TurningPoint:F6} m "
             + $"(closed form {expectedTurning:F6}), half period {m.HalfPeriod * 1e6:F4} us "
             + $"(closed form {expectedTime * 1e6:F4})");
 
@@ -74,11 +74,11 @@ public sealed class AdiabaticDriftTests(ITestOutputHelper output)
     [Theory]
     [InlineData(1.0e4)]
     [InlineData(1.0e6)]
-    public void AHarmonicWellIsExactlyIsochronous(double stiffnessVoltsPerMetreSquared)
+    public void AHarmonicWellIsExactlyIsochronous(double stiffnessVoltsPerMeterSquared)
     {
-        double Phi(double z) => 0.5 * stiffnessVoltsPerMetreSquared * z * z;
+        double Phi(double z) => 0.5 * stiffnessVoltsPerMeterSquared * z * z;
 
-        var omega = Math.Sqrt(ChargeToMass * stiffnessVoltsPerMetreSquared);
+        var omega = Math.Sqrt(ChargeToMass * stiffnessVoltsPerMeterSquared);
         var expectedQuarter = 0.5 * Math.PI / omega;
 
         var m = AdiabaticDrift.Motion(Phi, slowEnergyVolts: 4.0, ChargeToMass, searchTo: 1.0);
@@ -93,7 +93,7 @@ public sealed class AdiabaticDriftTests(ITestOutputHelper output)
         var (wideValue, wideInterval, _, _) = wide!;
         var relative = wideInterval.WidthSi / wideValue.SiValue;
         output.WriteLine(
-            $"k {stiffnessVoltsPerMetreSquared:E0}: quarter period {m.HalfPeriod * 1e6:F4} us "
+            $"k {stiffnessVoltsPerMeterSquared:E0}: quarter period {m.HalfPeriod * 1e6:F4} us "
             + $"(closed form {expectedQuarter * 1e6:F4}); spread over +/-50% of slow energy "
             + $"{relative:E2}");
 
@@ -111,7 +111,7 @@ public sealed class AdiabaticDriftTests(ITestOutputHelper output)
     /// <remarks>
     /// <para>
     /// Grinfeld et al. (Nucl. Instrum. Methods Phys. Res. A 1060, 2024, 169017) give the
-    /// optimised drift pseudopotential outright: the mirrors' part is <c>psi_m = a0 eta</c>
+    /// optimized drift pseudopotential outright: the mirrors' part is <c>psi_m = a0 eta</c>
     /// with <c>a0 = 0.83999</c>, the stripe's is a fifth-order polynomial, and the two sum
     /// to 1 at <c>eta = 1</c>, which is what makes the ion turn there.
     /// </para>
@@ -120,7 +120,7 @@ public sealed class AdiabaticDriftTests(ITestOutputHelper output)
     /// cost a wrong claim in three documents before it was noticed. A spread depends on the
     /// range chosen and on whether it is measured end to end or as a maximum over the range
     /// - measured end to end over a narrow range the published shape looks like one part in
-    /// a million, and the same shape over the published plus or minus ten per cent gives one
+    /// a million, and the same shape over the published plus or minus ten percent gives one
     /// part in a hundred. The design property that does not depend on either choice is that
     /// <c>d(tau)/d(energy)</c> <b>vanishes at the operating point</b>: the period has a
     /// minimum there, so the residual is quadratic rather than linear in the energy offset.
@@ -133,7 +133,7 @@ public sealed class AdiabaticDriftTests(ITestOutputHelper output)
     /// drift it replaces.
     /// </para>
     /// <para>
-    /// <b>Not reproduced:</b> the paper's stated 2.1e-6 over a plus or minus ten per cent
+    /// <b>Not reproduced:</b> the paper's stated 2.1e-6 over a plus or minus ten percent
     /// range. This formulation gives about 2e-3 there, and the gap is not the printed
     /// coefficients - closing their sum to exactly one, or perturbing one by a unit in its
     /// last printed digit, changes nothing. See <c>docs/astral-log.md</c> section 51.
@@ -347,13 +347,13 @@ public sealed class AdiabaticDriftTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Fast-orbit weights that do not sum to one are refused rather than normalised.
+    /// Fast-orbit weights that do not sum to one are refused rather than normalized.
     /// </summary>
     /// <remarks>
     /// The weights are the fraction of the fast period spent at each sample, so a sum
     /// that is not one scales the whole effective potential by that factor - and a
     /// scaled effective potential gives a turning point and a period that both look
-    /// entirely reasonable. Normalising instead of refusing would pass this test
+    /// entirely reasonable. Normalizing instead of refusing would pass this test
     /// while hiding a caller who has computed arc-length weights and called them time
     /// weights.
     /// </remarks>

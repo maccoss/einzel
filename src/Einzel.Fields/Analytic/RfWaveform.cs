@@ -11,7 +11,7 @@ namespace Einzel.Fields.Analytic;
 /// becomes Meissner's rather than Mathieu's, and the stability boundaries move.
 /// </para>
 /// <para>
-/// Modelled as a shape sampled by phase rather than as a field of its own, because
+/// Modeled as a shape sampled by phase rather than as a field of its own, because
 /// the drive and the geometry are independent. The same waveform drives a
 /// quadrupole, a trap, or an ion guide, and the same geometry accepts any drive.
 /// </para>
@@ -373,7 +373,7 @@ public abstract record RfWaveform
         /// sits at, so everything else is resonantly pumped out of the trap and it
         /// is not. The notch width is the design variable, and the trade is the one
         /// section 12 asks to be measured - too narrow and the ion of interest is
-        /// excited along with its neighbours, too wide and neighbours survive.
+        /// excited along with its neighbors, too wide and neighbors survive.
         /// </para>
         /// <para>
         /// Phases are the <strong>Schroeder</strong> quadratic sweep,

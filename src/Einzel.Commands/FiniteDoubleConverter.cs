@@ -11,7 +11,7 @@ namespace Einzel.Commands;
 /// <para>
 /// JSON has no not-a-number and no infinity. Every result surface here is JSON, and
 /// a single non-finite double anywhere in a document does not degrade it - it takes
-/// the whole thing down, at the serialiser, after the run has already succeeded.
+/// the whole thing down, at the serializer, after the run has already succeeded.
 /// That has happened four times in this codebase, on four different fields: a
 /// convergence residual, a Twiss orientation, a space-charge fraction, and the
 /// energy drift of a driven field. Each was fixed where it was found.

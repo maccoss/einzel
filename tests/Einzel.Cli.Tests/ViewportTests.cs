@@ -60,9 +60,9 @@ public sealed class ViewportTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>A trajectory model yields paths with positions, energies and fates.</summary>
     /// <remarks>
-    /// Energy is per point rather than per path because §16 asks for bundles coloured by
+    /// Energy is per point rather than per path because §16 asks for bundles colored by
     /// energy, and an ion that has crossed a mirror has had several — one number per path
-    /// would be a colour for a quantity that varied along it.
+    /// would be a color for a quantity that varied along it.
     /// </remarks>
     [Fact]
     public void ATrajectoryModelYieldsPathsToDraw()
@@ -141,7 +141,7 @@ public sealed class ViewportTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>A cloud yields one path per ion, each with its own fate.</summary>
     /// <remarks>
-    /// §16 asks for bundles coloured by fate, and ACC-5's argument applies to a picture as
+    /// §16 asks for bundles colored by fate, and ACC-5's argument applies to a picture as
     /// much as to a number: "struck rodYPlus" is a thing to move, "lost" is not.
     /// </remarks>
     [Fact]
@@ -164,11 +164,11 @@ public sealed class ViewportTests(ITestOutputHelper output) : IDisposable
         Assert.All(outcome.Trajectories, t => Assert.False(string.IsNullOrWhiteSpace(t.Fate)));
     }
 
-    /// <summary>The colour scale spans the bundle, not each path (§16).</summary>
+    /// <summary>The color scale spans the bundle, not each path (§16).</summary>
     /// <remarks>
     /// <para>
-    /// <b>The hazard this exists to prevent.</b> §16 asks for bundles coloured by energy.
-    /// A scale taken per path gives every ion the same colours whatever its energy, so
+    /// <b>The hazard this exists to prevent.</b> §16 asks for bundles colored by energy.
+    /// A scale taken per path gives every ion the same colors whatever its energy, so
     /// two ions a kilovolt apart look identical and the picture says they are the same.
     /// The scale has to be anchored over everything drawn — the same failure the
     /// animation's contour levels had in the other axis, where anchoring per frame made a
@@ -181,7 +181,7 @@ public sealed class ViewportTests(ITestOutputHelper output) : IDisposable
     /// </para>
     /// </remarks>
     [Fact]
-    public void TheColourScaleSpansTheBundleNotEachPath()
+    public void TheColorScaleSpansTheBundleNotEachPath()
     {
         var outcome = ViewportCommand.Execute(Example("turn-around-time"));
 
@@ -213,8 +213,8 @@ public sealed class ViewportTests(ITestOutputHelper output) : IDisposable
     /// <summary>A model with no bundle reports no range rather than zero (§16).</summary>
     /// <remarks>
     /// Absent, not zero — the policy the rest of this surface reached the hard way, after
-    /// an undefined Twiss orientation reached the serialiser as NaN. Zero is a real
-    /// energy and a reader cannot tell the two apart if both print as zero; a colour
+    /// an undefined Twiss orientation reached the serializer as NaN. Zero is a real
+    /// energy and a reader cannot tell the two apart if both print as zero; a color
     /// scale from zero to zero divides.
     /// </remarks>
     [Fact]
@@ -299,7 +299,7 @@ public sealed class ViewportTests(ITestOutputHelper output) : IDisposable
         const string Axis = "\"minY\": {\n          \"value\": 0,";
         const string Below = "\"minY\": {\n          \"value\": -8,";
 
-        // Line endings normalised, because the corpus is written with \n and
+        // Line endings normalized, because the corpus is written with \n and
         // Environment.NewLine here is \r\n - a test matching either one directly would
         // pass on one machine and fail on another for a reason that has nothing to do
         // with what it is checking.
@@ -372,16 +372,16 @@ public sealed class ViewportTests(ITestOutputHelper output) : IDisposable
             $"the conductors stop at {drawn:F1} mm and the ions reach {reach:F1} mm");
     }
 
-    /// <summary>A driven electrode is not reported as earthed.</summary>
+    /// <summary>A driven electrode is not reported as grounded.</summary>
     /// <remarks>
     /// <b>The fifth appearance of one mistake, guarded rather than repeated.</b> A
     /// quadrupole's rods hold zero volts of DC and all of their potential as drive, so an
-    /// electrode reported by its DC alone paints a mass filter as an earthed box —
+    /// electrode reported by its DC alone paints a mass filter as a grounded box —
     /// exactly what <c>einzel solve</c> did for every driven 2-D geometry, and what
     /// <c>CanDoWork</c> did three times.
     /// </remarks>
     [Fact]
-    public void ADrivenElectrodeIsNotReportedAsEarthed()
+    public void ADrivenElectrodeIsNotReportedAsGrounded()
     {
         var outcome = ViewportCommand.Execute(Example("quadrupole-rf-stable"));
 
@@ -517,7 +517,7 @@ public sealed class ViewportTests(ITestOutputHelper output) : IDisposable
         }
     }
 
-    /// <summary>The span of one coordinate over a conductor's vertices, in millimetres.</summary>
+    /// <summary>The span of one coordinate over a conductor's vertices, in millimeters.</summary>
     private static (double Min, double Max) Axis(ConductorSurface conductor, int axis)
     {
         var min = double.MaxValue;

@@ -19,7 +19,7 @@ namespace Einzel.Cli.Tests;
 /// <para>
 /// <b>That example could not have caught it</b>, which is why this test exists
 /// separately. It launches its ion at exactly the gas velocity so that the transit is
-/// <c>L/u</c> by arithmetic — and in vacuum an ion launched at 200 m/s covers a metre in
+/// <c>L/u</c> by arithmetic — and in vacuum an ion launched at 200 m/s covers a meter in
 /// exactly 5000 us too. The vacuum answer is not merely close to the expected one, it
 /// <em>is</em> the expected one, and closer to it than the physical answer. A test whose
 /// two branches agree cannot distinguish them however tight its tolerance.
@@ -48,7 +48,7 @@ public sealed class FigureOfMeritGasTests
 
         // The vacuum ion coasts: 1 V gives m/z 500 a speed of 621.24 m/s, so 40 mm
         // takes 64.387 us and nothing in the model can change it. In seconds, because
-        // an evaluator returns SI and the catalogue unit is applied above it.
+        // an evaluator returns SI and the catalog unit is applied above it.
         Assert.Equal(64.387e-6, vacuum.Value, 1e-8);
 
         // With gas it is damped hard enough that it does not arrive at all inside the

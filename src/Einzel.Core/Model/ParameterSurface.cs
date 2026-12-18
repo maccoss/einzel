@@ -16,7 +16,7 @@ namespace Einzel.Core.Model;
 /// for, four are read off a drawing, and the rest are published; which results would move if
 /// a better source turned up depends entirely on which is which, and that question was asked
 /// repeatedly and answered by re-reading prose. It is also the one thing a study cannot
-/// infer: a sweep can perturb a parameter and an optimiser can fit one, and neither can tell
+/// infer: a sweep can perturb a parameter and an optimizer can fit one, and neither can tell
 /// you whether the nominal was measured or invented.
 /// </para>
 /// <para>
@@ -41,7 +41,7 @@ public enum ParameterProvenance
     /// </summary>
     Drawn,
 
-    /// <summary>Solved or optimised by this platform against a stated condition or dataset.</summary>
+    /// <summary>Solved or optimized by this platform against a stated condition or dataset.</summary>
     Fitted,
 
     /// <summary>A placeholder nobody has justified, flagged as one.</summary>
@@ -57,7 +57,7 @@ public enum ParameterProvenance
 /// The declared parameter surface LIB-1 asks for. A template is a model document
 /// plus this: the set of things a caller may vary and the range each may be
 /// varied over. Everything downstream reads from it — a sweep perturbs these, an
-/// optimiser searches these, and a tolerance study draws from their bounds.
+/// optimizer searches these, and a tolerance study draws from their bounds.
 /// </para>
 /// <para>
 /// Bounds are part of the declaration rather than a separate validation pass
@@ -154,7 +154,7 @@ public sealed class ParameterSurface
     /// <summary>Every parameter, by name.</summary>
     public IReadOnlyDictionary<string, ResolvedParameter> Parameters => _resolved;
 
-    /// <summary>The free parameters, which are the ones a sweep or optimiser may vary.</summary>
+    /// <summary>The free parameters, which are the ones a sweep or optimizer may vary.</summary>
     public IReadOnlyList<ResolvedParameter> FreeParameters =>
         [.. _resolved.Values.Where(p => !p.IsDerived).OrderBy(p => p.Name, StringComparer.Ordinal)];
 
@@ -174,7 +174,7 @@ public sealed class ParameterSurface
     /// </summary>
     /// <param name="declared">The declared parameters.</param>
     /// <param name="overrides">
-    /// Replacement values for free parameters, as a sweep or optimiser supplies.
+    /// Replacement values for free parameters, as a sweep or optimizer supplies.
     /// Derived parameters re-evaluate against them, which is the point: perturb a
     /// depth and everything expressed in terms of it follows.
     /// </param>

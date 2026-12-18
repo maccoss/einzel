@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <RootNamespace>Einzel.Analysis</RootNamespace>
-    <Description>Figures of merit by accuracy class, spectra, and aberrations. Computed in the engine because the optimiser, sweep driver, and project tests all consume them.</Description>
+    <Description>Figures of merit by accuracy class, spectra, and aberrations. Computed in the engine because the optimizer, sweep driver, and project tests all consume them.</Description>
   </PropertyGroup>
 
   <ItemGroup>

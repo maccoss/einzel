@@ -11,7 +11,7 @@ namespace Einzel.Commands;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Section 13: an optimiser composes objectives from section 12, and those may be
+/// Section 13: an optimizer composes objectives from section 12, and those may be
 /// Python extensions. This is the seam that makes that sentence true - a study
 /// naming <c>ext:name</c> gets the extension by that name, handed whichever
 /// built-in figures its manifest asks for plus the model's own parameters, and
@@ -21,7 +21,7 @@ namespace Einzel.Commands;
 /// A prefix rather than a new field in the study format, because a figure of merit
 /// is already selected by name and <c>ext:</c> is a namespace rather than a second
 /// mechanism. A study that names an extension reads the same as one naming a
-/// built-in figure, which is what keeps the optimiser from having to know.
+/// built-in figure, which is what keeps the optimizer from having to know.
 /// </para>
 /// </remarks>
 public static class ExtensionObjective
@@ -47,7 +47,7 @@ public static class ExtensionObjective
     {
         var wanted = name[Prefix.Length..];
 
-        var installed = (Directory.Exists(extensionsRoot) ? ExtensionCatalogue.Discover(extensionsRoot) : [])
+        var installed = (Directory.Exists(extensionsRoot) ? ExtensionCatalog.Discover(extensionsRoot) : [])
             .FirstOrDefault(e => string.Equals(e.Manifest.Name, wanted, StringComparison.Ordinal))
             ?? throw new EinzelException(new EinzelError
             {
@@ -121,7 +121,7 @@ public static class ExtensionObjective
 
         var wanted = name[Prefix.Length..];
 
-        var installed = ExtensionCatalogue.Discover(extensionsRoot)
+        var installed = ExtensionCatalog.Discover(extensionsRoot)
             .FirstOrDefault(e => string.Equals(e.Manifest.Name, wanted, StringComparison.Ordinal))
             ?? throw new EinzelException(new EinzelError
             {
@@ -144,7 +144,7 @@ public static class ExtensionObjective
             });
         }
 
-        if (ExtensionCatalogue.Incompatibility(installed.Manifest, EngineBuild.Version) is { } why)
+        if (ExtensionCatalog.Incompatibility(installed.Manifest, EngineBuild.Version) is { } why)
         {
             throw new EinzelException(new EinzelError
             {

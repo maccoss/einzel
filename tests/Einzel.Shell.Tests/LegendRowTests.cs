@@ -99,7 +99,7 @@ public sealed class LegendRowTests(ITestOutputHelper output)
     /// <summary>The unit travels with the row, on the end a reader finishes at.</summary>
     /// <remarks>
     /// GRD-1's rule in the one place the API cannot enforce it: a swatch is a quantity drawn
-    /// as a colour, and a number beside it with no unit is exactly the bare scalar the rest
+    /// as a color, and a number beside it with no unit is exactly the bare scalar the rest
     /// of this surface refuses to hand out.
     /// </remarks>
     [Fact]
@@ -157,8 +157,8 @@ public sealed class LegendRowTests(ITestOutputHelper output)
     /// <summary>The two ramps are different ramps.</summary>
     /// <remarks>
     /// The control for the rest: a row that ignored <see cref="ColorScale.Diverging"/> would
-    /// pass every assertion above and paint a potential scale in viridis, so an earthed
-    /// electrode would be drawn in the colour the legend gives to the middle of nothing.
+    /// pass every assertion above and paint a potential scale in viridis, so a grounded
+    /// electrode would be drawn in the color the legend gives to the middle of nothing.
     /// </remarks>
     [Fact]
     public void ADivergingScaleGetsTheDivergingRamp()

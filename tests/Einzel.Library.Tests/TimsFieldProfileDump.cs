@@ -8,7 +8,7 @@ using Xunit.Abstractions;
 namespace Einzel.Library.Tests;
 
 /// <summary>
-/// Dumps the solved on-axis axial field of the analyser tunnel, so a figure can be drawn from
+/// Dumps the solved on-axis axial field of the analyzer tunnel, so a figure can be drawn from
 /// the solve rather than sketched over it.
 /// </summary>
 /// <remarks>
@@ -40,12 +40,12 @@ public sealed class TimsFieldProfileDump(ITestOutputHelper output)
         var parameters = model.Parameters.Parameters;
         var tunnelLength = parameters["tunnelLength"].Value.SiValue;
 
-        // Sampled from the tunnel entrance to its exit, on the axis, at half-millimetre steps.
-        var samples = new List<(double Mm, double VoltsPerMetre)>();
+        // Sampled from the tunnel entrance to its exit, on the axis, at half-millimeter steps.
+        var samples = new List<(double Mm, double VoltsPerMeter)>();
 
         var lengthMm = tunnelLength * 1e3;
 
-        // The exit is sampled explicitly. A fixed 0.5 mm step stops at the last half-millimetre
+        // The exit is sampled explicitly. A fixed 0.5 mm step stops at the last half-millimeter
         // BEFORE it - 46.5 of 46.6 - so a profile drawn from this would stop short of the
         // tunnel it is drawn against, by an amount that depends on the length rather than on
         // anything physical. Raised by review.
@@ -59,13 +59,13 @@ public sealed class TimsFieldProfileDump(ITestOutputHelper output)
 
         samples.Add((lengthMm, Math.Abs(atExit.X)));
 
-        var peak = samples.MaxBy(s => s.VoltsPerMetre);
-        var most = peak.VoltsPerMetre;
+        var peak = samples.MaxBy(s => s.VoltsPerMeter);
+        var most = peak.VoltsPerMeter;
 
         output.WriteLine($"tunnel {tunnelLength * 1e3:F1} mm, {samples.Count} samples, "
             + $"peak {most:F1} V/m at {peak.Mm:F1} mm");
         output.WriteLine("");
-        output.WriteLine("mm,V_per_m,normalised");
+        output.WriteLine("mm,V_per_m,normalized");
 
         foreach (var (mm, v) in samples)
         {

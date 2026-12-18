@@ -17,7 +17,7 @@ namespace Einzel.Fields;
 /// <para>
 /// The inherited time-free members sample at t = 0. That is a real field - the
 /// instantaneous one at the start of the cycle - so the inherited contract is
-/// honoured rather than stubbed, and a caller that ignores time gets a definite
+/// honored rather than stubbed, and a caller that ignores time gets a definite
 /// answer instead of an arbitrary one.
 /// </para>
 /// <para>
@@ -31,13 +31,13 @@ namespace Einzel.Fields;
 public interface ITimeVaryingField : IElectrostaticField
 {
     /// <summary>The electric field vector at a point and an instant.</summary>
-    /// <param name="position">The point, in metres.</param>
+    /// <param name="position">The point, in meters.</param>
     /// <param name="timeSeconds">The instant, in seconds from the launch.</param>
-    /// <returns>The field vector, in volts per metre.</returns>
+    /// <returns>The field vector, in volts per meter.</returns>
     Vec3 ElectricFieldAt(in Vec3 position, double timeSeconds);
 
     /// <summary>The electric potential at a point and an instant.</summary>
-    /// <param name="position">The point, in metres.</param>
+    /// <param name="position">The point, in meters.</param>
     /// <param name="timeSeconds">The instant, in seconds from the launch.</param>
     /// <returns>The potential, in volts.</returns>
     double PotentialAt(in Vec3 position, double timeSeconds);
@@ -46,12 +46,12 @@ public interface ITimeVaryingField : IElectrostaticField
     /// The electric field at a point as a switch is approached from before it: the state that
     /// is ending there, not the one starting.
     /// </summary>
-    /// <param name="position">The point, in metres.</param>
+    /// <param name="position">The point, in meters.</param>
     /// <param name="switchSeconds">
     /// A switch, exactly as <see cref="NextSwitchAfter"/> returned it - not an instant computed to
     /// land on one. At any other instant it is the field there.
     /// </param>
-    /// <returns>The field vector, in volts per metre.</returns>
+    /// <returns>The field vector, in volts per meter.</returns>
     /// <remarks>
     /// <para>
     /// What a step that ends on a switch samples at its end. The integrator cuts a step to end on
@@ -72,7 +72,7 @@ public interface ITimeVaryingField : IElectrostaticField
     Vec3 ElectricFieldBefore(in Vec3 position, double switchSeconds);
 
     /// <summary>The potential at a point as a switch is approached from before it.</summary>
-    /// <param name="position">The point, in metres.</param>
+    /// <param name="position">The point, in meters.</param>
     /// <param name="switchSeconds">A switch, exactly as <see cref="NextSwitchAfter"/> returned it.</param>
     /// <returns>The potential, in volts.</returns>
     /// <remarks>
@@ -243,7 +243,7 @@ public interface ITimeVaryingField : IElectrostaticField
     /// rate r and a sinusoid of amplitude A sampled N times across a period is
     /// <c>(A r T/N)[-cos(phi0) + cot(pi/N) sin(phi0)]</c>, so it carries the phase the window
     /// opens at - and a diffusive step is set by a stability limit, never by the drive, so
-    /// every assembly opens somewhere else in the cycle. On the shipped TIMS analyser that
+    /// every assembly opens somewhere else in the cycle. On the shipped TIMS analyzer that
     /// swing is 1.9e-5, which is what made its well cache rebuild at every one of thirty
     /// assemblies and save nothing. Measured against its closed form in
     /// <c>PonderomotiveRampLeakTests</c>.
@@ -253,7 +253,7 @@ public interface ITimeVaryingField : IElectrostaticField
     /// trying them. Sampling the cycle more finely does not converge it away: as N grows
     /// <c>cot(pi/N) -&gt; N/pi</c>, so the swing tends to <c>4rT/(pi A)</c> and stops depending
     /// on N. And detrending the window rather than de-meaning it removes <c>6/(N^2-1)</c> of
-    /// the well - 2.4 per cent at N = 16 - because the least-squares slope of a sinusoid
+    /// the well - 2.4 percent at N = 16 - because the least-squares slope of a sinusoid
     /// sampled over one period is not zero.
     /// </para>
     /// <para>

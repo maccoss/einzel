@@ -44,7 +44,7 @@ public sealed class RedrawReuseTests(ITestOutputHelper output) : IDisposable
         Assert.DoesNotContain(first.Warnings, w => w.Code == "field.reused");
 
         // The lens's one voltage: every value of it is a multiple of the field held.
-        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "centrePotential"), "350"));
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "centerPotential"), "350"));
 
         clock.Restart();
         var second = await session.ViewportAsync();

@@ -5,9 +5,9 @@ using Xunit.Abstractions;
 namespace Einzel.Transport.Tests;
 
 /// <summary>
-/// The vectorised pair sum against the scalar reference it replaces. CMP-1 requires the
+/// The vectorized pair sum against the scalar reference it replaces. CMP-1 requires the
 /// scalar implementation never to be deleted or allowed to rot, and a reference nothing
-/// runs is one that rots quietly - so it is selectable, and every case the vectorised
+/// runs is one that rots quietly - so it is selectable, and every case the vectorized
 /// path handles differently is compared against it here.
 /// </summary>
 /// <remarks>
@@ -81,7 +81,7 @@ public sealed class PairKernelTests(ITestOutputHelper output)
     [InlineData(31)]
     [InlineData(240)]
     [InlineData(1001)]
-    public void TheVectorisedSumAgreesWithTheScalarReference(int n)
+    public void TheVectorizedSumAgreesWithTheScalarReference(int n)
     {
         var (positions, active) = Packet(n, 4_000 + n);
 
@@ -99,7 +99,7 @@ public sealed class PairKernelTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// With members switched off. The vectorised path compacts the active members before
+    /// With members switched off. The vectorized path compacts the active members before
     /// it starts, which is a whole extra mechanism the scalar path does not have, and the
     /// mapping back is where an off-by-one would land.
     /// </summary>
@@ -136,11 +136,11 @@ public sealed class PairKernelTests(ITestOutputHelper output)
 
     /// <summary>
     /// The accumulator is added to, not assigned. The integrator passes one buffer that
-    /// may already carry a contribution, and a vectorised path that wrote instead of
+    /// may already carry a contribution, and a vectorized path that wrote instead of
     /// adding would silently discard it.
     /// </summary>
     [Fact]
-    public void TheVectorisedSumAddsToWhatIsAlreadyThere()
+    public void TheVectorizedSumAddsToWhatIsAlreadyThere()
     {
         const int N = 64;
         var (positions, active) = Packet(N, 55);
@@ -163,14 +163,14 @@ public sealed class PairKernelTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Newton's third law in the vectorised path: the accelerations sum to nothing, which
+    /// Newton's third law in the vectorized path: the accelerations sum to nothing, which
     /// is exactly true for a mutual force whatever the arrangement. This is the check that
     /// would catch a lane written to the wrong member.
     /// </summary>
     [Theory]
     [InlineData(240)]
     [InlineData(1001)]
-    public void TheVectorisedSumBalances(int n)
+    public void TheVectorizedSumBalances(int n)
     {
         var (positions, active) = Packet(n, 77_000 + n);
         var acc = new Vec3[n];
@@ -191,7 +191,7 @@ public sealed class PairKernelTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Repeated calls give the same answer. The vectorised path keeps pooled scratch
+    /// Repeated calls give the same answer. The vectorized path keeps pooled scratch
     /// across calls and grows it on demand, so a buffer left dirty by a larger packet
     /// would show up here and nowhere else.
     /// </summary>

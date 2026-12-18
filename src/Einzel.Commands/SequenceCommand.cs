@@ -13,7 +13,7 @@ namespace Einzel.Commands;
 /// <remarks>
 /// <b>Both the DC and the drive, because reading one is a mistake this project has made six
 /// times.</b> A quadrupole's rods hold zero volts of DC and all of their potential as drive,
-/// so an editor showing the DC alone would present a mass filter as an earthed box that
+/// so an editor showing the DC alone would present a mass filter as a grounded box that
 /// never changes.
 /// </remarks>
 public sealed record PhaseElectrode(
@@ -171,7 +171,7 @@ public static class SequenceCommand
                 + "to a density discards the velocities entirely, and a density to "
                 + "trajectories invents them - drawn Maxwellian at the gas temperature plus "
                 + "the local drift, which is right while the ions are in the gas that "
-                + "thermalised them and wrong the moment anything happens faster than the "
+                + "thermalized them and wrong the moment anything happens faster than the "
                 + "momentum-transfer time",
                 WarningSeverity.Provenance));
         }

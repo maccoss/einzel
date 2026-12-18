@@ -11,7 +11,7 @@ namespace Einzel.Cli.Tests;
 /// A wrapper left at the interface's default is one member, its combined measure - a product of
 /// signs, under which two surfaces at one place cancel. Driven and sequenced reflected solves went
 /// through such a wrapper, so the members their halves declared were combined again one level up,
-/// and the reflection's surfaces at the plane cancelled there. Scanned by reflection over every
+/// and the reflection's surfaces at the plane canceled there. Scanned by reflection over every
 /// einzel assembly, so a wrapper added later is held to the rule the day it compiles.
 /// </remarks>
 public sealed class DiscontinuityMembersGuardTests(ITestOutputHelper output)
@@ -107,7 +107,7 @@ public sealed class DiscontinuityMembersGuardTests(ITestOutputHelper output)
 
     /// <summary>The same rule on the magnetic side: a magnet holding a magnet passes its members through.</summary>
     /// <remarks>
-    /// Folded into one sign, the shared face of two abutting magnets cancelled, and a box hid an
+    /// Folded into one sign, the shared face of two abutting magnets canceled, and a box hid an
     /// inner magnet's surface wherever its own face was nearer.
     /// </remarks>
     [Fact]

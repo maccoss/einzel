@@ -192,7 +192,7 @@ public sealed class ViewportRimTests(ITestOutputHelper output) : IDisposable
             }
         }
 
-        // The back plate at a kilovolt and four earthed plates: two colors, neither the ink
+        // The back plate at a kilovolt and four grounded plates: two colors, neither the ink
         // the source and the detector are marked in.
         var colors = ViewportPicture.Rims(scene).Select(line => (line.R, line.G, line.B)).Distinct().ToList();
 
@@ -427,7 +427,7 @@ public sealed class ViewportRimTests(ITestOutputHelper output) : IDisposable
         var scene = ViewportCommand.Execute(path);
         var step = StepMm(Compile(path).Fields.Select(f => f.Solve).Single(s => s is not null)!);
 
-        foreach (var (name, start, end) in new[] { ("entrance", 0.0, 30.0), ("centre", 36.0, 60.0), ("exit", 66.0, 166.0) })
+        foreach (var (name, start, end) in new[] { ("entrance", 0.0, 30.0), ("center", 36.0, 60.0), ("exit", 66.0, 166.0) })
         {
             var bar = Assert.Single(scene.Conductors, c => c.Name == name);
             var vertices = Vertices(bar.VerticesMm).ToList();

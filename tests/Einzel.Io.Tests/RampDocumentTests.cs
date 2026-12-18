@@ -153,7 +153,7 @@ public sealed class RampDocumentTests(ITestOutputHelper output)
 
     /// <summary>
     /// A ramp in a diffusive phase is accepted, because the density solver re-samples a
-    /// changing field every step - which is what a mobility analyser's elution scan is.
+    /// changing field every step - which is what a mobility analyzer's elution scan is.
     /// </summary>
     /// <remarks>
     /// This test asserted the refusal while the solver stepped through a field it held fixed

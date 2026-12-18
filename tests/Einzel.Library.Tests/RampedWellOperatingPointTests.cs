@@ -13,13 +13,13 @@ using Xunit.Abstractions;
 namespace Einzel.Library.Tests;
 
 /// <summary>
-/// The elution ramp stays out of the analyser's pseudopotential well.
+/// The elution ramp stays out of the analyzer's pseudopotential well.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Measured on the device the defect was found on</b>, rather than on a synthetic field.
 /// `PonderomotiveRampLeakTests` establishes the closed form on a uniform drive, where every
-/// term is known; this establishes that the real analyser - a solved DC ring stack whose exit
+/// term is known; this establishes that the real analyzer - a solved DC ring stack whose exit
 /// potential ramps, superposed with an analytic quadrupole RF inside a fringed region - is
 /// actually the configuration that closed form describes, and that holding the operating point
 /// reaches it through the three wrappers in between.
@@ -35,8 +35,8 @@ public sealed class RampedWellOperatingPointTests(ITestOutputHelper output)
     /// <summary>Where the well is probed: off axis, where a quadrupole RF is not zero.</summary>
     private static readonly Vec3 Probe = new(0.021, 0.001, 0.0);
 
-    /// <summary>The shipped analyser, with a sequence spliced in if one is given.</summary>
-    private static CompiledModel Analyser(string? sequence)
+    /// <summary>The shipped analyzer, with a sequence spliced in if one is given.</summary>
+    private static CompiledModel Analyzer(string? sequence)
     {
         var document = JsonNode.Parse(DeviceTemplates.Read("tims-analyzer"))!;
 
@@ -142,14 +142,14 @@ public sealed class RampedWellOperatingPointTests(ITestOutputHelper output)
     [Fact]
     public void HoldingTheOperatingPointKeepsTheRampOutOfTheWell()
     {
-        var ramped = Analyser(Walk);
+        var ramped = Analyzer(Walk);
         var rampedField = Assert.IsAssignableFrom<ITimeVaryingField>(
             FieldAssembly.BuildReported(ramped).Field);
 
         Assert.True(
             double.IsFinite(rampedField.ShortestPeriodSeconds)
                 && rampedField.ShortestPeriodSeconds > 0.0,
-            "the analyser reported no drive, so there is no cycle to average over");
+            "the analyzer reported no drive, so there is no cycle to average over");
 
         // An unheld sequence is no longer certified as monochromatic: averaging a
         // ramp into the RF is refused rather than yielding the old contaminated well.
@@ -163,7 +163,7 @@ public sealed class RampedWellOperatingPointTests(ITestOutputHelper output)
         // instead put 1.5x of headroom over a measured 6.5e-14, and a floor asserted that
         // tightly fails on another runner and reads as the fix having regressed - which is
         // what docs/lessons.md records for AllocationDoesNotGrowWithStepCount.
-        var held = Analyser(Hold);
+        var held = Analyzer(Hold);
         var heldField = Assert.IsAssignableFrom<ITimeVaryingField>(
             FieldAssembly.BuildReported(held).Field);
 
@@ -202,7 +202,7 @@ public sealed class RampedWellOperatingPointTests(ITestOutputHelper output)
     /// bits with the whole suite still green.
     /// </para>
     /// <para>
-    /// The shipped analyser is a genuine composition - a solved channel set, an analytic
+    /// The shipped analyzer is a genuine composition - a solved channel set, an analytic
     /// quadrupole RF, a region wrapper and a superposition - so this exercises the identity
     /// short circuit in all four rather than only at the top.
     /// </para>
@@ -210,7 +210,7 @@ public sealed class RampedWellOperatingPointTests(ITestOutputHelper output)
     [Fact]
     public void AnUnsequencedFieldIsTheSameInstanceAtEveryOperatingPoint()
     {
-        var model = Analyser(sequence: null);
+        var model = Analyzer(sequence: null);
 
         Assert.Empty(model.Phases);
 
@@ -247,7 +247,7 @@ public sealed class RampedWellOperatingPointTests(ITestOutputHelper output)
     [Fact]
     public void ASequencedFieldIsHeldAndKeepsItsShape()
     {
-        var model = Analyser(Walk);
+        var model = Analyzer(Walk);
 
         Assert.NotEmpty(model.Phases);
 

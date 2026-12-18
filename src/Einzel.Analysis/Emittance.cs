@@ -37,7 +37,7 @@ public sealed record Emittance
         double rmsDivergence,
         double correlation,
         double geometric,
-        double normalised,
+        double normalized,
         double betaGamma)
     {
         Ions = ions;
@@ -45,14 +45,14 @@ public sealed record Emittance
         RmsDivergenceRad = rmsDivergence;
         Correlation = correlation;
         GeometricM = geometric;
-        NormalisedM = normalised;
+        NormalizedM = normalized;
         BetaGamma = betaGamma;
     }
 
     /// <summary>How many ions the moments were taken over.</summary>
     public int Ions { get; }
 
-    /// <summary>Root-mean-square beam size along this axis, in metres.</summary>
+    /// <summary>Root-mean-square beam size along this axis, in meters.</summary>
     public double RmsSizeM { get; }
 
     /// <summary>Root-mean-square divergence along this axis, in radians.</summary>
@@ -68,7 +68,7 @@ public sealed record Emittance
     /// </remarks>
     public double Correlation { get; }
 
-    /// <summary>Geometric emittance, in metre-radians.</summary>
+    /// <summary>Geometric emittance, in meter-radians.</summary>
     /// <remarks>
     /// sqrt(&lt;x²&gt;&lt;x'²&gt; − &lt;xx'&gt;²), the root-mean-square emittance. Statistical
     /// rather than a bounding ellipse, because a bounding area is set by whichever
@@ -77,7 +77,7 @@ public sealed record Emittance
     public double GeometricM { get; }
 
     /// <summary>
-    /// Normalised emittance, in metre-radians: the same area measured against
+    /// Normalized emittance, in meter-radians: the same area measured against
     /// transverse momentum rather than against angle.
     /// </summary>
     /// <remarks>
@@ -92,7 +92,7 @@ public sealed record Emittance
     /// That term is small - around 8e-7 for a milliradian packet - but it does not
     /// cancel across an accelerating stage, because damping shrinks the divergence
     /// and shrinks the term with it. Written this way the invariance is exact
-    /// rather than approximate, which is the only reason to have a normalised
+    /// rather than approximate, which is the only reason to have a normalized
     /// emittance at all: it is worth having precisely because it does not change.
     /// </para>
     /// <para>
@@ -112,27 +112,27 @@ public sealed record Emittance
     /// come back, and it has to come back in both places at once.
     /// </para>
     /// </remarks>
-    public double NormalisedM { get; }
+    public double NormalizedM { get; }
 
     /// <summary>
     /// The mean relativistic factor of the packet, reported for scale.
     /// </summary>
     /// <remarks>
-    /// Around 1e-5 for keV ions, which is why a normalised emittance reads so much
-    /// smaller than the geometric one. Informational: the normalisation does not go
+    /// Around 1e-5 for keV ions, which is why a normalized emittance reads so much
+    /// smaller than the geometric one. Informational: the normalization does not go
     /// through this number.
     /// </remarks>
     public double BetaGamma { get; }
 
-    /// <summary>Geometric emittance in the conventional millimetre-milliradian.</summary>
+    /// <summary>Geometric emittance in the conventional millimeter-milliradian.</summary>
     /// <remarks>
     /// A radian is dimensionless, so an emittance has the dimension of length and
     /// is reported as one. The conventional unit is mm·mrad, which is 1e-6 m·rad,
     /// and it is offered here because every published figure uses it.
     /// </remarks>
-    public double MillimetreMilliradian => GeometricM * 1e6;
+    public double MillimeterMilliradian => GeometricM * 1e6;
 
-    /// <summary>The Twiss beta, in metres: how the size relates to the area.</summary>
+    /// <summary>The Twiss beta, in meters: how the size relates to the area.</summary>
     public double TwissBetaM => GeometricM > 0.0 ? RmsSizeM * RmsSizeM / GeometricM : double.NaN;
 
     /// <summary>
@@ -151,8 +151,8 @@ public sealed record Emittance
     /// Computes the emittance of a packet along one axis.
     /// </summary>
     /// <param name="states">The ions.</param>
-    /// <param name="transverse">The axis to measure across; normalised internally.</param>
-    /// <param name="axial">The direction of travel; normalised internally.</param>
+    /// <param name="transverse">The axis to measure across; normalized internally.</param>
+    /// <param name="axial">The direction of travel; normalized internally.</param>
     /// <returns>The emittance.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="states"/> is null.</exception>
     /// <exception cref="ArgumentException">Fewer than two ions, or none is moving along the axis.</exception>
@@ -201,7 +201,7 @@ public sealed record Emittance
 
             // Transverse momentum over mc: the coordinate conjugate to position,
             // and the one an axial force leaves alone. Newtonian, with no gamma -
-            // see the remarks on NormalisedM for why, and for how large the
+            // see the remarks on NormalizedM for why, and for how large the
             // omitted term is.
             momenta[counted] = crossVelocity / SpeedOfLightSi;
             counted++;
@@ -329,9 +329,9 @@ public sealed record Emittance
     public Measured Geometric() => Envelope(GeometricM);
 
     /// <summary>
-    /// Normalised emittance, as the GRD-1 envelope.
+    /// Normalized emittance, as the GRD-1 envelope.
     /// </summary>
-    /// <returns>The normalised emittance.</returns>
+    /// <returns>The normalized emittance.</returns>
     /// <remarks>
     /// <para>
     /// The reason to bother is that this one survives acceleration. Speeding a beam
@@ -343,11 +343,11 @@ public sealed record Emittance
     /// <para>
     /// Measuring against transverse momentum removes exactly that factor, so this
     /// is the quantity to compare across an accelerating stage and the one a source
-    /// is fairly judged by. See <see cref="NormalisedM"/> for why it is not simply
+    /// is fairly judged by. See <see cref="NormalizedM"/> for why it is not simply
     /// the geometric emittance times beta-gamma.
     /// </para>
     /// </remarks>
-    public Measured Normalised() => Envelope(NormalisedM);
+    public Measured Normalized() => Envelope(NormalizedM);
 
     private const double SpeedOfLightSi = 299792458.0;
 

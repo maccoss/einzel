@@ -134,7 +134,7 @@ public sealed class VolumeMeshTests
     /// A suggestion is printed with as many digits as it needs, not three.
     /// </summary>
     /// <remarks>
-    /// The Astral's own box at 1 mm: two boundaries 0.27 per cent apart - 750 mm over 512 on z
+    /// The Astral's own box at 1 mm: two boundaries 0.27 percent apart - 750 mm over 512 on z
     /// and 752 mm over 512 on x - so rounding the finer up to three figures, 1.47 mm, crosses the
     /// coarser as well and names a mesh with half the nodes, while calling it the finest that
     /// fits. The first version said exactly that.

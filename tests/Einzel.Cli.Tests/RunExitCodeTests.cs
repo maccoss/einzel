@@ -53,7 +53,7 @@ public sealed class RunExitCodeTests(ITestOutputHelper output) : IDisposable
         }
     }
 
-    private string Materialise(string example)
+    private string Materialize(string example)
     {
         if (!Directory.Exists(Path.Combine(_root, "models")))
         {
@@ -72,17 +72,17 @@ public sealed class RunExitCodeTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>A run that ends at its declared hold is a completed run.</summary>
     /// <remarks>
-    /// A trapped ion by definition never arrives anywhere; a thermalising packet has no
+    /// A trapped ion by definition never arrives anywhere; a thermalizing packet has no
     /// preferred direction and reaches no detector; an orbiting ion is measured over its
     /// turns. All three are asked to run for a stated time and do exactly that.
     /// </remarks>
     [Theory]
     [InlineData("paul-trap-held")]
-    [InlineData("thermalisation")]
+    [InlineData("thermalization")]
     [InlineData("orbital-trap-frequency")]
     public void AHoldThatRunsToItsEndSucceeds(string example)
     {
-        var run = Cli("run", Materialise(example));
+        var run = Cli("run", Materialize(example));
 
         output.WriteLine($"{example,-24} exit {run.ExitCode}");
 
@@ -102,7 +102,7 @@ public sealed class RunExitCodeTests(ITestOutputHelper output) : IDisposable
     [InlineData("ion-funnel-no-rf")]
     public void ADeliberateLossSucceeds(string example)
     {
-        var run = Cli("run", Materialise(example));
+        var run = Cli("run", Materialize(example));
 
         output.WriteLine($"{example,-24} exit {run.ExitCode}");
 
@@ -128,7 +128,7 @@ public sealed class RunExitCodeTests(ITestOutputHelper output) : IDisposable
     public void AModelBehavingAsDesignedRaisesNoValidityViolationOfItsOwn(
         string example, string code)
     {
-        var run = Cli("run", Materialise(example));
+        var run = Cli("run", Materialize(example));
 
         // STDERR, not stdout. CLI-2 keeps results on stdout and diagnostics on stderr, and
         // the first version of this test looked on stdout - it passed a manual check only
@@ -162,7 +162,7 @@ public sealed class RunExitCodeTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void AnOrdinaryFlightStillSucceedsAndAMalformedModelStillFails()
     {
-        Assert.Equal(0, Cli("run", Materialise("single-stage-reflectron")).ExitCode);
+        Assert.Equal(0, Cli("run", Materialize("single-stage-reflectron")).ExitCode);
 
         // And the code is not hardwired to zero: a model that cannot be read still fails.
         var missing = Path.Combine(_root, "models", "does-not-exist.json");

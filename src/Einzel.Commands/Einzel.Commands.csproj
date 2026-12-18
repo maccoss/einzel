@@ -16,6 +16,8 @@
          the document. Without this the two GAS-1 import paths could not appear in
          the corpus at all, and so could not be covered by the EX-2 release gate. -->
     <EmbeddedResource Include="Examples\**\*.vti" />
+    <!-- And the parts of an example whose electrodes were drawn in a CAD program. -->
+    <EmbeddedResource Include="Examples\**\*.step" />
   </ItemGroup>
 
   <!-- For ArtifactFiles' failure hook alone: a write that fails part way for a reason that is not

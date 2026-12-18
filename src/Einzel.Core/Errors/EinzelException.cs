@@ -5,7 +5,7 @@ namespace Einzel.Core.Errors;
 /// </summary>
 /// <remarks>
 /// The engine throws this rather than a bare exception type so that every layer
-/// above it — command objects, CLI, MCP — can serialise the AGT-3 object without
+/// above it — command objects, CLI, MCP — can serialize the AGT-3 object without
 /// reconstructing it by parsing a message string.
 /// </remarks>
 public class EinzelException : Exception

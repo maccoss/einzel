@@ -179,7 +179,7 @@ public static class ReportPage
         Field(page, "when", When(run.CreatedUtc));
         Field(page, "transport", run.TransportMode);
         Field(page, "engine", run.EngineVersion);
-        Field(page, "solver behaviour", run.SolverBehaviourVersion.ToString(CultureInfo.InvariantCulture));
+        Field(page, "solver behavior", run.SolverBehaviorVersion.ToString(CultureInfo.InvariantCulture));
         Field(page, "machine", run.Machine);
         Field(page, "model hash", Short(run.ModelHash));
         page.Append("</div>\n");
@@ -374,7 +374,7 @@ public static class ReportPage
     /// So the hatch - the same device <c>Einzel.Render</c> puts across a tainted figure -
     /// is for <see cref="WarningSeverity.ValidityViolation"/> alone: the result was
     /// computed outside the validity of the model used. Provenance takes the palette's own
-    /// provenance colour, since GRD-5's point is that it travels with the artifact rather
+    /// provenance color, since GRD-5's point is that it travels with the artifact rather
     /// than that something went wrong; qualified takes amber; and advisory, the only
     /// silenceable severity, is left plain.
     /// </para>

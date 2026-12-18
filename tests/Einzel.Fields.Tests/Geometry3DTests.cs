@@ -11,14 +11,14 @@ namespace Einzel.Fields.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The sphere is the three-dimensional analogue of the coaxial check that made cut
+/// The sphere is the three-dimensional analog of the coaxial check that made cut
 /// cells provable in the plane. Between concentric spheres the potential goes as
-/// 1/r, and a rasterised sphere is a staircase - so agreeing with the closed form,
+/// 1/r, and a rasterized sphere is a staircase - so agreeing with the closed form,
 /// at second order, is exactly what the sub-cell boundary is responsible for.
 /// </para>
 /// <para>
 /// The interpolant is checked separately and against a <em>sampled</em> exact field
-/// rather than a solved one. A solved field carries its own discretisation error,
+/// rather than a solved one. A solved field carries its own discretization error,
 /// and on a coarse grid that error is larger than the interpolation error it is
 /// supposed to be a backdrop for - which once made bicubic look sixty times worse
 /// than bilinear.
@@ -28,7 +28,7 @@ public sealed class Geometry3DTests(ITestOutputHelper output)
 {
     private const double Applied = 100.0;
 
-    /// <summary>A charged sphere at the centre of a grounded cubic box.</summary>
+    /// <summary>A charged sphere at the center of a grounded cubic box.</summary>
     private static Geometry3D Sphere(double radius, double halfWidth, int cells) => new(
         -halfWidth, -halfWidth, -halfWidth,
         halfWidth, halfWidth, halfWidth,
@@ -38,9 +38,9 @@ public sealed class Geometry3DTests(ITestOutputHelper output)
             {
                 Name = "bead",
                 Shape = Electrode3DShape.Sphere,
-                CentreX = 0.0,
-                CentreY = 0.0,
-                CentreZ = 0.0,
+                CenterX = 0.0,
+                CenterY = 0.0,
+                CenterZ = 0.0,
                 Radius = radius,
                 Potential = Applied,
             },
@@ -56,7 +56,7 @@ public sealed class Geometry3DTests(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// Close, because the grounded wall is a cube and the closed form is for a
-    /// sphere. Near the bead that difference is small and the discretisation error
+    /// sphere. Near the bead that difference is small and the discretization error
     /// dominates, which is what a convergence study needs; out by the wall it is the
     /// other way round and the study would measure the shape of the box.
     /// </remarks>
@@ -80,7 +80,7 @@ public sealed class Geometry3DTests(ITestOutputHelper output)
     [Fact]
     public void ACurvedConductorIsResolvedBelowOneCell()
     {
-        // A rasterised sphere is a staircase, and a staircase is not a sphere at any
+        // A rasterized sphere is a staircase, and a staircase is not a sphere at any
         // mesh: its error does not fall to second order, it wobbles at the level of
         // half a cell. Cut cells put the surface where it actually is.
         const double Radius = 0.003;
@@ -136,7 +136,7 @@ public sealed class Geometry3DTests(ITestOutputHelper output)
         // solve, and the one that caught interior-electrode coarsening failing here.
         //
         // At the nodes, not through the interpolant: a cubic through a sharp step
-        // overshoots by construction, and about a per cent of it near a conductor
+        // overshoots by construction, and about a percent of it near a conductor
         // surface is the interpolant behaving normally rather than the solve
         // misbehaving. Testing the interpolated value would confuse the two.
         var geometry = Sphere(0.003, 0.012, 24);
@@ -193,11 +193,11 @@ public sealed class Geometry3DTests(ITestOutputHelper output)
         // a short cylinder whose half-length is its smallest feature.
         var electrode = new CompiledElectrode3D
         {
-            Name = "disc",
+            Name = "disk",
             Shape = Electrode3DShape.Cylinder,
             Axis = CylinderAxis.Z,
-            CentreX = 0.0,
-            CentreY = 0.0,
+            CenterX = 0.0,
+            CenterY = 0.0,
             Radius = 0.006,
             Lower = -0.0025,
             Upper = 0.0025,
@@ -206,7 +206,7 @@ public sealed class Geometry3DTests(ITestOutputHelper output)
 
         // 17 mm across and 32 mm long at a 1 mm cell: x rounds 17 intervals up to
         // 32 and z takes 32 exactly, so the spacings come out 0.53 and 1.00 mm on
-        // the same grid. The disc is 5 mm thick, so the second coarsening - 2.13 and
+        // the same grid. The disk is 5 mm thick, so the second coarsening - 2.13 and
         // 4.00 mm - straddles it: representable by the finest axis, and not by the
         // coarsest. That is the level this rule declines and the old one took.
         var geometry = new Geometry3D(
@@ -250,7 +250,7 @@ public sealed class Geometry3DTests(ITestOutputHelper output)
         Assert.True(
             report.ConvergenceFactor < 0.26,
             $"the residual fell by a factor of {report.ConvergenceFactor:F4} per cycle, which is what "
-            + "this geometry does when the hierarchy descends one level past the disc - the guard is "
+            + "this geometry does when the hierarchy descends one level past the disk - the guard is "
             + "asking the finest of the three spacings again");
     }
 
@@ -351,8 +351,8 @@ public sealed class Geometry3DTests(ITestOutputHelper output)
             Name = "rod",
             Shape = Electrode3DShape.Cylinder,
             Axis = CylinderAxis.Z,
-            CentreX = 0.004,
-            CentreY = 0.0,
+            CenterX = 0.004,
+            CenterY = 0.0,
             Radius = 0.002,
             Lower = -0.005,
             Upper = 0.005,
@@ -363,14 +363,14 @@ public sealed class Geometry3DTests(ITestOutputHelper output)
         {
             var theta = degrees * Math.PI / 180.0;
 
-            // On the axis of the rod, a millimetre in from its surface.
+            // On the axis of the rod, a millimeter in from its surface.
             var inside = (0.004 + (0.001 * Math.Cos(theta)), 0.001 * Math.Sin(theta));
 
             Assert.True(
                 rod.Contains(inside.Item1, inside.Item2, 0.0),
                 $"the rod has a gap at {degrees:F0} degrees");
 
-            // And three millimetres out, which is outside a two-millimetre radius.
+            // And three millimeters out, which is outside a two-millimeter radius.
             var outside = (0.004 + (0.003 * Math.Cos(theta)), 0.003 * Math.Sin(theta));
 
             Assert.False(
@@ -378,7 +378,7 @@ public sealed class Geometry3DTests(ITestOutputHelper output)
                 $"the rod extends too far at {degrees:F0} degrees");
         }
 
-        // Capped: on the rod's own centreline but past its end.
+        // Capped: on the rod's own centerline but past its end.
         Assert.True(rod.Contains(0.004, 0.0, 0.004));
         Assert.False(rod.Contains(0.004, 0.0, 0.006));
 

@@ -10,15 +10,15 @@ namespace Einzel.Cli.Tests;
 /// <remarks>
 /// <para>
 /// <b>Found by a study rather than by a test, which is why it is worth one.</b> Every study
-/// model in this project declares 256 intervals in x. On the shipped TIMS analyser's own
+/// model in this project declares 256 intervals in x. On the shipped TIMS analyzer's own
 /// operating point that is 2.7 cells across the packet, and refining to 512 and 1024 moved
 /// the arrival width from 133.52 to 114.55 to 107.31 us - an observed order of 1.39
-/// extrapolating to 102.8. So the published resolving powers are low by about 30 per cent,
+/// extrapolating to 102.8. So the published resolving powers are low by about 30 percent,
 /// and nothing anywhere said the mesh was the reason.
 /// </para>
 /// <para>
 /// <b>The elution voltage is converged at all three</b> - 21.119, 21.141, 21.149 V, a spread
-/// of 0.14 per cent - so the error is in the width alone. That is what the note reports
+/// of 0.14 percent - so the error is in the width alone. That is what the note reports
 /// rather than a general caution: a reader can tell whether the figure they care about is
 /// the one at risk.
 /// </para>

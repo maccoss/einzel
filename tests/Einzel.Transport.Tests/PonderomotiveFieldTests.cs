@@ -14,7 +14,7 @@ namespace Einzel.Transport.Tests;
 /// mode could describe a driven structure. Trajectory integration is outside its
 /// validity there, and the diffusive mode steps a density through one static field
 /// - which a driven structure does not have. That band is where ion funnels,
-/// travelling-wave guides and collision cells actually run.
+/// traveling-wave guides and collision cells actually run.
 /// </para>
 /// <para>
 /// The checks here are closed forms, because the ideal quadrupole has one: its RF

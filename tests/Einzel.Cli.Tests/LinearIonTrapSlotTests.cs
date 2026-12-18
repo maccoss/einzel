@@ -14,9 +14,9 @@ namespace Einzel.Cli.Tests;
 /// <para>
 /// The slit's depth is published - US 6,797,950 gives 1.0 mm for the 0.25 mm slit - and the
 /// shape of the metal behind it is not, beyond later patents saying the slots open outward. The
-/// template's taper is fitted against the patent's "greater than 80 per cent" and the 2002
+/// template's taper is fitted against the patent's "greater than 80 percent" and the 2002
 /// paper's predicted 88: on 2,000 cooled ions at 128 cells per field radius the shipped shape
-/// passes 80.6 per cent and the same cut-away with parallel walls 62.9, the difference landing on
+/// passes 80.6 percent and the same cut-away with parallel walls 62.9, the difference landing on
 /// the cut-away's walls.
 /// </para>
 /// <para>

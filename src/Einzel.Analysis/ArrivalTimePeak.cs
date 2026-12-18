@@ -94,7 +94,7 @@ public sealed class ArrivalTimePeak
     public double FullWidthSeconds => _arrivals[^1] - _arrivals[0];
 
     /// <summary>
-    /// The width containing a given fraction of the arrivals, centred on the
+    /// The width containing a given fraction of the arrivals, centered on the
     /// median, in seconds.
     /// </summary>
     /// <param name="fraction">Fraction of arrivals to enclose, in (0, 1].</param>
@@ -267,7 +267,7 @@ public sealed class ArrivalTimePeak
     /// <para>
     /// NaN rather than infinity, because absent is what this surface means by "there is no
     /// answer here": <c>FiniteDoubleConverter</c> writes a non-finite double as null, so
-    /// both would serialise the same, and NaN does not invite arithmetic that would
+    /// both would serialize the same, and NaN does not invite arithmetic that would
     /// propagate silently. It is the rule already applied to an undefined Twiss orientation,
     /// to a peak width with fewer than two arrivals, and to an energy drift with no scale.
     /// </para>

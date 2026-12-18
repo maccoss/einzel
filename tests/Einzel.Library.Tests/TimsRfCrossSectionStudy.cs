@@ -37,7 +37,7 @@ namespace Einzel.Library.Tests;
 /// measured rather than asserted: the field magnitude of a pure quadrupole depends on
 /// radius alone, and the 12-pole breaks that by an amount going as <c>(r/r0)^4</c>. At the
 /// radius the confined cloud actually occupies that variation is parts in ten thousand; at
-/// the bore it is tens of per cent, where the density is nothing.
+/// the bore it is tens of percent, where the density is nothing.
 /// </para>
 /// </remarks>
 public sealed class TimsRfCrossSectionStudy(ITestOutputHelper output)
@@ -56,7 +56,7 @@ public sealed class TimsRfCrossSectionStudy(ITestOutputHelper output)
     /// <remarks>
     /// A polygon with two vertex runs — the inner arc one way, the outer arc back — repeated
     /// four times with the segment index binding the angle. Angles are in half turns, as
-    /// <c>cosPi</c> takes them, so a segment centred on a quarter turn is centred to the bit.
+    /// <c>cosPi</c> takes them, so a segment centered on a quarter turn is centered to the bit.
     /// </remarks>
     private static string Document(double gapMm, double cellMm) =>
         $$"""
@@ -208,7 +208,7 @@ public sealed class TimsRfCrossSectionStudy(ITestOutputHelper output)
             var closedForm = (1.0 / 3.0) * Math.Pow(radiusMm / BoreMm, 4);
 
             // Every odd order and every even order that is not 2 mod 4 must vanish by the
-            // four-fold antisymmetry; the largest of them is the discretisation's own noise.
+            // four-fold antisymmetry; the largest of them is the discretization's own noise.
             var forbidden = Forbidden.Max(n => m[n]) / m[2];
 
             output.WriteLine($"r = {radiusMm:F1} mm: A6/A2 = {ratio:F5} against (1/3)(r/r0)^4 = {closedForm:F5}; A10/A2 = {m[10] / m[2]:E2}; largest forbidden order {forbidden:E2} of A2");

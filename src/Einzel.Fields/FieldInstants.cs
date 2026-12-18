@@ -17,13 +17,13 @@ public static class FieldInstants
     /// <param name="seconds">The instant.</param>
     /// <param name="periodSeconds">The period.</param>
     /// <returns>
-    /// True where neighbouring doubles at the instant are no further apart than
+    /// True where neighboring doubles at the instant are no further apart than
     /// <see cref="ResolutionFraction"/> of the period.
     /// </returns>
     public static bool Resolvable(double seconds, double periodSeconds) =>
         Places(Spacing(seconds), periodSeconds);
 
-    // How far apart neighbouring doubles are at an instant, and whether that spacing places an
+    // How far apart neighboring doubles are at an instant, and whether that spacing places an
     // instant in a period: one computation and one test, shared by the question and the refusal,
     // so the number a refusal quotes is the number that was tested.
     private static double Spacing(double seconds) => Math.Abs(double.BitIncrement(seconds) - seconds);
@@ -39,7 +39,7 @@ public static class FieldInstants
     /// <param name="path">Where the error is located: the flag, as a JSON Pointer.</param>
     /// <exception cref="EinzelException">The instant is refused.</exception>
     /// <remarks>
-    /// Asks how far apart neighbouring doubles are at that instant: when it is more than
+    /// Asks how far apart neighboring doubles are at that instant: when it is more than
     /// <see cref="ResolutionFraction"/> of the fastest drive period, the phase drawn is
     /// whichever one the rounding lands on - at 1e300 microseconds on a 1 MHz drive, any phase
     /// at all. A field with no drive has no phase to lose and is never refused here. One check
@@ -76,7 +76,7 @@ public static class FieldInstants
                 Path = path,
                 Constraint = string.Create(
                     CultureInfo.InvariantCulture,
-                    $"the instant {us:G6} us is too late to place in the drive's cycle: neighbouring instants there are {spacing * 1e6:G3} us apart, more than {ResolutionFraction:G1} of the fastest drive period ({period * 1e6:G6} us), so the phase drawn would be decided by rounding"),
+                    $"the instant {us:G6} us is too late to place in the drive's cycle: neighboring instants there are {spacing * 1e6:G3} us apart, more than {ResolutionFraction:G1} of the fastest drive period ({period * 1e6:G6} us), so the phase drawn would be decided by rounding"),
                 Observed = new ObservedValue(us, "us"),
                 Suggestion = "give an earlier instant at the same phase: a driven field repeats every period, so it draws the same field",
             });

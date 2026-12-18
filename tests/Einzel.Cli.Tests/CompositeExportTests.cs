@@ -97,9 +97,9 @@ public sealed class CompositeExportTests : IDisposable
         return File.ReadAllText(document.RootElement.GetProperty("artifacts")[0].GetString()!);
     }
 
-    private static JsonElement ProbeAt(string model, double[] metres, string? atUs)
+    private static JsonElement ProbeAt(string model, double[] meters, string? atUs)
     {
-        var mm = string.Join(",", metres.Select(v => (v * 1e3).ToString("R", CultureInfo.InvariantCulture)));
+        var mm = string.Join(",", meters.Select(v => (v * 1e3).ToString("R", CultureInfo.InvariantCulture)));
         string[] args = atUs is null
             ? ["probe", model, "--at-mm", mm, "--json"]
             : ["probe", model, "--at-mm", mm, "--at-us", atUs, "--json"];
@@ -141,13 +141,21 @@ public sealed class CompositeExportTests : IDisposable
     [Fact]
     public void AStaticFieldIsWrittenAsPotentialAndFieldAndMatchesTheProbeNodeByNode()
     {
+        // The center tube stopped exactly on the grounded edge, so that the solve has a finding
+        // for the file to carry; the template itself ends a cell past it and has none.
         var model = Model("template", "einzel-lens");
+        var text = File.ReadAllText(model);
+        var flush = text.Replace("outerRadius + cellSize", "outerRadius", StringComparison.Ordinal);
+
+        Assert.NotEqual(text, flush);
+        File.WriteAllText(model, flush);
+
         var volume = Read(Export(model, "--step-mm", "4"));
 
         Assert.Equal(volume.Counts[0] * volume.Counts[1] * volume.Counts[2], volume.Potential.Length);
         Assert.Equal(3 * volume.Potential.Length, volume.Field.Length);
         Assert.Contains("potential_V in volts", volume.Header);
-        Assert.Contains("E_V_per_m in volts per metre", volume.Header);
+        Assert.Contains("E_V_per_m in volts per meter", volume.Header);
         Assert.Contains("instant: none", volume.Header);
 
         // The solve's own warning rides in the file's header (GRD-2), as the plain export's does.

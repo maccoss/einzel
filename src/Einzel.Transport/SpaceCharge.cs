@@ -8,8 +8,8 @@ namespace Einzel.Transport;
 /// matters.
 /// </summary>
 /// <param name="Population">Ions in the physical packet.</param>
-/// <param name="EffectiveRadiusM">The radius of the uniform sphere the packet was modelled as.</param>
-/// <param name="PotentialVolts">Centre-to-surface potential difference across the packet.</param>
+/// <param name="EffectiveRadiusM">The radius of the uniform sphere the packet was modeled as.</param>
+/// <param name="PotentialVolts">Center-to-surface potential difference across the packet.</param>
 /// <param name="EnergyFraction">That potential as a fraction of the beam energy.</param>
 /// <param name="TimingFraction">
 /// The flight-time error it implies, as a fraction of the flight time.
@@ -55,7 +55,7 @@ public sealed record SpaceChargeEstimate(
 /// <para>
 /// Deliberately an estimate rather than a simulation. It costs no trajectories, it
 /// is arithmetic on the declared packet, and it is only ever used to say "this
-/// matters, and the engine is not modelling it". A real treatment advances every
+/// matters, and the engine is not modeling it". A real treatment advances every
 /// ion together and recomputes their shared field each step, which is Phase 3 and
 /// a different program.
 /// </para>
@@ -71,7 +71,7 @@ public sealed record SpaceChargeEstimate(
 /// </remarks>
 public static class SpaceCharge
 {
-    /// <summary>Vacuum permittivity, in farads per metre.</summary>
+    /// <summary>Vacuum permittivity, in farads per meter.</summary>
     public const double PermittivitySi = 8.8541878128e-12;
 
     /// <summary>
@@ -89,8 +89,8 @@ public static class SpaceCharge
     /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
     /// <remarks>
     /// <para>
-    /// The packet is modelled as a uniform sphere carrying the whole charge, whose
-    /// centre sits above its surface by Nq/(8 pi eps0 R). That is an
+    /// The packet is modeled as a uniform sphere carrying the whole charge, whose
+    /// center sits above its surface by Nq/(8 pi eps0 R). That is an
     /// order-of-magnitude screen and is meant to be: a real packet is neither
     /// uniform nor spherical, and getting the shape factor right would be
     /// precision spent on a number whose only job is to cross a threshold.
@@ -129,7 +129,7 @@ public static class SpaceCharge
 
         // Absent rather than infinite when there is no energy to be a fraction of.
         // An infinity is not a large number here, it is a missing one - and it
-        // reaches a JSON serialiser that cannot write either, which is how this
+        // reaches a JSON serializer that cannot write either, which is how this
         // class of bug has surfaced three times in this codebase now.
         if (Math.Abs(accelerationPotentialVolts) <= 0.0)
         {
@@ -149,10 +149,10 @@ public static class SpaceCharge
     /// The fractional flight-time error a packet's own charge implies, by the
     /// mechanism that actually dominates.
     /// </summary>
-    /// <param name="potentialVolts">The packet's centre-to-surface self-potential.</param>
+    /// <param name="potentialVolts">The packet's center-to-surface self-potential.</param>
     /// <param name="radiusM">The packet's effective radius.</param>
     /// <param name="species">The ion, for its charge and mass.</param>
-    /// <param name="beamSpeedSi">How fast the packet is travelling.</param>
+    /// <param name="beamSpeedSi">How fast the packet is traveling.</param>
     /// <param name="flightTimeSeconds">How long it flies, or zero if not known.</param>
     /// <returns>The fraction of the flight time.</returns>
     /// <remarks>
@@ -180,7 +180,7 @@ public static class SpaceCharge
     /// flight time. Over a long one it saturates at the escape value. Taking the
     /// minimum keeps a sparse packet on a short flight from being reported as
     /// catastrophic, which the escape value alone would do: two ions half a
-    /// millimetre apart reach 1 m/s of relative speed <em>eventually</em>, and
+    /// millimeter apart reach 1 m/s of relative speed <em>eventually</em>, and
     /// eventually is 200 times the flight.
     /// </para>
     /// <para>
@@ -204,7 +204,7 @@ public static class SpaceCharge
         var charge = Math.Abs(species.ChargeSi);
 
         // The field at the surface of a uniformly charged sphere is twice the
-        // centre-to-surface potential over the radius.
+        // center-to-surface potential over the radius.
         var acceleration = 2.0 * charge * potentialVolts / (species.MassSi * radiusM);
 
         var escape = Math.Sqrt(2.0 * charge * potentialVolts / species.MassSi);
@@ -240,8 +240,8 @@ public static class SpaceCharge
         double timingFraction,
         double flightTimeSeconds = 0.0)
     {
-        var metres = radius.SiValue;
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(metres);
+        var meters = radius.SiValue;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(meters);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(timingFraction);
 
         var charge = Math.Abs(species.ChargeSi);
@@ -259,7 +259,7 @@ public static class SpaceCharge
         var fromEscape = relative * relative * species.MassSi / (2.0 * charge);
 
         // Linear branch: relative = 2 q phi T / (m r).
-        var fromLinear = relative * species.MassSi * metres / (2.0 * charge * flightTimeSeconds);
+        var fromLinear = relative * species.MassSi * meters / (2.0 * charge * flightTimeSeconds);
 
         // The larger, not the smaller. The forward estimate takes the minimum of
         // the two mechanisms, and min(a, b) is within budget as soon as *either*
@@ -270,6 +270,6 @@ public static class SpaceCharge
             ? Math.Max(fromEscape, fromLinear)
             : fromEscape;
 
-        return potential * 8.0 * Math.PI * PermittivitySi * metres / charge;
+        return potential * 8.0 * Math.PI * PermittivitySi * meters / charge;
     }
 }

@@ -227,7 +227,7 @@ public sealed class SequencerTests(ITestOutputHelper output)
     [Fact]
     public void StagesSharingAPatternShareTheirSolve()
     {
-        // A trap that fills and then extracts usually energises the same electrodes
+        // A trap that fills and then extracts usually energizes the same electrodes
         // at different voltages, and paying for the same solve twice would be
         // paying for the sequencer rather than for the physics.
         var solve = Geometry(

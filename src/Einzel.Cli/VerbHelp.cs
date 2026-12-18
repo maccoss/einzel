@@ -1,3 +1,4 @@
+using Einzel.Core.Model;
 using System.Text;
 
 namespace Einzel.Cli;
@@ -157,7 +158,7 @@ public sealed record VerbHelp(IReadOnlyList<VerbHelpEntry> Verbs)
     internal static IReadOnlyList<string> Lines(string key, string usage)
     {
         // The spelling the help lists; the other is kept working and not advertised.
-        var listed = key == "optimize" ? "optimise" : key;
+        var listed = key == LegacySpelling.OptimizeVerb ? "optimize" : key;
         var lines = usage.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
 
         foreach (var name in new[] { listed, listed.Split(' ')[0] })

@@ -36,7 +36,7 @@ public sealed class PacketGasTests(ITestOutputHelper output)
     /// samplers are the same, the kinematics are the same, only the stepping is shared.
     /// </summary>
     [Fact]
-    public void APacketThermalisesToTheGasTemperature()
+    public void APacketThermalizesToTheGasTemperature()
     {
         var gas = Nitrogen(1.0);
         var species = IonSpecies.FromMassToCharge(500.0, 1);
@@ -145,17 +145,17 @@ public sealed class PacketGasTests(ITestOutputHelper output)
 
     private static double RmsRadius(PhaseState[] cloud)
     {
-        var centre = default(Vec3);
+        var center = default(Vec3);
         foreach (var one in cloud)
         {
-            centre += one.Position;
+            center += one.Position;
         }
 
-        centre *= 1.0 / cloud.Length;
+        center *= 1.0 / cloud.Length;
         var sum = 0.0;
         foreach (var one in cloud)
         {
-            sum += (one.Position - centre).LengthSquared;
+            sum += (one.Position - center).LengthSquared;
         }
 
         return Math.Sqrt(sum / cloud.Length);

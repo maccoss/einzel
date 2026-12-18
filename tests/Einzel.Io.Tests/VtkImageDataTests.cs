@@ -10,7 +10,7 @@ namespace Einzel.Io.Tests;
 /// <remarks>
 /// The format this engine already writes, so the reader is checked against the
 /// writer as well as against hand-written documents. Reading a <em>format</em>
-/// carries no licence obligation; linking a library would (RND-13), which is why
+/// carries no license obligation; linking a library would (RND-13), which is why
 /// there is a reader here at all.
 /// </remarks>
 public sealed class VtkImageDataTests(ITestOutputHelper output)

@@ -33,7 +33,7 @@ public interface IGasFlow
     /// </remarks>
     bool IsMoving { get; }
 
-    /// <summary>The fastest bulk speed anywhere, in metres per second.</summary>
+    /// <summary>The fastest bulk speed anywhere, in meters per second.</summary>
     /// <remarks>
     /// What a stability limit is taken against. A step small enough for the fastest
     /// gas anywhere is small enough everywhere, and taking the bound from the flow
@@ -41,15 +41,15 @@ public interface IGasFlow
     /// </remarks>
     double FastestSpeedSi { get; }
 
-    /// <summary>Bulk velocity of the neutral gas at a point, in metres per second.</summary>
-    /// <param name="point">Where, in metres.</param>
+    /// <summary>Bulk velocity of the neutral gas at a point, in meters per second.</summary>
+    /// <param name="point">Where, in meters.</param>
     /// <returns>The velocity.</returns>
     Vec3 VelocityAt(in Vec3 point);
 
     /// <summary>
     /// Whether this flow actually has data at a point, rather than extrapolating.
     /// </summary>
-    /// <param name="point">The point, in metres.</param>
+    /// <param name="point">The point, in meters.</param>
     /// <returns><see langword="true"/> where the flow is defined.</returns>
     /// <remarks>
     /// True everywhere for a flow given as a formula, and only inside its own box for
@@ -64,7 +64,7 @@ public interface IGasFlow
 /// <summary>
 /// A gas moving everywhere at one declared velocity.
 /// </summary>
-/// <param name="VelocitySi">The bulk velocity, in metres per second.</param>
+/// <param name="VelocitySi">The bulk velocity, in meters per second.</param>
 /// <remarks>
 /// What <c>transport.gas.driftVelocity</c> means. It is the honest reading of a
 /// single declared vector, and it is right wherever the flow is a stream through a

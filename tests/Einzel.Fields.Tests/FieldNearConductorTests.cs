@@ -83,9 +83,9 @@ public sealed class FieldNearConductorTests(ITestOutputHelper output)
                 new CompiledElectrode
                 {
                     Name = "rod",
-                    Shape = ElectrodeShape.Disc,
-                    CentreX = 0.0,
-                    CentreY = 0.0,
+                    Shape = ElectrodeShape.Disk,
+                    CenterX = 0.0,
+                    CenterY = 0.0,
                     Radius = InnerRadius,
                     Potential = Applied,
                 },
@@ -764,7 +764,7 @@ public sealed class FieldNearConductorTests(ITestOutputHelper output)
         var h = grid.SpacingX;
 
         // Two points 2e-7 of a cell apart, against the field ten cells of free space would
-        // hold between the body and earth.
+        // hold between the body and ground.
         var apart = 1e-7 * h;
         var nominal = Applied / (10.0 * h);
 
@@ -1005,7 +1005,7 @@ public sealed class FieldNearConductorTests(ITestOutputHelper output)
     {
         const double Bore = 0.005;
         const double Wall = 0.012;
-        const double Centre = 500.0;
+        const double Center = 500.0;
 
         static CompiledElectrode Tube(string name, double from, double to, double potential) => new()
         {
@@ -1021,7 +1021,7 @@ public sealed class FieldNearConductorTests(ITestOutputHelper output)
             Symmetry = SolveSymmetry.Cylindrical,
             BottomEdge = BoundaryKind.Neumann,
             Tolerance = 1e-10,
-            Electrodes = [Tube("entrance", 0.0, 0.030, 0.0), Tube("centre", 0.036, 0.060, Centre), Tube("exit", 0.066, 0.1, 0.0)],
+            Electrodes = [Tube("entrance", 0.0, 0.030, 0.0), Tube("center", 0.036, 0.060, Center), Tube("exit", 0.066, 0.1, 0.0)],
         };
 
         var grid = GeometryBuilder.BuildGrid(solve);
@@ -1057,10 +1057,10 @@ public sealed class FieldNearConductorTests(ITestOutputHelper output)
             }
         }
 
-        output.WriteLine($"{grid.CountX} by {grid.CountY} nodes: free space reads {lowest:F4} to {highest:F4} V between tubes at 0 and {Centre:F0} V");
+        output.WriteLine($"{grid.CountX} by {grid.CountY} nodes: free space reads {lowest:F4} to {highest:F4} V between tubes at 0 and {Center:F0} V");
 
-        Assert.True(lowest > -1e-4 * Centre, $"the interpolant reads {lowest:F3} V, below everything applied");
-        Assert.True(highest < (1.0 + 1e-4) * Centre, $"the interpolant reads {highest:F3} V, above everything applied");
+        Assert.True(lowest > -1e-4 * Center, $"the interpolant reads {lowest:F3} V, below everything applied");
+        Assert.True(highest < (1.0 + 1e-4) * Center, $"the interpolant reads {highest:F3} V, above everything applied");
     }
 
     /// <summary>

@@ -73,7 +73,7 @@ internal sealed class PonderomotiveWellCache
 
     /// <summary>The effective potential at a node, in volts.</summary>
     /// <param name="node">The node's flat index.</param>
-    /// <param name="position">The node's position, in metres.</param>
+    /// <param name="position">The node's position, in meters.</param>
     /// <returns>The potential.</returns>
     /// <remarks>
     /// The same sum <see cref="PonderomotiveField.PotentialAt"/> forms, with the well
@@ -81,9 +81,9 @@ internal sealed class PonderomotiveWellCache
     /// </remarks>
     public double PotentialAt(int node, in Vec3 position) => Total(0, node, in position);
 
-    /// <summary>The effective field at a node, in volts per metre.</summary>
+    /// <summary>The effective field at a node, in volts per meter.</summary>
     /// <param name="node">The node's flat index.</param>
-    /// <param name="position">The node's position, in metres.</param>
+    /// <param name="position">The node's position, in meters.</param>
     /// <returns>The field vector.</returns>
     /// <remarks>
     /// Written out rather than delegated, because it has to be the same arithmetic in

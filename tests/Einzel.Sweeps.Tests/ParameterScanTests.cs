@@ -11,7 +11,7 @@ namespace Einzel.Sweeps.Tests;
 /// parameters, so the curve is known exactly and only the driver is under test.
 /// </summary>
 /// <remarks>
-/// The third driver beside the sweep and the optimiser, and the one every curve
+/// The third driver beside the sweep and the optimizer, and the one every curve
 /// this engine has produced so far was hand-written for: the low-mass cut-off
 /// scans, the extraction-slot scan, the drift-length scan. What those did not have
 /// was a manifest, a result file, or a form an agent could write.

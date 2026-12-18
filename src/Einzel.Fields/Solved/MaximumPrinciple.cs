@@ -23,7 +23,7 @@ namespace Einzel.Fields.Solved;
 /// how well the iteration satisfied its own equations; it does not say they were the right
 /// equations, and it is relative to where the iteration started. Letting a coarsening descend
 /// past where a thin electrode is still represented gave 486 V in a box whose electrodes held
-/// 100, reported as converged at a healthy factor; four discs in a box reached 1e134 V. Both
+/// 100, reported as converged at a healthy factor; four disks in a box reached 1e134 V. Both
 /// were caught by tests asserting this principle and by the coarsening guard, and neither by
 /// a run - the verb that prints a solve's peak potential compared it with nothing.
 /// </para>

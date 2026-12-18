@@ -124,7 +124,7 @@ public sealed class Solver3DTests(ITestOutputHelper output)
             $"{cells,3} cells   {report.Cycles,3} cycles   factor {report.ConvergenceFactor:F4}");
 
         Assert.True(report.Converged);
-        Assert.True(report.Cycles < 30, $"{report.Cycles} cycles at {cells} cells is not multigrid behaviour");
+        Assert.True(report.Cycles < 30, $"{report.Cycles} cycles at {cells} cells is not multigrid behavior");
     }
 
     [Fact]

@@ -209,7 +209,7 @@ public sealed class HeldMaskTests(ITestOutputHelper output) : IDisposable
     [Theory]
     [InlineData("a face moved a micrometer")]
     [InlineData("a radius a micrometer larger")]
-    [InlineData("a disc moved a micrometer")]
+    [InlineData("a disk moved a micrometer")]
     [InlineData("a hole a micrometer wider")]
     [InlineData("a vertex moved a micrometer")]
     [InlineData("a finer cell")]
@@ -556,21 +556,21 @@ public sealed class HeldMaskTests(ITestOutputHelper output) : IDisposable
                             ["subtract"] = new JsonArray(new JsonObject
                             {
                                 ["shape"] = "cylinder", ["axis"] = "z",
-                                ["centreX"] = Q(7.5), ["centreY"] = Q(7.1), ["radius"] = Q(0.9),
+                                ["centerX"] = Q(7.5), ["centerY"] = Q(7.1), ["radius"] = Q(0.9),
                                 ["lower"] = Q(5.8), ["upper"] = Q(10.7),
                             }),
                         },
                         new JsonObject
                         {
                             ["name"] = "rod", ["shape"] = "cylinder", ["axis"] = "z",
-                            ["centreX"] = Q(11.3), ["centreY"] = Q(8.2), ["radius"] = Q(1.3),
+                            ["centerX"] = Q(11.3), ["centerY"] = Q(8.2), ["radius"] = Q(1.3),
                             ["lower"] = Q(3.3), ["upper"] = Q(12.7),
                             ["potential"] = Q(-60.0, "V"),
                         },
                         new JsonObject
                         {
                             ["name"] = "bead", ["shape"] = "sphere",
-                            ["centreX"] = Q(4.1), ["centreY"] = Q(11.2), ["centreZ"] = Q(4.3), ["radius"] = Q(1.2),
+                            ["centerX"] = Q(4.1), ["centerY"] = Q(11.2), ["centerZ"] = Q(4.3), ["radius"] = Q(1.2),
                             ["potential"] = Q(35.0, "V"),
                         },
                         new JsonObject
@@ -620,12 +620,12 @@ public sealed class HeldMaskTests(ITestOutputHelper output) : IDisposable
                 break;
 
             case "a sphere moved a micrometer":
-                Electrode(model, "bead")["centreZ"]!["value"] = 4.3 + micrometer;
+                Electrode(model, "bead")["centerZ"]!["value"] = 4.3 + micrometer;
                 break;
 
-            // Each axis of a centre is its own number, so each is moved somewhere.
+            // Each axis of a center is its own number, so each is moved somewhere.
             case "a sphere moved a micrometer along x":
-                Electrode(model, "bead")["centreX"]!["value"] = 4.1 + micrometer;
+                Electrode(model, "bead")["centerX"]!["value"] = 4.1 + micrometer;
                 break;
 
             case "a hole a micrometer wider":
@@ -633,7 +633,7 @@ public sealed class HeldMaskTests(ITestOutputHelper output) : IDisposable
                 break;
 
             case "a hole moved a micrometer":
-                Electrode(model, "block")["subtract"]![0]!["centreY"]!["value"] = 7.1 + micrometer;
+                Electrode(model, "block")["subtract"]![0]!["centerY"]!["value"] = 7.1 + micrometer;
                 break;
 
             case "a hole removed":
@@ -714,13 +714,13 @@ public sealed class HeldMaskTests(ITestOutputHelper output) : IDisposable
                             ["potential"] = Q(100.0, "V"),
                             ["subtract"] = new JsonArray(new JsonObject
                             {
-                                ["shape"] = "disc", ["centreX"] = Q(5.4), ["centreY"] = Q(6.6), ["radius"] = Q(1.1),
+                                ["shape"] = "disk", ["centerX"] = Q(5.4), ["centerY"] = Q(6.6), ["radius"] = Q(1.1),
                             }),
                         },
                         new JsonObject
                         {
-                            ["name"] = "rod", ["shape"] = "disc",
-                            ["centreX"] = Q(11.3), ["centreY"] = Q(10.2), ["radius"] = Q(1.3),
+                            ["name"] = "rod", ["shape"] = "disk",
+                            ["centerX"] = Q(11.3), ["centerY"] = Q(10.2), ["radius"] = Q(1.3),
                             ["potential"] = Q(-60.0, "V"),
                         },
                         new JsonObject
@@ -769,8 +769,8 @@ public sealed class HeldMaskTests(ITestOutputHelper output) : IDisposable
                 PlaneElectrode(model, "rod")["radius"]!["value"] = 1.3 + micrometer;
                 break;
 
-            case "a disc moved a micrometer":
-                PlaneElectrode(model, "rod")["centreX"]!["value"] = 11.3 + micrometer;
+            case "a disk moved a micrometer":
+                PlaneElectrode(model, "rod")["centerX"]!["value"] = 11.3 + micrometer;
                 break;
 
             case "a hole a micrometer wider":

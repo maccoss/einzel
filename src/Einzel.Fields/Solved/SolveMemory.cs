@@ -17,7 +17,7 @@ namespace Einzel.Fields.Solved;
 /// process runs higher: 390 bytes a node on the Astral at a 4 mm cell against a live 242.
 /// Under a hard heap limit the same solve completed at 279 MiB and ran out at 275, against a
 /// live peak of 259, so the collector gives the garbage back when it has to, and the live set
-/// plus a few per cent is the floor.
+/// plus a few percent is the floor.
 /// </para>
 /// <para>
 /// <b>Stated beside the allocations it describes</b>, in <see cref="SolveMemoryModel"/>, so a
@@ -77,7 +77,7 @@ public sealed record SolveMemory(
 /// <item><description>
 /// first-tier code throughout, in a child process with <c>DOTNET_TC_CallCounting=0</c>
 /// (<c>FirstTierMemoryTests</c>): four rods at 66 k nodes <b>135.57</b> against 135.25, a sphere
-/// at 36 k <b>45.25</b> against 45.19 with its real cut arms - the same as optimised code reads
+/// at 36 k <b>45.25</b> against 45.19 with its real cut arms - the same as optimized code reads
 /// </description></item>
 /// </list>
 /// <para>
@@ -93,7 +93,7 @@ public sealed record SolveMemory(
 /// that recursed, which first-tier code keeps to the end of the method, so a build made before
 /// the solver was promoted held one array of the fine grid more. The statements said 143.25 and
 /// 51.2 then, and charged that array; "a build that misses the transient reads about 135",
-/// which this record used to say, was the optimised build holding what it should.
+/// which this record used to say, was the optimized build holding what it should.
 /// </para>
 /// <para>
 /// <b>Superseded: "not counted, an instant".</b> A sampler now and then read about 7 bytes a node
@@ -192,20 +192,20 @@ public static class SolveMemoryModel
     /// on a deep grid it is this one.
     /// </para>
     /// <para>
-    /// <b>The second cycle, not the first.</b> <c>GeometryBuilder3D.Coarsener</c> memoises each
+    /// <b>The second cycle, not the first.</b> <c>GeometryBuilder3D.Coarsener</c> memoizes each
     /// coarse mask by grid, so the first cycle builds them on its way down - at its fine
     /// restriction only the first level's mask exists - and from the second cycle on every one
-    /// of them is live throughout. A solve whose coarsener does not memoise holds fewer, and is
+    /// of them is live throughout. A solve whose coarsener does not memoize holds fewer, and is
     /// over-billed by the masks below the first level, 0.16 bytes a node.
     /// </para>
     /// <para>
     /// <b>This said 51.2, the deepest point of a cycle with every level's residual still held,
     /// and it was right only for first-tier code.</b> The V-cycle kept each level's residual
-    /// and coarse arrays as locals of the frame that recursed, which optimised code ends at
+    /// and coarse arrays as locals of the frame that recursed, which optimized code ends at
     /// their last use and first-tier code - what a method runs as until it has been called
     /// often enough to be recompiled - keeps to the end of the method. Measured with call
     /// counting off, so every method stays first-tier, the sphere's slope read 47.6 against 45.0
-    /// fully optimised; a solve that finished before the solver was promoted held the larger. Both
+    /// fully optimized; a solve that finished before the solver was promoted held the larger. Both
     /// read 45.0 now that the descent is in frames of its own. It then said 48.6, which left out
     /// the masks below the first level.
     /// </para>
@@ -319,10 +319,10 @@ public static class SolveMemoryModel
     /// <b>This said 143.25, with the fine residual held, and that was true of first-tier code
     /// only.</b> The V-cycle kept the residual as a local of the frame that went on to recurse,
     /// and first-tier code - what a method runs as until it has been called often enough to be
-    /// recompiled - keeps a local to the end of its method where optimised code ends it at its
+    /// recompiled - keeps a local to the end of its method where optimized code ends it at its
     /// last use. The first plane build in a process read 143.6 and every later one 135.6, which
     /// the sampler's record put down to catching or missing the copy; with call counting off,
-    /// so that nothing is ever promoted, every build read 143.4, and fully optimised every build
+    /// so that nothing is ever promoted, every build read 143.4, and fully optimized every build
     /// read 135.4. The residual is now restricted in a frame of its own and every tier reads
     /// 135.4; <c>FirstTierMemoryTests</c> measures a solve with promotion switched off to hold it.
     /// </para>

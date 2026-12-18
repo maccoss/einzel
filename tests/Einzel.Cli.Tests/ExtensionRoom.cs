@@ -33,7 +33,7 @@ internal static class ExtensionRoom
     /// <param name="name">The extension's name.</param>
     public static void Give(string projectRoot, string name)
     {
-        var path = Path.Combine(projectRoot, "extensions", name, ExtensionCatalogue.ManifestName);
+        var path = Path.Combine(projectRoot, "extensions", name, ExtensionCatalog.ManifestName);
         var manifest = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
 
         if (manifest["resources"] is not JsonObject resources)

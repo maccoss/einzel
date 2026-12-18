@@ -40,7 +40,7 @@ public enum AccuracyClass
     Trajectory,
 
     /// <summary>
-    /// Class S. A population: transmission itemised by loss surface, radial
+    /// Class S. A population: transmission itemized by loss surface, radial
     /// compression, transit-time distribution, thermalization.
     /// </summary>
     Statistical,
@@ -77,7 +77,7 @@ public enum FlightBasis
     /// </summary>
     ConvergenceLadder,
 
-    /// <summary>One ion, flown once, and its trajectory analysed.</summary>
+    /// <summary>One ion, flown once, and its trajectory analyzed.</summary>
     OneFlight,
 
     /// <summary>The declared ion count, flown independently through one solved field.</summary>
@@ -92,7 +92,7 @@ public enum FlightBasis
 /// <param name="Unit">The unit it is reported in.</param>
 /// <param name="Description">What it measures.</param>
 /// <param name="LargerIsBetter">
-/// Which way is better, so an optimisation need not restate it. A sign error in an
+/// Which way is better, so an optimization need not restate it. A sign error in an
 /// objective does not throw; it returns the worst design in the box and looks like
 /// a result.
 /// </param>
@@ -105,7 +105,7 @@ public enum FlightBasis
 /// Whether it is read off the run itself - a diffusive run, walked phase by phase through a
 /// sequenced model - rather than off flights of its own; see
 /// <see cref="FiguresOfMerit.ReadsTheSequencedRun"/>. Declared on the entry, so a figure added to
-/// the catalogue says it here rather than in a list kept somewhere else.
+/// the catalog says it here rather than in a list kept somewhere else.
 /// </param>
 public sealed record FigureOfMeritInfo(
     string Name, string Unit, string Description, bool LargerIsBetter,
@@ -127,7 +127,7 @@ public sealed record FigureOfMeritInfo(
 }
 
 /// <summary>
-/// The figures of merit a study or an optimisation can name in a file.
+/// The figures of merit a study or an optimization can name in a file.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -162,7 +162,7 @@ public static class FiguresOfMerit
     /// <summary>How wide an energy spread the ensemble figures sample, as a fraction.</summary>
     /// <remarks>
     /// <para>
-    /// Plus or minus three per cent, which is the acceptance the companion memo
+    /// Plus or minus three percent, which is the acceptance the companion memo
     /// asks a mirror to hold. A study may override it.
     /// </para>
     /// <para>
@@ -195,7 +195,7 @@ public static class FiguresOfMerit
     /// §12 lists neither, and assigning them a class to make the grouping tidy would
     /// weaken what the grouping says about the twelve that do belong to one.
     /// </remarks>
-    private static readonly FigureOfMeritInfo[] Catalogue =
+    private static readonly FigureOfMeritInfo[] Catalog =
     [
         new("flightTime", "us", "Arrival time at the detector, from a convergence study over three integrator tolerances.", false, AccuracyClass.Trajectory, FlightBasis.ConvergenceLadder),
         new("energyDrift", "1", "Largest relative departure of total energy over the flight. The ACC-4 budget is 1e-6; this is a diagnostic, not a design target.", false, AccuracyClass.None, FlightBasis.ConvergenceLadder),
@@ -203,17 +203,17 @@ public static class FiguresOfMerit
         new("transmission", "1", "Fraction of launched ions that reach the detector.", true, AccuracyClass.Statistical, FlightBasis.Ensemble),
         new("arrivalSpread", "ns", "Full width at half maximum of the arrival-time peak, from the source cloud.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
         new("turnAroundTime", "ns", "The part of the arrival spread imposed before the ion leaves, by the thermal velocity of the source. What limits a pulsed extraction.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
-        new("emittance", "um", "Geometric emittance of the arriving packet in its wider transverse plane. A micrometre is a millimetre-milliradian, so the number reads in the conventional unit. Smaller passes through a smaller aperture.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
-        new("normalisedEmittance", "um", "The same area measured against transverse momentum, so it survives acceleration. The figure to compare a source by, since a geometric emittance can be improved by acceleration alone.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
+        new("emittance", "um", "Geometric emittance of the arriving packet in its wider transverse plane. A micrometer is a millimeter-milliradian, so the number reads in the conventional unit. Smaller passes through a smaller aperture.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
+        new("normalizedEmittance", "um", "The same area measured against transverse momentum, so it survives acceleration. The figure to compare a source by, since a geometric emittance can be improved by acceleration alone.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
         new("confined", "1", "Fraction of launched ions still inside at the end of the run: neither struck on a surface nor escaped past the detector. What a trap is measured by, since a trapped ion by definition never arrives anywhere.", true, AccuracyClass.Statistical, FlightBasis.Ensemble),
         new("transitTime", "us", "Mean time for a diffusive run's density to reach the collecting boundary, weighted by how much arrived in each bin. What a density has instead of a flight time.", false, AccuracyClass.Statistical, FlightBasis.Cloud, ReadsTheRun: true),
         new("radialSpread", "mm", "Population-weighted standard deviation of a diffusive run's density across the direction of travel, about the packet's own centroid - radial in an axisymmetric solve, transverse in a cross-section. What confinement is measured by: a guide that holds its ions keeps this bounded, and one that does not lets it grow as the square root of time. Lower is tighter, but a floor set by the temperature and the well depth means zero is not the target.", false, AccuracyClass.Statistical, FlightBasis.Cloud),
-        new("mobilityResolvingPower", "1", "Mobility resolving power K/dK of a trapped ion mobility analyser's elution scan, read as V/dV: the ramped parameter's value at the peak of the arrival-time distribution, over how far that parameter moves during the peak's full width at half maximum. The peak is the ion-weighted mean arrival and the width is the Gaussian-equivalent 2 sqrt(2 ln 2) sigma, because the arrivals are binned at the density solver's own step and a literal half-maximum of that histogram is lumpy. Equals K/dK on the assumption that the release parameter goes as 1/K, which holds when it scales a field linear in position - a tunnel's exit potential does. Needs a diffusive model whose sequence ramps exactly one parameter; a held field releases nothing and has no scan to resolve against.", true, AccuracyClass.Boundary, FlightBasis.Cloud, ReadsTheRun: true),
-        new("meanKineticEnergy", "eV", "Mean kinetic energy of the ions still in flight at the end, over the source cloud. The survivors rather than the arrivals, because a thermalised packet has no preferred direction and selecting on arrival would select the fast ones. Against a gas this is what equipartition fixes at (3/2)kT, which is the sharpest check the collision models have - and it is a target rather than something to maximise.", false, AccuracyClass.Statistical, FlightBasis.Cloud),
-        new("focusingC1", "1", "Magnitude of the first-order time-energy coefficient c1 in T/T0 = 1 + c1 d + c2 d^2 + ..., where d is the fractional energy offset. Zero is a first-order energy focus, which is what a multi-reflection analyser is tuned to; a mirror with c1 uncancelled has a resolving power falling as one over the energy spread rather than as its square. Reported as a magnitude because the target is zero from either side, and because an optimiser minimising a signed coefficient would drive it to minus infinity. Measured from a deterministic energy scan, never from a declared cloud - the scan is designed rather than drawn.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
-        new("focusingC2", "1", "The same for the second-order coefficient c2. A single-stage mirror at its first-order focus has c2 of order one half; a two-stage mirror cancels it too and its resolving power falls only as the cube of the energy spread. Minimise this AFTER c1, or combine the two in a Python objective - a weighted sum of the two is a design choice rather than a figure this build should pick for you.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
-        new("focusingC3", "1", "The same for the third-order coefficient c3. With c1 and c2 both cancelled this is what binds, and a mirror pair holding all three near zero is what the literature calls a third-order temporal focus - the regime the Astral's mirrors are published as operating in. The fit is cubic, so this is its highest coefficient and the one most exposed to the fit residual; read it with focusing.fit-residual in view.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
-        new("energyPlateau", "1", "Peak-to-peak excursion of the flight time across the declared energy spread, as a fraction of the nominal flight time - the quantity a multi-reflection mirror's plateau condition bounds, and what resolving power over that window is one over twice. Read from the raw energy scan with no fit, so a plateau with a dip in the middle is measured as wide as it is. Prefer this to resolvingPower as an optimiser objective for a mirror: the half-maximum width of a parabolic peak is flat near its own optimum and a search collapses onto a point without settling. The uncertainty carried is the largest step between adjacent samples, a bound on what the grid could have missed.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
+        new("mobilityResolvingPower", "1", "Mobility resolving power K/dK of a trapped ion mobility analyzer's elution scan, read as V/dV: the ramped parameter's value at the peak of the arrival-time distribution, over how far that parameter moves during the peak's full width at half maximum. The peak is the ion-weighted mean arrival and the width is the Gaussian-equivalent 2 sqrt(2 ln 2) sigma, because the arrivals are binned at the density solver's own step and a literal half-maximum of that histogram is lumpy. Equals K/dK on the assumption that the release parameter goes as 1/K, which holds when it scales a field linear in position - a tunnel's exit potential does. Needs a diffusive model whose sequence ramps exactly one parameter; a held field releases nothing and has no scan to resolve against.", true, AccuracyClass.Boundary, FlightBasis.Cloud, ReadsTheRun: true),
+        new("meanKineticEnergy", "eV", "Mean kinetic energy of the ions still in flight at the end, over the source cloud. The survivors rather than the arrivals, because a thermalized packet has no preferred direction and selecting on arrival would select the fast ones. Against a gas this is what equipartition fixes at (3/2)kT, which is the sharpest check the collision models have - and it is a target rather than something to maximize.", false, AccuracyClass.Statistical, FlightBasis.Cloud),
+        new("focusingC1", "1", "Magnitude of the first-order time-energy coefficient c1 in T/T0 = 1 + c1 d + c2 d^2 + ..., where d is the fractional energy offset. Zero is a first-order energy focus, which is what a multi-reflection analyzer is tuned to; a mirror with c1 uncanceled has a resolving power falling as one over the energy spread rather than as its square. Reported as a magnitude because the target is zero from either side, and because an optimizer minimizing a signed coefficient would drive it to minus infinity. Measured from a deterministic energy scan, never from a declared cloud - the scan is designed rather than drawn.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
+        new("focusingC2", "1", "The same for the second-order coefficient c2. A single-stage mirror at its first-order focus has c2 of order one half; a two-stage mirror cancels it too and its resolving power falls only as the cube of the energy spread. Minimize this AFTER c1, or combine the two in a Python objective - a weighted sum of the two is a design choice rather than a figure this build should pick for you.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
+        new("focusingC3", "1", "The same for the third-order coefficient c3. With c1 and c2 both canceled this is what binds, and a mirror pair holding all three near zero is what the literature calls a third-order temporal focus - the regime the Astral's mirrors are published as operating in. The fit is cubic, so this is its highest coefficient and the one most exposed to the fit residual; read it with focusing.fit-residual in view.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
+        new("energyPlateau", "1", "Peak-to-peak excursion of the flight time across the declared energy spread, as a fraction of the nominal flight time - the quantity a multi-reflection mirror's plateau condition bounds, and what resolving power over that window is one over twice. Read from the raw energy scan with no fit, so a plateau with a dip in the middle is measured as wide as it is. Prefer this to resolvingPower as an optimizer objective for a mirror: the half-maximum width of a parabolic peak is flat near its own optimum and a search collapses onto a point without settling. The uncertainty carried is the largest step between adjacent samples, a bound on what the grid could have missed.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
         new("axisCrossing", "mm", "Where the nominal ion first crosses the x axis, as a position along x: the first point at which its offset across the axis, measured along the direction it was launched off axis, reaches zero. For a lens fed a parallel ray this is the focal point, and the focal length is it less the lens's principal plane. x is the axis of rotation of an axisymmetric solve and the beam axis of the lens templates. The crossing is landed on exactly, as a detector plane would be; the declared detector is not consulted. None where the ion starts on the axis, strikes something, never crosses it within the flight-time limit, or reaches the crossing plane off the axis (a skew ray, which passes the axis rather than crossing it). Refused for a run that steps a density in any phase, which has no ray.", false, AccuracyClass.Trajectory, FlightBasis.OneFlight),
         new("oscillationFrequencyX", "kHz", "Strongest periodic line in the ion's motion along x, over the whole record. Unlike secularFrequencyX this does not need a drive: it is the frequency of whatever the ion is actually doing, which for an electrostatic orbital trap is the axial oscillation the instrument measures mass by. In a driven field it will find the drive itself, which is why the secular figures exist separately and exclude it.", false, AccuracyClass.Boundary, FlightBasis.OneFlight),
         new("oscillationFrequencyY", "kHz", "The same along y.", false, AccuracyClass.Boundary, FlightBasis.OneFlight),
@@ -225,7 +225,7 @@ public static class FiguresOfMerit
 
     /// <summary>Every figure of merit that can be named, ordered by name.</summary>
     public static IReadOnlyList<FigureOfMeritInfo> All =>
-        [.. Catalogue.OrderBy(f => f.Name, StringComparer.Ordinal)];
+        [.. Catalog.OrderBy(f => f.Name, StringComparer.Ordinal)];
 
     /// <summary>How many flights one evaluation of a named figure costs.</summary>
     /// <param name="figureOfMerit">The figure the study names, or null for the default.</param>
@@ -243,7 +243,7 @@ public static class FiguresOfMerit
     {
         var info = figureOfMerit is null
             ? null
-            : Catalogue.FirstOrDefault(
+            : Catalog.FirstOrDefault(
                 f => string.Equals(f.Name, figureOfMerit, StringComparison.Ordinal));
 
         return (info?.Basis ?? FlightBasis.Ensemble) switch
@@ -265,7 +265,7 @@ public static class FiguresOfMerit
     {
         var info = figureOfMerit is null
             ? null
-            : Catalogue.FirstOrDefault(f => string.Equals(f.Name, figureOfMerit, StringComparison.Ordinal));
+            : Catalog.FirstOrDefault(f => string.Equals(f.Name, figureOfMerit, StringComparison.Ordinal));
 
         return (info?.Basis ?? FlightBasis.Ensemble) is FlightBasis.Cloud or FlightBasis.Ensemble;
     }
@@ -276,7 +276,7 @@ public static class FiguresOfMerit
     /// <exception cref="EinzelException">No figure of merit by that name.</exception>
     public static FigureOfMeritInfo Describe(string name)
     {
-        foreach (var candidate in Catalogue)
+        foreach (var candidate in Catalog)
         {
             if (string.Equals(candidate.Name, name, StringComparison.Ordinal))
             {
@@ -316,7 +316,7 @@ public static class FiguresOfMerit
     /// these figures are statistics of an ion cloud and only the fractions had a closed
     /// form; <see cref="Bootstrap"/> covers a width, a mean and a ratio alike, and assumes
     /// nothing about the distribution - which matters because an arrival-time peak is
-    /// measurably skew. What it does <em>not</em> measure is the discretisation, the
+    /// measurably skew. What it does <em>not</em> measure is the discretization, the
     /// integrator or the model, so the evidence names the sample size rather than claiming a
     /// confidence in the answer.
     /// </para>
@@ -540,7 +540,7 @@ public static class FiguresOfMerit
             "ns");
     }
 
-    /// <summary>Builds the evaluator a sweep or an optimiser drives.</summary>
+    /// <summary>Builds the evaluator a sweep or an optimizer drives.</summary>
     /// <param name="name">Which figure of merit.</param>
     /// <param name="energySpread">Fractional energy spread for the ensemble figures.</param>
     /// <param name="ions">How many ions the ensemble figures launch.</param>
@@ -581,7 +581,7 @@ public static class FiguresOfMerit
             "energyPlateau" => model => Plateau(model, energySpread, ions, report),
             "turnAroundTime" => model => TurnAround(model, report),
             "emittance" => model => PacketEmittance(model, report)?.Wider.GeometricM,
-            "normalisedEmittance" => model => PacketEmittance(model, report)?.Wider.NormalisedM,
+            "normalizedEmittance" => model => PacketEmittance(model, report)?.Wider.NormalizedM,
             "confined" => model => Confined(model, energySpread, ions, report),
             "meanKineticEnergy" => model => MeanKineticEnergy(model, report),
             "transitTime" => model => Transit(model, report),
@@ -598,7 +598,7 @@ public static class FiguresOfMerit
             {
                 Code = ErrorCodes.InternalError,
                 Path = "/figureOfMerit",
-                Constraint = $"'{info.Name}' is catalogued but has no evaluator",
+                Constraint = $"'{info.Name}' is catalogd but has no evaluator",
                 Suggestion = "this is a defect in einzel; please report it",
             }),
         };
@@ -732,7 +732,7 @@ public static class FiguresOfMerit
         // Richardson is why this direction and not the other: the best estimate is
         // the finest level and the uncertainty is how far the next-coarsest sits
         // from it, so reporting the coarse value with an interval around it would be
-        // centring the answer on the least accurate point available. The cost is
+        // centering the answer on the least accurate point available. The cost is
         // three integrations per evaluation instead of one, which a sweep pays.
         var study = FlightTimeStudy.Run(
             launch, species, field, settings, detector,
@@ -962,7 +962,7 @@ public static class FiguresOfMerit
                 $"the energy scan fits T/T0 = 1 + c1 d + ... and gives c{index + 1} = {value:E3} "
                 + $"with a standard error of {error:E3} (RMS residual {fit.ResidualOfFit:E3}), "
                 + "which is not small against the coefficient - the expansion may not have "
-                + "captured the behaviour, and the binding order should not be believed",
+                + "captured the behavior, and the binding order should not be believed",
                 Core.Results.WarningSeverity.Qualified));
         }
 
@@ -1251,7 +1251,7 @@ public static class FiguresOfMerit
         return new CloudFlight(
             // Null rather than a throw when fewer than two arrived. A peak needs two
             // points to have a width; the flight around it is still a result, and its
-            // itemised losses are most worth reading precisely when nothing arrived.
+            // itemized losses are most worth reading precisely when nothing arrived.
             arrivals.Count >= 2 ? ArrivalTimePeak.FromArrivals(arrivals, model.Cloud.Ions) : null,
             [.. arrived],
             [.. losses
@@ -1374,7 +1374,7 @@ public static class FiguresOfMerit
     /// <para>
     /// The softening length is the mean spacing between macroparticles, from the
     /// packet's own measured extent rather than from its declared spreads - a drawn
-    /// cloud is a sample, and its realised radius is what the sum is actually over.
+    /// cloud is a sample, and its realized radius is what the sum is actually over.
     /// </para>
     /// <para>
     /// Which method computes the mutual force is the model's choice and nothing here
@@ -1470,7 +1470,7 @@ public static class FiguresOfMerit
                 continue;
             }
 
-            // The same channels the independent path names, so a loss itemisation
+            // The same channels the independent path names, so a loss itemization
             // reads the same whether or not the ions pushed on each other.
             var channel = member.Outcome switch
             {
@@ -1520,7 +1520,7 @@ public static class FiguresOfMerit
     internal static Transport.Interaction.ISelfField PacketInteraction(
         CompiledModel model, PhaseState[] cloud, IonSpecies species, double population)
     {
-        var softening = RealisedSoftening(cloud);
+        var softening = RealizedSoftening(cloud);
 
         Transport.Interaction.ISelfField alone =
             string.Equals(model.SpaceChargeMode, "pic", StringComparison.Ordinal)
@@ -1572,25 +1572,25 @@ public static class FiguresOfMerit
     /// Softening from the packet's standard deviation along each axis, rather than
     /// from its longest dimension (SC-1).
     /// </summary>
-    private static double RealisedSoftening(PhaseState[] cloud)
+    private static double RealizedSoftening(PhaseState[] cloud)
     {
         if (cloud.Length < 2)
         {
             return double.Epsilon;
         }
 
-        var centre = default(Vec3);
+        var center = default(Vec3);
         foreach (var one in cloud)
         {
-            centre += one.Position;
+            center += one.Position;
         }
 
-        centre *= 1.0 / cloud.Length;
+        center *= 1.0 / cloud.Length;
 
         double sx = 0.0, sy = 0.0, sz = 0.0;
         foreach (var one in cloud)
         {
-            var d = one.Position - centre;
+            var d = one.Position - center;
             sx += d.X * d.X;
             sy += d.Y * d.Y;
             sz += d.Z * d.Z;
@@ -1600,27 +1600,27 @@ public static class FiguresOfMerit
             Math.Sqrt(sx / cloud.Length), Math.Sqrt(sy / cloud.Length), Math.Sqrt(sz / cloud.Length), cloud.Length);
     }
 
-    private static double RealisedRadius(PhaseState[] cloud)
+    private static double RealizedRadius(PhaseState[] cloud)
     {
         if (cloud.Length < 2)
         {
             return 0.0;
         }
 
-        var centre = default(Vec3);
+        var center = default(Vec3);
 
         foreach (var one in cloud)
         {
-            centre += one.Position;
+            center += one.Position;
         }
 
-        centre *= 1.0 / cloud.Length;
+        center *= 1.0 / cloud.Length;
 
         var meanSquare = 0.0;
 
         foreach (var one in cloud)
         {
-            meanSquare += (one.Position - centre).LengthSquared;
+            meanSquare += (one.Position - center).LengthSquared;
         }
 
         return Math.Sqrt(5.0 / 3.0) * Math.Sqrt(meanSquare / cloud.Length);
@@ -1772,12 +1772,12 @@ public static class FiguresOfMerit
     /// <remarks>
     /// What a study's estimate asks, because one evaluation of such a figure over a sequenced
     /// model is a whole sequenced run, flying the sequence's packet; every other figure flies its
-    /// own ions through the instrument and does not walk the sequence. Asked of the catalogue
+    /// own ions through the instrument and does not walk the sequence. Asked of the catalog
     /// entry's <see cref="FigureOfMeritInfo.ReadsTheRun"/>: a figure that starts reading
     /// <see cref="DiffusiveRun"/> says so where it is registered.
     /// </remarks>
     internal static bool ReadsTheSequencedRun(string? figureOfMerit) =>
-        Array.Exists(Catalogue, figure => figure.ReadsTheRun && figure.Name == figureOfMerit);
+        Array.Exists(Catalog, figure => figure.ReadsTheRun && figure.Name == figureOfMerit);
 
     /// <summary>Runs a diffusive model the way <c>einzel run</c> would, and returns its arrivals.</summary>
     /// <remarks>
@@ -1854,11 +1854,11 @@ public static class FiguresOfMerit
 
     /// <summary>
     /// The mobility resolving power of an elution scan: how far apart two mobilities must
-    /// be for a trapped ion mobility analyser to release them as separate peaks.
+    /// be for a trapped ion mobility analyzer to release them as separate peaks.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>The definition.</b> A trapped ion mobility analyser holds ions against a gas flow
+    /// <b>The definition.</b> A trapped ion mobility analyzer holds ions against a gas flow
     /// and releases them by ramping a parameter - here the tunnel's exit potential, which
     /// scales the axial field - linearly downward. An ion of mobility <c>K</c> is released
     /// when the field can no longer hold it, at a parameter value <c>V_e</c> proportional to
@@ -2144,12 +2144,12 @@ public static class FiguresOfMerit
         return density.Spread().Y;
     }
 
-    /// <summary>Where the nominal ion first crosses the x axis, in metres along x.</summary>
+    /// <summary>Where the nominal ion first crosses the x axis, in meters along x.</summary>
     /// <remarks>
     /// The crossing is a stopping surface - the plane through the axis normal to the direction
     /// the ion started off it - so the integrator lands on it exactly rather than leaving it to
     /// be interpolated between samples. That is the tutorial's second model, a detector moved
-    /// onto the axis, made into a figure, so a focal point can be scanned and optimised without
+    /// onto the axis, made into a figure, so a focal point can be scanned and optimized without
     /// a second document.
     /// </remarks>
     private static double? AxisCrossing(CompiledModel model, Action<Core.Results.ValidityWarning>? report)
@@ -2227,7 +2227,7 @@ public static class FiguresOfMerit
     /// </para>
     /// <para>
     /// That is exactly backwards for ACC-5, whose entire subject is transmission as
-    /// a measured, itemised quantity: an instrument that loses everything is the
+    /// a measured, itemized quantity: an instrument that loses everything is the
     /// case a reader most wants reported, and it was the one case the figure could
     /// not report. Found by the example corpus, where a quadrupole above its
     /// low-mass cut-off is half of a two-model pair that brackets a published
@@ -2252,7 +2252,7 @@ public static class FiguresOfMerit
     /// secular frequency can be read against each other.
     /// </para>
     /// <para>
-    /// The search band is 2 to 90 per cent of the drive, taken from the field's own
+    /// The search band is 2 to 90 percent of the drive, taken from the field's own
     /// shortest period rather than from a parameter with a guessable name. The upper
     /// end stops below the drive on purpose: the micromotion at the drive frequency
     /// is the largest line in most spectra and is not the secular motion, so
@@ -2579,7 +2579,7 @@ public static class FiguresOfMerit
     /// close for the diffusive mode.
     /// </para>
     /// <para>
-    /// <b>Over the ions still in flight, not the ones that arrived.</b> A thermalised
+    /// <b>Over the ions still in flight, not the ones that arrived.</b> A thermalized
     /// packet has no preferred direction, so which members reach a detector is a
     /// question about geometry rather than about temperature - and selecting on arrival
     /// would select the fast ones and report a temperature that is too high.
@@ -2588,11 +2588,11 @@ public static class FiguresOfMerit
     /// Through the cloud path rather than the single-ion one, so the ion count is the
     /// document's and each member gets its own collision stream from the declared seed.
     /// A temperature is a statistic, and taking it over the twenty-one ions a study
-    /// happens to default to would give it an eighteen per cent standard error whatever
+    /// happens to default to would give it an eighteen percent standard error whatever
     /// the model asked for.
     /// </para>
     /// <para>
-    /// In joules, because an evaluator returns SI and the catalogue's unit is applied
+    /// In joules, because an evaluator returns SI and the catalog's unit is applied
     /// above it. Returning electronvolts here converted twice and reported 3e17 eV,
     /// which is the same rule - SI internally, units at the boundary - broken from the
     /// inside.

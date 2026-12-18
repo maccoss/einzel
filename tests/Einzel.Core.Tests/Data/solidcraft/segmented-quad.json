@@ -1,0 +1,874 @@
+{
+  "format": "solidcraft/92",
+  "name": "Untitled",
+  "units": "mm",
+  "params": [
+    {
+      "name": "r0",
+      "expr": "4 mm",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "ratio",
+      "expr": "1.1468",
+      "unit": "",
+      "model": false
+    },
+    {
+      "name": "rodR",
+      "expr": "r0 * ratio",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "rodC",
+      "expr": "r0 + rodR",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "Lpre",
+      "expr": "22 mm",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "Lmain",
+      "expr": "66 mm",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "Lpost",
+      "expr": "22 mm",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "gap",
+      "expr": "1 mm",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "edgeR",
+      "expr": "0.5 mm",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "zMain",
+      "expr": "Lpre + gap",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "zPost",
+      "expr": "zMain + Lmain + gap",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "ringOD",
+      "expr": "36 mm",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "ringBore",
+      "expr": "21 mm",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "ringW",
+      "expr": "8 mm",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "tapDepth",
+      "expr": "5 mm",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "zR1",
+      "expr": "Lpre/2",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "zR2",
+      "expr": "zMain + 12 mm",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "zR3",
+      "expr": "zMain + Lmain - 12 mm",
+      "unit": "mm",
+      "model": false
+    },
+    {
+      "name": "zR4",
+      "expr": "zPost + Lpost/2",
+      "unit": "mm",
+      "model": false
+    }
+  ],
+  "features": [
+    {
+      "id": 1,
+      "name": "Prefilter rod",
+      "suppressed": false,
+      "body_names": [
+        "preXPlus"
+      ],
+      "requested_body_names": [
+        "preXPlus"
+      ],
+      "param_names": [
+        "d1",
+        "d2"
+      ],
+      "type": "cylinder",
+      "base": [
+        "rodC",
+        0.0,
+        0.0
+      ],
+      "axis": [0.0, 0.0, 1.0],
+      "radius": "rodR",
+      "height": "Lpre",
+      "operation": "new_body"
+    },
+    {
+      "id": 2,
+      "name": "Main rod",
+      "suppressed": false,
+      "body_names": [
+        "mainXPlus"
+      ],
+      "requested_body_names": [
+        "mainXPlus"
+      ],
+      "param_names": [
+        "d3",
+        "d4"
+      ],
+      "type": "cylinder",
+      "base": [
+        "rodC",
+        0.0,
+        "zMain"
+      ],
+      "axis": [0.0, 0.0, 1.0],
+      "radius": "rodR",
+      "height": "Lmain",
+      "operation": "new_body"
+    },
+    {
+      "id": 3,
+      "name": "Postfilter rod",
+      "suppressed": false,
+      "body_names": [
+        "postXPlus"
+      ],
+      "requested_body_names": [
+        "postXPlus"
+      ],
+      "param_names": [
+        "d5",
+        "d6"
+      ],
+      "type": "cylinder",
+      "base": [
+        "rodC",
+        0.0,
+        "zPost"
+      ],
+      "axis": [0.0, 0.0, 1.0],
+      "radius": "rodR",
+      "height": "Lpost",
+      "operation": "new_body"
+    },
+    {
+      "id": 4,
+      "name": "Prefilter rod end rounds",
+      "suppressed": false,
+      "param_names": [
+        "d7"
+      ],
+      "edge_refs": [
+        {
+          "dir": [0.0, 0.0, 0.0],
+          "min": [4.002662550225131, -4.584537449774868, 0.0],
+          "max": [13.171737449774868, 4.584537449774868, 22.000000000000004]
+        },
+        {
+          "dir": [0.0, 0.0, 0.0],
+          "min": [4.002662550225131, -4.584537449774868, 0.0],
+          "max": [13.171737449774868, 4.584537449774868, 22.000000000000004]
+        }
+      ],
+      "edge_names": [
+        "F1:bottom|F1:side",
+        "F1:side|F1:top"
+      ],
+      "type": "fillet",
+      "edges": [
+        [8.5872, 4.5872, 0.0],
+        [8.5872, 4.5872, 22.0]
+      ],
+      "radius": "edgeR",
+      "body": "preXPlus",
+      "turn": "auto",
+      "overflow": "keep_edges"
+    },
+    {
+      "id": 5,
+      "name": "Main rod end rounds",
+      "suppressed": false,
+      "param_names": [
+        "d8"
+      ],
+      "edge_refs": [
+        {
+          "dir": [0.0, 0.0, 0.0],
+          "min": [4.002662550225131, -4.584537449774869, 22.999999999999996],
+          "max": [13.171737449774868, 4.584537449774868, 89.00000000000001]
+        },
+        {
+          "dir": [0.0, 0.0, 0.0],
+          "min": [4.002662550225131, -4.584537449774869, 22.999999999999996],
+          "max": [13.171737449774868, 4.584537449774868, 89.00000000000001]
+        }
+      ],
+      "edge_names": [
+        "F2:bottom|F2:side",
+        "F2:side|F2:top"
+      ],
+      "type": "fillet",
+      "edges": [
+        [8.5872, 4.5872, 23.0],
+        [8.5872, 4.5872, 89.0]
+      ],
+      "radius": "edgeR",
+      "body": "mainXPlus",
+      "turn": "auto",
+      "overflow": "keep_edges"
+    },
+    {
+      "id": 6,
+      "name": "Postfilter rod end rounds",
+      "suppressed": false,
+      "param_names": [
+        "d9"
+      ],
+      "edge_refs": [
+        {
+          "dir": [0.0, 0.0, 0.0],
+          "min": [4.002662550225131, -4.584537449774868, 89.99999999999999],
+          "max": [13.171737449774868, 4.584537449774868, 112.00000000000001]
+        },
+        {
+          "dir": [0.0, 0.0, 0.0],
+          "min": [4.002662550225131, -4.584537449774868, 89.99999999999999],
+          "max": [13.171737449774868, 4.584537449774868, 112.00000000000001]
+        }
+      ],
+      "edge_names": [
+        "F3:bottom|F3:side",
+        "F3:side|F3:top"
+      ],
+      "type": "fillet",
+      "edges": [
+        [8.5872, 4.5872, 90.0],
+        [8.5872, 4.5872, 112.0]
+      ],
+      "radius": "edgeR",
+      "body": "postXPlus",
+      "turn": "auto",
+      "overflow": "keep_edges"
+    },
+    {
+      "id": 7,
+      "name": "M3 tap hole, prefilter",
+      "suppressed": false,
+      "param_names": [
+        "d10",
+        "d11"
+      ],
+      "participants": [
+        "preXPlus"
+      ],
+      "type": "cylinder",
+      "base": [
+        "rodC + rodR - tapDepth",
+        0.0,
+        "zR1"
+      ],
+      "axis": [1.0, 0.0, 0.0],
+      "radius": "(2.5 mm) / 2",
+      "height": "tapDepth + 2",
+      "operation": "cut"
+    },
+    {
+      "id": 8,
+      "name": "M3 tap hole, main front",
+      "suppressed": false,
+      "param_names": [
+        "d12",
+        "d13"
+      ],
+      "participants": [
+        "mainXPlus"
+      ],
+      "type": "cylinder",
+      "base": [
+        "rodC + rodR - tapDepth",
+        0.0,
+        "zR2"
+      ],
+      "axis": [1.0, 0.0, 0.0],
+      "radius": "(2.5 mm) / 2",
+      "height": "tapDepth + 2",
+      "operation": "cut"
+    },
+    {
+      "id": 9,
+      "name": "M3 tap hole, main back",
+      "suppressed": false,
+      "param_names": [
+        "d14",
+        "d15"
+      ],
+      "participants": [
+        "mainXPlus"
+      ],
+      "type": "cylinder",
+      "base": [
+        "rodC + rodR - tapDepth",
+        0.0,
+        "zR3"
+      ],
+      "axis": [1.0, 0.0, 0.0],
+      "radius": "(2.5 mm) / 2",
+      "height": "tapDepth + 2",
+      "operation": "cut"
+    },
+    {
+      "id": 10,
+      "name": "M3 tap hole, postfilter",
+      "suppressed": false,
+      "param_names": [
+        "d16",
+        "d17"
+      ],
+      "participants": [
+        "postXPlus"
+      ],
+      "type": "cylinder",
+      "base": [
+        "rodC + rodR - tapDepth",
+        0.0,
+        "zR4"
+      ],
+      "axis": [1.0, 0.0, 0.0],
+      "radius": "(2.5 mm) / 2",
+      "height": "tapDepth + 2",
+      "operation": "cut"
+    },
+    {
+      "id": 11,
+      "name": "Four rods a section",
+      "suppressed": false,
+      "body_names": [
+        "preYPlus",
+        "preXMinus",
+        "preYMinus",
+        "mainYPlus",
+        "mainXMinus",
+        "mainYMinus",
+        "postYPlus",
+        "postXMinus",
+        "postYMinus"
+      ],
+      "requested_body_names": [
+        "preYPlus",
+        "preXMinus",
+        "preYMinus",
+        "mainYPlus",
+        "mainXMinus",
+        "mainYMinus",
+        "postYPlus",
+        "postXMinus",
+        "postYMinus"
+      ],
+      "param_names": [
+        "d18",
+        "d19"
+      ],
+      "type": "pattern",
+      "features": [],
+      "pattern": {
+        "type": "circular",
+        "origin": [0.0, 0.0, 0.0],
+        "axis": [0.0, 0.0, 1.0],
+        "count": "4",
+        "angle": "360 deg"
+      },
+      "bodies": [
+        "preXPlus",
+        "mainXPlus",
+        "postXPlus"
+      ],
+      "blend_copies_together": true
+    },
+    {
+      "id": 12,
+      "name": "Ceramic ring 1",
+      "suppressed": false,
+      "body_names": [
+        "ring1"
+      ],
+      "requested_body_names": [
+        "ring1"
+      ],
+      "param_names": [
+        "d20",
+        "d21"
+      ],
+      "type": "cylinder",
+      "base": [
+        0.0,
+        0.0,
+        "zR1 - ringW/2"
+      ],
+      "axis": [0.0, 0.0, 1.0],
+      "radius": "(ringOD) / 2",
+      "height": "ringW",
+      "operation": "new_body"
+    },
+    {
+      "id": 13,
+      "name": "Ceramic ring 2",
+      "suppressed": false,
+      "body_names": [
+        "ring2"
+      ],
+      "requested_body_names": [
+        "ring2"
+      ],
+      "param_names": [
+        "d22",
+        "d23"
+      ],
+      "type": "cylinder",
+      "base": [
+        0.0,
+        0.0,
+        "zR2 - ringW/2"
+      ],
+      "axis": [0.0, 0.0, 1.0],
+      "radius": "(ringOD) / 2",
+      "height": "ringW",
+      "operation": "new_body"
+    },
+    {
+      "id": 14,
+      "name": "Ceramic ring 3",
+      "suppressed": false,
+      "body_names": [
+        "ring3"
+      ],
+      "requested_body_names": [
+        "ring3"
+      ],
+      "param_names": [
+        "d24",
+        "d25"
+      ],
+      "type": "cylinder",
+      "base": [
+        0.0,
+        0.0,
+        "zR3 - ringW/2"
+      ],
+      "axis": [0.0, 0.0, 1.0],
+      "radius": "(ringOD) / 2",
+      "height": "ringW",
+      "operation": "new_body"
+    },
+    {
+      "id": 15,
+      "name": "Ceramic ring 4",
+      "suppressed": false,
+      "body_names": [
+        "ring4"
+      ],
+      "requested_body_names": [
+        "ring4"
+      ],
+      "param_names": [
+        "d26",
+        "d27"
+      ],
+      "type": "cylinder",
+      "base": [
+        0.0,
+        0.0,
+        "zR4 - ringW/2"
+      ],
+      "axis": [0.0, 0.0, 1.0],
+      "radius": "(ringOD) / 2",
+      "height": "ringW",
+      "operation": "new_body"
+    },
+    {
+      "id": 16,
+      "name": "Ring bores",
+      "suppressed": false,
+      "param_names": [
+        "d28",
+        "d29"
+      ],
+      "participants": [
+        "ring1",
+        "ring2",
+        "ring3",
+        "ring4"
+      ],
+      "type": "cylinder",
+      "base": [0.0, 0.0, 0.0],
+      "axis": [0.0, 0.0, 1.0],
+      "radius": "(ringBore) / 2",
+      "height": "zPost + Lpost",
+      "operation": "cut"
+    },
+    {
+      "id": 17,
+      "name": "Ring 1 saddles",
+      "suppressed": false,
+      "type": "combine",
+      "target": "ring1",
+      "tools": [
+        "preXPlus",
+        "preYPlus",
+        "preXMinus",
+        "preYMinus"
+      ],
+      "operation": "cut",
+      "keep_tools": true
+    },
+    {
+      "id": 18,
+      "name": "Ring 2 saddles",
+      "suppressed": false,
+      "type": "combine",
+      "target": "ring2",
+      "tools": [
+        "mainXPlus",
+        "mainYPlus",
+        "mainXMinus",
+        "mainYMinus"
+      ],
+      "operation": "cut",
+      "keep_tools": true
+    },
+    {
+      "id": 19,
+      "name": "Ring 3 saddles",
+      "suppressed": false,
+      "type": "combine",
+      "target": "ring3",
+      "tools": [
+        "mainXPlus",
+        "mainYPlus",
+        "mainXMinus",
+        "mainYMinus"
+      ],
+      "operation": "cut",
+      "keep_tools": true
+    },
+    {
+      "id": 20,
+      "name": "Ring 4 saddles",
+      "suppressed": false,
+      "type": "combine",
+      "target": "ring4",
+      "tools": [
+        "postXPlus",
+        "postYPlus",
+        "postXMinus",
+        "postYMinus"
+      ],
+      "operation": "cut",
+      "keep_tools": true
+    },
+    {
+      "id": 21,
+      "name": "Ring 1 screw holes X",
+      "suppressed": false,
+      "param_names": [
+        "d30",
+        "d31"
+      ],
+      "participants": [
+        "ring1"
+      ],
+      "type": "cylinder",
+      "base": [
+        "-ringOD/2 - 1",
+        0.0,
+        "zR1"
+      ],
+      "axis": [1.0, 0.0, 0.0],
+      "radius": "(3.4 mm) / 2",
+      "height": "ringOD + 2",
+      "operation": "cut"
+    },
+    {
+      "id": 22,
+      "name": "Ring 1 screw holes Y",
+      "suppressed": false,
+      "param_names": [
+        "d32",
+        "d33"
+      ],
+      "participants": [
+        "ring1"
+      ],
+      "type": "cylinder",
+      "base": [
+        0.0,
+        "-ringOD/2 - 1",
+        "zR1"
+      ],
+      "axis": [0.0, 1.0, 0.0],
+      "radius": "(3.4 mm) / 2",
+      "height": "ringOD + 2",
+      "operation": "cut"
+    },
+    {
+      "id": 23,
+      "name": "Ring 2 screw holes X",
+      "suppressed": false,
+      "param_names": [
+        "d34",
+        "d35"
+      ],
+      "participants": [
+        "ring2"
+      ],
+      "type": "cylinder",
+      "base": [
+        "-ringOD/2 - 1",
+        0.0,
+        "zR2"
+      ],
+      "axis": [1.0, 0.0, 0.0],
+      "radius": "(3.4 mm) / 2",
+      "height": "ringOD + 2",
+      "operation": "cut"
+    },
+    {
+      "id": 24,
+      "name": "Ring 2 screw holes Y",
+      "suppressed": false,
+      "param_names": [
+        "d36",
+        "d37"
+      ],
+      "participants": [
+        "ring2"
+      ],
+      "type": "cylinder",
+      "base": [
+        0.0,
+        "-ringOD/2 - 1",
+        "zR2"
+      ],
+      "axis": [0.0, 1.0, 0.0],
+      "radius": "(3.4 mm) / 2",
+      "height": "ringOD + 2",
+      "operation": "cut"
+    },
+    {
+      "id": 25,
+      "name": "Ring 3 screw holes X",
+      "suppressed": false,
+      "param_names": [
+        "d38",
+        "d39"
+      ],
+      "participants": [
+        "ring3"
+      ],
+      "type": "cylinder",
+      "base": [
+        "-ringOD/2 - 1",
+        0.0,
+        "zR3"
+      ],
+      "axis": [1.0, 0.0, 0.0],
+      "radius": "(3.4 mm) / 2",
+      "height": "ringOD + 2",
+      "operation": "cut"
+    },
+    {
+      "id": 26,
+      "name": "Ring 3 screw holes Y",
+      "suppressed": false,
+      "param_names": [
+        "d40",
+        "d41"
+      ],
+      "participants": [
+        "ring3"
+      ],
+      "type": "cylinder",
+      "base": [
+        0.0,
+        "-ringOD/2 - 1",
+        "zR3"
+      ],
+      "axis": [0.0, 1.0, 0.0],
+      "radius": "(3.4 mm) / 2",
+      "height": "ringOD + 2",
+      "operation": "cut"
+    },
+    {
+      "id": 27,
+      "name": "Ring 4 screw holes X",
+      "suppressed": false,
+      "param_names": [
+        "d42",
+        "d43"
+      ],
+      "participants": [
+        "ring4"
+      ],
+      "type": "cylinder",
+      "base": [
+        "-ringOD/2 - 1",
+        0.0,
+        "zR4"
+      ],
+      "axis": [1.0, 0.0, 0.0],
+      "radius": "(3.4 mm) / 2",
+      "height": "ringOD + 2",
+      "operation": "cut"
+    },
+    {
+      "id": 28,
+      "name": "Ring 4 screw holes Y",
+      "suppressed": false,
+      "param_names": [
+        "d44",
+        "d45"
+      ],
+      "participants": [
+        "ring4"
+      ],
+      "type": "cylinder",
+      "base": [
+        0.0,
+        "-ringOD/2 - 1",
+        "zR4"
+      ],
+      "axis": [0.0, 1.0, 0.0],
+      "radius": "(3.4 mm) / 2",
+      "height": "ringOD + 2",
+      "operation": "cut"
+    }
+  ],
+  "next_id": 29,
+  "next_component_color_index": 0,
+  "appearances": {
+    "bodies": {
+      "mainXMinus": {
+        "name": "Custom",
+        "color": [194, 59, 59],
+        "opacity": 1.0
+      },
+      "mainXPlus": {
+        "name": "Custom",
+        "color": [194, 59, 59],
+        "opacity": 1.0
+      },
+      "mainYMinus": {
+        "name": "Custom",
+        "color": [47, 111, 180],
+        "opacity": 1.0
+      },
+      "mainYPlus": {
+        "name": "Custom",
+        "color": [47, 111, 180],
+        "opacity": 1.0
+      },
+      "postXMinus": {
+        "name": "Custom",
+        "color": [194, 59, 59],
+        "opacity": 1.0
+      },
+      "postXPlus": {
+        "name": "Custom",
+        "color": [194, 59, 59],
+        "opacity": 1.0
+      },
+      "postYMinus": {
+        "name": "Custom",
+        "color": [47, 111, 180],
+        "opacity": 1.0
+      },
+      "postYPlus": {
+        "name": "Custom",
+        "color": [47, 111, 180],
+        "opacity": 1.0
+      },
+      "preXMinus": {
+        "name": "Custom",
+        "color": [194, 59, 59],
+        "opacity": 1.0
+      },
+      "preXPlus": {
+        "name": "Custom",
+        "color": [194, 59, 59],
+        "opacity": 1.0
+      },
+      "preYMinus": {
+        "name": "Custom",
+        "color": [47, 111, 180],
+        "opacity": 1.0
+      },
+      "preYPlus": {
+        "name": "Custom",
+        "color": [47, 111, 180],
+        "opacity": 1.0
+      },
+      "ring1": {
+        "name": "Custom",
+        "color": [242, 234, 216],
+        "opacity": 1.0
+      },
+      "ring2": {
+        "name": "Custom",
+        "color": [242, 234, 216],
+        "opacity": 1.0
+      },
+      "ring3": {
+        "name": "Custom",
+        "color": [242, 234, 216],
+        "opacity": 1.0
+      },
+      "ring4": {
+        "name": "Custom",
+        "color": [242, 234, 216],
+        "opacity": 1.0
+      }
+    }
+  }
+}

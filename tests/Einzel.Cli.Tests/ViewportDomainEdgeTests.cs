@@ -38,7 +38,7 @@ public sealed class ViewportDomainEdgeTests(ITestOutputHelper output) : IDisposa
     private static readonly (string Name, double Start, double End)[] Tubes =
     [
         ("entrance", 0.0, 30.0),
-        ("centre", 36.0, 60.0),
+        ("center", 36.0, 60.0),
         ("exit", 66.0, 166.0),
     ];
 

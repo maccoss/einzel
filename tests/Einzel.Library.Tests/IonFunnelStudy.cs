@@ -143,7 +143,7 @@ public sealed class IonFunnelStudy(ITestOutputHelper output)
                 + $"{ring.Potential,6:F2}    {ring.DriveAmplitude,6:F1}");
         }
 
-        // Named by position, so a loss itemisation says which ring.
+        // Named by position, so a loss itemization says which ring.
         Assert.Equal("ring-0", electrodes[0].Name);
         Assert.Equal("ring-23", electrodes[^1].Name);
 

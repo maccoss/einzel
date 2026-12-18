@@ -14,20 +14,20 @@ namespace Einzel.Library.Tests;
 /// <para>
 /// <b>A grounded domain boundary is a third electrode.</b> That is right for a device inside
 /// a housing and wrong for one whose geometry is invariant along an axis — a stripe electrode
-/// running the length of an analyser's drift makes the field independent of the drift
+/// running the length of an analyzer's drift makes the field independent of the drift
 /// direction, so grounding those faces imposes an axial field the real instrument does not
 /// have.
 /// </para>
 /// <para>
 /// <b>The gap this closes is the one this project keeps finding.</b> The three-dimensional
 /// solver has supported Neumann faces since it was written — <c>DirichletMask3D</c> carries
-/// all six as settable conditions and <c>OperatorStencil3D</c> honours them — and <i>no
+/// all six as settable conditions and <c>OperatorStencil3D</c> honors them — and <i>no
 /// document could ask for one</i>. The plane path has had <c>rightEdge</c> throughout. Same
 /// shape as <c>ITransportMode</c> named only in a csproj, and as <c>drivePhase</c> being a
-/// plain double until a travelling wave needed a ramp.
+/// plain double until a traveling wave needed a ramp.
 /// </para>
 /// <para>
-/// It was found by an ion drifting <b>backwards</b>: at a 3.5 per cent injection angle an
+/// It was found by an ion drifting <b>backwards</b>: at a 3.5 percent injection angle an
 /// Astral skeleton should drift at +1375 m/s and measured −480, because its stripe electrodes
 /// spanned the whole domain in z and collided with a grounded wall they touched.
 /// </para>
@@ -125,7 +125,7 @@ public sealed class NeumannFaceTests(ITestOutputHelper output)
     /// pointing at it.
     /// </para>
     /// <para>
-    /// Sampled near a face rather than at the centre, because that is where a wall bites and
+    /// Sampled near a face rather than at the center, because that is where a wall bites and
     /// where an injected ion actually is: the Astral skeleton launched 20 mm from its z
     /// boundary and drifted the wrong way.
     /// </para>
@@ -184,7 +184,7 @@ public sealed class NeumannFaceTests(ITestOutputHelper output)
     /// <summary>A tilt on a shape that cannot be tilted is refused, not dropped.</summary>
     /// <remarks>
     /// The tilt properties live on the shared electrode document, so a sphere or cylinder
-    /// declaring one binds cleanly and the unrecognised-property refusal never fires. Left
+    /// declaring one binds cleanly and the unrecognized-property refusal never fires. Left
     /// alone, the box branch never runs and the model solves as an axis-aligned cylinder -
     /// validating, converging, and answering a different question than it appears to ask,
     /// which is the failure strict key checking exists to prevent.
@@ -228,8 +228,8 @@ public sealed class NeumannFaceTests(ITestOutputHelper output)
               "cellSize": { "value": 1.25, "unit": "mm" },
               "electrodes": [ {
                 "name": "rod", "shape": "cylinder", "axis": "z",
-                "centreX": { "value": 0, "unit": "mm" },
-                "centreY": { "value": 0, "unit": "mm" },
+                "centerX": { "value": 0, "unit": "mm" },
+                "centerY": { "value": 0, "unit": "mm" },
                 "radius": { "value": 2, "unit": "mm" },
                 "lower": { "value": -8, "unit": "mm" },
                 "upper": { "value": 8, "unit": "mm" },
@@ -252,7 +252,7 @@ public sealed class NeumannFaceTests(ITestOutputHelper output)
     /// <remarks>
     /// AGT-3: an error is a recovery instruction. A misspelled condition silently treated as
     /// the default would give a model that validates, solves, and answers a different
-    /// question — which is the whole argument for refusing an unrecognised property rather
+    /// question — which is the whole argument for refusing an unrecognized property rather
     /// than ignoring it.
     /// </remarks>
     [Fact]

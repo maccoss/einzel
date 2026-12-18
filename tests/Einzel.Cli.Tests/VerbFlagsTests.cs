@@ -1,3 +1,4 @@
+using Einzel.Core.Model;
 using System.Text.RegularExpressions;
 
 using Xunit.Abstractions;
@@ -16,7 +17,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
     {
         ["init"] = ("Init", []), ["new"] = ("New", []), ["validate"] = ("Validate", []), ["outline"] = ("Outline", []),
         ["project"] = ("Project", []), ["estimate"] = ("Estimate", []), ["solve"] = ("Solve", []), ["probe"] = ("Probe", []),
-        ["run"] = ("Run", []), ["sweep"] = ("Sweep", []), ["optimise"] = ("Optimise", []), ["optimize"] = ("Optimise", []),
+        ["run"] = ("Run", []), ["sweep"] = ("Sweep", []), [LegacySpelling.OptimizeVerb] = ("Optimize", []), ["optimize"] = ("Optimize", []),
         ["scan"] = ("Scan", []), ["boundary"] = ("Boundary", []), ["preview"] = ("Preview", []), ["test"] = ("Test", []),
         ["verify"] = ("Verify", []), ["report"] = ("Report", []), ["export"] = ("Export", []), ["compare"] = ("Compare", []),
         ["schema"] = ("Schema", []), ["templates"] = ("Catalog", []), ["examples"] = ("Catalog", []),

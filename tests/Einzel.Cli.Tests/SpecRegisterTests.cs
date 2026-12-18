@@ -59,7 +59,7 @@ public sealed partial class SpecRegisterTests(ITestOutputHelper output)
     /// The register uses qualified statuses - "Met, with a stated floor", "Met, for the
     /// artifact that exists", "Partly met", "Not built, and deferred indefinitely" - because
     /// a bare word would overstate several of them. They still have to be counted as one of
-    /// the four the table has columns for, and where they are counted is a judgement the
+    /// the four the table has columns for, and where they are counted is a judgment the
     /// register makes: "Met, ..." counts as met, "Partly met" as partial.
     /// </remarks>
     private static string Bucket(string status)
@@ -83,7 +83,7 @@ public sealed partial class SpecRegisterTests(ITestOutputHelper output)
         return status.StartsWith("Not built", StringComparison.Ordinal) ? "Not built" : status;
     }
 
-    /// <summary>The summary table agrees with the register it summarises.</summary>
+    /// <summary>The summary table agrees with the register it summarizes.</summary>
     [Fact]
     public void TheSummaryTableCountsTheRegister()
     {

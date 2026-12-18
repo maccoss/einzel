@@ -91,7 +91,7 @@ public sealed class PaulTrapStudy(ITestOutputHelper output)
 
         // Three electrodes and two stops, one spatial pattern: the endcaps and the stops are
         // grounded, so the only thing that moves is the ring and there is nothing to
-        // superpose. The stops exist to itemise an ion leaving the solve domain and fix no
+        // superpose. The stops exist to itemize an ion leaving the solve domain and fix no
         // node of it (PaulTrapEndcapHoleStudy), so they are declarations and not conductors
         // this solve feels.
         Assert.Equal(5, solve.Electrodes.Count);
@@ -263,8 +263,8 @@ public sealed class PaulTrapStudy(ITestOutputHelper output)
     /// geometry and would not move. I expected the mesh, and wrote the test asserting it.
     /// </para>
     /// <para>
-    /// <b>It plateaus.</b> Eight times finer takes the shortfall from 0.0506 to 0.0420 per
-    /// cent and stops - 1.18x, then 1.05x, then 0.97x, which is a floor with the last step
+    /// <b>It plateaus.</b> Eight times finer takes the shortfall from 0.0506 to 0.0420
+    /// percent and stops - 1.18x, then 1.05x, then 0.97x, which is a floor with the last step
     /// inside its own noise rather than a sequence still falling. So what remains is a
     /// property of the device: a real quadrupole trap has hyperboloids that stop, at the
     /// gap between ring and endcap and at the outer radius, and the field inside a truncated
@@ -326,7 +326,7 @@ public sealed class PaulTrapStudy(ITestOutputHelper output)
         // a 3-D trap on the a = 0 line goes *axially* first, because q_r is half
         // q_z, and that is checkable rather than assumed: the ion ends on an endcap
         // at exactly z0, not on the ring. Which endcap is not asserted - the trap is
-        // symmetric about its centre and the phase of the drive when the growth wins
+        // symmetric about its center and the phase of the drive when the growth wins
         // decides, so pinning the direction would be pinning an accident.
         foreach (var (volts, held) in new[] { (400.0, true), (760.0, false) })
         {

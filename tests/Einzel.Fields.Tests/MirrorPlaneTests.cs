@@ -69,7 +69,7 @@ public sealed class MirrorPlaneTests
             [
                 new CompiledElectrode
                 {
-                    Name = "centre", Shape = ElectrodeShape.Rectangle,
+                    Name = "center", Shape = ElectrodeShape.Rectangle,
                     MinX = 0.03, MaxX = Plane, MinY = 0.005, MaxY = 0.012, Potential = 500.0,
                 },
             ],
@@ -372,7 +372,7 @@ public sealed class MirrorPlaneTests
     /// Both were asked of the inner field at the reflected point regardless. A half free beyond its
     /// own edge made the image claim a free run straight through the plane into its field, so the
     /// integrator would have skipped it. The measure was then gated to the image's side, and every
-    /// sign it was given on the other side either cancelled a surface at the rim or declared one the
+    /// sign it was given on the other side either canceled a surface at the rim or declared one the
     /// declared side does not have.
     /// </remarks>
     [Fact]
@@ -413,7 +413,7 @@ public sealed class MirrorPlaneTests
         Assert.Equal(0, Crossings(phantom, new Vec3(Plane - 0.003, 0.0, 0.0), new Vec3(Plane - 0.001, 0.0, 0.0)));
     }
 
-    // A declared half at kilometre scale whose box edge is the plane to a rounding: its measure on
+    // A declared half at kilometer scale whose box edge is the plane to a rounding: its measure on
     // the plane is 1e-10 m, which is a face at that scale and was not one by a fixed 1e-12 m.
     private sealed class FarEdge : IElectrostaticField
     {
@@ -428,13 +428,13 @@ public sealed class MirrorPlaneTests
     }
 
     /// <summary>
-    /// At kilometre scale, a face of the half's own on the plane to a rounding - here 1e-10 m past it,
+    /// At kilometer scale, a face of the half's own on the plane to a rounding - here 1e-10 m past it,
     /// on the image's side, where the half declares nothing - leaves the plane itself to land on,
     /// with no tolerance to scale.
     /// </summary>
     /// <remarks>
     /// The plane was declared by a face test whose tolerance had to scale with the geometry; a fixed
-    /// 1e-12 m missed a face 1e-10 m off at a kilometre. The plane is now a member of its own and
+    /// 1e-12 m missed a face 1e-10 m off at a kilometer. The plane is now a member of its own and
     /// needs no test of the half's measure at all.
     /// </remarks>
     [Fact]
@@ -557,7 +557,7 @@ public sealed class MirrorPlaneTests
     /// <remarks>
     /// Its measure was gated to its own side, and on the other it carried one sign read somewhere -
     /// at the point, at a representative point, held from the plane - each of which, combined with
-    /// the image's by a product, cancelled a real surface or declared one the mirror has not.
+    /// the image's by a product, canceled a real surface or declared one the mirror has not.
     /// </remarks>
     [Fact]
     public void TheDeclaredHalfDeclaresItsOwnSurfacesAndThePlaneApart()
@@ -758,7 +758,7 @@ public sealed class MirrorPlaneTests
     /// <remarks>
     /// The member answering nothing on a side held its own measure at the plane, which changes sign
     /// along the rim exactly where the answering half's box edge does; the sum multiplies its
-    /// members' signs, so the two cancelled and both top edges were lost - a box edge an ion flew
+    /// members' signs, so the two canceled and both top edges were lost - a box edge an ion flew
     /// through without landing, on a mirror edge as on a grounded one.
     /// </remarks>
     [Theory]

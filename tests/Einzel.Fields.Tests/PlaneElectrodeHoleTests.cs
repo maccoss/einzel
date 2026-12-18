@@ -37,12 +37,12 @@ public sealed class PlaneElectrodeHoleTests(ITestOutputHelper output)
             Potential = volts,
         };
 
-    private static CompiledElectrode Disc(string name, double x, double y, double radius, double volts = 0.0) =>
+    private static CompiledElectrode Disk(string name, double x, double y, double radius, double volts = 0.0) =>
         new()
         {
             Name = name,
-            Shape = ElectrodeShape.Disc,
-            CentreX = x * Mm, CentreY = y * Mm, Radius = radius * Mm,
+            Shape = ElectrodeShape.Disk,
+            CenterX = x * Mm, CenterY = y * Mm, Radius = radius * Mm,
             Potential = volts,
         };
 
@@ -244,8 +244,8 @@ public sealed class PlaneElectrodeHoleTests(ITestOutputHelper output)
         {
             var solve = Around(
                 9.6, 9.6, cell,
-                Rectangle("block", -11, -11, 11, 11) with { Holes = [Disc("bore", 0, 0, bore)] },
-                Disc("rod", 0, 0, rod, applied));
+                Rectangle("block", -11, -11, 11, 11) with { Holes = [Disk("bore", 0, 0, bore)] },
+                Disk("rod", 0, 0, rod, applied));
 
             var (field, report) = GeometryBuilder.Build(solve);
             var worst = 0.0;
@@ -282,14 +282,14 @@ public sealed class PlaneElectrodeHoleTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A disc less a disc is a ring: the nodes in the hole are free, the nodes in the wall
+    /// A disk less a disk is a ring: the nodes in the hole are free, the nodes in the wall
     /// are the ring's, and inside a ring held at one potential the solved potential is that
     /// potential.
     /// </summary>
     [Fact]
-    public void ADiscLessADiscIsARing()
+    public void ADiskLessADiskIsARing()
     {
-        var ring = Disc("ring", 0, 0, 6, 100.0) with { Holes = [Disc("bore", 0, 0, 3)] };
+        var ring = Disk("ring", 0, 0, 6, 100.0) with { Holes = [Disk("bore", 0, 0, 3)] };
         var solve = Around(9.6, 9.6, 0.3, ring);
 
         var grid = GeometryBuilder.BuildGrid(solve);
@@ -340,10 +340,10 @@ public sealed class PlaneElectrodeHoleTests(ITestOutputHelper output)
             Vertices = [(-7 * Mm, -7 * Mm), (7 * Mm, -7 * Mm), (7 * Mm, 7 * Mm), (-7 * Mm, 7 * Mm)],
             MinX = -7 * Mm, MinY = -7 * Mm, MaxX = 7 * Mm, MaxY = 7 * Mm,
             Potential = 100.0,
-            Holes = [Disc("bore", 0, 0, 4)],
+            Holes = [Disk("bore", 0, 0, 4)],
         };
 
-        var typed = Rectangle("block", -7, -7, 7, 7, 100.0) with { Holes = [Disc("bore", 0, 0, 4)] };
+        var typed = Rectangle("block", -7, -7, 7, 7, 100.0) with { Holes = [Disk("bore", 0, 0, 4)] };
 
         var asPolygon = Around(9.6, 9.6, 0.3, square);
         var asRectangle = Around(9.6, 9.6, 0.3, typed);
@@ -451,7 +451,7 @@ public sealed class PlaneElectrodeHoleTests(ITestOutputHelper output)
     [Fact]
     public void TheDistanceIsPositiveInAHoleAndNeverMoreThanTheTruth()
     {
-        var bored = Rectangle("block", -10, -10, 10, 10) with { Holes = [Disc("bore", 0, 0, 8)] };
+        var bored = Rectangle("block", -10, -10, 10, 10) with { Holes = [Disk("bore", 0, 0, 8)] };
 
         // In a bore the nearest metal is the wall, and the distance is exactly that.
         Assert.Equal(8.0 * Mm, bored.SignedDistance(0.0, 0.0), 15);
@@ -558,8 +558,8 @@ public sealed class PlaneElectrodeHoleTests(ITestOutputHelper output)
         var plate = Rectangle("plate", -4, -2, 4, 2);
 
         Assert.Equal(2.0 * Mm, plate.CharacteristicSize, 15);
-        Assert.Equal(0.3 * Mm, (plate with { Holes = [Disc("bore", 0, 0, 0.3)] }).CharacteristicSize, 15);
-        Assert.Equal(2.0 * Mm, (plate with { Holes = [Disc("bore", 0, 0, 3)] }).CharacteristicSize, 15);
+        Assert.Equal(0.3 * Mm, (plate with { Holes = [Disk("bore", 0, 0, 0.3)] }).CharacteristicSize, 15);
+        Assert.Equal(2.0 * Mm, (plate with { Holes = [Disk("bore", 0, 0, 3)] }).CharacteristicSize, 15);
     }
 
     /// <summary>The queries a mesh and a flight make allocate nothing.</summary>
@@ -568,7 +568,7 @@ public sealed class PlaneElectrodeHoleTests(ITestOutputHelper output)
     {
         var cut = SlottedPlate(0.0) with
         {
-            Holes = [Rectangle("slot", -1, -1, 1, 1), Disc("bore", 3, 0, 0.3)],
+            Holes = [Rectangle("slot", -1, -1, 1, 1), Disk("bore", 3, 0, 0.3)],
         };
 
         double Sweep()
@@ -610,7 +610,7 @@ public sealed class PlaneElectrodeHoleTests(ITestOutputHelper output)
         var shapes = new[]
         {
             Rectangle("plate", -4, -0.5, 4, 0.5),
-            Disc("rod", 1, 0.5, 2),
+            Disk("rod", 1, 0.5, 2),
             new CompiledElectrode
             {
                 Name = "wedge",
@@ -625,7 +625,7 @@ public sealed class PlaneElectrodeHoleTests(ITestOutputHelper output)
         foreach (var plain in shapes)
         {
             // A hole far from everything asked about takes the path holes take and changes nothing.
-            var far = plain with { Holes = [Disc("far", 500, 500, 1)] };
+            var far = plain with { Holes = [Disk("far", 500, 500, 1)] };
             var compared = 0;
 
             for (var n = 0; n < 2_000; n++)

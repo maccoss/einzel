@@ -231,9 +231,9 @@ public sealed class AxisymmetricSolveTests(ITestOutputHelper output)
         var (field, _) = GeometryBuilder.Build(solve);
 
         var onAxis = new Core.Geometry.Vec3(0.01, 0.0, 0.0);
-        var centre = field.PotentialAt(in onAxis);
+        var center = field.PotentialAt(in onAxis);
 
-        output.WriteLine($"on axis {centre:F5} V");
+        output.WriteLine($"on axis {center:F5} V");
         output.WriteLine("   r / mm    phi - phi(0)      / r^2");
 
         var quadratic = new List<double>();
@@ -241,14 +241,14 @@ public sealed class AxisymmetricSolveTests(ITestOutputHelper output)
         foreach (var r in new[] { 5e-4, 1e-3, 1.5e-3, 2e-3 })
         {
             var point = new Core.Geometry.Vec3(0.01, r, 0.0);
-            var delta = field.PotentialAt(in point) - centre;
+            var delta = field.PotentialAt(in point) - center;
 
             quadratic.Add(delta / (r * r));
             output.WriteLine($"{r * 1e3,9:F2}  {delta,14:E4}  {delta / (r * r),12:E4}");
         }
 
         // A pure r-squared law would make every ratio equal. Higher terms bend it,
-        // so the bar is that they agree to a few per cent across a factor of four
+        // so the bar is that they agree to a few percent across a factor of four
         // in radius - which a linear-in-r potential could not do at all.
         var spread = (quadratic.Max() - quadratic.Min()) / Math.Abs(quadratic.Average());
 

@@ -842,10 +842,10 @@ public sealed class ImageChargeTests(ITestOutputHelper output)
 
         // Each of the two feels the images of both: twice the single charge's image field.
         var expected = 2.0 * K * Q * SeriesField(At, Gap) * (Q / Mass);
-        var centre = 0.5 * sumWith.X;
+        var center = 0.5 * sumWith.X;
 
-        output.WriteLine($"center of mass: {centre:E5} m/s^2 against {expected:E5}, {(centre - expected) / expected:P2}");
+        output.WriteLine($"center of mass: {center:E5} m/s^2 against {expected:E5}, {(center - expected) / expected:P2}");
 
-        Assert.True(Math.Abs(centre - expected) < 0.02 * Math.Abs(expected), $"{(centre - expected) / expected:P2}");
+        Assert.True(Math.Abs(center - expected) < 0.02 * Math.Abs(expected), $"{(center - expected) / expected:P2}");
     }
 }

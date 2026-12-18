@@ -60,13 +60,13 @@ public sealed record PacketResult(
 /// The engine's ordinary loop flies one ion to its detector, then the next. That
 /// is exactly right when the ions do not interact and structurally incapable of
 /// space charge when they do: ion 1 has already landed before ion 2 is launched,
-/// so there is no instant at which both exist. Modelling the mutual force means
+/// so there is no instant at which both exist. Modeling the mutual force means
 /// inverting the loop — advance every ion one step, recompute their shared field,
 /// repeat — which is what this does and why it is a separate integrator rather
 /// than a flag on the existing one.
 /// </para>
 /// <para>
-/// <b>Written beside the single-ion path, not by generalising it.</b>
+/// <b>Written beside the single-ion path, not by generalizing it.</b>
 /// <see cref="TrajectoryIntegrator"/> carries every validated number in this
 /// engine, and refactoring a numerical core known to be right in order to add a
 /// case next to it is how those numbers get quietly lost. The same choice was made
@@ -904,8 +904,8 @@ public static class PacketIntegrator
     /// members, so no rounding order can change. That is asserted rather than assumed.
     /// </para>
     /// <para>
-    /// The mutual force is not parallelised here. It is a single call over the whole
-    /// packet that already vectorises internally, and splitting a symmetric sum across
+    /// The mutual force is not parallelized here. It is a single call over the whole
+    /// packet that already vectorizes internally, and splitting a symmetric sum across
     /// threads would make the accumulation order depend on the thread count.
     /// </para>
     /// </remarks>
@@ -1405,8 +1405,8 @@ public static class PacketIntegrator
         PhaseState[] state, bool[] active, IElectrostaticField field)
     {
         // An ion sitting exactly on the surface would cap the step at zero and the
-        // integrator would never move again. A picometre is far below the finest
-        // geometry this engine can represent - grids are micrometres at best - so
+        // integrator would never move again. A picometer is far below the finest
+        // geometry this engine can represent - grids are micrometers at best - so
         // treating an ion this close as already across costs nothing and breaks the
         // deadlock.
         const double AlreadyThere = OnTheFace;

@@ -36,7 +36,7 @@ public enum StencilDirection
 /// <para>
 /// For each free node and each of four directions this records how far the
 /// surface is, as a fraction of the cell, and what potential it holds there. A
-/// fraction of one means the neighbour is an ordinary node and the stencil is the
+/// fraction of one means the neighbor is an ordinary node and the stencil is the
 /// usual one.
 /// </para>
 /// </remarks>
@@ -47,7 +47,7 @@ public sealed class CutLinks
     private readonly double[] _fraction;
     private readonly double[] _potential;
 
-    /// <summary>Creates links with no cuts: every neighbour a full cell away.</summary>
+    /// <summary>Creates links with no cuts: every neighbor a full cell away.</summary>
     /// <param name="grid">The grid.</param>
     /// <exception cref="ArgumentNullException"><paramref name="grid"/> is null.</exception>
     public CutLinks(Grid2D grid)
@@ -95,7 +95,7 @@ public sealed class CutLinks
     /// spacing on one side of the stencil, and the coefficient grows as its
     /// reciprocal. Nothing breaks mathematically — the operator stays an M-matrix
     /// and Gauss-Seidel still converges — but one node carrying a coefficient
-    /// millions of times its neighbours' dominates the residual norm, and a
+    /// millions of times its neighbors' dominates the residual norm, and a
     /// convergence test measured against that norm stops describing the rest of
     /// the grid.
     /// </para>
@@ -103,7 +103,7 @@ public sealed class CutLinks
     /// So the fraction is floored, and the price is a boundary knowingly moved by
     /// at most this fraction of a cell. It is worth being precise about the size
     /// of that price, because it is the only geometric approximation left in the
-    /// discretisation. Measured on a parallel-plate gap of 20 mm at a mesh of
+    /// discretization. Measured on a parallel-plate gap of 20 mm at a mesh of
     /// 0.625 mm, a floor of 0.05 cost 3.0e-4 of the applied potential when a face
     /// landed 0.04 cells from a node; at this floor the same case costs at most
     /// 3.1e-5, and every face position outside the floor's window solves to
@@ -122,7 +122,7 @@ public sealed class CutLinks
     /// <param name="i">Node index along x.</param>
     /// <param name="j">Node index along y.</param>
     /// <param name="direction">Which way to look.</param>
-    /// <returns>The fraction, in (0, 1]; one when the neighbour is an ordinary node.</returns>
+    /// <returns>The fraction, in (0, 1]; one when the neighbor is an ordinary node.</returns>
     public double Fraction(int i, int j, StencilDirection direction) =>
         _fraction[(Grid.Index(i, j) * Directions) + (int)direction];
 

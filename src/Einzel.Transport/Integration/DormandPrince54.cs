@@ -20,7 +20,7 @@ namespace Einzel.Transport.Integration;
 /// lever", because in a solved field the dominant error is the interpolant's
 /// discontinuous derivatives at cell boundaries, not the integrator's truncation.
 /// Stage 1 has no interpolant, which is exactly why the integrator can be
-/// characterised honestly here: whatever error shows up against a closed form is
+/// characterized honestly here: whatever error shows up against a closed form is
 /// the integrator's own.
 /// </para>
 /// <para>
@@ -103,8 +103,8 @@ internal static class DormandPrince54
     /// <param name="field">The field being integrated through.</param>
     /// <param name="chargeToMass">Charge divided by mass, in coulombs per kilogram.</param>
     /// <param name="result">The fifth-order state at the end of the step.</param>
-    /// <param name="errorPosition">Position difference between the two solutions, in metres.</param>
-    /// <param name="errorVelocity">Velocity difference between the two solutions, in metres per second.</param>
+    /// <param name="errorPosition">Position difference between the two solutions, in meters.</param>
+    /// <param name="errorVelocity">Velocity difference between the two solutions, in meters per second.</param>
     /// <param name="derivativeAtResult">The derivative at <paramref name="result"/>.</param>
     /// <param name="timeSeconds">
     /// The instant the step starts at. Ignored by a static field; every stage of a
@@ -197,7 +197,7 @@ internal static class DormandPrince54
     /// has just landed there, and a point on a face belongs to the box (a box contains its
     /// boundary) whichever way the ion is going: leaving a magnet, the next step would carry
     /// the magnet's B out into the field-free space beyond - measured as a 2 mm magnet kicking
-    /// an ion 44 per cent too hard. A millionth of a millionth of the position's scale ahead
+    /// an ion 44 percent too hard. A millionth of a millionth of the position's scale ahead
     /// resolves which side the ion is moving into, and is far too small to put an ion that is
     /// anywhere else on the wrong side of anything. Without a magnet nothing reads it.
     /// </remarks>

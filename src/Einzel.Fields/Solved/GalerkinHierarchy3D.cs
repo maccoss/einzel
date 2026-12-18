@@ -9,7 +9,7 @@ namespace Einzel.Fields.Solved;
 /// The finest level is untouched: it keeps its cut cells and its geometry-driven
 /// smoother, because that is where the accuracy comes from and none of it is in
 /// question. Everything below is <c>R A P</c>, which never looks at the geometry and so
-/// cannot lose it - the failure that limits the rediscretised hierarchy to one or two
+/// cannot lose it - the failure that limits the rediscretized hierarchy to one or two
 /// levels on any device geometry.
 /// </para>
 /// <para>
@@ -17,7 +17,7 @@ namespace Einzel.Fields.Solved;
 /// fine equation is <c>-(A phi) = halfH2 * rhs</c>, and restricting it gives
 /// <c>-(R A P) e = halfH2 * (R r)</c>. The <c>halfH2</c> that appears is the
 /// <em>finest</em> level's, and it stays that way all the way down, because the coarse
-/// operator inherited the fine operator's units rather than being rediscretised in its
+/// operator inherited the fine operator's units rather than being rediscretized in its
 /// own. A hierarchy that recomputed <c>halfH2</c> per level would be wrong by a factor
 /// of four per level and would still converge - to something else.
 /// </para>
@@ -57,7 +57,7 @@ public sealed class GalerkinHierarchy3D
 
     /// <summary>Sweeps at the bottom, where there is nowhere further to go.</summary>
     /// <remarks>
-    /// A handful rather than the hundreds the rediscretised hierarchy needs, because
+    /// A handful rather than the hundreds the rediscretized hierarchy needs, because
     /// this one actually reaches a small grid: the bottom is a few dozen nodes rather
     /// than the entire fine mesh.
     /// </remarks>
@@ -73,7 +73,7 @@ public sealed class GalerkinHierarchy3D
     /// <returns>The hierarchy, or null where the grid cannot coarsen at all.</returns>
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
     /// <remarks>
-    /// <b>No geometry guard.</b> That is the whole point: the rediscretised hierarchy
+    /// <b>No geometry guard.</b> That is the whole point: the rediscretized hierarchy
     /// has to stop while a coarse cell still resolves the smallest electrode, because
     /// past that the coarse grid is solving a different problem. This one inherits the
     /// electrode through the coefficients, so it descends until the grid runs out.
@@ -208,7 +208,7 @@ public sealed class GalerkinHierarchy3D
     {
         var grid = op.Grid;
 
-        for (var colour = 0; colour < 2; colour++)
+        for (var color = 0; color < 2; color++)
         {
             for (var k = 0; k < grid.CountZ; k++)
             {
@@ -216,7 +216,7 @@ public sealed class GalerkinHierarchy3D
                 {
                     for (var i = 0; i < grid.CountX; i++)
                     {
-                        if (((i + j + k) & 1) != colour)
+                        if (((i + j + k) & 1) != color)
                         {
                             continue;
                         }
@@ -236,7 +236,7 @@ public sealed class GalerkinHierarchy3D
 
                         for (var entry = 0; entry < GalerkinOperator3D.Entries; entry++)
                         {
-                            if (entry == GalerkinOperator3D.Centre)
+                            if (entry == GalerkinOperator3D.Center)
                             {
                                 continue;
                             }

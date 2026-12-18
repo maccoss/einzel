@@ -17,7 +17,7 @@ namespace Einzel.Fields.Solved;
 /// </para>
 /// <para>
 /// Outside the grid the field is zero and the potential takes a stated constant.
-/// That is a real modelling claim, not a convenience: it says the solve domain
+/// That is a real modeling claim, not a convenience: it says the solve domain
 /// was drawn wide enough that the field has decayed at its edge. The box boundary
 /// is declared as a discontinuity so the integrator lands on it exactly instead
 /// of stepping across it, which is the same treatment the analytic half-space
@@ -85,7 +85,7 @@ public sealed class SolvedField2D : IElectrostaticField, IConductorBounded
             throw new ArgumentException(
                 "ACC-3: an interpolant without continuous first derivatives may not be used on a "
                 + "trajectory path, because the resulting field discontinuity at every cell boundary "
-                + "accumulates systematically rather than cancelling",
+                + "accumulates systematically rather than canceling",
                 nameof(interpolant));
         }
 

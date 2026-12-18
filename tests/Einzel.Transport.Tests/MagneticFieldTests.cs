@@ -324,7 +324,7 @@ public sealed class MagneticFieldTests(ITestOutputHelper output)
     {
         // The magnetic path with B = 0 must be the electric path exactly: the cross product
         // adds zeros, no cyclotron cap applies, and the drift bound is +infinity. The
-        // turning-point cap is the one thing a magnetised field changes regardless of B, so it
+        // turning-point cap is the one thing a magnetized field changes regardless of B, so it
         // is off on both sides here. The half-space mirror has a discontinuity to land on and
         // a field-free drift to take, so both of those paths are compared too.
         var mirror = IdealSingleStageReflectron.AtFirstOrderFocus(
@@ -340,13 +340,13 @@ public sealed class MagneticFieldTests(ITestOutputHelper output)
         var plain = TrajectoryIntegrator.Integrate(
             mirror.LaunchState(), mirror.Species, mirror.Field, settings, mirror.DetectorPlane());
 
-        var magnetised = TrajectoryIntegrator.Integrate(
+        var magnetized = TrajectoryIntegrator.Integrate(
             mirror.LaunchState(), mirror.Species, Magnet(Vec3.Zero, mirror.Field), settings, mirror.DetectorPlane());
 
-        Assert.Equal(plain.FlightTimeSeconds, magnetised.FlightTimeSeconds);
-        Assert.Equal(plain.FinalState.Position, magnetised.FinalState.Position);
-        Assert.Equal(plain.FinalState.Velocity, magnetised.FinalState.Velocity);
-        Assert.Equal(plain.AcceptedSteps, magnetised.AcceptedSteps);
-        Assert.Equal(plain.AnalyticDriftDistance, magnetised.AnalyticDriftDistance);
+        Assert.Equal(plain.FlightTimeSeconds, magnetized.FlightTimeSeconds);
+        Assert.Equal(plain.FinalState.Position, magnetized.FinalState.Position);
+        Assert.Equal(plain.FinalState.Velocity, magnetized.FinalState.Velocity);
+        Assert.Equal(plain.AcceptedSteps, magnetized.AcceptedSteps);
+        Assert.Equal(plain.AnalyticDriftDistance, magnetized.AnalyticDriftDistance);
     }
 }

@@ -613,7 +613,7 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
     /// <remarks>
     /// Read off the shell's source, because the journal is written as string literals there and
     /// a flag added to one is checked by nothing else: the shell does not start the CLI, so a
-    /// journalled line the CLI refuses fails no shell test. A flag the line takes from a
+    /// journaled line the CLI refuses fails no shell test. A flag the line takes from a
     /// variable (<c>einzel new ... {flag} ...</c>) is tried as every string in the same file
     /// that is a flag and nothing else. The MCP server journals no command lines at all.
     /// </remarks>
@@ -668,13 +668,13 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
             }
         }
 
-        output.WriteLine($"{read} journalled command lines, {flagged} flags");
+        output.WriteLine($"{read} journaled command lines, {flagged} flags");
 
-        Assert.True(read >= 12, $"only {read} journalled command lines were read off the shell");
+        Assert.True(read >= 12, $"only {read} journaled command lines were read off the shell");
         Assert.True(flagged >= 3, $"only {flagged} flags were found on them");
         Assert.True(refused.Count == 0, "the shell journals command lines the CLI refuses:\n" + string.Join("\n", refused));
 
-        // Every journalled line names a verb the CLI has. `einzel undo` was journalled and was
+        // Every journaled line names a verb the CLI has. `einzel undo` was journaled and was
         // no verb; undo is now recorded as the --set that reverses it.
         Assert.Empty(notVerbs);
         Assert.Equal("/args/--progres", Program.CommandLineProblem(["run", "x", "--progres", "5"])?.Path);

@@ -16,7 +16,7 @@ namespace Einzel.Fields;
 /// <para>
 /// The distinction matters for what a run means. Without this, every ion reaches
 /// the detector and transmission is 100% by construction - a slot is decorative
-/// and an aperture is scenery. ACC-5 asks for transmission itemised by loss
+/// and an aperture is scenery. ACC-5 asks for transmission itemized by loss
 /// surface and refuses the bare figure ("never 92 percent"); a loss surface is
 /// exactly what this provides.
 /// </para>
@@ -31,7 +31,7 @@ namespace Einzel.Fields;
 public interface IConductorBounded
 {
     /// <summary>
-    /// Distance to the nearest conductor surface, in metres, negative inside one.
+    /// Distance to the nearest conductor surface, in meters, negative inside one.
     /// </summary>
     /// <param name="position">Where to measure from.</param>
     /// <returns>The signed distance; positive infinity when there are no conductors.</returns>
@@ -47,7 +47,7 @@ public interface IConductorBounded
     /// <returns>The electrode's name, or null when there are no conductors.</returns>
     /// <remarks>
     /// Called once, at the point of impact, so it is free to be the slower of the
-    /// two. Named rather than indexed because the name is what a loss itemisation
+    /// two. Named rather than indexed because the name is what a loss itemization
     /// reports and what a model author wrote.
     /// </remarks>
     string? ConductorAt(in Vec3 position);

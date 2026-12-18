@@ -266,7 +266,7 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
     /// <summary>The journal replays: its commands, run on the original, give the session's model.</summary>
     /// <remarks>
     /// <para>
-    /// Amendment 25 says every shell action is journalled as the <c>einzel</c> invocation that
+    /// Amendment 25 says every shell action is journaled as the <c>einzel</c> invocation that
     /// would reproduce it, and this is that claim run rather than read. An edit was recorded as
     /// <c>einzel validate</c>, which reproduces nothing, and undo as <c>einzel undo</c>, which is
     /// not a verb - so a person handing their session to an agent handed over a list that, run,
@@ -348,7 +348,7 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.Contains("no einzel command", last, StringComparison.Ordinal);
     }
 
-    /// <summary>A parameter whose name has a space in it is journalled as one quoted word.</summary>
+    /// <summary>A parameter whose name has a space in it is journaled as one quoted word.</summary>
     /// <remarks>
     /// Nothing restricts a parameter's name to an identifier, and <c>--set spare voltage=2</c>
     /// reads as <c>--set spare</c> and a stray argument. The assignment is quoted as a path is.

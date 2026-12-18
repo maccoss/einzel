@@ -24,7 +24,7 @@ namespace Einzel.Testing;
 /// of compiling the whole framework the child touches at first tier, for no purpose: a hold
 /// these tests look for is a local in the solver's own frames, and the solver is never
 /// precompiled. That is checked rather than assumed - a first-tier child refuses if an assembly
-/// it measures, or the test assembly, carries a ReadyToRun header - and the behavioural probe
+/// it measures, or the test assembly, carries a ReadyToRun header - and the behavioral probe
 /// is a method in the test assembly, compiled by the same JIT, in the same tier, as the solver.
 /// </para>
 /// <para>

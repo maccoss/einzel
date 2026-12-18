@@ -64,10 +64,10 @@ public sealed record PlaneDirectionJson
     /// <summary>The standard deviation of the crossing times, in microseconds.</summary>
     public double? TimeSpreadUs { get; init; }
 
-    /// <summary>The mean position of a crossing, in millimetres.</summary>
+    /// <summary>The mean position of a crossing, in millimeters.</summary>
     public required IReadOnlyList<double> MeanPositionMm { get; init; }
 
-    /// <summary>The root-mean-square distance of the crossings from their mean position, in millimetres.</summary>
+    /// <summary>The root-mean-square distance of the crossings from their mean position, in millimeters.</summary>
     public double? PositionSpreadMm { get; init; }
 
     /// <summary>The mean kinetic energy at a crossing, in electronvolts.</summary>

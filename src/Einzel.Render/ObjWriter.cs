@@ -5,7 +5,7 @@ namespace Einzel.Render;
 
 /// <summary>One named surface, as a mesh writer takes it.</summary>
 /// <param name="Name">What the model author called it, used as the object name.</param>
-/// <param name="VerticesMm">Consecutive x, y, z triples, in millimetres.</param>
+/// <param name="VerticesMm">Consecutive x, y, z triples, in millimeters.</param>
 /// <param name="Normals">One outward unit normal per vertex.</param>
 /// <param name="Triangles">Vertex indices, three per triangle.</param>
 /// <param name="Note">Provenance for the object, written as a comment above it.</param>
@@ -34,18 +34,18 @@ public sealed record NamedSurface(
 /// already writes VTK ImageData and UnstructuredGrid, and consistency would argue for
 /// PolyData — but those exist to be read by ParaView for analysis, and this exists to be
 /// read by a renderer for a picture. OBJ names each object, so every electrode arrives
-/// under the name the model author gave it, which is the same name a loss itemisation or
+/// under the name the model author gave it, which is the same name a loss itemization or
 /// an error message uses. ParaView reads it too, though it merges the objects.
 /// </para>
 /// <para>
 /// <b>Hand-written, for the reason the PDF writer is</b> (LIC-1): the format is a few
-/// line kinds and taking a dependency to emit them would put a licence question where
+/// line kinds and taking a dependency to emit them would put a license question where
 /// none needs to be.
 /// </para>
 /// <para>
-/// <b>Millimetres, stated in the header.</b> OBJ carries no unit and most renderers treat
-/// one unit as one metre, which would make an analyser 0.6 units long and awkward to light.
-/// Millimetres match every other human-facing number this CLI prints, and a file that does
+/// <b>Millimeters, stated in the header.</b> OBJ carries no unit and most renderers treat
+/// one unit as one meter, which would make an analyzer 0.6 units long and awkward to light.
+/// Millimeters match every other human-facing number this CLI prints, and a file that does
 /// not say which it used is the ambiguity §9 refuses everywhere else.
 /// </para>
 /// </remarks>
@@ -64,7 +64,7 @@ public static class ObjWriter
         var text = new StringBuilder();
 
         text.Append("# Wavefront OBJ written by einzel\n");
-        text.Append("# units: millimetres\n");
+        text.Append("# units: millimeters\n");
 
         foreach (var line in header ?? [])
         {
@@ -95,7 +95,7 @@ public static class ObjWriter
                 text.Append("# ").Append(note.Replace('\n', ' ')).Append('\n');
             }
 
-            text.Append("o ").Append(Sanitised(part.Name)).Append('\n');
+            text.Append("o ").Append(Sanitized(part.Name)).Append('\n');
 
             for (var i = 0; i + 2 < part.VerticesMm.Count; i += 3)
             {
@@ -171,7 +171,7 @@ public static class ObjWriter
     /// called <c>ring 17</c> would otherwise become an object called <c>ring</c> with a
     /// stray token after it, which loads and is silently misnamed.
     /// </remarks>
-    private static string Sanitised(string name)
+    private static string Sanitized(string name)
     {
         var clean = new StringBuilder(name.Length);
 

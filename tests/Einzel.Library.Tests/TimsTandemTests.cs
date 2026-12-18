@@ -14,7 +14,7 @@ namespace Einzel.Library.Tests;
 
 /// <summary>
 /// The second-generation tunnel: two regions, so one population is stored while another is
-/// analysed. The device's claim is spatial decoupling, and that is what is asked here.
+/// analyzed. The device's claim is spatial decoupling, and that is what is asked here.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -22,13 +22,13 @@ namespace Einzel.Library.Tests;
 /// a rising edge where ions park by mobility and a plateau they elute across, with the field
 /// on the rising edge going as the square root of position. The parallel-accumulation mode
 /// then accumulates and analyses at the same time in different places, which is what takes
-/// the duty cycle to 100 per cent.
+/// the duty cycle to 100 percent.
 /// </para>
 /// <para>
-/// <b>The square-root edge is measurably a different device from the analyser's linear
+/// <b>The square-root edge is measurably a different device from the analyzer's linear
 /// one.</b> An ion parks where the field balances the gas, so on a field going as the square
 /// root of position the parking point goes as the <em>square</em> of one over the mobility,
-/// where the analyser template's linear field gives one over the mobility. That is a
+/// where the analyzer template's linear field gives one over the mobility. That is a
 /// discriminating check on the profile rather than a plausibility one: a model that had
 /// merely got the magnitude right would show the wrong exponent.
 /// </para>
@@ -208,7 +208,7 @@ public sealed class TimsTandemTests(ITestOutputHelper output)
             Assert.True(measured[ratio] < start + rise, "the ion parked past the rising edge, where the balance is not stable");
         }
 
-        // The exponent, which is what separates this profile from the analyser's linear one:
+        // The exponent, which is what separates this profile from the analyzer's linear one:
         // halving the mobility should move the parking point out by four, not by two.
         var ratioOfPositions = measured[0.75] / measured[1.5];
         var square = Math.Pow(1.5 / 0.75, 2.0);
@@ -235,7 +235,7 @@ public sealed class TimsTandemTests(ITestOutputHelper output)
         var (x, _) = scanned.Density.Centroid();
 
         output.WriteLine($"analysis field ramped 5000 -> 0 V/m: {stayed:P2} of the surviving density still in the "
-            + $"storage region (centre {x * 1e3:F2} mm), {leaked:P3} past it, "
+            + $"storage region (center {x * 1e3:F2} mm), {leaked:P3} past it, "
             + $"{scanned.Collected / scanned.Launched:P3} collected; {Surviving(scanned):P1} of the launched "
             + "population survived the hold at all");
 
@@ -276,9 +276,9 @@ public sealed class TimsTandemTests(ITestOutputHelper output)
             + (parameters["analysisRise"].Value.SiValue * 1e3
                * Math.Pow(150.0 / (0.042802 * parameters["analysisPeakField"].Value.SiValue), 2.0));
 
-        output.WriteLine($"storage held:   {heldInStorage:P2} in the storage region, centre {hx * 1e3:F2} mm");
+        output.WriteLine($"storage held:   {heldInStorage:P2} in the storage region, center {hx * 1e3:F2} mm");
         output.WriteLine($"storage pulsed: {pulsedInStorage:P2} in the storage region, {pulsedDownstream:P2} downstream, "
-            + $"centre {px * 1e3:F2} mm against the analysis region's own balance point at {analysisBalance:F2} mm");
+            + $"center {px * 1e3:F2} mm against the analysis region's own balance point at {analysisBalance:F2} mm");
 
         Assert.True(heldInStorage > 0.99, "the held control did not hold, so the pulse has nothing to be compared against");
         Assert.True(pulsedDownstream > 0.9, $"the pulse moved only {pulsedDownstream:P1} of the density downstream");
@@ -421,7 +421,7 @@ public sealed class TimsTandemTests(ITestOutputHelper output)
     /// <remarks>
     /// The cheap half of the elution test, on the solved potential alone. Two mistakes each
     /// fail it: an exit funnel set from a formula that is not the tunnel's own profile, and a funnel gradient with its sign the wrong way round (25 V above). What is left is about 2 V, the plateau's own slope
-    /// continuing over the last millimetre between the last ring and the funnel.
+    /// continuing over the last millimeter between the last ring and the funnel.
     /// </remarks>
     [Fact]
     public void TheExitFunnelIsNoBarrierPastTheTunnel()
@@ -456,7 +456,7 @@ public sealed class TimsTandemTests(ITestOutputHelper output)
         var atFunnelEnd = Mean(funnelEnd - 3e-3);
 
         output.WriteLine($"on the axis: {atTunnelEnd:F2} V at the tunnel's end, at most {highest:F2} V past it, "
-            + $"{atFunnelEnd:F2} V three millimetres short of the funnel's end");
+            + $"{atFunnelEnd:F2} V three millimeters short of the funnel's end");
 
         Assert.True(highest - atTunnelEnd < 5.0, $"the potential rises {highest - atTunnelEnd:F1} V past the tunnel's end");
         Assert.True(atFunnelEnd < atTunnelEnd, "the exit funnel does not pull an eluted ion onward");

@@ -65,7 +65,7 @@ public sealed class MagneticModelTests : IDisposable
     }
 
     [Fact]
-    public void AFluxDensityInVoltsPerMetreIsRefused()
+    public void AFluxDensityInVoltsPerMeterIsRefused()
     {
         var document = Example("cyclotron");
         document["fields"] = new JsonArray(Magnet("V/m", 0.5));
@@ -121,7 +121,7 @@ public sealed class MagneticModelTests : IDisposable
         document["sequence"] = JsonNode.Parse(
             """
             [
-              { "name": "thermalise", "duration": { "value": 1, "unit": "us" }, "mode": "diffusion" },
+              { "name": "thermalize", "duration": { "value": 1, "unit": "us" }, "mode": "diffusion" },
               { "name": "fly", "duration": { "value": 49, "unit": "us" }, "mode": "trajectory" }
             ]
             """);

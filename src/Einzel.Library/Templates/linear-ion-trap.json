@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.19",
   "name": "linear-ion-trap",
-  "description": "The radial-ejection linear ion trap of the LTQ in cross-section: four hyperbolic rods at an inscribed radius of 4 mm, the x pair moved out 0.75 mm to compensate the field fault of the 0.25 mm ejection slots, the main RF at 1 MHz on the rod pairs in antiphase, and a supplementary dipole excitation across the x rods for resonance ejection. Helium at three millitorr damps the ion. THE RELEASED INSTRUMENT EJECTS BOTH WAYS: a slot in each x rod with a detector behind each, which is what this template carries. The device in Schwartz, Senko and Syka (JASMS 2002, 13, 659) is the prototype and has one slot; the paper measures its scan-out efficiency at 44 per cent, assumes half the ions are neutralised on the rod opposite, and says a second slot with a second detector should give 88 per cent. Set slotXMinus to zero for that prototype. Two slots in the x pair are symmetric about x, so the slot dipole the single slot produces cancels and what the stretch answers is the remaining even fault. Each rod is two polygons meeting at the slot, so a slot of zero height is a whole rod. The default holds one ion at a Mathieu q near 0.3 with the excitation off; a study raises the RF into the excitation's resonance and asks what leaves through a slot, and when. What this cross-section cannot express is the axial structure - three DC sections and the end lenses - which belongs to a volume solve.",
+  "description": "The radial-ejection linear ion trap of the LTQ in cross-section: four hyperbolic rods at an inscribed radius of 4 mm, the x pair moved out 0.75 mm to compensate the field fault of the 0.25 mm ejection slots, the main RF at 1 MHz on the rod pairs in antiphase, and a supplementary dipole excitation across the x rods for resonance ejection. Helium at three millitorr damps the ion. THE RELEASED INSTRUMENT EJECTS BOTH WAYS: a slot in each x rod with a detector behind each, which is what this template carries. The device in Schwartz, Senko and Syka (JASMS 2002, 13, 659) is the prototype and has one slot; the paper measures its scan-out efficiency at 44 percent, assumes half the ions are neutralized on the rod opposite, and says a second slot with a second detector should give 88 percent. Set slotXMinus to zero for that prototype. Two slots in the x pair are symmetric about x, so the slot dipole the single slot produces cancels and what the stretch answers is the remaining even fault. Each rod is two polygons meeting at the slot, so a slot of zero height is a whole rod. The default holds one ion at a Mathieu q near 0.3 with the excitation off; a study raises the RF into the excitation's resonance and asks what leaves through a slot, and when. What this cross-section cannot express is the axial structure - three DC sections and the end lenses - which belongs to a volume solve.",
   "parameters": {
     "inscribedRadius": {
       "value": 4.0,
@@ -29,7 +29,7 @@
       "unit": "mm",
       "minimum": -2.0,
       "maximum": 5.0,
-      "description": "How far the x rod pair is moved outward from the ideal position. The published trap moves the slotted rod and the rod opposite out 0.75 mm to compensate the slot's field fault, the analogue of the stretched 3-D trap. It costs a sixth of the quadrupole strength (q per volt 0.823 of ideal) and adds an octupole of 1.7e-3 of the quadrupole; zero is the ideal quadrupole."
+      "description": "How far the x rod pair is moved outward from the ideal position. The published trap moves the slotted rod and the rod opposite out 0.75 mm to compensate the slot's field fault, the analog of the stretched 3-D trap. It costs a sixth of the quadrupole strength (q per volt 0.823 of ideal) and adds an octupole of 1.7e-3 of the quadrupole; zero is the ideal quadrupole."
     },
     "yStretch": {
       "value": 0.0,
@@ -52,7 +52,7 @@
       "maximum": 20.0,
       "provenance": "published",
       "source": "US 6,797,950 B2, Schwartz and Senko, Thermo Finnigan",
-      "description": "How far behind the face a slot keeps its face height before opening into the cut-away. Published for this trap in US 6,797,950 (Schwartz and Senko): for a 4 mm field radius and a 0.25 mm slot a depth of 1.0 mm is the optimum, three to five slot widths preferred. Measured here on a cooled cloud at 128 cells per field radius: 0.5 / 0.75 / 1.0 mm pass 87.9 / 86.0 / 80.6 per cent, the difference going onto the slot's own walls."
+      "description": "How far behind the face a slot keeps its face height before opening into the cut-away. Published for this trap in US 6,797,950 (Schwartz and Senko): for a 4 mm field radius and a 0.25 mm slot a depth of 1.0 mm is the optimum, three to five slot widths preferred. Measured here on a cooled cloud at 128 cells per field radius: 0.5 / 0.75 / 1.0 mm pass 87.9 / 86.0 / 80.6 percent, the difference going onto the slot's own walls."
     },
     "reliefRatio": {
       "value": 8.0,
@@ -60,7 +60,7 @@
       "minimum": 1.0,
       "maximum": 40.0,
       "provenance": "guess",
-      "description": "Half-height of the cut-away where it begins, just behind the slot's channel, as a multiple of the slot's half-height. Not published, and it barely matters once the cut-away tapers: 1 / 4 / 8 / 16 pass 81.0 / 81.1 / 80.6 / 80.2 per cent. One, with reliefBackRatio at one too, is no cut-away, which passes 12 per cent."
+      "description": "Half-height of the cut-away where it begins, just behind the slot's channel, as a multiple of the slot's half-height. Not published, and it barely matters once the cut-away tapers: 1 / 4 / 8 / 16 pass 81.0 / 81.1 / 80.6 / 80.2 percent. One, with reliefBackRatio at one too, is no cut-away, which passes 12 percent."
     },
     "reliefBackRatio": {
       "value": 40.0,
@@ -68,15 +68,15 @@
       "minimum": 1.0,
       "maximum": 44.0,
       "provenance": "fitted",
-      "source": "scan-out through both slits against US 6,797,950 (greater than 80 per cent) and Schwartz 2002 (88 per cent predicted)",
-      "description": "Half-height of the cut-away at the rod's back, as a multiple of the slot's half-height: above reliefRatio the cut-away tapers open toward the detector, equal to it the walls are parallel. The taper is the published shape - US 8,415,617 has the slots narrowest at the electrode surface and opening outward - and its angle is not, so this is fitted: on a cooled cloud at 128 cells per field radius, 8 (parallel) / 16 / 24 / 40 pass 62.9 / 75.6 / 79.0 / 80.6 per cent against the patent's greater than 80 and the 2002 paper's predicted 88, the rest landing on the cut-away's walls."
+      "source": "scan-out through both slits against US 6,797,950 (greater than 80 percent) and Schwartz 2002 (88 percent predicted)",
+      "description": "Half-height of the cut-away at the rod's back, as a multiple of the slot's half-height: above reliefRatio the cut-away tapers open toward the detector, equal to it the walls are parallel. The taper is the published shape - US 8,415,617 has the slots narrowest at the electrode surface and opening outward - and its angle is not, so this is fitted: on a cooled cloud at 128 cells per field radius, 8 (parallel) / 16 / 24 / 40 pass 62.9 / 75.6 / 79.0 / 80.6 percent against the patent's greater than 80 and the 2002 paper's predicted 88, the rest landing on the cut-away's walls."
     },
     "slotXMinus": {
       "value": 0.125,
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 2.0,
-      "description": "Half-height of a slot through the -x rod. The released LTQ and the Stellar both eject radially BOTH ways, through a slit in each x rod with a detector behind each, so this is 0.125 like its opposite. Zero gives the single-slot prototype of the 2002 paper, whose own measured scan-out efficiency is 44 per cent against the 88 it predicts for two slits and two detectors."
+      "description": "Half-height of a slot through the -x rod. The released LTQ and the Stellar both eject radially BOTH ways, through a slit in each x rod with a detector behind each, so this is 0.125 like its opposite. Zero gives the single-slot prototype of the 2002 paper, whose own measured scan-out efficiency is 44 percent against the 88 it predicts for two slits and two detectors."
     },
     "slotYPlus": {
       "value": 0.0,
@@ -146,7 +146,7 @@
       "unit": "mm",
       "minimum": 0.0,
       "maximum": 3.0,
-      "description": "Where the ion starts, off axis in both transverse directions, at rest. A thermal cloud in this well at 300 K has a width of about a tenth of a millimetre."
+      "description": "Where the ion starts, off axis in both transverse directions, at rest. A thermal cloud in this well at 300 K has a width of about a tenth of a millimeter."
     },
     "holdTime": {
       "value": 200.0,

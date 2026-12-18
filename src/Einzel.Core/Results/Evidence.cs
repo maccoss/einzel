@@ -8,7 +8,7 @@ namespace Einzel.Core.Results;
 /// The distinction matters when reading a result. A transmission of 92 percent
 /// from 100 ions and from 100,000 ions carry the same uncertainty apparatus but
 /// very different weight, and a flight time is supported by grid convergence
-/// rather than by an ensemble at all. Modelling these as separate cases stops a
+/// rather than by an ensemble at all. Modeling these as separate cases stops a
 /// caller from reading one as the other.
 /// </remarks>
 public abstract record Evidence
@@ -90,7 +90,7 @@ public abstract record Evidence
     }
 
     /// <summary>
-    /// A result found by search: an optimiser's answer, supported by how many
+    /// A result found by search: an optimizer's answer, supported by how many
     /// objective evaluations it spent and how tightly it had converged when it
     /// stopped.
     /// </summary>

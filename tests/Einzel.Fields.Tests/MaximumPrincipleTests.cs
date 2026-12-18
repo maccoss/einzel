@@ -601,7 +601,7 @@ public sealed class MaximumPrincipleTests(ITestOutputHelper output)
         return validation.Model!;
     }
 
-    /// <summary>Two plates at +-2 V and a small disc, the disc driven when asked.</summary>
+    /// <summary>Two plates at +-2 V and a small disk, the disk driven when asked.</summary>
     private static string Plane(bool driven) => $$"""
         {
           "schemaVersion": "0.14",
@@ -628,8 +628,8 @@ public sealed class MaximumPrincipleTests(ITestOutputHelper output)
                   "minX": { "value": -8, "unit": "mm" }, "maxX": { "value": 8, "unit": "mm" },
                   "minY": { "value": -3.1, "unit": "mm" }, "maxY": { "value": -2.1, "unit": "mm" },
                   "potential": { "value": -2, "unit": "V" } },
-                { "name": "rf", "shape": "disc",
-                  "centreX": { "value": 10.6, "unit": "mm" }, "centreY": { "value": 0.1, "unit": "mm" },
+                { "name": "rf", "shape": "disk",
+                  "centerX": { "value": 10.6, "unit": "mm" }, "centerY": { "value": 0.1, "unit": "mm" },
                   "radius": { "value": 0.5, "unit": "mm" },
                   {{(driven ? "\"driveAmplitude\": { \"value\": 1, \"unit\": \"V\" }," : string.Empty)}}
                   "potential": { "value": 0, "unit": "V" } }

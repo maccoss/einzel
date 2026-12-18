@@ -150,7 +150,7 @@ public sealed class MeshPlacementTests(ITestOutputHelper output)
         };
 
         Assert.Equal(box.Bounds, part.Bounds);
-        Assert.Equal(box.Centre, part.Centre);
+        Assert.Equal(box.Center, part.Center);
         Assert.Equal(box.CharacteristicSize, part.CharacteristicSize);
 
         var (distance, entry, met) = Apart(part, box, seed: 21);

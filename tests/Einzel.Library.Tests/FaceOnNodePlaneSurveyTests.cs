@@ -243,12 +243,12 @@ public sealed class FaceOnNodePlaneSurveyTests(ITestOutputHelper output) : IDisp
 
         Assert.Equal(0, shipped.Arms);
 
-        var centre = solve.Electrodes.Single(e => e.Name == "centre");
-        var row = (int)Math.Round((centre.MinY - grid.OriginY) / grid.SpacingY);
+        var center = solve.Electrodes.Single(e => e.Name == "center");
+        var row = (int)Math.Round((center.MinY - grid.OriginY) / grid.SpacingY);
 
         CompiledSolvedField Planted(double cells) => solve with
         {
-            Electrodes = [.. solve.Electrodes.Select(e => e.Name == "centre" ? e with { MinY = grid.Y(row) + (cells * grid.SpacingY) } : e)],
+            Electrodes = [.. solve.Electrodes.Select(e => e.Name == "center" ? e with { MinY = grid.Y(row) + (cells * grid.SpacingY) } : e)],
         };
 
         NodePlaneArms Found(double cells)
@@ -265,7 +265,7 @@ public sealed class FaceOnNodePlaneSurveyTests(ITestOutputHelper output) : IDisp
         // One arm from each side of the tube, along the row the bore lies on.
         Assert.Equal(2, on.Arms);
         Assert.Single(on.Faces);
-        Assert.StartsWith("centre y = ", on.Faces.Keys.Single(), StringComparison.Ordinal);
+        Assert.StartsWith("center y = ", on.Faces.Keys.Single(), StringComparison.Ordinal);
 
         // A rounding either way is the same face on the same row.
         Assert.Equal(2, Found(+1e-12).Arms);
@@ -284,7 +284,7 @@ public sealed class FaceOnNodePlaneSurveyTests(ITestOutputHelper output) : IDisp
 
         Assert.NotNull(beside);
         Assert.Equal(2, beside.Arms);
-        Assert.Equal("centre", beside.Electrode);
+        Assert.Equal("center", beside.Electrode);
 
         Assert.Null(FaceBesideNodePlane.Find(Planted(0.0), grid, GeometryBuilder.BuildMask(Planted(0.0), grid)));
         Assert.Null(FaceBesideNodePlane.Find(Planted(-1e-6), grid, GeometryBuilder.BuildMask(Planted(-1e-6), grid)));

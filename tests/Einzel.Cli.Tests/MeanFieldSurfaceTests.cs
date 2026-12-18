@@ -14,7 +14,7 @@ namespace Einzel.Cli.Tests;
 /// The wiring is what these test, not the physics - the self-potential is checked against
 /// Gauss's law in <c>DensitySelfFieldTests</c>. What matters here is that a document can ask
 /// for it, that asking is reported, that a method which cannot act is refused rather than
-/// ignored, and above all that <em>both</em> diffusive call sites honour it: the wholly
+/// ignored, and above all that <em>both</em> diffusive call sites honor it: the wholly
 /// diffusive path and a sequenced run's diffusive legs. A capability wired into one and not
 /// the other is how this project has repeatedly produced a run that answers while leaving out
 /// the physics it was asked for.
@@ -95,7 +95,7 @@ public sealed class MeanFieldSurfaceTests(ITestOutputHelper output) : IDisposabl
 
     /// <summary>A mean-field run reports what it solved, on the record and in a warning.</summary>
     [Fact]
-    public void AMeanFieldRunReportsTheChargeItModelled()
+    public void AMeanFieldRunReportsTheChargeItModeled()
     {
         var (exit, stdout, stderr) = Run("run", Model("meanField", 3_000_000, sequenced: false), "--json");
         Assert.True(exit == 0, stdout + stderr);
@@ -118,7 +118,7 @@ public sealed class MeanFieldSurfaceTests(ITestOutputHelper output) : IDisposabl
 
     /// <summary>
     /// And a run that does not ask reports nothing rather than zero, so "did not model charge"
-    /// is distinguishable from "modelled it and found none".
+    /// is distinguishable from "modeled it and found none".
     /// </summary>
     [Fact]
     public void ARunThatDoesNotAskReportsNothing()
@@ -130,17 +130,17 @@ public sealed class MeanFieldSurfaceTests(ITestOutputHelper output) : IDisposabl
         var diffusion = document.RootElement.GetProperty("diffusion");
 
         Assert.False(diffusion.TryGetProperty("selfFieldSolves", out var solves) && solves.ValueKind != JsonValueKind.Null,
-            "a run with no space charge reported a solve count, which reads as having modelled it");
+            "a run with no space charge reported a solve count, which reads as having modeled it");
 
         Assert.DoesNotContain("spacecharge.mean-field", Codes(document.RootElement));
     }
 
     /// <summary>
-    /// The sequenced path honours it too, which is the assertion that matters: the same
+    /// The sequenced path honors it too, which is the assertion that matters: the same
     /// document run through the sequencer must model the same physics.
     /// </summary>
     [Fact]
-    public void TheSequencedPathHonoursItAsWell()
+    public void TheSequencedPathHonorsItAsWell()
     {
         var (exit, stdout, stderr) = Run("run", Model("meanField", 3_000_000, sequenced: true), "--json");
         Assert.True(exit == 0, stdout + stderr);
@@ -158,7 +158,7 @@ public sealed class MeanFieldSurfaceTests(ITestOutputHelper output) : IDisposabl
         Assert.Contains("spacecharge.mean-field", codes);
 
         // And every diffusive phase says what it solved, per phase. A warning on the run says
-        // the physics was modelled somewhere; the per-phase numbers are what say where, and a
+        // the physics was modeled somewhere; the per-phase numbers are what say where, and a
         // sequence is exactly where that matters - a hold and the pulse after it carry the
         // same ions at very different densities.
         var phases = document.RootElement.GetProperty("sequence").GetProperty("phases");

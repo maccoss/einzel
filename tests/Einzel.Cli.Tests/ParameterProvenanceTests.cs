@@ -18,7 +18,7 @@ namespace Einzel.Cli.Tests;
 /// </para>
 /// <para>
 /// It is also the one thing a study cannot infer. A sweep can perturb a parameter and an
-/// optimiser can fit one; neither can say whether the nominal was measured or invented.
+/// optimizer can fit one; neither can say whether the nominal was measured or invented.
 /// </para>
 /// </remarks>
 public sealed class ParameterProvenanceTests(ITestOutputHelper output) : IDisposable
@@ -47,7 +47,7 @@ public sealed class ParameterProvenanceTests(ITestOutputHelper output) : IDispos
         // Edited as JSON rather than as text. A first version anchored on the string
         // "capPotential": { and matched twice - the parameter, and the half-space element's
         // own cap - so it declared a provenance on a QuantityValue and every test failed on
-        // an unrecognised property in a place nobody had looked at.
+        // an unrecognized property in a place nobody had looked at.
         var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
         var parameter = document["parameters"]!["capPotential"]!.AsObject();
 
@@ -208,9 +208,9 @@ public sealed class ParameterProvenanceTests(ITestOutputHelper output) : IDispos
         Assert.DoesNotContain("parameters.fitted", codes);
     }
 
-    /// <summary>An unrecognised provenance is refused, not read as the default.</summary>
+    /// <summary>An unrecognized provenance is refused, not read as the default.</summary>
     [Fact]
-    public void AnUnrecognisedProvenanceIsRefused()
+    public void AnUnrecognizedProvenanceIsRefused()
     {
         var (exit, _, stderr) = Run("validate", Model("hearsay", source: null));
         output.WriteLine(stderr.Trim());

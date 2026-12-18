@@ -258,7 +258,7 @@ public static class StillCommand
         var text = new List<(string, string)>
         {
             ("Title", $"{Path.GetFileName(model)}, {view} view"),
-            ("Software", $"einzel {EngineBuild.Version}, solver behaviour {EngineBuild.SolverBehaviourVersion}"),
+            ("Software", $"einzel {EngineBuild.Version}, solver behavior {EngineBuild.SolverBehaviorVersion}"),
             ("Source", $"{Path.GetFileName(model)} {hash}"),
             ("Description", string.Create(
                 CultureInfo.InvariantCulture,

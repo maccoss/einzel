@@ -97,7 +97,7 @@ public sealed class PlaneMaskTests(ITestOutputHelper output)
 
         output.WriteLine($"{grid.CountX}x{grid.CountY} nodes: {cut:N0} cut arms, {wrong} differ from the definition");
 
-        // Discs and a rectangle, at two potentials each: enough arms that a loop which skipped
+        // Disks and a rectangle, at two potentials each: enough arms that a loop which skipped
         // an electrode, or kept the last instead of the nearest, would differ on many.
         Assert.True(cut > 200, $"only {cut} arms are cut");
         Assert.Equal(mask.Cuts.CutCount, cut);
@@ -135,7 +135,7 @@ public sealed class PlaneMaskTests(ITestOutputHelper output)
         Assert.InRange(cheapest, kept, kept + 1.0);
     }
 
-    /// <summary>Four discs and a slab, the discs at two potentials, in a 16 mm box.</summary>
+    /// <summary>Four disks and a slab, the disks at two potentials, in a 16 mm box.</summary>
     private static CompiledSolvedField Mixed(double cell) => new()
     {
         MinX = -0.008,

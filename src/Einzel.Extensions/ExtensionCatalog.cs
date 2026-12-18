@@ -1,3 +1,4 @@
+using Einzel.Core.Model;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Einzel.Core.Errors;
@@ -20,7 +21,7 @@ public sealed record InstalledExtension(
 /// scaffolds one; nothing has to be told about it afterwards, and copying a folder
 /// in is a complete install.
 /// </remarks>
-public static class ExtensionCatalogue
+public static class ExtensionCatalog
 {
     /// <summary>The options extension manifests are read with.</summary>
     /// <remarks>
@@ -90,7 +91,7 @@ public static class ExtensionCatalogue
         try
         {
             manifest = JsonSerializer.Deserialize<ExtensionManifest>(
-                File.ReadAllText(manifestPath), Options);
+                LegacySpelling.StoredText(File.ReadAllText(manifestPath)), Options);
         }
         catch (JsonException malformed)
         {

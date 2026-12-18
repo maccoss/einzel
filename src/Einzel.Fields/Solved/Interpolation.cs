@@ -4,14 +4,14 @@ namespace Einzel.Fields.Solved;
 public interface IFieldInterpolant
 {
     /// <summary>The interpolated value.</summary>
-    /// <param name="x">x, in metres.</param>
-    /// <param name="y">y, in metres.</param>
+    /// <param name="x">x, in meters.</param>
+    /// <param name="y">y, in meters.</param>
     /// <returns>The value.</returns>
     double Value(double x, double y);
 
     /// <summary>The interpolated gradient.</summary>
-    /// <param name="x">x, in metres.</param>
-    /// <param name="y">y, in metres.</param>
+    /// <param name="x">x, in meters.</param>
+    /// <param name="y">y, in meters.</param>
     /// <param name="dx">Derivative with respect to x.</param>
     /// <param name="dy">Derivative with respect to y.</param>
     void Gradient(double x, double y, out double dx, out double dy);
@@ -46,7 +46,7 @@ public interface IFieldInterpolant
 /// </para>
 /// <para>
 /// The scheme is the Catmull-Rom form of bicubic Hermite: the derivative at each
-/// node is the central difference of its neighbours, which makes the result C1
+/// node is the central difference of its neighbors, which makes the result C1
 /// across cell boundaries. It needs a four-by-four stencil, so it degrades to a
 /// clamped stencil within one cell of the grid edge.
 /// </para>

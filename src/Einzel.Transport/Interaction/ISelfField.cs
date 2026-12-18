@@ -41,7 +41,7 @@ public interface ISelfField
     /// carry.
     /// </summary>
     /// <remarks>
-    /// GRD-1's spirit: an approximate self-field is a modelling choice that changes
+    /// GRD-1's spirit: an approximate self-field is a modeling choice that changes
     /// the answer, so a number computed with one should be able to say which it was
     /// without the reader inspecting the model.
     /// </remarks>
@@ -96,14 +96,14 @@ public interface ISelfField
     }
 
     /// <summary>Adds each macroparticle's share of the packet's self-force.</summary>
-    /// <param name="positions">Where every macroparticle is, in metres.</param>
+    /// <param name="positions">Where every macroparticle is, in meters.</param>
     /// <param name="active">
     /// Which are still in flight. An absorbed macroparticle stops contributing:
     /// that is physics rather than bookkeeping, since an ion that has struck an
-    /// electrode has been neutralised and is no longer part of the packet's charge.
+    /// electrode has been neutralized and is no longer part of the packet's charge.
     /// </param>
     /// <param name="accelerations">
-    /// Accelerations in metres per second squared, already holding the applied
+    /// Accelerations in meters per second squared, already holding the applied
     /// field's contribution and added to here.
     /// </param>
     /// <exception cref="System.ArgumentException">The spans are of different lengths.</exception>

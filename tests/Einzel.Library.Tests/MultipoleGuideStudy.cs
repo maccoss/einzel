@@ -59,8 +59,8 @@ public sealed class MultipoleGuideStudy(ITestOutputHelper output)
     [Fact]
     public void TheRodsFitWhateverTheOrder()
     {
-        // The geometric constraint, against its closed form. Rod centres sit on a
-        // circle of r0 + rodRadius, adjacent centres are 2(r0 + rodRadius) sin(pi/N)
+        // The geometric constraint, against its closed form. Rod centers sit on a
+        // circle of r0 + rodRadius, adjacent centers are 2(r0 + rodRadius) sin(pi/N)
         // apart, and that must be at least twice the rod radius - which rearranges
         // to rodRatio <= sin(pi/N) / (1 - sin(pi/N)).
         //
@@ -76,13 +76,13 @@ public sealed class MultipoleGuideStudy(ITestOutputHelper output)
             var maximum = model.Parameters["maximumRodRatio"].In("1");
             var ratio = model.Parameters["rodRatio"].In("1");
             var radius = model.Parameters["rodRadius"].In("mm");
-            var centre = model.Parameters["rodCentre"].In("mm");
+            var center = model.Parameters["rodCenter"].In("mm");
 
             var sine = Math.Sin(Math.PI / poles);
             var expected = sine / (1.0 - sine);
 
-            // The gap between neighbouring rod surfaces. Positive means they fit.
-            var gap = (2.0 * centre * sine) - (2.0 * radius);
+            // The gap between neighboring rod surfaces. Positive means they fit.
+            var gap = (2.0 * center * sine) - (2.0 * radius);
 
             output.WriteLine(
                 $"{poles,5}   {maximum,9:F5}   {expected,11:F5}   {ratio,12:F5}   {gap,16:F4}");

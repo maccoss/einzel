@@ -13,7 +13,7 @@ namespace Einzel.Shell.Presentation;
 /// <remarks>
 /// <para>
 /// <b>Amendment 25, which strengthens AGT-2.</b> Every shell action must be expressible
-/// as a CLI invocation and journalled as one. That is not a logging convenience: it
+/// as a CLI invocation and journaled as one. That is not a logging convenience: it
 /// means a capability with no command spelling <em>cannot be added to the window</em>,
 /// and a person's session hands over to an agent in the same vocabulary.
 /// </para>
@@ -108,7 +108,7 @@ public sealed class ShellSession
     /// it is there.
     /// </para>
     /// <para>
-    /// <b>Journalled as the real spelling</b> -
+    /// <b>Journaled as the real spelling</b> -
     /// <c>einzel new &lt;path&gt; --from-template &lt;name&gt;</c> or <c>--from-example</c> -
     /// and then <c>einzel validate</c>, which is what opening it does. Somebody reading the
     /// session's commands can run them in order and arrive at the same file.
@@ -261,7 +261,7 @@ public sealed class ShellSession
     /// <remarks>
     /// Recorded as what the reversal does to the document, which for a parameter edit is the
     /// <c>--set</c> that puts the old value back. There is no <c>einzel undo</c>: the CLI has
-    /// no session to undo within, and this was once journalled as though it had.
+    /// no session to undo within, and this was once journaled as though it had.
     /// </remarks>
     public ShellAction Undo()
     {
@@ -272,7 +272,7 @@ public sealed class ShellSession
 
     /// <summary>The command that takes the document from an entry's before to its after.</summary>
     /// <remarks>
-    /// Amendment 25: every shell action is journalled as the <c>einzel</c> invocation that
+    /// Amendment 25: every shell action is journaled as the <c>einzel</c> invocation that
     /// would reproduce it, so the list is something an agent can run. A change that is
     /// parameter values and nothing else is <c>einzel outline --set</c>, each value written so
     /// it reads back to the same double. Anything else - an undo of an agent's rewrite, say -
@@ -478,7 +478,7 @@ public sealed class ShellSession
     /// <remarks>
     /// <para>
     /// <b>The token used to reach only the start.</b> <see cref="Task.Run(Action, CancellationToken)"/>
-    /// declines to begin a task whose token is already cancelled and does nothing once it has
+    /// declines to begin a task whose token is already canceled and does nothing once it has
     /// begun, so a window that passed its token here could stop a watch in the microsecond
     /// before it started and never after. The transport asks its listener once a step whether
     /// a frame is wanted, which is the one place a running watch can be told anything, so that
@@ -538,7 +538,7 @@ public sealed class ShellSession
     /// <returns>The figures, grouped.</returns>
     /// <remarks>
     /// Recorded as the invocation that produced it, which for a full run writes a manifest
-    /// and a result. That is correct rather than a side effect to apologise for: Amendment
+    /// and a result. That is correct rather than a side effect to apologize for: Amendment
     /// 25 requires every shell action to be expressible as a command line, and a view that
     /// computed the same numbers without leaving the record behind would be a capability
     /// the command line does not have.
@@ -610,7 +610,7 @@ public sealed class ShellSession
     /// disk - nothing new, or one finished run, never part of one.
     /// </para>
     /// <para>
-    /// Nothing is journalled for the stop, as nothing is for a stopped watch: the line
+    /// Nothing is journaled for the stop, as nothing is for a stopped watch: the line
     /// recorded is the run that was started, which is the command that would repeat it.
     /// </para>
     /// </remarks>
@@ -736,8 +736,8 @@ public sealed class ShellSession
     /// for an extension to live then, which is a different thing from having none.
     /// </returns>
     /// <remarks>
-    /// LIC-2 asks that extensions carry their own licences and that the manager surface
-    /// them. The engine half was built with the manifest's <c>licence</c> field; this is
+    /// LIC-2 asks that extensions carry their own licenses and that the manager surface
+    /// them. The engine half was built with the manifest's <c>license</c> field; this is
     /// the half that shows it to somebody deciding whether to install one.
     /// </remarks>
     public ExtensionListOutcome? Extensions()

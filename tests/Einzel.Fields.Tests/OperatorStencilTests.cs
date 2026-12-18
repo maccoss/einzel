@@ -38,7 +38,7 @@ public sealed class OperatorStencilTests(ITestOutputHelper output)
     /// </para>
     /// <para>
     /// Exercised on a geometry with cut cells, an interior conductor and a grounded box,
-    /// so the cut arms, the fixed neighbours and the domain edges all take part. A
+    /// so the cut arms, the fixed neighbors and the domain edges all take part. A
     /// stencil that handled only the interior would pass on an empty box.
     /// </para>
     /// </remarks>
@@ -79,7 +79,7 @@ public sealed class OperatorStencilTests(ITestOutputHelper output)
                     var node = grid.Index(i, j, k);
 
                     // The row, as the operator states it: diagonal times this node,
-                    // less the free neighbours, less what the known values contribute.
+                    // less the free neighbors, less what the known values contribute.
                     // The source is zero here, so the row should evaluate to zero.
                     var row = matrix.Diagonal(node) * potential[i, j, k];
 
@@ -199,7 +199,7 @@ public sealed class OperatorStencilTests(ITestOutputHelper output)
             $"known contributions: correction {correctionKnown:E3}, mask {potentialKnown:E3}");
 
         // Every node's known contribution comes from a cut surface or a fixed
-        // neighbour. Read from a zero correction field the fixed neighbours give
+        // neighbor. Read from a zero correction field the fixed neighbors give
         // nothing; read from the mask they give 100 V apiece.
         Assert.True(
             potentialKnown > 100.0 * Math.Max(correctionKnown, 1e-12),
@@ -225,9 +225,9 @@ public sealed class OperatorStencilTests(ITestOutputHelper output)
             {
                 Name = "ball",
                 Shape = Electrode3DShape.Sphere,
-                CentreX = 0.0011,
-                CentreY = -0.0007,
-                CentreZ = 0.0004,
+                CenterX = 0.0011,
+                CenterY = -0.0007,
+                CenterZ = 0.0004,
                 Radius = 0.003,
                 Potential = 100.0,
             },

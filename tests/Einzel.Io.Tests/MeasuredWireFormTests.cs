@@ -62,11 +62,11 @@ public sealed class MeasuredWireFormTests(ITestOutputHelper output)
         // GRD-2 and GRD-3. A consumer downstream has to be able to tell that it
         // may not silence something, and the only way it can is if the flag
         // travels rather than being re-derived from a severity name it might not
-        // recognise.
+        // recognize.
         var wire = MeasuredJson.From(
             Envelope(
                 new Evidence.Search(45, Converged: false, SpreadSi: 6.1e-6),
-                new ValidityWarning("optimiser.optimum-at-bound", "sits on a bound", WarningSeverity.Qualified),
+                new ValidityWarning("optimizer.optimum-at-bound", "sits on a bound", WarningSeverity.Qualified),
                 new ValidityWarning("advice", "consider a finer mesh", WarningSeverity.Advisory)),
             "1");
 
@@ -81,7 +81,7 @@ public sealed class MeasuredWireFormTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ConvergenceWithNothingToReportSerialisesRatherThanThrowing()
+    public void ConvergenceWithNothingToReportSerializesRatherThanThrowing()
     {
         // JSON has no NaN and System.Text.Json throws rather than inventing one,
         // so a single unreportable number takes the whole document down instead of
@@ -95,7 +95,7 @@ public sealed class MeasuredWireFormTests(ITestOutputHelper output)
         Assert.Null(wire.Evidence.Residual);
         Assert.Equal(5.0, wire.Evidence.NominalOrder);
 
-        // Serialising without throwing is the assertion; before the guard this
+        // Serializing without throwing is the assertion; before the guard this
         // line threw and took the document with it.
         var text = System.Text.Json.JsonSerializer.Serialize(wire);
         output.WriteLine(text);
@@ -109,7 +109,7 @@ public sealed class MeasuredWireFormTests(ITestOutputHelper output)
     [Fact]
     public void TheIntervalIsConvertedWithTheValue()
     {
-        // An interval left in SI beside a value converted to millimetres is a
+        // An interval left in SI beside a value converted to millimeters is a
         // plausible-looking envelope that is wrong by three orders, and nothing
         // about the number would say so.
         var length = new Measured(

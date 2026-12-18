@@ -13,7 +13,7 @@ namespace Einzel.Transport.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// This is what a trapped-ion mobility analyser does, and the width is its resolution
+/// This is what a trapped-ion mobility analyzer does, and the width is its resolution
 /// floor. Near the point where the field's push balances the gas drag the net drift is
 /// linear in displacement — <c>v(x) = K E(x) − u</c>, zero at <c>x0</c> — so the
 /// stationary state of drift against diffusion is
@@ -31,7 +31,7 @@ namespace Einzel.Transport.Tests;
 /// <para>
 /// <b>The cancellation is the discriminating claim, so it is the control.</b> A width
 /// matching one formula on one configuration is consistent with several wrong ones; two
-/// mobilities parking two millimetres apart and settling to the same width is not.
+/// mobilities parking two millimeters apart and settling to the same width is not.
 /// </para>
 /// <para>
 /// <b>The two assertions catch different failure modes, and I first wrote them the wrong
@@ -60,15 +60,15 @@ namespace Einzel.Transport.Tests;
 /// <para>
 /// <b>Distinct from <c>TheBoltzmannDistributionIsExactlyStationary</c>.</b> That test
 /// seeds the equilibrium of a static potential and watches it not move, which is a
-/// statement about the space discretisation. This one <em>relaxes to</em> an equilibrium
+/// statement about the space discretization. This one <em>relaxes to</em> an equilibrium
 /// that only exists because the gas is moving — the field alone has no minimum here, the
-/// balance point is not the field's centre, and the packet has to find it.
+/// balance point is not the field's center, and the packet has to find it.
 /// </para>
 /// <para>
 /// Written because the TIMS front-end study turned on exactly this number: the measured
 /// axial width of a parked packet came out 0.7119 mm against 0.7143 from this closed form
-/// evaluated with the solved field's own gradient, and the mobility having cancelled is
-/// what makes that a statement about the analyser rather than about the ion in it.
+/// evaluated with the solved field's own gradient, and the mobility having canceled is
+/// what makes that a statement about the analyzer rather than about the ion in it.
 /// </para>
 /// </remarks>
 public sealed class MobilityBalanceWidthTests(ITestOutputHelper output)
@@ -78,7 +78,7 @@ public sealed class MobilityBalanceWidthTests(ITestOutputHelper output)
 
     /// <summary>Where the reference ion is to park, which fixes the gas speed.</summary>
     /// <remarks>
-    /// Five millimetres from the field's centre and five standard deviations from the
+    /// Five millimeters from the field's center and five standard deviations from the
     /// wall, so the equilibrium is the field's and not the domain's. The doubled mobility
     /// parks at half of it, which is what makes the pair two configurations.
     /// </remarks>
@@ -161,20 +161,20 @@ public sealed class MobilityBalanceWidthTests(ITestOutputHelper output)
                 new DriftDiffusion.DomainEdges(
                     Escape.Reflecting, Escape.Reflecting, Escape.Reflecting, Escape.Reflecting));
 
-            var (centre, _) = result.Density.Centroid();
+            var (center, _) = result.Density.Centroid();
             var (width, _) = result.Density.Spread();
 
             widths.Add(width);
 
             output.WriteLine(
-                $"{scale,13:F1}   {centre * 1e3,8:F4} mm   {parks * 1e3,8:F4} mm   "
+                $"{scale,13:F1}   {center * 1e3,8:F4} mm   {parks * 1e3,8:F4} mm   "
                 + $"{width * 1e3,8:F4} mm   {width / expected,14:F4}");
 
             // Where it parks follows the mobility, which is what makes the two runs
             // genuinely different configurations rather than one run twice - and is the
             // assertion that catches a broken Einstein relation, measured: inflating D by
             // 1.44 moves this to 0.694 of predicted and leaves the width alone.
-            Assert.InRange(centre / parks, 0.97, 1.03);
+            Assert.InRange(center / parks, 0.97, 1.03);
 
             // And the width is the closed form - to every digit printed, not to the band.
             // The band is for the finite relaxation; the mesh contributes nothing, which
@@ -255,7 +255,7 @@ public sealed class MobilityBalanceWidthTests(ITestOutputHelper output)
                 + $"{width / expected,14:F4}");
         }
 
-        // A fourfold refinement. The width moves by less than a per cent, where a
+        // A fourfold refinement. The width moves by less than a percent, where a
         // quantity limited by the cell would move with it.
         var spread = widths.Max() - widths.Min();
 
@@ -266,8 +266,8 @@ public sealed class MobilityBalanceWidthTests(ITestOutputHelper output)
         Assert.InRange(spread / widths[0], 0.0, 0.01);
     }
 
-    /// <summary>A Gaussian on the axis, normalised to one ion.</summary>
-    private static DensityField Gaussian(Grid2D grid, double centreX, double sigma)
+    /// <summary>A Gaussian on the axis, normalized to one ion.</summary>
+    private static DensityField Gaussian(Grid2D grid, double centerX, double sigma)
     {
         var density = new DensityField(grid);
         var total = 0.0;
@@ -276,7 +276,7 @@ public sealed class MobilityBalanceWidthTests(ITestOutputHelper output)
         {
             for (var i = 0; i < grid.CountX; i++)
             {
-                var dx = grid.X(i) - centreX;
+                var dx = grid.X(i) - centerX;
                 var dy = grid.Y(j);
                 var value = Math.Exp(-(dx * dx + dy * dy) / (2.0 * sigma * sigma));
 
@@ -297,22 +297,22 @@ public sealed class MobilityBalanceWidthTests(ITestOutputHelper output)
     }
 }
 
-/// <summary>A field whose axial component is linear in displacement from a centre.</summary>
+/// <summary>A field whose axial component is linear in displacement from a center.</summary>
 /// <remarks>
 /// <c>E_x = −k (x − c)</c>, so <c>dE/dx = −k</c> everywhere and the closed form the tests
 /// above use has one exact number in it rather than a local approximation. The potential
 /// is the matching parabola. Radially field-free, so the axial and radial answers do not
 /// mix.
 /// </remarks>
-internal sealed class LinearRestoringField(double gradientSi, double centreSi)
+internal sealed class LinearRestoringField(double gradientSi, double centerSi)
     : IElectrostaticField
 {
     public Vec3 ElectricFieldAt(in Vec3 position) =>
-        new(-gradientSi * (position.X - centreSi), 0.0, 0.0);
+        new(-gradientSi * (position.X - centerSi), 0.0, 0.0);
 
     public double PotentialAt(in Vec3 position)
     {
-        var dx = position.X - centreSi;
+        var dx = position.X - centerSi;
 
         return 0.5 * gradientSi * dx * dx;
     }

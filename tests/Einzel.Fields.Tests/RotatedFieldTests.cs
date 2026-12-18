@@ -118,8 +118,8 @@ public sealed class RotatedFieldTests(ITestOutputHelper output)
     /// <remarks>
     /// This is the whole point, and the property a solved tilted geometry gets wrong by
     /// factors of several. <c>Ez/Ex</c> is what turns the drift around in an
-    /// asymmetric-track analyser, and here it is constructed rather than resolved, so it
-    /// carries no discretisation error at all - the assertion is at 1e-14, not at a
+    /// asymmetric-track analyzer, and here it is constructed rather than resolved, so it
+    /// carries no discretization error at all - the assertion is at 1e-14, not at a
     /// tolerance chosen to pass.
     /// </remarks>
     [Theory]

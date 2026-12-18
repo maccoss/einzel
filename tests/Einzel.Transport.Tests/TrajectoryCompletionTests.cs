@@ -15,12 +15,12 @@ namespace Einzel.Transport.Tests;
 /// density evolution reported itself as a convergence failure, and once for sequenced ones.
 /// It was still wrong: <b>six of the thirty-seven shipped examples exited with a failure
 /// code while behaving exactly as designed</b> — three that end at their declared hold
-/// (a Paul trap holding its ion, a thermalisation, an orbital trap measured over forty
+/// (a Paul trap holding its ion, a thermalization, an orbital trap measured over forty
 /// turns) and three deliberate losses that are the control halves of pairs.
 /// </para>
 /// <para>
 /// The question is whether the ENGINE finished. An ion that strikes an electrode, or that
-/// is still held when the flight time elapses, is a result — the transmission, the itemised
+/// is still held when the flight time elapses, is a result — the transmission, the itemized
 /// losses and <c>confined</c> say what became of it. An integrator that underflowed its step
 /// floor or exhausted its step budget did not finish, and its trajectory stops part way with
 /// no bound on how wrong it is.

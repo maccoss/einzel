@@ -21,7 +21,7 @@ public sealed class SwitchLandingTests(ITestOutputHelper output)
 {
     private static IonSpecies Ion => IonSpecies.FromMassToCharge(622.0, 1);
 
-    private static UniformField Uniform(double voltsPerMetre) => UniformField.Create(new Vec3(voltsPerMetre, 0.0, 0.0));
+    private static UniformField Uniform(double voltsPerMeter) => UniformField.Create(new Vec3(voltsPerMeter, 0.0, 0.0));
 
     private static TrajectoryResult Fly(ITimeVaryingField field, double seconds) =>
         TrajectoryIntegrator.Integrate(

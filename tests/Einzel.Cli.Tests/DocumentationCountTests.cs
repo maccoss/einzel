@@ -66,7 +66,7 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
 
         // The register row's count of schema versions, as the extending page's below.
         Assert.Equal(
-            ModelSchema.SupportedVersions.Count - 1,
+            VersionsTemplatesHaveCost,
             Number(Claim("SPEC.md", @"\| `LIB-1` \|[^\n]* templates have cost ([a-z-]+) schema versions")));
     }
 
@@ -224,12 +224,13 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
         Assert.True(named >= 10, $"only {named} schema versions were read from the pages");
 
         // "Twenty-three device templates have cost fourteen schema versions": the versions a
-        // template has cost are the ones after the first, which every build could read.
+        // template has cost are the ones after the first, which every build could read, less
+        // the one that added nothing.
         var bumps = Number(Claim(
             "docs/extending.md",
             @"device templates have cost ([A-Za-z-]+|\d+)\s+schema versions"));
 
-        Assert.Equal(ModelSchema.SupportedVersions.Count - 1, bumps);
+        Assert.Equal(VersionsTemplatesHaveCost, bumps);
     }
 
     /// <summary>The version quoted in prose and sample output is the one in the tree.</summary>
@@ -858,6 +859,12 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
     ];
 
     /// <summary>The pages that say what a release holds.</summary>
+    /// <summary>
+    /// The schema versions a device template has cost: every one after the first, less 0.33,
+    /// which respelled the keys the American way and added nothing to the format.
+    /// </summary>
+    private static int VersionsTemplatesHaveCost => ModelSchema.SupportedVersions.Count - 2;
+
     private static readonly string[] ReleasePages = ["README.md", "docs/install.md", "release-notes/README.md"];
 
     /// <summary>

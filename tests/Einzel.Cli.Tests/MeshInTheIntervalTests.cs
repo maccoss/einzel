@@ -87,7 +87,7 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
     /// </summary>
     private static string Focus(string lens)
     {
-        var center = lens.IndexOf("\"centre\"", StringComparison.Ordinal);
+        var center = lens.IndexOf("\"center\"", StringComparison.Ordinal);
         const string Outer = "\"maxY\": { \"expression\": \"outerRadius\", \"unit\": \"mm\" }";
         var at = lens.IndexOf(Outer, center, StringComparison.Ordinal);
 
@@ -105,8 +105,8 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
 
         return Edit(
             lens,
-            "\"centrePotential\": \\{\\s*\"value\": [0-9.]+",
-            "\"centrePotential\": { \"value\": 600.0");
+            "\"centerPotential\": \\{\\s*\"value\": [0-9.]+",
+            "\"centerPotential\": { \"value\": 600.0");
     }
 
     private static double HalfWidth(MeasuredJson measured) =>
@@ -688,7 +688,7 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
     }
 
     /// <summary>
-    /// What the companion's own mesh was found to do travels with the estimate, labelled as the
+    /// What the companion's own mesh was found to do travels with the estimate, labeled as the
     /// companion's, and reaches the flight time's warnings; what is not a mesh finding stays
     /// behind, since the declared field reports it already.
     /// </summary>
@@ -775,7 +775,7 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
             return StudyCommand.Scan(path, new Project.ProjectLayout(_root));
         }
 
-        var lens = Scan("lens", "centrePotential", "V", 490.0, 510.0);
+        var lens = Scan("lens", "centerPotential", "V", 490.0, 510.0);
         var gap = Scan("mirror", "turningDepth", "mm", 45.0, 55.0);
 
         var note = Assert.Single(lens.Warnings, w => w.Code == MeshUncertainty.NotInIntervalCode);
@@ -895,7 +895,7 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
         Directory.CreateDirectory(Path.GetDirectoryName(studyPath)!);
         File.WriteAllText(
             studyPath,
-            """{ "schemaVersion": "0.1", "name": "lens", "model": "../models/lens.json", "figureOfMerit": "flightTime", "scan": { "parameter": "centrePotential", "from": 490, "to": 510, "unit": "V", "points": 3 } }""");
+            """{ "schemaVersion": "0.1", "name": "lens", "model": "../models/lens.json", "figureOfMerit": "flightTime", "scan": { "parameter": "centerPotential", "from": 490, "to": 510, "unit": "V", "points": 3 } }""");
 
         var single = EstimateCommand.Execute(lensPath, calibrate: false);
         var study = EstimateCommand.ForStudy(studyPath, calibrate: false);
@@ -964,7 +964,7 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
         Directory.CreateDirectory(Path.GetDirectoryName(studyPath)!);
         File.WriteAllText(
             studyPath,
-            """{ "schemaVersion": "0.1", "name": "many", "model": "../models/many.json", "figureOfMerit": "flightTime", "maxParallelism": 1, "scan": { "parameter": "centrePotential", "from": 490, "to": 510, "unit": "V", "points": 3 } }""");
+            """{ "schemaVersion": "0.1", "name": "many", "model": "../models/many.json", "figureOfMerit": "flightTime", "maxParallelism": 1, "scan": { "parameter": "centerPotential", "from": 490, "to": 510, "unit": "V", "points": 3 } }""");
 
         var run = EstimateCommand.Execute(Path.Combine(_root, "models", "many.json"), calibrate: false);
         var study = EstimateCommand.ForStudy(studyPath, calibrate: false);

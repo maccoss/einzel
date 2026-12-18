@@ -179,12 +179,12 @@ public sealed class RectilinearTrapStudy(ITestOutputHelper output)
         //
         // What is repeated here is the other half of the trade, which is the half
         // that is cheap to compute and easy to forget. Turn-around barely notices
-        // the slot: 1.821 ns at 1.0 mm against 1.878 ns at 3.0 mm, three per cent
+        // the slot: 1.821 ns at 1.0 mm against 1.878 ns at 3.0 mm, three percent
         // over a threefold widening. So if turn-around is the only thing being
         // watched, a wide slot looks free.
         //
         // It is not free. The slot is what breaks the trap's symmetry about x, and
-        // the dipole it produces displaces the trapping centre - which for a device
+        // the dipole it produces displaces the trapping center - which for a device
         // whose whole job is to present a packet against an extraction slot is the
         // aberration that matters most.
         var r0 = Compile(Template()).Parameters["inscribedRadius"].In("m");
@@ -235,7 +235,7 @@ public sealed class RectilinearTrapStudy(ITestOutputHelper output)
         // The turn-around formula takes a single field strength. A real trap has a
         // slot in the plate the ions leave through, and a slot is a hole in a
         // conductor: the field sags into it. So there are two departures to
-        // measure - how far the field at the trap centre is from the naive
+        // measure - how far the field at the trap center is from the naive
         // V / 2 r0, and how much it varies across the packet.
         var model = Compile(Template());
         var field = FieldAssembly.Build(model);
@@ -244,11 +244,11 @@ public sealed class RectilinearTrapStudy(ITestOutputHelper output)
         var push = model.Parameters["pushPotential"].In("V");
         var naive = push / (2.0 * r0);
 
-        var centre = new Vec3(0.0, 0.0, 0.0);
-        var atCentre = field.ElectricFieldAt(in centre).Y;
+        var center = new Vec3(0.0, 0.0, 0.0);
+        var atCenter = field.ElectricFieldAt(in center).Y;
 
         output.WriteLine($"naive V / 2 r0     {naive / 1e5:F4} x 1e5 V/m");
-        output.WriteLine($"solved, on axis    {atCentre / 1e5:F4} x 1e5 V/m  ({atCentre / naive:P1} of naive)");
+        output.WriteLine($"solved, on axis    {atCenter / 1e5:F4} x 1e5 V/m  ({atCenter / naive:P1} of naive)");
         output.WriteLine(string.Empty);
         output.WriteLine("across the packet, at +/- 0.5 mm:");
 
@@ -270,16 +270,16 @@ public sealed class RectilinearTrapStudy(ITestOutputHelper output)
         }
 
         var spread = (strengths.Max() - strengths.Min()) / strengths.Average();
-        output.WriteLine($"\nfield varies by {spread:P1} over a 1 mm cube at the trap centre");
+        output.WriteLine($"\nfield varies by {spread:P1} over a 1 mm cube at the trap center");
 
         // Pushing the right way, or nothing else in this file means anything.
-        Assert.True(atCentre > 0.0, "the extraction field does not push toward the slot");
+        Assert.True(atCenter > 0.0, "the extraction field does not push toward the slot");
 
         // The naive estimate is an overestimate, because the slot lets the field
         // sag and the corner gaps let it leak. Asserted as a range rather than a
         // value: the point is that it is neither equal to the naive figure nor
         // wildly different from it.
-        Assert.InRange(atCentre / naive, 0.5, 0.95);
+        Assert.InRange(atCenter / naive, 0.5, 0.95);
 
         // And it is not uniform, which is the assumption the closed form makes.
         Assert.True(spread > 0.01, $"the field varied by only {spread:P2}, which is suspiciously uniform");
@@ -301,8 +301,8 @@ public sealed class RectilinearTrapStudy(ITestOutputHelper output)
         var r0 = model.Parameters["inscribedRadius"].In("m");
         var push = model.Parameters["pushPotential"].In("V");
 
-        var centre = new Vec3(0.0, 0.0, 0.0);
-        var solved = field.ElectricFieldAt(in centre).Y;
+        var center = new Vec3(0.0, 0.0, 0.0);
+        var solved = field.ElectricFieldAt(in center).Y;
 
         var measured = TurnAround(document);
 
@@ -381,7 +381,7 @@ public sealed class RectilinearTrapStudy(ITestOutputHelper output)
         // In this geometry turn-around is the smallest by an order of magnitude,
         // which matters for reading a published Delta-t: a number near a
         // nanosecond cannot be the arrival spread of a packet a fifth of a
-        // millimetre deep, so it is either a much tighter packet or a corrected
+        // millimeter deep, so it is either a much tighter packet or a corrected
         // figure.
         var document = Template();
 
@@ -455,8 +455,8 @@ public sealed class RectilinearTrapStudy(ITestOutputHelper output)
         // Run at two mesh densities, because changing the drift also changes the
         // solve domain and therefore the cell size: the y extent grows with the
         // drift while the interval count is rounded to a power of two, so a scan at
-        // one mesh compares four different discretisations and a trend of the right
-        // sign would be indistinguishable from a discretisation artefact. If the
+        // one mesh compares four different discretizations and a trend of the right
+        // sign would be indistinguishable from a discretization artifact. If the
         // slope survives refinement it is physics.
         var document = Template();
 
@@ -512,7 +512,7 @@ public sealed class RectilinearTrapStudy(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Arrival width with the spatial spreads set, in millimetres. The temperature
+    /// Arrival width with the spatial spreads set, in millimeters. The temperature
     /// stays as the template declares it, since it is the one contribution that is
     /// always present.
     /// </summary>
@@ -549,10 +549,10 @@ public sealed class RectilinearTrapStudy(ITestOutputHelper output)
     }
 
     /// <summary>The closed form: FWHM = 2 sqrt(2 ln 2) sqrt(m k T) / q E.</summary>
-    private static double ClosedForm(IonSpecies species, double temperatureK, double fieldVoltsPerMetre) =>
+    private static double ClosedForm(IonSpecies species, double temperatureK, double fieldVoltsPerMeter) =>
         2.0 * Math.Sqrt(2.0 * Math.Log(2.0))
         * Math.Sqrt(species.MassSi * BoltzmannSi * temperatureK)
-        / (Math.Abs(species.ChargeSi) * fieldVoltsPerMetre);
+        / (Math.Abs(species.ChargeSi) * fieldVoltsPerMeter);
 
     /// <summary>Flies a cloud that has temperature and nothing else.</summary>
     private static double TurnAround(ModelDocument document)

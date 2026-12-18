@@ -74,7 +74,7 @@ public sealed record ReportedPhase(
 /// <param name="RecordedModel">The model path as the manifest recorded it.</param>
 /// <param name="ModelHash">The hash of the model as it was run.</param>
 /// <param name="EngineVersion">Which build produced it.</param>
-/// <param name="SolverBehaviourVersion">Which numerics.</param>
+/// <param name="SolverBehaviorVersion">Which numerics.</param>
 /// <param name="TransportMode">Which description the run was in.</param>
 /// <param name="Machine">Where it ran.</param>
 /// <param name="CreatedUtc">When, as the manifest recorded it.</param>
@@ -113,7 +113,7 @@ public sealed record ReportedRun(
     string? RecordedModel,
     string ModelHash,
     string EngineVersion,
-    int SolverBehaviourVersion,
+    int SolverBehaviorVersion,
     string TransportMode,
     string Machine,
     string CreatedUtc,
@@ -230,7 +230,7 @@ public sealed record ReportOutcome(
 /// <para>
 /// <b>Every input for this existed and nothing rendered them.</b> <c>results/*.result.json</c>
 /// carries the numbers with their GRD-1 envelopes, the manifests carry model hash, engine
-/// version, seeds, solver-behaviour version and machine, and <c>CLI-1</c> puts
+/// version, seeds, solver-behavior version and machine, and <c>CLI-1</c> puts
 /// <c>--json</c> on every verb - all of it for a consumer that parses. What no requirement
 /// asks for is an account of the work: what was run, what came out, and which caveats rode
 /// along. Following a stretch of engine work meant reading terminal scrollback or a git
@@ -378,7 +378,7 @@ public static class ReportCommand
             warnings.Add(new ValidityWarning(
                 "report.study-not-rendered",
                 $"{notDrawn} stored answer(s) here belong to studies rather than runs - a "
-                + "sweep, scan, optimisation or boundary search - and this report does not "
+                + "sweep, scan, optimization or boundary search - and this report does not "
                 + "draw that kind yet. They are complete, and readable through the study "
                 + "verbs' own `--json`",
                 WarningSeverity.Advisory));
@@ -509,7 +509,7 @@ public static class ReportCommand
         {
             // A STUDY'S ANSWER, WHICH IS NOT A RUN'S. `results/` holds two kinds of stored
             // answer: a run writes `X.result.json` beside `X.manifest.json`, and a study
-            // writes `X.json` beside it - a sweep, a scan, an optimisation or a boundary
+            // writes `X.json` beside it - a sweep, a scan, an optimization or a boundary
             // search, each with its own record shape rather than a `RunOutcome`.
             //
             // The first version of this looked only for `X.result.json`, so every study
@@ -525,8 +525,8 @@ public static class ReportCommand
             // that was never stored.
             notRendered =
                 $"'{stem}.json' is a study's answer rather than a run's - a sweep, scan, "
-                + "optimisation or boundary search - and this report does not draw one yet. "
-                + "The document is there and complete; `einzel sweep|scan|optimise|boundary "
+                + "optimization or boundary search - and this report does not draw one yet. "
+                + "The document is there and complete; `einzel sweep|scan|optimize|boundary "
                 + "--json` reads it";
         }
 
@@ -537,7 +537,7 @@ public static class ReportCommand
             verified.RecordedModel,
             manifest.ModelHash,
             manifest.EngineVersion,
-            manifest.SolverBehaviourVersion,
+            manifest.SolverBehaviorVersion,
             manifest.TransportMode,
             manifest.Machine,
             manifest.CreatedUtc,
@@ -547,7 +547,7 @@ public static class ReportCommand
             stored is null ? phases : Phases(stored),
             stored is null ? [] : [.. Warnings(stored)],
             // THE RESULT DOCUMENT IS ADDED IF THE STORED LIST OMITS IT, AND IT ALWAYS DOES.
-            // A run appends the result path to its artifacts *after* serialising, because a
+            // A run appends the result path to its artifacts *after* serializing, because a
             // document cannot list itself before it exists - so the stored list is complete
             // about everything except the file it is. The terminal shows the fuller list
             // because it prints the returned record rather than the written one, and a
@@ -579,7 +579,7 @@ public static class ReportCommand
     /// </para>
     /// <para>
     /// <b>The guard is matched on the file name, because the two sides of it did not agree
-    /// about a separator.</b> A checkpoint's stem was normalised through
+    /// about a separator.</b> A checkpoint's stem was normalized through
     /// <see cref="RunManifest.Portable"/> and a manifest's was taken from the record as it
     /// stood, which on Windows is `results\name.manifest.json` against
     /// `results/name.progress.json` - equal under no string comparison there is. So the
@@ -589,7 +589,7 @@ public static class ReportCommand
     /// which is the property a lesson was written about the last time it broke here.
     /// </para>
     /// <para>
-    /// Matching on the file name rather than normalising both sides, because both
+    /// Matching on the file name rather than normalizing both sides, because both
     /// enumerations are over <c>layout.Results</c> itself - a flat directory, so a stem is
     /// unique in it and a separator cannot enter the comparison at all.
     /// </para>
@@ -643,7 +643,7 @@ public static class ReportCommand
                 run.Model,
                 run.ModelHash,
                 run.EngineVersion,
-                run.SolverBehaviourVersion,
+                run.SolverBehaviorVersion,
 
                 // From the phases it got through, since nothing recorded the intent. Empty
                 // where it was killed before the first one finished, which is honest: the
@@ -773,7 +773,7 @@ public static class ReportCommand
     /// <b>Nothing is invented and nothing is recomputed.</b> Every entry is a field of the
     /// stored result; a figure the run did not produce is absent rather than zero, which is
     /// the rule the rest of this surface reached after four non-finite doubles took a
-    /// serialiser down. So a diffusive run has no flight time here, and that is a
+    /// serializer down. So a diffusive run has no flight time here, and that is a
     /// statement rather than a gap.
     /// </para>
     /// <para>
@@ -1065,7 +1065,7 @@ public static class ReportCommand
     /// <b>Gathered from the whole result rather than from one field.</b> A run's warnings
     /// ride on the quantities they qualify, so the flight time carries the field's
     /// provenance and the transmission carries the ensemble's - and a reader wants the set.
-    /// GRD-2 is about their travelling; presenting only one field's is how they stop.
+    /// GRD-2 is about their traveling; presenting only one field's is how they stop.
     /// </para>
     /// <para>
     /// <b>Distinct by code, and the unsuppressible ones first.</b> GRD-3 makes a validity
@@ -1082,7 +1082,7 @@ public static class ReportCommand
             var restored = new ValidityWarning(
                 warning.Code,
                 warning.Message,
-                // AN UNRECOGNISED SEVERITY IS READ AS THE WORST ONE, not the mildest. The
+                // AN UNRECOGNIZED SEVERITY IS READ AS THE WORST ONE, not the mildest. The
                 // severity is a string on the wire, so a document written by a build that
                 // has a severity this one does not know cannot be classified - and the two
                 // ways to guess are "quietly demote it" and "keep it loud". GRD-3's whole

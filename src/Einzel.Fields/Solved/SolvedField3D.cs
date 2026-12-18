@@ -217,14 +217,14 @@ public sealed class SolvedField3D : IElectrostaticField, IConductorBounded
         //
         // A tricubic asked for a point it was never fitted over does not decline - it
         // continues the cubic, and a cubic continued explodes. Measured on a 20 mm box
-        // holding one plate at 100 V: half a millimetre out it reported -1.6 V, fourteen
-        // millimetres out -283 V, and 180 mm out -486,643 V at 8.1 MV/m. That is four
+        // holding one plate at 100 V: half a millimeter out it reported -1.6 V, fourteen
+        // millimeters out -283 V, and 180 mm out -486,643 V at 8.1 MV/m. That is four
         // orders past the applied potential and violates the maximum principle, which is
         // the cheapest exact check there is that a solve has not gone wrong.
         //
         // The consequence is not academic: an ion that leaves a volume domain was being
         // accelerated by a field nobody declared. An Astral skeleton whose ion escaped its
-        // 635 mm analyser was found 4,643 mm away, which reads as coasting and was not.
+        // 635 mm analyzer was found 4,643 mm away, which reads as coasting and was not.
         //
         // The plane path has always done this - `SolvedField2D` carries an outside
         // potential and returns zero field beyond its grid - and it is what makes
@@ -286,7 +286,7 @@ public sealed class SolvedField3D : IElectrostaticField, IConductorBounded
     /// <inheritdoc/>
     /// <remarks>
     /// Zero, always. A solved field is nowhere exactly field-free, and claiming
-    /// otherwise is a guarantee this cannot honour - the guarantee is that the field
+    /// otherwise is a guarantee this cannot honor - the guarantee is that the field
     /// is identically zero over the whole run, not merely small.
     /// </remarks>
     public double FieldFreeRunLength(in Vec3 position, in Vec3 direction) => 0.0;

@@ -11,49 +11,49 @@ startup exactly as though it were written there. **Add new entries here, not to
 - **Stage 1** — `Einzel.Transport`: Dormand–Prince 5(4) with per-step error control, Neumaier-compensated time accumulation, analytic field-free drift, exact landing on stop surfaces and declared field discontinuities, and analytic fields (field-free, uniform, retarding half-space). **ACC-1 is demonstrated at ~1e-10 relative against the closed-form single-stage reflectron, four orders inside the 1 ppm budget**, and first-order energy focusing (total field-free path = 4 × penetration depth) is reproduced.
 - **Stage 2** — the vertical slice, end to end: model schema v0.1 (`Einzel.Core/Model`), JSON and VTU (`Einzel.Io`), project layout and run manifests (`Einzel.Project`), command objects (`Einzel.Commands`), and the `einzel` CLI. `einzel init` → edit text → `einzel run --vtu` reproduces the analytic 10.1805 µs, writes a manifest, and emits a ParaView trajectory. Cold start ~80 ms against PERF-8's 500 ms.
 - **Stage 3** — `Einzel.Fields`: geometric multigrid on a 2D Cartesian grid (red-black Gauss-Seidel, full-weighting restriction, bilinear prolongation, V-cycles), bicubic C¹ interpolation, basis superposition, and `SolvedField2D`. Observed convergence order **1.996–2.000** against the nominal 2 for a five-point stencil; multigrid cycle count is **grid-independent** (8→7→7→7 from 32 to 256 intervals). The solved mirror reproduces the analytic reflectron to **1.3e-13** — the same 10.180505718 µs by two independent routes.
-- **Stage 4** — `Einzel.Analysis` (Class T figures of merit: arrival-time peak, resolving power both model-free and Gaussian, transmission, TOF focusing-order coefficients) and `Einzel.Library` (`MirrorProfile`, `PlanarMirror`, `MirrorPair`). The memo's mirror pair is modelled from a solved printed-circuit geometry, and **memo §6 item 1 is answered**.
+- **Stage 4** — `Einzel.Analysis` (Class T figures of merit: arrival-time peak, resolving power both model-free and Gaussian, transmission, TOF focusing-order coefficients) and `Einzel.Library` (`MirrorProfile`, `PlanarMirror`, `MirrorPair`). The memo's mirror pair is modeled from a solved printed-circuit geometry, and **memo §6 item 1 is answered**.
 
   | | separation | c1 | c2 | R at ±3% |
   | --- | --- | --- | --- | --- |
   | Single-stage | 290.4 mm | 4.6e-8 | 0.130 | 8,347 |
   | Two-stage, 35% first stage | 767.0 mm | 4.8e-7 | −0.0028 | 316,681 |
 
-  Three things matter more than the numbers. **The four-penetration-depth rule is wrong by 10 mm** — first-order focus is at 290.4 mm, not 300.0 — because the fringe field shifts it; that gap is what solving the geometry buys over assuming it. **R here is energy-aberration only**: no spatial or angular spread, no turn-around time, no detector response, no space charge. So the two-stage result says energy spread stops being the limiting aberration, *not* that the instrument reaches 320k. And **second-order focus costs envelope**: 767 mm cap-to-cap with 1378 mm of drift against the memo's ~420 × 280 × 160 mm shoebox. Buying the aberration back at this mirror depth makes the analyzer too big, which is exactly the trade an optimiser should be pointed at.
+  Three things matter more than the numbers. **The four-penetration-depth rule is wrong by 10 mm** — first-order focus is at 290.4 mm, not 300.0 — because the fringe field shifts it; that gap is what solving the geometry buys over assuming it. **R here is energy-aberration only**: no spatial or angular spread, no turn-around time, no detector response, no space charge. So the two-stage result says energy spread stops being the limiting aberration, *not* that the instrument reaches 320k. And **second-order focus costs envelope**: 767 mm cap-to-cap with 1378 mm of drift against the memo's ~420 × 280 × 160 mm shoebox. Buying the aberration back at this mirror depth makes the analyzer too big, which is exactly the trade an optimizer should be pointed at.
 
-- **Stage 5** — `Einzel.Sweeps`: tolerance Monte Carlo, one-at-a-time attribution, sensitivity ranking, FLD-1 sensitivity fields, and both optimisers §13 asks for.
+- **Stage 5** — `Einzel.Sweeps`: tolerance Monte Carlo, one-at-a-time attribution, sensitivity ranking, FLD-1 sensitivity fields, and both optimizers §13 asks for.
 
-**The FLD-1 spike §23 asked for was run, failed, and now passes.** It failed for a reason §10 does not anticipate: the *physics* is linear where §10 says, but a rasterised boundary made the *discretisation* a staircase function of electrode position — invisible below one cell (derivative identically zero, a study would report the parameter as having **no influence**) and percent-level above one cell, with no step size in between.
+**The FLD-1 spike §23 asked for was run, failed, and now passes.** It failed for a reason §10 does not anticipate: the *physics* is linear where §10 says, but a rasterized boundary made the *discretization* a staircase function of electrode position — invisible below one cell (derivative identically zero, a study would report the parameter as having **no influence**) and percent-level above one cell, with no step size in between.
 
-**Fixed by a cut-cell (Shortley–Weller) discretisation.** `CutLinks` stores, per node and per direction, how far a conductor surface is as a fraction of a cell and what potential it holds; `CompiledElectrode.FirstEntry` finds the crossing in closed form. The stencil reduces exactly to the five-point formula where nothing is cut. What it bought:
+**Fixed by a cut-cell (Shortley–Weller) discretization.** `CutLinks` stores, per node and per direction, how far a conductor surface is as a fraction of a cell and what potential it holds; `CompiledElectrode.FirstEntry` finds the crossing in closed form. The stencil reduces exactly to the five-point formula where nothing is cut. What it bought:
 
-- A planar boundary swept across a whole cell solves to **3.1e-10** of applied at every offset, against up to 1.6e-2 rasterised.
+- A planar boundary swept across a whole cell solves to **3.1e-10** of applied at every offset, against up to 1.6e-2 rasterized.
 - Curved boundaries converge at **second order** (coaxial log potential, order 2.00/1.95), which makes §19's coaxial closed-form check possible for the first time.
-- The shape derivative matches its closed form to **6.5e-6** at a 0.11-cell step, and the FLD-1 residual is now an ordinary Taylor remainder — quadratic in the perturbation to three figures. The limit is (δ/L)², so 1 ppm holds to δ/L ≈ 10⁻³ and the memo's 100–300 µm channels linearise to ≈1e-5. FLD-2 will correctly refuse them at 1 ppm; that is now a legible trade rather than an artefact.
+- The shape derivative matches its closed form to **6.5e-6** at a 0.11-cell step, and the FLD-1 residual is now an ordinary Taylor remainder — quadratic in the perturbation to three figures. The limit is (δ/L)², so 1 ppm holds to δ/L ≈ 10⁻³ and the memo's 100–300 µm channels linearize to ≈1e-5. FLD-2 will correctly refuse them at 1 ppm; that is now a legible trade rather than an artifact.
 - **Interior-electrode multigrid works.** The coarse mask is rebuilt from geometry rather than projected down, so an electrode too small to hold a coarse node still cuts the links around it: 7–8 cycles at a factor of 0.019–0.023, flat under refinement, against 43–47 at 0.55 before. `Einzel.Sweeps` tests went from 2 m 15 s to 4 s.
 
 Two defects surfaced underneath it, both now fixed and recorded in `docs/lessons.md`. A **Dirichlet domain edge** was a ghost node one cell outside the grid, so the boundary moved outward at every coarsening and a cap plate in a grounded box diverged to 1e50 V once deep coarsening was allowed; `GeometryBuilder` now grounds the edge node itself. And **`Grid2D.OverBox` solved a domain up to 50% taller than declared** — a 60×20 mm box at a 1 mm cell became 60×30 mm, silently — because the y interval count rounded up to a power of two while the x spacing was kept.
 
 **Grids now carry independent spacings per axis** (`SpacingX`/`SpacingY`). Each axis rounds its own interval count up to a power of two from the same requested cell size, so the domain is meshed exactly, neither direction is ever coarser than asked, and the worst cell aspect ratio is 2:1. The stencil scales its y half by (hx/hy)² — exactly 1.0 on a square grid, so isotropic solves are bit-identical. Verified at **observed order 2.00, 2.00, 2.00** on a deliberately 2:1 grid, which is the test that matters: a wrong aspect factor is a wrong Laplacian and it converges contentedly to the wrong answer.
 
-**The optimiser is built** — Nelder–Mead and CMA-ES over the declared parameter surface, behind one `Optimiser.Run`. Everything happens in a normalised box, so a length, a voltage, and a dimensionless ratio all take steps of comparable size; out-of-box candidates are repaired and penalised rather than refused; a failed design is a large *finite* number rather than an infinity, because a simplex reflecting onto infinity learns nothing about which way to go. GRD-1 applies: the optimum is one `Measured` per variable whose interval is the spread of the final simplex or population — a convergence measure saying how *sharply* the optimum is defined, not a confidence interval. New `Evidence.Search(Evaluations, Converged, SpreadSi)` carries it. Three non-suppressible warnings, of which `optimiser.optimum-at-bound` is the one that matters most: an optimum stopped by the box looks identical to a real one.
+**The optimizer is built** — Nelder–Mead and CMA-ES over the declared parameter surface, behind one `Optimizer.Run`. Everything happens in a normalized box, so a length, a voltage, and a dimensionless ratio all take steps of comparable size; out-of-box candidates are repaired and penalized rather than refused; a failed design is a large *finite* number rather than an infinity, because a simplex reflecting onto infinity learns nothing about which way to go. GRD-1 applies: the optimum is one `Measured` per variable whose interval is the spread of the final simplex or population — a convergence measure saying how *sharply* the optimum is defined, not a confidence interval. New `Evidence.Search(Evaluations, Converged, SpreadSi)` carries it. Three non-suppressible warnings, of which `optimizer.optimum-at-bound` is the one that matters most: an optimum stopped by the box looks identical to a real one.
 
-**The first literature regression that passes.** `Optimiser` recovers the classical round-rod quadrupole ratio — **r/r₀ = 1.14148 ± 3.05e-6** in 45 evaluations against Denison's published 1.1468 — by minimising the 12-pole fraction A₆/A₂, cancelling it 880-fold from nominal. Stable to 0.0016 across sampling radii, so it is a property of the field rather than of the measurement. **It is only measurable because the rod surfaces are cut cells**: a rasterised circle is a staircase and a staircase radiates into exactly the multipoles being measured. The remaining 0.46% is **discretisation**, established by refinement rather than assumed — 1.14148 / 1.14426 / 1.14487 at 16 / 32 / 64 cells per r₀, second order, extrapolating to ≈1.1451, with the grounded housing worth the other ≈0.002. The first guess (that the housing was the whole story) was wrong. Details in `docs/optimisation.md` and `docs/literature-targets.md`.
+**The first literature regression that passes.** `Optimizer` recovers the classical round-rod quadrupole ratio — **r/r₀ = 1.14148 ± 3.05e-6** in 45 evaluations against Denison's published 1.1468 — by minimizing the 12-pole fraction A₆/A₂, canceling it 880-fold from nominal. Stable to 0.0016 across sampling radii, so it is a property of the field rather than of the measurement. **It is only measurable because the rod surfaces are cut cells**: a rasterized circle is a staircase and a staircase radiates into exactly the multipoles being measured. The remaining 0.46% is **discretization**, established by refinement rather than assumed — 1.14148 / 1.14426 / 1.14487 at 16 / 32 / 64 cells per r₀, second order, extrapolating to ≈1.1451, with the grounded housing worth the other ≈0.002. The first guess (that the housing was the whole story) was wrong. Details in `docs/optimization.md` and `docs/literature-targets.md`.
 
-**Still to point the optimiser at:** the mirror-pair second-order focus. c₂ changes sign across the scan, so the root is bracketed, but each evaluation is ~23 s and a search would run minutes — worth doing as a study rather than a test.
+**Still to point the optimizer at:** the mirror-pair second-order focus. c₂ changes sign across the scan, so the root is bracketed, but each evaluation is ~23 s and a search would run minutes — worth doing as a study rather than a test.
 
 - **A code review found the 3D CLI verbs were blind, and GRD-2 had a hole at the field seam.** Three things worth keeping:
 
   **`einzel solve` answered `converged: true`, exit 0, for models it never touched.** It read only `Solve` (2D) and `continue`d past every `Solve3D` element, and `Elements.All(e => e.Converged)` is vacuously true over an empty list. So the verb whose entire job is to report a residual gave a clean bill of health to a field it had skipped — the shape of answer that stops an investigation, which makes it worse than a failure. `solve` now reports **one entry per basis channel** (a driven structure is one solve per spatial pattern, not one per element), names `dimensions` and `channel`, and refuses a model with nothing to solve. `export` writes a **3D `.vti` volume**, one file per channel, because a single file called "the field" would be picking an RF phase without saying which.
 
-  **`FieldAssembly.Build` discarded the `SolveReport` at the one seam every run, study and test passes through** — `elements.Add(BuildField(geometry).Field)`, one character shorter than handling it. A field that stopped short of its tolerance is indistinguishable from one that met it, which is precisely how the q = 0.611 result survived a revision. `BuildReported` now returns the field **and** its warnings; `run` and `preview` carry them onto every number; the bare `Build` **throws** rather than concealing, because a plain field has no envelope to taint and no third option between refusing and hiding. The rule that generalises: **when a computation produces evidence about its own quality, discarding that evidence must not be the shortest spelling.**
+  **`FieldAssembly.Build` discarded the `SolveReport` at the one seam every run, study and test passes through** — `elements.Add(BuildField(geometry).Field)`, one character shorter than handling it. A field that stopped short of its tolerance is indistinguishable from one that met it, which is precisely how the q = 0.611 result survived a revision. `BuildReported` now returns the field **and** its warnings; `run` and `preview` carry them onto every number; the bare `Build` **throws** rather than concealing, because a plain field has no envelope to taint and no third option between refusing and hiding. The rule that generalizes: **when a computation produces evidence about its own quality, discarding that evidence must not be the shortest spelling.**
 
   **The coarsening guard asked the wrong spacing.** `Representable` tested `MinimumSpacing` — the *finest* of three axes — against the smallest electrode. Since each axis rounds its own interval count up to a power of two, a 2:1 aspect is ordinary, and the shipped segmented quadrupole descended to a level whose **z cell was 4.875 mm against a 4.587 mm rod radius**: the exact condition the guard exists to refuse, passed because another axis was still fine. Now `MaximumSpacing`. The test written for it first asserted the maximum principle and **passed with the bug restored** — no teeth. What actually discriminates is the convergence factor, 0.213 against 0.303, and only trying it both ways revealed that.
 
-  Also fixed: coarse masks are now **memoised by grid** (the twelve-rod quadrupole was rebuilding an identical mask over a million `Contains` calls per cycle); the coarse-level flag became `GeometryBuilder3D.Coarsener(...)`, a whole function rather than a `bool coarse = false` default whose obvious spelling was the harmful one; a coarse pin can no longer overwrite a grounded face or collide with another electrode's; and `Electrode3D`'s shape switches were **disagreeing about their default arms** — size fell through to a box, centre to a sphere — so a fourth shape would have been sized as one thing and centred as another with no diagnostic. All three named cases now, and a throw for the rest.
+  Also fixed: coarse masks are now **memoized by grid** (the twelve-rod quadrupole was rebuilding an identical mask over a million `Contains` calls per cycle); the coarse-level flag became `GeometryBuilder3D.Coarsener(...)`, a whole function rather than a `bool coarse = false` default whose obvious spelling was the harmful one; a coarse pin can no longer overwrite a grounded face or collide with another electrode's; and `Electrode3D`'s shape switches were **disagreeing about their default arms** — size fell through to a box, center to a sphere — so a fourth shape would have been sized as one thing and centered as another with no diagnostic. All three named cases now, and a throw for the rest.
 
 - **Statistical diffusion — the second transport mode, and REG-3 measured.** A drift-diffusion solve on a grid, with **mobility as a declared input** (TRN-1) and a **density field as the output** (TRN-2). RND-8's rule that a diffusive region must never be drawn as trajectories now has something to ask: `ITransportMode.ProducesTrajectories`.
 
-  **Scharfetter–Gummel fluxes, for the same reason cut cells mattered in the field solver.** Centred differencing here is not merely less accurate — it oscillates and produces negative densities as soon as drift outruns diffusion, which in a funnel is everywhere, and a negative density is a quantity that has stopped meaning anything.
+  **Scharfetter–Gummel fluxes, for the same reason cut cells mattered in the field solver.** Centered differencing here is not merely less accurate — it oscillates and produces negative densities as soon as drift outruns diffusion, which in a funnel is everywhere, and a negative density is a quantity that has stopped meaning anything.
 
   | | |
   | --- | --- |
@@ -63,13 +63,13 @@ Two defects surfaced underneath it, both now fixed and recorded in `docs/lessons
   | Ion conservation, every loss named | 100.0000% |
   | Lowest density at cell Péclet 483 | non-negative |
 
-  **The Boltzmann check is sharp because the scheme is *built* to be exact there**: zero flux gives n₂/n₁ = B(−P)/B(P) = exp(P), and P is precisely qΔφ/kT. The discrete equilibrium *is* the continuous one, so anything worse than a per cent is a bug — and it found one. A first version sampled the drift at the **cell centre** and used it for both faces; where the field varies, two cells sharing a face then disagree about how much crossed it and the scheme stops conserving. A seeded equilibrium drained from the middle at 4.7× per millisecond. **The conservation test passed throughout, because its field was uniform** — a test that passed for a reason that did not generalise.
+  **The Boltzmann check is sharp because the scheme is *built* to be exact there**: zero flux gives n₂/n₁ = B(−P)/B(P) = exp(P), and P is precisely qΔφ/kT. The discrete equilibrium *is* the continuous one, so anything worse than a percent is a bug — and it found one. A first version sampled the drift at the **cell center** and used it for both faces; where the field varies, two cells sharing a face then disagree about how much crossed it and the scheme stops conserving. A seeded equilibrium drained from the middle at 4.7× per millisecond. **The conservation test passed throughout, because its field was uniform** — a test that passed for a reason that did not generalize.
 
   **REG-3, measured.** For the comparison to mean anything both modes must describe the *same gas*, so the event-driven side scatters off a declared cross section and the diffusive side takes its mobility from that same cross section via Mason–Schamp. At 1e-2 mbar and 6.2 Td: trajectory **13.2555 ± 1.3584 m/s**, diffusion **13.8418 m/s** — **0.43 standard errors**, between machineries that share nothing but a cross section.
 
   **And where they legitimately disagree.** The field has to be chosen against E/N, not picked: at 1e-2 mbar the mobility is 9.2 m²/Vs, so 40 V/m is **166 townsend**, deep into field heating. There the trajectory mode gives 265.2 ± 4.1 m/s against a low-field μE of 369.4 — **overstated 1.393×**. The event-driven mode gets it right without being told; the diffusive mode is only as good as the mobility handed to it, which is exactly what TRN-1's "stated field dependence" is for, and `Mobility.IsWithinFit` returns false rather than leaving the caller to work it out.
 
-  **`"mode": "diffusion"` now runs from a model document, and `einzel compare` is REG-3's supported operation.** A source becomes a Gaussian initial density normalised to the declared population, a detector a collecting boundary, an electrode a region the seed is emptied from. Checked against a closed form: μE at 1 mbar is 184.7 m/s, so 38 mm takes **206 µs**, and the run reports **206.6 µs**. A diffusive result has **no flight time** and says so (`transport.no-flight-time`) rather than filling one in — what a density has instead is a transit *distribution*, a transmission, and a spread. Schema **0.4** carries `mobility` and `densityGrid`.
+  **`"mode": "diffusion"` now runs from a model document, and `einzel compare` is REG-3's supported operation.** A source becomes a Gaussian initial density normalized to the declared population, a detector a collecting boundary, an electrode a region the seed is emptied from. Checked against a closed form: μE at 1 mbar is 184.7 m/s, so 38 mm takes **206 µs**, and the run reports **206.6 µs**. A diffusive result has **no flight time** and says so (`transport.no-flight-time`) rather than filling one in — what a density has instead is a transit *distribution*, a transmission, and a spread. Schema **0.4** carries `mobility` and `densityGrid`.
 
   **Building `compare` surfaced three ways the comparison can be meaningless, none obvious beforehand, all now warned about.** They are the useful output of the increment:
   - **Mismatched mechanism.** Langevin capture on the event-driven side against a Mason–Schamp mobility derived from a *cross section* is rigid-sphere versus polarization — different scattering, so the disagreement is between the two **inputs**.
@@ -80,7 +80,7 @@ Two defects surfaced underneath it, both now fixed and recorded in `docs/lessons
 
   **RND-8 is now enforced rather than stated**: the renderer asks the mode whether it produces trajectories and draws none when it does not, with `render.no-trajectories` on the figure. And a successful diffusive run no longer exits `ConvergenceFailure` — the exit logic only knew `StopConditionMet`.
 
-  **A diffusive run's cost is now known before it starts, exactly.** GRD-8 gates on a number available without doing the work, and for this mode that number is not modelled: the step is set by two stability limits computable from the mesh, the mobility and the field. Predicted **901 steps against 901 actual** (drift-limited, 1 mbar) and **6,266 against 6,266** (diffusion-limited, 1e-2 mbar), because `estimate` and `run` call the *same function* — an estimate computed by a second implementation of the step rule is an estimate of that implementation. Wall time is conservative by ~20% from a measured 2.4 Mcell/s. The drift limit needs the field, so it is included where every element is analytic (free to sample) and omitted with a stated caveat where anything must be solved. **A thinner gas costs more**: a hundredth of the pressure on a six times coarser grid is still twice the work, which the basis line says in words because a number that surprises without explaining itself gets worked around rather than understood.
+  **A diffusive run's cost is now known before it starts, exactly.** GRD-8 gates on a number available without doing the work, and for this mode that number is not modeled: the step is set by two stability limits computable from the mesh, the mobility and the field. Predicted **901 steps against 901 actual** (drift-limited, 1 mbar) and **6,266 against 6,266** (diffusion-limited, 1e-2 mbar), because `estimate` and `run` call the *same function* — an estimate computed by a second implementation of the step rule is an estimate of that implementation. Wall time is conservative by ~20% from a measured 2.4 Mcell/s. The drift limit needs the field, so it is included where every element is analytic (free to sample) and omitted with a stated caveat where anything must be solved. **A thinner gas costs more**: a hundredth of the pressure on a six times coarser grid is still twice the work, which the basis line says in words because a number that surprises without explaining itself gets worked around rather than understood.
 
   **Not built:** an electrode that keeps absorbing rather than only emptying the seed. Details in `docs/pressure.md`.
 
@@ -90,13 +90,13 @@ Two defects surfaced underneath it, both now fixed and recorded in `docs/lessons
 
   **The sandbox states what it does not do, and that is the load-bearing decision.** Enforced: wall-clock timeout with process-tree kill, output ceiling, **zero inherited environment variables** (asserted — a child inheriting the parent's environment inherits its credentials and proxy settings), `python -I` isolation, a scratch working directory. **Not enforced: network, filesystem, memory** — those need job objects and a restricted token on Windows, namespaces and seccomp on Linux. `extension.isolation-incomplete` is a **non-suppressible validity violation** on every sandboxed result, and `ext list` prints the gap on stderr every time. A containment measure claimed and not applied is worse than one absent and known to be: the first makes someone run untrusted code they would otherwise have read.
 
-  **EXT-7's schema check is a deliberate subset** — type, required, properties, items, enum, numeric bounds — because a full JSON Schema dependency would put remote `$ref` resolution inside a sandbox whose entire point is having no network. Unrecognised keywords are ignored rather than refused. **The extension's own traceback reaches the caller** (AGT-3), because "the extension failed" is the message that stops people writing a second one.
+  **EXT-7's schema check is a deliberate subset** — type, required, properties, items, enum, numeric bounds — because a full JSON Schema dependency would put remote `$ref` resolution inside a sandbox whose entire point is having no network. Unrecognized keywords are ignored rather than refused. **The extension's own traceback reaches the caller** (AGT-3), because "the extension failed" is the message that stops people writing a second one.
 
-  **§13's sentence is now true**: a study naming `ext:name` gets a Python objective the optimiser drives without knowing the difference. A prefix rather than a new field, since a figure of merit is already selected by name. The extension is handed the model's parameters in SI plus whichever built-in figures its manifest **declares** — declared rather than inferred, because each ensemble figure flies a cloud and computing all of them for every draw of a thousand-draw study would spend the study on numbers nobody asked for. A figure that could not be computed is `null` rather than absent, so "lost the beam" is distinguishable from "did not ask".
+  **§13's sentence is now true**: a study naming `ext:name` gets a Python objective the optimizer drives without knowing the difference. A prefix rather than a new field, since a figure of merit is already selected by name. The extension is handed the model's parameters in SI plus whichever built-in figures its manifest **declares** — declared rather than inferred, because each ensemble figure flies a cloud and computing all of them for every draw of a thousand-draw study would spend the study on numbers nobody asked for. A figure that could not be computed is `null` rather than absent, so "lost the beam" is distinguishable from "did not ask".
 
   **The manifest records which interpreter ran an extension** (PRJ-3), and `null` when none did — an interpreter that took no part in a run is not provenance, and recording it would imply it mattered. Studies also write a manifest now: they wrote results and **no manifest at all**, which is GRD-7 missing rather than thin, and a sweep is exactly the operation whose thousand draws are worth being able to regenerate.
 
-  **Not built:** the in-process CSnakes runner (checked as promised — 1.2.1, ~450k downloads, alive; its licence is unchecked against LIC-1 because nothing depends on it yet), a **vendored interpreter** (EXT-6 — one is *discovered*, and `doctor` says so rather than passing it off), shared-memory transport for large arrays (EXT-5), OS-level isolation, and the geometry/sequence/interchange extension points. Details in `docs/extensions.md`.
+  **Not built:** the in-process CSnakes runner (checked as promised — 1.2.1, ~450k downloads, alive; its license is unchecked against LIC-1 because nothing depends on it yet), a **vendored interpreter** (EXT-6 — one is *discovered*, and `doctor` says so rather than passing it off), shared-memory transport for large arrays (EXT-5), OS-level isolation, and the geometry/sequence/interchange extension points. Details in `docs/extensions.md`.
 
 - **Pressure: ions fly through gas, and REG-2 is enforced rather than documented.** Two event-driven collision models — **hard sphere** below ~1e-5 mbar (residual-gas scattering, the arrival-time pedestal) and **Langevin** from there to ~1e-2 mbar (trap and guide damping, thermalization). Schema **0.4** adds a `gas` block to `transport`; absent means vacuum, and a vacuum flight is **bit-identical** with and without a sampler attached, asserted rather than assumed.
 
@@ -106,7 +106,7 @@ Two defects surfaced underneath it, both now fixed and recorded in `docs/lessons
 
   **The Langevin rate does not contain the speed** — the capture cross-section goes as 1/v and the rate is the product — so it is a plain exponential draw, while hard spheres need the **null-collision method** with a bound five thermal speeds above the true rate. A bound that is ever exceeded biases the rate low, so it is *reported* rather than hidden.
 
-  **Two integrator changes a gas forced.** A collision is an instant, so it lands like a sequencer switch — the time is known, the step is cut to it, no root-find. And **the analytic field-free drift had to be bounded by it rather than disabled**: a drift jumps over every scheduled collision, and that is precisely the path a long flight in a thin gas takes. Bounding is *correct*, not convenient — between two collisions the motion really is a straight line, so the analytic advance is the exact solution over a shorter interval. Separately, **the turning-point step cap is fatal in a gas for the same reason it is fatal in a driven field**: an ion thermalising sits at a velocity minimum permanently, and an ion drifting in 1 mbar underflowed after eight steps and 32 ns of a 300 µs flight, reporting `StepSizeUnderflow` — a numerical failure standing in for ordinary physics.
+  **Two integrator changes a gas forced.** A collision is an instant, so it lands like a sequencer switch — the time is known, the step is cut to it, no root-find. And **the analytic field-free drift had to be bounded by it rather than disabled**: a drift jumps over every scheduled collision, and that is precisely the path a long flight in a thin gas takes. Bounding is *correct*, not convenient — between two collisions the motion really is a straight line, so the analytic advance is the exact solution over a shorter interval. Separately, **the turning-point step cap is fatal in a gas for the same reason it is fatal in a driven field**: an ion thermalizing sits at a velocity minimum permanently, and an ion drifting in 1 mbar underflowed after eight steps and 32 ns of a 300 µs flight, reporting `StepSizeUnderflow` — a numerical failure standing in for ordinary physics.
 
   **REG-1's seam now exists** (`ITransportMode`), with `DiffusiveTransport` declared, `IsAvailable = false`, and refused by name with what it would need. It was only ever named in a csproj description before. `ProducesTrajectories` is on the interface so a renderer *asks* rather than inferring from pressure, which is what TRN-2/RND-8 need to be checkable. **REG-2** computes Knudsen, mean free path, collisions per flight and collisions per RF cycle on every run and reports them **whether or not anything crosses a threshold** — a reader who sees Kn = 40 knows the run was checked; one who sees nothing cannot tell that from its not having been checked. Six non-suppressible warnings, and a **regime violation gets its own exit code** (2, not 4): an ion that never arrives at 1 mbar has not failed to converge, it has been described by the wrong physics.
 
@@ -122,23 +122,23 @@ Two defects surfaced underneath it, both now fixed and recorded in `docs/lessons
 
   **Sample finely, then decimate.** The trajectory is flown twice — once at the model's cadence to learn the flight time, then at a cadence chosen from that — because drawing whatever the model samples for VTU gave the einzel lens a three-segment curve through a focusing element. That a ray *still* decimates to three points is the right answer: straight in, kink, straight out is what a thin lens does.
 
-  **A tainted figure is visibly tainted** (RND-11/GRD-5): a hatched rule the width of the page and a `QUALIFIED` line naming the code, because a figure is the artifact most likely to be shown with none of the uncertainty apparatus attached. **Text stays text** in both formats (RND-6), so a figure can be relabelled for another venue without regenerating it.
+  **A tainted figure is visibly tainted** (RND-11/GRD-5): a hatched rule the width of the page and a `QUALIFIED` line naming the code, because a figure is the artifact most likely to be shown with none of the uncertainty apparatus attached. **Text stays text** in both formats (RND-6), so a figure can be relabeled for another venue without regenerating it.
 
-  **The PDF writer is hand-written, and LIC-1 is the reason** as much as weight: the capable .NET PDF libraries are variously GPL, AGPL or dual-licensed in a way that needs re-checking per release, and a figure writer is not where this project wants a licence question. Base-14 Helvetica, nothing embedded; a test walks every cross-reference offset and asserts it lands on the object it names.
+  **The PDF writer is hand-written, and LIC-1 is the reason** as much as weight: the capable .NET PDF libraries are variously GPL, AGPL or dual-licensed in a way that needs re-checking per release, and a figure writer is not where this project wants a license question. Base-14 Helvetica, nothing embedded; a test walks every cross-reference offset and asserts it lands on the object it names.
 
   **What marching squares got wrong first:** cases 1 and 14 both emit `(Left, Bottom)`, so segment orientation is *not* consistent and a head-to-tail join breaks the contour at every complementary crossing. A rectangular conductor came out as four runs instead of one — identical on screen until the path is filled or dashed, and not free: joining undirected took the lens from 10 conductor runs to 6, the quadrupole's equipotentials from 338 paths to 28, and its PDF from **112 KB to 13 KB** for the same drawing.
 
   **Not built at the time:** `render still` (raster — nothing rasterized yet; since built, see the viewport-still entry below) and `render animation` (needs RND-7's explicit non-linear time mapping, displayed throughout playback). Both are named by the CLI and refused with a reason rather than falling through as unknown verbs, because "not built yet" and "you spelled it wrong" are different problems. Dimensioned callouts now exist - see below. Details in `docs/rendering.md`.
 
-- **The CLI is the primary surface and now has most of §15.** `init | new | validate | estimate | preview | solve | run | compare | sweep | scan | boundary | optimise | test | verify | project | outline | export | render | ext | schema | templates | examples | agents-md | doctor`, plus the CLI-1..6 contract: `--json` on every verb, results on stdout and diagnostics on stderr, `--dry-run` on every mutating command, distinct exit codes per failure class, deterministic ordering. Cold start 73–147 ms against PERF-8's 500 ms. **Not built: `self-update`**, which needs `Einzel.Update`. `render section`, `render animation` and `ext list|test|register` now exist; `render still` and the in-process extension runner do not.
+- **The CLI is the primary surface and now has most of §15.** `init | new | validate | estimate | preview | solve | run | compare | sweep | scan | boundary | optimize | test | verify | project | outline | export | render | ext | schema | templates | examples | agents-md | doctor`, plus the CLI-1..6 contract: `--json` on every verb, results on stdout and diagnostics on stderr, `--dry-run` on every mutating command, distinct exit codes per failure class, deterministic ordering. Cold start 73–147 ms against PERF-8's 500 ms. **Not built: `self-update`**, which needs `Einzel.Update`. `render section`, `render animation` and `ext list|test|register` now exist; `render still` and the in-process extension runner do not.
 
-  Four things here are load-bearing rather than plumbing. **`einzel schema` is generated by reflection** over the document records with descriptions from the XML doc comments the build already requires (AGT-7), so the format an agent reads cannot drift from the code; missing XML degrades to structure-without-descriptions and *says so*. **A study is a file** (`schema --study`) naming a figure of merit out of a registry — `flightTime`, `energyDrift`, `resolvingPower`, `transmission` — which is the seam §12's Python objectives will register into. **`verify` separates drift from notes**: an edited model or a changed solver-behaviour version invalidates; a different engine build with identical numerics, or another machine, does not. **`preview` taints the number itself** (GRD-5) and writes nothing, because a tainted result in `results/` would be reported as current by `verify`.
+  Four things here are load-bearing rather than plumbing. **`einzel schema` is generated by reflection** over the document records with descriptions from the XML doc comments the build already requires (AGT-7), so the format an agent reads cannot drift from the code; missing XML degrades to structure-without-descriptions and *says so*. **A study is a file** (`schema --study`) naming a figure of merit out of a registry — `flightTime`, `energyDrift`, `resolvingPower`, `transmission` — which is the seam §12's Python objectives will register into. **`verify` separates drift from notes**: an edited model or a changed solver-behavior version invalidates; a different engine build with identical numerics, or another machine, does not. **`preview` taints the number itself** (GRD-5) and writes nothing, because a tainted result in `results/` would be reported as current by `verify`.
 
-  `einzel init` now scaffolds a schema-0.2 parameterised reflectron *and a test for it*, so `init` → `test` works from the first minute and the expected value is a closed form rather than something this engine produced once.
+  `einzel init` now scaffolds a schema-0.2 parameterized reflectron *and a test for it*, so `init` → `test` works from the first minute and the expected value is a closed form rather than something this engine produced once.
 
 - **Ion clouds, and with them Class S.** A source may declare a cloud — ion count, seed, temperature, transverse and longitudinal width, energy spread — and every figure of merit computed over it becomes a property of the *instrument* rather than of one ion. That removes three of the four caveats every resolving power here carried. **Turn-around time** is the sharpest check: FWHM = 2√(2ln2)√(mkT)/qE, matched to **0.49%** on 4000 ions, 0.54/0.87/2.04 ns at m/z 195/500/2722. Schema **0.3**; every spread defaults to zero so nothing existing changes. No angular-divergence knob on purpose — a thermal cloud already has one, and offering both lets a document say two things about the same physics.
 
-  Two things the measurement taught rather than confirmed. **`run` reports two peak widths, both named**, because the model-free central half and the Gaussian-equivalent FWHM disagree whenever the peak has a tail (skew +3.27 on the shipped reflectron), and printing one beside a resolving power computed from the other invites the wrong reconciliation. And **a first-order energy focus suppresses thermal spread quadratically** — sixteen times the temperature gives sixteen times the width, not four, because the first-order term is cancelled by construction. A test written expecting √T was wrong and the measurement corrected it.
+  Two things the measurement taught rather than confirmed. **`run` reports two peak widths, both named**, because the model-free central half and the Gaussian-equivalent FWHM disagree whenever the peak has a tail (skew +3.27 on the shipped reflectron), and printing one beside a resolving power computed from the other invites the wrong reconciliation. And **a first-order energy focus suppresses thermal spread quadratically** — sixteen times the temperature gives sixteen times the width, not four, because the first-order term is canceled by construction. A test written expecting √T was wrong and the measurement corrected it.
 
   **An open question raised by being able to compute it:** the Ion Processor paper reports Δt* roughly constant at 0.8–1.2 ns across m/z 195–2722, while thermal turn-around goes as √m and would spread 3.7×. Recorded in `docs/literature-targets.md` as a question to settle against the source, not a discrepancy to claim.
 
@@ -152,9 +152,9 @@ Two defects surfaced underneath it, both now fixed and recorded in `docs/lessons
 
   **It is also an integrator check, and a sharper one than expected.** Liouville's theorem says a conservative force cannot change phase-space area, and this is a conserved quantity *independent of energy* — energy conservation is blind to a map that shears phase space. A field-free drift preserves it to **1.5e-14**, an ideal thin lens to **8.1e-15**, and the same lens with a cubic term grows it by 1.58×, which is the control that makes the other two mean something.
 
-  **Two findings came out of insisting the normalised form be exactly invariant**, both in `docs/lessons.md`. Written the conventional way — geometric emittance times βγ — it drifted **8.1e-7** across an accelerating stage, because a divergence is measured against *axial* speed while βγ is built from *total* speed and the paraxial term between them shrinks as the beam damps. Measuring the area against transverse momentum directly fixes that. The residual **2.1e-8** was then exactly γ−1 at the exit speed: the analysis was relativistic while transport is Newtonian, so the two disagreed about whether v_y or γv_y is conserved. Dropping γ took it to **3.0e-16**. What that gives up is bounded and remote — γ−1 reaches 1 ppm near 460 keV for m/z 500 — but if a relativistic transport mode is ever added the term must come back **in both places at once**.
+  **Two findings came out of insisting the normalized form be exactly invariant**, both in `docs/lessons.md`. Written the conventional way — geometric emittance times βγ — it drifted **8.1e-7** across an accelerating stage, because a divergence is measured against *axial* speed while βγ is built from *total* speed and the paraxial term between them shrinks as the beam damps. Measuring the area against transverse momentum directly fixes that. The residual **2.1e-8** was then exactly γ−1 at the exit speed: the analysis was relativistic while transport is Newtonian, so the two disagreed about whether v_y or γv_y is conserved. Dropping γ took it to **3.0e-16**. What that gives up is bounded and remote — γ−1 reaches 1 ppm near 460 keV for m/z 500 — but if a relativistic transport mode is ever added the term must come back **in both places at once**.
 
-  A third, smaller one: a cloud with spatial spread and no temperature is perfectly parallel, so its emittance is exactly zero and its Twiss α is *undefined*. That reached the serialiser as NaN and took the whole `--json` document down — the second time that exact failure has happened here. The fix that generalises is that an undefined measurement is **absent, not zero**, because zero is a real answer and a reader cannot tell the two apart if both print as zero.
+  A third, smaller one: a cloud with spatial spread and no temperature is perfectly parallel, so its emittance is exactly zero and its Twiss α is *undefined*. That reached the serializer as NaN and took the whole `--json` document down — the second time that exact failure has happened here. The fix that generalizes is that an undefined measurement is **absent, not zero**, because zero is a real answer and a reader cannot tell the two apart if both print as zero.
 
 - **Space charge: the screen, and the distinction it forced.** `ions` (how many trajectories to compute — numerical) and `population` (how many ions are physically in the packet — what pushes on itself) are now separate fields; `population` defaults to `ions`, the conservative reading, so a dense packet is never silently sparse. A run reports the flight-time error the packet's own charge implies whether or not it crosses a threshold, warns **non-suppressibly** past ACC-1's 1 ppm, and names the population the packet could hold within budget.
 
@@ -162,15 +162,15 @@ Two defects surfaced underneath it, both now fixed and recorded in `docs/lessons
 
   The old conversion was `timingFraction = ½ × selfPotential / beamEnergy` — a fractional energy spread, halved because time goes as the inverse square root of energy. That is a real mechanism (ions extracted from different depths of the self-potential well leave with different energies) and it is **not the one that dominates in flight**. What dominates is that the packet *expands*: the self-field pushes for the whole drift, and the relative speed it imparts comes from converting the self-potential into **relative** kinetic energy, √(2qφ/m), not from perturbing a beam energy thousands of times larger. For 40,000 ions in a 0.5 mm ball at 4 kV those are 149 m/s against a beam speed of 39,291 m/s — 3.8e-3, where the old formula said 7.2e-6. **A factor of 527, in the unsafe direction, in a number documented as an upper bound.**
 
-  The estimate now takes the flight time and reports `min(a₀T, √(2qφ/m))/v`, where `a₀ = 2qφ/(mR)` is the surface acceleration: linear while the packet has not had time to expand, saturating at the escape value after. Both branches are needed — the escape value alone would report two ions half a millimetre apart as catastrophic, and eventually is 200 times the flight. `PopulationLimit` inverts it, and the inversion takes the **maximum** of the two branches rather than the minimum, because `min(a,b)` is within budget as soon as *either* is; taking the minimum looked symmetric with the forward direction and reported a limit of three thousandths of an ion.
+  The estimate now takes the flight time and reports `min(a₀T, √(2qφ/m))/v`, where `a₀ = 2qφ/(mR)` is the surface acceleration: linear while the packet has not had time to expand, saturating at the escape value after. Both branches are needed — the escape value alone would report two ions half a millimeter apart as catastrophic, and eventually is 200 times the flight. `PopulationLimit` inverts it, and the inversion takes the **maximum** of the two branches rather than the minimum, because `min(a,b)` is within budget as soon as *either* is; taking the minimum looked symmetric with the forward direction and reported a limit of three thousandths of an ion.
 
   Two caveats stated rather than buried. The uniform-sphere model is **harsh for a real bunch**, which is thin in one direction and much less dense than a ball of the same extent — the correction is to the *conversion*, not to the geometry model, and the geometry model was always an order-of-magnitude screen. And a first-order energy focus partly undoes it, measurably: see below.
 
-- **Space charge is now modelled, not only screened** — `Einzel.Transport.Interaction`, the direct pairwise sum SC-1 names as the reference an approximate method is validated against. Built first because an approximation cannot be validated against something that does not exist, and useful in its own right: a pulsed-extraction packet is thousands of ions, not the 10²⁰ that particle-in-cell exists for.
+- **Space charge is now modeled, not only screened** — `Einzel.Transport.Interaction`, the direct pairwise sum SC-1 names as the reference an approximate method is validated against. Built first because an approximation cannot be validated against something that does not exist, and useful in its own right: a pulsed-extraction packet is thousands of ions, not the 10²⁰ that particle-in-cell exists for.
 
-  `CoulombInteraction` sums every pair with macroparticle weighting — a packet of 10,000 modelled by 500 trajectories gives each 20 ions' worth of charge *and* mass, so charge-to-mass is unchanged and motion in the applied field is bit-identical; the weight touches only the mutual force. Plummer softening at the mean macroparticle spacing, **reported rather than hidden**, because the force between two macroparticles closer than that is deliberately not the Coulomb force.
+  `CoulombInteraction` sums every pair with macroparticle weighting — a packet of 10,000 modeled by 500 trajectories gives each 20 ions' worth of charge *and* mass, so charge-to-mass is unchanged and motion in the applied field is bit-identical; the weight touches only the mutual force. Plummer softening at the mean macroparticle spacing, **reported rather than hidden**, because the force between two macroparticles closer than that is deliberately not the Coulomb force.
 
-  `PacketIntegrator` inverts the loop: the ordinary path flies ion 1 to its detector before ion 2 is launched, so there is no instant at which both exist and it is *structurally* incapable of space charge. The step is **shared and has to be** — a mutual force between ions at different times is not a force between anything — and Dormand–Prince is evaluated a stage at a time across the packet, because the mutual part of stage 3's field depends on where the others are at stage 3. Written beside the single-ion path rather than by generalising it, the same choice the 3-D solver made and for the same reason.
+  `PacketIntegrator` inverts the loop: the ordinary path flies ion 1 to its detector before ion 2 is launched, so there is no instant at which both exist and it is *structurally* incapable of space charge. The step is **shared and has to be** — a mutual force between ions at different times is not a force between anything — and Dormand–Prince is evaluated a stage at a time across the packet, because the mutual part of stage 3's field depends on where the others are at stage 3. Written beside the single-ion path rather than by generalizing it, the same choice the 3-D solver made and for the same reason.
 
   What it gives up, stated: it **cannot land exactly on a declared field discontinuity**, because a shared step cannot land on a surface each macroparticle reaches at its own instant. It caps the step short of the first arrival instead — the honest weaker guarantee, and why this is the reference method for space charge rather than a replacement for the path that carries ACC-1.
 
@@ -190,7 +190,7 @@ Two defects surfaced underneath it, both now fixed and recorded in `docs/lessons
 
   Two ways to ask for it and not get it are **refused rather than run**, because each would produce a result that looks like the one asked for: fewer than two trajectories (nobody to push on) and a cloud with no spatial spread (an unbounded self-field, not a large one). A declared gas was a third refusal - the packet advanced in lockstep and had no collision hook - and is now a capability: **one sampler per macroparticle, the shared step cut to land on the earliest collision anywhere in the packet**, so cooling and the mutual push act on one packet in one run. Checked against equipartition (0.930 of (3/2)kT on 200 members, against 0.952 on the single-ion path) and against a vacuum control (a pushed ball expands 0.16 → 28.7 mm in vacuum and 8.1 mm in 10 Pa of nitrogen). The caveat is reported on every such run: a macroparticle scatters as one ion and carries many, so the fluctuations are those of the macroparticle count. And **`einzel estimate` states the cost in words as well as in a number** (GRD-8) — 150 trajectories through the shipped trap take 87 s and 2,000 would take about four hours, so the linear intuition is exactly wrong and saying "quadratic" is worth more than the figure.
 
-  Two things the wiring caught. **Turn-around time inherited the setting and came back as 0.000 ns**: it works by flying a thermal-only cloud with every other spread switched off, which has no spatial extent by construction — so its self-field is unbounded, the packet blew up, too few ions arrived, and the catch returned zero. It reads exactly like a measurement. The sub-model now forces `none`, which is also the physically right answer: turn-around is the temperature's contribution alone. And **a 20 mm test drift showed a 0.2% change**, which would have passed on a build where the interaction was never wired up — a switch that runs different code and produces the same number is not a feature. The test drifts half a metre.
+  Two things the wiring caught. **Turn-around time inherited the setting and came back as 0.000 ns**: it works by flying a thermal-only cloud with every other spread switched off, which has no spatial extent by construction — so its self-field is unbounded, the packet blew up, too few ions arrived, and the catch returned zero. It reads exactly like a measurement. The sub-model now forces `none`, which is also the physically right answer: turn-around is the temperature's contribution alone. And **a 20 mm test drift showed a 0.2% change**, which would have passed on a build where the interaction was never wired up — a switch that runs different code and produces the same number is not a feature. The test drifts half a meter.
 
   **Still to build:** particle-in-cell as the *approximate* method — deposit to a grid, one multigrid solve with a non-zero source, gather back. The existing multigrid is the right machine, and now there is something to validate it against.
 
@@ -203,7 +203,7 @@ Two defects surfaced underneath it, both now fixed and recorded in `docs/lessons
   - **`run` and `test` computed the same flight time two ways** and disagreed by 1.3e-10, five orders in energy drift, so the most obvious workflow there is — quote what `run` prints, pin it with `einzel test` — failed for no stated reason. Collapsed to one implementation.
   - **A result printed as `10.180506 ± 0 µs`.** The agent refused to publish it and measured its own tolerance ladder instead. A residual of zero is not "no uncertainty", it is an uncertainty smaller than a comparison of two doubles can see; it now falls back to the whole ladder with one ulp as the floor, carrying a non-suppressible `convergence.at-resolution` note.
 
-  Also from those transcripts, now fixed: **`optimiser.budget-exhausted` said "without meeting its tolerance"** when convergence is *two* tests and the parameter one is almost always already met — so tightening `parameterTolerance` appeared to do nothing at any value. It now reports the observed spread, which test it met, and which is still open.
+  Also from those transcripts, now fixed: **`optimizer.budget-exhausted` said "without meeting its tolerance"** when convergence is *two* tests and the parameter one is almost always already met — so tightening `parameterTolerance` appeared to do nothing at any value. It now reports the observed spread, which test it met, and which is still open.
 
   **Three more from the same transcripts, all now fixed, and all the same shape: the platform was arithmetically right and told the reader something untrue of their model.**
 
@@ -215,18 +215,18 @@ Two defects surfaced underneath it, both now fixed and recorded in `docs/lessons
 
   **And the round-off guard on it was tested with the numbers that motivated it.** The overshoot must clear a millionth of the depth, because the gradient is a division and a model placed deliberately at the boundary would trip on which way it rounded — which the scaffolded reflectron is. The test used that model's 4 kV on 50 mm and **passed with the guard removed**, since those round-trip exactly. Searching the space found thousands of ordinary pairs that do not; 1 kV on 7 mm discriminates. The rule is in `docs/lessons.md`: **the values a test reaches for are the ones from the model that motivated the guard, and that is the case you already know about.**
 
-**The Ion Processor is now a comparison rather than a target.** Turn-around through the solved rectilinear cross-section is **1.224× the naive V/2r₀ closed form at every mass and, to 1%, at both extraction voltages** — so what the slot and the fringe take out of the extraction field is a single geometric factor (the field at the packet is 0.82 of V/2r₀), reusable rather than re-measured per operating point. At 4 kV push, the top of the paper's stated 1–4 kV range, m/z 195 gives 0.652 ns and m/z 500 gives 1.044 ns, straddling the reported Δt* = 0.8–1.2 ns. **The magnitude reproduces; the spread cannot.** Holding every mass from 195 to 2722 inside a 1.5× band needs a quantity varying by 1.5×, and a thermal turn-around varies by 3.74× whatever the field — so that row is normalised, or it is not a turn-around.
+**The Ion Processor is now a comparison rather than a target.** Turn-around through the solved rectilinear cross-section is **1.224× the naive V/2r₀ closed form at every mass and, to 1%, at both extraction voltages** — so what the slot and the fringe take out of the extraction field is a single geometric factor (the field at the packet is 0.82 of V/2r₀), reusable rather than re-measured per operating point. At 4 kV push, the top of the paper's stated 1–4 kV range, m/z 195 gives 0.652 ns and m/z 500 gives 1.044 ns, straddling the reported Δt* = 0.8–1.2 ns. **The magnitude reproduces; the spread cannot.** Holding every mass from 195 to 2722 inside a 1.5× band needs a quantity varying by 1.5×, and a thermal turn-around varies by 3.74× whatever the field — so that row is normalized, or it is not a turn-around.
 
-And **extraction efficiency is now an actual comparison**: the paper's ~84% at m/z 1522 falls between a 2.0 and 2.5 mm slot on a 2 mm inscribed radius. **The trade is badly asymmetric in a direction that is easy to miss.** Turn-around barely notices the slot — 1.821 ns at 1.0 mm against 1.878 ns at 3.0 mm, three per cent over a threefold widening — so watch only turn-around and a wide slot looks free. The dipole grows **53-fold** over the same range while the 12-pole stays flat at 6.4e-3 to 7.9e-3, which also confirms across a sixfold range what was previously attributed at two points: the 12-pole is what flat plates cost, the dipole is what the slot costs. A dipole displaces the trapping centre, which for a device whose job is to present a packet against a slot is exactly the aberration that matters.
+And **extraction efficiency is now an actual comparison**: the paper's ~84% at m/z 1522 falls between a 2.0 and 2.5 mm slot on a 2 mm inscribed radius. **The trade is badly asymmetric in a direction that is easy to miss.** Turn-around barely notices the slot — 1.821 ns at 1.0 mm against 1.878 ns at 3.0 mm, three percent over a threefold widening — so watch only turn-around and a wide slot looks free. The dipole grows **53-fold** over the same range while the 12-pole stays flat at 6.4e-3 to 7.9e-3, which also confirms across a sixfold range what was previously attributed at two points: the 12-pole is what flat plates cost, the dipole is what the slot costs. A dipole displaces the trapping center, which for a device whose job is to present a packet against a slot is exactly the aberration that matters.
 
 **A standing literature-regression target**, recorded in `docs/literature-targets.md`: the Stewart/Grinfeld Ion Processor (JASMS 2023, PMC10767742). **Do not confuse this with the memo's Stellar HP/LP LIT pair** — that is existing hardware, a radial-ejection linear ion trap; this is the new rectilinear conjoined collision cell plus transversal pulsed-extraction trap. Memo §6 item 5 is precisely the choice between them, so both are targets. Its Δt* = 0.8–1.2 ns turn-around time across m/z 195–2722 is **a DC problem and reproducible far sooner than the rest**. Both analysis-side prerequisites are now done — turn-around time and emittance as figures of merit, and ensemble launching from a thermal distribution — so what is left is **geometry**: the rectilinear cross-section as a solved template, which is `rectangle` primitives and nothing new. Extraction efficiency, ion capacity, and the pressure gradient are Phase 3. As important as the MR-TOF work, not less.
 
 **LIB-1 is now satisfied.** Schema 0.2 adds a declared parameter surface (named values with units, bounds, descriptions, and derived expressions checked dimensionally) and a `solved2d` field type carrying electrode geometry as data. Device templates are embedded JSON in `Einzel.Library/Templates/`, not classes:
 
 - `planar-mirror-pair.json` — 11 parameters, an edge-profile board pair, a cap, and a declared reflection.
-- `quadrupole.json` — four discs. **Shares no code with the mirror at all**, which is the point: adding a device is a new file, not a new class. Verified against the analytic form — Φ(x) = −Φ(y) exactly, and Ex/x constant to **0.17%** across the central 45% of r₀, i.e. a linear restoring force. Ratio to the ideal hyperbolic field is 0.926, the expected round-rod approximation.
+- `quadrupole.json` — four disks. **Shares no code with the mirror at all**, which is the point: adding a device is a new file, not a new class. Verified against the analytic form — Φ(x) = −Φ(y) exactly, and Ex/x constant to **0.17%** across the central 45% of r₀, i.e. a linear restoring force. Ratio to the ideal hyperbolic field is 0.926, the expected round-rod approximation.
 - `rectilinear-trap.json` — four flat plates round a square aperture at r₀ = 2 mm, the front one split by a 1 mm extraction slot, with corner gaps. The Ion Processor cross-section, carrying both configurations: side plates against front and back and it is a trap, back plate high and it extracts.
-- `kingdon-trap.json` — a wire on the axis of a cylinder: the electrostatic orbital trap, and the Orbitrap's ancestor. **The first device combining an axisymmetric solve with genuinely three-dimensional motion** — the geometry is two coaxial cylinders solved in a half-plane, and the ion circles. Its closed forms are exact and strange: in φ = A ln(r) the force goes as 1/r, so the circular-orbit condition loses its radius entirely and **every orbit has the same speed** — 1.5, 4.0 and 7.5 mm all orbit at 2047.02 m/s, from `sqrt(qV/(m log(b/a)))`, which contains no radius. Angular momentum is conserved to **2.9e-12** over 16 orbits and the axial excursion is **exactly zero**, because an axisymmetric field has no azimuthal component to make a torque from — a tolerance-free invariant of the same class as the maximum principle. The departure from the logarithm is largest **near the wire** (0.28 V of 100 at r = 2 mm, 0.0002 V at r = 8 mm), which is where a 0.1 mm wire on a 0.25 mm cell is under-resolved: an error largest where the mesh is worst is discretisation, one that is uniform is a wrong operator. It needed **`log` in the expression grammar**, which did not exist — the same shape as `multipole-guide` finding no trigonometry. Does not confine axially; a real one adds end electrodes.
+- `kingdon-trap.json` — a wire on the axis of a cylinder: the electrostatic orbital trap, and the Orbitrap's ancestor. **The first device combining an axisymmetric solve with genuinely three-dimensional motion** — the geometry is two coaxial cylinders solved in a half-plane, and the ion circles. Its closed forms are exact and strange: in φ = A ln(r) the force goes as 1/r, so the circular-orbit condition loses its radius entirely and **every orbit has the same speed** — 1.5, 4.0 and 7.5 mm all orbit at 2047.02 m/s, from `sqrt(qV/(m log(b/a)))`, which contains no radius. Angular momentum is conserved to **2.9e-12** over 16 orbits and the axial excursion is **exactly zero**, because an axisymmetric field has no azimuthal component to make a torque from — a tolerance-free invariant of the same class as the maximum principle. The departure from the logarithm is largest **near the wire** (0.28 V of 100 at r = 2 mm, 0.0002 V at r = 8 mm), which is where a 0.1 mm wire on a 0.25 mm cell is under-resolved: an error largest where the mesh is worst is discretization, one that is uniform is a wrong operator. It needed **`log` in the expression grammar**, which did not exist — the same shape as `multipole-guide` finding no trigonometry. Does not confine axially; a real one adds end electrodes.
 
 **The third device needed no change below `Einzel.Library` — and three in the model format**, each an assumption about beams that a trap does not meet. A source may now **start at rest** (§9 required a non-zero accelerating potential "or the ion never moves"; a pulsed extraction trap's packet sits still until the instrument switches a field on — and §12 already asked for turn-around time from exactly such a device, so two sections of the spec contradicted each other and neither was wrong alone). A **vector placement may be parametric** (§9 says every placement is an expression; scalars always were, vectors were not, and both earlier templates hid it by being symmetric about something convenient). And a **dimensionless zero satisfies any dimension**, because the grammar has no unit literals and there was otherwise no way to write "on axis" — narrow on purpose, a dimensionless *one* is still refused.
 
@@ -239,7 +239,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   | Turn-around from the solved field | 4.215 ns, **0.7% low** |
   | Measured through the geometry | 4.243 ns |
 
-  **The dominant aberration is a dipole, and it is the slot's, not the plates'.** Narrowing the slot 10× collapses it 96-fold (5.43e-2 → 5.69e-4) while the 12-pole barely moves (7.12e-3 → 6.06e-3), so the 12-pole is what flat plates cost (~250× round rods) and the dipole is what the slot costs, seven times larger again. A dipole displaces the trap centre rather than distorting the well, which for an extraction trap is the aberration that matters most. An earlier draft reported only the 12-pole and called it 296×; that projection used cosines alone, which is exact for four-fold-symmetric round rods and blind to a slot that breaks symmetry about x — the asymmetry lives entirely in the sine terms.
+  **The dominant aberration is a dipole, and it is the slot's, not the plates'.** Narrowing the slot 10× collapses it 96-fold (5.43e-2 → 5.69e-4) while the 12-pole barely moves (7.12e-3 → 6.06e-3), so the 12-pole is what flat plates cost (~250× round rods) and the dipole is what the slot costs, seven times larger again. A dipole displaces the trap center rather than distorting the well, which for an extraction trap is the aberration that matters most. An earlier draft reported only the 12-pole and called it 296×; that projection used cosines alone, which is exact for four-fold-symmetric round rods and blind to a slot that breaks symmetry about x — the asymmetry lives entirely in the sine terms.
 
   Same lesson as the mirror's four-penetration-depth rule being 10 mm out: the formula is right, the number fed into it is not. And **turn-around is only 1.8% of the arrival spread** — decomposing a 0.2 mm packet gives 4.28 ns thermal, 231.9 ns depth, 12.3 ns width against a measured total of 241.4 ns. Quadrature closes to 3.8% rather than exactly, and the gap is the aperture coupling the two spatial spreads: which ions survive depends on depth and width together, so the population arriving with all three on is not the one either pair-wise run measured. There is also no useful space focus: the spread grows monotonically at 20.7 ns/mm from 2 to 11 mm, because a field varying 2× across the packet destroys a focusing condition derived for a uniform one.
 
@@ -249,13 +249,13 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   Three things make it sound. The **chord is safe because the step is already capped** by the grid's own cell spacing, so a trajectory cannot arc into an electrode and back out between samples — a cap added for an unrelated reason that turns out to license this one. **Order matters**: an electrode is checked ahead of the detector (an ion that hits metal did not arrive) and behind a declared discontinuity (an electrode cannot be on the far side of a surface not yet crossed). And a **source inside a conductor is refused rather than flown**, since otherwise it reads as an instrument that loses everything.
 
-  **ACC-5 is now satisfiable**: losses are itemised by the surface name the model author wrote, or by mechanism where there is no surface, and every launched ion appears exactly once. `frontPlateRight` is a thing to move; "transmission is 51 percent" is not. Checked against erf for a slit — 0.95σ at 20,000 ions with every electrode grounded so the field is exactly zero and the answer is pure geometry — and the impact point lands within 1e-8 m of the surface.
+  **ACC-5 is now satisfiable**: losses are itemized by the surface name the model author wrote, or by mechanism where there is no surface, and every launched ion appears exactly once. `frontPlateRight` is a thing to move; "transmission is 51 percent" is not. Checked against erf for a slit — 0.95σ at 20,000 ions with every electrode grounded so the field is exactly zero and the answer is pure geometry — and the impact point lands within 1e-8 m of the surface.
 
-  **It corrected two published numbers immediately.** The trap's wide-plane emittance was **15.63 mm·mrad and is 1.56** — the ions inflating it were exactly those flying through the front plate. The width row of the arrival-spread decomposition was **87.2 ns and is 12.3**. Both were artefacts of ions traversing metal, and both had reached the docs.
+  **It corrected two published numbers immediately.** The trap's wide-plane emittance was **15.63 mm·mrad and is 1.56** — the ions inflating it were exactly those flying through the front plate. The width row of the arrival-spread decomposition was **87.2 ns and is 12.3**. Both were artifacts of ions traversing metal, and both had reached the docs.
 
-  **Not modelled:** mesh and grid electrodes, which real instruments use and which are transparent to most of the beam. There is no way to declare one, and a mesh cannot be modelled as its wires either, because the wires run along the invariant axis of a 2D solve.
+  **Not modeled:** mesh and grid electrodes, which real instruments use and which are transparent to most of the beam. There is no way to declare one, and a mesh cannot be modeled as its wires either, because the wires run along the invariant axis of a 2D solve.
 
-- **Cylindrical symmetry (SYM-1), and with it the device this platform is named after.** `"symmetry": "cylindrical"` on a solve makes x the axis of rotation and y the radius. It is not presentation — the radial part of the Laplacian becomes (1/r) d/dr (r dφ/dr), written in **conservative form** (flux through a ring's outer face minus its inner face, over the ring's own volume) so cut cells carry over unchanged and the axis is stable. **On the axis the inner face has zero area**, so the ring is a disc and the limit is 4(φ₁−φ₀)/h² — *twice* what a mirrored plane stencil gives, which is the factor a solve gets wrong if it treats the axis as an ordinary symmetry plane.
+- **Cylindrical symmetry (SYM-1), and with it the device this platform is named after.** `"symmetry": "cylindrical"` on a solve makes x the axis of rotation and y the radius. It is not presentation — the radial part of the Laplacian becomes (1/r) d/dr (r dφ/dr), written in **conservative form** (flux through a ring's outer face minus its inner face, over the ring's own volume) so cut cells carry over unchanged and the axis is stable. **On the axis the inner face has zero area**, so the ring is a disk and the limit is 4(φ₁−φ₀)/h² — *twice* what a mirrored plane stencil gives, which is the factor a solve gets wrong if it treats the axis as an ordinary symmetry plane.
 
   | | |
   | --- | --- |
@@ -275,9 +275,9 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   `WarningLedger` is the sink, distinct by code and counted, because "on 3 of 1000 draws" and "on 1000 of 1000" are the difference between a corner of the box and a study to throw away. Three things it forced. Counting is **per evaluation, not per emission** — an ensemble figure builds the field once per ion, so one draw emits the same code twenty-one times. `Setup` now uses `BuildReported` when it has a sink and `Build` (which throws) when it does not, which is the honest reading of taint-never-block: carry it if you can, refuse if you cannot, never drop it. And the control test had to be weakened to be true — a clean study now reports the same convergence provenance a run does, so what has to be absent is the *specific* claim made about the strained model, not all warnings.
 
-- **`einzel-lens.json`** — three coaxial tubes, the fourth template and the namesake. 5 mm bore, 500 V centre, 1 keV beam: a ray 1 mm off axis crosses at 129.1 mm, so f = 81 mm ≈ 16 bore radii. **It converges for either sign of the centre voltage** (+500 V → 129.1 mm, −500 V → 273.3 mm), which is the classic non-obvious property and the one a merely plausible field fails. Focal length shortens with voltage (287/144/81/49 mm at 300/400/500/600 V) and outer rays focus 4.7 mm shorter than inner ones, which is spherical aberration in the right direction.
+- **`einzel-lens.json`** — three coaxial tubes, the fourth template and the namesake. 5 mm bore, 500 V center, 1 keV beam: a ray 1 mm off axis crosses at 129.1 mm, so f = 81 mm ≈ 16 bore radii. **It converges for either sign of the center voltage** (+500 V → 129.1 mm, −500 V → 273.3 mm), which is the classic non-obvious property and the one a merely plausible field fails. Focal length shortens with voltage (287/144/81/49 mm at 300/400/500/600 V) and outer rays focus 4.7 mm shorter than inner ones, which is spherical aberration in the right direction.
 
-  **Unipotential, measured rather than assumed.** Total energy is conserved to **6.4e-10** across a path crossing a strong field twice. But the *kinetic* energy returns only to 2.5e-6 — because the launch point sits a quarter down the entrance tube where the centre electrode's field has not finished decaying, and the potential there is 2.457 mV against a 1000 V beam, matching the discrepancy to four figures. So a lens is unipotential only to the extent its tubes are long, the residual falls as exp(−2.405 L/r), and how long is a design question the solve answers.
+  **Unipotential, measured rather than assumed.** Total energy is conserved to **6.4e-10** across a path crossing a strong field twice. But the *kinetic* energy returns only to 2.5e-6 — because the launch point sits a quarter down the entrance tube where the center electrode's field has not finished decaying, and the potential there is 2.457 mV against a 1000 V beam, matching the discrepancy to four figures. So a lens is unipotential only to the extent its tubes are long, the residual falls as exp(−2.405 L/r), and how long is a design question the solve answers.
 
 - **RF on solved geometry, and the stability diagram on real rods.** A solve may declare a `drive` (frequency, waveform, duty cycle) and each electrode taps it with a signed `driveAmplitude` and a `drivePhase`. Driving costs almost nothing beyond solving once, because **basis superposition already was the mechanism** — the field is linear in the applied potentials, so making the weights functions of time *is* the RF, and the Poisson equation is never stepped in time.
 
@@ -295,11 +295,11 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **Grouping is by spatial pattern, not time dependence**, which is what makes it minimal. Each electrode's potential is first split into the supplies feeding it — one constant, one per distinct phase — so a resistor chain down a funnel is a *single* supply however many distinct voltages it holds, because what makes a supply one supply is that its electrodes move **together**. Then supplies whose potentials are exactly proportional share a solve and carry a weight each.
 
-- **A non-finite double is now written as `null`, as a property of the surface.** JSON has no NaN or infinity, and one such value does not degrade a document — it takes the whole thing down at the serialiser, after the run succeeded. That happened **four times** on four unrelated fields (a convergence residual, a Twiss orientation, a space-charge fraction, and a driven field's deliberately-NaN energy drift), each fixed where it was found. `FiniteDoubleConverter` closes the family: absent, not zero, which is the policy the rest of the surface had already reached by hand. Reading is the mirror so stored results still round-trip, which `verify` needs. The lesson — about when to stop fixing instances — is in `docs/lessons.md`.
+- **A non-finite double is now written as `null`, as a property of the surface.** JSON has no NaN or infinity, and one such value does not degrade a document — it takes the whole thing down at the serializer, after the run succeeded. That happened **four times** on four unrelated fields (a convergence residual, a Twiss orientation, a space-charge fraction, and a driven field's deliberately-NaN energy drift), each fixed where it was found. `FiniteDoubleConverter` closes the family: absent, not zero, which is the policy the rest of the surface had already reached by hand. Reading is the mirror so stored results still round-trip, which `verify` needs. The lesson — about when to stop fixing instances — is in `docs/lessons.md`.
 
 - **Three dimensions.** `Grid3D`, `ScalarField3D`, `DirichletMask3D` with `CutLinks3D` on six arms, `PoissonSolver3D` (red-black Gauss–Seidel, full-weighting restriction, trilinear prolongation, Shortley–Weller in cell units), `TricubicInterpolant`, `SolvedField3D`, and box/sphere/cylinder primitives with closed-form signed distance and first-entry. The first solver here with **no symmetry behind it** — a cross-section assumes the geometry repeats along the third axis, an axisymmetric solve assumes it repeats all the way round, and this assumes nothing.
 
-  **Written beside the 2-D path, not by generalising it.** That path carries every validated number in this engine, and refactoring a numerical core known to be right in order to add a case next to it is how those numbers get quietly lost. The duplication is the cheaper price.
+  **Written beside the 2-D path, not by generalizing it.** That path carries every validated number in this engine, and refactoring a numerical core known to be right in order to add a case next to it is how those numbers get quietly lost. The duplication is the cheaper price.
 
   | | |
   | --- | --- |
@@ -321,15 +321,15 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
 - **`segmented-quadrupole.json`** — three axial sections at their own working points, and **the first device a cross-section cannot express at any resolution**: what makes it segmented is that the field varies *along* the axis, which is the direction a translational solve is invariant in.
 
-  **Twelve rod segments reduce to one basis solve** — the pairs within a section are exact negatives, and the sections are tapped off one generator in a fixed ratio at the same phase, so the whole structure is a single spatial pattern. Switch the analysing DC on and it becomes **two**, and that is physics rather than accounting: the coupling is a *capacitor*, which passes RF and blocks DC, so the prefilter sees the drive and not the offset and the proportions no longer match. A resistive tap collapses it back to one. That capacitive coupling is also what a prefilter is *for* — ions meet a confining field before the analysing one instead of crossing the DC fringe on the way in. (My first draft tied `preDc` to the RF coupling ratio; the channel count coming out at 1 instead of 2 is what exposed it.)
+  **Twelve rod segments reduce to one basis solve** — the pairs within a section are exact negatives, and the sections are tapped off one generator in a fixed ratio at the same phase, so the whole structure is a single spatial pattern. Switch the analyzing DC on and it becomes **two**, and that is physics rather than accounting: the coupling is a *capacitor*, which passes RF and blocks DC, so the prefilter sees the drive and not the offset and the proportions no longer match. A resistive tap collapses it back to one. That capacitive coupling is also what a prefilter is *for* — ions meet a confining field before the analyzing one instead of crossing the DC fringe on the way in. (My first draft tied `preDc` to the RF coupling ratio; the channel count coming out at 1 instead of 2 is what exposed it.)
 
   The sections measurably sit at different working points — transverse field at r0/2 of **224.3 vs 258.7 kV/m, a ratio of 0.867 against a declared 0.850**, the 2% being each section's own ends bleeding into its middle. An ion tracked through the whole structure arrives 0.26 mm off axis after 54 µs and 3,982 steps. A full run — solve plus tracking — is about **11 seconds**.
 
-  **The cut-off brackets the ideal Mathieu boundary**: through at q = 0.855, lost at q = 0.910, against a tabulated **0.90804** — on round rods, cut into three sections, with gaps and end fringes. And it is lost in the **main** section (`mainYMinus`, z = 38.7 mm of 23–47 mm), not the prefilter, which is the segmentation working: the entrance sits at 85% of the main amplitude so its q is 0.85 of it and stays stable while the analysing section ejects.
+  **The cut-off brackets the ideal Mathieu boundary**: through at q = 0.855, lost at q = 0.910, against a tabulated **0.90804** — on round rods, cut into three sections, with gaps and end fringes. And it is lost in the **main** section (`mainYMinus`, z = 38.7 mm of 23–47 mm), not the prefilter, which is the segmentation working: the entrance sits at 85% of the main amplitude so its q is 0.85 of it and stays stable while the analyzing section ejects.
 
   **That is not where the number started, and the wrong explanation is the part worth keeping.** Before the coarse levels were node-aligned the ion was lost at q = 0.611, and I wrote down "field quality at a coarse mesh" as the reason. It was not: refining the mesh moves the mid-section transverse field by **0.014%** and a transmitted flight time by 9e-5. It was an under-converged solve, and fixing the multigrid moved the boundary from 0.611 to the right answer. A wrong number with a plausible explanation attached is the expensive kind — the explanation is what stops you looking.
 
-  **What is converged and what is not, now measured separately.** The mid-section field is settled — 0.014% across a real transverse refinement — and that is what the cut-off rests on, since the ion is lost at z = 38.7 mm in the middle of a 24 mm section. The field **inside a 1 mm segment gap is not**: 2.4% then 1.4%, still moving at the finest mesh that finishes. So the template shows that sections at different working points can be declared, decomposed and solved, and does **not** yet show what the joins do to an ion — which is the one claim a segmented quadrupole would most like to make. Two further traps in the same study: `OverBox` rounds each axis to a power of two independently, so asking for 5 and asking for 8 give the *same* transverse mesh; and the shipped "5 cells across r0" is really **8.5**, because the study had been labelled by the request rather than by the grid it produced.
+  **What is converged and what is not, now measured separately.** The mid-section field is settled — 0.014% across a real transverse refinement — and that is what the cut-off rests on, since the ion is lost at z = 38.7 mm in the middle of a 24 mm section. The field **inside a 1 mm segment gap is not**: 2.4% then 1.4%, still moving at the finest mesh that finishes. So the template shows that sections at different working points can be declared, decomposed and solved, and does **not** yet show what the joins do to an ion — which is the one claim a segmented quadrupole would most like to make. Two further traps in the same study: `OverBox` rounds each axis to a power of two independently, so asking for 5 and asking for 8 give the *same* transverse mesh; and the shipped "5 cells across r0" is really **8.5**, because the study had been labeled by the request rather than by the grid it produced.
 
   Two small things the wiring exposed. `Solve3D` camel-cases to `solve3D`, not `solve3d`, so the property is spelled `Solve3d` to keep C#, JSON and the generated schema on one spelling. And a derived-parameter units error reported its path as `/` rather than naming the parameter — recorded here as a small AGT-3 gap, and **fixed once the consequence was measured**; see the entry at the end of this list.
 
@@ -341,7 +341,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   A sequence needs no drive: a pulsed extraction is DC that switches, and a solve with stages and no `drive` is exactly that. Stages sharing a spatial pattern share their solve, so a trap that holds at one voltage and pushes at another costs one basis field.
 
-- **Repeated geometry (SYM-1's discrete periodicity), and the funnel it makes possible.** An electrode may declare `repeat: { count, index }`; the index binds as an ordinary parameter so every expression on the electrode sees it, and copies are named by position (`ring-17`) so an error or a loss itemisation says which. Two functions were added for it — `floor` and `mod`, both dimensionless-only for the reason `sqrt` is; `mod` is Euclidean so `mod(-1,2)` is 1 and a backwards index still alternates.
+- **Repeated geometry (SYM-1's discrete periodicity), and the funnel it makes possible.** An electrode may declare `repeat: { count, index }`; the index binds as an ordinary parameter so every expression on the electrode sees it, and copies are named by position (`ring-17`) so an error or a loss itemization says which. Two functions were added for it — `floor` and `mod`, both dimensionless-only for the reason `sqrt` is; `mod` is Euclidean so `mod(-1,2)` is 1 and a backwards index still alternates.
 
   This is what keeps a 200-ring stack a *parametric* document rather than a generated one: "move every ring 50 µm and re-solve" is still sayable, which is the whole basis of §13's tolerance work.
 
@@ -349,9 +349,9 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   An ion entering 6 mm off axis threads the whole stack and exits the 1.5 mm aperture, so it was compressed at least 4×. **The RF is demonstrably what confines**: switch the drive off and the ion ends on `ring-14`. Acceptance falls off properly with entry radius (1/3/6 mm through, 9/11 mm lost on named rings).
 
-  **Gas now exists and it bites hardest here.** Collisions damp the radial motion so ions settle onto the axis rather than ringing — measured at 864.6 → 255.7 m/s of radial speed — but only at pressures at or above trajectory integration's own validity boundary, so the acceptance above is still a lower bound until statistical diffusion is built. See `docs/pressure.md`. And a sign that has to be right: the DC chain starts at zero to match the grounded entrance, because putting the high potential there instead makes the boundary push the ion straight back out — which is what happened first, and the run said so, 3 metres upstream.
+  **Gas now exists and it bites hardest here.** Collisions damp the radial motion so ions settle onto the axis rather than ringing — measured at 864.6 → 255.7 m/s of radial speed — but only at pressures at or above trajectory integration's own validity boundary, so the acceptance above is still a lower bound until statistical diffusion is built. See `docs/pressure.md`. And a sign that has to be right: the DC chain starts at zero to match the grounded entrance, because putting the high potential there instead makes the boundary push the ion straight back out — which is what happened first, and the run said so, 3 meters upstream.
 
-- **`travelling-wave-guide.json`** — a ring stack whose drive phase ramps along it, and the first device that **needed a change below `Einzel.Library`**. LIB-1 says to believe that signal, and it was right and narrow: `drivePhase` was a plain `double` while every other placement was an expression, so a phase could not depend on the repeat index — and a phase that cannot depend on the index cannot ramp. Its own doc comment had said "a travelling wave is a ramp from zero to one along its length" since it was written. That was the one device it could not express.
+- **`traveling-wave-guide.json`** — a ring stack whose drive phase ramps along it, and the first device that **needed a change below `Einzel.Library`**. LIB-1 says to believe that signal, and it was right and narrow: `drivePhase` was a plain `double` while every other placement was an expression, so a phase could not depend on the repeat index — and a phase that cannot depend on the index cannot ramp. Its own doc comment had said "a traveling wave is a ramp from zero to one along its length" since it was written. That was the one device it could not express.
 
   **A sinusoid collapses every phase into two solves, and that is what makes the device affordable.** A cos(2π(ft + φ)) is exactly A cos(2πφ)·cos(2πft) − A sin(2πφ)·sin(2πft) — a fixed pair of time functions with constant coefficients — so however many distinct phases a structure carries it reaches **two** supplies. Measured against the same decomposition without the quadrature step: **96 rings give 21 supplies without it and 2 with**. The naive count is not the ring count, and that is its own argument: phases of 1/6 and 7/6 are the same angle and share a supply only if they agree to the bit, which after the wrap they do not, so what you would actually pay is unpredictable. `CosPi`/`SinPi` rather than `Cos`/`Sin` of a scaled argument, because `Math.Sin(Math.PI)` is 1.2e-16 and an antiphase electrode would otherwise pick up a quadrature component made of round-off — a third channel carrying a field of nothing. Rectangular waves are excluded and keep one supply per phase, because a square wave shifted a quarter cycle is not a combination of two fixed ones.
 
@@ -359,9 +359,9 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **And it carries ions.** The signature of capture is that transit stops depending on injection: over injection speeds from 0.6 to 1.4 of the wave speed, ballistic transit spans 15.00 to 6.43 µs while measured spans **8.754 to 8.875 µs — a spread 57× smaller**, all of it at the wave's own 9.0 µs. Amplitude is what decides it, and the window is narrower than it looks: 20 V only pulls an ion part way, 60 V carries it, 120 V drives it into the rings. **A first version of this test concluded the opposite** — it compared the two transits to each other instead of to ballistic, found them 0.75 µs apart, and called that "no capture". Two numbers being close proves nothing when their ballistic values were close too.
 
-  What it does not do is confine radially: acceptance is about **0.1 mm on a 2 mm bore**, because a travelling wave has deep wells along the axis and almost no radial restoring force. A real travelling-wave guide superimposes a fast alternating RF for confinement on the slow travelling wave, which this format cannot express — an electrode carries one drive tap, not two.
+  What it does not do is confine radially: acceptance is about **0.1 mm on a 2 mm bore**, because a traveling wave has deep wells along the axis and almost no radial restoring force. A real traveling-wave guide superimposes a fast alternating RF for confinement on the slow traveling wave, which this format cannot express — an electrode carries one drive tap, not two.
 
-- **RF in the diffusive mode: the 0.01–10 mbar band is modellable, and the textbook pseudopotential is wrong there.** Between about 1e-2 and 10 mbar — which is where ion funnels, travelling-wave guides and collision cells actually run — neither transport mode could describe a driven structure. Trajectory integration is outside its validity; the diffusive mode had no way to see a drive. Two templates pointed at the same hole.
+- **RF in the diffusive mode: the 0.01–10 mbar band is modelable, and the textbook pseudopotential is wrong there.** Between about 1e-2 and 10 mbar — which is where ion funnels, traveling-wave guides and collision cells actually run — neither transport mode could describe a driven structure. Trajectory integration is outside its validity; the diffusive mode had no way to see a drive. Two templates pointed at the same hole.
 
   **`PonderomotiveField` wraps a driven field as the cycle-averaged one a slow ion feels**, so the drift-diffusion solve needs no change at all — it asks for a potential at a point and gets the effective one, the same trick `AxisymmetricField` uses.
 
@@ -373,7 +373,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   Two things this cost. A first test wrote the quadrupole's field amplitude as V·r/r₀² and every closed form came out **exactly four times too small**, because that field's potential is V(x²−y²)/r₀² and its gradient carries a factor of two — the tests now ask the field for its own amplitude rather than restating its convention. And **`ResolutionLength` is positive infinity for an analytic field**, meaning "no resolution limit" rather than "an enormous one"; reading it as a differencing step gave ∞−∞ and a field of NaN while every potential stayed correct.
 
-- **The diffusive mode accepted a driven geometry and stepped a density through a snapshot of the RF.** Found by pointing it at the travelling-wave guide, which is the obvious thing to try: a real one runs in a gas, and the diffusive mode is what this engine has for a gas. A driven field's time-free members sample t = 0, so what the solve used was the RF at the top of its cycle — a static field that exists for no length of time — and it reported a transit distribution with **no warning anywhere**. That was the one place in this engine a transport mode was selected outside its validity and nothing said so. Now refused as `REGIME_INVALID`, naming what would have to exist: the RF entering the diffusive drift as an **effective potential**, which this build does not compute.
+- **The diffusive mode accepted a driven geometry and stepped a density through a snapshot of the RF.** Found by pointing it at the traveling-wave guide, which is the obvious thing to try: a real one runs in a gas, and the diffusive mode is what this engine has for a gas. A driven field's time-free members sample t = 0, so what the solve used was the RF at the top of its cycle — a static field that exists for no length of time — and it reported a transit distribution with **no warning anywhere**. That was the one place in this engine a transport mode was selected outside its validity and nothing said so. Now refused as `REGIME_INVALID`, naming what would have to exist: the RF entering the diffusive drift as an **effective potential**, which this build does not compute.
 
   Two smaller things fell out of it. A diffusive run **crashed the human printer** — `INTERNAL_ERROR`, an empty `FinalPositionMm` indexed at `[0]` — and printed `flight time NaN +/- NaN` above it. A density has no flight time, no energy drift and no final position; those lines are now absent rather than not-a-number, which is the rule the rest of the surface follows. And an `EinzelException` **always exited 1**, so a regime violation raised as a refusal exited differently from the same finding raised as a warning on a completed run. CLI-3 wants a code per failure *class*, and the class is in the error rather than in how it reached the top.
 
@@ -381,11 +381,11 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
 - **The density became an output, electrodes started absorbing, and the gas started moving.** Three gaps in the diffusive mode, all of the same shape: a thing the mode computed or was told that nothing downstream could see.
 
-  **A density had no drawing and no file.** RND-8 forbids trajectories through a diffusive region, which was right and, on its own, entirely negative — the mode's principal result could be summarised into a transmission and a transit time and looked at in no other form, so the honest figure of a funnel at a millibar was an empty box. `run --vtu` now writes a `.vti` density on the tracked grid, with the warnings in the file's own header (GRD-2), and `render section` draws it as contours at **decades** below the peak. Decades rather than even fractions because a density spans orders of magnitude — a packet's tail is a millionth of its core, not a small fraction of it — and even spacing draws the top decade several times and the extent not at all. The levels go in the figure's provenance, since a density plotted without them is a shape rather than a measurement. `--vtu` on a diffusive model previously wrote nothing and said nothing, which is the worst of the three options.
+  **A density had no drawing and no file.** RND-8 forbids trajectories through a diffusive region, which was right and, on its own, entirely negative — the mode's principal result could be summarized into a transmission and a transit time and looked at in no other form, so the honest figure of a funnel at a millibar was an empty box. `run --vtu` now writes a `.vti` density on the tracked grid, with the warnings in the file's own header (GRD-2), and `render section` draws it as contours at **decades** below the peak. Decades rather than even fractions because a density spans orders of magnitude — a packet's tail is a millionth of its core, not a small fraction of it — and even spacing draws the top decade several times and the extent not at all. The levels go in the figure's provenance, since a density plotted without them is a shape rather than a measurement. `--vtu` on a diffusive model previously wrote nothing and said nothing, which is the worst of the three options.
 
   **An electrode emptied the seed and then let everything through.** That stops a source placed inside metal from starting there — the case that reads as an instrument losing everything — and does nothing at all about density arriving later, so a funnel's rings shaped the field and then passed the density straight through. **Every diffusive transmission figure was an upper bound with nothing saying so.** The mask is now handed to the solver and those cells are held at zero at every step. A conductor is **an open boundary with a name**: with the far side at zero the Scharfetter–Gummel flux reduces to `B(−P)·n_here`, non-negative for any potential drop, so an electrode can only take and never give — which falls out of the scheme rather than needing a clamp, and is checked with the field driving ions *out* of the metal. A wall across the channel takes 100.00% collected to 0.00%, all of it named on the wall; the control is the same run without it, because "almost nothing arrived" is equally consistent with a solver that lost the density. And the seed's own overlap now **joins the same ledger** — it used to be deleted after the launched population was counted, so launched, collected, remaining and the named losses did not add up.
 
-  **`transport.gas.driftVelocity` was honoured by one transport mode and silently dropped by the other.** It has been in the format since the collision models landed and the event-driven side has always used it; the diffusive solver never looked. Same shape as `FieldAssembly.Build` discarding its `SolveReport`. Advection by a moving neutral **is not the gradient of anything**, so it cannot enter as a potential difference — it enters the SG exponent directly as `P_gas = v·n̂ h / D`, which is the same exponent the field term already is, because by the Einstein relation `q(φ_here − φ_there)/kT` *is* `v h / D`. The two add, and the scheme stays exact for a linearly varying total drift.
+  **`transport.gas.driftVelocity` was honored by one transport mode and silently dropped by the other.** It has been in the format since the collision models landed and the event-driven side has always used it; the diffusive solver never looked. Same shape as `FieldAssembly.Build` discarding its `SolveReport`. Advection by a moving neutral **is not the gradient of anything**, so it cannot enter as a potential difference — it enters the SG exponent directly as `P_gas = v·n̂ h / D`, which is the same exponent the field term already is, because by the Einstein relation `q(φ_here − φ_there)/kT` *is* `v h / D`. The two add, and the scheme stays exact for a linearly varying total drift.
 
   | | |
   | --- | --- |
@@ -394,31 +394,31 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   | A still gas against no declared velocity | bit-identical, every node |
   | Ions conserved, moving gas across a varying field | 100.0000% |
 
-  Six figures, not a band: SG is exact for a linearly varying drift and a uniform one trivially is, so the first moment is the scheme's own answer rather than an approximation converging. **Sampled at the face and averaged over its two nodes** — the neighbour computes the same average with the opposite sign, so the two cells agree about how much crossed. Sampling at the cell centre would repeat exactly the bug that drained a seeded Boltzmann equilibrium at 4.7× per millisecond. The reversed gas is the control, because a sign error is invisible when gas and field push together.
+  Six figures, not a band: SG is exact for a linearly varying drift and a uniform one trivially is, so the first moment is the scheme's own answer rather than an approximation converging. **Sampled at the face and averaged over its two nodes** — the neighbor computes the same average with the opposite sign, so the two cells agree about how much crossed. Sampling at the cell center would repeat exactly the bug that drained a seeded Boltzmann equilibrium at 4.7× per millisecond. The reversed gas is the control, because a sign error is invisible when gas and field push together.
 
-  **Both directions are reported, per REG-2.** A declared flow gets the ratio saying which is carrying the ions (`gas.flow`: 6.5, "the gas is carrying these ions, not the field"). A model with *no* flow above 1e-2 mbar — where spec figure 4 makes a velocity field a requirement rather than a benefit — gets `gas.stationary-above-flow-threshold`, because a stationary gas is a modelling choice and does not look like one in the output. And **`CollisionSampler` refuses a flow field rather than ignoring one**: it schedules and draws without a position, so it cannot evaluate a velocity that varies with one, and the alternative is an ion flying through a declared jet as though the gas were still.
+  **Both directions are reported, per REG-2.** A declared flow gets the ratio saying which is carrying the ions (`gas.flow`: 6.5, "the gas is carrying these ions, not the field"). A model with *no* flow above 1e-2 mbar — where spec figure 4 makes a velocity field a requirement rather than a benefit — gets `gas.stationary-above-flow-threshold`, because a stationary gas is a modeling choice and does not look like one in the output. And **`CollisionSampler` refuses a flow field rather than ignoring one**: it schedules and draws without a position, so it cannot evaluate a velocity that varies with one, and the alternative is an ion flying through a declared jet as though the gas were still.
 
   **Not built:** a neutral velocity *field*. `IGasFlow` is the seam and `UniformGasFlow` is the only implementation, so a funnel's transmission is still computed in a gas that is either standing still or moving all in one piece — and the jet off an inlet capillary is neither. **Since built** — `SampledGasFlow` imports one, and the pressure is a field too; see the GAS-1 entries below.
 
-- **A cylindrical density was not conserving ions, and closing the ledger is what found it.** The cylindrical *Poisson* operator is written in conservative form — flux through a ring's outer face minus its inner face, over the ring's own volume — and that reasoning is recorded in `docs/numerics.md`. The *density* solver, on the same grid class with the same `Cylindrical` flag, computed a flux per unit area and applied it to both neighbours as though their volumes were equal. In an axisymmetric solve they are not.
+- **A cylindrical density was not conserving ions, and closing the ledger is what found it.** The cylindrical *Poisson* operator is written in conservative form — flux through a ring's outer face minus its inner face, over the ring's own volume — and that reasoning is recorded in `docs/numerics.md`. The *density* solver, on the same grid class with the same `Cylindrical` flag, computed a flux per unit area and applied it to both neighbors as though their volumes were equal. In an axisymmetric solve they are not.
 
-  The weight is `A_face·h/V`: identically **1** in the plane, so an isotropic solve multiplies by one and is unchanged to the last bit, and `1 ± h/2r` in a cylindrical one. **On the axis it is 4**, because the inner face has no area and the cell is a disc rather than a ring — the *same* factor of four the Laplacian carries there, already written down one file away. The stability limit follows: a weighted face scales the outward coefficient, so the explicit step on the axis is four times shorter than the unweighted rate says, and `estimate` takes the weight from the same function `run` does.
+  The weight is `A_face·h/V`: identically **1** in the plane, so an isotropic solve multiplies by one and is unchanged to the last bit, and `1 ± h/2r` in a cylindrical one. **On the axis it is 4**, because the inner face has no area and the cell is a disk rather than a ring — the *same* factor of four the Laplacian carries there, already written down one file away. The stability limit follows: a weighted face scales the outward coefficient, so the explicit step on the axis is four times shorter than the unweighted rate says, and `estimate` takes the weight from the same function `run` does.
 
   **The shipped funnel's ion ledger closed to 95.99%. It closes to 100.0001%.** The error goes as `h/2r`, so it is negligible at the wall and total on the axis — which is where a funnel puts its ions, and a funnel is the device this mode exists for.
 
-  Three things about how it hid, all in `docs/lessons.md`. **Every conservation test in the suite was Cartesian**, where the weight is exactly one and a scheme with no weights is correct — passing for a reason that did not generalise, the same failure mode as the uniform-field test that hid the cell-centred drift sample. **The ledger did not have to close**: until interior electrodes absorbed continuously and the seed's own overlap was accounted, launched/collected/remaining/losses were never required to add up, so a four per cent leak had nowhere to appear — the bookkeeping fix found the physics fix. And **the conservation figure is not the discriminating check**: a wrong weight still conserves to 99.9995% on a short off-axis run. What cannot be nearly right is the weight, asserted exactly at 4 and `1 ± h/2r`.
+  Three things about how it hid, all in `docs/lessons.md`. **Every conservation test in the suite was Cartesian**, where the weight is exactly one and a scheme with no weights is correct — passing for a reason that did not generalize, the same failure mode as the uniform-field test that hid the cell-centered drift sample. **The ledger did not have to close**: until interior electrodes absorbed continuously and the seed's own overlap was accounted, launched/collected/remaining/losses were never required to add up, so a four percent leak had nowhere to appear — the bookkeeping fix found the physics fix. And **the conservation figure is not the discriminating check**: a wrong weight still conserves to 99.9995% on a short off-axis run. What cannot be nearly right is the weight, asserted exactly at 4 and `1 ± h/2r`.
 
   **Also measured, and not yet fixed: a driven diffusive run is expensive for a reason the estimate warned about.** The ponderomotive well's gradient at the ring edges sets the Courant limit — on the shipped funnel at 2 mbar the step is **1.067 ns against a diffusion limit of 5.2 µs, a factor of 4,900**, so 900 µs is ~843,000 steps. Attributed by control rather than asserted: 15.5 ns at 0 V of RF, 8.93 ns at 25 V, 1.067 ns at 100 V, so it is the drive and roughly as E₀². An implicit or operator-split step is the fix.
 
-- **`einzel scan`: the third study mode, and the operation this engine kept rewriting by hand.** A study could be a tolerance sweep or an optimisation and nothing else. But a sweep collapses a range into a distribution and an optimiser reports only where it stopped, while **all of §12's Class B is a question about a curve** — stability and cut-off boundaries, mass filter peak shape against a scan line, low-mass cut-off for funnels and guides.
+- **`einzel scan`: the third study mode, and the operation this engine kept rewriting by hand.** A study could be a tolerance sweep or an optimization and nothing else. But a sweep collapses a range into a distribution and an optimizer reports only where it stopped, while **all of §12's Class B is a question about a curve** — stability and cut-off boundaries, mass filter peak shape against a scan line, low-mass cut-off for funnels and guides.
 
-  So every curve here so far was a loop in a C# test file: the q scans, the extraction-slot scan at 0.5–3.0 mm, the 20.7 ns/mm drift scan. **None wrote a manifest, none could be re-run from the project, and none was reachable by an agent.** `ParameterScan` is the third driver beside `ToleranceStudy` and `Optimiser`, taking the same function from a validated model to a number; `scan` is a block in a study file, picked up by `einzel schema --study` through reflection with no schema edit.
+  So every curve here so far was a loop in a C# test file: the q scans, the extraction-slot scan at 0.5–3.0 mm, the 20.7 ns/mm drift scan. **None wrote a manifest, none could be re-run from the project, and none was reachable by an agent.** `ParameterScan` is the third driver beside `ToleranceStudy` and `Optimizer`, taking the same function from a validated model to a number; `scan` is a block in a study file, picked up by `einzel schema --study` through reflection with no schema edit.
 
   Four decisions worth keeping. **Both ends are included and returned exactly** — half of (0.1, 0.2) is 0.15000000000000002, so an end reached by interpolation lands an ulp outside a bound, and a scan written the obvious way (from a parameter's declared minimum to its maximum) has its last row refused by validation with nothing on the page to say why. My own test found that. **A failed point is a row, not the end of the scan**, and the reason matters more here than in a sweep: on a stability scan "the ion was lost on `rodYPlus`" *is* the answer, so a driver that stopped at the first failure would stop exactly where the interesting thing is. **A range past the declared bounds is warned about once, up front**, because half a table of blanks reads as the solver failing rather than the model refusing. And **the steepest interval is reported and deliberately not called a boundary**: what comes back is where on the grid actually computed the figure moves fastest and how wide that interval is *as a fraction of the scan* — ACC-6's own currency, one part in five hundred — so a reader can tell a resolved transition from a scan too coarse to have found one. An interval where the figure **vanishes** outranks one where it merely moves far, flagged as `figureVanishes` rather than an infinite change, because JSON has no infinity and a null would be indistinguishable from a value never computed.
 
   **What this is not, yet:** Class B proper. ACC-6 wants the boundary bisected onto, not bracketed by a grid, and peak shape against a scan line needs figures of merit that do not exist.
 
-- **The examples corpus (EX-1), and the two defects writing it found.** One reference model of the thirty §5 asks for had existed since the beginning. Seventeen do now, and the release gate EX-2 wants is built: every example is materialised into a real project and driven through `einzel test` via `Program.Main`, **17 of 17 in 29 s**, so it runs on every change rather than at release.
+- **The examples corpus (EX-1), and the two defects writing it found.** One reference model of the thirty §5 asks for had existed since the beginning. Seventeen do now, and the release gate EX-2 wants is built: every example is materialized into a real project and driven through `einzel test` via `Program.Main`, **17 of 17 in 29 s**, so it runs on every change rather than at release.
 
   **Data, not code, discovered by a resource glob** — the same mechanism the device templates use, so adding one is a pair of files and nothing else. `name.json` is the model and `name.test.json` is what it must produce; `einzel new --from-example` writes both and rewrites the model reference to wherever the file landed, so the loop from `new` to a green tick has no step the user has to know about.
 
@@ -426,9 +426,9 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **Two defects came out of it, both of the kind no test written from inside the project would catch**, because both were about a model that validates and answers a different question.
 
-  **An unrecognised property was ignored rather than refused.** A cloud declaring `transverseWidth` instead of `transverseSpread` parsed cleanly, validated, solved, ran, and gave an emittance of **7.1e-8 µm where the closed form says 1.798**. This is the rule §9 already argues at length — `{"energy": 4000}` is a validation error on purpose, because "unit ambiguity is the commonest source of silent wrongness and an agent building from prose is the actor most likely to introduce it" — applied to the *key* instead of the value, and §22 names its consequence as the defining risk of the whole thesis. Now refused, naming the property by JSON Pointer and pointing at `einzel schema`. **Four shipped test fixtures turned out to be affected**: they declared 1 mm clouds and had been running with point sources.
+  **An unrecognized property was ignored rather than refused.** A cloud declaring `transverseWidth` instead of `transverseSpread` parsed cleanly, validated, solved, ran, and gave an emittance of **7.1e-8 µm where the closed form says 1.798**. This is the rule §9 already argues at length — `{"energy": 4000}` is a validation error on purpose, because "unit ambiguity is the commonest source of silent wrongness and an agent building from prose is the actor most likely to introduce it" — applied to the *key* instead of the value, and §22 names its consequence as the defining risk of the whole thesis. Now refused, naming the property by JSON Pointer and pointing at `einzel schema`. **Four shipped test fixtures turned out to be affected**: they declared 1 mm clouds and had been running with point sources.
 
-  **ACC-5's transmission could not express zero.** It was read off an arrival-time peak, and a peak needs two arrivals to have a width — so a quadrupole above its cut-off, or an ion lost on a funnel ring, raised `INTERNAL_ERROR: a peak needs at least two arrivals` and the run reported *itself* as a defect in the engine. Exactly backwards for a requirement whose subject is transmission as a measured quantity: **an instrument that loses everything is the case a reader most wants reported, and it was the one case the figure could not report.** Worse one level up — `einzel run` caught the exception and returned no ensemble at all, so the itemised losses disappeared precisely when the transmission was zero. Fixed by separating the two: a transmission is a count and needs no peak; a width still needs two points and is now **absent rather than zero** when there are not two.
+  **ACC-5's transmission could not express zero.** It was read off an arrival-time peak, and a peak needs two arrivals to have a width — so a quadrupole above its cut-off, or an ion lost on a funnel ring, raised `INTERNAL_ERROR: a peak needs at least two arrivals` and the run reported *itself* as a defect in the engine. Exactly backwards for a requirement whose subject is transmission as a measured quantity: **an instrument that loses everything is the case a reader most wants reported, and it was the one case the figure could not report.** Worse one level up — `einzel run` caught the exception and returned no ensemble at all, so the itemized losses disappeared precisely when the transmission was zero. Fixed by separating the two: a transmission is a count and needs no peak; a width still needs two points and is now **absent rather than zero** when there are not two.
 
   **A third, smaller one, in the tests themselves.** Three tests edited the scaffolded model by string replacement against a JSON layout the corpus reformatted, so the edit matched nothing, the model was unchanged, and each reported the feature it was checking as broken. They now go through an `Edit` helper that **asserts the replacement happened** — a test that edits a file and does not check the edit is a test that can silently stop testing anything.
 
@@ -436,7 +436,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **`parallel-plate-gap-3d` is the corpus's first genuinely three-dimensional example**, and it exists because Galerkin coarsening made it affordable — it was deferred at 124 s against a gate that runs everything else in 42. Two square plates in a cubic box, reducing to neither a cross-section nor an axis, reproducing `sqrt(2 d m / (q E))` to **1.2e-6** in under two seconds. Since the expectation is the same arithmetic the analytic accelerating-gap example uses, what is checked is the **solver** rather than the integrator.
 
-**Two mistakes cost three orders of magnitude each, and both are the model author's rather than the engine's.** The gap in the closed form is between the **facing surfaces**, so putting a 1 mm plate's centre on the gap boundary makes the real gap 9 mm — the field came out **11.111% high**, which is exactly 1000/0.009 and is how it was caught. And **the grounded domain boundary is a third electrode**: holding one plate at 0 V makes the boundary an extension of it, so the problem is asymmetric about the mid-plane although the geometry is not. Worth 0.31% of the field at the ends of the flight and 0.11% of the answer; applying ±V/2 instead gives 0.0005% and 1.2e-6. **Both were mesh-converged** — identical at 1 mm and 0.5 mm cells — so neither was the discretisation artefact the first reading assumed, and the engine's own `CONVERGENCE_ORDER_BELOW_NOMINAL` warning pointing at "a finer grid" was pointing at the wrong fix.
+**Two mistakes cost three orders of magnitude each, and both are the model author's rather than the engine's.** The gap in the closed form is between the **facing surfaces**, so putting a 1 mm plate's center on the gap boundary makes the real gap 9 mm — the field came out **11.111% high**, which is exactly 1000/0.009 and is how it was caught. And **the grounded domain boundary is a third electrode**: holding one plate at 0 V makes the boundary an extension of it, so the problem is asymmetric about the mid-plane although the geometry is not. Worth 0.31% of the field at the ends of the flight and 0.11% of the answer; applying ±V/2 instead gives 0.0005% and 1.2e-6. **Both were mesh-converged** — identical at 1 mm and 0.5 mm cells — so neither was the discretization artifact the first reading assumed, and the engine's own `CONVERGENCE_ORDER_BELOW_NOMINAL` warning pointing at "a finer grid" was pointing at the wrong fix.
 
 **Still missing:** twelve more, and the gap is breadth rather than machinery — no multipole above four rods, no 3-D trap, no MR-TOF, and nothing in the diffusive mode.
 
@@ -452,14 +452,14 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **And transmission against resolution, which is Phase 3's acceptance criterion 3.** Hold U/V fixed, scan V, and the width of the stability band *is* the width in mass — q goes as V/m, so a band of relative width dV/V passes one of relative width dm/m.  Both edges bisected:
 
-  | U/V | q low | q high | q centre | R = V/dV |
+  | U/V | q low | q high | q center | R = V/dV |
   | --- | --- | --- | --- | --- |
   | 0.100 | 0.40521 | 0.77519 | 0.59020 | 1.6 |
   | 0.130 | 0.53383 | 0.74246 | 0.63815 | 3.1 |
   | 0.150 | 0.62226 | 0.72179 | 0.67203 | 6.8 |
   | 0.160 | 0.66781 | 0.71203 | 0.68992 | 15.6 |
 
-  **The band closes onto the tabulated apex.** The first stability region's apex is at a = 0.23699, q = 0.70600, so the scan line runs out at U/V = a/2q = 0.16785 — and the centre walks monotonically to **0.68992, 2.28% below**, while R rises tenfold. Both halves are asserted, because either alone is much weaker: a band narrowing onto the *wrong* q is the wrong geometry, and one sitting at the right q that never narrows is not filtering.
+  **The band closes onto the tabulated apex.** The first stability region's apex is at a = 0.23699, q = 0.70600, so the scan line runs out at U/V = a/2q = 0.16785 — and the center walks monotonically to **0.68992, 2.28% below**, while R rises tenfold. Both halves are asserted, because either alone is much weaker: a band narrowing onto the *wrong* q is the wrong geometry, and one sitting at the right q that never narrows is not filtering.
 
   **The first version was wrong for a reason worth keeping.** Its stability criterion was "did the ion strike a rod within twenty RF cycles". Near the low-q edge the instability is weak and takes far longer than that to grow past the inscribed radius, so it **called the whole low-q region stable** and the bracket had no edge in it — the search correctly refused, saying both ends were inside. The criterion has to be reaching the *detector*, and the window has to be the transit time: **a stability test whose window is shorter than the instability's growth time measures the window.**
 
@@ -467,7 +467,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
 - **GAS-1: the gas can vary from place to place.** A single declared vector is a stream, not a jet. Spec figure 4 requires a velocity **field** above 1e-2 mbar and §21 lists "gas velocity import" among Phase 3's deliverables, and GAS-1 says why in its own words: the neutral jet off an inlet capillary "drags ions and frequently dominates the axial DC gradient", and it is not uniform across a ring stack.
 
-  **VTK ImageData, which is what this engine already writes** — no format to decide and no dependency to take, because reading a *format* carries no licence obligation while linking a library would (RND-13). The path resolves against the **model document's own directory**, not the working directory, so a model means the same thing wherever the command is run from. **ASCII only, stated rather than discovered**: binary, appended and compressed payloads are most real VTK files and none is read, so such a file is refused by name with the ParaView setting that fixes it — the same kind of deliberate subset as EXT-7's JSON Schema one.
+  **VTK ImageData, which is what this engine already writes** — no format to decide and no dependency to take, because reading a *format* carries no license obligation while linking a library would (RND-13). The path resolves against the **model document's own directory**, not the working directory, so a model means the same thing wherever the command is run from. **ASCII only, stated rather than discovered**: binary, appended and compressed payloads are most real VTK files and none is read, so such a file is refused by name with the ParaView setting that fixes it — the same kind of deliberate subset as EXT-7's JSON Schema one.
 
   | Check | Result |
   | --- | --- |
@@ -478,9 +478,9 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   The first is what makes the import trustworthy: two entirely separate paths to the same gas — a vector in the document, and a file read, interpolated and sampled per node — give the same answer. **Two ulps rather than bit-identical, and the reason is worth knowing:** interpolating a constant returns that constant only to rounding, because 30(1−f) + 30f is 29.999999999999996 for plenty of f. Inherent to sampling, not fixable in a reader.
 
-  **A caller that cannot resolve the path is refused, not run in a still gas.** Resolving needs the model file's directory, and a study or a figure of merit meets the transport without one — which is precisely the shape of the bug where `driftVelocity` was honoured by the event-driven mode and silently dropped by the diffusive one. **The overhang is reported rather than absorbed**: outside the imported extent the edge value is continued, right for a stream and wrong for the end of a jet, and the samples do not say which, so `gas.flow-imported` states what fraction of the tracked region was extrapolated. One bug found writing it, in my own overhang arithmetic: the helper conflated a **flat axis** (a 2-D import makes no claim about z, so it covers all of it) with **no overlap** (covers none), so a box far outside the field reported itself as fully covered.
+  **A caller that cannot resolve the path is refused, not run in a still gas.** Resolving needs the model file's directory, and a study or a figure of merit meets the transport without one — which is precisely the shape of the bug where `driftVelocity` was honored by the event-driven mode and silently dropped by the diffusive one. **The overhang is reported rather than absorbed**: outside the imported extent the edge value is continued, right for a stream and wrong for the end of a jet, and the samples do not say which, so `gas.flow-imported` states what fraction of the tracked region was extrapolated. One bug found writing it, in my own overhang arithmetic: the helper conflated a **flat axis** (a 2-D import makes no claim about z, so it covers all of it) with **no overlap** (covers none), so a box far outside the field reported itself as fully covered.
 
-  **Einzel consumes a velocity field and does not compute one** — the same boundary §17 draws around visualisation. A compressible flow through a differentially pumped stack is a CFD problem, and a half-hearted one inside an ion-optics engine would be worse than none because it would look like an answer.
+  **Einzel consumes a velocity field and does not compute one** — the same boundary §17 draws around visualization. A compressible flow through a differentially pumped stack is a CFD problem, and a half-hearted one inside an ion-optics engine would be worse than none because it would look like an answer.
 
   **Both gaps named here are now closed** — the event-driven mode carries the ion's position into the draw, and the pressure is a field too. See below.
 
@@ -498,7 +498,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **Every advection test in the suite runs at cell Péclet 16, below the cap, and reports 1.000000.** They were correct and could not see this. What saw it was a corpus example whose expected number is a *division* — a drift tube with a **declared** mobility and a declared gas flow, so there was nothing for the engine to agree with itself about. The suite now has a case at cell Péclet 105 and 209, exact to a part in a million. The stability step needed no change: the Courant limit was always taken against the true drift, so removing the cap makes the flux agree with the step rather than sitting conservatively under it.
 
-  **Three rules generalise**, all in `docs/lessons.md`. A guard placed one level above the thing that already guards itself is not redundant, it is a second policy, and the outer one wins silently. **A test whose parameter sits below the threshold of a bug is not a weak test, it is a test of a different regime** — where a scheme has a dimensionless number in it, the tests should straddle the values that number switches behaviour at, and should print it. And an expectation that is arithmetic the engine had no part in catches a class of thing self-consistency cannot, which is the whole argument for EX-1's corpus.
+  **Three rules generalize**, all in `docs/lessons.md`. A guard placed one level above the thing that already guards itself is not redundant, it is a second policy, and the outer one wins silently. **A test whose parameter sits below the threshold of a bug is not a weak test, it is a test of a different regime** — where a scheme has a dimensionless number in it, the tests should straddle the values that number switches behavior at, and should print it. And an expectation that is arithmetic the engine had no part in catches a class of thing self-consistency cannot, which is the whole argument for EX-1's corpus.
 
   **Corpus 17 → 20**, and the diffusive mode has examples for the first time because `transitTime` made its principal scalar assertable: `drift-tube-diffusion` against `L/(μE)` at 0.86%, `drift-tube-gas-flow` against `L/(μE + v_gas)` at the same 0.86%, and `slit-transmission` against **erf(a/σ√2) = 0.68269 at 0.17%** — the slit's jaws both grounded so the field is exactly zero and the transmission is pure geometry.
 
@@ -523,7 +523,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **What is deliberately not claimed:** whether a higher order accepts a larger offset. The template launches on a 45° diagonal, which for a quadrupole is the *widest* gap between rods — an ion enters at r = 4.95 mm and still arrives, outside the 4 mm inscribed radius — and for a hexapole is not, so the comparison measures the angular gap at least as much as the order. Measured anyway for the record: at 200 V the hexapole accepts 0.68 r₀ and the octupole 0.58, and at 300 V that **reverses** to 0.46 and 0.48. A non-monotone ordering that flips with amplitude is a sign the scanned variable is not the one that matters; settling it needs a scan over launch *angle* and an acceptance defined as a solid angle rather than one ray.
 
-- **`paul-trap` — the 3-D quadrupole trap, a figure of merit that is not an arrival, and a boundary that was not one.** **THIS ENTRY'S NUMBERS WERE MEASURED ON FLAT ANNULI. The electrodes are hyperboloids now — see the rebuild entry at the end of this list and `docs/device-templates.md` for the current figures.** A driven ring between two earthed endcaps on the axis of rotation. **Axisymmetric, so it is a half-plane solve rather than a volume** — SYM-1 is what makes a three-dimensional trap cost what a cross-section costs — and because the endcaps are earthed, three electrodes reduce to **one basis solve** (10 cycles, factor 0.0587).
+- **`paul-trap` — the 3-D quadrupole trap, a figure of merit that is not an arrival, and a boundary that was not one.** **THIS ENTRY'S NUMBERS WERE MEASURED ON FLAT ANNULI. The electrodes are hyperboloids now — see the rebuild entry at the end of this list and `docs/device-templates.md` for the current figures.** A driven ring between two grounded endcaps on the axis of rotation. **Axisymmetric, so it is a half-plane solve rather than a volume** — SYM-1 is what makes a three-dimensional trap cost what a cross-section costs — and because the endcaps are grounded, three electrodes reduce to **one basis solve** (10 cycles, factor 0.0587).
 
   **A trap cannot be measured by anything that counts arrivals.** A trapped ion never arrives anywhere, so a transmission reads zero for a trap that works and zero again for one that lost everything. `confined` is the complement — still inside at the end of the hold, having struck nothing and reached no detector — and the model puts its detector **outside** the trap so the three outcomes stay distinct: struck, escaped, held.
 
@@ -536,7 +536,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   | Effective r0 from the solved field | **3.8195 mm** against 4.0000 declared |
   | Boundary a scale factor alone would predict | **677.5 V**, q_z = 0.828 |
 
-  **Most of the 9.4% shortfall is one number, and the rest is not.** Flat annuli at the nominal radius lie *inside* the hyperbola sharing their vertex everywhere except at that vertex — at z = 2.23 mm the ring hyperbola would be at r = 5.09 mm and this ring is at 4.00 — so the field at the centre is stronger than r0 implies, the effective radius is smaller, q per volt is larger, and ejection comes at a **lower** amplitude. That accounts for the sign and for 0.828 of the 0.908. The same samples give the anharmonicity free: dEz/dz ÷ dEr/dr is exactly −2 wherever the quadratic dominates, and drifts −1.9867 → −1.9461 as the sampling radius doubles. **A hyperbolic trap would hold −2 everywhere by construction**, so a departure *growing with radius* is the higher multipole flat electrodes buy — and that growth is what the test asserts, because a departure that did not grow would be discretisation or a bug.
+  **Most of the 9.4% shortfall is one number, and the rest is not.** Flat annuli at the nominal radius lie *inside* the hyperbola sharing their vertex everywhere except at that vertex — at z = 2.23 mm the ring hyperbola would be at r = 5.09 mm and this ring is at 4.00 — so the field at the center is stronger than r0 implies, the effective radius is smaller, q per volt is larger, and ejection comes at a **lower** amplitude. That accounts for the sign and for 0.828 of the 0.908. The same samples give the anharmonicity free: dEz/dz ÷ dEr/dr is exactly −2 wherever the quadratic dominates, and drifts −1.9867 → −1.9461 as the sampling radius doubles. **A hyperbolic trap would hold −2 everywhere by construction**, so a departure *growing with radius* is the higher multipole flat electrodes buy — and that growth is what the test asserts, because a departure that did not grow would be discretization or a bug.
 
   **And the ejection edge is amplitude-dependent, which an ideal boundary cannot be** — q_z = 0.85 at a 0.1 mm launch, 0.82 at 0.3 mm, 0.64 at 0.6 mm, all hold-converged (800 and 2000 cycles agree at both offsets). The Mathieu equation is linear, so a trajectory scaled by a constant is another trajectory. My first write-up said the scale factor "closes to under 1%" on the strength of the 0.3 mm offset alone, which is the mistake of quoting a number whose controls have not been run.
 
@@ -554,11 +554,11 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **So `einzel boundary` now checks its own premise.** Every step of a bisection is consistent with a single crossing *by construction*, so a clean edge and a frayed one produce identical histories and the result looks equally confident either way. It now walks outward from the converged bracket at geometrically growing offsets asking whether the predicate flips back — about log2 of the range over the bracket width, roughly doubling an 11-evaluation search against a grid's 501. `boundary.multiple-crossings` is a **validity violation**; the confirmation is reported with its probe count whether or not anything was found. Two limits stated rather than papered over: the walk stays inside the declared range, and its first step is the bracket width, so a flip narrower than that is stepped over.
 
-  **What it cost below the library was a bug, not a capability — and it is the third time the same mistake has been made.** `ModelValidator.CanDoWork` decided whether a source may start at rest by asking whether any electrode held non-zero **DC**. A Paul trap holds zero DC and all of its potential as drive, so the archetypal start-at-rest device was refused as one in which nothing could move an ion; the 3-D arm of the same switch inspected nothing at all and passed by default, the same bug wearing the opposite mask. `einzel solve` had already been wrong this way twice — reporting the DC pattern for every driven 2-D geometry, and answering `converged: true` over an empty list of 3-D elements. **Reading only the DC of a driven electrode is a recurring mistake here**; grep for `.Potential` the next time something driven behaves as though it were earthed. Recorded in `docs/lessons.md`.
+  **What it cost below the library was a bug, not a capability — and it is the third time the same mistake has been made.** `ModelValidator.CanDoWork` decided whether a source may start at rest by asking whether any electrode held non-zero **DC**. A Paul trap holds zero DC and all of its potential as drive, so the archetypal start-at-rest device was refused as one in which nothing could move an ion; the 3-D arm of the same switch inspected nothing at all and passed by default, the same bug wearing the opposite mask. `einzel solve` had already been wrong this way twice — reporting the DC pattern for every driven 2-D geometry, and answering `converged: true` over an empty list of 3-D elements. **Reading only the DC of a driven electrode is a recurring mistake here**; grep for `.Potential` the next time something driven behaves as though it were grounded. Recorded in `docs/lessons.md`.
 
   Also fixed while here: **`InferProjectRoot` fell back to the working directory**, so a study kept outside any project wrote `results/` into whatever tree the caller happened to be standing in and said only "wrote results\x.json". It now falls back to the file's own directory.
 
-  Corpus 21 → 23 (`paul-trap-held` at q_z = 0.30, `paul-trap-ejected` at q_z = 1.20 — bracketing the published boundary from both sides, deliberately wide, because an example that pinned the edge would be pinning this geometry's edge and calling it Mathieu's). Details in `docs/device-templates.md` and `docs/optimisation.md`.
+  Corpus 21 → 23 (`paul-trap-held` at q_z = 0.30, `paul-trap-ejected` at q_z = 1.20 — bracketing the published boundary from both sides, deliberately wide, because an example that pinned the edge would be pinning this geometry's edge and calling it Mathieu's). Details in `docs/device-templates.md` and `docs/optimization.md`.
 
 - **The secular frequency spectrum, and the resonance it named.** §12 lists it as a Class B figure; the reason to build it now was that the trap above had a loss band nothing could identify. **A nonlinear resonance is *defined* by a frequency condition** — `n_z β_z + n_r β_r = 2` for a multipole of order n_z + n_r — so a scan over amplitude can establish that a band exists and can never say what it is.
 
@@ -576,13 +576,13 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **The sidebands are the sharper check**: finding the lowest line right says the slow motion has the right frequency, but finding the drive split into a *pair* straddling it — 813.19 against 813.13 kHz, 1186.94 against 1186.87 — says the motion has the form Mathieu's solution gives. The reported uncertainty is 1/T, because a record of finite length cannot locate a line more finely however fine the trial spacing; `spectrum.short-record` and `spectrum.peak-at-band-edge` say when that bites.
 
-  **The band is the octupole.** β_z = 0.6769, β_r = 0.3225, so **2β_z + 2β_r = 1.9989** — order four, met to 0.055% at the band centre and a hundred times worse either side. Nine candidate conditions are searched and one is always nearest, so what makes this an identification rather than a fit is that **order four was predicted in advance**: the trap is symmetric about its centre plane and about the axis, so every odd multipole vanishes and four is the first available. It is independently corroborated by the field, where the curvature ratio departs from −2 by an amount that grows with radius.
+  **The band is the octupole.** β_z = 0.6769, β_r = 0.3225, so **2β_z + 2β_r = 1.9989** — order four, met to 0.055% at the band center and a hundred times worse either side. Nine candidate conditions are searched and one is always nearest, so what makes this an identification rather than a fit is that **order four was predicted in advance**: the trap is symmetric about its center plane and about the axis, so every odd multipole vanishes and four is the first available. It is independently corroborated by the field, where the curvature ratio departs from −2 by an amount that grows with radius.
 
-  **And the effective radius is now confirmed twice over, from routes sharing nothing but the solved field** — the curvature at the centre with no ion involved (3.8195 mm), and the secular line of a flown ion against Mathieu at q × (r0/r0_eff)². They agree to **0.02% at q = 0.27**, 0.04% at 0.40, 0.28% at 0.54 — and diverge to 3.1% at 0.80, which is the other half of the same statement rather than a failure: the trap is an ideal quadrupole of radius 3.82 mm *to the extent the ion stays small*. That is why the stability boundary cannot be predicted from the effective radius alone — a boundary measurement requires the ion to travel all the way to an electrode, through the anharmonic region.
+  **And the effective radius is now confirmed twice over, from routes sharing nothing but the solved field** — the curvature at the center with no ion involved (3.8195 mm), and the secular line of a flown ion against Mathieu at q × (r0/r0_eff)². They agree to **0.02% at q = 0.27**, 0.04% at 0.40, 0.28% at 0.54 — and diverge to 3.1% at 0.80, which is the other half of the same statement rather than a failure: the trap is an ideal quadrupole of radius 3.82 mm *to the extent the ion stays small*. That is why the stability boundary cannot be predicted from the effective radius alone — a boundary measurement requires the ion to travel all the way to an electrode, through the anharmonic region.
 
   **The ideal-Mathieu prediction was wrong and had to be**: β at the *nominal* q of 0.745 is 0.6156, which satisfies no low-order condition. Working in the nominal geometry rather than the solved one is what made the resonance unidentifiable in the first place.
 
-  Exposed as `secularFrequencyX|Y|Z`, so a study can scan or optimise against it. Refused with `secular.no-drive` for a static field — a secular frequency is the slow oscillation in an RF field's *effective* well, and a static field has no such well. The band searched is 2–90% of the drive, taken from the field's own shortest period and stopping below the drive deliberately, because micromotion at the drive is the largest line in most spectra and reporting it back would be reporting the input as a discovery. Details in `docs/validation.md`.
+  Exposed as `secularFrequencyX|Y|Z`, so a study can scan or optimize against it. Refused with `secular.no-drive` for a static field — a secular frequency is the slow oscillation in an RF field's *effective* well, and a static field has no such well. The band searched is 2–90% of the drive, taken from the field's own shortest period and stopping below the drive deliberately, because micromotion at the drive is the largest line in most spectra and reporting it back would be reporting the input as a discovery. Details in `docs/validation.md`.
 
 - **The arbitrary waveform, and the last Class B figure.** §9 lists an arbitrary waveform among the excitations an electrode may carry; §12's isolation efficiency against notch width cannot be measured without one. It is a **Fourier series**, which is not a restriction — every periodic waveform is one — and is the natural spelling for the thing being designed: a notch is a list of harmonics with a gap in it, where a sampled table is a waveform someone has to inverse-transform first. It is also smooth by construction, where a table is piecewise something and a jump in the drive is a jump in the acceleration. **One basis solve however many harmonics**, since a sum of harmonics is still one scalar function of time.
 
@@ -596,9 +596,9 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **And a defect found on the way, the third of its exact shape.** `SuperposedField` implements only `IElectrostaticField`, and a driven member answers that interface at t = 0 — so **a driven element summed with anything else silently became a snapshot of the RF at the top of its cycle**, with no exception and nothing in the result to say so. The diffusive mode was found doing this, `einzel solve` was found doing it, and now this. The class is: **a time-varying quantity reached through a time-free interface does not fail, it answers at an arbitrary instant.** Fixed structurally — `FieldAssembly` picks `DrivenSuperposedField` when any member is driven, so the composition is chosen by what it contains rather than by what the caller asks for. Step control follows: the shortest period is the minimum over members, and `OscillatingUniformField` reports its **highest harmonic's** period rather than its fundamental's, since a comb reaching order 120 carries information 120× faster than its repeat rate.
 
-  **What it does not reach: the model format cannot declare a supplementary excitation.** A `solve` carries one `drive` with one frequency, so the notch measurement runs on the analytic quadrupole. Same limitation the travelling-wave guide has. The fix is **a drive per supply rather than per solve** — the decomposition already groups electrodes into supplies by spatial pattern, and a supply is exactly the thing that has a frequency, so it costs one level of schema nesting and nothing in the solver. Details in `docs/validation.md` and `docs/model-format.md`.
+  **What it does not reach: the model format cannot declare a supplementary excitation.** A `solve` carries one `drive` with one frequency, so the notch measurement runs on the analytic quadrupole. Same limitation the traveling-wave guide has. The fix is **a drive per supply rather than per solve** — the decomposition already groups electrodes into supplies by spatial pattern, and a supply is exactly the thing that has a frequency, so it costs one level of schema nesting and nothing in the solver. Details in `docs/validation.md` and `docs/model-format.md`.
 
-- **Several generators on one geometry — and the design note that had to be retracted to get there.** `CompiledDrive` said, from the beginning: *"one drive per solve ... modelling it the other way round would let a document declare two frequencies on one structure — which is a different instrument and almost always a mistake."* **It is not a mistake, it is what a trap is.** A real travelling-wave guide superposes a fast confining RF on a slow travelling wave; a stored-waveform isolation runs a notched comb across the endcaps while the ring carries the main drive. The rule cost the shipped guide its radial confinement and forced the notch measurement onto an analytic quadrupole.
+- **Several generators on one geometry — and the design note that had to be retracted to get there.** `CompiledDrive` said, from the beginning: *"one drive per solve ... modeling it the other way round would let a document declare two frequencies on one structure — which is a different instrument and almost always a mistake."* **It is not a mistake, it is what a trap is.** A real traveling-wave guide superposes a fast confining RF on a slow traveling wave; a stored-waveform isolation runs a notched comb across the endcaps while the ring carries the main drive. The rule cost the shipped guide its radial confinement and forced the notch measurement onto an analytic quadrupole.
 
   A `solve` now declares `drives` and each electrode `taps` them **by name**. Both spellings coexist — `drive` and `driveAmplitude` stay the short form for the common single-generator case — and **declaring both is refused rather than merged**, because a document saying a geometry has one drive and also three is not a document with a default to fall back on.
 
@@ -634,11 +634,11 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
 - **The pressure is a field too, and mobility goes as 1/n — which nothing here did.** The density was the last quantity about a gas held as a single number for a whole model, so an imported flow gave the neutrals a velocity everywhere and *the same number of them everywhere*. That is not a differentially pumped instrument, which is what every device above 1e-2 mbar actually is: a funnel behind an inlet capillary spans decades of pressure between entrance and exit.
 
-  **The unit is required on the file, and that is §9's rule rather than a new one.** A CFD velocity is metres per second essentially always; a pressure is not, and **a file read as pascals when it holds mbar is a gas a hundred times too thin** — entirely plausible, and it never announces itself. `{"energy": 4000}` is a validation error for exactly this reason, and nothing in that argument weakens when the number becomes a hundred thousand numbers.
+  **The unit is required on the file, and that is §9's rule rather than a new one.** A CFD velocity is meters per second essentially always; a pressure is not, and **a file read as pascals when it holds mbar is a gas a hundred times too thin** — entirely plausible, and it never announces itself. `{"energy": 4000}` is a validation error for exactly this reason, and nothing in that argument weakens when the number becomes a hundred thousand numbers.
 
   **The physics that was missing:** an ion drifts further between collisions in a thinner gas, so **μN is the constant** — which is why the literature tabulates *reduced* mobility. The declared `pressure` becomes the reference the mobility belongs to and the field grades away from it. Two separate density dependences, and they are not the same one: this factor is how *much* gas, the existing E/N expansion is how hard the ion is pushed *between* collisions. Scaling only the second leaves the drift flat across a gradient while reporting a changing field dependence, which reads as the mobility having been handled.
 
-  **A graded density turns Langevin into a null-collision method** — the same mechanism hard spheres already ran for a speed-dependent rate, reached a second way: schedule at the highest density anywhere, accept with probability n(x)/n_max. Both bounds are majorants over the whole field, because an event is scheduled before it is known where the ion will be when it lands. The thinning is short-circuited where the density is uniform, and that is **load-bearing rather than an optimisation**: it would otherwise accept with probability exactly one and *still consume a random draw*, moving every seeded result this engine has published.
+  **A graded density turns Langevin into a null-collision method** — the same mechanism hard spheres already ran for a speed-dependent rate, reached a second way: schedule at the highest density anywhere, accept with probability n(x)/n_max. Both bounds are majorants over the whole field, because an event is scheduled before it is known where the ion will be when it lands. The thinning is short-circuited where the density is uniform, and that is **load-bearing rather than an optimization**: it would otherwise accept with probability exactly one and *still consume a random draw*, moving every seeded result this engine has published.
 
   | | |
   | --- | --- |
@@ -649,7 +649,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   | Langevin thinning at three points of a 4× ramp | 0.25 / 0.625 / 1.00 to 0.01 |
   | 151 existing transport tests | unchanged |
 
-  **Two tests that had no teeth, found by running the mutation rather than by reading them.** The equivalence test used Langevin only, and making the local density read return the declared scalar *did not fail it* — the Langevin branch short-circuits its thinning where the density is uniform, so a flat imported field never reads a position at all. Correct behaviour, and no test of the read. The graded-gas test asserted only that a ramp collides more than the thin gas alone, which still passes with the density read at the wrong place because the count lands *close to* the thin gas. What discriminates is **reversing the ramp**: same densities, same box, opposite arrangement, so anything blind to position gives the two an identical count. 11,458 against 19,700. The rule that generalises: **a test passes a mutation when the path it exercises does not contain the mutated line** — so read which tests failed, and treat the rest as untested rather than as corroboration.
+  **Two tests that had no teeth, found by running the mutation rather than by reading them.** The equivalence test used Langevin only, and making the local density read return the declared scalar *did not fail it* — the Langevin branch short-circuits its thinning where the density is uniform, so a flat imported field never reads a position at all. Correct behavior, and no test of the read. The graded-gas test asserted only that a ramp collides more than the thin gas alone, which still passes with the density read at the wrong place because the count lands *close to* the thin gas. What discriminates is **reversing the ramp**: same densities, same box, opposite arrangement, so anything blind to position gives the two an identical count. 11,458 against 19,700. The rule that generalizes: **a test passes a mutation when the path it exercises does not contain the mutated line** — so read which tests failed, and treat the rest as untested rather than as corroboration.
 
   **And the same seam broke a fourth time, in the file whose comment says it is the third.** `SampledOutsideDensity` was added to `CollisionSampler` beside `SampledOutsideFlow` and, on the first draft, dropped in exactly the place the surrounding comment warns about — declared, set, read by nothing, everything compiling and every test green while a run extrapolating its gas past the imported box said so nowhere. Now `gas.pressure-extrapolated`, with a CLI test driving it end to end because the wiring is what keeps breaking rather than the computation. **Adding a quantity to a type that already reports several is not the same as reporting it** — the existing reporting code is where the eye slides past.
 
@@ -663,17 +663,17 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **The corpus can carry a data file now, and does.** The embedded-resource glob was `*.json` only, so neither imported gas field could appear in an example — and so neither was covered by the EX-2 gate that runs on every change. `drift-tube-pressure-gradient` is a 38 mm tube whose gas thickens from 1 mbar at the packet to 2 mbar at the detector, and **its expected number is an integral**: the transit is the uniform answer scaled by the *mean* density along the path, which for a linear ramp is the average of the ends. Predicted 316.667 µs, measured **320.236, 1.13% out** — the packet's own spread. Ignoring the gradient gives 211 µs, a third away. What it deliberately cannot see is the *arrangement*, since a drift transit depends only on the integral along the path and any reflection gives the same answer; that is pinned separately by the reversed-ramp unit test. Corpus 29 → 30.
 
-  **It needed one change below the corpus, and that is the more useful half.** `einzel test` could not test a model with an imported field at all — the seam between a study and the transport is a `Func<CompiledModel, double?>` with nowhere to put a path, so a figure of merit met `BackgroundGas.FromModel` and was refused. A compiled model now carries **`SourceDirectory`**, set by every loader, so any consumer can resolve a referenced file. **Null stays the safe value**: a model compiled from a string has no directory and its consumer is refused rather than run in a gas the document does not describe, so a loader that forgets degrades to the refusal rather than to a silent wrong answer. **And the four study drivers take it too**, so a sweep, scan, optimisation or boundary search over such a model runs rather than refusing — §13's whole subject is a design being optimised, and a device with a gas jet through it is exactly the kind that wants it. The warning survives that seam: the ledger reports `gas.pressure-imported` with its per-evaluation count.
+  **It needed one change below the corpus, and that is the more useful half.** `einzel test` could not test a model with an imported field at all — the seam between a study and the transport is a `Func<CompiledModel, double?>` with nowhere to put a path, so a figure of merit met `BackgroundGas.FromModel` and was refused. A compiled model now carries **`SourceDirectory`**, set by every loader, so any consumer can resolve a referenced file. **Null stays the safe value**: a model compiled from a string has no directory and its consumer is refused rather than run in a gas the document does not describe, so a loader that forgets degrades to the refusal rather than to a silent wrong answer. **And the four study drivers take it too**, so a sweep, scan, optimization or boundary search over such a model runs rather than refusing — §13's whole subject is a design being optimized, and a device with a gas jet through it is exactly the kind that wants it. The warning survives that seam: the ledger reports `gas.pressure-imported` with its per-evaluation count.
 
   **Still assumed: one temperature.** What is imported is a pressure field read as a density through n = p/kT at the model's single declared temperature — an assumption the document already made, but now the only thing about a gas that cannot vary from place to place. A **non-positive sample is refused rather than clamped**, because mobility goes as 1/n: a zero is an infinite drift and a stability limit of zero, so the run does not answer wrongly, it never finishes. Details in `docs/pressure.md`.
 
 - **Corpus 23 → 26, exercising what the night built.** Three examples, each with an expectation that is arithmetic and nothing else.
 
-  **`gas-flow-carry`** — no field at all, a gas streaming at 200 m/s down a metre of tube. Collisions drive the ion toward the frame the gas is at rest in, so the steady drift *is* the gas velocity and the transit is L/u = **5000 µs by arithmetic**; measured 4904.5. The ion is launched at exactly 200 m/s (0.103642697 V for m/z 500) so there is no equilibration lag either. **The ten per cent tolerance understates how discriminating it is**: with the flow ignored the same ion damps to rest and covers **15.8 mm in twenty milliseconds** instead of arriving.
+  **`gas-flow-carry`** — no field at all, a gas streaming at 200 m/s down a meter of tube. Collisions drive the ion toward the frame the gas is at rest in, so the steady drift *is* the gas velocity and the transit is L/u = **5000 µs by arithmetic**; measured 4904.5. The ion is launched at exactly 200 m/s (0.103642697 V for m/z 500) so there is no equilibration lag either. **The ten percent tolerance understates how discriminating it is**: with the flow ignored the same ion damps to rest and covers **15.8 mm in twenty milliseconds** instead of arriving.
 
-  **`travelling-wave-capture` and `travelling-wave-ballistic` are a pair, and neither is worth much alone.** Injected at *half* the wave speed: with the wave on the transit is the distance over the **wave's** speed — 27 mm / 3000 m/s = 9.0 µs, measured 8.697 — and with it off, 27 mm / 1500 m/s = **18.000000 µs exactly**, because a guide with no amplitude is field-free and the analytic drift is exact. A transit matching the wave in one case and the injection speed in the other would be a coincidence twice over; a transit matching the wave *whatever* the injection speed is capture. That is the distinction an earlier version of this measurement got wrong by comparing two captured transits to each other.
+  **`traveling-wave-capture` and `traveling-wave-ballistic` are a pair, and neither is worth much alone.** Injected at *half* the wave speed: with the wave on the transit is the distance over the **wave's** speed — 27 mm / 3000 m/s = 9.0 µs, measured 8.697 — and with it off, 27 mm / 1500 m/s = **18.000000 µs exactly**, because a guide with no amplitude is field-free and the analytic drift is exact. A transit matching the wave in one case and the injection speed in the other would be a coincidence twice over; a transit matching the wave *whatever* the injection speed is capture. That is the distinction an earlier version of this measurement got wrong by comparing two captured transits to each other.
 
-  Remaining for EX-1: an MR-TOF, a thermalisation, and a three-dimensional geometry.
+  Remaining for EX-1: an MR-TOF, a thermalization, and a three-dimensional geometry.
 
 - **A review of the night's own work, and the defect it found.** Adding a second generator turned `CompiledElectrode.DriveAmplitude` from *the* amplitude into *the first tap's* amplitude, and left it as a property with the same name. Everything kept compiling. One reader was `ElectrodeOverlap.Agrees` — the check that refuses two conductors occupying the same space at different excitations — so **two electrodes agreeing about the main RF and differing about a supplementary one were judged identical**, and the Dirichlet mask kept whichever was written last. The one check that exists to prevent a field of a geometry nobody described had become a route to one.
 
@@ -701,7 +701,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
 - **Poisson, not only Laplace - the field half of SC-1's approximate method.** Every solve here has been Laplace: a potential with no charge in it, fixed on conductors. Particle-in-cell needs grad2 phi = -rho/eps0. **The cycle already carried a right-hand side and had only ever been handed zeros** - the smoother subtracts it, the residual is defined against it, and the coarse levels get the restricted *residual*, which is what they need whatever the fine source is. One argument, no numerics.
 
-  Checked by **manufactured solution**, the sharpest thing available: pick a potential, differentiate it analytically for the source that produces it, compare. Nothing on the exact side is discretised. With phi = sin(pi x) sin(pi y), Laplacian -2 pi^2 phi:
+  Checked by **manufactured solution**, the sharpest thing available: pick a potential, differentiate it analytically for the source that produces it, compare. Nothing on the exact side is discretized. With phi = sin(pi x) sin(pi y), Laplacian -2 pi^2 phi:
 
   | intervals | worst error | order | cycles | factor |
   | --- | --- | --- | --- | --- |
@@ -713,9 +713,9 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   Left for SC-1: cloud-in-cell deposit, the same weights on the gather (or momentum is not conserved), and the comparison against the direct pairwise sum - which exists, and is why it was built first.
 
-- **Cloud-in-cell: the particle half of SC-1's approximate method.** The direct sum costs O(N^2); particle-in-cell costs one solve plus O(N), which is what makes 10^4 macroparticles affordable when 10^3 already takes hours. Charge is conserved **by construction** - the eight weights sum to exactly one whatever the position, so 8.010883e-14 C in is 8.010883e-14 C on the grid, and normalising afterwards would pass the same test while hiding a weighting error rather than preventing one. Charge that leaves the grid is **counted**, not clamped or dropped: a packet off its own grid gives a field quietly too weak, which looks exactly like a packet more dilute than it is.
+- **Cloud-in-cell: the particle half of SC-1's approximate method.** The direct sum costs O(N^2); particle-in-cell costs one solve plus O(N), which is what makes 10^4 macroparticles affordable when 10^3 already takes hours. Charge is conserved **by construction** - the eight weights sum to exactly one whatever the position, so 8.010883e-14 C in is 8.010883e-14 C on the grid, and normalizing afterwards would pass the same test while hiding a weighting error rather than preventing one. Charge that leaves the grid is **counted**, not clamped or dropped: a packet off its own grid gives a field quietly too weak, which looks exactly like a packet more dilute than it is.
 
-  **The same weights on the way out, and it is not a convenience.** A particle writes charge to a node with a weight and reads the field back with the same weight, so its own contribution cancels. Measured as a fraction of the field a neighbour one cell away feels, against a nearest-node gather sharing no weights:
+  **The same weights on the way out, and it is not a convenience.** A particle writes charge to a node with a weight and reads the field back with the same weight, so its own contribution cancels. Measured as a fraction of the field a neighbor one cell away feels, against a nearest-node gather sharing no weights:
 
   | offset in the cell | matched | mismatched |
   | --- | --- | --- |
@@ -723,17 +723,17 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   | 0.50 | 1.15e-4 | 0.495 |
   | 0.89 | 1.68e-4 | 0.485 |
 
-  **Three and a half orders of magnitude**, and the mismatched column is what makes the matched one a property of the *symmetry* rather than of the grid being fine. Half the neighbour field felt by a particle from itself is a packet that expands for a reason nobody put in — and a tricubic gather, which is *more accurate* for a smooth field, would do exactly that. **ACC-3 is not violated**: it forbids trilinear interpolation on a *trajectory path*, and this is the interpolation of a self-consistent field whose accuracy the deposit already bounds. The applied field an ion flies through is still tricubic.
+  **Three and a half orders of magnitude**, and the mismatched column is what makes the matched one a property of the *symmetry* rather than of the grid being fine. Half the neighbor field felt by a particle from itself is a packet that expands for a reason nobody put in — and a tricubic gather, which is *more accurate* for a smooth field, would do exactly that. **ACC-3 is not violated**: it forbids trilinear interpolation on a *trajectory path*, and this is the interpolation of a self-consistent field whose accuracy the deposit already bounds. The applied field an ion flies through is still tricubic.
 
-  It is **not exactly zero** and the test says so: the cancellation is exact on a uniform periodic grid with centred differences, and an earthed box breaks it slightly through its images. So the assertion is a ratio to the scale that would matter, not a claim of zero.
+  It is **not exactly zero** and the test says so: the cancellation is exact on a uniform periodic grid with centered differences, and a grounded box breaks it slightly through its images. So the assertion is a ratio to the scale that would matter, not a claim of zero.
 
-  A uniform ball of 20,000 macroparticles reproduces Qr/(4πε₀R³) and Q/(4πε₀r²) to 1–8% in 11 cycles at factor 0.110 — the residual being the earthed cube rather than the method, since the closed form is for a sphere alone in space.
+  A uniform ball of 20,000 macroparticles reproduces Qr/(4πε₀R³) and Q/(4πε₀r²) to 1–8% in 11 cycles at factor 0.110 — the residual being the grounded cube rather than the method, since the closed form is for a sphere alone in space.
 
   **Left for SC-1:** the integration — which grid a drifting packet deposits onto, when to re-solve, and the comparison against the direct sum on the same configuration. Every piece exists; nothing wires them to `PacketIntegrator` yet. In `docs/numerics.md`.
 
 - **Particle-in-cell, wired to the packet integrator — and an argument of mine that was right about accuracy and wrong about cost.** Both methods are now `ISelfField` peers (positions in, accelerations accumulated out), which is what lets them be handed the same configuration and differenced. SC-1's "validated against" means nothing without that.
 
-  **Three design questions, answered in the code.** The grid is *the packet's own, in the packet's frame* — a packet crossing a metre cannot have a grid over the instrument at any useful resolution — so every deposit and gather is relative to the centroid and **uniform translation is exact** (1e-11 across 250 mm) and free. Because translation is exact, the only thing that ages is *shape*, so the refresh criterion is a fractional change in RMS radius rather than a step count. And the boundary is an earthed box, which a packet in flight is not in; centring it is what keeps that cheap, since a centred distribution induces almost no field at its own centre.
+  **Three design questions, answered in the code.** The grid is *the packet's own, in the packet's frame* — a packet crossing a meter cannot have a grid over the instrument at any useful resolution — so every deposit and gather is relative to the centroid and **uniform translation is exact** (1e-11 across 250 mm) and free. Because translation is exact, the only thing that ages is *shape*, so the refresh criterion is a fractional change in RMS radius rather than a step count. And the boundary is a grounded box, which a packet in flight is not in; centering it is what keeps that cheap, since a centered distribution induces almost no field at its own center.
 
   **The finding.** The cloud-in-cell commit argued that ACC-3's ban on trilinear interpolation does not reach a self-consistent field whose accuracy the deposit already bounds, and that the deposit/gather symmetry buys more than the extra order would. **Right about accuracy, wrong about cost** — a trilinear force kinks at every cell face and an embedded Runge–Kutta estimator reads a kink as error:
 
@@ -747,7 +747,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **Where it starts paying: about 850 macroparticles** — 0.16× at 250, 1.21× at 1000, 3.21× at 2000. Worth stating as a crossing rather than as asymptotics: below it the reference method is simply faster and reaching for the approximation buys nothing.
 
-  **Against the reference**: 0.5% on a flown packet's widening over 2 µs (0.384 → 1.907 mm direct, 1.916 mm grid), about a per cent through the body of a static ball. The outermost radial bin is the worst and has to be — it straddles the surface, where a smoothed deposit and a point-softened sum disagree about a discontinuity by construction.
+  **Against the reference**: 0.5% on a flown packet's widening over 2 µs (0.384 → 1.907 mm direct, 1.916 mm grid), about a percent through the body of a static ball. The outermost radial bin is the worst and has to be — it straddles the surface, where a smoothed deposit and a point-softened sum disagree about a discontinuity by construction.
 
   **A trade that showed itself**: keeping the box across refreshes needs headroom above the requested padding, and at 1.6× that cut rebuilds from 32 to 4 and cost the surface bin 0.94 → 0.83, because a bigger box at fixed nodes resolves the packet with fewer cells. 1.15× keeps the accuracy at 11 rebuilds.
 
@@ -755,7 +755,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **Now declarable, and closing that gap broke the agreement claim above.** `"spaceCharge": "pic"` takes an optional `spaceChargeGrid` block (`nodes`, `padding`, `refreshTolerance`), refused against any other method rather than ignored. Two measurements came out of making the knobs sayable, and both matter more than the wiring.
 
-  **A reference method has approximations in it too.** The direct sum softens at the mean macroparticle spacing; the grid smooths at the cell. So "they agree to a few per cent" was comparing two different smoothing lengths that happened to be comparable — agreement there is a coincidence of magnitudes and disagreement would not have been evidence of a defect. The sum has a limit it can be taken to (softening/100, worth **3.5%**) and the grid has a scale it can be set to, so the comparison can be made properly: at a cell of **0.92 mean spacings the two agree to 0.08%**.
+  **A reference method has approximations in it too.** The direct sum softens at the mean macroparticle spacing; the grid smooths at the cell. So "they agree to a few percent" was comparing two different smoothing lengths that happened to be comparable — agreement there is a coincidence of magnitudes and disagreement would not have been evidence of a defect. The sum has a limit it can be taken to (softening/100, worth **3.5%**) and the grid has a scale it can be set to, so the comparison can be made properly: at a cell of **0.92 mean spacings the two agree to 0.08%**.
 
   **And accuracy has an optimum rather than a floor** — the opposite of every other resolution knob in this engine:
 
@@ -766,7 +766,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   | 0.92 | **+0.08%** |
   | 0.46 | **+4.4%** |
 
-  Refining past the match makes it *worse*, and refining is exactly what someone does when they want a better answer. **Confirmed as a sampling artefact rather than a resolution one** by holding the cell fixed at 128 nodes and raising the macroparticle count: 4.42% → 1.55% → 0.93% as macroparticles per cell go 0.012 → 0.049 → 0.195. Below about one macroparticle per cell the deposit stops representing a density and starts representing lumps. `spacecharge.grid-resolution` reports the ratio on **every** run whether or not it crosses a threshold (REG-2's rule on a new quantity), as a validity violation outside 0.7–2.0, and names the node count that would match — computable with no run at all, since the cell and the spacing both scale with the packet radius and it cancels to `2·padding·∛N/nodes`.
+  Refining past the match makes it *worse*, and refining is exactly what someone does when they want a better answer. **Confirmed as a sampling artifact rather than a resolution one** by holding the cell fixed at 128 nodes and raising the macroparticle count: 4.42% → 1.55% → 0.93% as macroparticles per cell go 0.012 → 0.049 → 0.195. Below about one macroparticle per cell the deposit stops representing a density and starts representing lumps. `spacecharge.grid-resolution` reports the ratio on **every** run whether or not it crosses a threshold (REG-2's rule on a new quantity), as a validity violation outside 0.7–2.0, and names the node count that would match — computable with no run at all, since the cell and the spacing both scale with the packet radius and it cancels to `2·padding·∛N/nodes`.
 
   **The estimate was blind to a term that now varies 500-fold.** 200 macroparticles take **0.99 s at 16 nodes and 124 s at 128**; the cost model had one linear-in-trajectories term because nodes were not declarable when it was written. Two terms now — linear in the cloud for the gather, cubic in the node count for the solve — pinned by the measured crossing and a measured 43/57 split, tracking the measured 54× ratio to within 10%.
 
@@ -790,11 +790,11 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **The explicit step was set by a region where nothing is happening** — the well is steepest at an electrode edge, which is exactly where the density is almost zero.
 
-  **The load-bearing property is not the stability, it is that positivity survives a partial solve.** The update is `n' = (n + dt Σ b n'_neighbour) / (1 + dt Σ a)` and every term in it is non-negative, so each sweep is a non-negative combination of non-negative numbers and the iterate is a valid density however far from converged. A scheme that went negative on the way would be unusable however stable it was.
+  **The load-bearing property is not the stability, it is that positivity survives a partial solve.** The update is `n' = (n + dt Σ b n'_neighbor) / (1 + dt Σ a)` and every term in it is non-negative, so each sweep is a non-negative combination of non-negative numbers and the iterate is a valid density however far from converged. A scheme that went negative on the way would be unusable however stable it was.
 
   **And it is not a general speed-up**, which is the half easiest to leave out. The Gauss-Seidel iteration's difficulty is set by the *diffusive* part of the operator, so a step long by Courant's standard and still short by diffusion's costs three sweeps — while a plain drift tube already near its diffusion limit climbs from 11 sweeps a step at gain 1 to **88.7 at gain 16** and comes out slower than stepping explicitly. `diffusion.implicit-not-paying` says so on the run.
 
-  **What says it is correct rather than merely stable is the Boltzmann equilibrium.** Scharfetter-Gummel is built so its zero-flux state is exactly `B(−P)/B(P) = exp(P)`; that is a property of the *space* discretisation, so backward Euler must hold it at any step. It holds to **8.9e-16 in log density over three decades at a gain of 1000, in two steps and two sweeps** — one sweep per step, because the previous density *is* the answer and Gauss-Seidel recognises it immediately. **Verified by breaking the solve** the way a real mistake would (gathering a neighbour with this cell's outward coefficient): every stability and non-negativity test still passed, and the equilibrium moved by factors of 6 to 18. **A stability test cannot see a wrong operator and neither can a positivity test.**
+  **What says it is correct rather than merely stable is the Boltzmann equilibrium.** Scharfetter-Gummel is built so its zero-flux state is exactly `B(−P)/B(P) = exp(P)`; that is a property of the *space* discretization, so backward Euler must hold it at any step. It holds to **8.9e-16 in log density over three decades at a gain of 1000, in two steps and two sweeps** — one sweep per step, because the previous density *is* the answer and Gauss-Seidel recognizes it immediately. **Verified by breaking the solve** the way a real mistake would (gathering a neighbor with this cell's outward coefficient): every stability and non-negativity test still passed, and the equilibrium moved by factors of 6 to 18. **A stability test cannot see a wrong operator and neither can a positivity test.**
 
   **The flux is assembled once now**, which the explicit path wanted anyway — it was recomputing two exponentials per face per step, about a million times over on a driven funnel. **Bit-identical**, asserted rather than assumed over four configurations spanning Cartesian and cylindrical meshes, still and moving gas, interior absorbers and every edge kind: density, collected count and every named loss to the last bit. That needed keeping the *factored* form — `scale`, `B(−P)` and `B(P)` stored separately rather than the two products — because `(w·s·b)·n` and `w·(s·(b·n))` differ in the last bit. The ledger reads the same expression for the same reason; a first version used `Out × density` and came back 1–3 ulps out.
 
@@ -814,21 +814,21 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **The tool surface is deliberately not a second CLI**, and the server says so in its own instructions — the failure to guard against is an agent looking for `run` and `sweep`, not finding them, and concluding the platform cannot do those things. `model_read | model_edit | model_undo | session_journal | model_validate | model_preview`. Preview is here because AGT-5 built it for exactly this; a full run is not, because it belongs where there is a progress surface and a viewport, and `einzel run` is one process launch away meanwhile.
 
-  **Every result is `CommandJson.Write` of the same outcome record the CLI serialises for `--json`, asserted byte for byte.** That makes AGT-2 literal instead of claimed, and carries GRD-2 for free: a warning reaches an MCP client by being on the record rather than by anyone remembering to copy it across — which is the seam this project has already dropped evidence at three times. A refusal comes back as a tool *result* carrying AGT-3's code, path, constraint and suggestion, not as a transport fault, because a refusal is an answer about the model rather than a failure of the call.
+  **Every result is `CommandJson.Write` of the same outcome record the CLI serializes for `--json`, asserted byte for byte.** That makes AGT-2 literal instead of claimed, and carries GRD-2 for free: a warning reaches an MCP client by being on the record rather than by anyone remembering to copy it across — which is the seam this project has already dropped evidence at three times. A refusal comes back as a tool *result* carrying AGT-3's code, path, constraint and suggestion, not as a transport fault, because a refusal is an answer about the model rather than a failure of the call.
 
   **`einzel-mcp` is its own executable, not a verb on `einzel`.** Figure 3 puts the three surfaces side by side as peers and figure 6 is emphatic that the project-folder loop has "no protocol, no session, no network"; a `serve` verb inside `einzel` would put a server in the binary whose distinguishing property is that it is not one. Nothing but protocol reaches stdout, which turns CLI-2's convention into a hard requirement.
 
-  **The first non-test dependency the project has taken**, and §20's table asks for the licence to be verified rather than assumed: `ModelContextProtocol.Core` 2.2.0 declares Apache-2.0 as an SPDX expression in its own nuspec, and its whole transitive closure is ten `Microsoft.Extensions.*` packages, all MIT. `.Core` rather than the full package, which leaves behind a hosting integration this does not use.
+  **The first non-test dependency the project has taken**, and §20's table asks for the license to be verified rather than assumed: `ModelContextProtocol.Core` 2.2.0 declares Apache-2.0 as an SPDX expression in its own nuspec, and its whole transitive closure is ten `Microsoft.Extensions.*` packages, all MIT. `.Core` rather than the full package, which leaves behind a hosting integration this does not use.
 
-  **A harness that lied in the worst direction.** Driving the server by hand — a file of JSON-RPC piped in — produced *nothing at all* on stdout, which reads unambiguously as a server that does not work. With a logger attached the SDK showed both requests handled and both responses sent: a file on stdin hits EOF immediately, the transport tears down, and the outbound writes are dropped. A real client holds stdin open and never sees it. **When a harness and the thing under test disagree, establish which one is the artefact before changing either** — the trap being that the simpler thing looks like the trustworthy one, when simpler here meant missing the one property the server depends on.
+  **A harness that lied in the worst direction.** Driving the server by hand — a file of JSON-RPC piped in — produced *nothing at all* on stdout, which reads unambiguously as a server that does not work. With a logger attached the SDK showed both requests handled and both responses sent: a file on stdin hits EOF immediately, the transport tears down, and the outbound writes are dropped. A real client holds stdin open and never sees it. **When a harness and the thing under test disagree, establish which one is the artifact before changing either** — the trap being that the simpler thing looks like the trustworthy one, when simpler here meant missing the one property the server depends on.
 
   **And GRD-9 was not delivered by building MCP-1, which is the same requirement stated twice.** The journal knew only about mutations made *through it*, so a person editing the model in their own editor had their change overwritten by the agent's next whole-document edit with nothing saying so — the requirement's own words, failed, in code that was an hour old. **The sharper consequence is what an unrecorded change does to undo**: it breaks the chain, so walking back lands on a document predating the person's edit and discards it *as a side effect of reversing something else*. `Reconcile` records an outside change as an entry attributed to `outside` — not to the person, because another tool, another session and a git checkout look identical from inside — refuses an edit written against the document as it was, and makes the refusal recoverable by having `model_read` take the change up. A no-op `Reconcile` fails three of nine journal tests.
 
   **Not built:** streamable HTTP hosted in process by the shell, which §15 makes the primary transport and which needs the shell. The tools sit above the transport, so that is a wrapper rather than a rewrite. Details in `docs/live-session.md`.
 
-- **A packet can cross between the two transport descriptions (SEQ-1's conversion).** §9 says an instrument is a timed state machine of "ordered phases with durations, excitation overrides, **transport mode**, and transition conditions", and SEQ-1 adds that a phase boundary may change it. That is ordinary instrument behaviour rather than an exotic case — ions are collected and thermalised in a gas-filled trap, where the description is a density, then extracted into vacuum and flown, where it is trajectories. The two modes have been peers since REG-1's seam was built and could not hand anything to each other.
+- **A packet can cross between the two transport descriptions (SEQ-1's conversion).** §9 says an instrument is a timed state machine of "ordered phases with durations, excitation overrides, **transport mode**, and transition conditions", and SEQ-1 adds that a phase boundary may change it. That is ordinary instrument behavior rather than an exotic case — ions are collected and thermalized in a gas-filled trap, where the description is a density, then extracted into vacuum and flown, where it is trajectories. The two modes have been peers since REG-1's seam was built and could not hand anything to each other.
 
-  **The third clause of SEQ-1 is the substance: "named as a source of uncertainty".** These are not two encodings of one state. **Trajectories to a density loses the velocities entirely** — a density field is a scalar per cell and there is nowhere for a distribution to live, which is not an implementation limit but what the diffusive description *is*: drift-diffusion holds precisely because the velocities have relaxed to the local equilibrium. **A density to trajectories has to invent them**, drawn Maxwellian at the gas temperature plus the local drift — the assumption the diffusive description already made, exactly right while the ions are in the gas that thermalised them and wrong the moment anything happens faster than the momentum-transfer time. `transport.velocity-assumed` is a **non-suppressible violation** for that reason: a caller who reads a flight time computed from invented velocities and does not know they were invented has been misled by the platform.
+  **The third clause of SEQ-1 is the substance: "named as a source of uncertainty".** These are not two encodings of one state. **Trajectories to a density loses the velocities entirely** — a density field is a scalar per cell and there is nowhere for a distribution to live, which is not an implementation limit but what the diffusive description *is*: drift-diffusion holds precisely because the velocities have relaxed to the local equilibrium. **A density to trajectories has to invent them**, drawn Maxwellian at the gas temperature plus the local drift — the assumption the diffusive description already made, exactly right while the ions are in the gas that thermalized them and wrong the moment anything happens faster than the momentum-transfer time. `transport.velocity-assumed` is a **non-suppressible violation** for that reason: a caller who reads a flight time computed from invented velocities and does not know they were invented has been misled by the platform.
 
   | | |
   | --- | --- |
@@ -842,25 +842,25 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **The discriminating check is cylindrical, and it is the one a plausible implementation fails.** A cell is a ring whose volume grows with radius, so a uniform density holds far more ions at the wall than on the axis — drawing cells by their density *value* over-samples the axis and produces a packet that looks entirely reasonable. The closed form separates them: p(r) ∝ r gives mean radius **2R/3 = 13.3333 mm, measured 13.5177**, against **R/2 = 10.0** for the wrong weighting. Run the wrong way it gives 10.0245, and **only that one test of the ten fails**.
 
-  Population is conserved **by construction** — the four bilinear weights sum to one whatever the position — rather than by a normalising pass, which would pass the same test while hiding a weighting error rather than preventing one. An ion outside the grid is **counted, not clamped**, because clamping piles the escaped population onto the boundary and makes a leaky instrument look confining. And the azimuth of a cylindrical sample is drawn uniformly, which is information the conversion *creates*: a round trip is not the identity even in distribution for a packet that was never axisymmetric.
+  Population is conserved **by construction** — the four bilinear weights sum to one whatever the position — rather than by a normalizing pass, which would pass the same test while hiding a weighting error rather than preventing one. An ion outside the grid is **counted, not clamped**, because clamping piles the escaped population onto the boundary and makes a leaky instrument look confining. And the azimuth of a cylindrical sample is drawn uniformly, which is information the conversion *creates*: a round trip is not the identity even in distribution for a packet that was never axisymmetric.
 
   **Not built: a stage cannot yet name a transport mode — and scoping that found the reason, which is a defect.** A stage is declared on a *solve element* while the transport mode is a property of the *run*, so a per-element stage cannot carry one: two elements would name different modes for the same instant, and there is no superposition of transport modes the way there is of fields. Worse, the existing arrangement is already wrong. `CompileStages` re-resolves the **whole model parameter surface** with the stage's overrides and then re-expands **only its own element** — so two electrodes in different elements, written as the *same expression* over the same parameter, came out at **900 V and 300 V** during a stage, on a model that validated cleanly with no diagnostic anywhere. The stage design's own rationale is the claim that fails: setting a parameter "moves everything that depends on it at once". It moves everything in one element.
 
-  **Refused first, then fixed.** The refusal — a sequenced model may have one field element — was the honest state while the two readings were open; the right one is the documented one. **The timeline is the instrument's**, so `Timeline` resolves the phases *once for the model*, before any element is compiled, and hands the same parameter surfaces to all of them. **Every element follows it, and how depends on what it is** — a solved geometry re-weights channels it has already solved; an analytic one is compiled once per phase and switched by `SequencedField`. An element no phase moves stays static, which is a distinction rather than an optimisation: wrapping it would hand the integrator switch instants to land on for a field identical on both sides of them.
+  **Refused first, then fixed.** The refusal — a sequenced model may have one field element — was the honest state while the two readings were open; the right one is the documented one. **The timeline is the instrument's**, so `Timeline` resolves the phases *once for the model*, before any element is compiled, and hands the same parameter surfaces to all of them. **Every element follows it, and how depends on what it is** — a solved geometry re-weights channels it has already solved; an analytic one is compiled once per phase and switched by `SequencedField`. An element no phase moves stays static, which is a distinction rather than an optimization: wrapping it would hand the integrator switch instants to land on for a field identical on both sides of them.
 
-  **A code review found the first version of this fix reached only half the elements**, which is the more useful half of the story. The analytic branches compile from the base surface and a `CompiledField` for those kinds had nowhere to put a phase — so a sequence setting a parameter used by a `halfSpaceUniform` cap potential had the solved elements follow and the analytic one frozen, validating cleanly; a model whose *only* elements are analytic compiled a timeline nothing consumed, making the sequence a silent no-op. **The comment that hid it is the part to keep**: `Restage` was a closure "because only the solve branch needs it, and threading the declared parameters through every field kind would put the sequencer in the signature of things that have nothing to do with it" — an argument that reads as sound and is exactly backwards. A rationale written for one version of the code kept the next from noticing what it had missed. Schema **0.6** adds a model-level `sequence`, which is the spelling that says what it means; `stages` on a solve stays the older one for the single-element case. Verified by mutation: restoring the per-element behaviour fails that test and nothing else.
+  **A code review found the first version of this fix reached only half the elements**, which is the more useful half of the story. The analytic branches compile from the base surface and a `CompiledField` for those kinds had nowhere to put a phase — so a sequence setting a parameter used by a `halfSpaceUniform` cap potential had the solved elements follow and the analytic one frozen, validating cleanly; a model whose *only* elements are analytic compiled a timeline nothing consumed, making the sequence a silent no-op. **The comment that hid it is the part to keep**: `Restage` was a closure "because only the solve branch needs it, and threading the declared parameters through every field kind would put the sequencer in the signature of things that have nothing to do with it" — an argument that reads as sound and is exactly backwards. A rationale written for one version of the code kept the next from noticing what it had missed. Schema **0.6** adds a model-level `sequence`, which is the spelling that says what it means; `stages` on a solve stays the older one for the single-element case. Verified by mutation: restoring the per-element behavior fails that test and nothing else.
 
-  It also fixed something the per-element version got wrong quietly — a malformed stage was reported **once per field element**, turning one typo into a wall of identical complaints. Two refusals remain, both about a document saying two things at once: two elements each declaring stages is two timelines over one instrument, and declaring both `sequence` and `stages` is refused rather than merged, the same argument that refuses a geometry declaring both `drive` and `drives`. **A phase now names a transport mode, and a run crosses the boundary (SEQ-1).** Schema 0.6 puts `mode` on a phase, absent meaning the model's — the same rule its parameter overrides follow, so a model with no sequence and one whose every phase runs in the declared mode are the same run. `SequencedRun` walks the phases, each an ordinary run of its own mode over its own duration, converting where the mode changes. On the test instrument — launch, thermalise, extract — the packet advances **1.37 mm in a microsecond while flying and does not move at all over twenty times longer as a density**, because the diffusive drift is μE and E is zero there. That is the conversion made visible rather than a defect: drift-diffusion holds precisely because the velocity distribution has relaxed, so the momentum genuinely is discarded. Position, the one thing both descriptions carry, survives to the fourth decimal.
+  It also fixed something the per-element version got wrong quietly — a malformed stage was reported **once per field element**, turning one typo into a wall of identical complaints. Two refusals remain, both about a document saying two things at once: two elements each declaring stages is two timelines over one instrument, and declaring both `sequence` and `stages` is refused rather than merged, the same argument that refuses a geometry declaring both `drive` and `drives`. **A phase now names a transport mode, and a run crosses the boundary (SEQ-1).** Schema 0.6 puts `mode` on a phase, absent meaning the model's — the same rule its parameter overrides follow, so a model with no sequence and one whose every phase runs in the declared mode are the same run. `SequencedRun` walks the phases, each an ordinary run of its own mode over its own duration, converting where the mode changes. On the test instrument — launch, thermalize, extract — the packet advances **1.37 mm in a microsecond while flying and does not move at all over twenty times longer as a density**, because the diffusive drift is μE and E is zero there. That is the conversion made visible rather than a defect: drift-diffusion holds precisely because the velocity distribution has relaxed, so the momentum genuinely is discarded. Position, the one thing both descriptions carry, survives to the fourth decimal.
 
   A trajectory leg starting part-way along the timeline is flown against a new **`TimeShiftedField`**, because the integrator always starts at t = 0 and a leg beginning at 21 µs has to be handed an instrument shifted by 21 µs rather than a start time it has nowhere to put. Wrapped rather than adding one to `IntegrationSettings` — the precedent `AxisymmetricField` and `PonderomotiveField` set, and for the reason this file already gives: that core carries every validated number here, and refactoring it to add a case beside it is how those get quietly lost.
 
   **A sixth occurrence of the check that keeps learning new configurations.** The diffusive requirements — a gas, a mobility, a density grid — were gated on the model's own `transport.mode`, so a trajectory model with a diffusive phase skipped all of them, validated cleanly, and would have failed at run time asking for the gas it never declared. Fixed by asking the right question rather than adding a case: `Modes` returns every mode the run uses, and the requirements attach to that.
 
-  **The first phase may be the trap** — the ordering the requirement was written about, since ions are collected and thermalised in a gas and only then extracted. Seeded through `DiffusionRun.Seed`, the same function a wholly diffusive `einzel run` uses, rather than a second implementation.
+  **The first phase may be the trap** — the ordering the requirement was written about, since ions are collected and thermalized in a gas and only then extracted. Seeded through `DiffusionRun.Seed`, the same function a wholly diffusive `einzel run` uses, rather than a second implementation.
 
   **Reusing that path corrected two numbers a duplicate had got wrong.** A first version built its grid with `new Grid2D(...)` where `GridFor` uses `Grid2D.OverBox`, which rounds intervals up to a power of two — so one model got **two different grids** depending on which path ran it. And its mobility helper ignored `Derived`, so a mobility the document derived from a cross section came back as the stored value rather than the re-derived one. A third gap closed with them: the diffusive leg passed **no absorbers**, so electrodes did not absorb during a diffusive phase — the defect that once made every diffusive transmission an upper bound with nothing saying so, reintroduced locally. The rule: **four helpers already existed, and writing them again got two of them wrong.**
 
-  **And `einzel run` reaches it.** The fork tests `ChangesTransportMode` before the model's own mode, since a model may declare `diffusion` and still have a sequence that leaves it. The terminal gets a per-phase table — with a **dash** where a diffusive phase has no trajectories, which is a different statement from having none left, and `packet centre` rather than `final x`, because there is no single ion. `--json` carries a `sequence` block, and the manifest records **`diffusion -> trajectory`**, because one mode would make a manifest claim to determine a run it does not describe.
+  **And `einzel run` reaches it.** The fork tests `ChangesTransportMode` before the model's own mode, since a model may declare `diffusion` and still have a sequence that leaves it. The terminal gets a per-phase table — with a **dash** where a diffusive phase has no trajectories, which is a different statement from having none left, and `packet center` rather than `final x`, because there is no single ion. `--json` carries a `sequence` block, and the manifest records **`diffusion -> trajectory`**, because one mode would make a manifest claim to determine a run it does not describe.
 
   **Two defects this project had already fixed once were met again, and they are the same mistake.** A successful sequenced run exited `ConvergenceFailure`, because the exit logic reads `Outcome is "StopConditionMet" or "DensityEvolved"` — a list that had to learn `DensityEvolved` after a working diffusive run reported itself as a failure. And the printer showed `flight time NaN +/- NaN`, because the fix that made those lines *absent* for a density was gated on `run.Diffusion is null`. **Both were written as a list of the modes known at the time rather than as the question being asked**: "did this run finish what it was asked to do" and "is there a flight time to print" are properties of the result, while "which mode was it" is a proxy that stops being equivalent the moment a third mode exists. Also mine: the test asserted the warnings on stdout and passed my manual check only because I had run with `2>&1` — merging the streams destroys the distinction CLI-2 is about. All in `docs/lessons.md`.
 
@@ -876,21 +876,21 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **Every conductor is the zero level set of its own signed distance**, which is `Contours`' argument one dimension up: one routine draws every conductor there is, and a shape added to the model format needs no change here (invariant 2). Drawing from the declared primitives would be shorter today and would need a new case for the fourth shape. **What differs between symmetries is not the shape but what the solve claims about the third dimension** — a cross-section says the geometry repeats along z so the conductor is an **uncapped prism** (capping it would draw an end the model does not have, and the drawn depth is named as a drawing convention per GRD-12); an axisymmetric half-plane says it repeats all the way round, so a rectangle there is a **tube in space**; a volume claims nothing and needs a genuine extraction.
 
-  **Surface nets rather than marching cubes**, checked against closed forms the code had no part in: a sphere's volume **0.99038 / 0.99760 / 0.99940** at 24/48/96 cells (improving under refinement, which is the half that says it is discretisation), every one of 11,970 edges shared by exactly two triangles, the worst normal against the true outward radius **1.000000**, and a revolved tube against Pappus at **0.99990**. **Orientation comes from the field, not the winding**: each normal is the gradient of the same signed distance that defined the surface, and triangles are flipped to agree — which is needed because `Contours` emits deliberately undirected segments, and a sign error there gives a shape lit from inside that looks like a hole.
+  **Surface nets rather than marching cubes**, checked against closed forms the code had no part in: a sphere's volume **0.99038 / 0.99760 / 0.99940** at 24/48/96 cells (improving under refinement, which is the half that says it is discretization), every one of 11,970 edges shared by exactly two triangles, the worst normal against the true outward radius **1.000000**, and a revolved tube against Pappus at **0.99990**. **Orientation comes from the field, not the winding**: each normal is the gradient of the same signed distance that defined the surface, and triangles are flipped to agree — which is needed because `Contours` emits deliberately undirected segments, and a sign error there gives a shape lit from inside that looks like a hole.
 
-  **Two colour scales, and the potential one is centred on earth.** Energy is sequential and gets viridis; a potential is signed and gets a diverging ramp **symmetric about zero**, because stretching a ramp across the observed range puts the neutral colour at the arithmetic middle — 250 V for a lens holding 0 and 500 — and an earthed tube would be painted the same blue as a genuinely negative one. Earth is the value a reader looks for first. **An electrode is coloured by the peak its drive reaches**, not the DC it sits at: the sixth appearance of that mistake, guarded by a test this time.
+  **Two color scales, and the potential one is centered on ground.** Energy is sequential and gets viridis; a potential is signed and gets a diverging ramp **symmetric about zero**, because stretching a ramp across the observed range puts the neutral color at the arithmetic middle — 250 V for a lens holding 0 and 500 — and a grounded tube would be painted the same blue as a genuinely negative one. Ground is the value a reader looks for first. **An electrode is colored by the peak its drive reaches**, not the DC it sits at: the sixth appearance of that mistake, guarded by a test this time.
 
   **RND-8 withholds the paths and not the instrument.** A funnel drawn with no rings and no field is a picture of nothing at all, and the requirement was never about that.
 
-  **The geometry found a defect in the core.** Sampled over the whole solve domain at 48 cells a **1 mm plate is thinner than a cell**, so the three-dimensional example produced no conductors at all, silently. Fixed by extracting over the electrode's own bounding box — which needed `CompiledElectrode3D.Bounds` beside `Centre` and `CharacteristicSize`, because a caller switching on the shape is exactly what invariant 2 forbids and would need a new case in every caller when a fourth shape arrives.
+  **The geometry found a defect in the core.** Sampled over the whole solve domain at 48 cells a **1 mm plate is thinner than a cell**, so the three-dimensional example produced no conductors at all, silently. Fixed by extracting over the electrode's own bounding box — which needed `CompiledElectrode3D.Bounds` beside `Center` and `CharacteristicSize`, because a caller switching on the shape is exactly what invariant 2 forbids and would need a new case in every caller when a fourth shape arrives.
 
   **The view is adjustable and now says so**: Side / Top / Front / Iso / Fit, the view cube, and layer toggles for electrodes, field, paths and transparency. Rotate, pan and zoom always worked and nothing said so. **Named views matter more than the gestures for an instrument** — ion optics is read as an axial section and two transverse ones, and getting to one by dragging is approximate where a button is exact.
 
   **Twice a view could not be built until a command existed, and both times the command layer gained the capability rather than the window keeping it.** The model tree needed `einzel outline` — a window that parsed the document to build a tree would grow its own idea of what a model is, and the two would come to disagree. The viewport needed `ViewportCommand` — one that integrated its own trajectories would be a second transport implementation. That is Amendment 25 running in the direction it was not designed for, and it is the strongest evidence yet that AGT-2 is real: **an agent is better off because a window was built.**
 
-  **The colour scale is the viewport's own finding.** §16 asks for bundles coloured by energy, and a scale taken per path gives every ion the same colours whatever its energy — two ions a kilovolt apart look identical and the picture says they were the same. `ViewportOutcome` reports the range over the whole bundle, once. Same failure as the animation's contour levels in the other axis, where anchoring per frame made a film of a spreading packet show a packet doing nothing. **The discriminating test is not "wider than the widest single path"** — that margin is 1.5e-5 on a packet launched from rest — but that **no single path owns both ends of the scale**, which any per-path anchoring fails whatever the magnitudes are. A degenerate range gives a half, not a division: a monoenergetic beam in a field-free drift is the simplest model anyone writes, and dividing by a zero width paints the bundle NaN.
+  **The color scale is the viewport's own finding.** §16 asks for bundles colored by energy, and a scale taken per path gives every ion the same colors whatever its energy — two ions a kilovolt apart look identical and the picture says they were the same. `ViewportOutcome` reports the range over the whole bundle, once. Same failure as the animation's contour levels in the other axis, where anchoring per frame made a film of a spreading packet show a packet doing nothing. **The discriminating test is not "wider than the widest single path"** — that margin is 1.5e-5 on a packet launched from rest — but that **no single path owns both ends of the scale**, which any per-path anchoring fails whatever the magnitudes are. A degenerate range gives a half, not a division: a monoenergetic beam in a field-free drift is the simplest model anyone writes, and dividing by a zero width paints the bundle NaN.
 
-  **Viridis, and the reason is not taste.** A rainbow ramp has non-monotone lightness, so it invents boundaries where the data is smooth and collapses under the commonest colour vision deficiencies. The test asserts monotone Rec. 709 luminance over 65 samples, which is what stops it being "improved" into a rainbow later.
+  **Viridis, and the reason is not taste.** A rainbow ramp has non-monotone lightness, so it invents boundaries where the data is smooth and collapses under the commonest color vision deficiencies. The test asserts monotone Rec. 709 luminance over 65 samples, which is what stops it being "improved" into a rainbow later.
 
   **RND-8 is on the face of the window**, asked of `ITransportMode.ProducesTrajectories` rather than of the pressure — a viewport deciding from the pressure would re-derive a decision the mode owns. A diffusive model draws nothing and *says what it has instead*, because an empty viewport and one whose ions were all lost look identical and only one is a statement about the physics. The warnings say it first when they say it at all; a second paraphrase above the engine's own words reads as two separate problems.
 
@@ -910,9 +910,9 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **Two limitations came with it, both recorded.** The bootstrap is **inconsistent for extreme-order statistics** - the error on a range went 0.181/0.313/0.225 across a sixteenfold sample increase - which matters because "the widest entry radius that still arrives" is one, and this project already replaced such a measurement after it gave 0.65 mm on one radius grid and 0.20 mm on another. And it **must not be applied to the deterministic energy sweep**: without a declared cloud the acceptance is scanned evenly and seed-free, a designed scan rather than a draw, and resampling it would report the scan's own spacing as an uncertainty - the confusion `DefaultEnergySpread`'s remarks were written to prevent.
 
-  **The regime inspector**, and the word that matters is *along*. REG-2's numbers are already computed on every run - at the **worst** point anywhere in the gas, which is right for a warning and useless for deciding what to change. `MeasureAt` reports one point, so "outside validity" becomes "outside validity between 12 and 31 millimetres". The two share a private core and are **bit-identical wherever the gas is uniform**, because a uniform gas makes them the same question; on a hundredfold density ramp they must differ, and do - **Kn 4.17 at the thin end against 0.042 at the thick**, free-molecular at one end and a continuum at the other in the same instrument, with E/N from 40000 down to 400 Td.
+  **The regime inspector**, and the word that matters is *along*. REG-2's numbers are already computed on every run - at the **worst** point anywhere in the gas, which is right for a warning and useless for deciding what to change. `MeasureAt` reports one point, so "outside validity" becomes "outside validity between 12 and 31 millimeters". The two share a private core and are **bit-identical wherever the gas is uniform**, because a uniform gas makes them the same question; on a hundredfold density ramp they must differ, and do - **Kn 4.17 at the thin end against 0.042 at the thick**, free-molecular at one end and a continuum at the other in the same instrument, with E/N from 40000 down to 400 Td.
 
-  **Three defects in my own first version of it, two of them repeats.** The path was flown in a **vacuum** - no collision sampler - and the gas numbers reported along it, the same silent substitution `RunCommand`'s own comment warns against; caught because `gas-flow-carry` came back with 2 samples instead of 128, since with no field the analytic drift crosses the whole metre in one step. A **diffusive** model was flown too, until RND-8 was asked of the mode rather than the pressure. And the excursion test used the funnel, which declares no gas, so it returned early and asserted nothing.
+  **Three defects in my own first version of it, two of them repeats.** The path was flown in a **vacuum** - no collision sampler - and the gas numbers reported along it, the same silent substitution `RunCommand`'s own comment warns against; caught because `gas-flow-carry` came back with 2 samples instead of 128, since with no field the analytic drift crosses the whole meter in one step. A **diffusive** model was flown too, until RND-8 was asked of the mode rather than the pressure. And the excursion test used the funnel, which declares no gas, so it returned early and asserted nothing.
 
   **The sequence editor**: the declared timeline, with what each phase *moves* rather than what it holds - a sequenced instrument repeats most of its state, so a table repeating every setting buries the rows that change. Bars proportional to duration, because a 2 us hold beside a 100 us flight is the shape of a pulsed extraction. Two things a reader would otherwise assume wrongly are stated: the last phase **holds** after the sequence ends, and a phase changing the transport mode is SEQ-1's conversion boundary.
 
@@ -932,15 +932,15 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **Then §16 contradicted a guard I had committed.** `SessionJournal` refused any edit that did not validate — my own choice, argued as "an unrunnable model is not one party's problem when another party is working from the same file". **Live validation makes that untenable**: a person typing 500 into a parameter bounded at 50 must see the tree standing with the complaint against it, not be prevented from typing. And refusing every invalid document forbids any edit *sequence* that passes through one — widening a bound and then setting a value beyond the old bound works in one order and is refused in the other, for no reason a person could infer.
 
-  The platform's own rule settles it, already written down four times over: **taint, never block**. `Check` now refuses only what does not *parse* — there is nothing there to be wrong, and no edit through the journal could have produced it — and validity is reported through `SessionJournal.Validate()` rather than enforced. **The shape that generalises**: a guard invented while building one feature, justified by a real argument, that is stricter than any requirement. It costs nothing until a later requirement needs the state it forbade. Guards written from first principles rather than from a requirement are worth re-reading when a new requirement arrives — the argument is usually still true and still outweighed.
+  The platform's own rule settles it, already written down four times over: **taint, never block**. `Check` now refuses only what does not *parse* — there is nothing there to be wrong, and no edit through the journal could have produced it — and validity is reported through `SessionJournal.Validate()` rather than enforced. **The shape that generalizes**: a guard invented while building one feature, justified by a real argument, that is stricter than any requirement. It costs nothing until a later requirement needs the state it forbade. Guards written from first principles rather than from a requirement are worth re-reading when a new requirement arrives — the argument is usually still true and still outweighed.
 
   Also caught: an outline test of mine passed for the wrong reason. It set `inscribedRadius` to 5.0, the template's existing value, so "the document changed" held only because the JSON round-trip reformats. Now 7.0, with an added assertion that everything **derived** from it moved too — which is the actual reason a parameter surface exists rather than a list of electrode settings.
 
-- **`idealQuadrupoleRf` — the only analytic driven field, and the format gap that blocked a corpus example.** Every driven field the format offered was *solved*, so a closed form written from the ideal quadrupole had nothing exact to be checked against: a solved rod geometry departs from the ideal by a few per cent, and asserting the ideal formula against it would state a modelling difference as arithmetic. The class had existed in `Einzel.Fields` since the Mathieu work and had simply never been reachable from a document. A zero *frequency* is refused (a static field wearing a drive's clothes, which would run quietly and give a quadrupole with no RF); a zero *amplitude* is allowed and is how a document says the generator is off.
+- **`idealQuadrupoleRf` — the only analytic driven field, and the format gap that blocked a corpus example.** Every driven field the format offered was *solved*, so a closed form written from the ideal quadrupole had nothing exact to be checked against: a solved rod geometry departs from the ideal by a few percent, and asserting the ideal formula against it would state a modeling difference as arithmetic. The class had existed in `Einzel.Fields` since the Mathieu work and had simply never been reachable from a document. A zero *frequency* is refused (a static field wearing a drive's clothes, which would run quietly and give a quadrupole with no RF); a zero *amplitude* is allowed and is how a document says the generator is off.
 
   It unblocked the driven diffusive pair. `rf-quadrupole-confined` and `rf-quadrupole-unconfined` differ in one number and each matches a **different** closed form: 200 V gives 0.13745984 mm against `sqrt(kT/(m omega_sec^2))` = **0.13746 (1.2e-6)**, and 0 V gives 1.301045 mm against `sqrt(seed^2 + 2Dt)` = 1.303075 (1.6e-3). Neither is worth much alone — a width matching one formula says nothing about whether the drive does anything.
 
-  **The well is collisional, which is what makes it sharp.** From m(v̇ + νv) = qE₀cos(Ωt) the depth is q E₀²/(4m(Ω²+ν²)) rather than Dehmelt's q E₀²/(4mΩ²), with ν = q/(mμ) from the declared mobility. At 1 mbar and 1 MHz that is ν/Ω = 0.34 and a suppression of 0.896, so **the collisionless formula is ten per cent away** — the check is on the collisional treatment, not merely on a pseudopotential existing. And `E0(r) = 2 V r / r0²`, not `V r / r0²`: the potential is V(x²−y²)/r0² and its gradient carries the factor of two, whose omission makes the answer exactly four times too small.
+  **The well is collisional, which is what makes it sharp.** From m(v̇ + νv) = qE₀cos(Ωt) the depth is q E₀²/(4m(Ω²+ν²)) rather than Dehmelt's q E₀²/(4mΩ²), with ν = q/(mμ) from the declared mobility. At 1 mbar and 1 MHz that is ν/Ω = 0.34 and a suppression of 0.896, so **the collisionless formula is ten percent away** — the check is on the collisional treatment, not merely on a pseudopotential existing. And `E0(r) = 2 V r / r0²`, not `V r / r0²`: the potential is V(x²−y²)/r0² and its gradient carries the factor of two, whose omission makes the answer exactly four times too small.
 
   Two mistakes worth keeping. The grid must hold an **eleven-fold range of width** — sized for the confined packet alone it clipped the unconfined one and reported it 9% narrow. And the fix over-corrected: 512 intervals where 256 was already enough, **four minutes against seventeen seconds** for the same answers to the same precision. Refining past what is needed is the reflex and here it bought nothing.
 
@@ -950,56 +950,56 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **The slot's gap is not its opening.** Ejection needs a hole in the inner electrode, declared as two segments with an angular gap — and the bounding bead at each end reaches into it by `rodRadius / innerArcRadius`, 14.5° a side, so a 27° gap is *closed*. Found by ejecting into it: before the slot existed the ion struck metal after exactly the inscribed radius of travel. **And it has to be a cooled ion**: at 439 m/s the packet drifts 12° along the arc while being pushed out and clips the far edge; at 62 m/s it leaves cleanly and reaches a plane 14 mm inside the arc in 4.29 µs.
 
-  **A launch direction had to become parametric** (schema 0.7). `VectorValue` has carried `Expression` since the parameter surface existed, citing §9's "every placement is a parametric expression, never a baked number"; `DirectionValue` never got it. A curved axis is the device that needs it — launching tangentially means a direction that depends on where round the arc you start, so with a literal, changing `arcHalfTurns` moves the geometry and leaves the launch pointing where it used to. It bit twice in one template, since the detector's *normal* has the same dependence. Same shape as `drivePhase` being a plain `double` until a travelling wave needed a ramp.
+  **A launch direction had to become parametric** (schema 0.7). `VectorValue` has carried `Expression` since the parameter surface existed, citing §9's "every placement is a parametric expression, never a baked number"; `DirectionValue` never got it. A curved axis is the device that needs it — launching tangentially means a direction that depends on where round the arc you start, so with a literal, changing `arcHalfTurns` moves the geometry and leaves the launch pointing where it used to. It bit twice in one template, since the detector's *normal* has the same dependence. Same shape as `drivePhase` being a plain `double` until a traveling wave needed a ramp.
 
-  **The curvature focuses the ejected packet — what the device is *for*, claimed in the template's prose from the day it was written and measured only now.** Every ion is pushed out along its own radius, so their velocities all point inward and the packet converges as it flies; a straight trap pushes every ion the same way and whatever length of trap they occupied they still occupy at the analyser. **The straight-trap comparison needs no run**: a parallel ejection is a rigid translation, and a translation preserves every distance, so it is exactly 1.0×.
+  **The curvature focuses the ejected packet — what the device is *for*, claimed in the template's prose from the day it was written and measured only now.** Every ion is pushed out along its own radius, so their velocities all point inward and the packet converges as it flies; a straight trap pushes every ion the same way and whatever length of trap they occupied they still occupy at the analyzer. **The straight-trap comparison needs no run**: a parallel ejection is a rigid translation, and a translation preserves every distance, so it is exactly 1.0×.
 
   | bend radius | launch extent | waist | convergence | focus at |
   | --- | --- | --- | --- | --- |
   | 15 mm | 1.331 mm | 0.0547 mm | **24.3×** | 25.94 mm = **1.73 R** |
   | 20 mm | 1.774 mm | 0.0852 mm | **20.8×** | 38.38 mm = **1.92 R** |
 
-  **The focus is not at the arc centre**, which is the part a design has to know: velocities aimed along radii meet there, one bend radius away, and the packet instead crosses the centre *still converging*. The slot is a lens as well as a hole — accelerated up to it, field-free after it, which is an aperture lens by construction. **A strength for it is deliberately not claimed**: a thin-lens fit to the shorter bend implies f_slot = −35.5 mm and predicts **46.0 mm** for the longer against a measured **38.4**, so the two are not one fixed lens and one variable one — the slot is declared as an *angle*, so its own opening scales with the bend too. The failed prediction is recorded because carrying it as a formula would be carrying a 17% error dressed as a model.
+  **The focus is not at the arc center**, which is the part a design has to know: velocities aimed along radii meet there, one bend radius away, and the packet instead crosses the center *still converging*. The slot is a lens as well as a hole — accelerated up to it, field-free after it, which is an aperture lens by construction. **A strength for it is deliberately not claimed**: a thin-lens fit to the shorter bend implies f_slot = −35.5 mm and predicts **46.0 mm** for the longer against a measured **38.4**, so the two are not one fixed lens and one variable one — the slot is declared as an *angle*, so its own opening scales with the bend too. The failed prediction is recorded because carrying it as a formula would be carrying a 17% error dressed as a model.
 
-  **Leaving the drive on refocuses the ejection, and does it through the cycle average.** 20.8× at 38.37 mm quiet, against 6.1–8.8× at 11.07–12.21 mm driven — three times sooner and two and a half times worse, so an analyser placed at the quiet focus would be in the wrong place. **The phase sweep refuted the guess that prompted it**: an ejection into a field reversing at 3 MHz looks like it should depend on where in the cycle the push arrived, and over a whole cycle the focus moves **1.10×** against the drive's own **3.14×**. So what acts is the pseudopotential, not the instantaneous field — the ion crosses ~17 RF periods reaching the waist, and the tenth that remains is the one partial cycle at the start.
+  **Leaving the drive on refocuses the ejection, and does it through the cycle average.** 20.8× at 38.37 mm quiet, against 6.1–8.8× at 11.07–12.21 mm driven — three times sooner and two and a half times worse, so an analyzer placed at the quiet focus would be in the wrong place. **The phase sweep refuted the guess that prompted it**: an ejection into a field reversing at 3 MHz looks like it should depend on where in the cycle the push arrived, and over a whole cycle the focus moves **1.10×** against the drive's own **3.14×**. So what acts is the pseudopotential, not the instantaneous field — the ion crosses ~17 RF periods reaching the waist, and the tenth that remains is the one partial cycle at the start.
 
-  **Three defects found getting there, none by a failing test.** The RF at 500 V against a 60 V push meant ions left at 11–23° off radial and four of five struck the slot — *a device driven outside the regime an effect lives in reports the effect's absence*. `ejectVolts` put the inner rod at −V, so an ion fell V through the slot and climbed the same V back out into the grounded interior, arriving with nothing left; it now pushes against **earth**, which leaves that space field-free, and field-free is where a converging packet converges. And **`slotHalfTurns` meant the gap between bead *centres*** rather than the opening between *surfaces* — 14.7° eaten a side, so 27° declared opened −2°. It now means the opening, which needed **`asinPi`** in the grammar: placing something by angle from a length ratio needs an inverse sine, in half turns so it composes with `cosPi`/`sinPi` and no `pi` appears in a document. Fourth device to find a gap one level down, and the fourth time it was a *function* rather than an abstraction.
+  **Three defects found getting there, none by a failing test.** The RF at 500 V against a 60 V push meant ions left at 11–23° off radial and four of five struck the slot — *a device driven outside the regime an effect lives in reports the effect's absence*. `ejectVolts` put the inner rod at −V, so an ion fell V through the slot and climbed the same V back out into the grounded interior, arriving with nothing left; it now pushes against **ground**, which leaves that space field-free, and field-free is where a converging packet converges. And **`slotHalfTurns` meant the gap between bead *centers*** rather than the opening between *surfaces* — 14.7° eaten a side, so 27° declared opened −2°. It now means the opening, which needed **`asinPi`** in the grammar: placing something by angle from a length ratio needs an inverse sine, in half turns so it composes with `cosPi`/`sinPi` and no `pi` appears in a document. Fourth device to find a gap one level down, and the fourth time it was a *function* rather than an abstraction.
 
-  **C-trap to orbital analyser, as far as it can go: the handover is one number.** The two cannot share a document, so what is measured instead is what one delivers against what the other needs — and **the currency is time, not space**, because in a quadro-logarithmic field the axial frequency depends on nothing but m/q (pinned directly in `QuadroLogarithmicFieldTests`). The analyser is indifferent to orbit radius, axial amplitude and energy; two ions at one frequency still cancel if they start at different *phases*, and phase is set by when an ion arrived. So the injection specification is the packet's arrival spread over the axial period — both numbers taken from the shipped templates rather than written down here.
+  **C-trap to orbital analyzer, as far as it can go: the handover is one number.** The two cannot share a document, so what is measured instead is what one delivers against what the other needs — and **the currency is time, not space**, because in a quadro-logarithmic field the axial frequency depends on nothing but m/q (pinned directly in `QuadroLogarithmicFieldTests`). The analyzer is indifferent to orbit radius, axial amplitude and energy; two ions at one frequency still cancel if they start at different *phases*, and phase is set by when an ion arrived. So the injection specification is the packet's arrival spread over the axial period — both numbers taken from the shipped templates rather than written down here.
 
   | | arrival spread | of a period | coherence |
   | --- | --- | --- | --- |
-  | analyser axial period | 3.1983 µs | — | — |
+  | analyzer axial period | 3.1983 µs | — | — |
   | ejected, drive off | **60.02 ns** | 1.88% | **0.9990** |
   | ejected, drive on | 170.93 ns | 5.34% | 0.9893 |
 
-  **What it deliberately does not show is that the curvature delivers that coherence.** Every ion sits the same distance from the rods bent or straight, so they fall through the same potential either way and a straight trap would arrive just as together — the 60 ns is the *slot's* fringe, not the bend. The curvature buys the other thing: a packet 20.8× narrower in space, which is about passing an entrance aperture. And in this field a spatially broad packet is **not** a dephased one, since the frequency is exactly amplitude-independent; a real analyser's imperfections give compactness a second job that this model does not have and should not be read as having.
+  **What it deliberately does not show is that the curvature delivers that coherence.** Every ion sits the same distance from the rods bent or straight, so they fall through the same potential either way and a straight trap would arrive just as together — the 60 ns is the *slot's* fringe, not the bend. The curvature buys the other thing: a packet 20.8× narrower in space, which is about passing an entrance aperture. And in this field a spatially broad packet is **not** a dephased one, since the frequency is exactly amplitude-independent; a real analyzer's imperfections give compactness a second job that this model does not have and should not be read as having.
 
   **What cannot be done yet: the two instruments in one document.** Analytic fields fill all space, and the quadro-logarithmic potential grows as z², so an orbital trap declared beside its C-trap puts an enormous field across it. Two *solved* elements compose correctly, each bounded by its own domain — so the gap is specifically that an exact analytic field cannot be one element of a beamline, and the exactness is why anyone would want it there. SPEC.md Amendment 32.
 
-- **Ion processor to a multi-reflection analyser: the second handover, and the crossing where the binding limit changes hands.** Same shape as the C-trap's — a trap accumulates and cools, then pulses into an analyser — with the shipped `rectilinear-trap` and the shipped mirror pair, both solved. **Not** a model of a particular instrument: an asymmetric-track analyser gets its reflection count from a slow drift along the mirror axis, and nothing here models that drift.
+- **Ion processor to a multi-reflection analyzer: the second handover, and the crossing where the binding limit changes hands.** Same shape as the C-trap's — a trap accumulates and cools, then pulses into an analyzer — with the shipped `rectilinear-trap` and the shipped mirror pair, both solved. **Not** a model of a particular instrument: an asymmetric-track analyzer gets its reflection count from a slow drift along the mirror axis, and nothing here models that drift.
 
-  **Turn-around is the part of the arrival spread no analyser can undo.** Mirrors refocus energy spread; ions that left at different *instants* stay apart for the whole flight. So R = t/(2Δt) grows linearly with flight time while the mirror's own aberration limit does not grow at all.
+  **Turn-around is the part of the arrival spread no analyzer can undo.** Mirrors refocus energy spread; ions that left at different *instants* stay apart for the whole flight. So R = t/(2Δt) grows linearly with flight time while the mirror's own aberration limit does not grow at all.
 
   | | | | |
   | --- | --- | --- | --- |
-  | trap turn-around | **4.220 ± 0.067 ns** (2,000 ions) | analyser period | 55.9366 µs/oscillation |
-  | analyser energy limit, ±3% | R = 321,018 | cap to cap | 767.0 mm |
+  | trap turn-around | **4.220 ± 0.067 ns** (2,000 ions) | analyzer period | 55.9366 µs/oscillation |
+  | analyzer energy limit, ±3% | R = 321,018 | cap to cap | 767.0 mm |
 
   8 oscillations (12.3 m) gives R = 53,015; 16 (24.5 m) gives 106,029. **The two limits cross at 48 oscillations** — 2.7 ms, 74 m — so every practical instrument sits below it and **the turn-around is the thing to improve**, not the mirror.
 
-  **One number there is arithmetic wearing a measurement's clothes.** The aberration limit is 321,018 at 3, 6 *and* 12 oscillations, identical to the digit, because `MirrorPair.Fly` computes one period and multiplies rather than stitching legs. So the flatness confirms the arithmetic, not the physics; the physical claim underneath is that every oscillation is identical, which is **exactly what an asymmetric track gives up**. Unmeasured here, and labelled as such. And **the trap's own 241 ns arrival spread is the wrong number** — that is extraction-depth spread, which is an energy spread and is what mirrors are *for*; using it would understate the reachable R by two orders of magnitude.
+  **One number there is arithmetic wearing a measurement's clothes.** The aberration limit is 321,018 at 3, 6 *and* 12 oscillations, identical to the digit, because `MirrorPair.Fly` computes one period and multiplies rather than stitching legs. So the flatness confirms the arithmetic, not the physics; the physical claim underneath is that every oscillation is identical, which is **exactly what an asymmetric track gives up**. Unmeasured here, and labeled as such. And **the trap's own 241 ns arrival spread is the wrong number** — that is extraction-depth spread, which is an energy spread and is what mirrors are *for*; using it would understate the reachable R by two orders of magnitude.
 
-- **An analytic element can be bounded, so two instruments share a document (SPEC.md Amendment 32).** An analytic field has no extent, *because a formula does not* — so a quadro-logarithmic potential, which grows as z², puts an enormous field across the trap that injects it. Superposition was never the problem and the sequencer could always express the handover. **And the obvious escape does not exist**: declaring the analyser as *solved* geometry fails because its electrodes are equipotentials of the field they produce, so the profile is transcendental in r (Lambert W) and the 2-D shape vocabulary has no curve a document can name.
+- **An analytic element can be bounded, so two instruments share a document (SPEC.md Amendment 32).** An analytic field has no extent, *because a formula does not* — so a quadro-logarithmic potential, which grows as z², puts an enormous field across the trap that injects it. Superposition was never the problem and the sequencer could always express the handover. **And the obvious escape does not exist**: declaring the analyzer as *solved* geometry fails because its electrodes are equipotentials of the field they produce, so the profile is transcendental in r (Lambert W) and the 2-D shape vocabulary has no curve a document can name.
 
-  `region` on an analytic element is a box outside which it contributes nothing. Measured on a two-element document — an orbital analyser and an ordinary 1 kV/m accelerating section 75 mm downstream:
+  `region` on an analytic element is a box outside which it contributes nothing. Measured on a two-element document — an orbital analyzer and an ordinary 1 kV/m accelerating section 75 mm downstream:
 
   | in the second device | field along x |
   | --- | --- |
-  | analyser unbounded | **−1,499,000 V/m** |
-  | analyser bounded | **1,000.0 V/m**, exactly its own |
+  | analyzer unbounded | **−1,499,000 V/m** |
+  | analyzer bounded | **1,000.0 V/m**, exactly its own |
 
-  **On the axis it is worse than swamping**: unbounded, the second device has a line through it at which the model cannot be asked a question at all, because that line is the analyser's singular axis and a quadro-logarithmic field refuses a point there rather than returning a large one. Inside the region nothing changes, to the bit — the control that makes the rest mean anything. A **solved** element may not declare a region (already bounded by its own domain, and a document that says a thing twice can say it two ways); all six bounds are required, since "the axes I left out" is not how anyone reads a partly-filled box; a region with no extent is refused. `einzel schema` carries the whole thing **by reflection with no schema edit**, which is AGT-7 working rather than being claimed. `DrivenBoundedField` exists so the choice is made by what the field *is* — a plain wrapper round a driven field would have been the **sixth** appearance of "a time-varying quantity reached through a time-free interface answers at an arbitrary instant".
+  **On the axis it is worse than swamping**: unbounded, the second device has a line through it at which the model cannot be asked a question at all, because that line is the analyzer's singular axis and a quadro-logarithmic field refuses a point there rather than returning a large one. Inside the region nothing changes, to the bit — the control that makes the rest mean anything. A **solved** element may not declare a region (already bounded by its own domain, and a document that says a thing twice can say it two ways); all six bounds are required, since "the axes I left out" is not how anyone reads a partly-filled box; a region with no extent is refused. `einzel schema` carries the whole thing **by reflection with no schema edit**, which is AGT-7 working rather than being claimed. `DrivenBoundedField` exists so the choice is made by what the field *is* — a plain wrapper round a driven field would have been the **sixth** appearance of "a time-varying quantity reached through a time-free interface answers at an arbitrary instant".
 
   **The potential steps at the boundary, and measuring it corrected my own account of it.** A box is not an equipotential, so the potential does not match across it — from which I first concluded that a crossing ion gains or loses that energy. **It does not.** An ion is moved by the *field*, which is exactly the declared one on each side, so a bounded uniform field is an accelerating gap followed by a field-free drift:
 
@@ -1015,7 +1015,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   Three things the tests found, none of them the feature. **`FieldAssembly.Build` threw on any warning**, which collided with REG-2's "report whether or not it crosses a threshold" and would have made `Build` unusable for every composed beamline; its contract now refuses a `ValidityViolation` only — an unconverged solve means the numbers may not be the ones the document describes and a bare field has no envelope to carry that on, while a region's step is a consequence of geometry the author asked for. **The boundary sampler landed on the field's own singular axis**, so refused points are skipped *and counted*, with the count in the message, because a survey with holes in it should say how many. And **the region check sat behind the element compile**, so a solved element that was also invalid for another reason never reported that it may not declare a region — hiding one mistake behind another makes a document take two rounds to fix and gives no reason for the second.
 
-- **Every at-rest launch reported `energy drift 0.00E+000 relative (ACC-4 budget 1e-6)`, and it meant "not measured".** Found by checking the new region feature through `einzel run`, not by a failing test — and no test failed when it was fixed, which is how it survived. Drift is *relative*, so it needs a scale, and the scale is the ion's total energy at launch; an ion released from rest where the potential is zero has exactly zero, so the tracker returns without doing anything and the value stayed at the `0.0` it was initialised to. **The accelerating gap, the sequenced extraction, the Paul trap and the rectilinear trap were all affected**, and all are examples someone reads.
+- **Every at-rest launch reported `energy drift 0.00E+000 relative (ACC-4 budget 1e-6)`, and it meant "not measured".** Found by checking the new region feature through `einzel run`, not by a failing test — and no test failed when it was fixed, which is how it survived. Drift is *relative*, so it needs a scale, and the scale is the ion's total energy at launch; an ion released from rest where the potential is zero has exactly zero, so the tracker returns without doing anything and the value stayed at the `0.0` it was initialized to. **The accelerating gap, the sequenced extraction, the Paul trap and the rectilinear trap were all affected**, and all are examples someone reads.
 
   Now NaN, which the JSON surface already writes as absent and the printer now says in words — "no conserved scale, because the field does work or the ion started at rest at zero potential". The driven-field branch had used NaN for the same reason since RF landed, one `if` below the line that was wrong. **The sharp control is that being at rest is not what removes the scale**: an ion at rest 50 mm into a uniform field sits at −500 V, has 500 eV to be relative to, and reports 9.2e-16.
 
@@ -1025,34 +1025,34 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **And a run's exit code now asks whether the ENGINE finished, not whether the ion arrived.** A trap that works exited 4, because `MaximumFlightTimeReached` was not in the success set — the third occurrence of one pattern, after diffusive and sequenced runs, each fixed by widening a list of the outcome names known when it was written.
 
-  **Enumerating the corpus is what settled it, and it refuted my own first answer.** I had recorded that the fix could not be a third widening because "ended at the time limit, everything still inside" describes a held trap *and* a beamline that ran out of flight time, so the distinction was intent and therefore a schema question. **Six of the thirty-seven shipped examples exited 4 while behaving exactly as designed**, and they split two ways, not one: three end at a declared hold (`paul-trap-held`, `thermalisation`, `orbital-trap-frequency`) and three are deliberate losses that are the control halves of pairs (`paul-trap-ejected`, `quadrupole-rf-unstable`, `ion-funnel-no-rf`). The second kind ends `StruckElectrode`, which no amount of trap-versus-beamline intent would have fixed.
+  **Enumerating the corpus is what settled it, and it refuted my own first answer.** I had recorded that the fix could not be a third widening because "ended at the time limit, everything still inside" describes a held trap *and* a beamline that ran out of flight time, so the distinction was intent and therefore a schema question. **Six of the thirty-seven shipped examples exited 4 while behaving exactly as designed**, and they split two ways, not one: three end at a declared hold (`paul-trap-held`, `thermalization`, `orbital-trap-frequency`) and three are deliberate losses that are the control halves of pairs (`paul-trap-ejected`, `quadrupole-rf-unstable`, `ion-funnel-no-rf`). The second kind ends `StruckElectrode`, which no amount of trap-versus-beamline intent would have fixed.
 
-  So the shared property is not what the model is for: it is that **the engine finished in all six**, and the transmission, the itemised losses and `confined` say what became of the ion. What remains a failure is an integrator that gave up — a step-size underflow or an exhausted step budget — which leaves a trajectory stopping part way with no bound on how wrong it is. `TrajectoryOutcome.Completed()` is a switch with every case named and **a throw for the rest**, so a sixth outcome fails to compile until somebody decides which kind it is. Tested exhaustively over the enum, with a count guard, because a change that makes runs stop failing is exactly how an exit code becomes vacuous.
+  So the shared property is not what the model is for: it is that **the engine finished in all six**, and the transmission, the itemized losses and `confined` say what became of the ion. What remains a failure is an integrator that gave up — a step-size underflow or an exhausted step budget — which leaves a trajectory stopping part way with no bound on how wrong it is. `TrajectoryOutcome.Completed()` is a switch with every case named and **a throw for the rest**, so a sixth outcome fails to compile until somebody decides which kind it is. Tested exhaustively over the enum, with a count guard, because a change that makes runs stop failing is exactly how an exit code becomes vacuous.
 
   **And two warnings stopped claiming a validity violation on models behaving as designed.** `TRAJECTORY_INCOMPLETE` now grades by the same classification and says the run is complete and this is its result; `PEAK_UNRESOLVED` is `Qualified`, since a field-free slit's peak is degenerate *by construction* and the case where that means something went wrong has its own warning, `ensemble.degenerate`. Both still reported, both still non-suppressible. A false alarm on the class GRD-3 makes unsuppressible teaches readers to ignore the one class that must never be ignored.
 
   **And the obvious next step was measured and rejected.** Making the exit code also fail on a non-suppressible validity violation looks like the completion of this — an unconverged field is exactly "the engine did not compute what the document describes", and `Build` already refuses one. **Eleven of the thirty-seven examples carry a violation** (`mobility.outside` ×5, `spacecharge.ignored` ×4, `spacecharge.point` ×2, `rf.quiver`, `diffusion.implicit`), every one behaving as designed and asserting a closed form knowing the caveat applies. That would have failed 30% of the corpus against the 16% this fixed. **It also contradicts the doctrine**: taint, never block — a violation is how a caveat travels unsuppressibly, an exit code is how a command fails, and they are orthogonal on purpose. What stays open is one warning code, not a class: an unconverged field, where `Build` refuses and `run` does not.
 
-- **An orbital analyser's capture ramp is already expressible, which was the last thing assumed missing.** A real orbital trap does not switch on around an ion already in the right orbit — it takes a packet injected at a large radius and **ramps its voltage**, squeezing the orbit inward. Working out what a single document flying an ion from a C-trap into an analyser still needs, that looked like the gap. It is not: `curvature` is an expression over the parameter surface and a phase sets parameters, so the ramp costs nothing new.
+- **An orbital analyzer's capture ramp is already expressible, which was the last thing assumed missing.** A real orbital trap does not switch on around an ion already in the right orbit — it takes a packet injected at a large radius and **ramps its voltage**, squeezing the orbit inward. Working out what a single document flying an ion from a C-trap into an analyzer still needs, that looked like the gap. It is not: `curvature` is an expression over the parameter surface and a phase sets parameters, so the ramp costs nothing new.
 
   Measured against the control that matters — the same document with the ramp flattened, differing in two numbers: **4.711 mm apart after 6 µs**, 1001 steps against 644. A stiffer well is a faster orbit, so the step count moves in the direction that says which way the ramp went. Without the flat control a ramped run proves only that a model with a sequence in it runs.
 
   **What remains untested is whether capture can be TUNED** — matching injection radius, energy and timing to the ramp is a study rather than a feature, and so is how many phases approximate a smooth ramp closely enough.
 
-- **Extensions declare a licence, which is LIC-2's engine half.** An extension is third-party code run against this engine and LIC-1 is absolute about what may enter the default build, so somebody deciding whether to install one needs to know what it is offered under *before* they install it. The manifest carried trust level, versions and a compatible range, and nothing about the licence.
+- **Extensions declare a license, which is LIC-2's engine half.** An extension is third-party code run against this engine and LIC-1 is absolute about what may enter the default build, so somebody deciding whether to install one needs to know what it is offered under *before* they install it. The manifest carried trust level, versions and a compatible range, and nothing about the license.
 
-  `licence` on the manifest, scaffolded by `ext register` (the same argument as `init` writing a model that runs — a field that has to be added later is one that gets left out), and surfaced by `einzel ext list` in both forms. **The load-bearing half is the undeclared case**: it prints `NOT DECLARED` rather than being omitted, because the one extension worth asking about must not be the one whose line is shortest, and it is `null` in `--json` rather than a placeholder so a caller cannot mistake "did not say" for a licence it recognises. Absent, not zero — and it matters more here than usual, because the reader cannot recompute the answer for themselves.
+  `license` on the manifest, scaffolded by `ext register` (the same argument as `init` writing a model that runs — a field that has to be added later is one that gets left out), and surfaced by `einzel ext list` in both forms. **The load-bearing half is the undeclared case**: it prints `NOT DECLARED` rather than being omitted, because the one extension worth asking about must not be the one whose line is shortest, and it is `null` in `--json` rather than a placeholder so a caller cannot mistake "did not say" for a license it recognizes. Absent, not zero — and it matters more here than usual, because the reader cannot recompute the answer for themselves.
 
-  **An SPDX identifier by convention rather than by validation.** A checker that recognised some spellings and not others would report an unrecognised licence as no licence, which is exactly the failure the field exists to prevent.
+  **An SPDX identifier by convention rather than by validation.** A checker that recognized some spellings and not others would report an unrecognized license as no license, which is exactly the failure the field exists to prevent.
 
   What is left of LIC-2 is the extension manager *pane* — presentation over something that now works.
-- **`einzel estimate` costs a study, and the loop invariant that made every study dearer than it needed to be.** GRD-8 gates an operation above a cost threshold, and the operation anyone plans a multi-day job around is a **study** — a scan, a sweep, an optimisation, a boundary search. `estimate` took a model, so the number it gave was short by the evaluation count, silently, which is the worst direction for a number whose whole job is deciding whether to start.
+- **`einzel estimate` costs a study, and the loop invariant that made every study dearer than it needed to be.** GRD-8 gates an operation above a cost threshold, and the operation anyone plans a multi-day job around is a **study** — a scan, a sweep, an optimization, a boundary search. `estimate` took a model, so the number it gave was short by the evaluation count, silently, which is the worst direction for a number whose whole job is deciding whether to start.
 
   **The multiplier costs nothing, which is what makes this a defect rather than a limitation** — every driver states its own extent, so it is arithmetic over numbers already in the file. A ceiling is reported *as* a ceiling: a scan computes every point it declares, a search stops when it converges. **And the arithmetic is not the obvious one**: an evaluation solves once and flies every member through that one field, so a study is `evaluations x (solve + members x flight)`. Multiplying the model's own total by the evaluation count charges a whole solve per member — **4.8x over** at nine members.
 
   **The energy sweep was doing exactly that, and had been from the beginning.** `Setup` — and so `FieldAssembly` — was called *inside* the member loop, and an energy offset changes the launch speed and nothing whatever about the field. **249 ms per ion, flat, against a whole solve of 270.** The flatness is the tell: a per-ion cost that does not fall as ions are added is a per-ion fixed cost. Hoisting it gave **bit-identical values to the last digit** (90176.37243580694, 136915.00595510416, 123107.75087866254, 27.315480249008885) and took 21 ions from 5.23 s to 1.53 s.
 
-  **Nothing was wrong, which is why it survived.** Every number was right and a figure of merit is *supposed* to build a field. The behaviour was even written down — "an ensemble figure builds the field once per ion, so one draw emits the same code twenty-one times" — as a fact about warning counting rather than as a cost. **A cost is invisible to a suite that only checks answers.** And `FlyCloud`, ten lines down the same file, had always shared one field across a whole cloud: two loops over an ensemble in one class disagreeing about whether the field belongs inside the loop, with the correct one there to be copied.
+  **Nothing was wrong, which is why it survived.** Every number was right and a figure of merit is *supposed* to build a field. The behavior was even written down — "an ensemble figure builds the field once per ion, so one draw emits the same code twenty-one times" — as a fact about warning counting rather than as a cost. **A cost is invisible to a suite that only checks answers.** And `FlyCloud`, ten lines down the same file, had always shared one field across a whole cloud: two loops over an ensemble in one class disagreeing about whether the field belongs inside the loop, with the correct one there to be copied.
 
   **The saving is the solve, so it grows with it** — 3.4x on a 2-D mirror, approaching the member count on a volume geometry whose solve is seconds and whose flight is milliseconds. The 240-evaluation Astral search was paying **2,160 solves for 240 distinct fields**.
 
@@ -1060,15 +1060,15 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **The rate is now measured on this machine, on this geometry.** It was one hardcoded constant — 13 s per million nodes, from the 2-D templates on one developer's box — applied to volume solves too, where the stencil is 27-point and the coarse levels are Galerkin: on the C-trap that put a 5.9 s solve at **1.81 s**. The trajectory term is measured too, by a short pilot flight, and says which of two things happened — the whole flight where it finishes inside the window, otherwise scaled with the bias **named rather than corrected for**, because which limit binds (resolution or tolerance) depends on the model. End to end: **6.25 s estimated against 7.06 s actual**, where the same model was 1.81 s before.
 
-  **Pilots repeat while repeating is cheap.** A single timing of a short pilot is mostly jitting: the plane rate swung between **14.9 and 29.0** s per million nodes run to run, a factor of two straight into the estimate. Cheapest of up to five, stopping once the pilot has cost about a second — self-limiting in the right direction, since the short pilot is the noisy one and is cheap to repeat. Spread went to **2 per cent**.
+  **Pilots repeat while repeating is cheap.** A single timing of a short pilot is mostly jitting: the plane rate swung between **14.9 and 29.0** s per million nodes run to run, a factor of two straight into the estimate. Cheapest of up to five, stopping once the pilot has cost about a second — self-limiting in the right direction, since the short pilot is the noisy one and is cheap to repeat. Spread went to **2 percent**.
 
-  **A study that varies geometry varies its own cost, so the flight is sampled across the study's own declared range.** A mirror separation scan runs **2.2x** dearer at one end than the other because it crosses a focus, and costing at the declared values alone missed it by **0.57x**. Gated on the study declaring twenty evaluations, from the arithmetic rather than by taste: three samples cost about one and a half evaluations, 7 per cent of twenty and under one per cent of the hundreds an optimisation declares.
+  **A study that varies geometry varies its own cost, so the flight is sampled across the study's own declared range.** A mirror separation scan runs **2.2x** dearer at one end than the other because it crosses a focus, and costing at the declared values alone missed it by **0.57x**. Gated on the study declaring twenty evaluations, from the arithmetic rather than by taste: three samples cost about one and a half evaluations, 7 percent of twenty and under one percent of the hundreds an optimization declares.
 
   **Sampling a *fraction* of a flight is what makes it wrong, and I did that first.** A part-flight has to be scaled up, and the only length available to scale against is the declared **maximum** flight time — a ceiling, not an expectation. The nominal ion arrived inside the fraction and the extremes did not, so they were scaled by the whole ceiling: **3.4x over**. A sample now flies the whole flight at the real cell size, and nothing is extrapolated.
 
-  **And the mesh a solve gets is not the one the document asked for.** Each axis rounds its interval count up to a power of two, so **cost is a step function of the cell size** and the node count is the product of three such roundings. On a 635 x 48 x 350 mm analyser — the Astral's own aspect ratio — a requested 1 mm gives **0.62 x 0.75 x 0.68 mm and 34.2 M nodes where the request implies 10.7 M**, and asking for **1.5 mm costs 7.9x less**. Nothing about that is wrong: the mesh is finer than asked and never coarser. What was missing is that somebody planning a multi-day run could not see it. **The suggested size is evaluated with the grid's own arithmetic**, because the rule of thumb — twice the finest spacing — lands *exactly* on the power-of-two boundary and rounds the wrong side: 1.24 mm gave the identical mesh, a no-op that looked authoritative. The test asks for the suggested size and checks the node count falls by the promised factor: promised 7.9x, delivered 7.9x.
+  **And the mesh a solve gets is not the one the document asked for.** Each axis rounds its interval count up to a power of two, so **cost is a step function of the cell size** and the node count is the product of three such roundings. On a 635 x 48 x 350 mm analyzer — the Astral's own aspect ratio — a requested 1 mm gives **0.62 x 0.75 x 0.68 mm and 34.2 M nodes where the request implies 10.7 M**, and asking for **1.5 mm costs 7.9x less**. Nothing about that is wrong: the mesh is finer than asked and never coarser. What was missing is that somebody planning a multi-day run could not see it. **The suggested size is evaluated with the grid's own arithmetic**, because the rule of thumb — twice the finest spacing — lands *exactly* on the power-of-two boundary and rounds the wrong side: 1.24 mm gave the identical mesh, a no-op that looked authoritative. The test asks for the suggested size and checks the node count falls by the promised factor: promised 7.9x, delivered 7.9x.
 
-  **Measured honestly on that adversarial scan: 23.1 s estimated against 30.3 s of wall clock (0.76x)**, of which about 5 s is process start the estimate excludes by design — so **0.89x of the computation itself**, at a 1 per cent run-to-run spread. Process start and JIT stay excluded and stated: a fixed cost, negligible for a multi-day study and not for a thirty-second one. SPEC.md Amendment 33.
+  **Measured honestly on that adversarial scan: 23.1 s estimated against 30.3 s of wall clock (0.76x)**, of which about 5 s is process start the estimate excludes by design — so **0.89x of the computation itself**, at a 1 percent run-to-run spread. Process start and JIT stay excluded and stated: a fixed cost, negligible for a multi-day study and not for a thirty-second one. SPEC.md Amendment 33.
 
   **A measurement mistake worth keeping:** an end-to-end check timed a scan at 50.6 s against 31.0 s minutes earlier, which reads as the estimate being badly wrong. The full test suite was running in parallel. **A wall-clock comparison on a loaded machine measures the load**, and the estimate is the one number in this project most likely to be validated that way.
 
@@ -1116,9 +1116,9 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **One test lost its teeth to the change, which is the part worth keeping.** The second-channel check allowed 30 bytes a node, because a kept mask cost 105; with the cut links sparse a kept mask costs about 11, under that bound, and the test would have passed a regression it was written to catch. Tightening the bound to 14 was not enough on its own: at the 36 thousand nodes it ran at, the run-to-run swing was 8 bytes a node - as large as the leak it now had to see - and three correct runs read 8.0, 5.3 and **-0.1**, three leaking ones 19.3, 11.5 and 19.3. At 275 thousand nodes, after a warm-up build of each kind, it reads **7.9 correct and 18.9 with every channel's mask kept**, the same to the decimal on repeat; it costs a minute where it cost five seconds. A kept set of cut links alone is now 2 bytes a node, inside that noise, so the first-tier-JIT temporary that once held one is **defused by the store shrinking rather than caught**. **A bound written against an old size stops discriminating, silently, when a change makes the size smaller** - and a measurement sized to see the old signal may be too small to see the new one.
 
-- **A box may be tilted, and the Astral's convergence is the reason.** Every three-dimensional primitive is axis-aligned, which builds the devices §1's table asks for and cannot express one thing: a plate deliberately **not** parallel to another. An asymmetric-track analyser's two mirrors converge by a couple of hundred microns over a third of a metre, and that convergence is the **mechanism** rather than a tolerance — it is what makes the drift decelerate and reverse. Without it the model validates, solves, converges, and produces a drift that never reverses.
+- **A box may be tilted, and the Astral's convergence is the reason.** Every three-dimensional primitive is axis-aligned, which builds the devices §1's table asks for and cannot express one thing: a plate deliberately **not** parallel to another. An asymmetric-track analyzer's two mirrors converge by a couple of hundred microns over a third of a meter, and that convergence is the **mechanism** rather than a tolerance — it is what makes the drift decelerate and reverse. Without it the model validates, solves, converges, and produces a drift that never reverses.
 
-  **An attribute, not an abstraction — the fifth time.** After `log` for the Kingdon trap, trigonometry for the multipole guide, `asinPi` for the C-trap and a parametric `drivePhase` for the travelling wave. LIB-1 says to believe the signal when a device forces a change below `Einzel.Library`; each time it has been narrow and the abstraction has held. **A tilted box is a box**, so signed distance and first entry rotate the query into the box's own frame and run unchanged — a rotation is rigid, so a distance measured there is the distance in the world, and affine, so a segment fraction is preserved exactly. The only query that genuinely changes is the bounding box, which the shell extracts conductors over.
+  **An attribute, not an abstraction — the fifth time.** After `log` for the Kingdon trap, trigonometry for the multipole guide, `asinPi` for the C-trap and a parametric `drivePhase` for the traveling wave. LIB-1 says to believe the signal when a device forces a change below `Einzel.Library`; each time it has been narrow and the abstraction has held. **A tilted box is a box**, so signed distance and first entry rotate the query into the box's own frame and run unchanged — a rotation is rigid, so a distance measured there is the distance in the world, and affine, so a segment fraction is preserved exactly. The only query that genuinely changes is the bounding box, which the shell extracts conductors over.
 
   **Half turns, so 1.0 is 180° and a right angle is 0.5** — and a test caught me getting my own convention wrong, writing 0.25 and expecting a right angle. The same confusion had reached the validator's error message, where it would have taught it to whoever tripped the bound.
 
@@ -1133,20 +1133,20 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **A ladder rather than two points, and that is what found something.** Two tilts an octave apart gave **1.85** against 2 expected — a number one is tempted to explain as a second-order term. The ladder said otherwise: the ratio *rose* toward 2 as the tilt grew, which is the signature of an additive offset rather than a higher-order term, and the slope was dead constant at 0.0018 V/µm. The response was `0.031 + 0.0018 δ`, and the intercept survived down to a thousandth of a cell.
 
-  **It was the geometry, not the tilt: the plate faces sat exactly on grid nodes.** Moving every face a quarter cell off the lattice removed the intercept completely. The mechanism is recorded as a hypothesis — a node lying exactly on a Dirichlet surface is classified inside, so an arbitrarily small tilt moves the surface off that node on one side and not the other, a whole node's change in classification rather than a small change in a cut length. **The modelling rule that generalises: do not place a conductor face exactly on a cell boundary when the quantity of interest is a small geometric perturbation.**
+  **It was the geometry, not the tilt: the plate faces sat exactly on grid nodes.** Moving every face a quarter cell off the lattice removed the intercept completely. The mechanism is recorded as a hypothesis — a node lying exactly on a Dirichlet surface is classified inside, so an arbitrarily small tilt moves the surface off that node on one side and not the other, a whole node's change in classification rather than a small change in a cut length. **The modeling rule that generalizes: do not place a conductor face exactly on a cell boundary when the quantity of interest is a small geometric perturbation.**
 
-  **And the control proved less than it appeared to.** The parallel pair reports 7e-15 V, which reads as "the mesh is clean" — but the untilted problem is *exactly* symmetric, so it would report zero however badly discretised or converged it was. A control that cannot fail for the reason you are worried about is not a control for that reason. SPEC.md Amendment 34.
+  **And the control proved less than it appeared to.** The parallel pair reports 7e-15 V, which reads as "the mesh is clean" — but the untilted problem is *exactly* symmetric, so it would report zero however badly discretized or converged it was. A control that cannot fail for the reason you are worried about is not a control for that reason. SPEC.md Amendment 34.
 
 
-- **A volume solve may declare a face a mirror, and an ion drifting backwards is what found it.** `DirichletMask3D` has carried all six faces as settable conditions since the 3-D solver was written, and `OperatorStencil3D` honours them — **and no document could ask for one**. The plane path has had `rightEdge` throughout. Same shape as `ITransportMode` named only in a csproj, and `drivePhase` a plain double until a travelling wave needed a ramp.
+- **A volume solve may declare a face a mirror, and an ion drifting backwards is what found it.** `DirichletMask3D` has carried all six faces as settable conditions since the 3-D solver was written, and `OperatorStencil3D` honors them — **and no document could ask for one**. The plane path has had `rightEdge` throughout. Same shape as `ITransportMode` named only in a csproj, and `drivePhase` a plain double until a traveling wave needed a ramp.
 
-  **A grounded domain boundary is a third electrode**, which this project already documented for the parallel-plate example. A stripe electrode running the length of an analyser's drift makes the field independent of the drift direction, so grounding those faces imposes an axial field the real instrument does not have. Measured on two rails spanning their domain in z: **−62,577 V/m of axial field with the faces grounded, −0.0000 with them mirrored.** The control matters — a mirrored solve reporting zero proves nothing unless the grounded one is large.
+  **A grounded domain boundary is a third electrode**, which this project already documented for the parallel-plate example. A stripe electrode running the length of an analyzer's drift makes the field independent of the drift direction, so grounding those faces imposes an axial field the real instrument does not have. Measured on two rails spanning their domain in z: **−62,577 V/m of axial field with the faces grounded, −0.0000 with them mirrored.** The control matters — a mirrored solve reporting zero proves nothing unless the grounded one is large.
 
   **Found by an ion going the wrong way.** An Astral skeleton at a 3.5% injection angle should drift at +1375 m/s; it measured **−480**. With the faces mirrored it drifts at **1374 m/s against a predicted 1374**, and z-invariance is exact — the off-axis transverse field is **−31,804.2225 V/m at both 5 mm and 20 mm from the face**, to the digit.
 
   **The invariance check was vacuous first**, sampled on the axis where two symmetric rails give zero transverse field by symmetry: 0 compared with 0, which passes against a solve with no z-invariance at all. Off-axis it discriminates.
 
-- **The 3-D Astral skeleton flies, and the second bug was the mirrors being inside-out.** Depth must be measured from each mirror's **mouth** inward, so U4 (+6012 V, the reflector) sits furthest from the beam and U1 (−7360 V, accelerating) nearest it. Measuring from x = 0 put the reflector at the mouth, so the ion met +6012 V on arrival instead of being accelerated in; with the grounded faces as well it escaped to **x = 4643 mm in a 635 mm analyser** and coasted, which is where 20,000,000 steps went.
+- **The 3-D Astral skeleton flies, and the second bug was the mirrors being inside-out.** Depth must be measured from each mirror's **mouth** inward, so U4 (+6012 V, the reflector) sits furthest from the beam and U1 (−7360 V, accelerating) nearest it. Measuring from x = 0 put the reflector at the mouth, so the ion met +6012 V on arrival instead of being accelerated in; with the grounded faces as well it escaped to **x = 4643 mm in a 635 mm analyzer** and coasted, which is where 20,000,000 steps went.
 
   | | |
   | --- | --- |
@@ -1158,7 +1158,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **And the cost picture is the opposite of what the broken run suggested.** That run spent 94% of its time flying, because the escaped ion coasted for 20,000,000 steps. Working, at a 4 mm cell in Release: **solve 5.298 s (94.3%), flight 0.321 s** — and the gap widens with refinement, since node count goes as 1/cell³ while step count goes as 1/cell. The solve is healthy rather than pathological (3 levels, limited by the thin 17-node axis; 13 cycles; factor 0.20; ~52 M node-updates/s on one core). **A number measured on a broken model describes the bug, not the instrument** — and it had already reached a planning document and inverted a priority there.
 
-  **What it did not yet show** was 24 oscillations: at 3.5% the ion crossed the drift in **3.77**, because getting 24 needs the drift to **reverse** and the mirror convergence was not modelled at that point. ~~So the oscillation count is the first real test of the tilt.~~ **It was, and it passed** — see the reversal bullet below, and `docs/device-templates.md` for where the model now stands.
+  **What it did not yet show** was 24 oscillations: at 3.5% the ion crossed the drift in **3.77**, because getting 24 needs the drift to **reverse** and the mirror convergence was not modeled at that point. ~~So the oscillation count is the first real test of the tilt.~~ **It was, and it passed** — see the reversal bullet below, and `docs/device-templates.md` for where the model now stands.
 
   **And a trap of my own, in the reader rather than the engine.** A probe read `flightTimeSeconds` from `--json` and printed **0.000 µs** for a 120 µs flight: there is no such key, because `flightTime` is a GRD-1 envelope, and `dict.get(k) or 0` turned the miss into a plausible zero. GRD-1 prevents the engine emitting a bare number; nothing stops a consumer reintroducing one.
 
@@ -1182,11 +1182,11 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
 - **A volume solve invented a field outside its own box, and the mirror found it.** Adding `reflectAboutX` to `solve3d` looked like a one-line change and came back **double**: superposition adding two contributions where it should take a union. The union works only if each half contributes nothing outside its domain — which `SolvedField2D` has always done and `SolvedField3D` never did. It called the tricubic unconditionally, and a tricubic asked for a point it was never fitted over continues the cubic. On a 20 mm box holding one plate at **100 V**: **−486,643 V at 8.1 MV/m** 180 mm outside, four orders past the applied potential.
 
-  **It had already been observed and misread**: the Astral skeleton's escaped ion, found 4,643 mm from a 635 mm analyser, was written down as "coasting". It was being accelerated by a field nobody declared.
+  **It had already been observed and misread**: the Astral skeleton's escaped ion, found 4,643 mm from a 635 mm analyzer, was written down as "coasting". It was being accelerated by a field nobody declared.
 
   Bounded, the mirrored half reproduces the full solve to **0.00000 V of 100 applied**, and on the Astral gives the same flight — **120.0580 µs both ways** — for **1.90x** less solve, at the same 13 cycles and the same 0.1997 convergence factor.
 
-- **The Astral's drift decelerates and reverses.** The convergence is the mechanism, and it is now measured with a clean control. Per 40 mm segment, parallel boards give **1374.34 m/s in every segment, to the last digit** — a translationally invariant analyser has no axial force — while 800 µm of convergence decelerates monotonically to 1174 m/s, decrements growing 11, 30, 38, 48, 73.
+- **The Astral's drift decelerates and reverses.** The convergence is the mechanism, and it is now measured with a clean control. Per 40 mm segment, parallel boards give **1374.34 m/s in every segment, to the last digit** — a translationally invariant analyzer has no axial force — while 800 µm of convergence decelerates monotonically to 1174 m/s, decrements growing 11, 30, 38, 48, 73.
 
   Pushed further it turns around: at 1° injection and 800 µm the ion goes out to z = 321 mm, stops, and comes back, and the flat −843 m/s at the end is it coasting *outside* the box, which is only true because of the fix above.
 
@@ -1204,11 +1204,11 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   Senko and Syka (JASMS 2002) - the ancestor of the Velos dual-pressure design and the Stellar
   front end - has hyperbolic rods with 0.25 mm ejection slits and the x pair moved out
   0.75 mm. **The released instrument ejects radially both ways, a slit in each x rod with a
-  detector behind each**; the paper's device is the prototype, cuts one, measures 44 per cent
-  scan-out on it and predicts 88 for the pair. Not awkward to write in rectangle and disc: **not expressible at all**. LIB-1's
+  detector behind each**; the paper's device is the prototype, cuts one, measures 44 percent
+  scan-out on it and predicts 88 for the pair. Not awkward to write in rectangle and disk: **not expressible at all**. LIB-1's
   signal fired for the sixth time, and for the first time asked for a shape: `polygon`, any
   closed outline at one potential, with a closed-form signed distance and first crossing so
-  its faces are cut cells like a disc's. A square as four vertices solves to the rectangle's
+  its faces are cut cells like a disk's. A square as four vertices solves to the rectangle's
   field to 1e-13; a rod as two halves meeting on a line solves to the whole rod to the bit,
   which is how a slotted rod is written so that a slot of zero height is a rod. Schema 0.9.
 
@@ -1223,7 +1223,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   document with round rods loses it in 3 µs. The 0.75 mm stretch weakens the quadrupole term
   to **0.822 of the ideal formula's** (multipoles: A2 20.55 against 24.98 V per 100 V applied),
   so "0.92" was 0.757. The paper's own q scale is the effective one - it quotes 368 kHz at
-  q = 0.83, the ideal beta to a tenth of a per cent - as every trap's is, since q is inferred
+  q = 0.83, the ideal beta to a tenth of a percent - as every trap's is, since q is inferred
   from frequency and not from metal. **A single slit's fault is a dipole** (1.26e-3 of A2)
   and a hexapole (1.84e-4) the symmetric stretch cannot touch - **and the second slit cancels
   both** (2.8e-15, 8.6e-16), because a slit in each x rod is symmetric about x. So that fault
@@ -1243,14 +1243,14 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **What it does not reproduce: passage through the slot.** With a 0.25 mm channel straight
   through the rod, 1 of 45 ions ejected toward it reached the detector; the rest struck the
-  channel walls one to four millimetres in, at |y| = 0.125 exactly. The slot mouth is a
+  channel walls one to four millimeters in, at |y| = 0.125 exactly. The slot mouth is a
   diverging aperture lens for an ion leaving a 5e5 V/m field into a field-free channel, and
   the channel tolerates 0.02 rad against a beam of 0.05 to 0.15. The paper does not give the
   slot's profile; the template carries a channel depth and a relief as named guesses (0.5 mm,
   then eightfold), which passes 9 of 20 against 0. **A sensitivity, not a prediction.**
 
   **And the dual-pressure question, asked of the pressure alone, goes the other way.** The
-  Velos analyser cell runs near 5.3e-4 mbar and its paper credits the lower pressure with
+  Velos analyzer cell runs near 5.3e-4 mbar and its paper credits the lower pressure with
   higher resolution at a given rate. Changing only the helium at the 2002 settings broadens
   m/z 524 from **0.62 to 1.44 u** and 1522 from 0.54 to 0.90; doubling the rate at 3 mTorr
   costs less (0.62 to 0.90). The gas damps each ion's own phase before the excitation grows
@@ -1284,7 +1284,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   Its scan at the paper's 33 / 67 / 125 / 200 kDa/s at m/z 622 gives **0.19 / 0.14 / 0.15 /
   0.15 u** (48 ions, kernel-density FWHM) against the paper's ~0.35 / 0.5 / 0.7 / 1.0 Th: a
   floor, since an ideal trap with a cold cloud ejects within a few RF cycles and none of the
-  instrument's broadenings (a millimetre cloud, amplitude noise, real machining) is in the
+  instrument's broadenings (a millimeter cloud, amplitude noise, real machining) is in the
   template. Two things a fast scan needs: the ramp must run through the stability edge, and
   ions leaving through a slot with no detector behind it must strike something - both
   templates now carry grounded housing walls, because the domain edge is a boundary condition
@@ -1294,8 +1294,8 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   given a length along an axis, with the same vertex runs, an exact signed distance and first
   crossing; a square prism is a box to 3e-18 m and to the bit in a solve. `linear-ion-trap-3d`
   extrudes the same half-rods into the paper's 12 / 37 / 12 mm sections with a 2 mm-aperture
-  lens at each end. The end sections 3 V above the centre make a **2.9 V well** that holds a
-  300 K ion within **8.7 mm** of the centre (17.1 mm with 20 V lenses alone), where the
+  lens at each end. The end sections 3 V above the center make a **2.9 V well** that holds a
+  300 K ion within **8.7 mm** of the center (17.1 mm with 20 V lenses alone), where the
   excitation is uniform to below 0.001 % and carries 0.17 % of axial component - the paper's
   figure 2 as numbers. **The end offset is common, not quadrupolar**: x up and y down is a
   change of Mathieu a, zero on the axis, and makes no well; the first draft had that.
@@ -1311,7 +1311,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   is not the cube of its length: the radius rule's number to the bit for a ball, an order of
   magnitude smaller for the line, inside the transverse size at about 2,200 macroparticles
   rather than 1.6 million. **With the force on the peak does not move**: 400 macroparticles
-  for up to 400,000 ions in a half-millimetre line, scanned at 16,700 u/s in vacuum, shift
+  for up to 400,000 ions in a half-millimeter line, scanned at 16,700 u/s in vacuum, shift
   each ion's ejection by a tenth of a unit with no common direction and the median by under
   0.1 u. The cloud size is an input to a run with no gas, and the shift goes as the
   density; a cooled cloud of that population would sit inside about 60 µm, seventy times
@@ -1324,7 +1324,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   ends as a cross-section does, its end state joining the states gathered for the channel
   decomposition so a ramp from zero has its pattern solved. Twelve ions at 16,700 u/s eject
   at effective q **0.8703 against the cross-section's 0.8685** in the same run, and the
-  0.2 % is the field: the centre section's quadrupole term is **0.8207 of ideal at the
+  0.2 % is the field: the center section's quadrupole term is **0.8207 of ideal at the
   0.5 mm cell** (0.8109 at 1 mm, converging upward) against the cross-section's 0.8223, and
   the same at the section's middle and a quarter of the way to its end.
 
@@ -1334,12 +1334,12 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   on the earliest collision anywhere in the packet. A 1 mm slice of the trap's cloud - 240
   macroparticles, 50 µm across - cooled 1.5 ms in 4 mTorr of helium (560 collisions each)
   and scanned at 16,700 u/s with the packet pushing on itself shifts by **-0.001 / +0.001 /
-  +0.011 u at 480 / 2,400 / 9,600 ions per millimetre** against the unpushed control, and
-  does not broaden; an LTQ's cloud runs at 300-3,000 per millimetre. **The reason is the
-  generalised Kohn theorem**: a dipole excitation drives the centre of mass, and in a field
-  linear in position the centre of mass does not feel the mutual force - pair forces cancel
+  +0.011 u at 480 / 2,400 / 9,600 ions per millimeter** against the unpushed control, and
+  does not broaden; an LTQ's cloud runs at 300-3,000 per millimeter. **The reason is the
+  generalized Kohn theorem**: a dipole excitation drives the center of mass, and in a field
+  linear in position the center of mass does not feel the mutual force - pair forces cancel
   by the third law. Checked directly: a packet in an ideal RF quadrupole pushed hard enough
-  to scatter its members by 18 mm moves its centre of mass by **1.8e-14 m**. So a
+  to scatter its members by 18 mm moves its center of mass by **1.8e-14 m**. So a
   space-charge shift of a resonance-ejection peak lives in the anharmonic part of the field
   and in the ejecting ion's view of the cloud it leaves, and in this trap both are under a
   hundredth of a unit. What a cross-section cannot hold is the cloud's axial extent - a
@@ -1362,11 +1362,11 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **The two questions are asked separately.** Whether the ring stack makes the field its
   potentials imply is geometry: the solved balance point is **21.1036 mm against a closed-form
-  21.1169**, 0.06 per cent. Whether the density settles where the *solved* field balances the
-  gas is physics, asked against that solved point so a discretisation error cannot hide in
-  it: **21.1041 mm, one micrometre**. Three mobilities park in inverse proportion to 0.17 per
-  cent. The field peaks at **41.2 mm of 46.6**, because the exit element flattens the gradient
-  as it is approached, so 88 per cent of the metal is analyser and the widest mobility it
+  21.1169**, 0.06 percent. Whether the density settles where the *solved* field balances the
+  gas is physics, asked against that solved point so a discretization error cannot hide in
+  it: **21.1041 mm, one micrometer**. Three mobilities park in inverse proportion to 0.17
+  percent. The field peaks at **41.2 mm of 46.6**, because the exit element flattens the gradient
+  as it is approached, so 88 percent of the metal is analyzer and the widest mobility it
   holds is set by that peak. Two things the geometry taught: the solve's own grounded edge
   reversed the gradient over the last 8 mm until entrance and exit elements at the end
   potentials stood in for the funnels — and their **length** is load-bearing, a tube shorter
@@ -1385,7 +1385,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   the settling time `L²/2KV` is 0.4-0.8 ms against an 8 ms ramp and the packet lags the
   sliding balance. That time constant is confirmed independently: three packets released
   from one point and read after a millisecond sit where `7 mm · exp(−1 ms/τ)` puts them, to
-  a twentieth of a millimetre. `run --json` reports `meanArrivalUs`/`arrivalSpreadUs` and
+  a twentieth of a millimeter. `run --json` reports `meanArrivalUs`/`arrivalSpreadUs` and
   writes the whole spectrum as `<name>.arrivals.csv`.
 
   **But 45 of 97,770 ions arrived, and the most mobile ion none.** This stage carries no RF,
@@ -1434,7 +1434,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   the 0.5 mm-gap fraction as a `fitted` parameter with a test tying it to the solve.
 
   **With it on, measured over a 600 µs hold**: the bore takes **0.0000 %** of the density
-  against 26.0 % without; the packet centre moves 0.4 µm, since the RF has no axial
+  against 26.0 % without; the packet center moves 0.4 µm, since the RF has no axial
   component; and the rms radius is **0.3406 mm against 0.3423** for Boltzmann in the
   collisional well — and **0.2805** for the collisionless one. The well is exactly harmonic
   and Scharfetter-Gummel's equilibrium is exactly Boltzmann, so the width is a closed form
@@ -1447,7 +1447,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   quiver. The check is about the representation of the *oscillating* field, so it now asks
   `OscillatingResolutionLength`: infinite for an analytic drive, the solve cell for a solved
   one, and never the DC gradient's. The funnel warns as before. Two conventions are stated
-  as choices: "200 Vpp" read as ±100 V per segment with neighbours in antiphase, and a 0.5 mm
+  as choices: "200 Vpp" read as ±100 V per segment with neighbors in antiphase, and a 0.5 mm
   segment gap the papers do not give.
 
   **Confined, the scan delivers every ion, and the wall was never moving the peak.** The
@@ -1457,7 +1457,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   K × 0.75 / 1.0 / 1.5 at 50 m/s of gas and 7.5 V/ms, against the register's law's
   24 / 19 / 14 with a guessed plateau length, the `K^(-3/4)` trend present; Hernandez's
   100-250 is at 1.5-2.6× the gas speed and R goes as v_g. Elution voltage is linear in 1/K
-  to 2 per cent with a −8.5 V intercept that is the release lag turned into volts, and the
+  to 2 percent with a −8.5 V intercept that is the release lag turned into volts, and the
   lag is 0.75-0.9 of the plateau-transit formula. **And a review comment on the elution PR
   was right, and these runs show it in numbers**: the hold phase assembled its operator
   130-253 times for a field that never changed, because the phase-change probe sampled the
@@ -1472,7 +1472,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   fast-ramp shortfall is the release lag — the exit potential at the peak is 13.1 V at 4 ms
   against the quasi-static 32 V, 30.6 V at 128 ms — so `V/(β Δt)` collapses as `V(t_peak)`
   while the width in time barely moves. **At Ridgeway's gas profile R doubles** (21.6 at
-  8 ms, 37.2 at 32 ms - **both 256-interval numbers; the 8 ms one is 24 per cent below its
+  8 ms, 37.2 at 32 ms - **both 256-interval numbers; the 8 ms one is 24 percent below its
   mesh-converged value and the 32 ms one had no ladder under it until the 32 ms entry near the end of this list**), the profile
   authored as imported velocity and pressure fields from
   the register's own numbers, the parking point moving to 24.92 mm against 25.2 predicted
@@ -1482,28 +1482,28 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   the arrivals against the ramped parameter) is a Class B figure of merit, and every
   diffusive figure takes the sequenced path for a sequenced model. **And the mesh bias is
   not uniform along the sweep, which is what makes the sweep's own slope untrustworthy.**
-  Doubling the mesh moves R by **16.9 per cent at 8 ms and 0.8 per cent at 128 ms** on this
+  Doubling the mesh moves R by **16.9 percent at 8 ms and 0.8 percent at 128 ms** on this
   profile: a coarse mesh adds roughly the same numerical width to both, and the long-ramp
-  packet is ten times wider, so the inflation is 69 per cent of the variance at one end and
+  packet is ten times wider, so the inflation is 69 percent of the variance at one end and
   2.7 at the other. The exponent over 8 to 128 ms therefore reads **0.306 at 256 intervals,
   0.252 at 512 and 0.215 extrapolated**, against the law's 0.250 - so the agreement at 512
-  is two unequal errors cancelling. A 1024 rung at 128 ms was costed and not run: 14.29
-  hours at 512, about fourfold that at 1024, for a further 0.31 per cent. **The
+  is two unequal errors canceling. A 1024 rung at 128 ms was costed and not run: 14.29
+  hours at 512, about fourfold that at 1024, for a further 0.31 percent. **The
   simulated window is separate from the declared ramp and may be stopped past the peak**,
   which halves the 8 ms rung's step count and reproduces its spectrum to every printed
   digit. Details in `docs/device-templates.md`.
 
 - **`tims-front-end` — the funnel and the gate, and the fringe a bounded field needed.**
   Hernandez's 50 mm entrance funnel (26 to 8 mm, sixteen plates on a 3.1 mm pitch, the RF
-  alternating plate to plate, a 25 V DC drop) and an entrance gate in front of the analyser,
+  alternating plate to plate, a 25 V DC drop) and an entrance gate in front of the analyzer,
   with his fill / trap / ramp as phases. A 2 mm-wide packet released 40 mm up the funnel:
-  **99.993 per cent survives with the funnel RF on against 65.28 with it off** — the rest on
+  **99.993 percent survives with the funnel RF on against 65.28 with it off** — the rest on
   the last three plates and the gate, every loss named — and it parks at **21.09 mm at a mean
-  radius of 0.29 mm**, which are the analyser template's own balance point and its own
+  radius of 0.29 mm**, which are the analyzer template's own balance point and its own
   confined radius. That coincidence is what makes the delivery figure mean something.
 
-  **The first version stopped 42 per cent of it two millimetres short of the tunnel, and a
-  steeper funnel gradient made that worse** (54 per cent at 50 V of drop, 71 at 100 V) — the
+  **The first version stopped 42 percent of it two millimeters short of the tunnel, and a
+  steeper funnel gradient made that worse** (54 percent at 50 V of drop, 71 at 100 V) — the
   signature of a barrier rather than of a push too weak. Not the instrument: the tunnel's RF
   is an analytic element bounded to the tunnel, and a region's edge was a step, so an ion
   arriving at radius r met the whole pseudopotential well at once with nothing to squeeze it
@@ -1521,11 +1521,11 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   the last plate — which is why the instrument also diverts the beam with a deflector plate
   during the trap. A gate alone is a beam dump.
 
-  **Left open, and it points at an optimisation.** The whole sequence end to end did not
+  **Left open, and it points at an optimization.** The whole sequence end to end did not
   finish — 4.75 CPU-hours at 512 x 64 over 18 ms, then 40 minutes at 256 x 32 over 12 ms. A
   ramped diffusive phase re-assembles its operator every step, and here every assembly samples
   the **solved** funnel RF at sixteen instants per node for its cycle mean and mean square,
-  which is sixteen bicubic interpolations per node per step; the analyser's own ramps are cheap
+  which is sixteen bicubic interpolations per node per step; the analyzer's own ramps are cheap
   because their RF is analytic. **But the ramp moves only DC** - `exitPotential` moves and the
   RF amplitudes do not - so the mean-square field, the expensive half, is the same at every
   step. **That cache is now built, and the measurement both corrected the arithmetic and
@@ -1536,7 +1536,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   490,208, **0 of 2,145 density nodes differ**, the collected count is equal to the last
   digit, and the well rebuilds once in sixteen steps.
 
-  **On the shipped analyser it rebuilds 30 of 30 and saves nothing.** The well genuinely
+  **On the shipped analyzer it rebuilds 30 of 30 and saves nothing.** The well genuinely
   moves **1.8e-5** between successive instants of the ramped field - deterministically, over
   exactly one drive period - so the sixteen-probe guard correctly throws the cache away every
   step. The obvious explanation is refuted by its own control: the ramp advancing inside the
@@ -1554,7 +1554,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   **Fixed by holding the operating point, which is what a pseudopotential is defined at.**
   `AtOperatingPoint(t)` holds non-oscillatory time dependence and leaves the drive
   oscillating, defaulting to `this` so an unsequenced model is untouched by construction. On
-  the shipped analyser the well's movement across a cycle falls from **3.15e-6 to 6.53e-14**,
+  the shipped analyzer the well's movement across a cycle falls from **3.15e-6 to 6.53e-14**,
   with the unfrozen path in the same run as the control. Both halves of the operating point
   are held - stage and ramp fraction - so a window straddling a phase boundary no longer
   averages two operating points either, which changes a *held* sequenced run as well as a
@@ -1563,11 +1563,11 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   Three things worth keeping. **Two obvious alternatives are rejected by arithmetic** rather
   than by building them: sampling the cycle more finely does not converge it away, since
   `cot(pi/N) -> N/pi` and the swing tends to `4rT/(pi A)` independent of N, and detrending the
-  window instead of de-meaning it removes `6/(N^2-1)` of the well - 2.4 per cent at N = 16.
+  window instead of de-meaning it removes `6/(N^2-1)` of the well - 2.4 percent at N = 16.
   **The guarding test passed and never exercised it**, because its harness builds a fresh
   field per instant and so was holding the operating point by hand: it asserted the intended
   design rather than the implementation, which is why it said "rebuilds once" while the
-  shipped analyser said thirty of thirty. And **both recorded controls measured a quantity the
+  shipped analyzer said thirty of thirty. And **both recorded controls measured a quantity the
   hypothesis predicted no change in** - one a step-to-step difference, the other my own
   sampling at whole drive periods, which pins the phase and is stroboscopic.
 
@@ -1603,7 +1603,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   solve and flight rates that way. Not built.
 
   The study's own question stays open:
-  whether the arrival width is the analyser's own or whether the delivery leaves an axial
+  whether the arrival width is the analyzer's own or whether the delivery leaves an axial
   spread the ramp then reads as mobility. Not carried: a deflector plate, a continuous fill,
   the funnel's own higher-pressure gas, an exit funnel. Details in
   `docs/device-templates.md`.
@@ -1623,7 +1623,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   | one species through the mixture path vs `DriftDiffusion.Run` | **0 of 8385 nodes differ**, same steps, population equal to 17 digits |
   | two mobilities parking vs `v_gas / (K·slope)` | 3.19 vs 3.19 mm, 6.38 vs 6.38; **position ratio 2.000 against a mobility ratio of 2.000** |
   | a second population, mean field **off** | **0 of 4257 nodes** of the first differ |
-  | the same, **on** | first displaced **−91.6 µm**, away from its neighbour |
+  | the same, **on** | first displaced **−91.6 µm**, away from its neighbor |
   | equal and opposite polarities | **exactly 0 V and 0 C** against 0.652 V alone |
   | the shared step | set by the quicker species, **10.0×** shorter than the sluggish one needed |
 
@@ -1683,24 +1683,24 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   **Launching ten times more than 10^7 holds only 1.8 times more** — the tunnel stops
   accepting between **8e6 and 1.4e7**, the top of Silveira's stated 10^6 to 10^7, which they
   reached by bounding a free-space line charge that neglects the electrodes entirely. The
-  uncharged column is the control: with no charge the tunnel holds the same 81 per cent at
-  every population, so what saturates is the charge and not the geometry. Where that 19 per
-  cent goes is **not established** and is recorded as not established.
+  uncharged column is the control: with no charge the tunnel holds the same 81 percent at
+  every population, so what saturates is the charge and not the geometry. Where that 19
+  percent goes is **not established** and is recorded as not established.
 
   **The degradation has a shape a designer could misread**: the charge pushes the populations
   *further apart* (6.3 → 9.0 mm) and the separation still gets worse, because the peaks widen
-  faster than their centres move. And broadening starts far below the capacity — 1.4× at 10^5
+  faster than their centers move. And broadening starts far below the capacity — 1.4× at 10^5
   ions — which does not contradict the published estimate because the two are about different
-  quantities: theirs is the packet's field against the analysing field, of order a per cent,
+  quantities: theirs is the packet's field against the analyzing field, of order a percent,
   while what sets a *held* packet's width is its own potential against kT/q. Measured: **0.105
   V = 4.1x thermal** at 10^5, 1.783 V = 69x at 10^7, 2.519 V = 97x at 10^8. Already four times
   the energy that would otherwise set the width, at the lowest population tried.
 
   **Two things it is not, both recorded with the measurement.** Its ratio is spatial — gap
-  over width in millimetres, at equilibrium, with no elution ramp — so it is one to two orders
+  over width in millimeters, at equilibrium, with no elution ramp — so it is one to two orders
   below a published resolving power by construction and must never be set beside one. And its
   ion counts are not comparable with theirs without converting to charge per unit length:
-  their reference spreads 10^6 over 23 mm, these packets sit in under a millimetre, so the
+  their reference spreads 10^6 over 23 mm, these packets sit in under a millimeter, so the
   10^5 row is **0.29x** their line density rather than a hundredth of it.
 
   **Cost**: 14 minutes for six configurations; an uncharged one is 30 s against a mean-field
@@ -1718,7 +1718,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   **Gauss's law is why, and it means their neglect of the electrodes is not an approximation
   for this quantity.** Induced charge on an axisymmetric bore sits at larger radius than the
   point being read, and a cylindrical shell contributes exactly nothing inside itself. Which
-  boundary condition applies is not a free choice: made no-flux instead of earthed — a mirror
+  boundary condition applies is not a free choice: made no-flux instead of grounded — a mirror
   rather than a wall — the same bore takes **31%** out of the field, because a mirror images
   the line charge and an image is not a shell. My first wall study also reported a
   *non-monotone* approach that read as physics and was my own grid: at a fixed interval count
@@ -1726,7 +1726,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
 - **`einzel report`, and the two defects reading a result document found.** An account of a
   project's runs that a person can read: one self-contained HTML page - per run, the model and
-  its hash, the engine and solver-behaviour versions, the numbers with their units and
+  its hash, the engine and solver-behavior versions, the numbers with their units and
   intervals, the warnings by severity, what it wrote - with `--json` carrying the same account
   so AGT-2 holds. **Every input existed and nothing rendered them**, so following a stretch of
   engine work meant reading terminal scrollback or a git log.
@@ -1778,7 +1778,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   **And I made the same defect I had just written the command to expose.** `results/` holds
   *two* kinds of answer - a run writes `X.result.json` beside its manifest and a **study**
   writes `X.json` - and the first version looked for the first only, so every sweep, scan,
-  optimisation and boundary search in a project was reported as a run that had stored
+  optimization and boundary search in a project was reported as a run that had stored
   nothing, loudest on the projects with the most work in them. What would have caught it is
   enumerating the *writers* into `results/`; I enumerated the run paths I was already
   reading. Fixed by a rule rather than a list of kinds - **the answer sits beside the
@@ -1800,8 +1800,8 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   not, so the format widens only where rounding would land on nothing or everything without
   being there. Details in `docs/cli.md`, `docs/lessons.md`, SPEC.md Amendment 43.
 
-- **The TIMS analyser's resolution floor is a closed form, and the mobility cancels out of
-  it.** The front-end study's open question was whether the arrival width is the analyser's
+- **The TIMS analyzer's resolution floor is a closed form, and the mobility cancels out of
+  it.** The front-end study's open question was whether the arrival width is the analyzer's
   own or whether the delivery leaves an axial spread the ramp reads as mobility. Answered -
   and the closed form came first, on paper, before any run.
 
@@ -1844,12 +1844,12 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   relaxing in the 300 us the shipped sequence gives it. Prediction on record for the run that
   was killed before it landed: the variance relaxes with `1/(2K|E'|)` = 231 us and the
   delivered packet implies 1019 us, **4.4x slower**, which is either a tail dominating a
-  second moment (sharp with a shoulder, not broad) or the linearisation failing over a
+  second moment (sharp with a shoulder, not broad) or the linearization failing over a
   +-2 mm packet.
 
   **`MobilityBalanceWidthTests` pins the closed form**, exact to every printed digit on an
   analytic linear field, mesh-independent to 0.00 um across a fourfold refinement, with the
-  mobility cancelling measured as a width ratio of **1.00000**. **And running the mutations
+  mobility canceling measured as a width ratio of **1.00000**. **And running the mutations
   refuted the test's own comment**: I wrote that a broken drift-to-diffusion ratio would move
   the width with the mobility. It does not - `D` x 1.44 moves the *parking point* by 1/1.44
   and leaves the width alone, while `kT` in the flux x 1.44 moves the width by sqrt(1.44).
@@ -1870,11 +1870,11 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   not terminate has never been observed. Two rules in `docs/lessons.md`: a run measured in
   hours must emit something before it ends, and **ask which phase the number lives in before
   paying for the whole pipeline** - the matched pair cost 39 and 122 minutes and removed a
-  second claim (that the ramp is modelled right) from the answer. Details in
+  second claim (that the ramp is modeled right) from the answer. Details in
   `docs/device-templates.md`, `docs/literature-targets.md` section 6, `docs/lessons.md`.
 
 - **A run measured in hours now says where it is, and the width's relaxation time is measured
-  to one per cent.** Two things, and the first is what made the second cheap.
+  to one percent.** Two things, and the first is what made the second cheap.
 
   **A sequenced run reaches the report as a timeline rather than as five scalars.** The
   per-phase packet width had been added to the result document the day before - because a
@@ -1988,10 +1988,10 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   **And the finding is that it elutes, with a resolving power - my two earlier accounts of
   this were both wrong.** Re-measured on one build, every configuration elutes. The delivered
   packet collects **99,666.7 of 99,954** ions, mean 15,480.750 us, sigma 156.344, peak
-  elution potential **21.1843 V**, **R = 7.674** - against the analyser alone at 8, so the
-  funnel and gate cost about four per cent and the delivery costs nothing measurable. Those
+  elution potential **21.1843 V**, **R = 7.674** - against the analyzer alone at 8, so the
+  funnel and gate cost about four percent and the delivery costs nothing measurable. Those
   are the figures after PR #37, which moved the template's density grid onto the detector
-  plane it had been collecting three millimetres short of; before it they were 20.9878 V and
+  plane it had been collecting three millimeters short of; before it they were 20.9878 V and
   7.481. **The parked packet's equilibrium width is 0.7118 mm on both sides of that move**,
   which is the control the closed form predicts, since it carries only the gas temperature
   and the axial gradient.
@@ -2000,10 +2000,10 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   balance point enter the ramp **1.88x** apart in width (sigma_z 1.3404 against 0.7118 mm) and
   elute at **identical profiles** - same peak bin, same half-maximum width, same R to every
   printed digit - their weighted means agreeing to eight significant figures. The arrival width is
-  the **analyser's own**: the packet re-equilibrates to `sigma_z^2 = (kT/q)/|dE/dx|` before
+  the **analyzer's own**: the packet re-equilibrates to `sigma_z^2 = (kT/q)/|dE/dx|` before
   release, and that formula contains nothing about where the packet came from. Two ramps
   beginning 9.7 ms apart land on the same potential to five figures; a *stepped* release is
-  **12 per cent wider** (sigma 178.0 / 179.9 against 159.16), so the release program reaches
+  **12 percent wider** (sigma 178.0 / 179.9 against 159.16), so the release program reaches
   the width where the history does not.
 
   **The frozen result is unexplained and unreproducible, and the leading hypothesis was
@@ -2013,7 +2013,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   engines touching a physics file. Reverting `PonderomotiveWellCache.cs` on the current build
   gives **10,794 well rebuilds against 1 and the same answer to 13 significant figures**. So
   the cache is excluded and its bit-identical claim is now measured on the front end rather
-  than on the analyser alone. **And its provenance is gone by my own hand**: `results/` is
+  than on the analyzer alone. **And its provenance is gone by my own hand**: `results/` is
   keyed by stem, so each re-run overwrote the manifest carrying the model hash that would have
   said whether the document itself had changed.
 
@@ -2029,7 +2029,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   every mode the run uses and `NeedsSequencedTransport` routes on it.
 
   **`--vtu` on a sequenced run wrote no density**, so a packet that crossed into the diffusive
-  description could be summarised into a centroid and a width and looked at in no other form -
+  description could be summarized into a centroid and a width and looked at in no other form -
   the state the wholly diffusive path was in before RND-8's argument was answered for it, and
   the same "wired into N-1 of N paths" shape as this path lacking a result document and storing
   absolute artifact paths. The control is what makes it a statement: a sequence ending as
@@ -2038,7 +2038,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **And my own export dropped the evidence at the seam, which is what the file exists to
   carry.** It gathered the run's warnings by hand from two of the three lists that hold them, so
-  the field's caveats travelled nowhere - and the note saying a sequenced run has no flight time
+  the field's caveats traveled nowhere - and the note saying a sequenced run has no flight time
   is constructed inside the result's own envelope a hundred lines *below* the export, so the
   volume came out with an **empty caveat block on a run that had earned one**. GRD-2's whole
   subject, on the artifact it is most about: a `.vti` is the thing most likely to be opened by
@@ -2087,7 +2087,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
     reason, and a watch has no list to pick from.
   - **`RefreshAsync` returns `HasBundle`, which is whether there are trajectories.** A watch only
     ever runs on a model that has none by construction, so it answered false on every successful
-    watch there is - the proxy shape again, copied along with a signature from the neighbouring
+    watch there is - the proxy shape again, copied along with a signature from the neighboring
     method.
 
   **Frames are coalesced rather than queued, and applied on the thread that started the watch.**
@@ -2095,7 +2095,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   with three behind it, falling further behind the longer it is watched. The queued flag is
   cleared *before* the frame is read, so the race can post twice and can never drop the last
   one. A trajectory model is refused with what to do instead - a flight finishes faster than a
-  window could draw it part way through. Amendment 25 holds: the action is journalled as
+  window could draw it part way through. Amendment 25 holds: the action is journaled as
   `einzel run <model> --progress 5`, the same transport writing a checkpoint instead of a
   picture.
 
@@ -2120,7 +2120,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **And the C-trap's drive-phase conclusion is withdrawn with the geometry that produced it.** On beaded rods the drive moved the focal distance 3.14× while a whole cycle of phase moved it 1.10×, and the reading was that the pseudopotential steers the packet. On swept rods the two are the same size — 1.26× against 1.25× — so the instantaneous field does as much as its average and **no single number describes a driven ejection**. What leaving the drive on costs is the focus itself: 45.9× quiet against 2.6–4.1× at four phases.
 
-  **One defect in the primitive is a class.** Deciding whether a profile edge is an annular disc or a cone by asking `dh == 0.0` is an exact test on a computed quantity. An outline is written as expressions, so a face meant to be flat is flat only to rounding — the C-trap's inner rod has an edge sloping by 8.7e-19 m over three millimeters of radius, which against zero is a cone of slope 2e15 whose quadratic root is lost. The same rod's other face **was** exactly flat, so one side of a mirror-symmetric electrode got its cut cells and the other did not, **the conductor mask was symmetric either way**, and the field came out **11% asymmetric** across a plane the geometry is symmetric about. Fixed with a relative tolerance; cut-fraction asymmetry 1.0 → 1.9e-13. **A symmetric Dirichlet mask is not a symmetric discretization**, so nothing that checks a geometry by asking which nodes are inside can see this.
+  **One defect in the primitive is a class.** Deciding whether a profile edge is an annular disk or a cone by asking `dh == 0.0` is an exact test on a computed quantity. An outline is written as expressions, so a face meant to be flat is flat only to rounding — the C-trap's inner rod has an edge sloping by 8.7e-19 m over three millimeters of radius, which against zero is a cone of slope 2e15 whose quadratic root is lost. The same rod's other face **was** exactly flat, so one side of a mirror-symmetric electrode got its cut cells and the other did not, **the conductor mask was symmetric either way**, and the field came out **11% asymmetric** across a plane the geometry is symmetric about. Fixed with a relative tolerance; cut-fraction asymmetry 1.0 → 1.9e-13. **A symmetric Dirichlet mask is not a symmetric discretization**, so nothing that checks a geometry by asking which nodes are inside can see this.
 
   **Three tests were carrying the old geometry in their source, each failing differently**: a hardcoded constant (`EffectiveMm = 3.8195`, over-predicting every secular line by 10%), a quoted sentence printed as output beside an assertion on a range around it, and a **vacuous truth** — `TheBeadsOverlapAlongEachRod` grouped electrodes by name stem and compared consecutive members; with the rods swept each group has one member, the loop never runs, and the worst spacing stays at the zero it was initialized to. It passed. And a **control** that stopped discriminating rather than failing: β's amplitude-independence was checked against a deliberate imperfection, so when the imperfection went the control asserted nothing, and had to move from a 0.20 mm launch out to 1.6 mm where the truncation of the hyperboloids bites. **A control fails when the thing it measures is fixed.** `docs/lessons.md`.
 
@@ -2162,8 +2162,8 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   field and the cross-section ends 1.5 mm behind the rod in a grounded wall, so the efficiency
   was recorded as *a sensitivity, not a prediction*. **Closing that gap does not make it a
   prediction.** A plate behind the rods, 300 ions a point, takes the shipped relieved slot from
-  **38.0 to 49.7 per cent** between earth and a kilovolt and the straight channel from **6.6 to
-  9.5**, against a **31-point gap between the two profiles at earth**: the profile dominates
+  **38.0 to 49.7 percent** between ground and a kilovolt and the straight channel from **6.6 to
+  9.5**, against a **31-point gap between the two profiles at ground**: the profile dominates
   the field at every voltage tried.
 
   **A slot is a waveguide below cutoff for an electrostatic field**, and the plate's own basis
@@ -2171,17 +2171,17 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   six tenths of a millivolt** - one part in a million, for both profiles. The decay length is
   `h/pi`, the lowest mode of a channel of full height h, checked on the 2 mm relief cavity at
   **0.6392 mm against 0.6366, a ratio of 1.0040** over 32 samples. The 0.25 mm channel falls by
-  a dead-constant 0.2704 per cell over eight cells - 0.0941 mm against 0.0796, **18 per cent
+  a dead-constant 0.2704 per cell over eight cells - 0.0941 mm against 0.0796, **18 percent
   high on two cells, in the direction under-resolution predicts** - and either number is fatal:
   eighty e-foldings over 7.25 mm of rod.
 
   So what an extraction field reaches is the **relief cavity and the gap**, never the mouth,
-  which the loss columns say independently: the relief's walls take **51 ions at earth and 32
+  which the loss columns say independently: the relief's walls take **51 ions at ground and 32
   at a kilovolt** while the slot's own walls do not move (23 against 23). **A relief is not
   only mechanical clearance - it is what lets an extraction field inside the rod at all**, and
   its reach is set by the relief's height rather than by its length or the voltage. The control
   is a positive plate, which must make things worse and does: +200 V costs the relieved slot
-  nearly half its transmission and puts **12 ions on the rod's back face against 1 at earth**.
+  nearly half its transmission and puts **12 ions on the rod's back face against 1 at ground**.
 
   **An engine defect found by needing the plate, and it is the recurring shape.** An
   `edgeProfile` electrode keeps its volts in its `profile` and every shipped one leaves the
@@ -2201,10 +2201,10 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **And the table this replaces was twenty ions**, of which about thirteen go toward the slot,
   so its rows differ by less than their counting error. The ordering survives at 300 and the
-  magnitudes move: the shipped profile reads 9 of 20 there and 38.0 per cent here. Details in
+  magnitudes move: the shipped profile reads 9 of 20 there and 38.0 percent here. Details in
   `docs/device-templates.md` and `docs/lessons.md`.
 
-- **The linear ion trap modelled a prototype, and the paper says so on its own page.** The
+- **The linear ion trap modeled a prototype, and the paper says so on its own page.** The
   template cut one ejection slit, in the +x rod, because that is the device Schwartz 2002
   describes. **The released LTQ ejects radially both ways** - a slit in each x rod with a
   detector behind each - and the paper predicts exactly that while measuring the prototype:
@@ -2232,15 +2232,15 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   their assertions and now encode the new claim; all seven in the class pass.
 
   **Scan-out roughly doubles, as the paper says it must, and still lands at half its figure**:
-  **21.7 per cent one slit, 45.3 two**, against 88. The remaining factor of two is the slot
-  profile - the relief ratio is the knob (8.6 / 17.3 / 22.7 / 35.1 / 52.2 per cent at 1 / 2 /
+  **21.7 percent one slit, 45.3 two**, against 88. The remaining factor of two is the slot
+  profile - the relief ratio is the knob (8.6 / 17.3 / 22.7 / 35.1 / 52.2 percent at 1 / 2 /
   4 / 8 / 16 times), the channel depth barely matters below 1 mm, and **the rod's thickness is
-  refuted**: 45.3 / 43.0 / 36.7 / 47.7 per cent through 3.5 / 4.5 / 6.0 / 8.0 mm of metal, non-
+  refuted**: 45.3 / 43.0 / 36.7 / 47.7 percent through 3.5 / 4.5 / 6.0 / 8.0 mm of metal, non-
   monotone, thickest highest.
 
   **And the 124-to-12 split between the two detectors is the launch, not the trap.** The solved
-  field is symmetric about x to **1.5e-6 of applied inside the trapping region** - the 15 per
-  cent the whole domain showed was the housing, which had a wall on one side and the bare
+  field is symmetric about x to **1.5e-6 of applied inside the trapping region** - the 15
+  percent the whole domain showed was the housing, which had a wall on one side and the bare
   domain edge on the other, now a named detector on both. What is asymmetric is the ensemble:
   every ion starts at one point at one instant, so their secular oscillations are in phase and
   they eject together. Spreading the cloud walks the split 17.6/82.4 to **46.1/53.9** at 1 mm.
@@ -2250,7 +2250,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
 
   **A format gap, named rather than built**: the model format carries **one** detector plane and
   both instruments have two, so the -x slit gets a named absorber and a scan-out is the arrivals
-  plus the ions itemised against `detectorLeft`. A LIB-1 signal with a second real device behind
+  plus the ions itemized against `detectorLeft`. A LIB-1 signal with a second real device behind
   it. Details in `docs/device-templates.md` and `docs/literature-targets.md` §2.
 
 - **`compact-astral-3d` — the compact analyzer as an instrument, and the coin toss it found in
@@ -2485,8 +2485,8 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   Recorded as open (SPEC.md item 11), not fixed.
 
   Mutation-checked seven ways. Boundary pass disabled fails the 12 positive tests and none of the
-  controls; profiled edges grounded fails the edge-profile test; earthed conductors counted fails
-  the earthed-plate and stage tests; stages ignored fails the stage test; the mirror lift removed
+  controls; profiled edges grounded fails the edge-profile test; grounded conductors counted fails
+  the grounded-plate and stage tests; stages ignored fails the stage test; the mirror lift removed
   fails the three mirror tests; tolerance zero fails the six that nudge a face or lean on the lift,
   which is ten tolerances. **Neumann faces treated as grounded first failed nothing** - the mirror
   rule hides a face flush with a mirror, so both Neumann tests were passing for the wrong reason -
@@ -2497,7 +2497,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   warning too.** Its 2-D path built one mask from each electrode's DC potential in its own twenty
   lines - the defect `solve` had and lost. Measured over every template against the base build:
   **six driven cross-sections exported every node at zero**, exit 0 (`quadrupole-rf`,
-  `linear-ion-trap`, `stellar-ion-trap`, `multipole-guide`, `paul-trap`, `travelling-wave-guide`), and **four exported their DC
+  `linear-ion-trap`, `stellar-ion-trap`, `multipole-guide`, `paul-trap`, `traveling-wave-guide`), and **four exported their DC
   chain and dropped their RF** (both funnels, both TIMS front ends). Both dimensions now go through
   `SolveChannels`, one file per basis channel (`.channelN.vti` when there is more than one); the
   seven static cross-sections export **bit-identically** and the three driven volumes identically
@@ -2588,7 +2588,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   as thin tubes with flanges - the faces lying on the solve domain's edge are not drawn, a
   viewport defect older than the ruler and its own change.
 
-- **Two unnamed electrodes in a driven or sequenced solve were solved at the same potential, and a name is now an identity.** An electrode's name was optional, every unnamed one was called `electrode`, and nothing required two in one solve to differ. `DriveChannels` keys each supply's coefficients by name and wrote them with `=`, so the later of two same-named electrodes set both. Confirmed end to end on a deflector of two plates at +2 V and -2 V beside a small driven disc: named, the ion is bent **0.595 mm**; unnamed, or both called `plate`, it flies **1.6e-8 mm** off axis - the deflector switched off, on a run that validated, converged and exited 0. The same in a volume (0.178 mm against 2e-6) and in a sequenced cross-section with no drive. The static control is right (0.5952 mm unnamed), because a static mask is built electrode by electrode; PR #56 found the same dictionary in the static channel's *export* and left this path for its own change.
+- **Two unnamed electrodes in a driven or sequenced solve were solved at the same potential, and a name is now an identity.** An electrode's name was optional, every unnamed one was called `electrode`, and nothing required two in one solve to differ. `DriveChannels` keys each supply's coefficients by name and wrote them with `=`, so the later of two same-named electrodes set both. Confirmed end to end on a deflector of two plates at +2 V and -2 V beside a small driven disk: named, the ion is bent **0.595 mm**; unnamed, or both called `plate`, it flies **1.6e-8 mm** off axis - the deflector switched off, on a run that validated, converged and exited 0. The same in a volume (0.178 mm against 2e-6) and in a sequenced cross-section with no drive. The static control is right (0.5952 mm unnamed), because a static mask is built electrode by electrode; PR #56 found the same dictionary in the static channel's *export* and left this path for its own change.
 
   **Fixed in the validator rather than by keying the decomposition by position**, because four readers key on the name - the decomposition, ACC-5's loss tally, the diffusive seed-loss ledger and the viewport's electrode count - and a positional key would have fixed the field while an ion lost on either plate was still reported as striking `electrode`. An unnamed electrode is now `electrode-N` after its place in the list (matching the path an error gives, and stable when another electrode gains a name), a repeat's copies `name-0`, `name-1` as before, and **two electrodes in one solve sharing a name are refused** at the second's `name`, once per pair of declarations however many repeat copies collide. `DriveChannels.Decompose` refuses a repeated name too, so a caller that bypasses the validator is stopped rather than given a quieter field. **Within one solve, not across the model**: `astral-3d` and `compact-astral-3d` declare all twenty-two boards in both mirror solves under the same names, which is right - it is one metal - and a model-wide rule would have refused them. The price, stated rather than fixed: unnamed electrodes in two elements share default names as well, each element having an `electrode-0`, and a loss on either is tallied as one surface. None of the 62 shipped templates and examples has an unnamed electrode or a repeated name in one solve, so nothing shipped moves.
 
@@ -2598,7 +2598,7 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   in.** The sandbox gave its child no environment at all (`Environment.Clear()`), so no
   credential, proxy setting or `PYTHONPATH` could reach it - and on an ordinary Windows desktop
   every extension died before its first line: "Fatal Python error: _Py_HashRandomization_Init:
-  failed to get random numbers to initialize Python". CPython seeds its hash randomisation from
+  failed to get random numbers to initialize Python". CPython seeds its hash randomization from
   the operating system's random source at start-up, and up to 3.10 it reaches that source through
   CryptoAPI (`CryptAcquireContext`), which does not work in a process with no `SYSTEMROOT`. On a
   machine where `py.exe` resolves to 3.9.13 that is **ten tests red on `main`**: all six of
@@ -2636,22 +2636,22 @@ And **extraction efficiency is now an actual comparison**: the paper's ~84% at m
   the one it was found on will show it, which is why the fix stays. A defect that needs a
   particular install is not disproved by a machine that lacks it.
 
-Adding a travelling-wave guide or a multipole should need only one more file — axisymmetry, repeats and RF all exist now. If it needs a change below `Einzel.Library`, LIB-1 says the abstraction is wrong — believe it.
+Adding a traveling-wave guide or a multipole should need only one more file — axisymmetry, repeats and RF all exist now. If it needs a change below `Einzel.Library`, LIB-1 says the abstraction is wrong — believe it.
 
 Two findings from Stage 1 that bear on the spec:
 
-1. **The turning-point step cap (§11) does not help and slightly hurts.** In a smooth field the flight time is at machine precision with 6 steps and marginally worse with 105. §11's rationale is that "position-error controllers under-refine" at the velocity minimum — but `ErrorNorm` weights velocity error with its own absolute floor, so it is not a position-error controller and does not under-refine. The cap is implemented and on by default (`TurningPointStepFactor = 0.01`) to honour the spec as written; the evidence says it should default to 0.
-2. **A field discontinuity is a real error source and must be landed on exactly.** Dormand–Prince stage 4 carries the coefficient −56/15, so intermediate stage samples fall outside the step interval and can land on the wrong side of a field jump even when both endpoints are inside. Handling the boundary as an event took the reflectron from 5.5e-10 to 1.7e-16. A residual around 1e-10 remains and behaves as noise rather than as a controlled error — it is an artifact of idealised *discontinuous* analytic fields and should not appear in solved, interpolated fields, but it is what sets the achievable tolerance on finite-difference tests.
+1. **The turning-point step cap (§11) does not help and slightly hurts.** In a smooth field the flight time is at machine precision with 6 steps and marginally worse with 105. §11's rationale is that "position-error controllers under-refine" at the velocity minimum — but `ErrorNorm` weights velocity error with its own absolute floor, so it is not a position-error controller and does not under-refine. The cap is implemented and on by default (`TurningPointStepFactor = 0.01`) to honor the spec as written; the evidence says it should default to 0.
+2. **A field discontinuity is a real error source and must be landed on exactly.** Dormand–Prince stage 4 carries the coefficient −56/15, so intermediate stage samples fall outside the step interval and can land on the wrong side of a field jump even when both endpoints are inside. Handling the boundary as an event took the reflectron from 5.5e-10 to 1.7e-16. A residual around 1e-10 remains and behaves as noise rather than as a controlled error — it is an artifact of idealized *discontinuous* analytic fields and should not appear in solved, interpolated fields, but it is what sets the achievable tolerance on finite-difference tests.
 
-- **A declared gas took no part in any figure of merit, and an example in the release gate could not fail.** Two defects found while adding a thermalisation example, both larger than the example.
+- **A declared gas took no part in any figure of merit, and an example in the release gate could not fail.** Two defects found while adding a thermalization example, both larger than the example.
 
   **`einzel run` and `einzel test` disagreed on every model with a gas.** The figure-of-merit path built the launch, the field and the detector but never a collision sampler, so it flew in vacuum however much gas the document declared: **4904.4862 µs against 5000** on `gas-flow-carry`. Verified by deleting the gas block and getting an identical answer to the last digit. **This is the second time run and test have drifted** — the first was found and fixed by collapsing them to one implementation, and the gas then arrived on only one side of the seam. A shared entry point is not a shared computation.
 
-  **That example could never have caught it.** It launches its ion at exactly the gas velocity so the transit is `L/u` by arithmetic — and in vacuum an ion launched at that speed covers the same metre in the same 5000 µs. The vacuum answer *was* the expectation, and closer to it than the physical answer.
+  **That example could never have caught it.** It launches its ion at exactly the gas velocity so the transit is `L/u` by arithmetic — and in vacuum an ion launched at that speed covers the same meter in the same 5000 µs. The vacuum answer *was* the expectation, and closer to it than the physical answer.
 
-  **And its tolerance was vacuous.** Expectations compare a *relative* error; that one read `500.0`, written as ±500 µs on 5000, which as a fraction admits any positive answer. Its description said "discriminating far past its ten per cent tolerance" — the same misreading, written down. An audit of all 29 corpus expectations found one other at 50%; both are now 10%.
+  **And its tolerance was vacuous.** Expectations compare a *relative* error; that one read `500.0`, written as ±500 µs on 5000, which as a fraction admits any positive answer. Its description said "discriminating far past its ten percent tolerance" — the same misreading, written down. An audit of all 29 corpus expectations found one other at 50%; both are now 10%.
 
-  New: **`meanKineticEnergy`**, because equipartition is the sharpest check the collision models have — an ion left in a gas must reach (3/2)kT whatever it started with — and it was measured only in a unit test, outside the machinery that keeps every other figure honest. Over the ions still in flight rather than the arrivals, since a thermalised packet has no preferred direction and selecting on arrival selects the fast ones. **`CloudFlight.Remaining`** carries them, so a packet that never arrives still has measurable state. The `thermalisation` corpus example gives **0.039339 eV against 0.038778** on 240 ions, 1.45% high against a 5.3% standard error.
+  New: **`meanKineticEnergy`**, because equipartition is the sharpest check the collision models have — an ion left in a gas must reach (3/2)kT whatever it started with — and it was measured only in a unit test, outside the machinery that keeps every other figure honest. Over the ions still in flight rather than the arrivals, since a thermalized packet has no preferred direction and selecting on arrival selects the fast ones. **`CloudFlight.Remaining`** carries them, so a packet that never arrives still has measurable state. The `thermalization` corpus example gives **0.039339 eV against 0.038778** on 240 ions, 1.45% high against a 5.3% standard error.
 
 - **`render animation`, and RND-7 enforced by the interface rather than checked.** The
   requirement is emphatic: an animation "declares an explicit non-linear time mapping —
@@ -2746,11 +2746,11 @@ Two findings from Stage 1 that bear on the spec:
   where it is, which the sequencer already enforces, so the conductors are identical on
   every frame by construction. A mechanism with a moving part is not expressible at all.
 
-- **The scaffolded reflectron drew its turning point 105 metres off a 160 mm page**, and
+- **The scaffolded reflectron drew its turning point 105 meters off a 160 mm page**, and
   had done since sections were built. A model with no declared solve domain takes its
   extent from the instrument's own points, and those were the source and the detector
   alone — which in a reflectron are **the same point**, because the ion is caught where it
-  launched. The pad was then a tenth of a millimetre around a flight of 1.3 m.
+  launched. The pad was then a tenth of a millimeter around a flight of 1.3 m.
 
   Found by animating it. **No test caught it because every render test uses a device
   template, and every device template declares a solve domain** — so the analytic branch
@@ -2767,7 +2767,7 @@ Two findings from Stage 1 that bear on the spec:
 
   `DriftDiffusion.Run` takes a list of instants and returns the density at each;
   `einzel render section --at-us <t>` draws one. On the corpus drift tube: **0 contours
-  at the end, 10 at 50 µs with the packet centred at 49.5 mm, 11 at 150 µs at 102.9 mm**
+  at the end, 10 at 50 µs with the packet centered at 49.5 mm, 11 at 150 µs at 102.9 mm**
   — it drifts and it spreads, both visible.
 
   **The instant recorded is not quite the one asked for, and the figure says both.** A
@@ -2818,11 +2818,11 @@ Two findings from Stage 1 that bear on the spec:
   the *third* in this one function: `einzel solve` reporting the DC of a driven geometry;
   `CanDoWork` asking only about DC and refusing the Paul trap; its 3-D arm inspecting
   nothing at all; and now the stages. The advice already written down — "grep for
-  `.Potential` the next time something driven behaves as though it were earthed" — does
+  `.Potential` the next time something driven behaves as though it were grounded" — does
   not catch the fourth, because it is not about the drive. The wider statement: **a check
   that asks what an instrument is doing must ask over every configuration it has**, and a
   sequenced one has as many as it has stages. The control is asserted too: a sequence
-  that never energises anything is still refused.
+  that never energizes anything is still refused.
 
   **A stage set to an expression was read as zero.** `CompileStages` built its overrides
   with `Quantity.From(value.Value, value.Unit)` and never looked at `value.Expression`,
@@ -2835,9 +2835,9 @@ Two findings from Stage 1 that bear on the spec:
 
   **Fixed, and the fix is one line.** `FlightTimeStudy`
   refines by scaling the relative tolerance *and both absolute floors*, and at its deepest
-  rung `AbsoluteVelocityTolerance` reaches **1e-11 m/s** — ten picometres per second,
-  against thermal speeds of hundreds of metres. For an ion starting from rest the
-  normalised velocity error is then unsatisfiable at any step size, so the step halves 63
+  rung `AbsoluteVelocityTolerance` reaches **1e-11 m/s** — ten picometers per second,
+  against thermal speeds of hundreds of meters. For an ion starting from rest the
+  normalized velocity error is then unsatisfiable at any step size, so the step halves 63
   times. Isolated by tightening each of the three alone: only the velocity floor
   reproduces it, and that floor is what stops `ErrorNorm` being a position-error
   controller. `einzel preview`, one run, gives **2.9106 µs against a closed form of
@@ -2860,14 +2860,14 @@ Two findings from Stage 1 that bear on the spec:
 - **A pushed packet got faster, and the measurement redirected the work.** The pair sum is
   O(N²) and the field evaluation O(N), so the sum is the obvious target. Measured first:
   on a solved **volume** at 240 macroparticles the sum is **27% of a stage** and the
-  tricubic gather is 73%; on a **cross-section** it is 71%. So vectorising the sum is worth
+  tricubic gather is 73%; on a **cross-section** it is 71%. So vectorizing the sum is worth
   1.04x on the volume and 1.93x on the cross-section, and spreading the field loop across
   cores is worth 1.64x on the volume and nothing on the cross-section. Both built; the
   choice between them is **timed at the first stage** rather than guessed from the member
   count, and the automatic choice matches or beats the better forced one in both cases
   (226 → 113 ms and 525 → 319 ms end to end).
 
-  **The vectorised pair sum** compacts the active members first (no branch in the inner
+  **The vectorized pair sum** compacts the active members first (no branch in the inner
   loop), keeps structure-of-arrays in pooled buffers, and puts j across the lanes so the
   symmetric half falls out — the reaction on each j is a lane, the action on i is one
   horizontal sum. **434 Mpair/s against 140 scalar** at 240 members, 3.33x at a thousand,
@@ -2883,7 +2883,7 @@ Two findings from Stage 1 that bear on the spec:
   **The parallel field loop is bit-identical however many cores run it**, because nothing is
   summed across members — asserted on 96 members over 48 steps on 16 cores, every final
   position, velocity and flight time equal to the last bit. The mutual force is deliberately
-  *not* parallelised: splitting a symmetric sum across threads would make the accumulation
+  *not* parallelized: splitting a symmetric sum across threads would make the accumulation
   order depend on the thread count.
 
   **And the inner loop now allocates nothing**, from 504 bytes a step. Twenty-two arrays a
@@ -2893,19 +2893,19 @@ Two findings from Stage 1 that bear on the spec:
   lambda in the `if (parallel)` branch the serial path never takes. **A lambda's captures
   are hoisted when the method is entered, not when its branch is taken.** In
   `docs/lessons.md`, with two others: a benchmark run a handful of times measures the
-  warm-up, and measure which half is slow before optimising the half you assumed.
+  warm-up, and measure which half is slow before optimizing the half you assumed.
 
 - **The trap's capacity question, asked of the volume and answered no.** Thirteen runs: a
   cooled 3 mm slice held by the axial well, ramped at 16,700 u/s through the stability edge
   in the paper's helium, against matched cross-section runs. **Every pushed width lies inside
-  the no-push realisation spread of its own configuration** — cross-section 0.403/0.434 with
+  the no-push realization spread of its own configuration** — cross-section 0.403/0.434 with
   no push against 0.434 at 400×; volume 1.320/1.531/1.597 against 1.421, 1.539 and 1.575 —
   and the median moves 0.005 u in the cross-section. The 240-macroparticle volume runs carry
   a `spacecharge.softening` violation, so they were re-run at the 660 the warning names: 1.401 u,
   inside the spread and *lower* than before. A null that survives removing its own caveat is
   worth more than one that has not been tested against it.
 
-  **Three findings came with it, all methodological.** A **bootstrap over one realisation is
+  **Three findings came with it, all methodological.** A **bootstrap over one realization is
   not an error bar** in a chaotic ensemble — it called two no-push runs differing only in
   cloud seed significantly different, which is how the first "19% broadening" was retracted;
   independent seeds are the error bar. The perturbation is **chaotic rather than mean-field**:
@@ -3023,7 +3023,7 @@ Two findings from Stage 1 that bear on the spec:
   density it was solved for and a mask - 25 bytes a node - and refreshes a plane Poisson solve as
   the density moves. Measured live over a five-microsecond flight it adds **61.3 to 61.4, flat
   from 66 k to 1.05 M nodes**; two species add 69.3 to 69.4, the same solve plus the summed
-  charge's array; a cylindrical bore whose earthed wall lies inside the density grid reads 59.3,
+  charge's array; a cylindrical bore whose grounded wall lies inside the density grid reads 59.3,
   so the figure holds where the self-field's mask fixes every absorbing node. The diffusive
   constant's own remarks said "a mean-field solve adds its own grids", and nothing was charged.
 
@@ -3131,11 +3131,11 @@ Two findings from Stage 1 that bear on the spec:
   the caller's thread, as `ViewportAsync` does, and the view models' `RefreshAsync` fill their
   lists back on it. A refusal comes back as a status line; an edit made while one runs is noted
   rather than prevented. The cheap three read when their tab first opens, because each read is
-  journalled and a journal that opens with five unasked reads buries the asked ones.
+  journaled and a journal that opens with five unasked reads buries the asked ones.
 
   **Orbit, pan and zoom live in `ViewportCamera`, where they are tested.** Zoom and pan are a
   scale and shift in clip space after the fitted frame, so an untouched camera is bit-identical
-  to a still and the ruler stays true when zoomed. An orbit keeps the scale and centre rather
+  to a still and the ruler stays true when zoomed. An orbit keeps the scale and center rather
   than refitting, because a refit makes a 100 mm rod turned end-on fill the screen; named views
   and Fit refit exactly; an edit keeps the zoom. Five of six mutations each fail their own
   test. **The sixth survived because the code was redundant**: widening the depth to the scene's
@@ -3175,7 +3175,7 @@ Two findings from Stage 1 that bear on the spec:
   whether anything it asserted is asserted nowhere else.** Most of `Einzel.Wpf.Tests` was
   covered - the view models had moved to `Presentation/` with their tests, and the watch is
   `WatchedRunTests` on both runners. **Three were not, and they were about a type that is
-  still live**: they were written against `Einzel.Wpf.ColourRamp`, a *copy*, and what they
+  still live**: they were written against `Einzel.Wpf.ColorRamp`, a *copy*, and what they
   were really about is `Einzel.Commands.ColorRamp`, which the port had left with no tests at
   all. `ColorRampTests` in `Einzel.Cli.Tests` now points them at the live type - WCAG
   contrast above 3.0 for both ramps against the viewport ground, Rec. 709 luminance monotone
@@ -3193,8 +3193,8 @@ Two findings from Stage 1 that bear on the spec:
 
   **And the claim that nothing was left that only the WPF shell had was wrong twice over**,
   which a review of the deletion found. The WPF toolbar also carried a **Stop** button for a
-  watched run, and a **colour legend** under the viewport saying what energy and potential
-  the colours stood for. **Neither is a §16 view and neither had a test**, which is exactly
+  watched run, and a **color legend** under the viewport saying what energy and potential
+  the colors stood for. **Neither is a §16 view and neither had a test**, which is exactly
   how they were missed: the comparison was drawn up by walking the eleven required views and
   the deleted project's tests. **A list drawn up from a requirements document does not cover
   what a window grew that no requirement asked for.**
@@ -3204,7 +3204,7 @@ Two findings from Stage 1 that bear on the spec:
   on screen is where the run had got to and is the reason somebody pressed it, so the status
   says the run is partial rather than the drawing being taken away to say so. **The token has
   to reach the listener, not only `Task.Run`** - `Task.Run`'s token decides whether the work
-  ever starts and is never consulted again once it has, so a watch cancelled a second in would
+  ever starts and is never consulted again once it has, so a watch canceled a second in would
   run to completion with a Stop button doing nothing visible for twenty minutes. The run
   offers to be interrupted at one place, when it asks the listener whether it wants a frame,
   so `ShellSession.WatchAsync` wraps whatever listener it is given rather than asking each
@@ -3212,10 +3212,10 @@ Two findings from Stage 1 that bear on the spec:
   unstopped, because a token reaching only `Task.Run` passes any assertion about the exception
   alone, and it fails with the wrapper removed.
 
-  **The legend is GRD-1 applied to a drawing**: a colour standing for a number is the one
+  **The legend is GRD-1 applied to a drawing**: a color standing for a number is the one
   place a reader cannot recompute it. `ViewportPicture.Scales` decides the rows in the command
   layer, because **the ends are not the observed range** - the potential ramp is symmetric
-  about earth, so a lens holding 0 and 500 V is drawn on a ramp running -500 to +500, and the
+  about ground, so a lens holding 0 and 500 V is drawn on a ramp running -500 to +500, and the
   WPF window kept that rule in a comment in its own code-behind. Five mutations fail the five
   tests. It also exposed a wrinkle rather than creating one: the equipotentials anchor on the
   solved field's extremes and the metal on the peak each electrode reaches, and contour levels
@@ -3290,16 +3290,16 @@ Two findings from Stage 1 that bear on the spec:
     the mesh** (the 20- against 40-cell comparison compared bores 6.25 um apart) and jumped the
     bore from 0 to 12.5 um as the fraction left zero. The bore is exactly the declared hole, and
     the shipped 0.175 sits 0.24 and 0.48 of a spacing clear of a row at the two meshes. **Crossing
-    a row for real measures a step, not a rounding**: 0.215 V of 400 applied for a nanometre of
+    a row for real measures a step, not a rounding**: 0.215 V of 400 applied for a nanometer of
     bore at the 0.5 mm row, 1.48 V at 1.0 mm, and no warning. That is the open single-conductor
     coincidence (SPEC.md item 11), now with a worked case and a test that fails when it is fixed.
     With the geometry fixed across meshes the mesh moves the two-hole octupole 9.4e-4, not the
     6.1e-4 first reported.
   - **`entranceStop` existed only while the entrance hole was open**, so an ion behind a closed
     endcap, or leaving through the outer radius, could coast out and read as confined. Flown:
-    released beside the ring at r = 7.5 mm it ends a metre away with a held ion's outcome. Both
+    released beside the ring at r = 7.5 mm it ends a meter away with a held ion's outcome. Both
     `entranceStop` and a new `outerStop`, a cell outside the mesh, are always present now and fix
-    no node - the zero-hole field is still the old one to the bit - so every exit is itemised.
+    no node - the zero-hole field is still the old one to the bit - so every exit is itemized.
     Whether an ion from inside ever takes the gap is not shown; released in the gap it strikes
     an endcap.
   - **"Bit for bit against the pre-change template" was asserted against a document that still
@@ -3358,8 +3358,8 @@ Two findings from Stage 1 that bear on the spec:
   per-layer depth bias, both general, and the stroke font the letters the scale needs.
 
   **A height with no scale is a shape**, so the scale is stated three ways: `heightMmPerUnit`,
-  `unitsPerMm`, `lowest` and `highest` in `--json`, a text chunk in the PNG, and a labelled bar on
-  the picture. Earth is drawn at the plane itself. `--height energy` draws q·phi for the model's
+  `unitsPerMm`, `lowest` and `highest` in `--json`, a text chunk in the PNG, and a labeled bar on
+  the picture. Ground is drawn at the plane itself. `--height energy` draws q·phi for the model's
   ion in electronvolts; `--csv` writes the sampled grid with the conductor named on each row.
 
   **`--cycle-mean` draws the part of a driven field that does not oscillate**, taken in closed
@@ -3374,7 +3374,7 @@ Two findings from Stage 1 that bear on the spec:
   **Three things drawing it found.** The plateau was first drawn at the single deepest sample
   inside a conductor, which put an end rod written as two halves at 2.89 V; it is the median of
   the deeper half of the samples now. A plane lying exactly on the seam of such a rod shows
-  stripes, not plateaus, so where the plane goes is a modelling decision (`docs/rendering.md`).
+  stripes, not plateaus, so where the plane goes is a modeling decision (`docs/rendering.md`).
   And the shared `Framing` with a positive elevation looks from *below* the plane, invisible for
   closed conductors and fatal for a height field; the surface has its own views, and whether the
   viewport's iso is meant to look from below is not settled.
@@ -3387,7 +3387,7 @@ Two findings from Stage 1 that bear on the spec:
   already held seven tests of `render section`** - "surface" there meaning the CLI's surface -
   and replaced them; they are in their own file here and the seven are kept.
 
-  **The gallery** (`docs/gallery-einzel-lens.md`) reproduces the behaviour of a public teaching
+  **The gallery** (`docs/gallery-einzel-lens.md`) reproduces the behavior of a public teaching
   page's einzel lens: a center-voltage series at 0 to +42 V on a 50 eV beam with a 20 degree
   cone, and the +42 V case in nitrogen at 5e-4 to 2e-3 Torr. Qualitative: the source gives no
   dimensions, mass or gas, every one is a stated choice, and none of its images is used. The
@@ -3412,11 +3412,11 @@ Two findings from Stage 1 that bear on the spec:
   `--view top` the vertical bar projected to a point with its labels overprinted and `scaleDrawn`
   true; it is left out and reported absent, the still's rule for an arm pointing at the viewer - a
   flat color key would be the better answer from above and is not built. Label room was reserved
-  once in millimetres at a scale the refit then shrank; it is fitted to a fixed point in pixels,
+  once in millimeters at a scale the refit then shrank; it is fitted to a fixed point in pixels,
   and a picture where the labels would take over half the surface's size or still not fit is
   drawn without the scale and says so. **Plateaus were keyed by conductor name alone**, and a name
   is unique only within one solve, so two elements' `plate`s were one plateau at one median; keyed
-  by element and name now, labelled `name (element N)` where a name repeats
+  by element and name now, labeled `name (element N)` where a name repeats
   (`ConductorElementAt` on the two composites and the probe). A 2-D model's default offset was 0
   for every plane where the request's own doc said the domain's middle: it is the middle, and z = 0
   only on the model's own `xy`. The CSV wrote names and multi-line warnings unescaped (RFC 4180
@@ -3438,7 +3438,7 @@ Two findings from Stage 1 that bear on the spec:
   Nine more from the same review. A conductor's name was a PNG keyword, so `électrode` or a long
   name was an internal error with no picture (numbered keywords now, the name in the text).
   **A plateau's element was counted from the members of the assembled sum**, and a field-free
-  element is an element and not a member, so `[fieldFree, A, B]` labelled A and B as 0 and 1; the
+  element is an element and not a member, so `[fieldFree, A, B]` labeled A and B as 0 and 1; the
   assembly now reports each member's element (`FieldAssembly.BuildMapped`) and nothing recounts.
   The cycle-mean window and "one frequency" were read from the unheld field while the mean was
   taken on the held one, so every sequenced model driven at one frequency was told it carried
@@ -3559,7 +3559,7 @@ Two findings from Stage 1 that bear on the spec:
   stdout. Also: each plateau is drawn over its own vertices, not the whole grid's; a render
   spec's own `atSeconds` is refused at `/atSeconds` and named as the spec's, not as `--at-us`; a
   sum answers for a name only if no member has it without a single value (an edge-profiled
-  `plate`); a node beside a hole keeps the slope on its finite side; segment colours that do not
+  `plate`); a node beside a hole keeps the slope on its finite side; segment colors that do not
   fit a line are refused where the layer is made; and the probe's leftover field and its copies
   of the instant check are gone.
 
@@ -3574,7 +3574,7 @@ Two findings from Stage 1 that bear on the spec:
   pfd` drew an SVG, `--kind objectiv` registered an objective, `--vcs hg` made no repository, and
   none said so); the registry has a third kind, a value that may be left off, with `--progress`
   its one member; the parser's switches are derived from the registry; `--height` takes its two
-  documented words through `SurfaceHeight.Parse`; and the segment-colour rule is one function
+  documented words through `SurfaceHeight.Parse`; and the segment-color rule is one function
   asked once, by the rasterizer, of every line it is handed - a constructor check is skipped by a
   `with` copy. **`CommandLineMatrixTests` runs the whole surface as a table**: every verb in the
   registry through its help, each flag valid, bare and with garbage, an unknown flag and an extra
@@ -3621,7 +3621,7 @@ Two findings from Stage 1 that bear on the spec:
   drawing**, which would be the silent version of the same fix. A sample on the face of a
   conductor carried to its solve's edge is the conductor's - at distance zero it was "not
   inside", which was the 537 V. Where an element is analytic there is no bound to state. Also:
-  earth is always labelled on the bar; `--out` and `--csv` naming a directory were exit 6 and
+  ground is always labeled on the bar; `--out` and `--csv` naming a directory were exit 6 and
   the picture was written before the table was tried - one helper checks destinations before any
   work, writes all or none, and refuses at the flag; `--relief 1e308` drew a picture from
   heights that were not numbers and called it written; `--relief` with an explicit scale was
@@ -3656,7 +3656,7 @@ Two findings from Stage 1 that bear on the spec:
   the image nothing where `x == planeX`, on the argument that a point one rounding off the plane
   has its image outside the declared half. One ulp below a power-of-two plane, `2p - x` is half an
   ulp above it and rounds back onto it, so both halves answered and the sum doubled there - 9 of 24
-  ulp-neighbour cases at planes of 0.125, 0.25 and 0.5 m, every one with the declared half below, and
+  ulp-neighbor cases at planes of 0.125, 0.25 and 0.5 m, every one with the declared half below, and
   six nodes of the shipped planar mirror pair's composite export, whose grid lands an ulp off its plane.
   **The side of the plane a point is on is exact; its reflection is a rounded sum**, so the image
   now answers strictly on its own side, judged on the point, and the declared half on its side and
@@ -3708,7 +3708,7 @@ Two findings from Stage 1 that bear on the spec:
   conductors now answer only where its field does, so an image of metal carried past the plane
   cannot stop an ion on the declared side. An animation's frames and manifest are one
   all-or-none write; a mesh with the wrong number of vertex colors is refused by name; plateaus
-  are grouped by element and name and labelled uniquely after, so a conductor literally named
+  are grouped by element and name and labeled uniquely after, so a conductor literally named
   `plate (element 1)` is no longer merged with element 1's `plate`, in one bucketing pass; and
   `NoCommentHasTwoSummaries` reads every source file for a doubled `<summary>`, which found 21
   older ones, listed in the test and left for their own change.
@@ -3775,7 +3775,7 @@ Two findings from Stage 1 that bear on the spec:
   all-or-none set had been held as closures until the last element was solved, so every element's
   solves stayed alive together; files are now staged on disk as each element is solved
   (`ArtifactFiles.Begin`/`Staged`) and renamed into place at the end - measured on two
-  half-millimetre plate solves, 16.54 MiB held at the files before and 8.29 after, against 9.59 for
+  half-millimeter plate solves, 16.54 MiB held at the files before and 8.29 after, against 9.59 for
   one element alone. Flag errors are located at `/args/--flag` by every verb (`FlagPath`), where the
   command layer had `/probe/at-us` and `/render/at-us` and only the surface's was translated. The
   probe's CSV quotes conductor names as the surface's does (`Csv.Field`). A negative instant stays
@@ -3852,7 +3852,7 @@ Two findings from Stage 1 that bear on the spec:
   through `PathValue`, which refuses an unmarked one. `new` takes the location of an unknown name
   from its caller, so the shell is not told about a flag it has none of. The backup comparison
   reads in chunks and cannot throw out of a rollback. A model name that begins with a digit is not
-  taken for a mistyped interval. And of two biased layers the nearer one's colour lands, whatever
+  taken for a mistyped interval. And of two biased layers the nearer one's color lands, whatever
   their order - which moves pixels of a `render surface` picture where its mesh lines, the one
   biased layer, overlap on screen: 611 to 12,960 of 312,260 bytes on four templates compared
   against the previous build, where the later line had won.
@@ -3863,7 +3863,7 @@ Two findings from Stage 1 that bear on the spec:
   picture - the four surface pictures are identical to the previous build's, and translucent layers
   listed before opaque ones now blend over them. A rollback that cannot read a backup to compare it
   keeps both files and says it could not tell, instead of restoring over a file that may be the
-  untouched original. Bar labels take their precision from the span the bar draws, from earth, and
+  untouched original. Bar labels take their precision from the span the bar draws, from ground, and
   a repeated label is merged with every requested tick kept. Only named file extensions make a
   word a path for the note after `--progress`. The declared half declares no surface on the
   image's side, through the same rule as the image (`Reflection.WhereAbsent`). Path flags are read
@@ -3872,7 +3872,7 @@ Two findings from Stage 1 that bear on the spec:
   **A twenty-eighth review, and a paired surface this PR had made.** Where a reflected union's
   field jumps at its plane - the declared half's box ending on it with the field not zero there -
   both halves declared a change of sign at the plane, and the sum multiplies its members' signs,
-  so the two cancelled and the composite reported no surface: Stage 4's rule 1, at the one plane
+  so the two canceled and the composite reported no surface: Stage 4's rule 1, at the one plane
   every reflected solve has. Measured on a uniform field reflected at its box's edge, at a
   relative tolerance of 1e-13: 1.79e-10 against the closed form where the same field written whole
   gives 8.88e-11, energy drift 1.9e-9 against 9.7e-10. The declared half owns the plane now
@@ -3930,7 +3930,7 @@ Two findings from Stage 1 that bear on the spec:
   **A thirty-second review, and the plane bounded by the box.** Declared at every y and z, the plane
   gave an ion crossing it far outside the solve's box a landing and a cut drift on every crossing,
   where neither half has field. It is a surface now only over the part of the plane the box covers
-  (`PlaneRegion`, a disc for an axisymmetric solve), still decided from geometry and the boundary
+  (`PlaneRegion`, a disk for an axisymmetric solve), still decided from geometry and the boundary
   condition and from no field value: a crossing outside is one analytic advance, the same to the
   bit as through the union with no plane surface. A cross-section declaring
   `boundaryIsDiscontinuous: false` gets no plane surface again, whatever its edge - that flag is
@@ -3947,7 +3947,7 @@ Two findings from Stage 1 that bear on the spec:
   vouch for the edge on the mirror, which is interior to the union, and is no longer read for it.
   Working out what the region-bounded plane did at its rim found more than the review did: the
   member answering nothing on a side held its own measure at the plane, which changes sign along
-  the rim exactly where the answering half's box edge does, so the two cancelled and a reflected
+  the rim exactly where the answering half's box edge does, so the two canceled and a reflected
   cross-section declaring its edges lost both top edges - on a mirror edge as on a grounded one.
   That member's sign is now read just inside the box's part of the plane, constant across the rim.
   Where the half has a face of its own on a grounded plane the declared box, the image's box and
@@ -3980,7 +3980,7 @@ Two findings from Stage 1 that bear on the spec:
   **A thirty-fifth review, and the representation rather than another patch.** Five rounds had
   traded one phantom or cancellation for another at the mirror plane, and the cause was not the
   reflection: a composite's discontinuity was one sign, the product of its members', so two members
-  changing sign at one place cancelled (Stage 4's rule 1), and one sign function cannot bound a
+  changing sign at one place canceled (Stage 4's rule 1), and one sign function cannot bound a
   patch of a plane. A field now reports its discontinuity members (`DiscontinuityMembers`,
   `MemberDistanceToDiscontinuity`), sums and wrappers pass them through, and the integrator lands
   on the earliest member to change sign. Measured before anything else moved: the four reference
@@ -3989,7 +3989,7 @@ Two findings from Stage 1 that bear on the spec:
   a step. Then the reflection could be simple: each half's own measure on both sides (the image's
   the declared half's mirrored), and on a grounded edge the plane as a member of the declared half,
   everywhere on it - beyond the box it costs a landing and, tracked apart, can never cancel a
-  neighbouring element's surface there. `PlaneFace` and `PlaneRegion` are gone, and with them the
+  neighboring element's surface there. `PlaneFace` and `PlaneRegion` are gone, and with them the
   representative sign that missed the plane wherever the half's own sign differed from it. Also: a
   destination named like an input that cannot be followed is refused; the path comparison answers
   for any string; a staged set resolves its paths per call and again at commit, so a link pointed
@@ -4037,7 +4037,7 @@ Two findings from Stage 1 that bear on the spec:
   reads an infinity by its sign. That rule now holds in the test made before the second pass too: a
   step starting with every member infinite and ending with one finite and negative was taken to
   cross nothing. **Magnets were folded through the sign product** - the shared face of two abutting
-  hard-edge magnets cancelled, and a magnet's box hid an inner surface wherever its own face was
+  hard-edge magnets canceled, and a magnet's box hid an inner surface wherever its own face was
   nearer - and are tracked by member now, as electric fields are: `IMagneticField` carries the same
   three member methods, the bounded magnet and the magnetic sum pass them through, and a magnetized
   field's members are the electric ones then the magnetic ones. Two abutting magnets, 1 mT and 3 mT,
@@ -4045,7 +4045,7 @@ Two findings from Stage 1 that bear on the spec:
   step happened between them; a landed sequencer switch, a collision and an analytic drift each read
   the start afresh, and the interface states that a member's measure is a function of position
   within a step. Each tested, and each test checked by putting the fault back. Also: a CSV comment
-  trims every line break `ReplaceLineEndings` recognises, a layer's name in a refusal is built only
+  trims every line break `ReplaceLineEndings` recognizes, a layer's name in a refusal is built only
   when one is raised, and a duplicated comment is gone.
 
   **A thirty-ninth review, and the crossing behind a box face.** An ion starting on an inner
@@ -4106,7 +4106,7 @@ Two findings from Stage 1 that bear on the spec:
   runs of thirty-two.
 
   **A first fix asserted each build alone, where a miss "can only pass", and a review found
-  five ways it still lost**: no cancelling of a build's fixed cost, a lower edge a sampler
+  five ways it still lost**: no canceling of a build's fixed cost, a lower edge a sampler
   descheduled across a whole solve fell under, every other memory test still on the sampler,
   six cycles assumed and never checked, and a tenth-of-a-byte assertion narrower than a known
   100 to 300 kB outlier. All five are one problem - a second thread sampling a
@@ -4422,7 +4422,7 @@ Two findings from Stage 1 that bear on the spec:
   the run's thread allocated between two of its arrays, and a 129 by 129 run holding 4.1 MB had
   allocated 33 MB there in nine steps; at 257 by 257, 501 MB in thirty-four against 16 held.
   `FaceCoefficients.Offsets` was a property returning a collection expression, so each read made
-  a new four-entry array, and `Neighbour` read it once a face: **224 bytes of garbage a node a
+  a new four-entry array, and `Neighbor` read it once a face: **224 bytes of garbage a node a
   step**, in the loop CMP-1 says allocates nothing. The offsets are a static array read in
   place, the step's ledger of what each surface took is the run's own and reused where it was
   a dictionary and a list a step, and the stepping loop allocates nothing; the run's whole
@@ -4617,7 +4617,7 @@ Two findings from Stage 1 that bear on the spec:
   sequence locates it and names the phase. The face operator's name is a pointer's size, not
   eight. The source scan now takes a local that its own member hands to `GridArrays` as a
   size for a grid's (round twelve; round eleven had shaped the export around the scan with a
-  record it could recognise, which is gone), so an array of an export's node count made any
+  record it could recognize, which is gone), so an array of an export's node count made any
   other way is refused there as in the conductor map and the sequenced leg - each shown by
   adding one. And the harness's comment was half wrong in the other
   direction: `DOTNET_gcConcurrent=0` does not override `System.GC.Concurrent: true` on .NET 10,
@@ -4772,7 +4772,7 @@ Two findings from Stage 1 that bear on the spec:
   by side, a held field answers with its one state, and the composites forward it. **By side, not
   by an instant a hair earlier**: on a shifted leg an ulp of the leg's clock is far smaller than an
   ulp of the instrument's - a leg from 1.40141743e-6 to 3.00152224e-5 s maps its own end an ulp
-  *past* the instrument's - so `TimeShiftedField` recognises a switch it reported by identity:
+  *past* the instrument's - so `TimeShiftedField` recognizes a switch it reported by identity:
   an instant equal to `boundary - offset` is that boundary, found in the leg's own switches, read
   once and bounded at the leg's end. The step cut to a switch - and a detector, electrode or
   discontinuity landed on at its end - asks its end stages from before and hands on the next
@@ -4784,7 +4784,7 @@ Two findings from Stage 1 that bear on the spec:
   `run --json`; the two that differ are the two that switch. `sequenced-uniform` moved from
   5.2193585800816775 to 5.219358580084054 µs against a closed form of 5.2193585800840523 - from
   4.6e-13 to 3e-16 - and `sequenced-extraction` by 6e-12 relative, inside its plates' 1e-7
-  fringe. The solver-behaviour version goes to 3, since a staged flight's numbers moved.
+  fringe. The solver-behavior version goes to 3, since a staged flight's numbers moved.
 
 - **A phase that ends where it begins is refused as a model error, at its duration.** A phase
   short enough to vanish in the sum of the ones before it - a 1e-30 µs phase after 6 µs - has a
@@ -4803,7 +4803,7 @@ Two findings from Stage 1 that bear on the spec:
   carried by identity: the integrator hands the end stages and the handed-on derivative the switch
   exactly as the field reported it, the field compares it with its own boundaries by equality, and
   where the sum of the steps missed the switch the clock is set to it, so the next switch asked for
-  is the one after. A shifted leg reports a switch as `boundary - offset` and recognises it by that
+  is the one after. A shifted leg reports a switch as `boundary - offset` and recognizes it by that
   same expression, which picks the right one of two boundaries three ulps apart, where snapping by
   distance could not. Four hundred random switch instants on a sequenced field and twelve random
   stage lengths on a solved one now take no more steps than the same flights stitched from their
@@ -4961,15 +4961,15 @@ Two findings from Stage 1 that bear on the spec:
   | Pushed ball in 10 Pa, RMS radius | 8.07 mm | 7.09 mm |
   | Graded gas, ramp and reversed ramp | 11,458 / 19,700 | 11,334 / 19,731 |
   | Stepped flow, carry against 200 m/s | 204.5 | 199.75 |
-  | Corpus `thermalisation`, of (3/2)kT | 1.0145 | 0.9675 (s.e. 5.3%) |
+  | Corpus `thermalization`, of (3/2)kT | 1.0145 | 0.9675 (s.e. 5.3%) |
 
-  The rows that carry a sampling error - the mobility, the cross-mode drift, the 166 Td drift and `thermalisation` - each moved by less than it, so **no conclusion changed**; the rest carry no error and are realizations that moved, the pushed ball by 12% on 60 macroparticles. That is itself a finding, and not one to lean on: these tests average over hundreds of collisions per ion, which is what washes a lattice in the first draws out. The flow-carry difference (120.000 and 0.000) and the two bit-identity controls are unchanged by construction.
+  The rows that carry a sampling error - the mobility, the cross-mode drift, the 166 Td drift and `thermalization` - each moved by less than it, so **no conclusion changed**; the rest carry no error and are realizations that moved, the pushed ball by 12% on 60 macroparticles. That is itself a finding, and not one to lean on: these tests average over hundreds of collisions per ion, which is what washes a lattice in the first draws out. The flow-carry difference (120.000 and 0.000) and the two bit-identity controls are unchanged by construction.
 
-  **Two things passed on the old streams by luck, and the new streams said so.** `gas-flow-carry` is **one ion** asserted to 10% of `L/u`, and one ion's first-passage time has a relative standard deviation of `sqrt(2D/(uL))` = **9.0%** by closed form (`D = kT/(m nu)` = 0.81 m^2/s with the momentum-transfer rate, 6.15e3 /s) and **8.0 +/- 0.7%** measured over sixty seeds about a mean of 4970 +/- 52 us. So about one seed in four fails a 10% band with nothing wrong; the declared seed read 4904.5 us before and reads **6039.1** now, 2.3 standard deviations long. Its tolerance is now three of those standard deviations, and **the seed was not changed to find a draw that passes**. Its description had said the ion "diffuses about eight millimetres, 0.8 per cent" - ten times too small, and where that figure came from is not established. And the CLI test for `gas.pressure-extrapolated` needed a collision beyond the imported field on a flight expecting 1.75 of them, so one seed in six has none; it runs at 0.005 mbar now, where that is one in eight thousand. **A stochastic test that has only ever been run on one stream has not been shown to pass.**
+  **Two things passed on the old streams by luck, and the new streams said so.** `gas-flow-carry` is **one ion** asserted to 10% of `L/u`, and one ion's first-passage time has a relative standard deviation of `sqrt(2D/(uL))` = **9.0%** by closed form (`D = kT/(m nu)` = 0.81 m^2/s with the momentum-transfer rate, 6.15e3 /s) and **8.0 +/- 0.7%** measured over sixty seeds about a mean of 4970 +/- 52 us. So about one seed in four fails a 10% band with nothing wrong; the declared seed read 4904.5 us before and reads **6039.1** now, 2.3 standard deviations long. Its tolerance is now three of those standard deviations, and **the seed was not changed to find a draw that passes**. Its description had said the ion "diffuses about eight millimeters, 0.8 percent" - ten times too small, and where that figure came from is not established. And the CLI test for `gas.pressure-extrapolated` needed a collision beyond the imported field on a flight expecting 1.75 of them, so one seed in six has none; it runs at 0.005 mbar now, where that is one in eight thousand. **A stochastic test that has only ever been run on one stream has not been shown to pass.**
 
   **Also fixed while there**: `FunnelDampingStudy` printed "864.6 m/s of radial speed becomes 255.7" as a quoted sentence under a table that now says 166.9 - a test carrying a number in its prose, which this file has recorded before. The prose points at the table.
 
-  **Not re-measured, because each is hours**: the linear-ion-trap and Stellar scan widths and scan-out efficiencies, the slot exit-optics table, the capacity and Kohn-theorem runs, the low-pressure retuning, and the einzel-lens gallery's gas series. All are seeded gas ensembles, their published values are realizations on the old streams, and the ensemble ones were drawn on a lattice. **Not touched**: the diffusive mode draws nothing; `IonCloud.Draw` and the density-to-trajectory conversion each draw a whole ensemble from one stream in sequence and never derived one per member. Also not re-measured: the PNNL funnel's low-m/z cutoff (trajectory mode, a 20-ion cloud a point, backing a "Met" row of SPEC.md's phase table) and the `einzel compare` figure at 82.8 Td (252.1 +/- 6.8 us). The solver-behaviour version goes to **4**, because every seeded gas result moved; at 3 a gas result stored before this change would have verified as current. **Found on the way and left open**: `einzel preview` flies a gas model in vacuum and says nothing - `gas-flow-carry` previews at 5000.0000 us at every seed, which is how sixty "seeds" first came back identical. `docs/pressure.md`, "One stream per ion".
+  **Not re-measured, because each is hours**: the linear-ion-trap and Stellar scan widths and scan-out efficiencies, the slot exit-optics table, the capacity and Kohn-theorem runs, the low-pressure retuning, and the einzel-lens gallery's gas series. All are seeded gas ensembles, their published values are realizations on the old streams, and the ensemble ones were drawn on a lattice. **Not touched**: the diffusive mode draws nothing; `IonCloud.Draw` and the density-to-trajectory conversion each draw a whole ensemble from one stream in sequence and never derived one per member. Also not re-measured: the PNNL funnel's low-m/z cutoff (trajectory mode, a 20-ion cloud a point, backing a "Met" row of SPEC.md's phase table) and the `einzel compare` figure at 82.8 Td (252.1 +/- 6.8 us). The solver-behavior version goes to **4**, because every seeded gas result moved; at 3 a gas result stored before this change would have verified as current. **Found on the way and left open**: `einzel preview` flies a gas model in vacuum and says nothing - `gas-flow-carry` previews at 5000.0000 us at every seed, which is how sixty "seeds" first came back identical. `docs/pressure.md`, "One stream per ion".
 
   **A review found the fix had reached N-1 of N ensemble paths.** A model with a gas and **no cloud** flies its ensemble figures - transmission, resolving power, arrival spread, confined, the focusing coefficients - as a sweep of launch energies, one ion per offset, through a factory in `FiguresOfMerit.Setup`. The first version of this change labeled that factory a single-ion site and gave it `member: 0`, so **every member of the sweep drew the same stream**: not a lattice, identical collisions at identical instants, and a resolving power made of the energy spread alone - **1293.6 on `gas-flow-carry`, where one ion's 9.0% transit spread implies about 2.4**. It predates this change (all members got `Gas.Seed` before) and the change had called it fixed. The factory now takes the member index and each sweep member passes its own; the flight-time study's three refinement passes stay on member zero, since they are one ion flown three times. **And the sweep stopped collapsing in a gas**: a zero energy spread, or a source at rest, used to fly one ion and say every member was the same ion, which stops being true the moment each draws its own stream. **Two things a review measured that the first version's tests could not see**: reverting all four ensemble call sites to `Gas.Seed + index` failed **0 of 67** gas, sequenced, space-charge and compare tests, because each figure the lattice moves moves inside its own sampling error - which is why the guard against that is a source scan rather than a statistic. `ASweepInAGasFliesDistinctIons` flies 21 ions alike through a thin gas with no energy spread and requires an arrival spread above a millionth of the flight: on the shared stream it reads **5.0e-16** (rounding in a standard deviation of identical doubles), with the collapse restored it reads nothing at all, and each mutation fails it alone. Not re-measured, because no published figure was found that rests on it: any ensemble figure of a no-cloud gas model.
 
@@ -5171,7 +5171,7 @@ Two findings from Stage 1 that bear on the spec:
   each caught. Left: the per-verb help says which flags a verb reads and whether
   each takes a value, not what each means. `docs/cli.md`.
 
-- **A solve now checks its own potential against what was applied, and says so when it is outside.** The maximum principle - a potential with no charge in it takes its extremes on its boundaries - is this project's cheapest exact detector of a solve that went somewhere else, and it lived only in tests. `einzel solve` printed each channel's peak potential and compared it with nothing, so the two failures on record here (486 V in a box whose electrodes held 100, reported as converged at a healthy factor; four discs reaching 1e134 V) were caught by a test and by the coarsening guard and would not have been caught by a run. Recorded as R0 in the 2026-11-14 review and still true on this checkout: neither solver, no builder and no verb read a node value against a range.
+- **A solve now checks its own potential against what was applied, and says so when it is outside.** The maximum principle - a potential with no charge in it takes its extremes on its boundaries - is this project's cheapest exact detector of a solve that went somewhere else, and it lived only in tests. `einzel solve` printed each channel's peak potential and compared it with nothing, so the two failures on record here (486 V in a box whose electrodes held 100, reported as converged at a healthy factor; four disks reaching 1e134 V) were caught by a test and by the coarsening guard and would not have been caught by a run. Recorded as R0 in the 2026-11-14 review and still true on this checkout: neither solver, no builder and no verb read a node value against a range.
 
   **One pass at the end of every source-free solve, in the solver** (`MaximumPrinciple.Check`, 2-D and 3-D), because that is the one place every solve passes through with its mask in hand. The range is everything the mask applied: the fixed nodes (electrodes, edge profiles, grounded faces), the potentials on cut arms of free nodes, and the zero a Dirichlet face no node holds falls back to. Per solve, so a driven or staged geometry is checked channel by channel against that channel's own pattern, and the finding names the channel. A node outside by more than 1e-9 of the applied scale, or not finite, is **`field.outside-applied-range`**, a ValidityViolation on `SolveReport.Warnings`, giving the count, the range, the worst node and where it is. It is exact for the discretization and not only for the continuum - every stencil here writes a free node as a positively weighted mean of what its arms reach - so the tolerance allows for an unconverged iterate and nothing else. About nodes: a bicubic through the step at a conductor reads above 100 V of 100 applied by construction, and a test pins that as not a finding. **A solve with a source is exempt**, with the control that the check itself would have fired on it.
 
@@ -5214,7 +5214,7 @@ Two findings from Stage 1 that bear on the spec:
 
   **A review found the new outcome reached one of the packet's two consumers.** The sequenced path refused an unfinished packet; `FiguresOfMerit.FlyCloud`, which is `einzel run`, `einzel test` and every study figure, counted each underflowed member as a loss named "step size underflow" and computed the transmission, the peak and the emittance from whoever was left, exit 0 - the run's completion being read off the single-ion nominal flight. Evidence about a computation's own quality, dropped at a seam again. A cloud the integrator gave up on now carries `ensemble.integration-incomplete`, a validity violation, on its numbers and into a study's ledger, and clears the run's `completed`; the independent-ion loop beside it had the same silence and gets the same. Driven through the CLI on a millimeter-deep mirror at a tolerance of 1e-14. **What is not shown**: no configuration was found in which the packet underflows and the nominal flight finishes, so clearing `completed` on the cloud alone has no test that fails without it. Two more of the reviewers' gaps closed with tests: the exemption for a step cut to the ceiling closer than the smallest (a ceiling half the smallest step away across a jump ends at the ceiling, one exactly the smallest step away underflows - as on the single-ion path both ways), and the per-step cap's acceleration term, which nothing pinned because a default first step grows to a length only once the packet is already moving; a caller-named first step as long as the flight, in a uniform field that declares a resolution, takes 97 steps over 96.5 lengths with the term and 1 without. **Not re-measured**: the linear-ion-trap space-charge figures - the cooled-slice shifts, the 400-macroparticle scan, the thirteen-run volume study - which are hours to days each and were read against their own realization spread. No shipped template or example declares `direct` or `pic`, so the release gate does not move. Mutation-checked: removing the drive cap fails the two drive tests, removing the per-step resolution cap fails both at-rest tests, zeroing its acceleration term fails the uniform one, eight lengths a step instead of one fails both, restoring acceptance at the smallest step fails the underflow test, removing the ceiling exemption fails its half-step case and widening it to every step on the ceiling fails its whole-step case; the switch test fails with the switch cut removed, which is PR #76's line rather than this change's. Dropping the flight's warnings in `RunCommand`, or not collecting underflowed packet members in `FlyCloud`, fails the CLI test.
 
-  **A second review found four more, all real.** *The travel cap is a prediction, and it had nothing to predict from* in a field ramping up from zero: a member at rest there has neither speed nor acceleration at the step's start, so the cap is infinite, and a field linear in time gives a cubic position that Dormand-Prince integrates exactly - a 0 to 1000 V/m ramp over 10 us with the first step named as the whole flight crossed 32 resolution lengths in **one** step. The step is now measured after it is taken and refused when it carried a member more than two lengths, shrunk to one: 34 steps, landing on `q E0 T^2 / 6m` to 1e-9. Two lengths rather than one so that a cap-limited step whose acceleration grew over the step is not refused for a few percent. *The caps could ask for less than the smallest step and be obeyed*: the controller's own shrink is floored at the smallest step and the caps were not, so a 1 MHz drive with a smallest step of 1e-7 s was stepped at 5e-8 s with an ordinary outcome where the single-ion path underflows; it now underflows before the step, decided from the field's limit and not the error norm (a step cut to a switch or the ceiling is still exempt). *The warning missed two numbers*: the confined fraction beside the transmission carried nothing, and `FiguresOfMerit.Measure` handed the warning only to a callback that `einzel results` does not pass, so its envelopes were clean; both carry it now, `Measure` putting every warning its measurement earned on the envelope. *And the solver-behavior version (`SolverBehaviourVersion`) goes to 4*, since a packet's numbers moved and `einzel verify` treats an unchanged version as "the numbers stand". Mutation-checked: removing the after-step travel check fails the ramp test, removing the floor fails the drive test, and the two CLI tests fail with `Confined` uncarried and with `Measure` returning the bare envelope.
+  **A second review found four more, all real.** *The travel cap is a prediction, and it had nothing to predict from* in a field ramping up from zero: a member at rest there has neither speed nor acceleration at the step's start, so the cap is infinite, and a field linear in time gives a cubic position that Dormand-Prince integrates exactly - a 0 to 1000 V/m ramp over 10 us with the first step named as the whole flight crossed 32 resolution lengths in **one** step. The step is now measured after it is taken and refused when it carried a member more than two lengths, shrunk to one: 34 steps, landing on `q E0 T^2 / 6m` to 1e-9. Two lengths rather than one so that a cap-limited step whose acceleration grew over the step is not refused for a few percent. *The caps could ask for less than the smallest step and be obeyed*: the controller's own shrink is floored at the smallest step and the caps were not, so a 1 MHz drive with a smallest step of 1e-7 s was stepped at 5e-8 s with an ordinary outcome where the single-ion path underflows; it now underflows before the step, decided from the field's limit and not the error norm (a step cut to a switch or the ceiling is still exempt). *The warning missed two numbers*: the confined fraction beside the transmission carried nothing, and `FiguresOfMerit.Measure` handed the warning only to a callback that `einzel results` does not pass, so its envelopes were clean; both carry it now, `Measure` putting every warning its measurement earned on the envelope. *And the solver-behavior version (`SolverBehaviorVersion`) goes to 4*, since a packet's numbers moved and `einzel verify` treats an unchanged version as "the numbers stand". Mutation-checked: removing the after-step travel check fails the ramp test, removing the floor fails the drive test, and the two CLI tests fail with `Confined` uncarried and with `Measure` returning the bare envelope.
 
 - **A face on a plane of mesh nodes is one mesh, not one of two by the last bit - and what a
   tolerance cannot fix is now said.** GitHub issue 59 counted it: 16 of 44 shipped solved
@@ -5287,7 +5287,7 @@ Two findings from Stage 1 that bear on the spec:
   classifies nodes with the exact comparison.
 
   **A second review found three ways the slack moved an entry it was not written for, and the
-  solver-behaviour version left at 3.** All three were run as the reviewer described before
+  solver-behavior version left at 3.** All three were run as the reviewer described before
   changing anything, and each new test was run with its fix reverted and fails
   (`FaceSlackEntryTests`, six). A prism's or revolved outline's interval between crossings was
   decided at its midpoint, so a segment grazing a side - starting 1.5e-12 m off it, outside a
@@ -5308,7 +5308,7 @@ Two findings from Stage 1 that bear on the spec:
   distance of the arm's start, and reports the clearance where the arm passes rather than at
   the node it ends on; a strip and a box thinner than a cell are each found with two arms and a
   clearance of 1e-6 of a cell. The survey of every shipped element is unchanged by all three,
-  masks and warnings alike. `EngineBuild.SolverBehaviourVersion` goes from 3 to 4, so `einzel
+  masks and warnings alike. `EngineBuild.SolverBehaviorVersion` goes from 3 to 4, so `einzel
   verify` reports results made with the old masks as stale.
 
 - **The interval on a solved model carried one of two error sources and read as both.** The
@@ -5381,7 +5381,7 @@ Two findings from Stage 1 that bear on the spec:
   estimate of an error's size, which five of eight does not contradict and cannot establish.
   **Not done**: a mesh
   estimate for the cloud's figures; every figure of merit in a study or `einzel test`, and the
-  sequenced and diffusive paths, still fly one mesh and say nothing; the solver-behaviour
+  sequenced and diffusive paths, still fly one mesh and say nothing; the solver-behavior
   version is not advanced, since no value moved, so `verify` does not flag stored results
   whose intervals are the narrow ones. SPEC.md Amendment 58; `docs/cli.md`, "What the interval
   on a flight time is made of".
@@ -5454,7 +5454,7 @@ Two findings from Stage 1 that bear on the spec:
   against it and reached nobody. Declining on it was considered and rejected: the shipped lens
   carries a grounded-face finding measured to move nothing, and declining would take the
   estimate from the model it was built for. Every non-advisory `mesh.` finding of the companion's
-  build now travels with the estimate onto the flight time, its message labelled as the
+  build now travels with the estimate onto the flight time, its message labeled as the
   companion's. And the companion's arrival was taken as a sound flight, but the integrator
   reports reaching the detector whatever its energy drift; the ladder checks ACC-4 for every
   rung and the companion is now held to the same budget (`FlightTimeStudy.EnergyDriftBudget`,
@@ -5564,7 +5564,7 @@ Two findings from Stage 1 that bear on the spec:
   - **An ion whose time ran out was drawn short of where it ended.** The integrator forces a
     sample where an ion stops and not where its time runs out after an ordinary step, so in a
     field the integrator steps through - a funnel, a trap, a guide - the drawn path stopped at
-    its last regular sample. The tests had used field-free thermalisation only, where the
+    its last regular sample. The tests had used field-free thermalization only, where the
     analytic drift forces a point at every collision and at the end. In a 10 V/m field in the
     same gas: drawn **605.31 mm** against the run's **605.85**. A collisional record now ends on
     the flight's final state; vacuum records are untouched, and four ions timed out in the same
@@ -5635,7 +5635,7 @@ Two findings from Stage 1 that bear on the spec:
   from the axis of a lens with a 3 mm bore. The gallery had cut them by hand.
 
   **Two changes, and the second is the one that matters for a model nobody edits.** `detector.radius`
-  (schema **0.16**, an expression like any placement) makes the detector a disc about its plane
+  (schema **0.16**, an expression like any placement) makes the detector a disk about its plane
   point. A crossing outside it still ends the flight - the ion is past the detector - and is the
   named loss `missed the detector` (ACC-5), `MissedDetector` in the per-ion ledger and on a
   single-ion run, on every path that counts: the cloud loop, the pushed packet, the single-ion
@@ -5658,8 +5658,8 @@ Two findings from Stage 1 that bear on the spec:
 
   | check, in exactly zero field | expected | measured |
   | --- | --- | --- |
-  | parallel Gaussian beam, sigma 1 mm, through a 1.5 mm disc, 4,000 ions | `1 - exp(-R^2/2 sigma^2)` = 0.6753 | within 4 standard errors |
-  | thermal point source, 300 K, 1 kV, 1 m, through a 4 mm disc | Rayleigh at `sqrt(kT/m) L / v` = 3.595 mm | within 4 standard errors |
+  | parallel Gaussian beam, sigma 1 mm, through a 1.5 mm disk, 4,000 ions | `1 - exp(-R^2/2 sigma^2)` = 0.6753 | within 4 standard errors |
+  | thermal point source, 300 K, 1 kV, 1 m, through a 4 mm disk | Rayleigh at `sqrt(kT/m) L / v` = 3.595 mm | within 4 standard errors |
   | the same beam with and without a radius | the same crossings | equal to the bit, every ion |
   | arrivals outside a 10 mm strip's shadow, 515 mm downstream | `erfc(h / sigma root 2)` | within 4 standard errors, and the warning's count equals the ledger's |
 
@@ -5731,7 +5731,7 @@ Two findings from Stage 1 that bear on the spec:
   the whole `einzel test` command, as `einzel run` already carried it. A radius reaching past both
   ends of a cross-section's collecting face covered it and said nothing, though a trajectory run of
   the same model still rejects a crossing at y = 0, z = 5 mm on a 4 mm radius; the strip note is
-  now said whatever its width. And the viewport labelled a path `arrived` beyond the instrument's
+  now said whatever its width. And the viewport labeled a path `arrived` beyond the instrument's
   shadow without the warning a run carries: one tally over the bundle now reports it, and the still
   inherits it. Each fix has a test, and putting each defect back fails it - the radius check
   removed (two of the phase test's four cases), the ramp's end not asked (one), the assertion's
@@ -5741,8 +5741,8 @@ Two findings from Stage 1 that bear on the spec:
   mirrored half - its lower y edge at or above zero, so reflecting - centered the strip on the
   detector point wherever that was, and every cell on the collecting face stands for its mirror
   image too: a radius about a point off the mirror collected a second strip about the image and
-  reported about twice what a trajectory run's one disc does. It is refused now, at
-  `/detector/radius`, as an off-axis disc on a cylindrical grid already was; the same radius on the
+  reported about twice what a trajectory run's one disk does. It is refused now, at
+  `/detector/radius`, as an off-axis disk on a cylindrical grid already was; the same radius on the
   mirror runs. And the shadow ignored an unbounded analytic field, so a deflector filling all space
   that carried the beam past the solved domains made its ions read as escapees - a false
   non-suppressible warning, the one direction the box was argued never to err in. The box is now
@@ -5752,7 +5752,7 @@ Two findings from Stage 1 that bear on the spec:
   packet is silent; the same field along the detector normal keeps the warning. Both mutation-checked
   (the refusal skipped; each axis's opening dropped).
 
-  **Not done.** The viewport and stills do not draw the disc. A phase that moves the detector's
+  **Not done.** The viewport and stills do not draw the disk. A phase that moves the detector's
   plane point or normal is not refused yet - the same compiled-once defect as the radius, older than
   this branch, and no shipped model does it. An `ext:` objective's built-in figures are still
   evaluated with no sink, so a warning one of them earns is dropped before the study's ledger -
@@ -5837,14 +5837,14 @@ Two findings from Stage 1 that bear on the spec:
   absolute pivot threshold fails the nearly dependent scan (the exactly dependent one has a pivot
   of exactly zero and could not tell). Not caught: the figure using the bare standard error in
   place of `HalfWidth`, since the envelope test asserts only that the orders' widths differ. No
-  published interval rests on these figures, and the solver-behaviour version is unchanged.
+  published interval rests on these figures, and the solver-behavior version is unchanged.
 
   **And the warning beside them had the same mistake.** `focusing.fit-residual` fired when the
   RMS residual exceeded a tenth of the spread times the coefficient - the shared scale again,
   about c1's error only, so a c3 many times smaller than its own error passed unflagged. It now
   fires when the coefficient's own standard error exceeds a tenth of its magnitude, and its message
   names both. The free-flight example is quiet on all three orders, asserted. Not shown by a test:
-  a design where only the new gate fires (a cancelled c1 at a focus is flagged by both).
+  a design where only the new gate fires (a canceled c1 at a focus is flagged by both).
 
 - **#86's fix to the memory measurement widened it, and the ramped bore failed every Linux run
   after.** The live-set measurement skips a forced collection where skipping provably changes
@@ -5923,8 +5923,8 @@ Two findings from Stage 1 that bear on the spec:
   energy. Released at rest at zero potential the total energy is zero, so the cap was infinite
   for the whole flight: from rest in a uniform field that declares a 0.1 mm resolution, one step
   crossed 96 resolution lengths, and with the field ramping up from zero, 32. A review probe had
-  measured what that costs on a solved geometry - an ion held at earth by a staged field, then
-  pushed through a lens 400 mm on, arrived 4.6 per cent early - while the space-charge packet,
+  measured what that costs on a solved geometry - an ion held at ground by a staged field, then
+  pushed through a lens 400 mm on, arrived 4.6 percent early - while the space-charge packet,
   given a per-step cap for this case in #79, was 3e-8 from its reference.
 
   The packet's rule, carried over: where the launch gives no speed, each step is capped at the
@@ -5939,8 +5939,8 @@ Two findings from Stage 1 that bear on the spec:
   case is held only by refusals and fails its no-refusals assertion (which was added for that
   reason - the first version of the test passed without the prediction); without the after-step
   check the ramp fails; a cap of one length instead of four fails the uniform case. The solver-
-  behaviour version goes to 5, since every at-rest flight through a gridded field - a trap held at
-  earth, a staged extraction - takes different steps and moves within its tolerance.
+  behavior version goes to 5, since every at-rest flight through a gridded field - a trap held at
+  ground, a staged extraction - takes different steps and moves within its tolerance.
 
   **From review, three more, each reproduced first.** The after-step check measured displacement
   only, so a(t) = A u (1 - 2u) carried an ion from rest some 350 lengths out and nearly back in
@@ -5962,7 +5962,7 @@ Two findings from Stage 1 that bear on the spec:
   radius is its half-length over root three, so at a padding of 1.5 the box (1.15 x 1.5 x 0.577 =
   0.996 half-lengths) stopped short of its ends and their charge was left out of the solve; and a
   refresh was decided by the RMS radius alone, which one member of 2,000 carried past the box
-  moved by under one per cent against a five per cent tolerance - so that member was gathered a
+  moved by under one percent against a five percent tolerance - so that member was gathered a
   field of exactly zero, which is what `CloudInCell` returns outside its grid.
 
   Three findings reach the run through a new `ISelfField.Warnings()`, read by both places a packet
@@ -5975,12 +5975,12 @@ Two findings from Stage 1 that bear on the spec:
   **The first fix was wrong, and review said why.** It grew the box to hold the farthest member,
   so one straggler fifty RMS radii out would have put the whole core inside a cell or two - a
   worse self-field than the zero it replaced, with no warning. The box stays sized from the RMS
-  radius; a member past it is given the rest of the packet as a point charge at its centre (the
-  far field of a compact charge), and the charge outside is reported, Qualified up to one per
-  cent - a choice - and a violation past it. Review also found the thinness measured the least
+  radius; a member past it is given the rest of the packet as a point charge at its center (the
+  far field of a compact charge), and the charge outside is reported, Qualified up to one
+  percent - a choice - and a violation past it. Review also found the thinness measured the least
   of the three *axis* variances, which calls a line along (1,1,1) round, and only at solves, so
   a packet squeezed in one direction between solves (0.34, 0.34, 1 mm to 0.001, 0.34, 1 mm moves
-  the RMS radius under five per cent) went unreported. It now takes the smallest eigenvalue of
+  the RMS radius under five percent) went unreported. It now takes the smallest eigenvalue of
   the full covariance, on every gather, against the cell of the grid held.
 
   **Two thresholds were measured, not chosen.** Compared with the thinnest direction alone, a
@@ -5990,7 +5990,7 @@ Two findings from Stage 1 that bear on the spec:
   isotropically: the reading came from its last three members. Thinness is judged only while half
   the packet is in flight.
 
-  PIC results move, so the solver-behaviour version goes to 6 (#91 took 5).
+  PIC results move, so the solver-behavior version goes to 6 (#91 took 5).
   `ParticleInCellEvidenceTests` (eight) and `SpaceChargeMethodTests.APacketThinnerThanTheGridSaysSoOnTheRun`.
   Mutation-checked: no far field outside the box fails two tests, the axis variances in place of
   the eigenvalue fails the tilted packet, thinness only at solves fails the focusing packet, the
@@ -6040,13 +6040,13 @@ Two findings from Stage 1 that bear on the spec:
   applies one - at the end of a step cut to the collision, and where a collision is due sooner
   than the smallest step. The maximum over the segments is kept, so one bad segment still shows.
   The same three flights read 1.5e-15, 5.6e-15 and 8.8e-16. The scale never shrinks: it is the
-  largest total energy the flight has had at a reference, so a thermalised ion whose total energy
+  largest total energy the flight has had at a reference, so a thermalized ion whose total energy
   passes near zero is not reported as the arithmetic of a small denominator. An ion released at
   rest at zero potential, which had no scale and so read "not measured" for the whole flight, is
   measured from its first collision. A driven field still reports not measured; a vacuum flight
   takes no new path.
 
-  Two things found on the way. Field-free gas runs (`gas-flow-carry`, `thermalisation`) never
+  Two things found on the way. Field-free gas runs (`gas-flow-carry`, `thermalization`) never
   showed the defect: between collisions their flight is exact straight-line drift and no step
   is taken to measure drift at - so the first end-to-end test, written on those examples, passed
   without the fix and was replaced by one with a field. And the first measurement of the fix
@@ -6061,7 +6061,7 @@ Two findings from Stage 1 that bear on the spec:
   `TheScaleDoesNotShrinkWhenACollisionLeavesTheTotalEnergyNearZero`, a direct test of the two
   methods with a total energy a millionth of the flight's after a collision: a part-per-billion
   error reads 1e-9 against the kept scale and 1e-3 against a shrunk one. And the stored drift of
-  every gas run moved, so the solver-behaviour version goes to 8 (6 went to #93; 7 was never released) and `einzel verify` marks those
+  every gas run moved, so the solver-behavior version goes to 8 (6 went to #93; 7 was never released) and `einzel verify` marks those
   results as drifted (both from review).
 
 - **Four small things from the review list, and two measured and left.** **A run's manifest and
@@ -6100,12 +6100,12 @@ Two findings from Stage 1 that bear on the spec:
 
   that cap is skipped. Each has a test that fails with its fix reverted. **And a launch at a total
   energy nearly but not exactly zero** - a potential that is a rounding residue, 1e-14 V - had a
-  characteristic speed of a fraction of a millimetre a second, so neither resting guard applied
+  characteristic speed of a fraction of a millimeter a second, so neither resting guard applied
   and the turning-point cap held a 5 us flight to 4.8 million steps. A launch speed under a
   hundredth of what the field gives across one resolution length is now taken as at rest (a
   hundredth is a choice; a thermal ion in a trap is near a tenth): 4.8 million steps become a few
   hundred. Only where the field declares a resolution; an analytic field with a rounding-residue
-  potential is still open. The solver-behaviour version goes to 9 (6 and 8 went to #93 and #90; 7 was never released), since these flights take
+  potential is still open. The solver-behavior version goes to 9 (6 and 8 went to #93 and #90; 7 was never released), since these flights take
   different steps after #91's 5. **From review of that**: where the field is zero at the launch
   point there is no acceleration to compare a speed with, so a residue launch in a field ramping up
   from zero still crossed about 32 lengths in one step; a launch that would cross under a hundredth
@@ -6113,7 +6113,7 @@ Two findings from Stage 1 that bear on the spec:
   energy scale, so its drift was a ratio to a rounding; it reads as not computed now, as a launch
   from exactly zero does. Both tested, each failing with its fix reverted.
 
-- **The shell's journal replays.** Amendment 25 says every shell action is journalled as the
+- **The shell's journal replays.** Amendment 25 says every shell action is journaled as the
   `einzel` invocation that would reproduce it, and the two that change the model did not: an
   edit was recorded as `einzel validate <model>`, which reproduces nothing, and undo as
   `einzel undo`, which is not a verb. So a person handing their session to an agent handed over a
@@ -6165,7 +6165,7 @@ Two findings from Stage 1 that bear on the spec:
 
 - **`axisCrossing`: where a ray crosses the axis, as a figure of merit.** A lens's focal point
   could be read only by making a second model whose detector plane is the axis, which is what the
-  first-lens tutorial does, so it could not be scanned or optimised from the lens itself. The
+  first-lens tutorial does, so it could not be scanned or optimized from the lens itself. The
   figure flies the nominal ion with the plane through the x axis - normal to the direction the ion
   started off it - as its stopping surface, so the crossing is landed on exactly rather than
   interpolated between samples, and reports x there. x is the axis of rotation of an axisymmetric
@@ -6220,12 +6220,12 @@ Two findings from Stage 1 that bear on the spec:
   decelerating step to a fraction of a characteristic speed over the deceleration, and that speed
   was the launch's. A launch at a potential that is a rounding residue (1e-14 V) in an analytic
   field - which declares no resolution, so the at-rest rules of #91 do not reach it - has a launch
-  speed of a fraction of a millimetre a second, and the cap held a 5 us push-then-brake flight to
+  speed of a fraction of a millimeter a second, and the cap held a 5 us push-then-brake flight to
   4.79 million steps. The cap is now scaled by the larger of the launch speed and the ion's speed
   at the step: 47 steps, landing where an exactly-zero launch does to 1e-6
   (`AResidueLaunchInAnAnalyticFieldIsNotStalledByTheTurningPointCap`). For an ion slower than its
   launch nothing changes; one that decelerates while faster than it was launched gets a looser
-  cap and takes different steps, so the solver-behaviour version goes to 10. All 419 transport
+  cap and takes different steps, so the solver-behavior version goes to 10. All 419 transport
   tests and the example corpus pass. Mutation-checked: scaling by the launch speed alone fails the
   new test.
 
@@ -6260,7 +6260,7 @@ Two findings from Stage 1 that bear on the spec:
   `AResultWithOtherLineEndingsStillStands` each fail with their fix removed.
 
 - **The plane solver builds each coarse mask once.** `PoissonSolver2D` asked the geometry for a
-  coarse level's mask at every level of every V-cycle, where the volume path memoises.
+  coarse level's mask at every level of every V-cycle, where the volume path memoizes.
   `GeometryBuilder.Coarsener` now builds one per grid size and keeps it for the solve; the
   sensitivity fields use it too. Release `einzel solve`, process start included, best of three:
   ion funnel 1,041 to 787 ms, einzel lens 667 to 593, mirror pair 457 to 452, with output
@@ -6378,7 +6378,7 @@ Two findings from Stage 1 that bear on the spec:
   in the command-line tests, which the first commit never ran - and now reads the trap's own.
   And three parameter ranges could put the detector outside its own solve or its parts through
   each other: a wide housing clearance or a short dynode distance (the assembly now moves out
-  with the housing, `dynodeCentreX`), a dynode wider than its shield's bore (its maximum is now
+  with the housing, `dynodeCenterX`), a dynode wider than its shield's bore (its maximum is now
   15.9 mm, under the bore's 16 mm minimum) and a shield edge above the shield's top (held at
   it). Validated at both ends of every detector parameter; the shipped values are unchanged.
 
@@ -6637,7 +6637,7 @@ Two findings from Stage 1 that bear on the spec:
   the packet crossing the plane; they are taken over the plane's arrivals alone
   (`CloudFlight.AtPlane`). `einzel compare` counted collector strikes as arrivals on its
   trajectory side and as losses on its diffusive side, and now refuses a model that
-  declares collectors. The viewport labelled a path ending on a collector by its electrode
+  declares collectors. The viewport labeled a path ending on a collector by its electrode
   and labels it arrived. Each has a test that fails with its fix reverted. A sequenced
   trajectory leg asked the outcome before the tally and would have counted such a strike as
   a loss; fixed, and untested, since a sequence with any diffusive phase refuses
@@ -6657,7 +6657,7 @@ Two findings from Stage 1 that bear on the spec:
   collected at 9,820 of 10,000 through the grid and at 2e-47 with it solid, all 10,000 named
   on `grid`. Mutation-checked: the strike list keeping transparent electrodes, the absorber
   scan keeping them, and the source check refusing one each fail their own test. **Not
-  tested**: the volume path (the same filter, one line). **Not modelled**: the fraction a
+  tested**: the volume path (the same filter, one line). **Not modeled**: the fraction a
   real mesh stops and the lens at each opening; a grid of no thickness (give it a cell or
   two).
   **From review**: leaving a grid out of the absorbers also left it out of the metal the
@@ -6698,7 +6698,7 @@ Two findings from Stage 1 that bear on the spec:
   memory tests see it.
 
   **Every flight that passes within two cells of a conductor moves**, so the
-  solver-behaviour version goes to 11. **Not done**: the volume (tricubic) interpolant has
+  solver-behavior version goes to 11. **Not done**: the volume (tricubic) interpolant has
   the same defect and is unchanged; `PlanarMirror`'s own interpolant is unchanged; a cell
   whose free corners are not connected to each other through free arms (a gap narrower than
   a cell) keeps the plain stencil. `FieldNearConductorTests`; `docs/numerics.md`, "The field
@@ -6897,8 +6897,8 @@ Two findings from Stage 1 that bear on the spec:
   | --- | --- |
   | a slot through a plate against the two plates it leaves, 20,000 segments | met at the same fraction, 0 apart, on the 11,887 that meet metal |
   | the same as meshes, 33 x 33 x 17 | the same 5,106 nodes fixed and 1,020 arms cut, potentials equal to the bit |
-  | a bore through a disc against a revolved rectangle, 20,000 segments | 0 apart on 11,376; the two solved fields 0 V apart |
-  | potential at the middle of the bore, disc at 100 V | 81.8 V |
+  | a bore through a disk against a revolved rectangle, 20,000 segments | 0 apart on 11,376; the two solved fields 0 V apart |
+  | potential at the middle of the bore, disk at 100 V | 81.8 V |
   | an ion released between two plates, detector behind the far one | ends on the plate at 5.0000 mm; with a 2 mm bore, reaches the detector at 9.0000 mm |
   | a rod at another potential through a bore | validates; through solid metal, refused as sharing it |
 
@@ -6940,7 +6940,7 @@ Two findings from Stage 1 that bear on the spec:
   leaves, bit for bit; without the rule the two differ in fixed nodes. **Also from review**:
   the point a coarse level pins an unresolved electrode at was its middle, which for an
   aperture is in the hole, on the beam's axis. It is the deepest metal on a lattice over the
-  electrode's box when the middle is not metal (a disc bored through is pinned 0.5 mm inside
+  electrode's box when the middle is not metal (a disk bored through is pinned 0.5 mm inside
   its metal, at (-2.67, -1.78, 0) mm), and the middle otherwise, as before. Four more
   mutations, each failing its test. **Left as it is and said in the format page**: the
   distance `einzel probe` prints near a cut electrode is a lower bound, not the distance to
@@ -7094,7 +7094,7 @@ Two findings from Stage 1 that bear on the spec:
   potential ramp reads as a ramp, and the cap, now a board, came out as ninety-six sheets of
   one color where it had been one. A stretch between two breaks whose ends hold the same
   potential is flat, the profile being linear between breaks, and is drawn as one piece: the
-  cap, and the earthed stretch of each mirror board. Stills of the templates are unchanged in
+  cap, and the grounded stretch of each mirror board. Stills of the templates are unchanged in
   what they show.
 
   `SharedFaceCorpusTests` pins fifteen elements where it pinned seventeen, and
@@ -7140,7 +7140,7 @@ Two findings from Stage 1 that bear on the spec:
   it. The potentials are the same to the bit: the same solver call with the same arguments,
   and the 57 existing sweep tests pass unchanged.
 
-  `WhatTheSolvesSaidOfThemselvesIsReturned`: the tests' model is clean; with its earthed
+  `WhatTheSolvesSaidOfThemselvesIsReturned`: the tests' model is clean; with its grounded
   plate holding five volts in the grounded edge it returns `mesh.node-on-shared-face`, from
   the campaign and from the check; at a tolerance of 1e-17 it returns `field.not-converged`
   (2.8e-16 after 400 cycles). Four mutations each fail it: mesh findings left off the report,
@@ -7295,7 +7295,7 @@ Two findings from Stage 1 that bear on the spec:
   and 1.25), its driven arrival spread 339.97 to 339.95 ns, and where the segmented
   quadrupole loses its ion above cut-off, z = 38.7 to 38.9 mm. Every Astral, linear-ion-trap
   and plate figure printed is the same: their ions stay more than two cells from metal. The
-  solver-behaviour version goes to 13 all the same.
+  solver-behavior version goes to 13 all the same.
 
   **Stated limits.** A cell a sub-cell conductor passes through has corners on both sides
   and is read as solved; the cells against a domain face keep the interpolant's edge rule;
@@ -7526,7 +7526,7 @@ Two findings from Stage 1 that bear on the spec:
   table in the fourth; the lens section's contour range -38.4 to -31.9 V at its low end.
   The largest is a test's coarse TIMS scan, whose resolving power reads 0.852 where it
   read 0.866. The first-lens tutorial's quoted output is unchanged, which its test holds.
-  The solver-behaviour version goes to 14.
+  The solver-behavior version goes to 14.
 
   **Stated limits.** A cell a plate thinner than a cell passes through has free corners on
   both sides and is read from the nodes as solved: no step in the potential, and a kink in
@@ -7702,7 +7702,7 @@ Two findings from Stage 1 that bear on the spec:
   tested**: the mesh estimate's refusal when two meshes disagree about the plane, and the
   sequenced trajectory leg's naming of a miss, which no model reaches since a sequence that
   steps a density refuses `planes`. No shipped model declares a further plane, so no
-  published number moves and the solver-behaviour version stays at 14.
+  published number moves and the solver-behavior version stays at 14.
 
 - **A solved mirror and a basis field set say what their solves said.** The last two places
   recorded as keeping a solver's report where nothing reads it: `PlanarMirror`, which the
@@ -7803,7 +7803,7 @@ Two findings from Stage 1 that bear on the spec:
   and 11), and its field is 6.5e-6 V of 1000 from the one solved on the fine operator's
   hierarchy alone. `SolveReport.SwitchedHierarchy` says so. A solve that converges on its
   first hierarchy is the solve it was, to the bit (asserted on a cube: same cycles, every
-  node equal), so the solver-behaviour version stays at 14; a caller that names a hierarchy
+  node equal), so the solver-behavior version stays at 14; a caller that names a hierarchy
   gets that one. With the bar converged its dense scan reads 1010.6 V, where the stalled
   field read 1072.5.
 
@@ -7821,15 +7821,15 @@ Two findings from Stage 1 that bear on the spec:
 
 - **Image charges, measured before building them: a percent of a cooled packet's own field
   in the linear ion trap.** The two space-charge methods that fly trajectories leave the
-  electrodes out - the direct sum is a packet in free space, particle-in-cell an earthed box
+  electrodes out - the direct sum is a packet in free space, particle-in-cell a grounded box
   that travels with it - so neither has the charge a packet draws onto the metal beside it.
   It has stood on the list as missing. What it would add was not known.
 
   **Read with one Poisson solve.** The trap's own cross-section mesh, every electrode
-  earthed, a line packet's charge as the source: that is the packet's field with its images.
+  grounded, a line packet's charge as the source: that is the packet's field with its images.
   At the middle of a round packet the packet's own field is nothing by symmetry, so the
   field at that node is the images' alone and nothing has to be subtracted. Held first to a
-  closed form the engine has no part in - a line charge between two earthed planes, whose
+  closed form the engine has no part in - a line charge between two grounded planes, whose
   images sum to `-(lambda / 4 epsilon0 H) cot(pi d / H)` - to **1.2e-4 and 3.7e-5** at an
   eighth and a quarter of the gap, and to nothing half way.
 
@@ -7844,7 +7844,7 @@ Two findings from Stage 1 that bear on the spec:
 
   A packet twice as wide reads the same image field to five figures, so the fraction goes
   as the width: a cloud cooled to 50 um feels a third of a percent a millimeter off the
-  axis. Four rods with gaps draw 0.62 of what an earthed pipe of the rods' radius would at a
+  axis. Four rods with gaps draw 0.62 of what a grounded pipe of the rods' radius would at a
   millimeter (0.518 against 0.835 V/m) and nearly all of it close to a rod (11.34 against
   11.08).
 
@@ -7868,7 +7868,7 @@ Two findings from Stage 1 that bear on the spec:
   harmless, pinned in a test, and recorded as item 11's next step. The warning's own advice
   is to carry the conductor past the wall, and that is what was done: in `kingdon-trap`,
   `tims-analyzer`, `tims-front-end`, `tims-tandem`, `ion-funnel`, `pnnl-ion-funnel` and
-  `travelling-wave-guide`, and in the five examples built on the funnel and the guide, each
+  `traveling-wave-guide`, and in the five examples built on the funnel and the guide, each
   such face is written one cell past the wall (`outerRadius + cellSize`, `-cellSize`,
   `length + cellSize`), and the funnel's first ring starts a cell before the entrance wall
   (`ring * ringPitch - cellSize * max(0, 1 - ring)`).
@@ -7889,7 +7889,7 @@ Two findings from Stage 1 that bear on the spec:
   | `tims-tandem` | 187 | 0 |
   | `ion-funnel` | 78 | 4 |
   | `pnnl-ion-funnel` | 234 | 3 |
-  | `travelling-wave-guide` | 178 | 3 |
+  | `traveling-wave-guide` | 178 | 3 |
 
   **Eleven elements are still pinned.** The funnels and the guide keep three or four nodes
   where a ring's side face crosses the wall on a line of nodes; clearing those means moving
@@ -7927,7 +7927,7 @@ Two findings from Stage 1 that bear on the spec:
   **Which of the three endings is decided from the outcome, not the name.** Each path
   carries a `PathEnd` set where its fate is named; reading "arrived" back out of the fate
   string would be a proxy that an electrode called `arrived` breaks. The camera's frame is
-  fitted to the source and detector marks as it is to everything drawn: a 200 mm disc behind
+  fitted to the source and detector marks as it is to everything drawn: a 200 mm disk behind
   a beam 15 mm wide is framed 200 mm high, where the beam alone is framed 15.
 
   | check | result |
@@ -7938,12 +7938,12 @@ Two findings from Stage 1 that bear on the spec:
   | one plane, two planes, one of each kind | one tile; two tiles; one tile and one circle |
   | the source, launched along (0.6, 0.8, 0) | the shaft ends four spans along it; two barbs meet at the tip |
   | counted, missed and out-of-time flights | three arms at each path's last point, in the color of its ending |
-  | a still of a 60 mm disc | dark pixels at sixteen points round the circle, where the camera's own matrix puts them |
+  | a still of a 60 mm disk | dark pixels at sixteen points round the circle, where the camera's own matrix puts them |
 
   **Three tests of mine did not test, and the deliberate breaks said so.** The still test first
-  used a 6 mm disc, and with the marks taken out of the picture it still passed: a thermal
-  beam lands all over a disc that size, so every pixel on the circle was already dark with
-  paths. It uses a disc four times the beam's width now. And the tilted-plane test failed in
+  used a 6 mm disk, and with the marks taken out of the picture it still passed: a thermal
+  beam lands all over a disk that size, so every pixel on the circle was already dark with
+  paths. It uses a disk four times the beam's width now. And the tilted-plane test failed in
   every break, the unbroken one included - its normal faced away from the source, which the
   validator refuses - so for one run it was reporting nothing. And taking the stop marks out of
   the picture failed nothing, because every test asked the function that makes them and none
@@ -7964,7 +7964,7 @@ Two findings from Stage 1 that bear on the spec:
 
 - **A shape may be cut out of a cross-section electrode (schema 0.25), and doing it found
   the volume's holes losing their rims.** `subtract` on a `solved2d` electrode lists
-  rectangles and discs where it has no metal. The volume got this in schema 0.21 and the
+  rectangles and disks where it has no metal. The volume got this in schema 0.21 and the
   cross-section was left out as low value: a slot that opens on a face is two rectangles or
   a polygon. What an outline cannot write is a hole with metal all round it - a block with a
   bore, a housing round a rod set - since a polygon is one closed line.
@@ -7974,7 +7974,7 @@ Two findings from Stage 1 that bear on the spec:
   walks into the solid, across any hole it is in, and into the solid again - so the cut
   cells, an ion's strike, a density's absorber and the 3-D drawing see a hole with no code of
   their own. Three places decide things by shape and needed telling: the raster of a
-  rectangle and a disc (which keep their own arithmetic for the solid and ask only whether a
+  rectangle and a disk (which keep their own arithmetic for the solid and ask only whether a
   node is in a hole), the plane's overlap check (exact pair tests on the declared shapes,
   which a rod through a bore fails; with holes it goes on to look for a point strictly inside
   both), and the stage check that an electrode has not moved.
@@ -7985,7 +7985,7 @@ Two findings from Stage 1 that bear on the spec:
   | a slot through a plate against the two plates it leaves, 20,000 segments | the same points metal; 13,239 segments meet metal, at the same fraction to the bit |
   | the two meshed, faces between lines of nodes | the same operator and boundary values, bit for bit |
   | the two meshed, faces on lines of nodes, slot through and slot flush | the same 322 nodes fixed, node for node |
-  | a disc less a disc | 293 nodes free in the bore, 868 fixed in the wall, 100.000000 V inside the ring |
+  | a disk less a disk | 293 nodes free in the bore, 868 fixed in the wall, 100.000000 V inside the ring |
   | the corpus's slit as one slotted plate | 1,363 of 2,000 arrive and 637 are lost, as with two jaws; with no slot, none arrive |
   | a rod through a bore, a rod that just fits one, a rod through the metal, a rod beside a bore | allowed, allowed, refused, refused |
   | three repeated plates, slots aligned and stepped by the index | through all three; onto the second, at 4.000 mm |
@@ -8005,7 +8005,7 @@ Two findings from Stage 1 that bear on the spec:
   hole's size away, is in the solid and clear of the hole (`MetalBeside`); the mouth has
   none and the rim has. Fixed in both dimensions; no shipped template or example declares
   a hole, so nothing published moves. A user's volume model with such a hole meshes
-  differently, so the solver-behaviour version goes to 15.
+  differently, so the solver-behavior version goes to 15.
 
   **A vector section painted a bore solid.** A section fills each outline it traces, and a
   bored block has two. An outline inside another of the same conductor is now a ring in
@@ -8027,7 +8027,7 @@ Two findings from Stage 1 that bear on the spec:
   a hole's edge never asked, the size ignoring holes. In the validator: a hole in an edge
   profile, any shape as a hole, a hole with no inside, a hole clear of its electrode, a
   stage moving a hole, and a single or a repeated electrode losing its holes. In the mesh:
-  a rectangle or a disc rastered over its holes. In the overlap check: holes ignored, and
+  a rectangle or a disk rastered over its holes. In the overlap check: holes ignored, and
   holed electrodes never overlapping. In the drawing: the bore as a second block, the SVG
   without its rule or without its ring, the PDF painted by the ordinary operator. **Two
   passed at first** - the slack not turned round, and the arm along an edge never asked -
@@ -8050,7 +8050,7 @@ Two findings from Stage 1 that bear on the spec:
   build (17,614 steps, 6.1 hours, a 13 ms window at the same 3.125 V/ms, every ion
   collected): **R = 38.80 against 37.34 at 256**, a mesh factor of 1.039 between the 8 ms
   rung's 1.169 and the 128 ms rung's 1.008, extrapolating to about 39.7. The same build
-  reproduces the recorded 256-interval rungs to 0.1 per cent (21.93 against 21.906 at
+  reproduces the recorded 256-interval rungs to 0.1 percent (21.93 against 21.906 at
   8 ms, 37.34 against 37.306 at 32 ms), so rungs from the two builds are comparable to
   that.
 
@@ -8206,7 +8206,7 @@ Two findings from Stage 1 that bear on the spec:
   pair, whole. `ResultsStoppedException.RunStored` distinguishes them. A stopped panel keeps
   the rows, warnings and taint it showed before and its status says it was stopped; the
   status between Stop and the end says what each kind of run is waiting for. Nothing is
-  journalled for a stop, as for a stopped watch.
+  journaled for a stop, as for a stopped watch.
 
   `StoppedResultsAndRegimeTests` (command layer) and additions to `PanelTests` and
   `ShellUsabilityTests`. Written by a helper session and reviewed: the tests were run again
@@ -8324,7 +8324,7 @@ Two findings from Stage 1 that bear on the spec:
   figures, the one ion a flight time is reported for, `einzel preview` and the regime
   profile each fly an ion born at zero; and a gas flight's collision stream starts at the
   ion's birth, not at the instrument's zero, which for a uniform gas is the same thing. No
-  shipped model declares a window, so no published number moves and the solver-behaviour
+  shipped model declares a window, so no published number moves and the solver-behavior
   version stays at 15.
 
 - **Several masses in one trajectory run (schema 0.28).** A model could declare `species`
@@ -8383,7 +8383,7 @@ Two findings from Stage 1 that bear on the spec:
   a figure of merit of a mixture (refused); one combined spectrum file across species; and
   the mesh companion is solved once a species where once would do. The shell's results
   view refuses such a model before it runs it, so nothing is stored behind the refusal. No existing model is
-  affected: the single-ion path is the same code in a function, and the solver-behaviour
+  affected: the single-ion path is the same code in a function, and the solver-behavior
   version stays at 15.
 
 - **A cloud's ions are flown on every processor.** `FiguresOfMerit.FlyCloud` flew ion 1 to
@@ -8410,7 +8410,7 @@ Two findings from Stage 1 that bear on the spec:
   | --- | --- | --- | --- |
   | einzel lens, thermal cloud | 38.1, 38.2 s | 5.9, 7.1 s | ensemble document identical, 579 kB |
   | rectilinear trap, 2,000 ions (solve included) | 4.77 s | 2.1 s | identical |
-  | thermalisation, 240 ions in gas | 0.36 s | 0.33 s | identical |
+  | thermalization, 240 ions in gas | 0.36 s | 0.33 s | identical |
 
   `CloudAcrossCoresTests`, ten cases: the same cloud on 1, 3, 16 and 64 threads for five
   models (96 ions with 1,556 collisions; 80 born over a period into an RF quadrupole; 160
@@ -8434,7 +8434,7 @@ Two findings from Stage 1 that bear on the spec:
   packet's members are flown as before; `einzel estimate` bills a cloud as one processor
   would fly it and says so in its basis, since how far cores divide it depends on the
   machine; nested inside a parallel study the flights share the pool with the study's
-  evaluations, which was not measured. No number moves, so the solver-behaviour version
+  evaluations, which was not measured. No number moves, so the solver-behavior version
   stays at 15.
 
 - **A stopped memory helper's failure reads what the helper wrote, not what had been read by
@@ -8521,7 +8521,7 @@ Two findings from Stage 1 that bear on the spec:
   positive in the guide (its detector is at the far wall). The funnel's top edge is also
   `outerRadius + meshShift`, a tenth of a cell inside its rings, which takes the row off the
   first ring's inner face. The five examples built on the funnel and the guide carry the same
-  edits, `travelling-wave-ballistic` included, which tripped on nothing because its rings hold
+  edits, `traveling-wave-ballistic` included, which tripped on nothing because its rings hold
   nothing.
 
   | nodes on a grounded wall | before | after |
@@ -8529,7 +8529,7 @@ Two findings from Stage 1 that bear on the spec:
   | `ion-funnel`, example `ion-funnel-rf` | 4 | 0 |
   | example `ion-funnel-no-rf` | 3 | 0 |
   | `pnnl-ion-funnel` | 3 | 0 |
-  | `travelling-wave-guide`, examples `travelling-wave-guide`, `-capture` | 3 | 0 |
+  | `traveling-wave-guide`, examples `traveling-wave-guide`, `-capture` | 3 | 0 |
   | examples `paul-trap-held`, `paul-trap-ejected` | 35 | 0 |
   | `paul-trap` | 35 | 35 |
   | `einzel-lens` | 148 | 148 |
@@ -8548,7 +8548,7 @@ Two findings from Stage 1 that bear on the spec:
   | guide, wave speed against 3000 m/s declared | 3002.6 (0.09 %), reversed -2987.3 | 2989.1 (-0.36 %), reversed -2994.6 |
   | guide, `einzel run` flight time | 8.724843 us | 8.728686 us |
   | guide, transit at 0.6 to 1.4 of the wave speed | 8.754 to 8.875 us, spread 0.150 | 8.752 to 8.868 us, spread 0.140 |
-  | example `travelling-wave-capture` | 8.697450 us | 8.696941 us |
+  | example `traveling-wave-capture` | 8.697450 us | 8.696941 us |
   | guide at a third of the amplitude, spread | 3.373 us | 3.364 us |
   | guide, arrivals of 12 at 0 / 100 / 200 / 400 / 800 V of confinement | 5 / 2 / 4 / 3 / 2 | 5 / 2 / 5 / 2 / 2 |
   | the same at half the frequency, 200 / 400 V | not re-run (recorded 1 / 1) | 2 / 1 |
@@ -8563,7 +8563,7 @@ Two findings from Stage 1 that bear on the spec:
   14 Vpp; the register's headline row now carries the new five and keeps the old. The wave
   speed's "0.09 percent" was the luckier of two readings that already disagreed by half a
   percent between the two directions; it is 0.36 now and the two directions are closer. The
-  examples' expectations did not need to change: `travelling-wave-ballistic` is still
+  examples' expectations did not need to change: `traveling-wave-ballistic` is still
   18.000000 us, capture is 3.4 percent from its 9.0 us against a 10 percent tolerance, and
   the funnel pair still goes from transmitted to lost on a ring.
 
@@ -8669,7 +8669,7 @@ Two findings from Stage 1 that bear on the spec:
 
   `StepReaderTests` (31 cases) and `StepElectrodeTests` (6, through the command line: units, tolerance, refusals at the file, the file hashed into the manifest and drift on a changed one, a SolidCraft tube probed in its wall, bore and drilled hole). **Twenty-six deliberate breaks, twenty-four failing a test**: the unit ignored, an inch's factor dropped, units allowed to disagree, the angle unit ignored, a hollow's flag ignored, a face's sense ignored, a turned spline face not turned back, the sphere-cap and torus-band sides swapped, edge and boundary direction ignored, holes not moved to the outline's turn, no refinement, no shaping pass, no squeeze along the straight, no minimum sides, an assembly accepted, the flatness measure taken the old way, and seven in the validator (tolerance not passed, allowed on STL or a typed shape or at zero, the unit exception unmapped, a misnamed STL needing no unit). Three of the tests were written because a break passed: a spline face straight along its first number, a boundary marked reversed, and the triangle counts. **Two pass, and are said**: the removal of a seam run out and back (the unwrapping handles a seam it is handed anyway) and the whole-turn guard in the flatness measure (the swaps remove such sides before it is asked); both are kept as written.
 
-  **Not done**: surfaces of revolution and extrusion, offset surfaces, a face round a closed B-spline surface with no seam, assemblies, IGES; any CAD program but SolidCraft (others write the same records in other habits, and none has been tried); a STEP part's memory in the solve's memory statement; a STEP import is three to four times slower to mesh than the same part typed (87 s against 21 s for the lens), all of it the triangle surface's distance queries, as for STL. No existing model is affected and the solver-behaviour version stays at 15.
+  **Not done**: surfaces of revolution and extrusion, offset surfaces, a face round a closed B-spline surface with no seam, assemblies, IGES; any CAD program but SolidCraft (others write the same records in other habits, and none has been tried); a STEP part's memory in the solve's memory statement; a STEP import is three to four times slower to mesh than the same part typed (87 s against 21 s for the lens), all of it the triangle surface's distance queries, as for STL. No existing model is affected and the solver-behavior version stays at 15.
 
 - **A space-charge timing test measured its first case cold.** `ParticleInCellTests.TheCostStopsGrowingWithTheSquareOfThePacket` failed the Linux run of the STEP import pull request, which touches none of that code: the direct sum read 3.436 s for 250 macroparticles and 0.064 s for 500, so the ratio it asserts must rise fell from 2.89 to 0.50. The first packet flown paid for compiling the method and whatever else a process does once. Each method is now run once unmeasured before the four that are timed. The assertion is unchanged. Not reproduced locally; the numbers are the runner's own.
 
@@ -8699,7 +8699,7 @@ Two findings from Stage 1 that bear on the spec:
   potential is read with (ACC-3), and `BoundedMagneticField` around it is the file's box:
   zero outside, the faces one declared discontinuity member the integrator lands on, B read
   on the side of the face a step started on. Nothing in the integrator changed, and no
-  flight of any existing model moves: the solver-behaviour version stays at 15.
+  flight of any existing model moves: the solver-behavior version stays at 15.
 
   **A cubic is not interpolated exactly, and the task that asked for this said it would be.**
   The interpolant is Catmull-Rom, whose slope at a node is a centered difference. Measured
@@ -8954,7 +8954,7 @@ Two findings from Stage 1 that bear on the spec:
 
 - **Image charges in a packet's self-field (schema 0.32).** The two space-charge methods that
   fly trajectories leave the electrodes out - the pairwise sum is a packet in free space,
-  particle-in-cell an earthed box that travels with it - and the measurement in
+  particle-in-cell a grounded box that travels with it - and the measurement in
   `ImageChargeStudy` had ranked what that leaves out as a percent where a cooled cloud lives
   and large within two millimeters of a rod. `"transport": { "spaceCharge": "direct",
   "imageCharges": true }` (or `pic`) now adds it, for a model whose field is one `solved3d`
@@ -9087,14 +9087,14 @@ Two findings from Stage 1 that bear on the spec:
   warm in the second to fourth draws of a process, not the held field. The parallel-plate
   continuation falls 218 to 47 ms on a voltage edit although that field is a sum and its
   continuation is made again; why is not established. And two of eleven deliberate breaks
-  passed the tests at first: ignoring a volume electrode's x centre (the one moved sphere
+  passed the tests at first: ignoring a volume electrode's x center (the one moved sphere
   moved in z) and ignoring a volume grid's spacing (every domain edit also changed the
   interval count). Each has a case now, and so has a held mesh's weight, which nothing
   checked.
 
   **Mutations**, each built (0 errors) and run against `HeldMaskTests`, `RecordedOnceTests`
   and `RedrawTests`: placement ignoring a radius (2 fail), a hole (2), a mesh part's scale
-  (1), an x centre (1, with the new case), a grid spacing (1, with the new case); the cache
+  (1), an x center (1, with the new case), a grid spacing (1, with the new case); the cache
   made process-wide so it reaches a command line (8); the drawn path recorded on member 0's
   collision stream (2); a held mesh weighing nothing (1); a sum's continuation taken from the
   first held solution (3); a kept surface found by name and not by placement (1); the
@@ -9169,14 +9169,14 @@ Two findings from Stage 1 that bear on the spec:
   clouds the spread (0.00009) came out inside the bootstrap interval, where it had been half
   again wider. No conclusion moved. `SharedFaceCorpusTests` pins the lens alone;
   `PaulTrapEndcapHoleEdge` holds the 200-ion edges at their new values. The template is a
-  document and the solver-behaviour version is unchanged; stored results of it read as drifted
+  document and the solver-behavior version is unchanged; stored results of it read as drifted
   through the model hash.
 
 - **An icon and a logo, and the installer checked end to end on current `main`.** The repository had an
   `einzel.ico` that nothing used: the window had no `Icon`, the executable no `ApplicationIcon`, and
   the release workflow packed the installer without `--icon` on the stated grounds that there was no
   `.ico`. The new icon and logo are drawn in VectorCraft (ArtCraft's vector program) by
-  `art/make.py`, which drives its command-line tool through the same command catalogue its MCP server
+  `art/make.py`, which drives its command-line tool through the same command catalog its MCP server
   serves and writes the editable `.vectorcraft` sources, SVGs with the text as outlines, and the
   multi-size `.ico`. The motif is an einzel lens: grounded tubes either side of a high-voltage
   center tube, faint equipotentials in the gaps, and a beam focused through a crossover. **At 16 to
@@ -9197,12 +9197,12 @@ Two findings from Stage 1 that bear on the spec:
   uses it.** Trying to make the three-section linear ion trap the worked example of a window guide
   found the picture empty where it mattered: twelve equipotentials evenly spaced over the range the
   -15 kV conversion dynodes set were 2.6 kV apart, none fell inside the trap's 257 V of RF, and the
-  rods were drawn a hundredth of the way from earth's white.
+  rods were drawn a hundredth of the way from ground's white.
 
   **Where the drawn electrodes fall into groups more than a decade apart** - the widest ratio between
   neighboring peak potentials past ten (`Shading.Knee`) - the picture now colors field lines,
   electrodes and their outlines on an arcsinh scale, `asinh(V / knee) / asinh(span / knee)`, with the
-  knee a tenth of the potential below the gap, and adds three equipotentials either side of earth
+  knee a tenth of the potential below the gap, and adds three equipotentials either side of ground
   inside the lower group (`ViewportCommand.LevelValues`). The legend states the scale and its knee.
   On the trap the knee is 26 V and the added levels ±65, ±130 and ±195 V; the twelve evenly spaced
   levels around the dynodes stay. **The first version respaced all twelve levels on the arcsinh scale
@@ -9255,6 +9255,127 @@ Two findings from Stage 1 that bear on the spec:
 - **Badges on the README**, after the lab's other repositories: CI, the latest release, downloads,
   the Apache 2.0 license, .NET 10, the MCP live-session server and the two platforms CI runs on.
   The release and download badges read "no releases" until 26.1.0 is published; it is still a draft.
+
+- **A field plateau does not cure the TIMS model's slow-ramp flattening.** The published
+  instruments gain resolving power as the fourth root of ramp time and the model gains it as
+  the 0.19 power on slow ramps; the likeliest reason on record was that its analyzer is one
+  linear field slope where the real tunnel has a plateau. Tested with the field rising over
+  the first half of the tunnel and constant over the second, everything else the same (256
+  intervals, Ridgeway's gas, 100 V, every ion collected): R = 20.17 / 39.17 / 57.03 / 74.65 at
+  8 / 32 / 128 / 512 ms against 21.91 / 37.31 / 51.12 / 66.93 for the single slope. **The
+  plateau is worth 12 percent at both slow rungs and nothing in the slope: the exponent from
+  128 to 512 ms is 0.194 in both.** After three rungs the notes read "supports the plateau
+  explanation", on an exponent of 0.271 from 32 to 128 ms; the fourth rung, 17.2 hours, said
+  otherwise, so a slope still falling along a sweep is not evidence about where it settles.
+  Not established: the cause. Not run: a second mesh for the plateau model. No code or
+  template changed. `docs/device-templates.md`, "The mesh is not the same at both ends of the
+  ramp".
+
+- **The einzel lens, the last shipped model with a warning on its first solve, has none.** Its
+  center tube ended exactly on the grounded edge of its solve, so 148 nodes were claimed by a
+  500 V conductor and a 0 V boundary, and the first thing a newcomer saw the program say was a
+  caveat. It had been left on purpose because the first tutorial taught a reader to clear it.
+  The tube is written a cell past the edge now, as the other templates' electrodes are, and it
+  is **the same solve to the bit**: none of 66,625 node values differs and the tutorial's
+  quoted numbers did not move. The tutorial keeps the lesson the other way round: the first
+  solve is clean, the reader stops the tube on the edge to see a warning, and puts it back.
+  `TutorialFirstLensTests` now requires the first solve to say nothing and the edited one to
+  warn. The list of shipped models on a grounded face is pinned empty
+  (`SharedFaceCorpusTests`), with the flush lens as one of its controls; two tests that
+  borrowed the lens's warning to check that warnings travel now make the flush lens themselves.
+
+- **The corpus has an example built from CAD parts: `segmented-quad-cad`.** A three-section RF
+  quadrupole drawn in SolidCraft (field radius 4 mm, round rods of 1.1468 of it, sections of
+  22, 66 and 22 mm, rounded ends, tapped holes in the backs) and read from two STEP files, an
+  end rod and a main rod, which `repeat`, `rotate` and `offsetZ` make into twelve. It is the
+  corpus's 44th and the first with imported geometry, so the release gate now reads a STEP file.
+
+  **Both expected numbers are arithmetic**: every ion arrives at a Mathieu q of 0.403, and the
+  flight is three straight runs at 5, 7 and 9 eV, 71.545 us, against 71.698 measured, 0.21
+  percent long, for the width of the steps and the fringes. What each would catch, run by hand:
+
+  | the same model | ions through, of 60 | flight time |
+  | --- | --- | --- |
+  | as shipped | 60 | 71.698 us |
+  | RF off | 18 | 71.698 us |
+  | no DC steps | 60 | 83.505 us |
+  | 800 V, q = 0.98 | 0 | - |
+  | mesh twice as fine | 60 | 71.700 us |
+
+  On the CAD assembly it came from, at the finer mesh, the field in the middle of the main
+  section is within 0.2 percent of `2 V x / r0^2` and of the same rods typed as cylinders, and
+  transmission falls from 93 percent at 740 V to none at 750 V, where q = 0.908 is 743 V.
+  Those were hand runs, in no test.
+
+  An example could carry `.vti` files beside it and not parts; `.step` files are embedded and
+  written the same way now. The box round the rods is 19.2 mm and not 19: at 19 a plane of
+  nodes passed a thousandth of a cell from the wall of a tapped hole, and the solve said so.
+  **There are no housing walls in it**, so that the rods can be seen, and ions thrown out
+  between the rods at high RF therefore fly away uncounted on any surface; its description says
+  that. `AnExampleBuiltFromPartsBringsThem`.
+
+- **Everything is spelled the American way, and what was written before still reads (schema
+  0.33).** The code was British from its first commit and everything added was written to
+  match: `centreX` in the model format, an `optimise` verb, `licence` in an extension's <!-- legacy-spelling -->
+  manifest, `Optimiser` and `SolverBehaviourVersion` in the API. Renamed before the first <!-- legacy-spelling -->
+  release, the last moment a name can change without breaking somebody's script. One rule
+  applied to the words inside identifiers, JSON keys, file names and prose alike: about
+  6,400 lines in about 600 files, 19 files renamed, this changelog's earlier entries included, so an
+  entry above names things as they are called now and not as they were when it was written.
+
+  **What a user sees.** Model keys `centerX`, `centerY`, `centerZ`, `tiltCenterX`,
+  `tiltCenterZ`, `center`; `einzel optimize`; `minimize` and `maximize` in a study;
+  `license` in an extension's manifest; `solverBehaviorVersion` in a manifest;
+  `normalizedEmittance`; warning codes `optimizer.*` and `spacecharge.modeled`; the template
+  `traveling-wave-guide` and the examples `traveling-wave-*` and `thermalization`; and every
+  template's own names, so the einzel lens's middle tube is `center` and its voltage
+  `centerPotential`.
+
+  **What still reads**, each held by `LegacySpellingTests`. A model that declares a schema
+  version before 0.33 may use the old keys and reads to the same document (five templates
+  respelled and compared). A model declaring 0.33 with an old key is refused with the new
+  spelling in the refusal, since otherwise the old spellings would go on being written. A
+  parameter that happens to have an old key's name is a parameter and is left alone. A
+  stored manifest, a result and an extension's manifest read whichever way they were
+  written, so a project's earlier runs still verify. The old verb and the old study words
+  work, and no help lists them. All of the old spellings are in one file,
+  `LegacySpelling.cs`.
+
+  **What does not carry over, stated.** A template's own names changed, so a study or an
+  `outline --set` that names one needs the new name. A script matching a respelled warning
+  code needs it. A model whose keys were respelled hashes differently, so its stored results
+  read as stale until it is run again.
+
+  **Left alone**: r06 (quotations of it elsewhere are now American where it is British),
+  words quoted from a paper, `.METRE.` in a STEP file, and vocabulary ("towards").
+
+  **Two words that are vocabulary were changed too, asked for by name.** A potential
+  reference is "ground" and what is held at it "grounded" (about 320 places, the article
+  before it corrected in 40), and a round electrode is a `disk`. The second is a value of
+  the format, the `shape` of a cross-section electrode and of a hole cut out of one. An
+  earlier document may still give the old value; one declaring 0.33 is refused it at its
+  `shape`, with the new spelling in the refusal. An electrode an author happened to name
+  with the old word keeps its name.
+
+  **`AmericanSpellingTests` keeps it**: it reads every source file, page and file name and
+  fails on a British spelling, naming the word. A line that has to name an old spelling
+  carries a marker, and so does `LegacySpelling.cs`. Its own cases: nineteen British
+  spellings it must see and eleven lines of shared or American words it must not.
+  Thirteen deliberate breaks each fail a test: old keys not respelled, respelled whatever
+  version is declared, an author's own names respelled, both spellings of one key merged,
+  stored documents not respelled, a version nobody reads counted as earlier, the old study
+  words or the old verb dropped, the refusal not giving the new spelling, the old verb in
+  the help, a British word put back in a comment or a template, and the marker ignored.
+
+  **Missed by the first pass and found by a generator**: "per" at the end of one line and
+  "cent" at the start of the next, in 32 places, one of them inside a template generator's
+  string, so the generator no longer reproduced its template. The four generators were run
+  after the rename and each writes its template byte for byte.
+
+  **Found by the compiler on the way**: the command line and the study reader already took
+  both spellings of three words, the American one as the unadvertised alias, so the rename
+  made `"optimize" or "optimize"` and two dictionary entries with one key. The alias now
+  runs the other way.
 
 - **26.2.0 is cut as the first public release.** 26.1.0 was tagged and stayed a draft, so nobody
   had it, and the notes accumulated since were a thousand lines written change by change against

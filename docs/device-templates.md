@@ -14,24 +14,24 @@ physics or the abstraction is wrong, and almost always the second.
 | `planar-mirror-pair` | **A cross-section study of a compact mirror pair**: two printed-circuit ion mirrors facing each other, solved across the board gap and reflected to make the pair. The mirrors' energy focusing, with no drift, no tilt and no reversal - the compact analyzer as an instrument is `compact-astral-3d` |
 | `quadrupole` | Four round rods in cross-section, alternating potential |
 | `rectilinear-trap` | Four flat plates around a square aperture, the front one split by an extraction slot |
-| `einzel-lens` | Three coaxial tubes, outer two earthed, solved axisymmetrically |
+| `einzel-lens` | Three coaxial tubes, outer two grounded, solved axisymmetrically |
 | `quadrupole-rf` | The same four rods, driven: a mass filter |
 | `ion-funnel` | A tapering stack of RF rings with a DC gradient, written as one ring repeated |
 | `segmented-quadrupole` | Three axial sections at their own working points, solved in three dimensions |
-| `travelling-wave-guide` | A ring stack whose drive phase ramps along it, so the potential travels |
+| `traveling-wave-guide` | A ring stack whose drive phase ramps along it, so the potential travels |
 | `multipole-guide` | Any even order — quadrupole, hexapole, octupole, and beyond — from one file |
-| `paul-trap` | A driven ring between two earthed endcaps: the three-dimensional quadrupole trap, solved axisymmetrically |
+| `paul-trap` | A driven ring between two grounded endcaps: the three-dimensional quadrupole trap, solved axisymmetrically |
 | `kingdon-trap` | A wire on the axis of a cylinder: the electrostatic orbital trap, and the ancestor of the Orbitrap |
 | `orbital-trap` | A quadro-logarithmic field: ions circle a spindle while oscillating along it, and the axial frequency is the measurement |
-| `c-trap` | Four rods bent around an arc: the curved RF trap that injects an orbital analyser |
+| `c-trap` | Four rods bent around an arc: the curved RF trap that injects an orbital analyzer |
 | `pnnl-ion-funnel` | The published PNNL 100-electrode funnel, as built to a literature benchmark: Kim 2000's transmission against RF amplitude and Page 2006's low-m/z cutoff |
 | `linear-ion-trap` | The radial-ejection linear ion trap of Schwartz, Senko and Syka (2002) in cross-section: hyperbolic rods as polygons, a 0.25 mm ejection slot, the x pair stretched 0.75 mm, main RF and a dipole excitation on two generators, helium |
-| `stellar-ion-trap` | The Stellar's analysing cell from its paper (Remes 2024): the Velos Pro trap, four-fold stretch of 0.76 mm, slots in all four rods for symmetric RF with a detector behind each of the x pair, helium at 0.5 mTorr - from the same generator as the LTQ |
-| `linear-ion-trap-3d` | The 2002 trap as a volume: the same hyperbolic half-rods as prisms in three axial sections at their own DC, the slot only in the centre, a plate lens at each end, and a conversion dynode behind each slit |
-| `astral-mirror` | A cross-section study of one mirror of the published Thermo Astral analyser at its published potentials (Stewart 2024): five electrodes, one earthed, one strongly accelerating for spatial focusing, three reflecting. The electrode *lengths* are in no paper and are this model's own reconstruction. The instrument is `astral-3d` |
-| `tims-front-end` | The analyser with Hernandez's entrance funnel and gate in front of it: a 50 mm funnel tapering 26 to 8 mm with plate-alternating RF delivers a wide packet to the tunnel's own balance point at 99.8 per cent, and the fill-trap-ramp sequence runs as phases |
-| `tims-analyzer` | The separating tunnel of a trapped ion mobility spectrometer, which is the Bruker timsTOF analyser: 27 rings over 46 mm of 8 mm bore, holding ions still against a 50 m/s counterflow while a quadrupolar RF on the ring segments — entering as its pseudopotential, 1.27 of a hyperbolic quadrupole by the solved cross-section — holds them off the bore. Each mobility parks at its own position, which is the elution relation `E_e = v_g / K`, and a ramped phase elutes them in mobility order |
-| `astral-3d` | The whole published analyser: two elongated mirrors facing each other across a 41.43 mm board gap, ions oscillating between them while drifting along their length, the mirrors **converging** so the drift decelerates and reverses. Modelled entirely from public information |
+| `stellar-ion-trap` | The Stellar's analyzing cell from its paper (Remes 2024): the Velos Pro trap, four-fold stretch of 0.76 mm, slots in all four rods for symmetric RF with a detector behind each of the x pair, helium at 0.5 mTorr - from the same generator as the LTQ |
+| `linear-ion-trap-3d` | The 2002 trap as a volume: the same hyperbolic half-rods as prisms in three axial sections at their own DC, the slot only in the center, a plate lens at each end, and a conversion dynode behind each slit |
+| `astral-mirror` | A cross-section study of one mirror of the published Thermo Astral analyzer at its published potentials (Stewart 2024): five electrodes, one grounded, one strongly accelerating for spatial focusing, three reflecting. The electrode *lengths* are in no paper and are this model's own reconstruction. The instrument is `astral-3d` |
+| `tims-front-end` | The analyzer with Hernandez's entrance funnel and gate in front of it: a 50 mm funnel tapering 26 to 8 mm with plate-alternating RF delivers a wide packet to the tunnel's own balance point at 99.8 percent, and the fill-trap-ramp sequence runs as phases |
+| `tims-analyzer` | The separating tunnel of a trapped ion mobility spectrometer, which is the Bruker timsTOF analyzer: 27 rings over 46 mm of 8 mm bore, holding ions still against a 50 m/s counterflow while a quadrupolar RF on the ring segments — entering as its pseudopotential, 1.27 of a hyperbolic quadrupole by the solved cross-section — holds them off the bore. Each mobility parks at its own position, which is the elution relation `E_e = v_g / K`, and a ramped phase elutes them in mobility order |
+| `astral-3d` | The whole published analyzer: two elongated mirrors facing each other across a 41.43 mm board gap, ions oscillating between them while drifting along their length, the mirrors **converging** so the drift decelerates and reverses. Modeled entirely from public information |
 | `compact-astral-3d` | **The compact analyzer this project is designing**: `astral-3d` at a chosen scale, one fifth as shipped, as a complete three-dimensional instrument. Generated from `astral-3d.json`, with every published length kept beside the one scale that multiplies it, so it is exactly similar rather than approximately - the compact solve is the full-size discrete problem node for node, and every flight time is the full-size one times the scale |
 
 They **share no code at all**. They name the same electrode primitives in
@@ -55,7 +55,7 @@ touched anywhere. That is LIB-1 being true rather than merely intended.
 ### What the third device cost
 
 Spec section 21 phase 5 sets the test of generality as "a second, unrelated
-instrument modelled by someone who did not write the code". The rectilinear trap
+instrument modeled by someone who did not write the code". The rectilinear trap
 is the third, and it needed **no change below `Einzel.Library`** - but it did
 force three additions to the *model format*, each of which was an assumption about
 beams that a trap does not meet:
@@ -98,11 +98,11 @@ already knows.
 }
 ```
 
-**Bound anything an optimiser might search.** `Optimiser` refuses an unbounded
+**Bound anything an optimizer might search.** `Optimizer` refuses an unbounded
 design variable rather than inventing a range from the nominal value, so a
-parameter with no `minimum` and `maximum` is one nobody can optimise without
+parameter with no `minimum` and `maximum` is one nobody can optimize without
 saying the bounds again at the call site. The quadrupole's `rodRatio` is bounded
-for exactly that reason, and the optimiser recovers the classical 1.1468 from it.
+for exactly that reason, and the optimizer recovers the classical 1.1468 from it.
 
 **Bound the numerics too, not only the physics.** `housingClearance` and
 `cellsPerRadius` exist so that the effect of the grounded box and of the mesh on a
@@ -110,7 +110,7 @@ result can be *measured* rather than argued about. Both turned out to matter for
 the rod ratio, and the mesh mattered more.
 
 **Derive everything that is a consequence.** A derived parameter is not a knob,
-and marking it as one would hand an optimiser a dimension it must not search.
+and marking it as one would hand an optimizer a dimension it must not search.
 
 ```json
 "halfGap":  { "expression": "boardGap / 2", "unit": "mm" },
@@ -144,7 +144,7 @@ two mirrors' end caps broke it harmfully and are edge profiles now (below).
 **Write the description for someone who has never seen the platform.** There are
 no forum posts and no decades of example files to fall back on. Say what the
 device is, what varying each parameter does, and what result to expect. The
-shipped templates state their expected behaviour explicitly — the quadrupole's
+shipped templates state their expected behavior explicitly — the quadrupole's
 says the potential should go as (x² − y²) near the axis and the restoring force
 should be linear.
 
@@ -167,7 +167,7 @@ comparison means something:
 | This trap | **order 1**, at 5.43e-2 |
 
 **2,258 times worse.** The dominant term is a *dipole*, not the 12-pole — and a
-dipole is not a distortion of the well, it is a displacement of its centre, which
+dipole is not a distortion of the well, it is a displacement of its center, which
 for an extraction trap is the aberration that matters most.
 
 Attributing it takes one more measurement. Narrowing the slot from 1.0 mm to
@@ -256,7 +256,7 @@ cloud         1015 of 2000 ions arrived, transmission 50.7 % +/- 1.1 %
   lost        4 on sidePlateXMinus (0.2 %)
 ```
 
-That is ACC-5's "transmission itemised by loss surface and mechanism", and the
+That is ACC-5's "transmission itemized by loss surface and mechanism", and the
 reason the requirement is written that way: `frontPlateRight` is a thing to move,
 where "transmission is 51 percent" is only a thing to worry about.
 
@@ -278,13 +278,13 @@ rectangle.
 and grid electrodes that are transparent to most of the beam. `"transparent": true`
 on an electrode makes it hold its potential and stop nothing - see the model format
 page. The trap template itself does not use one. What the ideal leaves out is the
-fraction a real mesh stops and the small lens at each of its openings; a mesh modelled
+fraction a real mesh stops and the small lens at each of its openings; a mesh modeled
 as its wires is still out of reach of a cross-section.
 
 ## The einzel lens, and why it needed a new operator
 
-Three coaxial tubes, the outer two earthed and the middle one at a voltage. It is
-the device the platform is named after and **it could not be modelled at all until
+Three coaxial tubes, the outer two grounded and the middle one at a voltage. It is
+the device the platform is named after and **it could not be modeled at all until
 this turn**, because a translational cross-section turns three tubes into three
 pairs of bars - which deflect rather than focus. `"symmetry": "cylindrical"` on the
 solve makes x the axis of rotation and y the radius, and a rectangle in that
@@ -298,7 +298,7 @@ focal length is 81 mm, about sixteen bore radii.
 non-obvious property of an einzel lens and the check a merely plausible field
 fails. The ion passes through one converging gap and one diverging gap whichever
 way the electrode is driven; it is slower in the converging one when the middle
-decelerates it, and faster in the diverging one, and the asymmetry always favours
+decelerates it, and faster in the diverging one, and the asymmetry always favors
 convergence.
 
 | Middle electrode | Crossing |
@@ -323,7 +323,7 @@ focuses to a blur; a paraxial field would put every ray in the same place.
 
 ### What "unipotential" means, measured
 
-Both outer electrodes are earthed, so an ion that starts and ends inside them has
+Both outer electrodes are grounded, so an ion that starts and ends inside them has
 fallen through no net potential. The check is exact and it passes - **total energy
 is conserved to 6.4e-10** across a path that crosses a strong field twice.
 
@@ -351,14 +351,14 @@ ratio at the same phase, so the whole structure is a single spatial pattern with
 single weight. The decomposition that finds this is the same code the plane uses -
 nothing about it is dimensional.
 
-Switch the analysing DC on and it becomes **two** solves, and that is the physics
+Switch the analyzing DC on and it becomes **two** solves, and that is the physics
 rather than an accounting detail. The coupling is a **capacitor**: it passes the RF
 and blocks the DC, so the prefilter sees the drive and not the offset, and the two
 supplies stop reaching the electrodes in the same proportions. Replace it with a
 resistive tap that passes the DC in the same ratio and it collapses back to one.
 
 That capacitive coupling is also what the prefilter is *for*: ions meet a confining
-field before they meet the analysing one, instead of crossing the DC fringe on the
+field before they meet the analyzing one, instead of crossing the DC fringe on the
 way in.
 
 **The sections really do sit at different working points**, measured from the
@@ -389,7 +389,7 @@ cut into three sections, with gaps and end fringes, at 8.5 cells across r0.
 
 And the ion is lost in the **main** section, not the prefilter. That is the
 segmentation doing its job: the entrance sits at 85% of the main amplitude, so its
-q is 0.85 of the main one and it stays stable while the analysing section ejects. A
+q is 0.85 of the main one and it stays stable while the analyzing section ejects. A
 filter that lost ions in its prefilter would be a filter with an expensive
 decoration on the front.
 
@@ -414,7 +414,7 @@ Two probes, because refining one axis at a time is what actually happens here.
 `OverBox` rounds each axis up to a power of two independently, so asking for 5 and
 asking for 8 give the **same transverse mesh** and differ only axially - and the
 shipped mesh is 8.5 cells across r0, not the 5 that was asked for. An earlier
-version of this page said "five cells across r0" because it labelled the study by
+version of this page said "five cells across r0" because it labeled the study by
 the request rather than by the grid.
 
 **Mid-section: converged.** 0.014% across a genuine transverse refinement and 0.000%
@@ -493,11 +493,11 @@ and `ring-10`.
 The DC chain starts at zero on the first ring and falls to `-dcGradient` on the
 last. Put the high potential at the entrance instead and the grounded boundary
 beside it pushes the ion straight back out - which is what happened first, and the
-run said so plainly: the ion ended 3 metres upstream.
+run said so plainly: the ion ended 3 meters upstream.
 
 ## The quadrupole, as a worked example
 
-It is four discs and a box:
+It is four disks and a box:
 
 ```json
 "parameters": {
@@ -507,11 +507,11 @@ It is four discs and a box:
   "housingClearance": { "value": 1.6, "unit": "1", "minimum": 0.2, "maximum": 8.0 },
   "cellsPerRadius":   { "value": 16.0, "unit": "1", "minimum": 4.0, "maximum": 128.0 },
   "rodRadius":        { "expression": "inscribedRadius * rodRatio", "unit": "mm" },
-  "rodCentre":        { "expression": "inscribedRadius + rodRadius", "unit": "mm" }
+  "rodCenter":        { "expression": "inscribedRadius + rodRadius", "unit": "mm" }
 }
 ```
 
-with four `disc` electrodes at ±`rodCentre` on each axis, the x-pair at
+with four `disk` electrodes at ±`rodCenter` on each axis, the x-pair at
 `+rodPotential` and the y-pair at `−rodPotential`. The 1.1468 ratio is the
 classical optimum for approximating a hyperbolic field with round rods.
 
@@ -591,14 +591,14 @@ at a stage boundary is smoothed over roughly the board gap by the time it reache
 the mid-plane, because the boundary-value problem damps every Fourier component of
 the profile by cosh of its wavenumber times the half-gap.
 
-## The published Astral analyser
+## The published Astral analyzer
 
 `astral-3d` and `astral-mirror` reproduce the instrument the mirror pair above is a compact
 relative of, **entirely from published information**. They are a literature target rather
 than a design: what the papers give is reproduced, what they do not give is reconstructed
-and labelled as reconstruction.
+and labeled as reconstruction.
 
-`astral-mirror` is one mirror at its published potentials - five electrodes, one earthed,
+`astral-mirror` is one mirror at its published potentials - five electrodes, one grounded,
 one strongly accelerating to give spatial focusing, three reflecting, each stated as a
 coefficient of the nominal ion energy. **What no paper states is the electrode lengths**,
 and those are what decide where the turning point falls, so they are this model's own fit
@@ -606,20 +606,20 @@ to the published time-of-flight curve. It recovers R ≈ 180,000 from the mirror
 the residual against the published curve turned out to be the board gap and almost nothing
 else.
 
-`astral-3d` is the whole analyser: two elongated mirrors across a 41.43 mm board gap, ions
+`astral-3d` is the whole analyzer: two elongated mirrors across a 41.43 mm board gap, ions
 oscillating between them while drifting along their length. Two things about it are worth
 knowing before reading its numbers.
 
 **The mirrors converge, and that convergence is the mechanism rather than a tolerance.**
 Parallel boards give a drift of 1374.34 m/s in every 40 mm segment, to the last digit,
-because a translationally invariant analyser has no axial force. With 800 µm of convergence
+because a translationally invariant analyzer has no axial force. With 800 µm of convergence
 the drift decelerates monotonically to 1174 m/s, and pushed further it reverses - which is
 what folds the track back on itself. The reversal threshold goes as a **fourth power of the
 injection angle**: 11.447 mm at 2°, 0.4638 mm at 1°, under 0.05 mm at 0.5°.
 
 **Each mirror is a cross-section whose extrusion axis is tilted by half the convergence.**
 That makes the field anisotropy exactly tan(α) rather than a quantity no affordable volume
-mesh could resolve - the convergence is a couple of hundred microns over a third of a metre,
+mesh could resolve - the convergence is a couple of hundred microns over a third of a meter,
 which is 2.9e-4 of anisotropy against roughly 0.4% of second-order field error in a direct
 solve.
 
@@ -638,7 +638,7 @@ published injection angle:
 | tilt term | 0.8299 | 0.84 |
 
 The tilt on its own reverses at 404 mm; the published stripe shape brings it to 336. Sixteen
-per-slice bases fit the published law to a residual of 0.23 per cent. The register test
+per-slice bases fit the published law to a residual of 0.23 percent. The register test
 expects the K = 24 arithmetic at 2 percent, which the model meets - at 0.2 percent on the
 shipped mesh and about 1 percent mesh-converged - while lying 3.8 percent below the K = 25
 value of 815.8 us, so it pins the oscillation count and not only the period. **The agreement
@@ -716,7 +716,7 @@ depths, which is what every earlier mirror number here rested on - closes the co
 
 | | model | published |
 | --- | --- | --- |
-| resolving power over +/-2.5 per cent | **120,000 to 220,000** | ~180,000, integrated slope |
+| resolving power over +/-2.5 percent | **120,000 to 220,000** | ~180,000, integrated slope |
 | period slope amplitude, 3900-4100 eV | +/-0.034 ppm/eV | +/-0.035 |
 | effective drift `L_eff` | 646.2 mm | 641 mm |
 | on-axis potential, 16 points | 0.159 kV rms | read off the figure |
@@ -745,7 +745,7 @@ the figure, 18 fitted, and 29 the model's own choices. A run reports the guesses
 fitted values on the result, so a number quoted out of this model arrives with what it rests
 on attached.
 
-Three solved numbers, and the two voltages move by 6 and 2 per cent in a table that already
+Three solved numbers, and the two voltages move by 6 and 2 percent in a table that already
 has one sign printed wrong. They are solved against the design paper's own stated condition -
 the drift period stationary at 4000 eV and at 4000 +/- 100 - and not against anything this
 model produced. The on-axis potential is then a check the solve never saw, and it improves
@@ -756,13 +756,13 @@ where the figure draws them changes the voltages by less than a part in a thousa
 gap by 7 um, so the 2.5 mm the fit had moved an edge was buying nothing the voltages do not
 also buy. The template carries the drawn positions.
 
-### What is not modelled
+### What is not modeled
 
 No detector response, no space charge, and no gas. The inter-electrode gaps are drawn in the
 figure and this template abuts its electrodes, so the solved board gap absorbs some of that.
 And the drift faces are declared as mirror planes, which says the structure repeats along the
 drift - true while the boards are parallel and false the moment they converge. It is worth
-about 11 per cent, and the alternative is worse.
+about 11 percent, and the alternative is worse.
 
 The narrative of how this was reached, including several attributions that turned out to be
 wrong, is `docs/astral-log.md`. The published record it is compared against is
@@ -823,7 +823,7 @@ be asked about one at a time.
 
 ## `tims-analyzer` — an ion held still against a moving gas
 
-The separating tunnel of a trapped ion mobility spectrometer, which is the analyser of the
+The separating tunnel of a trapped ion mobility spectrometer, which is the analyzer of the
 Bruker timsTOF. It inverts the drift tube: rather than pushing ions through a still gas, it
 holds them stationary against a moving one, so what a measurement returns is *where a
 population parks* rather than how fast it transits.
@@ -840,19 +840,19 @@ parking point has a closed form: `v_g L^2 / (2 mu V_exit)`.
 ### The two questions are asked separately, and that is the point
 
 **Does the ring stack produce the field its potentials imply?** That is geometry, and the
-answer is 21.1036 mm against a closed-form 21.1169 — **0.063 per cent**. A ring stack does not
+answer is 21.1036 mm against a closed-form 21.1169 — **0.063 percent**. A ring stack does not
 reproduce its own electrode potentials on the axis exactly: the bore is 8 mm across and the
 pitch 1.725 mm, so the axis sees a smoothed version, and this is how much.
 
 **Does the density settle where that field balances the gas?** That is physics, and it is
 asked against the *solved* field's own balance point rather than the closed form, so a
-discretisation error in the first cannot hide inside the second:
+discretization error in the first cannot hide inside the second:
 
 | | |
 | --- | --- |
 | where the solved field balances 50 m/s | 21.1036 mm |
 | where the density centroid sits after 1 ms | **21.1041 mm** |
-| disagreement | **1 micrometre, 0.0025 per cent** |
+| disagreement | **1 micrometer, 0.0025 percent** |
 | axial spread of the held population | 0.686 mm |
 | reached the detector | 1.2e-130 of 100,000 - it is a trap |
 
@@ -871,7 +871,7 @@ lands on one parking point by chance cannot land on three in inverse proportion.
 ### Two things the geometry taught
 
 **The solve's own grounded boundary reversed the field gradient over the last eight
-millimetres**, which turned the downstream half of the trap into a slope where an ion
+millimeters**, which turned the downstream half of the trap into a slope where an ion
 displaced downstream keeps going. The tunnel now ends in an entrance and an exit element at
 the two end potentials, standing in for the funnels either side. Their *length* is
 load-bearing rather than cosmetic: a tube shields its bore over about one diameter, so an
@@ -879,8 +879,8 @@ exit element shorter than the 8 mm bore lets the grounded plane reach down the a
 At the published 15 mm it does not. This is the fourth device here to meet the rule that a
 grounded domain edge is a third electrode.
 
-**The field stops rising about five millimetres before the tunnel ends** — it peaks at
-41.20 mm of 46.6, so **88.5 per cent** of the analyser is usable and the widest mobility it
+**The field stops rising about five millimeters before the tunnel ends** — it peaks at
+41.20 mm of 46.6, so **88.5 percent** of the analyzer is usable and the widest mobility it
 can hold is set by the field at that peak rather than at the last ring. That is a property of
 the device rather than of the solve: the exit funnel is at a single potential and flattens the
 gradient as it is approached. It is measured rather than asserted at a chosen place, because
@@ -936,7 +936,7 @@ was dropped at a seam. All three in `docs/lessons.md`.
 **Three mobilities released from one point settle at rates the same time constant
 predicts.** All three launched at 21.1 mm and read after 1 ms:
 
-| K relative to the reference | balance | settling time L²/2KV | expected centre after 1 ms | measured | difference |
+| K relative to the reference | balance | settling time L²/2KV | expected center after 1 ms | measured | difference |
 | --- | --- | --- | --- | --- | --- |
 | 1.50 | 14.079 mm | 0.28 ms | 14.281 mm | **14.285 mm** | +4 µm |
 | 1.00 | 21.104 mm | 0.42 ms | 21.104 mm | **21.104 mm** | 0 |
@@ -944,7 +944,7 @@ predicts.** All three launched at 21.1 mm and read after 1 ms:
 
 A run that *fails* to reach its balance in a millisecond is the measurement here: the
 residual displacement is `7 mm · exp(−1 ms / τ)`, and it lands within a twentieth of a
-millimetre for both moving packets. That is the restoring-drift rate the elution lag depends
+millimeter for both moving packets. That is the restoring-drift rate the elution lag depends
 on, measured with no ramp in the model.
 
 `einzel run --json` on a sequenced diffusive model now reports `meanArrivalUs` and
@@ -996,7 +996,7 @@ axisymmetric treatment is an approximation and there are no ions to notice.
 | | RF on (±100 V per segment) | RF off |
 | --- | --- | --- |
 | density reaching the bore | **0.0000 %** | 26.0 % |
-| packet centre | 21.1040 mm | — |
+| packet center | 21.1040 mm | — |
 | balance point of the solved field | 21.1036 mm | 21.1036 mm |
 | rms radius, measured | **0.3406 mm** | — |
 | rms radius, Boltzmann in the collisional well | 0.3423 mm (−0.5 %) | |
@@ -1008,16 +1008,16 @@ density solver's zero-flux state is exactly Boltzmann, so the radial profile is 
 whose second moment is a closed form: `<r²> = kT / (q c)` with
 `c = q E0'² / (4 m (Ω² + ν²)) − V/(2L²)`, the first term the collisional well at the field
 gradient `E0' = 2 κV / r0²` and the second the solved DC gradient's own radial defocusing
-(an x²-shaped axial potential is −r²/2-shaped across the bore by Laplace, a few per cent of
+(an x²-shaped axial potential is −r²/2-shaped across the bore by Laplace, a few percent of
 the well and pushing outward). At 2.6 mbar the momentum-transfer rate `q/(mK)` = 3.62e6 /s
 against a drive of 5.34e6 rad/s, so the well is 0.685 of the collisionless one and the
 textbook formula predicts a width **21 % too narrow** — measurably wrong, which is the control
 that says the collisional form is what ran. The RF has no axial component and the packet
-centre moves 0.4 µm. The Mathieu q of the confinement is 0.17, comfortably adiabatic.
+center moves 0.4 µm. The Mathieu q of the confinement is 0.17, comfortably adiabatic.
 
 **Two conventions are stated as choices, not facts.** Ridgeway's "200 Vpp" is read as each
-segment swinging ±100 V about its DC with its neighbours in antiphase, so adjacent segments
-differ by 200 V zero to peak; the other reading — 200 Vpp *between* neighbours — is half the
+segment swinging ±100 V about its DC with its neighbors in antiphase, so adjacent segments
+differ by 200 V zero to peak; the other reading — 200 Vpp *between* neighbors — is half the
 amplitude and a quarter of the well. And the 0.5 mm gap between segments is a guess about a
 PC-board routing gap the papers do not give; the table above says what it is worth.
 
@@ -1060,7 +1060,7 @@ three ions, against the measured medians' lag past the quasi-static instant of
 **1.59 / 1.48 / 1.35 ms** — the same ordering, the same `K^(-1/2)` trend, 0.75-0.9 of the
 formula, whose `L_p` was a guess.
 
-**Elution voltage against 1/K is linear to 2 per cent, with an offset.** The exit potential
+**Elution voltage against 1/K is linear to 2 percent, with an offset.** The exit potential
 at the median, 30.7 / 20.9 / 11.3 V against 1/K of 1.333 / 1 / 0.667 relative, has a slope
 of 29.4 V per unit and an intercept of −8.5 V — the register's "one instrument constant".
 The intercept is the lag turned into volts: a packet that lets go later than the
@@ -1088,7 +1088,7 @@ instants). Both are fixed and counted: a held phase now reports one assembly.
 
 ### The scan-rate law, recovered where it should hold and broken where it should not
 
-The register's law for a trapped-ion-mobility analyser is `R = v_g (2L_p/β)^(1/4) K^(-3/4)
+The register's law for a trapped-ion-mobility analyzer is `R = v_g (2L_p/β)^(1/4) K^(-3/4)
 sqrt(q / 16 ln2 kT)`: resolving power rises as the fourth root of a slower ramp and in
 proportion to the gas speed. Six ramps on the reference ion at 50 m/s, RF on, every ion
 collected in every run:
@@ -1142,7 +1142,7 @@ volts per millisecond because the well is deeper, which the law charges at the f
 mechanism.** From 37 at 32 ms and Ridgeway's gas: his ramps are 100-300 ms (`β^(-1/4)`:
 ×1.3-1.8), the optimum flow is ~140 m/s rather than the 105 at this parking point (`v_g`:
 ×1.3), and the instrument accumulates on a plateau this tunnel does not have, which enters
-the law as `L_p^(1/4)` and is not modelled. Those account for a factor of 2-3 of the
+the law as `L_p^(1/4)` and is not modeled. Those account for a factor of 2-3 of the
 remaining 3-7, which leaves about 1.5 for the width's own composition — the same unresolved
 factor as at 50 m/s. What is *not* in the gap: the transmission (every ion arrives), the
 order (least mobile first), the parking (to 1 µm), or the exponent.
@@ -1152,7 +1152,7 @@ order (least mobile first), the parking (to 1 µm), or the exponent.
 The ladder above was extended to 128 ms on Ridgeway's profile and refined at both ends. All
 three ramps are on the grid aligned with the detector plane, so they are comparable with
 each other rather than with the 21.6 and 37.2 in the table above, which predate that
-alignment by about 1.5 per cent.
+alignment by about 1.5 percent.
 
 | ramp | 256 intervals | 512 | 1024 | mesh factor 256 to 512 | extrapolated |
 | --- | --- | --- | --- | --- | --- |
@@ -1162,25 +1162,25 @@ alignment by about 1.5 per cent.
 | 512 ms | **66.93** | - | - | - | - |
 
 **The long ramp is converged and the short one is not**, which the 8 ms ladder alone would
-not have predicted - its 30 per cent had been carried over the whole row as a caveat. Read
+not have predicted - its 30 percent had been carried over the whole row as a caveat. Read
 as a variance the two ends are consistent: taking the extrapolated widths as physical, a
 256-interval mesh adds 3,580 µs^2 at 8 ms and 14,562 µs^2 at 128 ms - four times *more*
 in absolute terms, because the packet spends longer in the analyzer - while the physical
-variance grows 105-fold, so the fractional inflation falls from 69 per cent to 2.7.
+variance grows 105-fold, so the fractional inflation falls from 69 percent to 2.7.
 
 **So the mesh changes the sweep's slope, not only its level.** Over 8 to 128 ms, a factor
 of 16 in β, the exponent reads **0.306 at 256 intervals, 0.252 at 512 and 0.215 once both
-ends are extrapolated**, against the law's 0.250. The coarse sweep is 22 per cent steep;
+ends are extrapolated**, against the law's 0.250. The coarse sweep is 22 percent steep;
 the 512 sweep agrees with the law almost exactly, and that agreement is two unequal errors
-cancelling - 11 per cent short at one end, half a per cent at the other.
+canceling - 11 percent short at one end, half a percent at the other.
 
 **The 32 ms rung has its ladder now, and with it the sweep bends.** Run at 512 intervals on
 the current build (17,614 steps, 6.1 hours, a 13 ms window at the same 3.125 V/ms, all
 100,000 ions collected): **R = 38.80**, against 37.34 at 256 on the same build - the 37.306
-in the table is an earlier build's, 0.1 per cent off, and the same build reproduces the
+in the table is an earlier build's, 0.1 percent off, and the same build reproduces the
 8 ms rung at 21.93 against 21.906. The arrival variance falls from 60,189 to 55,616 µs^2,
 so the mesh's share at 256 intervals is about 7,000 µs^2, between the 3,580 at 8 ms and the
-14,562 at 128 ms as it should be, and the inflation is 14 per cent, between their 69 and
+14,562 at 128 ms as it should be, and the inflation is 14 percent, between their 69 and
 2.7. Carried on at an order of 1.4 to 1.6 - the 8 ms ladder's three rungs give 1.6, and the
 128 ms extrapolation above used 1.41 - it extrapolates to 39.6 to 39.8.
 
@@ -1204,7 +1204,7 @@ not to be leaned on; the 512 row is measured.
 
 **The 1024 rung at 128 ms was costed and not run.** 512 took **156,626 steps and 14.29
 hours**; 1024 is about fourfold that at twice the cells and twice the steps, and at the
-observed order of 1.41 it would move R by a further **0.31 per cent**, to 51.71.
+observed order of 1.41 it would move R by a further **0.31 percent**, to 51.71.
 
 **A 512 ms ramp keeps the slow half flat.** Run at 256 intervals (main at 6e54e25, the
 same 100 V walked to zero, 326,131 steps - four times the 79,627 of the 256-interval
@@ -1217,7 +1217,7 @@ on from that rung would give 72.3. **This was first written up as a 512-interval
 which it was not: the study file declares 256, and its step count says so. Against the
 refined 128 ms values the exponent reads 0.188 (512) and 0.185 (extrapolated); since the
 256-to-512 mesh factor fell from 1.169 at 8 ms to 1.008 at 128 ms, a mesh error of more
-than a few tenths of a per cent at 512 ms would be a surprise, so the exponent is about
+than a few tenths of a percent at 512 ms would be a surprise, so the exponent is about
 0.19 whichever rung it is read against, but that is an inference and not a measurement.
 Whether the flattening is the parked packet's own width, the candidate named above, is
 still not tested.
@@ -1240,10 +1240,39 @@ figures, so approximate to a few units of R:
 
 So over the same sixteenfold range of ramp time where this model reads an exponent of 0.19,
 the measurements read about 0.25, and the one flattening on record has a cause these runs
-did not contain: none carried space charge. **The flattening is the model's**, and the
-likeliest reason is structural: this analyzer is one linear field slope, while the real
-tunnel releases ions from a field plateau, and the slow-ramp scaling comes from the transit
-across that plateau. A plateau in the template and two slow ramps would test it; not done.
+did not contain: none carried space charge. **The flattening is the model's**, and the first
+suspect was structural: this analyzer is one linear field slope, while the real tunnel
+releases ions from a field plateau, and the theory's slow-ramp scaling comes from the
+transit across that plateau.
+
+**A plateau was put in and the flattening stayed.** The same study with the ring potentials
+changed so that the axial field rises linearly over the first half of the tunnel and is
+constant over the second, at the same 100 V, gas profile, ion and 256 intervals, walked to
+zero over each of four ramp times, all 100,000 ions collected every time:
+
+| ramp | R, one slope | R, with a plateau | ratio | released at, with a plateau |
+| --- | --- | --- | --- | --- |
+| 8 ms | 21.906 | 20.174 | 0.921 | 62.64 V |
+| 32 ms | 37.306 | 39.169 | 1.050 | 73.90 V |
+| 128 ms | 51.124 | 57.028 | 1.115 | 78.79 V |
+| 512 ms | 66.926 | 74.651 | 1.115 | 80.93 V |
+
+| exponent of R against ramp time | 8 to 32 ms | 32 to 128 ms | 128 to 512 ms |
+| --- | --- | --- | --- |
+| one slope | 0.384 | 0.227 | 0.194 |
+| with a plateau | 0.479 | 0.271 | 0.194 |
+| the law | 0.250 | 0.250 | 0.250 |
+
+The plateau is worth 12 percent of resolving power on a slow ramp and costs 8 percent on
+the fastest, where the packet has further to go before the field lets it out. But from 128 to
+512 ms the two climb at the same rate, 0.194 to three figures, so **the missing plateau is not
+why R flattens**. The law carried on from the plateau's own 128 ms rung would give 80.6 at
+512 ms. With only the first three rungs the answer had looked like the opposite, since 0.271
+from 32 to 128 ms sits above the law; that was the fast end's steepness dying away and not
+the slow end's slope. What the cause is remains open. Two things it is not shown to be: the
+packet's own parked width, still untested, and the mesh, since the plateau runs have no
+second rung (the one-slope model's factor at 128 ms was 1.008). Hand-run studies, the 512 ms
+one 17.2 hours; no template changed and no test holds them.
 
 **And a declared ramp is not a simulated window.** The rate sets β and so the physics; how
 much of the sequence is computed is separate, and these runs declared both at full length -
@@ -1289,8 +1318,8 @@ at **2189.8 V/m at x = 41.17 mm** for 60 V - so
 - at his "under 300 V" the same geometry would hold about 300 m/s
 
 **Gas speed is therefore not an independent knob**, and a scan over it at a fixed field
-walks out of the device. Held with no ramp at all for 5 ms the outcome is binary: 100.00 per
-cent still inside at 50 m/s and 0.00 at 100, and at 140 m/s **0.00 at 60 V against 100.00 at
+walks out of the device. Held with no ramp at all for 5 ms the outcome is binary: 100.00
+percent still inside at 50 m/s and 0.00 at 100, and at 140 m/s **0.00 at 60 V against 100.00 at
 168 V** - the control varying the field rather than the gas, so it cannot be read as a
 gas-speed effect.
 
@@ -1305,15 +1334,15 @@ the whole measurement.
 `docs/literature-targets.md` section 6 carries the two coupled ladders this opens up, and
 what they say about the published resolving-power law.
 
-## `tims-front-end` — the funnel and the gate in front of the analyser
+## `tims-front-end` — the funnel and the gate in front of the analyzer
 
-The analyser template starts its packet inside the tunnel. The instrument does not: Hernandez
+The analyzer template starts its packet inside the tunnel. The instrument does not: Hernandez
 draws a **50 mm entrance funnel** whose bore tapers from 26 mm to the tunnel's 8 mm — sixteen
 plates 1.6 mm thick on a 1.5 mm spacing, the RF alternating plate to plate as a funnel's does,
 where the tunnel's alternates segment to segment — then the tunnel, and an operating sequence
 of **fill, trap, ramp** driven through the entrance potential. This template is that front end
-in front of the analyser: the funnel, an entrance gate electrode, the tunnel with its own RF
-and gradient, and the sequence as phases. Everything the analyser template measures holds here
+in front of the analyzer: the funnel, an entrance gate electrode, the tunnel with its own RF
+and gradient, and the sequence as phases. Everything the analyzer template measures holds here
 unchanged; what it adds is the delivery of a wide, low-field packet into the tunnel, and the
 gate that decides whether it gets in.
 
@@ -1326,18 +1355,18 @@ packet 2 mm wide released 40 mm up the funnel, gas at 50 m/s and a 25 V DC drop 
 | survives the funnel | **99.993 %** | 65.28 % |
 | where the rest went | six ions of a hundred thousand | the last three plates (18,428 / 3,800 / 3,759) and the gate (6,873) |
 | inside the tunnel after 4 ms | **99.80 %** | |
-| packet centre | **21.09 mm**, the analyser's own balance point | |
+| packet center | **21.09 mm**, the analyzer's own balance point | |
 | mean radius | **0.29 mm**, the tunnel RF's own Boltzmann radius | |
 
 The funnel's plate-alternating RF is a wall that decays inward as `exp(−2πr/pitch)` — nothing
 on the axis, everything at the plates — and without it a third of the packet ends on the
 narrow end of the taper. What makes the delivery figure meaningful is that the packet arrives
-at the analyser's *own* numbers: the same parking point the analyser template measures to a
-micrometre, at the same radius its confinement holds a packet to.
+at the analyzer's *own* numbers: the same parking point the analyzer template measures to a
+micrometer, at the same radius its confinement holds a packet to.
 
-**The first version delivered the packet to the tunnel entrance and stopped it there.** 42 per
-cent sat in the last two millimetres before the tunnel, and a *steeper* funnel gradient made
-it worse — 54 per cent at 50 V of drop, 71 at 100 V, which is the signature of a barrier
+**The first version delivered the packet to the tunnel entrance and stopped it there.** 42
+percent sat in the last two millimeters before the tunnel, and a *steeper* funnel gradient made
+it worse — 54 percent at 50 V of drop, 71 at 100 V, which is the signature of a barrier
 rather than of a push that is too weak. The cause was the model: the tunnel's quadrupolar RF
 is an analytic element bounded to the tunnel, and a bounded element's edge was a **step**, so
 an ion arriving at radius r met the whole pseudopotential well `Ψ(r)` at once and was held
@@ -1370,7 +1399,7 @@ nothing.
 
 ### The open question is answered, by a matched pair rather than by the whole sequence
 
-The question was whether the arrival width is the analyser's own resolution or whether the
+The question was whether the arrival width is the analyzer's own resolution or whether the
 delivery leaves an axial spread the ramp reads as mobility. It did not need the 18 ms
 sequence: it needed **two runs differing in one thing**, both stopped at the end of the
 trap, because the width the ramp will read is the width the packet has when the ramp
@@ -1389,7 +1418,7 @@ not imprint a permanent width; the delivered packet **arrives wide and has not f
 relaxing** in the 300 µs the shipped sequence gives it, which is a statement about the trap
 duration and therefore about a knob.
 
-**The analyser's own floor is a closed form, and the mobility cancels out of it.** Near the
+**The analyzer's own floor is a closed form, and the mobility cancels out of it.** Near the
 balance point the net axial drift is linear in displacement — `v(x) = K E(x) − u`, zero at
 `x₀` — so the stationary state of drift against diffusion is a Gaussian with
 
@@ -1400,7 +1429,7 @@ balance point the net axial drift is linear in displacement — `v(x) = K E(x) �
 by the Einstein relation. **The width depends on the gas temperature and the axial field
 gradient and on nothing else** — not the ion, not the gas speed, not the pressure. Those set
 *where* the packet parks and not how wide it is, which makes the floor a property of the
-analyser rather than of what is in it. Measured against it:
+analyzer rather than of what is in it. Measured against it:
 
 | | \|dE/dx\| at the parking point | σ_z |
 | --- | --- | --- |
@@ -1423,7 +1452,7 @@ state *is* the Boltzmann factor and the equilibrium width is the scheme's exact 
 than something converging to one. The **radial** width does move with the mesh (0.2043 →
 0.1643 mm), which is the control that makes the axial claim mean something: 0.406 mm cells
 are wider than a 0.16 mm width and 0.203 mm ones are not. The settled radial 0.1643 mm is
-also consistent to 4 % with the analyser template's validated 0.3406 mm rms radius, through
+also consistent to 4 % with the analyzer template's validated 0.3406 mm rms radius, through
 the geometry of a 2-D Gaussian (std of r = σ√(2−π/2), rms r = σ√2).
 
 **What the two loss figures say, since they look backwards.** The parked run lost 14 % and the
@@ -1433,7 +1462,7 @@ delivered packet starts where the funnel is 26 mm wide and the RF squeezes it in
 is memoryless, so which ions were lost at t = 0 does not bias the settled width, and the
 0.34 % agreement with the closed form is what says so.
 
-**And the relaxation time is measured, to about one per cent.** The same linearization gives
+**And the relaxation time is measured, to about one percent.** The same linearization gives
 the variance a single relaxation time — `σ²(t) = σ²_eq + (σ²_0 − σ²_eq)exp(−2K|E'|t)`, so
 `τ = 1/(2K|E'|)` = **231 µs** here, half the centroid's because a variance is a second moment.
 Measured by splitting one hold into phases that double in length, which needs no new
@@ -1469,7 +1498,7 @@ doubling holds after the shipped delivery).
 its face operator every step, which is what a changing field requires. Here the field is
 `funnelPlate`'s *solved* RF wrapped in a pseudopotential, and each assembly samples the
 oscillating field at **sixteen instants per node** to take its cycle mean and mean square —
-sixteen bicubic interpolations over the solved channels, per node, per step. The analyser's own
+sixteen bicubic interpolations over the solved channels, per node, per step. The analyzer's own
 ramps are cheap by comparison because their RF is analytic.
 
 But **the ramp moves only DC.** The sequence ramps `exitPotential`; `funnelRfAmplitude` and
@@ -1485,7 +1514,7 @@ a synthetic DC ramp it works exactly as intended: 9,609,600 field evaluations be
 490,208, **0 of 2,145 density nodes differ**, the collected count is equal to the last
 digit, and the well rebuilds once in sixteen steps.
 
-**On the shipped analyser it rebuilds 30 of 30 and saves nothing.** The well genuinely
+**On the shipped analyzer it rebuilds 30 of 30 and saves nothing.** The well genuinely
 moves **1.8e-5** between successive instants of the ramped field - deterministically, over
 exactly one drive period - so the sixteen-probe guard correctly throws the cache away every
 step. The obvious explanation is refuted by its own control: the ramp advancing inside the
@@ -1540,16 +1569,16 @@ one at **0.7118 mm** - 1.88x apart, the parked one being the closed-form equilib
 the two elute at **identical profiles**: the same peak bin, the same 368.047 us of
 half-maximum width, the same R to every printed digit, with the weighted means agreeing to
 eight significant figures (15,480.750244 against 15,480.750223 us). So **the arrival width is
-the analyser's own, not the delivery's**: the packet re-equilibrates to
+the analyzer's own, not the delivery's**: the packet re-equilibrates to
 `sigma_z^2 = (kT/q)/|dE/dx|` before the ramp releases it, which is exactly what that closed
 form says it must, since the formula contains nothing about where the packet came from.
 
 **These numbers moved when PR #37 landed, and the one that did not is the control.** That PR
 requires a diffusive detector to coincide with a grid face, and this template declared its
 detector at `tunnelLength + detectorPad` (12 mm) while its density grid ran to
-`tunnelLength + exitLength` (15 mm) - so the collecting face was three millimetres past the
-plane the document named, the position having been ignored in favour of the normal. With the
-grid aligned, and with that PR's own RF and cache corrections in (solver behaviour version 2),
+`tunnelLength + exitLength` (15 mm) - so the collecting face was three millimeters past the
+plane the document named, the position having been ignored in favor of the normal. With the
+grid aligned, and with that PR's own RF and cache corrections in (solver behavior version 2),
 the peak moves 20.9878 to 21.1843 V, sigma 159.157 to 156.344 us and R 7.481 to 7.674.
 **The parked packet's equilibrium width is 0.7118 mm before and after, to four decimals** -
 which is what the closed form requires, since neither the gas temperature nor the axial
@@ -1559,16 +1588,16 @@ geometry rather than arithmetic.
 **And the timeline does not reach the answer either.** On the geometry before #37, two ramps
 beginning 9.7 ms apart on the instrument's clock landed on the same elution potential to five
 figures, their peaks coinciding at 5,205 us on a release-relative axis; the two stepped
-releases coincided in turn at 1,622 us and were **12 per cent wider** - sigma 178.0 and 179.9
+releases coincided in turn at 1,622 us and were **12 percent wider** - sigma 178.0 and 179.9
 against 159.16 - which is the release program showing up as a width where the packet's history
 does not. Those four runs are not re-measured on the new geometry, so the widths quoted for
 them are the old ones; what the re-measurement establishes is the delivered-against-parked
 identity, which is the claim the template's open question was about.
 
-**R = 7.674 against the analyser alone at 8** at the same gas speed and scan rate, so the
-funnel and the gate cost about four per cent and the delivery itself costs nothing measurable.
+**R = 7.674 against the analyzer alone at 8** at the same gas speed and scan rate, so the
+funnel and the gate cost about four percent and the delivery itself costs nothing measurable.
 The profile's own FWHM (368.047 us) and the Gaussian equivalent of the second moment (368.159)
-agree to 0.03 per cent, so this peak is not skew - worth stating because the arrival-time
+agree to 0.03 percent, so this peak is not skew - worth stating because the arrival-time
 peaks in the reflectron work here are (skew +3.27).
 
 ### The frozen result, and why it is recorded as unexplained rather than explained
@@ -1589,7 +1618,7 @@ established is what it was not:
   **13 significant figures** (99,833.4920418748 ions, mean 15,505.159357357079 us, against
   99,833.49204187385 and 15,505.159357357172). So the cache is excluded, and as a side effect
   its bit-identical claim is now measured on the model that motivated it rather than on the
-  analyser alone.
+  analyzer alone.
 
 **The probe that appeared to clear the ramp did not.** It showed the potential at the parking
 point falling 11.100 V to 0.720 V through a ramp phase - on a model scaled a thousandfold in
@@ -1609,7 +1638,7 @@ barrier that is not there.
 
 **What this template does not carry.** No deflector plate, so a continuous beam cannot be
 diverted during the trap and the fill is a single released packet rather than ten milliseconds
-of arrivals. The gas is the analyser's uniform 50 m/s stream through funnel and tunnel alike,
+of arrivals. The gas is the analyzer's uniform 50 m/s stream through funnel and tunnel alike,
 where the real funnel sits at a higher pressure with a slower, wider flow. No exit funnel. And
 three plates of the geometry are guesswork the papers do not give: the DC drop (an ordinary
 5 V/cm), the gate's thickness and its gaps, and the RF amplitude on the funnel plates.
@@ -1646,7 +1675,7 @@ is not a width, and reading it as one overstates the packet by 1.9x.
 
 ## What is missing
 
-The two-dimensional primitives are `rectangle`, `disc`, `polygon` and `edgeProfile`; three
+The two-dimensional primitives are `rectangle`, `disk`, `polygon` and `edgeProfile`; three
 dimensions add `box`, `sphere`, `cylinder`, `prism`, `revolve` and `mesh`. Symmetry covers translational
 invariance, an axis of rotation, mirror planes and discrete periodicity, so an einzel lens,
 a funnel and a stacked-ring guide are each one file.
@@ -1684,7 +1713,7 @@ multipole carries a spurious dipole made of rounding.
 | 10 | 0.44721 | 0.44721 | 0.21243 | 1.298 mm |
 | 12 | 0.34920 | 0.34920 | 0.16587 | 1.087 mm |
 
-Rod centres sit on a circle of `r0 + rodRadius`, adjacent centres are
+Rod centers sit on a circle of `r0 + rodRadius`, adjacent centers are
 `2(r0 + rodRadius) sin(π/N)` apart, and that must be at least twice the rod
 radius — which rearranges to `rodRatio ≤ sin(π/N) / (1 − sin(π/N))`.
 
@@ -1733,7 +1762,7 @@ acceptance defined as a solid angle rather than one ray.
 ## Overlapping conductors are refused
 
 Found by getting the above wrong first. Applying Denison's 1.1468 to six rods puts
-them **through one another** — they need a centre circle 9.17 mm across and a
+them **through one another** — they need a center circle 9.17 mm across and a
 hexapole gives them 8.59 mm — and the engine solved it, converged in eight cycles,
 and produced an acceptance measurement that was really a measurement of rods
 closing in on the axis.
@@ -1822,10 +1851,10 @@ before the case rather than a fix after it.
 
 ## `paul-trap` — the 3-D quadrupole trap, and where its cut-off really is
 
-A driven ring with an earthed endcap either side of it, on the axis of rotation.
+A driven ring with a grounded endcap either side of it, on the axis of rotation.
 **Axisymmetric, so it is a half-plane solve rather than a volume** — SYM-1 is what
 makes a three-dimensional trap cost what a two-dimensional cross-section costs.
-Three electrodes, and because the endcaps are earthed there is only one thing that
+Three electrodes, and because the endcaps are grounded there is only one thing that
 moves: **one basis solve**, 10 cycles at a convergence factor of 0.0587.
 
 The classical geometry has `r0² = 2z0²`, which collapses
@@ -1858,7 +1887,7 @@ A quadrupole trap's electrodes are the equipotentials of the field it is meant t
 the ring is one sheet of a hyperboloid, `r = r0 sqrt(1 + (z/z0)^2)`, and each endcap is one
 sheet of a two-sheeted one, `z = z0 sqrt(1 + (r/r0)^2)`. This template declared **three
 flat annuli** instead, because when it was written the cross-section vocabulary had no
-curve — rectangles and discs, and a hyperbola is neither.
+curve — rectangles and disks, and a hyperbola is neither.
 
 A flat annulus at the nominal radius lies *inside* the hyperbola sharing its vertex
 everywhere except at that vertex: at z = 2.23 mm the ring hyperbola would be at r = 5.09 mm
@@ -1997,7 +2026,7 @@ condition goes with it: at the old band center the nearest even condition now mi
 It is worth saying how the band was found in the first place: **the confirmation walk in
 `einzel boundary` turned it up on its first real use**, from a search whose bisection had
 converged cleanly onto the main edge sixty volts above. The bisection itself reported nothing
-unusual, and could not have — see `optimisation.md`.
+unusual, and could not have — see `optimization.md`.
 
 ### The finding worth keeping: a boundary needs its observation window
 
@@ -2019,7 +2048,7 @@ Two consequences. The template holds for 200 cycles by default and says why. And
 flipping back — because bisection on the 60-cycle scan lands anywhere in that strip depending
 on the path it took, and every step of that path is consistent with a clean edge. Two runs
 over slightly different brackets gave 680.7 V and 694.4 V for the same geometry, which is how
-the fraying was noticed at all. See `optimisation.md`.
+the fraying was noticed at all. See `optimization.md`.
 
 ### What it cost below the library: one line, and it was a real gap
 
@@ -2036,7 +2065,7 @@ Same shape as two defects already recorded: `einzel solve` reporting the DC patt
 for a driven geometry, and the 3-D verb reporting `converged: true` for a field it
 never touched. **Reading only the DC of a driven electrode is a recurring mistake
 here**, and it is worth grepping for the next time something driven behaves as
-though it were earthed.
+though it were grounded.
 
 ### Holes in the endcaps, and the stretched trap
 
@@ -2088,8 +2117,8 @@ first version of this template moved every bore outward by a sixteenth of a cell
 off the mesh's node rows. That was withdrawn, for three reasons a review gave and measurement
 confirmed: it protected only holes that were multiples of 0.025 of the endcap radius, so a scan
 over hole size still crossed rows unannounced; it made the geometry depend on the mesh, so the
-20- against 40-cell comparison below compared two bores 6.25 micrometres apart as well as two
-meshes; and it jumped the bore from nothing to 12.5 micrometres as the fraction left zero. The
+20- against 40-cell comparison below compared two bores 6.25 micrometers apart as well as two
+meshes; and it jumped the bore from nothing to 12.5 micrometers as the fraction left zero. The
 bore is now `endcapOuterRadius` times the fraction and nothing else, the same at every cell size
 to the bit (`AHoleCannotReachTheEdgeOfItsEndcap`).
 
@@ -2113,12 +2142,12 @@ measurements use is a 0.595 mm hole, 4.76 spacings at the shipped mesh and 9.52 
 continuous: a part in a million of hole moves the potential by exactly the slope times the
 change.
 
-**Every way out of the solve is itemised.** The detector plane sits behind the exit endcap, as it
+**Every way out of the solve is itemized.** The detector plane sits behind the exit endcap, as it
 always did. An ion ejected through the exit hole **arrives**; one that meets the exit endcap off
-the hole is itemised on **`endcapExit`**; one still inside is **confined**
-(`AnIonThroughTheExitHoleArrivesAndOneOffItIsItemised`, with the solid trap as the control). An
+the hole is itemized on **`endcapExit`**; one still inside is **confined**
+(`AnIonThroughTheExitHoleArrivesAndOneOffItIsItemized`, with the solid trap as the control). An
 ion leaving through the **entrance** hole strikes **`entranceStop`**
-(`AnIonThroughTheEntranceHoleIsItemisedOnTheStop`), a grounded plate whose inner face is the
+(`AnIonThroughTheEntranceHoleIsItemizedOnTheStop`), a grounded plate whose inner face is the
 solve domain's own grounded entrance edge. Before it, such an ion coasted out of the domain and
 was reported as still confined - `einzel run` said 100 percent confined, exit 0.
 
@@ -2127,17 +2156,17 @@ routes uncovered whatever the holes: the region behind each endcap is inside the
 through the gap between the ring and the endcap, and an ion there could leave past a closed
 entrance endcap or through the domain's outer radius. **Flown, the second is real**: an ion
 released at rest at z = -3 mm, r = 7.5 mm leaves through the outer edge and coasts for the whole
-hold, ending a metre away with the outcome a held ion has. Whether an ion from inside the trap
+hold, ending a meter away with the outcome a held ion has. Whether an ion from inside the trap
 ever gets there is another matter - released at rest in the gap itself, at 400 and at 800 V,
 every one struck an endcap - but a `confined` that can be wrong should not rest on that. So
 both stops are **always present**: `entranceStop`, and **`outerStop`**, a grounded wall one
 cell outside the domain's outer radius. With them an ion behind the entrance endcap strikes
 `entranceStop`, one behind the exit endcap reaches the detector plane, and one leaving through
 the outer radius strikes `outerStop`
-(`AnIonLeavingTheSolveDomainIsItemisedWhicheverWayItGoes`). Neither fixes a node or cuts a link
+(`AnIonLeavingTheSolveDomainIsItemizedWhicheverWayItGoes`). Neither fixes a node or cuts a link
 - one lies in the grounded edge and the other outside the mesh - so the zero-hole field is
 unchanged to the bit, which the comparison above includes. A second detector plane or an outcome
-for leaving the modelled region would be the general answer; the first exists since schema 0.24
+for leaving the modeled region would be the general answer; the first exists since schema 0.24
 (`detector.planes`) and this template has not been moved onto it.
 
 #### What the holes and the stretch do to the field
@@ -2183,7 +2212,7 @@ meshes, doubling the mesh moves A4 by 9.4e-4 for the holed trap against 3.1e-2 f
 themselves, by 1.4e-3 for holes plus stretch against a 1.3e-2 change, and by 6.1e-4 for the
 stretch alone against 6.8e-3 - at most 0.11 of the change, asserted under a fifth. (The
 first version of this comparison reported 6.1e-4 for the holed trap; its two meshes carried bores
-6.25 micrometres apart, and the difference happened to flatter it.) The 12-pole moves by up to
+6.25 micrometers apart, and the difference happened to flatter it.) The 12-pole moves by up to
 20 percent of itself between meshes and is quoted to one figure. A hole much smaller than the
 4.8 radial rows used here is not resolved and these numbers should not be extrapolated to it.
 
@@ -2288,7 +2317,7 @@ Finer than the scan there are still islands: the 800-cycle bisection above loses
 strip, q_eff 0.917 to 0.920 with tolerance and launch included, and not a bracket 0.2 V wide; the
 edge of a cloud is one number with an interval, below.
 
-The platform difference was this, met at 200 cycles on the first version's bore (12.5 micrometres
+The platform difference was this, met at 200 cycles on the first version's bore (12.5 micrometers
 larger, where the strip ran 759.25 to 762.50 V). The study's bisection from 600 and 1000 V met
 **762.5 V as its fifth midpoint**, then the last held island: held there, the search climbed to
 762.5-763.3 V (q_eff 0.923); lost there, it fell to 759.4-760.2 V (0.919). Those are exactly the
@@ -2297,7 +2326,7 @@ flight**. Its outcome depends on last-bit arithmetic - flying the same trap by r
 solved field instead of recompiling it per amplitude flipped it the same way - but the
 arithmetic could only matter because the edge offered two places to land. On the present bore,
 before the ring was carried past the wall, the same 200-cycle bisection gave 759.96-760.16 V here, and 759.38-759.57 and 759.77-759.96 V with
-the launch moved a micrometre either way; at 800 cycles a micrometre of launch moves the
+the launch moved a micrometer either way; at 800 cycles a micrometer of launch moves the
 bisected edge by up to 1.0 V. The earlier note that "the last digits belong to the platform's
 arithmetic" was therefore half right and misleading: the edge of a holed trap is not one place
 at 200 cycles, which is this project's own finding that a stability boundary depends on the hold
@@ -2457,11 +2486,11 @@ phase, the linear ion trap's scan as the pattern). The **hole size and the stret
 sourced**, so nothing here is a prediction for a named instrument. And the measurements are at
 one hole size; how the octupole and the edge scale with hole radius is the next study.
 
-## The travelling-wave guide gets its second generator, and it does not help yet
+## The traveling-wave guide gets its second generator, and it does not help yet
 
-The shipped guide now declares **two** generators — a slow travelling wave whose phase
+The shipped guide now declares **two** generators — a slow traveling wave whose phase
 ramps along the stack, and a fast confining RF on the same rings in adjacent antiphase
-— which is what a real stacked-ring travelling-wave guide is and what this template
+— which is what a real stacked-ring traveling-wave guide is and what this template
 could not say at all until a solve could carry more than one drive.
 
 | | |
@@ -2557,7 +2586,7 @@ Not to an accuracy — as an identity:
 That last pair is the useful shape of an error: the departure from the logarithm is largest
 **near the wire**, which is 0.1 mm across on a 0.25 mm cell and therefore under-resolved,
 and it falls by three orders of magnitude on the way out. The orbit wander follows the same
-ordering. An error that is largest where the mesh is worst is discretisation; one that is
+ordering. An error that is largest where the mesh is worst is discretization; one that is
 uniform, or largest where the mesh is best, is a wrong operator.
 
 **What it needed below the library was a logarithm**, and that is LIB-1 working. Every
@@ -2576,7 +2605,7 @@ rather than of the platform — end electrodes are two more rectangles.
 ## `c-trap` — a curved axis, which is invariant under nothing
 
 Four rods bent around a quarter circle, holding ions until a sequence pushes them out
-sideways through a slot. It injects an orbital analyser, and the curvature is the point: a
+sideways through a slot. It injects an orbital analyzer, and the curvature is the point: a
 packet ejected radially from a curved trap converges as it flies, so it arrives spatially
 focused rather than as a line.
 
@@ -2652,13 +2681,13 @@ arc while it is being pushed out and clips the far edge. A real C-trap cools its
 nitrogen at about 1 mTorr before ejecting them, and modeling that is what makes the ejection
 work. `launchVolts` is that temperature, written the way a source declares one.
 
-### The push has to be against earth
+### The push has to be against ground
 
-`ejectVolts` puts the outer rod at +V and the inner rods at **earth**, not at −V. The
+`ejectVolts` puts the outer rod at +V and the inner rods at **ground**, not at −V. The
 difference is the whole flight. The space inside the arc is bounded by the grounded domain
-and sits near earth, so with the inner rod at −V an ion falls V through the slot and then
-climbs the same V back out — it arrives where the analyser would be with nothing left, and
-turns round. Pushing against earth leaves that space field-free, and a field-free space is
+and sits near ground, so with the inner rod at −V an ion falls V through the slot and then
+climbs the same V back out — it arrives where the analyzer would be with nothing left, and
+turns round. Pushing against ground leaves that space field-free, and a field-free space is
 where a converging packet does its converging.
 
 This was not found by a failing test. It was found by asking where the energy goes, after the
@@ -2741,33 +2770,33 @@ quoting one: an isolation-efficiency curve whose shape reversed at an amplitude 
 swept. Quoted at phase zero alone, this would have read as a modest 1.25x shift with the
 mechanism unchanged.
 
-### C-trap to orbital analyser: the handover, since the composition is not possible
+### C-trap to orbital analyzer: the handover, since the composition is not possible
 
 The two instruments cannot be composed into one document — see below, and SPEC.md
 Amendment 32. What *can* be done is the handover: measure what one delivers, measure what
 the other needs, and compare them in a currency both share.
 
-**That currency is time, not space, and the reason is the analyser's defining property.**
+**That currency is time, not space, and the reason is the analyzer's defining property.**
 In a quadro-logarithmic field the axial frequency depends on nothing but `m/q` — not the
 orbit radius, not the axial amplitude, not the energy — which `QuadroLogarithmicFieldTests`
-pins directly. So the analyser is indifferent to almost everything an injected packet
+pins directly. So the analyzer is indifferent to almost everything an injected packet
 varies in. Two ions at the same frequency still cancel if they start at different
 **phases**, and phase is set by when an ion arrived.
 
 So the injection specification is one ratio: the packet's spread in arrival time over the
-analyser's axial period. Both numbers come from the shipped templates — the spread by
+analyzer's axial period. Both numbers come from the shipped templates — the spread by
 ejecting `c-trap`, the period by compiling `orbital-trap` and reading its own declared
 parameter.
 
 | | arrival spread | of a period | coherence |
 | --- | --- | --- | --- |
-| analyser axial period | 3.1983 us | — | — |
+| analyzer axial period | 3.1983 us | — | — |
 | ejected, drive off | **38.90 ns** | 1.22% | **0.9996** |
 | ejected, drive on | 339.95 ns | 10.63% | 0.9628 |
 
 Coherence is the modulus of the mean of `exp(i omega t)` over the packet — the amplitude
 of the image current the ions actually induce, 1 for a packet that arrived together and 0
-for one smeared over a whole cycle. **The C-trap can inject this analyser**, with room to
+for one smeared over a whole cycle. **The C-trap can inject this analyzer**, with room to
 spare, and leaving the drive on costs a factor of 8.7 in spread — enough to take the
 coherence from 0.9996 to 0.9628, which is a tenth of the image current given away for
 nothing, since the instrument quenches the RF anyway.
@@ -2782,13 +2811,13 @@ space, which is about passing an entrance aperture.
 That split is worth stating because it says where design effort goes. In this field the
 axial frequency is exactly amplitude-independent, so a spatially broad packet is **not** a
 dephased one — ions from different axial offsets oscillate at one frequency and stay in
-step, and only their amplitudes differ. A real analyser's field imperfections make the
+step, and only their amplitudes differ. A real analyzer's field imperfections make the
 frequency weakly amplitude-dependent and give spatial compactness a second job; this model
 has no such imperfection and should not be read as though it did.
 
 ### What cannot be done yet: the two instruments in one document
 
-The C-trap injects an orbital analyser, and **the two cannot be composed into one model.**
+The C-trap injects an orbital analyzer, and **the two cannot be composed into one model.**
 Not because the sequencer cannot express the handover — it can — but because
 **analytic fields fill all space**. The quadro-logarithmic potential grows as `z^2`, so an
 orbital trap declared anywhere in the same document puts an enormous field across the
@@ -2802,20 +2831,20 @@ The fix is a spatial region on an analytic element, outside which it contributes
 which introduces a field discontinuity at the region boundary, and the integrator already
 lands exactly on declared discontinuities. That is a real design question rather than an
 oversight, and it is the next thing this needs.
-## Ion processor to a multi-reflection analyser: the second handover
+## Ion processor to a multi-reflection analyzer: the second handover
 
 The other injection path this platform is pointed at, and it has the same shape as the
-C-trap's: a trap accumulates and cools ions, then pulses them into an analyser. Here the
+C-trap's: a trap accumulates and cools ions, then pulses them into an analyzer. Here the
 trap is the shipped `rectilinear-trap` — the low-pressure region of an ion processor — and
-the analyser is the shipped mirror pair at its two-stage design point.
+the analyzer is the shipped mirror pair at its two-stage design point.
 
-**What is modelled and what is not.** Both halves are solved geometry. It is *not* a model
-of any particular commercial instrument: an asymmetric-track analyser gets its reflection
+**What is modeled and what is not.** Both halves are solved geometry. It is *not* a model
+of any particular commercial instrument: an asymmetric-track analyzer gets its reflection
 count from a slow drift along the mirror axis, and nothing here models that drift. What is
 asked is the question that does not depend on it.
 
-**The currency is the arrival-time spread, and turn-around is the part no analyser can
-undo.** A time-of-flight analyser refocuses energy spread — that is what its mirrors are
+**The currency is the arrival-time spread, and turn-around is the part no analyzer can
+undo.** A time-of-flight analyzer refocuses energy spread — that is what its mirrors are
 for — but ions that left the source at different *instants* stay apart for the whole
 flight. So the trap's turn-around is a floor on the peak width, and the resolving power it
 permits is `t / 2dt`, growing linearly with flight time.
@@ -2823,8 +2852,8 @@ permits is `t / 2dt`, growing linearly with flight time.
 | | |
 | --- | --- |
 | trap turn-around | **4.220 ± 0.067 ns** (2,000 ions, converged) |
-| analyser period | 55.9366 us per oscillation, 767.0 mm cap to cap |
-| analyser energy limit, ±3% | R = 321,018 |
+| analyzer period | 55.9366 us per oscillation, 767.0 mm cap to cap |
+| analyzer energy limit, ±3% | R = 321,018 |
 
 | oscillations | flight time | path | R from turn-around |
 | --- | --- | --- | --- |
@@ -2847,7 +2876,7 @@ oscillations — identical to the digit, because `MirrorPair.Fly` computes one p
 multiplies it rather than stitching legs (a choice recorded in `docs/lessons.md`, made
 because twelve legs give twelve chances to miss a root-find). So the flatness confirms the
 arithmetic, not the physics. The physical claim underneath is that every oscillation is
-identical — true of a periodic analyser, and **exactly what an asymmetric track gives up**,
+identical — true of a periodic analyzer, and **exactly what an asymmetric track gives up**,
 since its ions drift along the mirror axis and successive reflections sample different
 field. That departure is unmeasured here.
 
@@ -2875,7 +2904,7 @@ writes it, and is the thing to edit - because its eight half-rods are one functi
 eight ways.
 
 **It is the device that forced the polygon.** A hyperbolic face with a slot through it is
-not a rectangle or a disc, and it could not be written at all until it could; each rod is
+not a rectangle or a disk, and it could not be written at all until it could; each rod is
 two polygons meeting at the slot, so a slot of zero height is a whole rod and the
 symmetric design with slots in all four rods is four numbers. The face is one *run* of
 twenty-five vertices on the hyperbola, written once (see the model format).
@@ -2907,11 +2936,11 @@ Multipoles of the RF pattern at half the inscribed radius. Three things in one t
 an octupole**, 1.7e-3 of the quadrupole, exactly as the paper says: "analogous effects to
 the stretch in most commercial 3D ion traps", where the stretch adds a positive octupole
 on purpose. The truncated hyperbola itself is clean: a 12-pole of parts per million,
-against the 2 per cent of round rods at unit ratio.
+against the 2 percent of round rods at unit ratio.
 
 **The paper's q scale is the effective one.** It says the isolation point is "a q of 0.83,
 which corresponded to a frequency of 368 kHz", and beta(0.83) on the a = 0 line is 0.7362,
-which at 1 MHz is 368.1 kHz - the ideal relation to a tenth of a per cent. A q inferred from
+which at 1 MHz is 368.1 kHz - the ideal relation to a tenth of a percent. A q inferred from
 a frequency is an effective q by construction, so the paper's voltages are the ideal
 formula's divided by 0.82, and the RF that reaches q = 0.88 for m/z 524 is 918 V, not 755.
 The template's parameter descriptions say so. Its excitation frequency, 421.3 kHz, is
@@ -2969,8 +2998,8 @@ is below its own and pulls it out - a positive octupole, which the stretch suppl
 the secular frequency rise with amplitude, so an ion driven from below stays in resonance
 as it grows - and the ejection q drifts up slightly with mass because the heavier ions
 approach more slowly and with a larger excitation. A real instrument calibrates its mass
-axis against known ions rather than from metal, so a 1.5 per cent scale and a
-mass-dependent drift are exactly what a multi-point calibration absorbs; the figure centres
+axis against known ions rather than from metal, so a 1.5 percent scale and a
+mass-dependent drift are exactly what a multi-point calibration absorbs; the figure centers
 each peak on its known m/z as that calibration would.
 
 **The staircase is a stand-in for a ramp.** A phase sets parameters, so the RF amplitude
@@ -2980,7 +3009,7 @@ be the honest spelling and is not built.
 
 ### The dual-pressure question, asked of the pressure alone
 
-The Velos design (Second et al. 2009) holds its analyser cell near 5.3e-4 mbar, an
+The Velos design (Second et al. 2009) holds its analyzer cell near 5.3e-4 mbar, an
 order of magnitude below the LTQ's 4e-3, and the paper's claim is that the lower pressure
 "allows attainment of higher mass resolution for a given scan rate", traded for "a
 two-fold increase in scan rate ... while achieving the same, or superior, resolution".
@@ -2990,7 +3019,7 @@ the rate, with the excitation and everything else as the 2002 paper set them:
 | pressure | rate | m/z 524 FWHM | m/z 1522 FWHM |
 | --- | --- | --- | --- |
 | 4.0e-3 mbar (LTQ) | 5,555 u/s | **0.62 u** | **0.54 u** |
-| 5.3e-4 mbar (Velos analyser cell) | 5,555 u/s | 1.44 u | 0.90 u |
+| 5.3e-4 mbar (Velos analyzer cell) | 5,555 u/s | 1.44 u | 0.90 u |
 | 5.3e-4 mbar | 11,111 u/s | 1.25 u | 1.20 u |
 | 4.0e-3 mbar | 11,111 u/s | 0.90 u | 0.63 u |
 
@@ -3022,7 +3051,7 @@ and the ions then leave closer to the excitation's nominal q (0.872 against 0.86
 strong excitation at low pressure captures ions early and from a spread of phases; a
 gentle one lets each ion approach resonance and leave when its own q gets there. So the
 lower pressure is not a free improvement and not a penalty: it is a different working
-point, and the Velos's gain came with the retuning its paper does not itemise. What the
+point, and the Velos's gain came with the retuning its paper does not itemize. What the
 gas costs at the slot is visible in the same runs: at 4e-3 mbar about half the ions
 ejected toward the slot pass it, at 5.3e-4 mbar about two thirds, because a collision in
 the last microseconds of ejection is a kick in y that a 0.25 mm slot does not forgive.
@@ -3036,7 +3065,7 @@ scans below possible at all.
 
 ### Two slits and two detectors, and what one slit was costing
 
-**The template modelled a prototype.** It cut one slit, in the +x rod, because that is the
+**The template modeled a prototype.** It cut one slit, in the +x rod, because that is the
 device the 2002 paper describes. The released LTQ ejects radially **both ways**, through a
 slit in each x rod with a detector behind each, and the paper says so itself while
 predicting it:
@@ -3084,13 +3113,13 @@ the shipped relief:
 | one slit, the prototype | 65 | - | **21.7 %** |
 | two slits, as released | 12 | 124 | **45.3 %** |
 
-It roughly doubles, as the paper says it must, and lands at **about half the paper's 88 per
-cent** either way. That remaining factor of two is the slot profile, not the second slit -
+It roughly doubles, as the paper says it must, and lands at **about half the paper's 88
+percent** either way. That remaining factor of two is the slot profile, not the second slit -
 see the two sections below, which measure the profile and rule out the extraction field.
 
 **The 124-to-12 split is an artifact of the launch, not of the trap**, and it took two
 measurements to be sure. The solved field is symmetric about x to **1.5e-6 of applied inside
-the trapping region** (the 15 per cent asymmetry the whole domain showed was the housing,
+the trapping region** (the 15 percent asymmetry the whole domain showed was the housing,
 which had a wall on one side and the bare domain edge on the other, and both sides now carry
 a named detector). What is asymmetric is the *ensemble*: every ion starts at one point at one
 instant, so their secular oscillations are in phase and they reach the ejection amplitude
@@ -3120,7 +3149,7 @@ its peak is of both detectors' ions, and `arrivedAt` says how many each took.
 **And the rod's thickness is not the missing factor.** `rodDepth` is a guess like the channel
 and the relief, and at 12 mm the slit runs through 8 mm of metal, so a thinner rod looked like
 the obvious candidate for the factor of two. Scanned at the shipped relief: **45.3 / 43.0 /
-36.7 / 47.7 per cent** through 3.5 / 4.5 / 6.0 / 8.0 mm of metal - non-monotone, no trend, and
+36.7 / 47.7 percent** through 3.5 / 4.5 / 6.0 / 8.0 mm of metal - non-monotone, no trend, and
 the thickest rod the highest. Refuted.
 
 ### The slot, from the patent and from a fit
@@ -3133,7 +3162,7 @@ launch 0.3 mm off axis. Three things were holding the number down and only one w
 describes the 2002 paper's trap - a 4 mm field radius, 12 / 37 / 12 mm sections - and gives
 what the paper does not: a 0.25 mm slot is the optimum width, 30 mm its length, and **1.0 mm
 its optimum depth, three to five slot widths preferred**, with ejection efficiency above 80
-per cent. The rod here is 8 mm thick at the slot, so a 1.0 mm depth means the metal behind
+percent. The rod here is 8 mm thick at the slot, so a 1.0 mm depth means the metal behind
 is cut away. How is not published beyond US 8,415,617 saying the slots are narrowest at the
 electrode surface and open outward. `slotDepth` is now 1.0 mm and marked published;
 `reliefBackRatio` is new, the cut-away's half-height at the rod's back, and marked fitted.
@@ -3153,21 +3182,21 @@ the paper's excitation, scan-out through both slits, about one point of counting
 | 0.5 mm | 2 mm opening to 10 mm | 74.0 % | 87.9 % |
 | 0.5 mm | 2 mm, parallel walls (the old shipped shape) | 45.1 % | 62.9 % |
 
-**The taper is the cut-away's whole effect.** Parallel walls catch 22 to 32 per cent of the
+**The taper is the cut-away's whole effect.** Parallel walls catch 22 to 32 percent of the
 ions; opening to 10 mm at the back brings that to 4, and where the cut-away starts hardly
-matters. What is left at the published depth is the slot's own walls, 13 per cent, which a
-shallower slot halves: 0.5 mm reaches 87.9 per cent, the paper's predicted 88. The template
+matters. What is left at the published depth is the slot's own walls, 13 percent, which a
+shallower slot halves: 0.5 mm reaches 87.9 percent, the paper's predicted 88. The template
 keeps the published 1.0 mm and reads 80.6 against the patent's "greater than 80".
 
 **The mesh was a third of the old shortfall.** The slot is two cells wide at the default 32
-cells per field radius, and the shipped shape reads 65.0 / 72.2 / 80.6 / 81.4 per cent at
+cells per field radius, and the shipped shape reads 65.0 / 72.2 / 80.6 / 81.4 percent at
 32 / 64 / 128 / 256: converged at 128 and fifteen points low at the default. The trapping
 field does not need this - the quadrupole term and the working point were checked at 32 - so
 the default stays, and a scan-out is to be read at 128, where a point of 2,000 ions takes two
-minutes. **And the launch was the rest**: from the template's 0.3 mm offset 16 per cent of
+minutes. **And the launch was the rest**: from the template's 0.3 mm offset 16 percent of
 ions strike the rod face beside the slot before its shape has any say, against 4 from a
 cooled cloud. The cloud's size matters in the direction it should once the mesh resolves the
-slot - 82.7 / 80.6 / 74.9 per cent at 0.02 / 0.04 / 0.08 mm - and a second seed reads 82.2.
+slot - 82.7 / 80.6 / 74.9 percent at 0.02 / 0.04 / 0.08 mm - and a second seed reads 82.2.
 
 **Not established**: the taper's real angle and the cut-away's real width, which are fitted
 to one published efficiency; whether the instrument's slot is shallower than the patent's
@@ -3178,8 +3207,8 @@ against 55 here). Held by `LinearIonTrapSlotTests`, on 400 ions.
 
 Only 1 of the 45 ions ejected toward the slotted rod in the scan reached the detector.
 The rest struck the slot's *walls* - the end position of every ion is in the run's event
-ledger, and they lie at |y| = 0.125 mm exactly, one to four millimetres inside a channel
-that ran straight through seven millimetres of rod. The slot mouth is a diverging
+ledger, and they lie at |y| = 0.125 mm exactly, one to four millimeters inside a channel
+that ran straight through seven millimeters of rod. The slot mouth is a diverging
 aperture lens: an ion leaving a 5e5 V/m RF field into a field-free channel is deflected
 outward by the fringe, at an angle of 0.05 to 0.15 radians here, and a 0.25 mm channel
 tolerates about 0.02. So the paper's rod cannot have a slot of that shape, and it does not
@@ -3229,12 +3258,12 @@ as a fraction of the ions ejected toward the slotted rod, which is about 165 of 
 rest go the other way onto the unslotted rod, and a dipole excitation drives both.
 
 **A kilovolt buys the relieved slot twelve points and the straight channel three.** Neither
-comes near closing the gap between the two profiles, which is 31 points at earth and 40 at a
+comes near closing the gap between the two profiles, which is 31 points at ground and 40 at a
 kilovolt. **The profile dominates the field at every voltage tried**, so the efficiency stays
 a sensitivity to the geometry the paper does not give.
 
 **Why, measured rather than argued: a slot is a waveguide below cutoff for an electrostatic
-field.** The plate's own basis - the same geometry with the rods earthed and the drive off,
+field.** The plate's own basis - the same geometry with the rods grounded and the drive off,
 so the exported field is the plate's contribution and nothing else - sampled along the slot's
 own line:
 
@@ -3250,14 +3279,14 @@ as a fraction of the plate. **At the slot mouth a kilovolt is worth six tenths o
 millivolt**, and the mouth is where the aperture lens acts - so no achievable extraction
 voltage can oppose the 5e5 V/m the ion is leaving. What the field does instead is act in the
 **relief cavity and the gap**, which is exactly what the loss columns say: the relief's walls
-take 51 ions at earth and 32 at a kilovolt, while the slot's own walls do not move (23
+take 51 ions at ground and 32 at a kilovolt, while the slot's own walls do not move (23
 against 23).
 
 **The decay length is `h / pi`, the lowest mode of a channel of full height h**, and the
 relief is tall enough to check it properly: over 32 samples across 4 mm of the 2 mm-high
 cavity the field falls with a length of **0.6392 mm against `h/pi` = 0.6366 mm, a ratio of
 1.0040**. The 0.25 mm channel falls by a dead-constant factor of 0.2704 per cell over eight
-cells, a length of 0.0941 mm against `h/pi` = 0.0796 - **18 per cent high, and in the
+cells, a length of 0.0941 mm against `h/pi` = 0.0796 - **18 percent high, and in the
 direction under-resolution predicts**, since 0.25 mm is two cells at this mesh and a discrete
 operator's lowest mode decays more slowly than the continuum's. Either number is fatal for
 the straight channel: e-folding every tenth of a millimeter over 7.25 mm of rod is eighty
@@ -3269,13 +3298,13 @@ or by the voltage.
 
 **And the control is the positive plate**, which must make things worse and does: +200 V
 costs the relieved slot nearly half its transmission and puts **12 ions on the rod's back
-face against 1 at earth** - ions that cleared the relief and were pushed back across the gap.
+face against 1 at ground** - ions that cleared the relief and were pushed back across the gap.
 A field that only ever helps would be indistinguishable from an arithmetic error.
 
 **Measured on a 3 mm clearance** rather than the template's 1.5, to leave room for the plate
 and a detector plane in front of it; the geometry is otherwise the shipped one. **The control
 is the shipped clearance with no plate at all**, at the same 300 ions and the same seed:
-**35.1 per cent relieved and 8.6 per cent straight**, against 38.0 and 6.6 on the widened
+**35.1 percent relieved and 8.6 percent straight**, against 38.0 and 6.6 on the widened
 geometry - both inside 0.7 of a standard error, so the widening is not what the table above
 measures. What does move between the two is which *way* each ion leaves, 115 of 300 to the
 unslotted rod against 133, and that is the chaotic per-ion sensitivity this template already
@@ -3284,7 +3313,7 @@ records rather than a change in the optics.
 **One caveat on the table above this one.** It was measured on **twenty** ions, of which
 about thirteen go toward the slot, so its entries carry a counting error of roughly four
 ions - the same size as the differences between its rows. Its ordering survives at 300 ions
-and its magnitudes move: the relieved slot reads 9 of 20 there and 38.0 per cent here.
+and its magnitudes move: the relieved slot reads 9 of 20 there and 38.0 percent here.
 
 
 ### The Stellar's own trap, and its four scan rates
@@ -3292,10 +3321,10 @@ and its magnitudes move: the relieved slot reads 9 of 20 there and 38.0 per cent
 The Stellar paper (Remes et al. 2024) gives the trap in one paragraph - "the same
 fundamental structure introduced with the Velos Pro that has a 4.0 mm field radius and a
 4-fold symmetric stretch of 0.76 mm", helium at ~6 mTorr in the receiving cell and 0.5 mTorr
-in the analysing cell, and "four standard scan rates of 33, 67, 125, and 200 kDa/sec, with
+in the analyzing cell, and "four standard scan rates of 33, 67, 125, and 200 kDa/sec, with
 typical full width half maximum peak widths of ~0.35, 0.5, 0.7, and 1.0 Th at m/z 622". It
 does not give the RF frequency, the ejection q or the excitation. `stellar-ion-trap` is the
-same generator as `linear-ion-trap` with both pairs stretched, four slots and the analysing
+same generator as `linear-ion-trap` with both pairs stretched, four slots and the analyzing
 cell's helium; the 2002 trap's 1 MHz, q = 0.88 and excitation law are carried over as named
 guesses.
 
@@ -3339,7 +3368,7 @@ at 0.908; a ramp that stopped at 0.895 held a third of the ions and called them 
 ions that leave through a slot with no detector behind it must strike something**: with
 slots in all four rods, three of the four ways out led to the grounded domain edge, and the
 domain edge is a boundary condition rather than a conductor, so those ions coasted out of
-the box and were reported metres away as still in flight. Both templates now carry grounded
+the box and were reported meters away as still in flight. Both templates now carry grounded
 housing walls on the three sides without a detector: electrically nothing, since the edge
 was grounded anyway, but a named surface a loss can be charged to.
 
@@ -3348,9 +3377,9 @@ was grounded anyway, but a named surface a loss can be charged to.
 The cross-section cannot say what the paper's three axial sections do, because the axis is
 the direction it is invariant in. The volume template extrudes the same half-rod outlines
 as prisms - the two-dimensional polygon given a length, a new primitive built for this -
-into the paper's 12, 37 and 12 mm sections, each at its own DC, the slot only in the centre
+into the paper's 12, 37 and 12 mm sections, each at its own DC, the slot only in the center
 section, and a plate with a 2 mm square aperture at each end. Thirty-two electrodes; at a
-millimetre cell the two solves take a minute, at half a millimetre four.
+millimeter cell the two solves take a minute, at half a millimeter four.
 
 ### The conversion dynodes
 
@@ -3362,7 +3391,7 @@ template now carries a dynode behind **each** slit, since the released instrumen
 both ways; each is a solve of its own on a 1 mm mesh, starting at the trap solve's grounded
 outer face.
 
-**What the figure gives, scaled from the 37 mm center section**: the dynode face-on, a disc
+**What the figure gives, scaled from the 37 mm center section**: the dynode face-on, a disk
 of 15.8 mm radius whose axis is 34.5 mm behind the rod's back face, inside a ring of 22.3
 and 26.9 mm radii. So the dynode faces across the direction the ions leave in, above their
 plane, and pulls them sideways onto itself. **What it cannot give is height**, and the ring
@@ -3386,23 +3415,23 @@ ions put 31 through the slits and **all 31 onto a dynode, 17 on one and 14 on th
 landing 30 to 33 mm behind the rods within 7 mm of the middle.
 
 **What this does not carry.** The 31 of 60 is not a scan-out: the 0.25 mm slit is half a
-cell wide on this mesh, and that number is the cross-section's 80.6 per cent. The grounded
+cell wide on this mesh, and that number is the cross-section's 80.6 percent. The grounded
 face between the trap's solve and a detector's stands where nothing may stand in the
 instrument, so a dynode's field does not reach into the cut-away behind the slit. The cup
-is a disc and five rings stepped on a parabola. The gas is the trap's helium everywhere.
+is a disk and five rings stepped on a parabola. The gas is the trap's helium everywhere.
 And the channeltron is not modeled: an ion's end on the dynode is where the model stops.
 Held by `LinearIonTrapDynodeTests`.
 
 **The end offset is common, not quadrupolar, and the first draft had it wrong.** Raising
 the end sections' x pair and lowering their y pair is a change of Mathieu a, zero on the
 axis, and makes no well at all; the well comes from raising all four rods of a section
-together. Measured on the axis with the ends 3 V above the centre:
+together. Measured on the axis with the ends 3 V above the center:
 
-| z from centre | 0 | 10 mm | 15 mm | 18 mm (centre section ends) | 22 mm | 26 mm |
+| z from center | 0 | 10 mm | 15 mm | 18 mm (center section ends) | 22 mm | 26 mm |
 | --- | --- | --- | --- | --- | --- | --- |
 | axis potential | 0.0006 V | 0.035 | 0.35 | 1.13 | 2.50 | 2.92 |
 
-A 2.9 V well of the 3 V applied, rising over the last few millimetres of the centre
+A 2.9 V well of the 3 V applied, rising over the last few millimeters of the center
 section. **A thermal ion at 300 K, whose kT is 26 mV, reaches z = 8.7 mm**; the same rods
 with no section offsets and 20 V on the end lenses instead - the single-section trap the
 paper compares against - confine it only to 17.1 mm.
@@ -3412,7 +3441,7 @@ the same excitation field**; what differs is where the ions are in it. Isolated 
 difference (the trap with the excitation on minus the same trap with it off), the dipole's
 transverse field on the axis is uniform to **below 0.001 %** over the three-section cloud
 and to 0.2 % over the lens-confined one, and its axial component is 0.17 % of its
-transverse one over the centre 15 mm. That is the paper's figure 2 put as numbers: the end
+transverse one over the center 15 mm. That is the paper's figure 2 put as numbers: the end
 sections hold the cloud in the part of the trap where the excitation is clean.
 
 **And it scans.** A ramp on a volume solve weighs the channels at the phase's two ends
@@ -3432,9 +3461,9 @@ through the edge to 0.92, read on the cross-section's q scale of 0.8223:
 **The 0.27 % offset between the two is the field, not the sections.** The volume trap's
 quadrupole term at half the inscribed radius is **0.8207 of ideal at a 0.5 mm cell**
 (0.8109 at 1 mm) against the cross-section's 0.8223 - 0.19 % lower, converging upward
-with the mesh - and it is the same at the middle of the centre section and a quarter of the
+with the mesh - and it is the same at the middle of the center section and a quarter of the
 way to its end, so the end sections carrying the same RF do not weaken it inside the
-centre. A q per volt 0.19 % lower puts the resonance 0.19 % later on the ramp, which is
+center. A q per volt 0.19 % lower puts the resonance 0.19 % later on the ramp, which is
 the offset measured to within the twelve-ion sampling. The widths are not distinguishable
 at twelve ions (the interquartile ranges order the other way), so what the volume scan
 shows is that the three-section trap scans as its cross-section does, on the same q scale
@@ -3459,7 +3488,7 @@ of its length. The softening is now `sqrt(5) * cbrt(sigma_x sigma_y sigma_z) / c
 from the packet's own three standard deviations - the radius rule's number to the bit for
 an isotropic packet, an order of magnitude smaller for the line: 0.19 mm for that cloud at
 forty macroparticles, still 3.8 times its transverse size because forty points along ten
-millimetres are a quarter of a millimetre apart whatever rule is used, and inside it at
+millimeters are a quarter of a millimeter apart whatever rule is used, and inside it at
 about 2,200 macroparticles rather than 1.6 million.
 
 **The scan, with the packet pushing on itself.** Four hundred macroparticles for 400
@@ -3480,9 +3509,9 @@ transverse size, so the force is on:
 as the population grows - a tenth of a unit either way at 400,000 - and the shifts have no
 common direction, so the median moves by less than 0.1 u where a resonance shifted by the
 cloud's own field would move it one way. The reason is the cloud size, which here is an
-input: a half-millimetre packet of 400,000 ions along 25 mm has a self-field at its edge of
-about 36 V/m against a pseudopotential restoring field of 4,000 V/m, under one per cent,
-and half of that again inside the softening. A cooled cloud is not half a millimetre: the
+input: a half-millimeter packet of 400,000 ions along 25 mm has a self-field at its edge of
+about 36 V/m against a pseudopotential restoring field of 4,000 V/m, under one percent,
+and half of that again inside the softening. A cooled cloud is not half a millimeter: the
 balance between the line's own field and the pseudopotential puts 400,000 ions inside
 about 60 um, seventy times denser, and the frequency shift goes as the density. So the
 instrument's space-charge shift lives in a cloud that gas cooling has compressed, and a
@@ -3501,8 +3530,8 @@ across, held **1.5 ms in 4 mTorr of helium** at effective q 0.855 to cool (about
 collisions each), then ramped at 16,700 u/s through the edge with the 2002 excitation.
 The softening is 0.049 mm against a 0.050 mm transverse size, inside it. Populations are
 linear densities - 240 (the control, no push), 1,200, 6,000 and 24,000 ions per slice are
-about 100, 480, 2,400 and 9,600 ions per millimetre, and an LTQ's 30 mm cloud at 1e4-1e5
-ions is 300-3,000 per millimetre - so the last is three times the instrument's densest
+about 100, 480, 2,400 and 9,600 ions per millimeter, and an LTQ's 30 mm cloud at 1e4-1e5
+ions is 300-3,000 per millimeter - so the last is three times the instrument's densest
 ordinary load.
 
 | ions per slice | per mm | ejected on the ramp | median | shift | IQR |
@@ -3514,11 +3543,11 @@ ordinary load.
 
 **No shift and no broadening, to a hundredth of a unit, three times past the instrument's
 load - and the reason is a theorem, not a weakness of the model.** A dipole excitation
-drives the packet's centre of mass, and in a field that is linear in position the centre
+drives the packet's center of mass, and in a field that is linear in position the center
 of mass does not feel the mutual force at all: the pair forces cancel by the third law and
-the applied force on the centre is the applied force at the centre. That is the generalised
+the applied force on the center is the applied force at the center. That is the generalized
 Kohn theorem, and it is checked directly: in an ideal RF quadrupole a packet pushed hard
-enough to scatter its members by 18 mm moves its centre of mass by **1.8e-14 m** (the
+enough to scatter its members by 18 mm moves its center of mass by **1.8e-14 m** (the
 third-law imbalance is 1.6e-16). A space-charge shift of a resonance-ejection peak has to
 come from the anharmonic part of the field - here an octupole of 1.7e-3 - and from the
 ejecting ion's view of the cloud once it has left it, and in this trap at this load both
@@ -3550,7 +3579,7 @@ started inside the rods, and the scan read ejection from a cloud that was mostly
 launch. And starting the ramp at effective q 0.865 with a 13.5 V excitation, which captures
 from 0.870, ejected two thirds of the cloud during the hold before any mass could be read.
 Sixty-eight of four hundred still leave during the hold at q 0.84: an uncooled
-half-millimetre cloud has ions at amplitudes where the positive octupole lifts their
+half-millimeter cloud has ions at amplitudes where the positive octupole lifts their
 frequency into the excitation early, which is also why the control's distribution spans
 4.6 u where the twelve-ion cold-cloud scans span a quarter of a unit.
 
@@ -3565,7 +3594,7 @@ the stability edge with the paper's excitation, against matched runs on the cros
 **No shift, and no broadening.** Every pushed run lies inside the *no-push* spread of its
 own configuration:
 
-| configuration | no push, per realisation | pushed |
+| configuration | no push, per realization | pushed |
 | --- | --- | --- |
 | cross-section, 0.125 mm cell | 0.403, 0.434 u | **0.434** at 400× |
 | volume, 1.0 mm cell | 1.320, 1.531, 1.597 u | **1.421**, **1.539** at 100×; **1.575** at 400× |
@@ -3575,7 +3604,7 @@ The median moves +0.170 u at 24,000 ions and +0.075 u at 96,000, against a stand
 0.10 u on a peak 1.3 u wide - neither significant, and not monotone. The tightest statement
 is the cross-section's: at a converged mesh, four hundred times the population changes the
 width by less than 0.03 u on a 0.43 u peak and the median by 0.005 u. That is the
-generalised Kohn theorem surviving contact with a real geometry, an axial well, a slot and a
+generalized Kohn theorem surviving contact with a real geometry, an axial well, a slot and a
 gas.
 
 The last row matters most. The engine flags `spacecharge.softening` as a validity violation
@@ -3598,7 +3627,7 @@ are seeded.
 
 ### What the well is for, and it is diffusion
 
-The one unambiguous positive result. With the end sections 3 V above the centre, **no ion is
+The one unambiguous positive result. With the end sections 3 V above the center, **no ion is
 lost during the 500 µs hold**. With them at zero, 88 of 240 are gone before the ramp starts
 **with no space charge at all**, rising to 121 at 96,000 ions, and those that leave do so at
 a median axial excursion of 12.7 mm against 5.3 mm when held.
@@ -3616,7 +3645,7 @@ because a 0.5 mm volume solve takes minutes, while the cross-section's default i
 **Run the cross-section at the volume's own 1 mm cell and it gives 1.391 and 1.562 u** - the
 volume's range, from a geometry with no axial motion whatever.
 
-So the width in these runs is set by the discretisation, and the volume results are
+So the width in these runs is set by the discretization, and the volume results are
 mesh-limited rather than physics-limited. The null result above is unaffected in the
 cross-section, where the mesh is converged and the sensitivity is correspondingly better;
 in the volume it means a broadening smaller than the mesh-induced width could hide. Anything
@@ -3696,9 +3725,9 @@ collisional run was a vacuum flight - is in the working notes, section 76.
 
 ## Two populations in `tims-tandem`, and the capacity that falls out
 
-The question a trapped-mobility analyser is designed around: how much charge can it hold
+The question a trapped-mobility analyzer is designed around: how much charge can it hold
 before the ions stop being separated by their mobility and start being separated by their own
-space charge. Two populations of m/z 622 differing only in mobility — the second ten per cent
+space charge. Two populations of m/z 622 differing only in mobility — the second ten percent
 slower — released together into the storage region and held for 2.5 ms at 5000 V/m, with and
 without their own charge in the field.
 
@@ -3723,25 +3752,25 @@ solving the geometry with two populations pushing on one another, which is about
 independent as two routes to a number get.
 
 **The uncharged column is what makes it a measurement.** With no charge the tunnel holds
-81 per cent of whatever it is given at every population, and the widths and positions are
+81 percent of whatever it is given at every population, and the widths and positions are
 identical to the digit — so what saturates is the charge rather than the geometry, and the
 run really did vary what it says it varied.
 
-Where the other 19 per cent goes is **not established**: the study sums each population's
-density and does not read its itemised losses, so the figure is a retention fraction and not
+Where the other 19 percent goes is **not established**: the study sums each population's
+density and does not read its itemized losses, so the figure is a retention fraction and not
 an attribution. It is the same at every population and in both columns, which is why it does
-not confound the comparison, and it is worth itemising before anything is concluded from it.
+not confound the comparison, and it is worth itemizing before anything is concluded from it.
 
 **The degradation has a shape a designer could misread.** Their own charge pushes the two
 populations *further apart* — 6.3 mm to 9.0 mm — and the separation still gets worse, because
-the peaks widen faster than their centres move. Watch only the peak spacing and space charge
+the peaks widen faster than their centers move. Watch only the peak spacing and space charge
 looks like it is helping.
 
 **And the broadening starts far below the capacity**: 1.4× wider at 10^5 ions. That is not a
 contradiction with the published estimate, because the two are about different quantities.
-Their criterion is the packet's own field against the analysing field, which is of order a
-per cent. What sets a *held* packet's width is its own potential against the thermal energy
-`kT/q`, 25.85 mV at 300 K — and these packets settle to well under a millimetre, so their
+Their criterion is the packet's own field against the analyzing field, which is of order a
+percent. What sets a *held* packet's width is its own potential against the thermal energy
+`kT/q`, 25.85 mV at 300 K — and these packets settle to well under a millimeter, so their
 self-potential passes that scale at a much lower count:
 
 | launched | peak self-potential | against kT/q | broadening |
@@ -3757,14 +3786,14 @@ reason the width does: past the capacity the extra ions are not there.
 
 ### Two things this measurement is not
 
-**Its ratio is spatial, not a resolving power.** The gap and the width are both millimetres,
-measured at an equilibrium reached long before the run ends. A real analyser's resolving
+**Its ratio is spatial, not a resolving power.** The gap and the width are both millimeters,
+measured at an equilibrium reached long before the run ends. A real analyzer's resolving
 power is measured in the time domain after an elution ramp, and the ramp is most of where it
 comes from — so the number here is one to two orders below a published one by construction
 and must never be set beside one. What it is good for is a ratio against itself.
 
 **Its ion counts are not comparable with the published ones.** Their reference spreads 10^6
-charges over 23 mm; these packets sit in under a millimetre. Per unit length per population,
+charges over 23 mm; these packets sit in under a millimeter. Per unit length per population,
 the 10^5 row is 0.6 times their reference density rather than a hundredth of it, which is the
 comparison that has to be made.
 

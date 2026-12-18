@@ -1,3 +1,5 @@
+using Einzel.Core.Model;
+
 namespace Einzel.Cli;
 
 /// <summary>A flag whose value is a path: the only flags <see cref="CommandLine.PathValue"/> reads.</summary>
@@ -232,8 +234,8 @@ public sealed record VerbFlags(
         ["probe"] = Of(["dry-run"], ["at-mm", "line-mm", "to-mm", "samples", "at-us", "csv"], 1, ["at", "line", "to"], required: 1),
         ["run"] = Of(["vtu"], ["project"], 1, optional: ["progress"], required: 1),
         ["sweep"] = Of(["dry-run"], ["project"], 1, required: 1),
-        ["optimise"] = Of(["dry-run"], ["project"], 1, required: 1),
         ["optimize"] = Of(["dry-run"], ["project"], 1, required: 1),
+        [LegacySpelling.OptimizeVerb] = Of(["dry-run"], ["project"], 1, required: 1),
         ["scan"] = Of(["dry-run"], ["project"], 1, required: 1),
         ["boundary"] = Of(["dry-run"], ["project"], 1, required: 1),
         ["preview"] = Of([], [], 1, required: 1),

@@ -25,10 +25,10 @@ second compatibility promise onto the package version would put the same claim i
 places, where the two would eventually disagree. The year says when, the format says what
 it can read.
 
-**What the version is not.** `solverBehaviourVersion` is separate and deliberately so
+**What the version is not.** `solverBehaviorVersion` is separate and deliberately so
 (PRJ-3): it changes when the numbers a run produces would change, which is a different
 event from a release. `einzel verify` distinguishes them — an edited model or a changed
-solver-behaviour version invalidates a stored result, while a different engine build with
+solver-behavior version invalidates a stored result, while a different engine build with
 identical numerics does not.
 
 ## Where the version lives

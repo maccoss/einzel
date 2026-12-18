@@ -1,3 +1,4 @@
+using Einzel.Core.Model;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -23,11 +24,11 @@ namespace Einzel.Project;
 /// repository involved.
 /// </para>
 /// <para>
-/// <see cref="SolverBehaviourVersion"/> is separate from
+/// <see cref="SolverBehaviorVersion"/> is separate from
 /// <see cref="EngineVersion"/> on purpose. FLD-3 makes it part of the field-cache
 /// key and calls it "not optional, since after an engine update a cache computed
 /// by the previous solver is silently wrong and nothing else would catch it". It
-/// changes only when numerical behaviour changes, so a release that alters
+/// changes only when numerical behavior changes, so a release that alters
 /// nothing physical does not invalidate every cache in every project.
 /// </para>
 /// </remarks>
@@ -105,10 +106,10 @@ public sealed record RunManifest
     public required string EngineVersion { get; init; }
 
     /// <summary>
-    /// Bumped only when numerical behaviour changes, independently of the engine
+    /// Bumped only when numerical behavior changes, independently of the engine
     /// version. Part of the field-cache key (FLD-3).
     /// </summary>
-    public required int SolverBehaviourVersion { get; init; }
+    public required int SolverBehaviorVersion { get; init; }
 
     /// <summary>The transport mode used.</summary>
     public required string TransportMode { get; init; }
@@ -160,7 +161,7 @@ public sealed record RunManifest
     /// <summary>When the run happened, in ISO 8601 UTC.</summary>
     public required string CreatedUtc { get; init; }
 
-    /// <summary>Serialiser options: stable, diffable, newline terminated.</summary>
+    /// <summary>Serializer options: stable, diffable, newline terminated.</summary>
     public static JsonSerializerOptions JsonOptions { get; } = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -169,7 +170,7 @@ public sealed record RunManifest
         NewLine = "\n",
     };
 
-    /// <summary>Serialises the manifest.</summary>
+    /// <summary>Serializes the manifest.</summary>
     /// <returns>The manifest text, newline terminated.</returns>
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions) + "\n";
 
@@ -177,7 +178,7 @@ public sealed record RunManifest
     /// <param name="json">The manifest text.</param>
     /// <returns>The manifest, or null when the text is not one.</returns>
     public static RunManifest? FromJson(string json) =>
-        JsonSerializer.Deserialize<RunManifest>(json, JsonOptions);
+        JsonSerializer.Deserialize<RunManifest>(LegacySpelling.StoredText(json), JsonOptions);
 }
 
 /// <summary>Content hashing for model documents and referenced artifacts.</summary>
@@ -237,7 +238,7 @@ public static class ContentHash
     /// <returns>The hash, as <c>sha256:</c> followed by 64 lowercase hex characters.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
     /// <remarks>
-    /// Line endings are normalised before hashing. A model that round-trips
+    /// Line endings are normalized before hashing. A model that round-trips
     /// through a Windows editor is the same model, and a hash that said otherwise
     /// would make GRD-10 report drift that did not happen — which is worse than
     /// useless, because a drift warning nobody believes is a drift warning nobody
@@ -247,8 +248,8 @@ public static class ContentHash
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        var normalised = text.Replace("\r\n", "\n", StringComparison.Ordinal);
-        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(normalised));
+        var normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal);
+        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(normalized));
 
         return "sha256:" + Convert.ToHexStringLower(digest);
     }

@@ -8,7 +8,7 @@ namespace Einzel.Fields.Solved;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Written beside <see cref="Grid2D"/> rather than generalising it. The
+/// Written beside <see cref="Grid2D"/> rather than generalizing it. The
 /// two-dimensional path carries every validated number this engine has - the
 /// reflectron at 1.3e-13, cut cells at 3.1e-10, the coaxial and Bessel closed forms
 /// - and refactoring a numerical core that is known to be right, in order to add a
@@ -25,12 +25,12 @@ namespace Einzel.Fields.Solved;
 public sealed class Grid3D
 {
     /// <summary>Creates a grid with independent spacings.</summary>
-    /// <param name="originX">x of node 0, in metres.</param>
-    /// <param name="originY">y of node 0, in metres.</param>
-    /// <param name="originZ">z of node 0, in metres.</param>
-    /// <param name="spacingX">Node spacing along x, in metres.</param>
-    /// <param name="spacingY">Node spacing along y, in metres.</param>
-    /// <param name="spacingZ">Node spacing along z, in metres.</param>
+    /// <param name="originX">x of node 0, in meters.</param>
+    /// <param name="originY">y of node 0, in meters.</param>
+    /// <param name="originZ">z of node 0, in meters.</param>
+    /// <param name="spacingX">Node spacing along x, in meters.</param>
+    /// <param name="spacingY">Node spacing along y, in meters.</param>
+    /// <param name="spacingZ">Node spacing along z, in meters.</param>
     /// <param name="countX">Nodes along x, at least three.</param>
     /// <param name="countY">Nodes along y, at least three.</param>
     /// <param name="countZ">Nodes along z, at least three.</param>
@@ -58,22 +58,22 @@ public sealed class Grid3D
         CountZ = countZ;
     }
 
-    /// <summary>x of node 0, in metres.</summary>
+    /// <summary>x of node 0, in meters.</summary>
     public double OriginX { get; }
 
-    /// <summary>y of node 0, in metres.</summary>
+    /// <summary>y of node 0, in meters.</summary>
     public double OriginY { get; }
 
-    /// <summary>z of node 0, in metres.</summary>
+    /// <summary>z of node 0, in meters.</summary>
     public double OriginZ { get; }
 
-    /// <summary>Node spacing along x, in metres.</summary>
+    /// <summary>Node spacing along x, in meters.</summary>
     public double SpacingX { get; }
 
-    /// <summary>Node spacing along y, in metres.</summary>
+    /// <summary>Node spacing along y, in meters.</summary>
     public double SpacingY { get; }
 
-    /// <summary>Node spacing along z, in metres.</summary>
+    /// <summary>Node spacing along z, in meters.</summary>
     public double SpacingZ { get; }
 
     /// <summary>Nodes along x.</summary>
@@ -96,7 +96,7 @@ public sealed class Grid3D
     /// <summary>The finest spacing, which is what a step may not outrun.</summary>
     public double MinimumSpacing => Math.Min(SpacingX, Math.Min(SpacingY, SpacingZ));
 
-    /// <summary>The coarsest node spacing of the three axes, in metres.</summary>
+    /// <summary>The coarsest node spacing of the three axes, in meters.</summary>
     /// <remarks>
     /// The one that decides whether a level still resolves a feature. Each axis
     /// rounds its own interval count up to a power of two, so a 2:1 aspect ratio is
@@ -110,19 +110,19 @@ public sealed class Grid3D
     /// <summary>Whether the cells are cubes.</summary>
     public bool IsCubic => SpacingX == SpacingY && SpacingY == SpacingZ;
 
-    /// <summary>The far corner along x, in metres.</summary>
+    /// <summary>The far corner along x, in meters.</summary>
     public double MaxX => OriginX + ((CountX - 1) * SpacingX);
 
-    /// <summary>The far corner along y, in metres.</summary>
+    /// <summary>The far corner along y, in meters.</summary>
     public double MaxY => OriginY + ((CountY - 1) * SpacingY);
 
-    /// <summary>The far corner along z, in metres.</summary>
+    /// <summary>The far corner along z, in meters.</summary>
     public double MaxZ => OriginZ + ((CountZ - 1) * SpacingZ);
 
     /// <summary>Whether a point lies inside the grid box.</summary>
-    /// <param name="x">x, in metres.</param>
-    /// <param name="y">y, in metres.</param>
-    /// <param name="z">z, in metres.</param>
+    /// <param name="x">x, in meters.</param>
+    /// <param name="y">y, in meters.</param>
+    /// <param name="z">z, in meters.</param>
     /// <returns><see langword="true"/> when inside or on the boundary.</returns>
     /// <remarks>
     /// For a grid built by <see cref="OverBox"/> the far boundary is the declared face or the
@@ -142,17 +142,17 @@ public sealed class Grid3D
 
     /// <summary>x of a node index.</summary>
     /// <param name="i">Node index along x.</param>
-    /// <returns>The coordinate, in metres.</returns>
+    /// <returns>The coordinate, in meters.</returns>
     public double X(int i) => OriginX + (i * SpacingX);
 
     /// <summary>y of a node index.</summary>
     /// <param name="j">Node index along y.</param>
-    /// <returns>The coordinate, in metres.</returns>
+    /// <returns>The coordinate, in meters.</returns>
     public double Y(int j) => OriginY + (j * SpacingY);
 
     /// <summary>z of a node index.</summary>
     /// <param name="k">Node index along z.</param>
-    /// <returns>The coordinate, in metres.</returns>
+    /// <returns>The coordinate, in meters.</returns>
     public double Z(int k) => OriginZ + (k * SpacingZ);
 
     /// <summary>The flat index of a node.</summary>
@@ -187,13 +187,13 @@ public sealed class Grid3D
     /// <summary>
     /// A grid covering a box, meshed at about a requested cell size.
     /// </summary>
-    /// <param name="minX">Lower x, in metres.</param>
-    /// <param name="minY">Lower y, in metres.</param>
-    /// <param name="minZ">Lower z, in metres.</param>
-    /// <param name="maxX">Upper x, in metres.</param>
-    /// <param name="maxY">Upper y, in metres.</param>
-    /// <param name="maxZ">Upper z, in metres.</param>
-    /// <param name="cellSize">Requested node spacing, in metres.</param>
+    /// <param name="minX">Lower x, in meters.</param>
+    /// <param name="minY">Lower y, in meters.</param>
+    /// <param name="minZ">Lower z, in meters.</param>
+    /// <param name="maxX">Upper x, in meters.</param>
+    /// <param name="maxY">Upper y, in meters.</param>
+    /// <param name="maxZ">Upper z, in meters.</param>
+    /// <param name="cellSize">Requested node spacing, in meters.</param>
     /// <returns>The grid.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The box is empty, or the cell size is not positive.</exception>
     /// <exception cref="EinzelException">

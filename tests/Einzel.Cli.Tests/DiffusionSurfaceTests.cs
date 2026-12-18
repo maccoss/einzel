@@ -176,7 +176,7 @@ public sealed class DiffusionSurfaceTests : IDisposable
 
         // GRD-2: the warnings travel with the file, because a volume is exactly the
         // artifact somebody opens without ever seeing the result envelope.
-        Assert.Contains("units: ions per cubic metre", text, StringComparison.Ordinal);
+        Assert.Contains("units: ions per cubic meter", text, StringComparison.Ordinal);
         Assert.Contains("mobility.derived", text, StringComparison.Ordinal);
         Assert.Contains("model: sha256:", text, StringComparison.Ordinal);
 

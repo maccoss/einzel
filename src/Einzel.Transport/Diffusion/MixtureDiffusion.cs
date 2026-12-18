@@ -27,7 +27,7 @@ namespace Einzel.Transport.Diffusion;
 /// The cycle-averaged well an ion feels in an RF field depends on its charge, its mass and its
 /// momentum-transfer rate - <c>PonderomotiveField</c> is constructed from all three - so one RF
 /// structure presents a <em>different</em> effective potential to every species in it. That is
-/// not an artefact to be normalised away: it is the mechanism by which a funnel or a guide is
+/// not an artifact to be normalized away: it is the mechanism by which a funnel or a guide is
 /// mass-selective at all. A mixture handed one pseudopotential would have every species feeling
 /// the well of whichever one that wrapper was built for, silently, so that case is refused.
 /// </remarks>

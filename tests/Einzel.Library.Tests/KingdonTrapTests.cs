@@ -39,13 +39,13 @@ public sealed class KingdonTrapTests(ITestOutputHelper output)
 {
     private const double ElementaryCharge = 1.602176634e-19;
 
-    private static CompiledModel Compile(params (string Name, double Millimetres)[] overrides)
+    private static CompiledModel Compile(params (string Name, double Millimeters)[] overrides)
     {
         var document = ModelJson.Parse(DeviceTemplates.Read("kingdon-trap"));
 
         var settings = overrides.ToDictionary(
             o => o.Name,
-            o => Core.Units.Quantity.From(o.Millimetres, "mm"),
+            o => Core.Units.Quantity.From(o.Millimeters, "mm"),
             StringComparer.Ordinal);
 
         var validation = ModelValidator.Validate(document, settings.Count == 0 ? null : settings);

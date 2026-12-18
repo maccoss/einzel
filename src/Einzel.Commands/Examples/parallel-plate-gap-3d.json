@@ -13,7 +13,7 @@
     "gap": {
       "value": 10.0,
       "unit": "mm",
-      "description": "Distance between the facing plate surfaces. The closed form uses THIS, not the distance between plate centres - putting a 1 mm plate's centre on the gap boundary makes the real gap 9 mm and the field 11.111% high, which is exactly what a first version of this measured."
+      "description": "Distance between the facing plate surfaces. The closed form uses THIS, not the distance between plate centers - putting a 1 mm plate's center on the gap boundary makes the real gap 9 mm and the field 11.111% high, which is exactly what a first version of this measured."
     },
     "plateHalfWidth": {
       "value": 20.0,
@@ -37,7 +37,7 @@
     "flightHalf": {
       "value": 4.0,
       "unit": "mm",
-      "description": "Half the flown distance. Kept a millimetre clear of both surfaces so the ion neither starts inside metal nor ends in the fringe of the far plate."
+      "description": "Half the flown distance. Kept a millimeter clear of both surfaces so the ion neither starts inside metal nor ends in the fringe of the far plate."
     },
     "halfGap": {
       "expression": "gap / 2",

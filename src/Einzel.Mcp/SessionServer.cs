@@ -41,7 +41,7 @@ public static class SessionServer
         + "are signed with the name your client declared at initialize; you cannot sign "
         + "them as anybody else.\n\n"
         + "This is not a remote command line. The rest of the platform - run, sweep, "
-        + "optimise, scan, render, test, export - is the `einzel` CLI, which needs no "
+        + "optimize, scan, render, test, export - is the `einzel` CLI, which needs no "
         + "session and no protocol, and is the right tool when nobody is watching. Use "
         + "this server when a person has the model open and you are working on it "
         + "together.\n\n"
@@ -101,8 +101,8 @@ public static class SessionServer
             Tool(
                 "model_preview",
                 "Fly the model at preview accuracy - seconds rather than a full run. The "
-                + "result is permanently labelled as a preview and cannot be quoted, "
-                + "exported, or fed to an optimiser. Use it to see whether a change "
+                + "result is permanently labeled as a preview and cannot be quoted, "
+                + "exported, or fed to an optimizer. Use it to see whether a change "
                 + "helped; use the CLI's `einzel run` for a number anybody will rely on.",
                 () => Guarded(session.Preview)),
 
@@ -110,11 +110,11 @@ public static class SessionServer
                 "catalog_list",
                 "The models this platform ships: 'example' for the validated reference "
                 + "corpus, each with a prose description and an expected result you can "
-                + "check against, or 'template' for the parameterised device library. Start "
+                + "check against, or 'template' for the parameterized device library. Start "
                 + "here rather than writing a model from scratch - there is almost certainly "
                 + "one close to what you want.",
                 ([Description("Either 'example' or 'template'.")] string kind) =>
-                    Guarded(() => SessionTools.Catalogue(kind))),
+                    Guarded(() => SessionTools.Catalog(kind))),
 
             Tool(
                 "catalog_read",

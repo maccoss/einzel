@@ -918,7 +918,7 @@ internal sealed class StepFace
 
     /// <summary>
     /// Halves every side inside the face that stands too far from the surface, until none
-    /// does. Sides on the boundary are left: their points are the neighbouring face's too.
+    /// does. Sides on the boundary are left: their points are the neighboring face's too.
     /// </summary>
     private List<(int A, int B, int C)> Refine(List<(int A, int B, int C)> triangles)
     {

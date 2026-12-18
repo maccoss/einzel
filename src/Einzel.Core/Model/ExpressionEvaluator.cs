@@ -450,11 +450,11 @@ public static class ExpressionEvaluator
                     // no pi anywhere in a document.
                     //
                     // What needs it is placing something by angle when what is known is a
-                    // LENGTH RATIO. A sphere of radius a whose centre sits at radius R
+                    // LENGTH RATIO. A sphere of radius a whose center sits at radius R
                     // reaches asin(a / R) round the arc - the tangent from the origin - so
                     // a curved electrode built from beads cannot say where its own surface
                     // ends without this. The C-trap's ejection slot is exactly that: the
-                    // gap between two bead centres is not the opening between two surfaces,
+                    // gap between two bead centers is not the opening between two surfaces,
                     // and a template that confuses them declares a 27 degree slot that is
                     // shut.
                     if (!arguments[0].Dimension.IsDimensionless)
@@ -470,7 +470,7 @@ public static class ExpressionEvaluator
                     // built the wrong way up or names a body larger than the arm carrying
                     // it, and NaN would travel silently into a placement - which is the
                     // failure this project has already had four times over, a quantity
-                    // that is not a number reaching a serialiser long after the mistake.
+                    // that is not a number reaching a serializer long after the mistake.
                     if (Math.Abs(arguments[0].SiValue) > 1.0)
                     {
                         throw Failure(

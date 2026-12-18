@@ -59,7 +59,7 @@ public readonly struct Quantity : IEquatable<Quantity>, IComparable<Quantity>
     /// <param name="unit">A unit symbol known to <see cref="UnitRegistry"/>.</param>
     /// <returns>The quantity, held in SI.</returns>
     /// <exception cref="EinzelException">
-    /// <see cref="ErrorCodes.UnitsUnknown"/> when the symbol is not recognised.
+    /// <see cref="ErrorCodes.UnitsUnknown"/> when the symbol is not recognized.
     /// </exception>
     public static Quantity From(double value, string unit)
     {
@@ -74,7 +74,7 @@ public readonly struct Quantity : IEquatable<Quantity>, IComparable<Quantity>
     /// <param name="unit">A unit symbol known to <see cref="UnitRegistry"/>.</param>
     /// <returns>The magnitude expressed in <paramref name="unit"/>.</returns>
     /// <exception cref="EinzelException">
-    /// <see cref="ErrorCodes.UnitsUnknown"/> when the symbol is not recognised, or
+    /// <see cref="ErrorCodes.UnitsUnknown"/> when the symbol is not recognized, or
     /// <see cref="ErrorCodes.UnitsIncompatible"/> when it has the wrong dimension.
     /// </exception>
     public double In(string unit)

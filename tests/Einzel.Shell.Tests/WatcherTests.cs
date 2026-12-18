@@ -113,7 +113,7 @@ public sealed class WatcherTests(ITestOutputHelper output)
             HighestPotentialVolts: null,
             Density: [.. Enumerable.Range(0, shells).Select(d =>
                 new DensityShell(1e10 / Math.Pow(10, d), d, [], [], []))],
-            PeakDensityPerCubicMetre: shells > 0 ? 1e10 : null,
+            PeakDensityPerCubicMeter: shells > 0 ? 1e10 : null,
             DensityAtUs: 1.0,
             Ends: null,
             Warnings: Array.Empty<ValidityWarning>());

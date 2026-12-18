@@ -1,3 +1,4 @@
+using Einzel.Core.Model;
 using Einzel.Core.Errors;
 using Einzel.Core.Units;
 using Einzel.Sweeps;
@@ -31,7 +32,7 @@ public sealed record ChannelDocument
     public string Distribution { get; init; } = "uniform";
 }
 
-/// <summary>One parameter an optimisation searches, as it appears in a file.</summary>
+/// <summary>One parameter an optimization searches, as it appears in a file.</summary>
 public sealed record VariableDocument
 {
     /// <summary>The declared parameter this variable searches.</summary>
@@ -57,7 +58,7 @@ public sealed record VariableDocument
 /// figures of merit to record."
 /// </para>
 /// <para>
-/// One document type covers both a tolerance sweep and an optimisation, because
+/// One document type covers both a tolerance sweep and an optimization, because
 /// they differ only in what they do with the parameters - and keeping them in one
 /// schema means a study that established which parameter binds first can be turned
 /// into the search that tunes it by changing one word.
@@ -98,7 +99,7 @@ public sealed record StudyDocument
     /// <summary>Seed for anything stochastic, so a run is regenerable (PRJ-3).</summary>
     public int Seed { get; init; } = 1;
 
-    /// <summary>Optimisation: the parameters to search.</summary>
+    /// <summary>Optimization: the parameters to search.</summary>
     public IReadOnlyList<VariableDocument>? Variables { get; init; }
 
     /// <summary>Scan: the one parameter to vary, and over what range.</summary>
@@ -107,13 +108,13 @@ public sealed record StudyDocument
     /// <summary>Boundary: the parameter and bracket a Class B search bisects.</summary>
     public BoundaryDocument? Boundary { get; init; }
 
-    /// <summary>Optimisation: <c>nelderMead</c> or <c>cmaEs</c>.</summary>
+    /// <summary>Optimization: <c>nelderMead</c> or <c>cmaEs</c>.</summary>
     public string Algorithm { get; init; } = "nelderMead";
 
-    /// <summary>Optimisation: <c>minimise</c>, <c>maximise</c>, or omit to use the figure's own sense.</summary>
+    /// <summary>Optimization: <c>minimize</c>, <c>maximize</c>, or omit to use the figure's own sense.</summary>
     public string? Sense { get; init; }
 
-    /// <summary>Optimisation: ceiling on objective evaluations.</summary>
+    /// <summary>Optimization: ceiling on objective evaluations.</summary>
     public int MaximumEvaluations { get; init; } = 200;
 
     /// <summary>How many evaluations may run at once, or null for one per processor.</summary>
@@ -133,11 +134,11 @@ public sealed record StudyDocument
     /// </remarks>
     public int? MaxParallelism { get; init; }
 
-    /// <summary>Optimisation: convergence tolerance on the parameters, as a fraction of the box.</summary>
+    /// <summary>Optimization: convergence tolerance on the parameters, as a fraction of the box.</summary>
     public double ParameterTolerance { get; init; } = 1e-4;
 
     /// <summary>
-    /// Optimisation: convergence tolerance on the objective.
+    /// Optimization: convergence tolerance on the objective.
     /// </summary>
     /// <remarks>
     /// Set this to the objective's own noise level and not below. Every evaluation
@@ -150,11 +151,11 @@ public sealed record StudyDocument
 
 /// <summary>One parameter a scan varies, as it appears in a file.</summary>
 /// <remarks>
-/// The third thing a study can be, beside a tolerance sweep and an optimisation.
+/// The third thing a study can be, beside a tolerance sweep and an optimization.
 /// Section 12's Class B figures - a stability boundary, a mass filter peak against
 /// its scan line, a low-mass cut-off - are all questions about how a figure behaves
 /// across a range, and neither of the other two answers that: a sweep collapses a
-/// range into a distribution and an optimiser reports only where it stopped.
+/// range into a distribution and an optimizer reports only where it stopped.
 /// </remarks>
 public sealed record ScanDocument
 {
@@ -256,7 +257,7 @@ public static class StudyBinding
                 // writing from prose is the likeliest to introduce it.
                 throw Missing(
                     $"channels/{index}/unit",
-                    "a half-width needs a unit; '0.1' could be a tenth of a millimetre or a tenth of a metre");
+                    "a half-width needs a unit; '0.1' could be a tenth of a millimeter or a tenth of a meter");
             }
 
             channels.Add(new PerturbationChannel(
@@ -291,7 +292,7 @@ public static class StudyBinding
         {
             // SI internally, units explicit at every boundary. The same rule a
             // channel's half-width is held to, for the same reason: '0.5' is a
-            // millimetre or a metre depending on something nobody wrote down.
+            // millimeter or a meter depending on something nobody wrote down.
             throw Missing(
                 "scan/unit",
                 "a scan's range needs a unit; use '1' for a dimensionless parameter such as a "
@@ -372,7 +373,7 @@ public static class StudyBinding
         return (axis, boundary.Threshold, sense, boundary.Resolution, boundary.MaximumEvaluations);
     }
 
-    /// <summary>The design variables an optimisation searches.</summary>
+    /// <summary>The design variables an optimization searches.</summary>
     /// <param name="study">The study.</param>
     /// <returns>The variables.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="study"/> is null.</exception>
@@ -383,7 +384,7 @@ public static class StudyBinding
 
         if (study.Variables is not { Count: > 0 })
         {
-            throw Missing("variables", "an optimisation needs at least one variable to search");
+            throw Missing("variables", "an optimization needs at least one variable to search");
         }
 
         var variables = new List<DesignVariable>(study.Variables.Count);
@@ -417,14 +418,14 @@ public static class StudyBinding
     /// <returns>The algorithm.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="study"/> is null.</exception>
     /// <exception cref="EinzelException">The algorithm is not one this build has.</exception>
-    public static OptimisationAlgorithm Algorithm(StudyDocument study)
+    public static OptimizationAlgorithm Algorithm(StudyDocument study)
     {
         ArgumentNullException.ThrowIfNull(study);
 
         return study.Algorithm switch
         {
-            "nelderMead" => OptimisationAlgorithm.NelderMead,
-            "cmaEs" => OptimisationAlgorithm.CmaEs,
+            "nelderMead" => OptimizationAlgorithm.NelderMead,
+            "cmaEs" => OptimizationAlgorithm.CmaEs,
             _ => throw new EinzelException(new EinzelError
             {
                 Code = ErrorCodes.SchemaInvalid,
@@ -436,16 +437,16 @@ public static class StudyBinding
         };
     }
 
-    /// <summary>Which way an optimisation is better.</summary>
+    /// <summary>Which way an optimization is better.</summary>
     /// <param name="study">The study.</param>
-    /// <param name="figure">The figure of merit being optimised.</param>
+    /// <param name="figure">The figure of merit being optimized.</param>
     /// <returns>The sense.</returns>
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
     /// <exception cref="EinzelException">The sense is not one of the two.</exception>
     /// <remarks>
     /// Defaulted from the figure of merit rather than required, because a figure
     /// of merit knows which way is better and making the caller restate it is an
-    /// invitation to state it wrongly. A study may still override, since minimising
+    /// invitation to state it wrongly. A study may still override, since minimizing
     /// a resolving power is a legitimate thing to ask for when hunting a bug.
     /// </remarks>
     public static ObjectiveSense Sense(StudyDocument study, FigureOfMeritInfo figure)
@@ -455,15 +456,15 @@ public static class StudyBinding
 
         return study.Sense switch
         {
-            null => figure.LargerIsBetter ? ObjectiveSense.Maximise : ObjectiveSense.Minimise,
-            "maximise" or "maximize" => ObjectiveSense.Maximise,
-            "minimise" or "minimize" => ObjectiveSense.Minimise,
+            null => figure.LargerIsBetter ? ObjectiveSense.Maximize : ObjectiveSense.Minimize,
+            "maximize" or LegacySpelling.Maximize => ObjectiveSense.Maximize,
+            "minimize" or LegacySpelling.Minimize => ObjectiveSense.Minimize,
             _ => throw new EinzelException(new EinzelError
             {
                 Code = ErrorCodes.SchemaInvalid,
                 Path = "/sense",
                 Constraint = $"'{study.Sense}' is not a direction",
-                Suggestion = "'minimise' or 'maximise', or omit it and the figure of merit decides",
+                Suggestion = "'minimize' or 'maximize', or omit it and the figure of merit decides",
             }),
         };
     }

@@ -21,7 +21,7 @@ cross-code tier is unavailable — see below.
 | Energy drift in a static field | 1e-9 to 1e-15 against ACC-4's 1e-6 |
 | First-order energy focusing, L = 4d | dT/dv vanishes; reappears at the predicted magnitude when detuned |
 | Quadrupole field | Φ(x) = −Φ(y) exactly; Ex/x constant to 0.17% |
-| Rosenbrock and a 6-D sphere, both optimisers | Optima to 1e-3 in parameters, 3e-13 in objective |
+| Rosenbrock and a 6-D sphere, both optimizers | Optima to 1e-3 in parameters, 3e-13 in objective |
 | Parallel-plate gap, boundary swept sub-cell | 3.1e-10 of applied, at every offset |
 | Coaxial log potential around a rod | Second order, 1.5e-5 at h = 0.156 mm |
 | Shape derivative dV/dL against −1000x/L² | 6.5e-6 relative at a 0.11-cell step |
@@ -38,7 +38,7 @@ cross-code tier is unavailable — see below.
 | Total energy across an einzel lens | 6.4e-10 |
 | Low-mass cut-off on **solved** round rods, against tabulated Mathieu | q = 0.90525 against 0.90804, 0.31% |
 | The same, bisected to ACC-6 rather than scanned | **q = 0.90508 ± 0.00039** in 11 evaluations |
-| Mass-filter band centre against the tabulated apex q = 0.70600 | 0.68992, 2.28% below, approached monotonically |
+| Mass-filter band center against the tabulated apex q = 0.70600 | 0.68992, 2.28% below, approached monotonically |
 | Boundary bisection against a step placed at a known value | bracket contains it, 1 part in 512, 11 evaluations |
 | Funnel basis solves against ring count (8 / 24 / 48 rings) | 2 / 2 / 2 |
 | Sequenced run against the same flight stitched from two runs | 1.3e-9 relative |
@@ -75,11 +75,11 @@ The detuned reflectron matters more than it looks: without it, a bug that simply
 returned a constant flight time would pass the focusing test.
 
 The last three are what a cut-cell boundary bought. The coaxial check in
-particular was not available before: §19 asks for it, but a rasterised circle is
+particular was not available before: §19 asks for it, but a rasterized circle is
 a staircase, and the comparison would have measured the staircase rather than the
 solver. Driving the outer boundary with the same analytic potential A ln r + B
 makes that solution exact over the whole annulus, so the residue is the
-discretisation and nothing else.
+discretization and nothing else.
 
 ### Convergence
 
@@ -126,7 +126,7 @@ Checks with no tolerance at all, which are the strongest kind available.
 - **Superposition linearity**: doubling an electrode's potential doubles its basis
   field.
 - **Conservation of ions**: every launched ion either reaches the detector or is
-  named on a loss surface, and the two sum to the launch count. An itemisation
+  named on a loss surface, and the two sum to the launch count. An itemization
   that does not add up is worse than none, because it reads as complete. In the
   diffusive description the same sum holds with a moving gas across a varying field,
   and with interior electrodes absorbing — the two cases where a face-flux scheme
@@ -135,7 +135,7 @@ Checks with no tolerance at all, which are the strongest kind available.
   conservative only between cells of equal volume, and in an axisymmetric solve a
   cell is a ring. Weighting each radial face by its own area over the cell's volume
   closes it exactly — and the weight on the axis is **4**, because the cell there is
-  a disc rather than a ring. Asserted on the weights themselves as well as on the
+  a disk rather than a ring. Asserted on the weights themselves as well as on the
   population, because a conservation figure can be nearly right with a wrong weight
   and the exact 4 cannot.
 - **A conductor takes and never gives**: with the density on the far side of a face
@@ -150,7 +150,7 @@ Checks with no tolerance at all, which are the strongest kind available.
   checks an axis of the integrator that ACC-4's energy drift does not reach.
 - **Adiabatic damping**: accelerating a packet along its axis divides the geometric
   emittance by exactly the speed ratio — observed 0.031606977 against a closed-form
-  0.031606977 across a 10 V to 2 kV stage — while the normalised emittance holds to
+  0.031606977 across a 10 V to 2 kV stage — while the normalized emittance holds to
   **3.0e-16**.
 - **Newton's third law in the pairwise sum**: the mutual accelerations in a packet
   must cancel, checked at every Dormand–Prince stage of every step and holding to
@@ -218,7 +218,7 @@ Tests that enforce rules rather than measure physics.
 EX-1 asks for thirty validated reference models "spanning every device class, each
 with a prose description, expected results, and assertion tolerances", and EX-2
 makes them a release gate. **Twenty-six exist**, and the gate is built: every example
-is materialised into a real project and driven through `einzel test` via
+is materialized into a real project and driven through `einzel test` via
 `Program.Main`.
 
 **Every expectation is arithmetic, a published value, or an exact invariant.** That
@@ -240,9 +240,9 @@ golden file.
 | `einzel-lens`, `quadrupole-dc`, `rectilinear-trap-extraction` | energy drift in a static field (ACC-4) | 4.2e-9, 6.4e-10, 1.5e-8 |
 | `quadrupole-rf-stable` / `-unstable` | the tabulated Mathieu cut-off q = 0.90804 | transmits 1.0 at q = 0.70, 0.0 at q = 0.95 |
 | `ion-funnel-rf` / `-no-rf` | the RF is what confines | threads the stack; lost on a named ring |
-| `travelling-wave-guide` | an ion is carried the length of the guide | arrives |
-| `travelling-wave-capture` | the distance over the **wave's** speed, 27 mm / 3000 m/s | 8.697 µs against 9.0 |
-| `travelling-wave-ballistic` | the same distance over the **injection** speed, 1500 m/s | **exactly 18.000000 µs** |
+| `traveling-wave-guide` | an ion is carried the length of the guide | arrives |
+| `traveling-wave-capture` | the distance over the **wave's** speed, 27 mm / 3000 m/s | 8.697 µs against 9.0 |
+| `traveling-wave-ballistic` | the same distance over the **injection** speed, 1500 m/s | **exactly 18.000000 µs** |
 | `gas-flow-carry` | L / u with no field, 1 m / 200 m/s | 6039.1 µs against 5000: one ion, 2.3 of its own 9.0% standard deviations; sixty seeds average 4970 ± 52 |
 | `paul-trap-held` / `-ejected` | the tabulated 3-D trap boundary q_z = 0.90804 | confined at q_z = 0.30, lost at 1.20 |
 | `hexapole-guide`, `multipole` orders | the rods fit and the ion is guided | arrives |
@@ -255,7 +255,7 @@ model alone; the Paul trap pair does the same for the three-dimensional boundary
 deliberately wide, because an example that pinned the edge would be pinning *this
 geometry's* edge and calling it Mathieu's.
 
-The travelling-wave pair is the sharpest of the three and the reason is worth stating.
+The traveling-wave pair is the sharpest of the three and the reason is worth stating.
 Injected at **half** the wave speed, the ion covers 27 mm in 8.697 µs with the wave on
 and in exactly 18.000000 µs with it off. A transit that matched the wave in one case
 and the injection speed in the other would be a coincidence twice over; **a transit
@@ -264,14 +264,14 @@ this measurement compared two *captured* transits to each other, found them 0.75
 apart, and concluded there was no capture — two numbers being close proves nothing when
 their ballistic values were close too.
 
-And `gas-flow-carry` is far more discriminating than its ten per cent tolerance
+And `gas-flow-carry` is far more discriminating than its ten percent tolerance
 suggests. With the declared flow ignored, the same ion damps to rest and covers
 **15.8 mm in twenty milliseconds** rather than arriving at all — so the check is not
 "is the transit about right" but "is the gas moving at all".
 
 **Two defects came out of writing the first seventeen**, both of the kind no test
 written from inside the project would catch, because both were about a model that
-validates and answers a different question. An unrecognised property was ignored
+validates and answers a different question. An unrecognized property was ignored
 rather than refused, and a transmission of zero could not be expressed. Both are
 recorded in [Spec findings](spec-findings.md) as amendments.
 
@@ -290,7 +290,7 @@ output lands on, whether `--json` parses — live in the surface.
 Stated plainly, because a test suite that does not say what it omits reads as
 covering everything.
 
-- **No cross-code comparison.** No SIMION licence. Nothing here is checked against
+- **No cross-code comparison.** No SIMION license. Nothing here is checked against
   an independently written ion-optics code.
 - **Literature regression is started, not finished.** Published geometries
   reproduced against reported performance is the tier that catches *conceptual*
@@ -339,13 +339,13 @@ covering everything.
   assert that conductors, equipotentials and a trajectory are present, that every
   coordinate lands on the page, that labels are text in both formats, that the PDF
   cross-reference table is valid, and that the decimation bound is respected. None
-  of that says the drawing is *legible* - that is a judgement no test makes, and
+  of that says the drawing is *legible* - that is a judgment no test makes, and
   the figures should be looked at when they change.
 - **A grid is ideal or absent.** An electrode may be declared `transparent`
   (schema 0.20): it holds its potential and stops nothing. The fraction a real mesh
-  stops and the lens at each opening are not modelled, and a mesh cannot be modelled
+  stops and the lens at each opening are not modeled, and a mesh cannot be modeled
   as its wires, because the wires run along the invariant axis of a 2D solve.
-- **Space charge is modelled by direct summation and by nothing else.** The
+- **Space charge is modeled by direct summation and by nothing else.** The
   pairwise sum SC-1 names as the reference exists and is checked; the *approximate*
   method it is meant to validate — particle-in-cell — does not.
 - **A gas flow reaches the diffusive mode only.** An imported velocity field
@@ -372,9 +372,9 @@ covering everything.
   it, but a point smoother damps error poorly along a stretched axis, and a grid
   built by hand at, say, 8:1 would converge slowly with nothing to say so.
 - **Geometry sensitivity fields are limited by second-order physics**, not by
-  the mesh: the linearisation error is (δ/L)², so a 1 ppm gate holds to about
-  δ/L = 10⁻³ and the memo's 100–300 µm channels linearise to 1e-5, not 1e-6. See
-  [Spec findings](spec-findings.md). Voltage channels linearise to 1.5e-14.
+  the mesh: the linearization error is (δ/L)², so a 1 ppm gate holds to about
+  δ/L = 10⁻³ and the memo's 100–300 µm channels linearize to 1e-5, not 1e-6. See
+  [Spec findings](spec-findings.md). Voltage channels linearize to 1.5e-14.
 - **No detector response.** A perfect plane that stops an ion the instant it
   arrives; no time constant, no dead time, no spatial response.
 - **Resolving powers are only as honest as the source they were computed from.**
@@ -383,12 +383,12 @@ covering everything.
   width, energy spread - makes it a property of the instrument. The default is
   still the single ion, so every earlier number in these pages carries the older
   meaning.
-- **The optimiser handles box constraints and nothing else.** No general
-  constraint functions, no multiple objectives, no way to say "maximise resolving
+- **The optimizer handles box constraints and nothing else.** No general
+  constraint functions, no multiple objectives, no way to say "maximize resolving
   power subject to fitting in the envelope" except by folding the envelope into
   the objective as a penalty by hand. The mirror-pair result says that trade is
   the interesting one, so this is a real gap rather than a theoretical one.
-- **No optimiser has been pointed at the mirror pair.** Each evaluation is about
+- **No optimizer has been pointed at the mirror pair.** Each evaluation is about
   23 seconds, so a search runs to minutes and does not belong in the test suite;
   it belongs in a study. The target is well posed - the second-order coefficient
   changes sign across the scan, so the root is bracketed.
@@ -448,7 +448,7 @@ least-squares fit of a sinusoid at each trial frequency and needs no such step.
 The effective radius — the radius an ideal quadrupole of the same central curvature would
 have — is measurable two entirely different ways, sharing nothing but the solved field:
 
-- **From the field.** The curvature at the centre, `dEz/dz = 2V/r0²`, with no ion
+- **From the field.** The curvature at the center, `dEz/dz = 2V/r0²`, with no ion
   involved at all. **3.9983 mm** against 4.0000 declared.
 - **From a trajectory.** Fly an ion for two hundred RF cycles, take the periodogram,
   and compare the secular line against Mathieu's closed form evaluated at
@@ -494,13 +494,13 @@ resonance is defined by a condition on frequencies.
 | **610 V** | **0.6769** | **0.3225** | **2β_z + 2β_r** | **1.9989** | **0.0011** |
 | 660 V | 0.7500 | 0.3507 | 6β_r | 2.1042 | 0.1042 |
 
-`n_z β_z + n_r β_r = 2` at order four is an **octupole** resonance, met to 0.055 per
-cent at the band centre and a hundred times worse either side.
+`n_z β_z + n_r β_r = 2` at order four is an **octupole** resonance, met to 0.055
+percent at the band center and a hundred times worse either side.
 
 **Why that is an identification rather than a fit.** Nine candidate conditions are
 searched and one of them is always nearest, so a near miss on an arbitrary one would
 prove nothing. Order four is the one predicted in advance: the trap is symmetric
-about its own centre plane and about the axis, so every odd multipole vanishes and
+about its own center plane and about the axis, so every odd multipole vanishes and
 four is the first order available. And it is independently corroborated by the field
 measurement — the curvature ratio `dEz/dz ÷ dEr/dr` departs from its exact −2 by an
 amount that *grows with radius*, which is an even multipole seen without flying
@@ -520,8 +520,8 @@ signatures, gone together, and the prediction was on the record before the geome
 
 What remains of the octupole is small and measurable: the curvature ratio still departs from
 −2 as the *square* of the sampling radius — 0.0006 / 0.0014 / 0.0025 at 0.4 / 0.6 / 0.8 mm,
-growing 2.241x then 1.806x against the 2.250x and 1.778x an octupole predicts — at 0.06 per
-cent where the flat annuli gave 1.3. That is the truncation of the hyperboloids, which a real
+growing 2.241x then 1.806x against the 2.250x and 1.778x an octupole predicts — at 0.06
+percent where the flat annuli gave 1.3. That is the truncation of the hyperboloids, which a real
 trap has too.
 
 ## The arbitrary waveform, and isolation efficiency against notch width
@@ -546,7 +546,7 @@ grows with the order, so the exactness is a property of the convention at
 representable phases rather than a guarantee at every instant of a flight.
 
 **The Fourier series of a square wave converges on the square wave**, with textbook
-Gibbs behaviour:
+Gibbs behavior:
 
 | terms | interior worst | edge overshoot |
 | --- | --- | --- |
@@ -608,7 +608,7 @@ frequency is a window in mass. With the target at m/z 500, q = 0.4, secular
 | 600 | 0.3333 | 120.58 kHz | 60.3 | 4.000 mm | no |
 
 **The trade needs two amplitudes to show both its arms**, and that is a finding
-rather than a test artefact:
+rather than a test artifact:
 
 | half-width | just ejecting (76 V/m) | three times that (229 V/m) |
 | --- | --- | --- |
@@ -621,7 +621,7 @@ At the amplitude that just ejects a resonant ion the narrow end is free — the
 target's off-resonance response is 1.5 mm against a 4 mm aperture — so efficiency is
 simply monotone in width. Push three times harder and the narrow end starts losing
 the target, and **an interior optimum appears at half-width 6**. Efficiency counts a
-run that lost the target as zero however many neighbours it ejected, which is not a
+run that lost the target as zero however many neighbors it ejected, which is not a
 scoring convention: a purified sample of nothing is not a purification.
 
 ### Two scales that had to be derived rather than chosen
@@ -648,8 +648,8 @@ The measurement runs on the analytic quadrupole, not on a solved geometry, becau
 **the model format cannot declare a supplementary excitation**: a `solve` carries one
 `drive` with one frequency, and a stored-waveform isolation needs the main RF and a
 low-frequency comb at once, on different electrodes. That is the same limitation
-already recorded for the travelling-wave guide, which needs a fast confining RF
-superposed on a slow travelling wave. The mechanism is built and validated; what is
+already recorded for the traveling-wave guide, which needs a fast confining RF
+superposed on a slow traveling wave. The mechanism is built and validated; what is
 missing is a way to *say* it in a document.
 
 ## The linear ion trap against its paper
@@ -677,8 +677,8 @@ reproduces, and what it corrects about the naive reading of the paper:
 **The calibration row is the one that matters.** The ideal formula q = 4eV/(m r0² Ω²)
 puts every rod's vertex at r0, and the paper's x pair is at 4.75 mm; the quadrupole term of
 the solved field is 0.822 of the ideal, so a voltage chosen from the formula puts the ion
-at a q 18 per cent lower than intended. The paper's own q scale is the effective one -
-its "q of 0.83" is quoted at the ideal secular frequency to a tenth of a per cent, which
+at a q 18 percent lower than intended. The paper's own q scale is the effective one -
+its "q of 0.83" is quoted at the ideal secular frequency to a tenth of a percent, which
 is what a q inferred from a measured frequency looks like - so the comparison is made at
 effective q and the voltages in this model are the formula's divided by 0.822. Found by
 flying at a nominal 0.92 and watching the ion stay; the same document with round rods and
@@ -689,7 +689,7 @@ engine.
 ejection.** Without it the ion leaves only at the stability edge, in three to five
 microseconds, onto whichever rod the instability's phase points it at; with it the edge
 moves down 0.02 in q and the ion leaves along the excitation's axis, which is the axis the
-slot is on. The edge with the excitation off sits 1 to 2 per cent below the tabulated
+slot is on. The edge with the excitation off sits 1 to 2 percent below the tabulated
 0.908, which is the octupole the stretch adds moving the linear boundary as it does in a
 stretched 3-D trap; it has not been bisected and is quoted as a bracket.
 
@@ -734,22 +734,22 @@ cycles, and the instrument's broadenings are not in the template.
 
 **The three sections in a volume.** A prism - an extruded polygon - reproduces a box to
 3e-18 m in distance and to the bit in a solve. The 2002 trap's end sections 3 V above the
-centre make a 2.9 V well that holds a thermal ion within 8.7 mm of the centre (17.1 mm with
+center make a 2.9 V well that holds a thermal ion within 8.7 mm of the center (17.1 mm with
 20 V lenses alone), where the excitation is uniform to below 0.001 % and carries 0.17 % of
 axial component. The paper's figure 2, as numbers. **Scanned**, with a ramp on the volume
 solve (linear to 1e-12 at the quarter point; a drive ramp from zero works), the volume trap
 ejects twelve ions at effective q 0.8703 against the cross-section's 0.8685 at the same
 rate, excitation and gas; its quadrupole term is 0.8207 of ideal at the 0.5 mm cell against
-the cross-section's 0.8223, which is the 0.2 % offset, and is the same at the centre
+the cross-section's 0.8223, which is the 0.2 % offset, and is the same at the center
 section's middle and a quarter of the way to its end.
 
 **Gas and space charge in one run.** The packet integrator collides: 200 hot macroparticles
 in a pascal of nitrogen settle at 0.938 of (3/2)kT after 291 collisions each (the single-ion
 path gives 1.018), and a pushed ball that expands 0.16 → 28.7 mm in vacuum expands to
-7.1 mm in 10 Pa of nitrogen. **The centre of mass of a pushed packet in an ideal RF
-quadrupole moves by 1.8e-14 m** while its members scatter by 18 mm - the generalised Kohn
+7.1 mm in 10 Pa of nitrogen. **The center of mass of a pushed packet in an ideal RF
+quadrupole moves by 1.8e-14 m** while its members scatter by 18 mm - the generalized Kohn
 theorem, which is why a cooled slice of the linear trap's cloud scanned at up to 9,600 ions
-per millimetre shifts its resonance-ejection peak by 0.011 u and does not broaden.
+per millimeter shifts its resonance-ejection peak by 0.011 u and does not broaden.
 
 
 ## The ion funnel against a published instrument
@@ -770,7 +770,7 @@ paper's own closed form for it.
 Twenty ions a point, so ±0.1 in transmission. Below the cutoff every loss is on a tapered ring
 and above it there is none, which is the paper's account of the mechanism; the rise is 200 kHz
 wide against a measured 250; the ordering and spacing with gradient are the measurement's to a
-few per cent. The two limiting collision models bracket the measured curve at every frequency:
+few percent. The two limiting collision models bracket the measured curve at every frequency:
 hard spheres rise as sharply as the instrument and a hundred kilohertz early, polarization
 capture puts the cutoff where the instrument has it and rises too slowly. **That is REG-3's
 cross-mode comparison made against a published instrument rather than against ourselves**, and
@@ -786,10 +786,10 @@ collisions per point.
 
 The other published curve, Kim et al. 2000's transmission against RF amplitude at 1 Torr,
 is reproduced in the diffusive mode with nothing tuned: 0.17 / 0.57 / 0.90 / 0.97 / 0.99 at
-10 / 15 / 20 / 25 / 30 Vpp against a measured 0.05 / 0.39 / 0.85 / 0.97 / 1.00 (normalised to
+10 / 15 / 20 / 25 / 30 Vpp against a measured 0.05 / 0.39 / 0.85 / 0.97 / 1.00 (normalized to
 the plateau), a threshold near 14 Vpp against 16, and within a volt of the simulation Tolmachev
 et al. ran with an unrelated code. The plateau's absolute height (65 % in the instrument) is
-deliberately not compared: it is set by space charge and the inlet, neither modelled. So the
+deliberately not compared: it is set by space charge and the inlet, neither modeled. So the
 one device both transport modes claim a share of has one published curve reproduced in each,
 which is the REG-1 seam earning its keep on an instrument rather than in a test.
 
@@ -816,14 +816,14 @@ separation of two real species at a stated population.
 **Two things that make such a comparison harder than it looks.**
 
 A packet's ion count is not a comparable quantity. The published estimate is 10^6 charges
-spread over 23 mm, and the packets in the tandem tunnel park at well under a millimetre, so
+spread over 23 mm, and the packets in the tandem tunnel park at well under a millimeter, so
 the same count is a far denser line. Any comparison has to be in charge per unit length, per
 population, and a study that varies the count without stating the volume is not measuring a
 capacity.
 
 And a **held** packet's spatial separation is not an instrument's resolving power. Holding
-two populations and measuring how far apart their centres sit against how wide each is gives
-a millimetre ratio at an equilibrium; a real analyser's resolving power is measured in the
+two populations and measuring how far apart their centers sit against how wide each is gives
+a millimeter ratio at an equilibrium; a real analyzer's resolving power is measured in the
 time domain after an elution ramp, and the ramp is most of where it comes from. The two
 differ by one to two orders by construction. What the held measurement is good for is a
 ratio against itself — the same geometry and the same two mobilities, with and without the

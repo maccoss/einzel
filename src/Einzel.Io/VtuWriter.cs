@@ -13,7 +13,7 @@ namespace Einzel.Io;
 /// RND-12 and the scope decision in spec section 17: fields, trajectories, and
 /// density clouds export to VTU, and ParaView does the rest. "One writer buys an
 /// entire visualization application" — and it lands in Phase 1, before any GUI
-/// exists, which is what gives the CLI a complete visualisation story a year
+/// exists, which is what gives the CLI a complete visualization story a year
 /// before the shell.
 /// </para>
 /// <para>
@@ -62,7 +62,7 @@ public static class VtuWriter
 
             foreach (var line in provenance)
             {
-                // "--" would close the comment early; the only sanitising needed.
+                // "--" would close the comment early; the only sanitizing needed.
                 text.Append("  ").Append(line.Replace("--", "- -", StringComparison.Ordinal)).Append('\n');
             }
 
@@ -177,9 +177,9 @@ public static class VtuWriter
     /// TRN-2 makes a density the output of diffusive transport the way a trajectory
     /// is the output of integration, and RND-8 forbids drawing lines through one.
     /// Until this existed the prohibition had nothing on the other side of it: the
-    /// mode's principal result could not be looked at in any form, only summarised
+    /// mode's principal result could not be looked at in any form, only summarized
     /// into a transmission and a transit time. Section 21's argument for VTU in
-    /// Phase 1 - that ParaView supplies the whole visualisation story before any
+    /// Phase 1 - that ParaView supplies the whole visualization story before any
     /// shell exists - applies to a density at least as strongly as to a field.
     /// </para>
     /// <para>
@@ -394,10 +394,10 @@ public static class VtuWriter
 
     /// <summary>Writes the composite field sampled on a regular grid as VTK ImageData.</summary>
     /// <param name="counts">Nodes along x, y and z.</param>
-    /// <param name="originMetres">The first node, in metres.</param>
-    /// <param name="spacingMetres">The node spacing along each axis, in metres.</param>
+    /// <param name="originMeters">The first node, in meters.</param>
+    /// <param name="spacingMeters">The node spacing along each axis, in meters.</param>
     /// <param name="potentialVolts">The potential at each node, x fastest, then y, then z.</param>
-    /// <param name="fieldVoltsPerMetre">The field at each node, three components per node, same order.</param>
+    /// <param name="fieldVoltsPerMeter">The field at each node, three components per node, same order.</param>
     /// <param name="provenance">Provenance lines recorded as an XML comment.</param>
     /// <returns>The .vti document text.</returns>
     /// <exception cref="ArgumentException">The arrays do not match the node count.</exception>
@@ -407,24 +407,24 @@ public static class VtuWriter
     /// </remarks>
     public static string WriteSampledField(
         IReadOnlyList<int> counts,
-        IReadOnlyList<double> originMetres,
-        IReadOnlyList<double> spacingMetres,
+        IReadOnlyList<double> originMeters,
+        IReadOnlyList<double> spacingMeters,
         IReadOnlyList<double> potentialVolts,
-        IReadOnlyList<double> fieldVoltsPerMetre,
+        IReadOnlyList<double> fieldVoltsPerMeter,
         IReadOnlyList<string>? provenance = null)
     {
         using var text = new StringWriter(CultureInfo.InvariantCulture);
-        WriteSampledField(text, counts, originMetres, spacingMetres, potentialVolts, fieldVoltsPerMetre, provenance);
+        WriteSampledField(text, counts, originMeters, spacingMeters, potentialVolts, fieldVoltsPerMeter, provenance);
         return text.ToString();
     }
 
     /// <summary>Streams the composite field sampled on a regular grid as VTK ImageData.</summary>
     /// <param name="writer">Where the document goes.</param>
     /// <param name="counts">Nodes along x, y and z.</param>
-    /// <param name="originMetres">The first node, in metres.</param>
-    /// <param name="spacingMetres">The node spacing along each axis, in metres.</param>
+    /// <param name="originMeters">The first node, in meters.</param>
+    /// <param name="spacingMeters">The node spacing along each axis, in meters.</param>
     /// <param name="potentialVolts">The potential at each node, x fastest, then y, then z.</param>
-    /// <param name="fieldVoltsPerMetre">The field at each node, three components per node, same order.</param>
+    /// <param name="fieldVoltsPerMeter">The field at each node, three components per node, same order.</param>
     /// <param name="provenance">Provenance lines recorded as an XML comment.</param>
     /// <param name="fluxDensityTesla">
     /// B at each node in tesla, three components per node, or null for a model with no magnet,
@@ -452,26 +452,26 @@ public static class VtuWriter
     public static void WriteSampledField(
         TextWriter writer,
         IReadOnlyList<int> counts,
-        IReadOnlyList<double> originMetres,
-        IReadOnlyList<double> spacingMetres,
+        IReadOnlyList<double> originMeters,
+        IReadOnlyList<double> spacingMeters,
         IReadOnlyList<double> potentialVolts,
-        IReadOnlyList<double> fieldVoltsPerMetre,
+        IReadOnlyList<double> fieldVoltsPerMeter,
         IReadOnlyList<string>? provenance = null,
         IReadOnlyList<double>? fluxDensityTesla = null)
     {
         ArgumentNullException.ThrowIfNull(counts);
-        ArgumentNullException.ThrowIfNull(originMetres);
-        ArgumentNullException.ThrowIfNull(spacingMetres);
+        ArgumentNullException.ThrowIfNull(originMeters);
+        ArgumentNullException.ThrowIfNull(spacingMeters);
         ArgumentNullException.ThrowIfNull(potentialVolts);
-        ArgumentNullException.ThrowIfNull(fieldVoltsPerMetre);
+        ArgumentNullException.ThrowIfNull(fieldVoltsPerMeter);
 
         var nodes = (long)counts[0] * counts[1] * counts[2];
 
-        if (potentialVolts.Count != nodes || fieldVoltsPerMetre.Count != 3 * nodes)
+        if (potentialVolts.Count != nodes || fieldVoltsPerMeter.Count != 3 * nodes)
         {
             throw new ArgumentException(
                 $"{nodes} nodes need {nodes} potentials and {3 * nodes} field components; got "
-                + $"{potentialVolts.Count} and {fieldVoltsPerMetre.Count}",
+                + $"{potentialVolts.Count} and {fieldVoltsPerMeter.Count}",
                 nameof(potentialVolts));
         }
 
@@ -520,8 +520,8 @@ public static class VtuWriter
         }
 
         var extent = string.Create(invariant, $"0 {counts[0] - 1} 0 {counts[1] - 1} 0 {counts[2] - 1}");
-        var origin = string.Create(invariant, $"{originMetres[0]:G17} {originMetres[1]:G17} {originMetres[2]:G17}");
-        var spacing = string.Create(invariant, $"{spacingMetres[0]:G17} {spacingMetres[1]:G17} {spacingMetres[2]:G17}");
+        var origin = string.Create(invariant, $"{originMeters[0]:G17} {originMeters[1]:G17} {originMeters[2]:G17}");
+        var spacing = string.Create(invariant, $"{spacingMeters[0]:G17} {spacingMeters[1]:G17} {spacingMeters[2]:G17}");
 
         writer.Write("<VTKFile type=\"ImageData\" version=\"1.0\" byte_order=\"LittleEndian\">\n");
         writer.Write($"  <ImageData WholeExtent=\"{extent}\" Origin=\"{origin}\" Spacing=\"{spacing}\">\n");
@@ -551,11 +551,11 @@ public static class VtuWriter
         for (var n = 0; n < potentialVolts.Count; n++)
         {
             writer.Write("          ");
-            Number(fieldVoltsPerMetre[3 * n]);
+            Number(fieldVoltsPerMeter[3 * n]);
             writer.Write(' ');
-            Number(fieldVoltsPerMetre[(3 * n) + 1]);
+            Number(fieldVoltsPerMeter[(3 * n) + 1]);
             writer.Write(' ');
-            Number(fieldVoltsPerMetre[(3 * n) + 2]);
+            Number(fieldVoltsPerMeter[(3 * n) + 2]);
             writer.Write('\n');
         }
 

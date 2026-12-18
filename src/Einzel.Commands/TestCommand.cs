@@ -268,7 +268,7 @@ public static class TestCommand
 
         // The unit is the test's to state and the figure's to agree with. A
         // mismatch is a dimensional error rather than a failed assertion, because
-        // an expectation in millimetres about a flight time is not a wrong answer,
+        // an expectation in millimeters about a flight time is not a wrong answer,
         // it is a wrong question.
         var unit = expectation.Unit ?? figure.Unit;
         var expected = Quantity.From(expectation.Value, unit);

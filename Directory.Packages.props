@@ -7,14 +7,14 @@
 
   <!--
     Spec section 20: no GPL dependency in the default build, ever (LIC-1). Every
-    entry added here carries a licence note. Where GPL functionality is genuinely
+    entry added here carries a license note. Where GPL functionality is genuinely
     wanted it is invoked out of process as a tool the user supplies (RND-9,
     RND-15), never referenced from this file.
   -->
   <ItemGroup>
     <!--
       The official MCP C# SDK, which section 20's dependency table names and
-      marks "verify current version and licence". Verified: 2.2.0 declares
+      marks "verify current version and license". Verified: 2.2.0 declares
       Apache-2.0 as an SPDX expression in its own nuspec, and its whole
       transitive closure is ten Microsoft.Extensions.* packages, all MIT.
 
@@ -69,7 +69,7 @@
       nothing else: UPD-2 says the CLI never contacts the network, and the CLI cannot call
       an updater it cannot reach (ShellBoundaryTests).
 
-      Licence verified rather than assumed, from the package's own nuspec in the NuGet
+      License verified rather than assumed, from the package's own nuspec in the NuGet
       cache: 1.2.161 declares MIT as an SPDX expression. Its net10.0 dependency group is
       EMPTY - no transitive packages at all (Newtonsoft.Json and Microsoft.Win32.Registry
       appear only under net472 and netstandard2.0, which this build does not use). LIC-1
@@ -89,7 +89,7 @@
     <!--
       Test only: Einzel.Fields.Tests parses the solver's own source with it, to refuse an
       array allocated outside GridArrays (GridArraySourceTests). Nothing that ships references
-      it. Licence verified from the nuspecs rather than assumed: Microsoft.CodeAnalysis.CSharp
+      it. License verified from the nuspecs rather than assumed: Microsoft.CodeAnalysis.CSharp
       5.9.0 and Microsoft.CodeAnalysis.Common 5.9.0 both declare MIT as an SPDX expression,
       and their only net10.0 dependency is Microsoft.CodeAnalysis.Analyzers, also MIT. LIC-1
       clear. 5.9.0 is the compiler the pinned SDK ships (5.900), so the test parses the

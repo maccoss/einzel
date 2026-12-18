@@ -115,7 +115,7 @@ public sealed class SurfaceTests : IDisposable
     [Theory]
     [InlineData("templates")]
     [InlineData("examples")]
-    public void ACatalogueListsWhatShipsAndPrintsWhatIsAskedFor(string verb)
+    public void ACatalogListsWhatShipsAndPrintsWhatIsAskedFor(string verb)
     {
         var (exitCode, listing, _) = Run(verb, "--json");
         Assert.Equal(0, exitCode);
@@ -127,7 +127,7 @@ public sealed class SurfaceTests : IDisposable
 
         var names = entries.EnumerateArray().Select(e => e.GetProperty("name").GetString()!).ToArray();
 
-        // CLI-5: deterministic ordering. A catalogue that reorders between runs
+        // CLI-5: deterministic ordering. A catalog that reorders between runs
         // makes every diff of agent output noisy for no reason.
         Assert.Equal([.. names.OrderBy(n => n, StringComparer.Ordinal)], names);
 
@@ -148,7 +148,7 @@ public sealed class SurfaceTests : IDisposable
     }
 
     [Fact]
-    public void AnUnknownCatalogueNameSaysWhatThereIsInstead()
+    public void AnUnknownCatalogNameSaysWhatThereIsInstead()
     {
         // AGT-3: an error is a recovery instruction. "No such template" leaves an
         // agent guessing; the list of real names does not.
@@ -201,7 +201,7 @@ public sealed class SurfaceTests : IDisposable
     }
 
     [Fact]
-    public void SolveReportsWhatTheDiscretisationDidWithTheGeometry()
+    public void SolveReportsWhatTheDiscretizationDidWithTheGeometry()
     {
         Assert.Equal(0, Run("init", _root).ExitCode);
         var model = Path.Combine(_root, "models", "quad.json");

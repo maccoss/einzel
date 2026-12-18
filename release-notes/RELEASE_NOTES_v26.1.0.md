@@ -15,16 +15,16 @@ agents, and a Windows viewport.
   drift-diffusion density mode for pressures where trajectories stop meaning anything;
   direct-sum and particle-in-cell space charge, now able to run with a gas.
 - **Devices as data.** Nineteen templates, from an einzel lens to a curved C-trap to a
-  reconstruction of the published Astral analyser. A device is a JSON document, not a class.
-- **Analysis.** Arrival-time peaks, resolving power, transmission itemised by the surface
+  reconstruction of the published Astral analyzer. A device is a JSON document, not a class.
+- **Analysis.** Arrival-time peaks, resolving power, transmission itemized by the surface
   each ion struck, emittance, turn-around time, secular frequency spectra. Tolerance Monte
-  Carlo, parameter scans, boundary bisection, two optimisers.
+  Carlo, parameter scans, boundary bisection, two optimizers.
 - **Three surfaces.** `einzel`, `einzel-mcp` and `einzel-shell`, all driving the same
   command objects, so nothing exists in one that cannot be reached from another.
 
 ## How it is checked
 
-No SIMION licence, so the load is carried by two other tiers. **Analytic**: a single-stage
+No SIMION license, so the load is carried by two other tiers. **Analytic**: a single-stage
 reflectron reproduced to 1e-10 relative, four orders inside the 1 ppm budget. **Literature**:
 published instruments against published numbers, none produced by this code - the Mathieu
 stability boundary on solved round rods, Denison's quadrupole rod ratio, the Langevin rate

@@ -148,7 +148,7 @@ public sealed class IdealQuadrupoleRf : ITimeVaryingField
     /// <summary>The angular drive frequency, in radians per second.</summary>
     public double AngularFrequency { get; }
 
-    /// <summary>Axis to nearest electrode surface, in metres.</summary>
+    /// <summary>Axis to nearest electrode surface, in meters.</summary>
     public double InscribedRadiusM { get; }
 
     /// <summary>The axis the field is invariant along.</summary>

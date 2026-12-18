@@ -185,7 +185,7 @@ public sealed class MirrorGapFlightTests(Xunit.Abstractions.ITestOutputHelper ou
         Assert.Equal(whole.MaximumRelativeEnergyDrift, flown.MaximumRelativeEnergyDrift);
     }
 
-    // A silent half with field only for |y| at most a millimetre, and free elsewhere along x, as a
+    // A silent half with field only for |y| at most a millimeter, and free elsewhere along x, as a
     // solved field says where it is free.
     private sealed class Patch : IElectrostaticField
     {
@@ -252,9 +252,9 @@ public sealed class MirrorGapFlightTests(Xunit.Abstractions.ITestOutputHelper ou
         Assert.Equal(whole.FlightTimeSeconds, landed.FlightTimeSeconds);
     }
 
-    // A neighbouring element with a real jump at the plane's x everywhere: a field along x past it,
+    // A neighboring element with a real jump at the plane's x everywhere: a field along x past it,
     // nothing before it, the plane its one surface.
-    private sealed class Neighbour : IElectrostaticField
+    private sealed class Neighbor : IElectrostaticField
     {
         public Vec3 ElectricFieldAt(in Vec3 p) => p.X > Plane ? new Vec3(Strength, 0.0, 0.0) : default;
 
@@ -265,20 +265,20 @@ public sealed class MirrorGapFlightTests(Xunit.Abstractions.ITestOutputHelper ou
 
     /// <summary>
     /// The plane continued beyond the box, where the union's field does not jump, costs at most a
-    /// landing: a neighbouring element's real surface lying there is landed on exactly as it is
+    /// landing: a neighboring element's real surface lying there is landed on exactly as it is
     /// with no union beside it.
     /// </summary>
     /// <remarks>
-    /// Combined into one sign, the union's plane and the neighbour's surface at the same place
-    /// cancelled, and the ion crossed the neighbour's jump with no landing. Tracked as members, two
+    /// Combined into one sign, the union's plane and the neighbor's surface at the same place
+    /// canceled, and the ion crossed the neighbor's jump with no landing. Tracked as members, two
     /// changes at one place are one landing.
     /// </remarks>
     [Fact]
-    public void ThePlaneBeyondTheBoxNeverCancelsANeighbour()
+    public void ThePlaneBeyondTheBoxNeverCancelsANeighbor()
     {
         var species = IonSpecies.FromMassToCharge(500.0, 1);
         var union = new Reflection(Plane, ImageAbove: true).Sum(new Patch());
-        var together = new SuperposedField([union, new Neighbour()]);
+        var together = new SuperposedField([union, new Neighbor()]);
 
         // Combined, the two cancel beyond the box: the sign is the same on both sides.
         Assert.Equal(
@@ -291,7 +291,7 @@ public sealed class MirrorGapFlightTests(Xunit.Abstractions.ITestOutputHelper ou
         var launch = new PhaseState(new Vec3(-0.001, 0.005, 0.0), new Vec3(v0, 0.0, 0.0));
 
         var beside = TrajectoryIntegrator.Integrate(launch, species, together, settings, detector);
-        var alone = TrajectoryIntegrator.Integrate(launch, species, new Neighbour(), settings, detector);
+        var alone = TrajectoryIntegrator.Integrate(launch, species, new Neighbor(), settings, detector);
 
         Assert.Equal(TrajectoryOutcome.StopConditionMet, beside.Outcome);
         Assert.Equal(alone.FlightTimeSeconds, beside.FlightTimeSeconds);
@@ -790,7 +790,7 @@ public sealed class MirrorGapFlightTests(Xunit.Abstractions.ITestOutputHelper ou
     /// </summary>
     /// <remarks>
     /// Both halves have a face on the plane and each declared a change of sign there; the sum
-    /// multiplies its members' signs, so the two cancelled and the composite reported no surface -
+    /// multiplies its members' signs, so the two canceled and the composite reported no surface -
     /// Stage 4's paired-surface failure, at the one plane a reflected solve always has. Measured at
     /// a relative tolerance of 1e-13: 1.79e-10 against the closed form, twice the 8.88e-11 of the
     /// same field written whole, and an energy drift of 1.9e-9 against 9.7e-10. The declared half

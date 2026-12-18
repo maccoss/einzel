@@ -49,7 +49,7 @@ public sealed class VolumeOvershootTests(ITestOutputHelper output)
         "rod" => new CompiledElectrode3D
         {
             Name = kind, Shape = Electrode3DShape.Cylinder, Axis = CylinderAxis.Z, Radius = 0.00213,
-            Lower = -0.0047, Upper = 0.0044, CentreX = 0.0003, CentreY = -0.0002, Potential = Applied,
+            Lower = -0.0047, Upper = 0.0044, CenterX = 0.0003, CenterY = -0.0002, Potential = Applied,
         },
         "cube" => new CompiledElectrode3D
         {
@@ -67,7 +67,7 @@ public sealed class VolumeOvershootTests(ITestOutputHelper output)
         "round post on a wall" => new CompiledElectrode3D
         {
             Name = kind, Shape = Electrode3DShape.Cylinder, Axis = CylinderAxis.Y, Radius = 0.00213,
-            Lower = 0.00313, Upper = Half + cell, CentreX = 0.0003, CentreZ = -0.0002, Potential = Applied,
+            Lower = 0.00313, Upper = Half + cell, CenterX = 0.0003, CenterZ = -0.0002, Potential = Applied,
         },
         "square post on a wall" => new CompiledElectrode3D
         {

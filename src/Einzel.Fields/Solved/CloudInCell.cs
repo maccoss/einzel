@@ -74,7 +74,7 @@ public enum CloudShape
 /// </remarks>
 public static class CloudInCell
 {
-    /// <summary>The permittivity of free space, in farads per metre.</summary>
+    /// <summary>The permittivity of free space, in farads per meter.</summary>
     public const double VacuumPermittivitySi = 8.8541878188e-12;
 
     /// <summary>What a deposit did with the charge it was given.</summary>
@@ -106,7 +106,7 @@ public static class CloudInCell
     /// Spreads point charges onto the nodes around them and returns the source term.
     /// </summary>
     /// <param name="grid">The grid to deposit onto.</param>
-    /// <param name="positions">Where the macroparticles are, in metres.</param>
+    /// <param name="positions">Where the macroparticles are, in meters.</param>
     /// <param name="chargeCoulombs">
     /// What each carries. A macroparticle standing for many real ions carries all of
     /// their charge, which is what makes a thousand trajectories describe a packet of
@@ -167,7 +167,7 @@ public static class CloudInCell
             Axis(positions[k].Z, grid.OriginZ, grid.SpacingZ, grid.CountZ, shape, nz, wz);
 
             // The weights on each axis sum to exactly one whatever the offset, so the
-            // charge is conserved by construction rather than by normalising
+            // charge is conserved by construction rather than by normalizing
             // afterwards - which would pass the same test while hiding a weighting
             // error rather than preventing one.
             for (var c = 0; c < n; c++)
@@ -203,12 +203,12 @@ public static class CloudInCell
     /// Reads the field back at a point, with the weights the deposit used.
     /// </summary>
     /// <param name="potential">The solved potential.</param>
-    /// <param name="at">Where to sample, in metres.</param>
+    /// <param name="at">Where to sample, in meters.</param>
     /// <param name="shape">
     /// The shape the deposit used. A different one here makes a particle feel its own
     /// charge, and the packet expands for a reason nobody put in.
     /// </param>
-    /// <returns>The field vector, in volts per metre, and zero outside the grid.</returns>
+    /// <returns>The field vector, in volts per meter, and zero outside the grid.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="potential"/> is null.</exception>
     /// <remarks>
     /// The gradient is taken by central differences on the nodes and then interpolated
@@ -314,7 +314,7 @@ public static class CloudInCell
     /// Both sum to exactly one for any offset - the quadratic identity holds for
     /// <em>any</em> u, not only inside half a cell, which is what lets the index be
     /// clamped at the faces without charge being lost. A particle that close to the
-    /// boundary of its own box is already a modelling problem the padding exists to
+    /// boundary of its own box is already a modeling problem the padding exists to
     /// prevent, and <c>FractionOutside</c> reports the case where it has left.
     /// </para>
     /// </remarks>
@@ -337,7 +337,7 @@ public static class CloudInCell
             return 2;
         }
 
-        var centre = Math.Clamp((int)Math.Round(x), 1, count - 2);
+        var center = Math.Clamp((int)Math.Round(x), 1, count - 2);
 
         // Clamped as well as the index, and the two clamps are not the same thing. The
         // index clamp keeps the three-node stencil on the grid; without this the offset
@@ -351,11 +351,11 @@ public static class CloudInCell
         // is the right thing for it to do. What it gives up is stated: within the
         // outermost half cell the charge is placed as though the particle were on the
         // half-cell boundary.
-        var u = Math.Clamp(x - centre, -0.5, 0.5);
+        var u = Math.Clamp(x - center, -0.5, 0.5);
 
-        nodes[0] = centre - 1;
-        nodes[1] = centre;
-        nodes[2] = centre + 1;
+        nodes[0] = center - 1;
+        nodes[1] = center;
+        nodes[2] = center + 1;
 
         weights[0] = 0.5 * (0.5 - u) * (0.5 - u);
         weights[1] = 0.75 - (u * u);

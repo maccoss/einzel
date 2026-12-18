@@ -17,7 +17,7 @@ namespace Einzel.Cli.Tests;
 /// longer in <c>src/</c> fails.
 /// </para>
 /// <para>
-/// <b>How a code is recognised.</b> Every string literal in <c>src/</c> of one of the two shapes
+/// <b>How a code is recognized.</b> Every string literal in <c>src/</c> of one of the two shapes
 /// codes take: upper-case words joined by underscores (<c>UNITS_INCOMPATIBLE</c>, the
 /// <c>ErrorCodes</c> constants and the few error and warning literals beside them), or dotted
 /// lower-case words with hyphens (<c>mesh.node-on-shared-face</c>). Reading literals rather than

@@ -35,7 +35,7 @@ public sealed class InterpolationTests(ITestOutputHelper output)
         // The spec's reasoning, measured rather than asserted. An ion crossing a
         // gridded potential picks up error at every cell boundary from the
         // interpolant's derivative jump, and because the sign of that jump follows
-        // the direction of travel the error accumulates instead of cancelling.
+        // the direction of travel the error accumulates instead of canceling.
         var reference = Reference;
         var (launch, stop, settings) = Traverse();
 
@@ -55,7 +55,7 @@ public sealed class InterpolationTests(ITestOutputHelper output)
 
             // The exact potential on the grid nodes, not a solved one: this test
             // is about the interpolant, and a solved field would contribute its
-            // own O(h^2) discretisation error on top.
+            // own O(h^2) discretization error on top.
             var sampled = reference.SampleOn(grid);
 
             var bicubic = new SolvedField2D(sampled, new BicubicInterpolant(sampled));

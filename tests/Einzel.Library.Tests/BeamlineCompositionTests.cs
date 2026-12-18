@@ -10,7 +10,7 @@ using Xunit.Abstractions;
 namespace Einzel.Library.Tests;
 
 /// <summary>
-/// Two instruments in one document, which an exact analytic analyser could not do before a
+/// Two instruments in one document, which an exact analytic analyzer could not do before a
 /// region existed.
 /// </summary>
 /// <remarks>
@@ -18,18 +18,18 @@ namespace Einzel.Library.Tests;
 /// SPEC.md Amendment 32. Superposition is exact for electrostatics and the sequencer can
 /// express a handover, so nothing about composing two devices was ever in doubt — except
 /// that <b>an analytic field has no extent, because a formula does not</b>. A
-/// quadro-logarithmic potential grows as z squared, so an orbital analyser declared beside
+/// quadro-logarithmic potential grows as z squared, so an orbital analyzer declared beside
 /// the trap that injects it puts an enormous field across that trap.
 /// </para>
 /// <para>
-/// The escape of declaring the analyser as solved geometry does not exist: its electrodes
+/// The escape of declaring the analyzer as solved geometry does not exist: its electrodes
 /// are equipotentials of the field they produce, so their profile is transcendental in r
 /// and the 2-D shape vocabulary has no curve a document can name.
 /// </para>
 /// </remarks>
 public sealed class BeamlineCompositionTests(ITestOutputHelper output)
 {
-    /// <summary>An orbital analyser and a second device, with and without a region.</summary>
+    /// <summary>An orbital analyzer and a second device, with and without a region.</summary>
     private static string Document(bool bounded) =>
         $$"""
         {
@@ -46,7 +46,7 @@ public sealed class BeamlineCompositionTests(ITestOutputHelper output)
               "type": "quadroLogarithmic",
               "curvature": { "value": 20, "unit": "V/mm^2" },
               "characteristicRadius": { "value": 20, "unit": "mm" },
-              "centre": { "value": [0, 0, 0], "unit": "mm" }{{(bounded
+              "center": { "value": [0, 0, 0], "unit": "mm" }{{(bounded
                 ? """
                 ,
                   "region": {
@@ -95,16 +95,16 @@ public sealed class BeamlineCompositionTests(ITestOutputHelper output)
         return validation.Model!;
     }
 
-    /// <summary>Each device feels its own field and not its neighbour's.</summary>
+    /// <summary>Each device feels its own field and not its neighbor's.</summary>
     /// <remarks>
     /// <b>The unbounded case is the control and it is the point.</b> Without a region the
-    /// orbital analyser reaches across the whole document, and the second device — a
+    /// orbital analyzer reaches across the whole document, and the second device — a
     /// perfectly ordinary 1 kV/m accelerating section — is subjected to a field three orders
     /// larger than its own. That is not a small perturbation to be tolerated; it is a
     /// different instrument.
     /// </remarks>
     [Fact]
-    public void ABoundedAnalyserLeavesItsNeighbourAlone()
+    public void ABoundedAnalyzerLeavesItsNeighborAlone()
     {
         // BuildReported rather than Build, and that is not a convenience. Bounding a
         // UNIFORM field puts a potential step at its boundary equal to E times the
@@ -114,43 +114,43 @@ public sealed class BeamlineCompositionTests(ITestOutputHelper output)
         var (loose, _) = FieldAssembly.BuildReported(Compile(Document(bounded: false)));
         var (tight, _) = FieldAssembly.BuildReported(Compile(Document(bounded: true)));
 
-        // In the middle of the second device, and deliberately 2 mm off the analyser's
-        // axis. ON that axis the unbounded analyser does not merely swamp its neighbour -
+        // In the middle of the second device, and deliberately 2 mm off the analyzer's
+        // axis. ON that axis the unbounded analyzer does not merely swamp its neighbor -
         // it REFUSES to be evaluated at all, because a quadro-logarithmic field is singular
         // where its central electrode is. So without a region, a perfectly ordinary
         // accelerating section 75 mm away has a line through it at which the model cannot
         // be asked a question.
         var downstream = new Vec3(0.075, 0.002, 0.0);
 
-        var withAnalyser = loose.ElectricFieldAt(in downstream);
+        var withAnalyzer = loose.ElectricFieldAt(in downstream);
         var confined = tight.ElectricFieldAt(in downstream);
 
         output.WriteLine(
-            $"in the second device, analyser unbounded: {withAnalyser.X,12:N1} V/m along x");
+            $"in the second device, analyzer unbounded: {withAnalyzer.X,12:N1} V/m along x");
 
         output.WriteLine(
-            $"                      analyser bounded:   {confined.X,12:N1} V/m along x");
+            $"                      analyzer bounded:   {confined.X,12:N1} V/m along x");
 
         // Bounded, the second device feels exactly its own declared field.
         Assert.Equal(1000.0, confined.X, 6);
         Assert.Equal(0.0, confined.Y, 9);
 
-        // Unbounded, it feels the analyser instead - by a factor of hundreds.
+        // Unbounded, it feels the analyzer instead - by a factor of hundreds.
         Assert.True(
-            Math.Abs(withAnalyser.X) > 100.0 * 1000.0,
-            $"the unbounded analyser contributed {withAnalyser.X:N0} V/m where the second "
+            Math.Abs(withAnalyzer.X) > 100.0 * 1000.0,
+            $"the unbounded analyzer contributed {withAnalyzer.X:N0} V/m where the second "
             + "device declares 1000, so this test is not demonstrating what a region is for");
     }
 
-    /// <summary>And inside the analyser, its own field is untouched by the neighbour.</summary>
+    /// <summary>And inside the analyzer, its own field is untouched by the neighbor.</summary>
     /// <remarks>
     /// The other half, and the one that would be easy to lose: a region that silenced an
-    /// element everywhere, or that leaked its neighbour inward, would pass the test above.
-    /// The second device is bounded too, so the analyser's own volume is exactly what a
-    /// document declaring the analyser alone would give.
+    /// element everywhere, or that leaked its neighbor inward, would pass the test above.
+    /// The second device is bounded too, so the analyzer's own volume is exactly what a
+    /// document declaring the analyzer alone would give.
     /// </remarks>
     [Fact]
-    public void TheAnalysersOwnVolumeIsUnchangedByTheNeighbour()
+    public void TheAnalyzersOwnVolumeIsUnchangedByTheNeighbor()
     {
         var (composed, _) = FieldAssembly.BuildReported(Compile(Document(bounded: true)));
 
@@ -171,7 +171,7 @@ public sealed class BeamlineCompositionTests(ITestOutputHelper output)
             worst = Math.Max(worst, Math.Sqrt(Vec3.Dot(a - b, a - b)));
         }
 
-        output.WriteLine($"worst difference inside the analyser: {worst:E1} V/m");
+        output.WriteLine($"worst difference inside the analyzer: {worst:E1} V/m");
 
         Assert.Equal(0.0, worst);
     }
@@ -199,14 +199,14 @@ public sealed class BeamlineCompositionTests(ITestOutputHelper output)
             output.WriteLine(warning.Message);
         }
 
-        // One per bounded element: the analyser and the second device.
+        // One per bounded element: the analyzer and the second device.
         Assert.Equal(2, steps.Count);
 
         Assert.All(steps, w => Assert.False(w.IsSuppressible));
 
         // Every one names the step in volts AND as a fraction of the beam, because a step
         // means nothing on its own: 100 V across a 10 V beam is a different instrument and
-        // across a 4 kV beam it is two and a half per cent.
+        // across a 4 kV beam it is two and a half percent.
         Assert.All(
             steps,
             w => Assert.Contains(" V on that boundary", w.Message, StringComparison.Ordinal));
@@ -336,18 +336,18 @@ public sealed class BeamlineCompositionTests(ITestOutputHelper output)
     [Fact]
     public void AnIonCrossingTheBoundaryFliesAnAcceleratingGapThenADrift()
     {
-        const double FieldVoltsPerMetre = 10000.0;
-        const double GapMetres = 0.020;
-        const double DetectorMetres = 0.100;
+        const double FieldVoltsPerMeter = 10000.0;
+        const double GapMeters = 0.020;
+        const double DetectorMeters = 0.100;
 
         var species = IonSpecies.FromMassToCharge(500.0, 1);
 
         var mass = species.MassSi;
         var charge = Math.Abs(species.ChargeSi);
 
-        var accelerate = Math.Sqrt(2.0 * mass * GapMetres / (charge * FieldVoltsPerMetre));
-        var speed = Math.Sqrt(2.0 * charge * FieldVoltsPerMetre * GapMetres / mass);
-        var expected = accelerate + ((DetectorMetres - GapMetres) / speed);
+        var accelerate = Math.Sqrt(2.0 * mass * GapMeters / (charge * FieldVoltsPerMeter));
+        var speed = Math.Sqrt(2.0 * charge * FieldVoltsPerMeter * GapMeters / mass);
+        var expected = accelerate + ((DetectorMeters - GapMeters) / speed);
 
         var bounded = Fly(GapDocument(bounded: true));
         var unbounded = Fly(GapDocument(bounded: false));

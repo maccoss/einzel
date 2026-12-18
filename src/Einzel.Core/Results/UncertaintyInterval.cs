@@ -10,7 +10,7 @@ namespace Einzel.Core.Results;
 /// <para>
 /// Required by GRD-1. There is deliberately no "exact" or "unknown" interval:
 /// an analytic result still has a numerical error bound, and a value whose
-/// uncertainty genuinely cannot be characterised should not be reported at all.
+/// uncertainty genuinely cannot be characterized should not be reported at all.
 /// A zero-width interval is representable, but only by stating it, which is a
 /// claim someone can be held to.
 /// </para>

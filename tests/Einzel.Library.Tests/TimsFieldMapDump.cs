@@ -73,7 +73,7 @@ public sealed class TimsFieldMapDump(ITestOutputHelper output)
         output.WriteLine("MAP mm,y_mm,phi_V");
 
         // 24 rows across the bore resolves the near-wall structure, which decays with a
-        // scale of pitch/2pi = 0.27 mm - so half-millimetre rows would alias exactly the
+        // scale of pitch/2pi = 0.27 mm - so half-millimeter rows would alias exactly the
         // feature this is dumped to show.
         for (var yi = 0; yi <= 24; yi++)
         {

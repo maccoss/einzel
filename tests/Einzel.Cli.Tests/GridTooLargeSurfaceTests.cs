@@ -115,7 +115,7 @@ public sealed class GridTooLargeSurfaceTests(ITestOutputHelper output) : IDispos
     /// The advice is what makes a refusal a recovery instruction (AGT-3), so it is tested the
     /// way it will be used. On this model the finest fitting size is 750 mm over 512 = 1.46484
     /// mm - a power-of-two boundary on the z axis - and x has its own at 752 mm over 512 =
-    /// 1.46875 mm, 0.27 per cent above it.
+    /// 1.46875 mm, 0.27 percent above it.
     /// A first version printed three figures, 1.47 mm, which crosses x's boundary too and names
     /// a mesh with half the nodes while calling it the finest that fits.
     /// </para>

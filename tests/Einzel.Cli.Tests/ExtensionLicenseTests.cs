@@ -5,25 +5,25 @@ using Xunit.Abstractions;
 namespace Einzel.Cli.Tests;
 
 /// <summary>
-/// LIC-2: extensions carry their own licences and the manager surfaces them.
+/// LIC-2: extensions carry their own licenses and the manager surfaces them.
 /// </summary>
 /// <remarks>
 /// <para>
 /// An extension is third-party code run against this engine, and LIC-1 is absolute about
 /// what may enter the default build. Somebody deciding whether to install one needs to
 /// know what it is offered under <i>before</i> they install it. The manifest carried trust
-/// level, versions and a compatible range, and nothing about the licence.
+/// level, versions and a compatible range, and nothing about the license.
 /// </para>
 /// <para>
-/// <b>The load-bearing half is the undeclared case.</b> A missing licence is exactly where
+/// <b>The load-bearing half is the undeclared case.</b> A missing license is exactly where
 /// care is needed, so it is reported as missing rather than omitted from the line —
 /// otherwise the one extension worth asking about looks like the ones that answered.
 /// </para>
 /// </remarks>
-public sealed class ExtensionLicenceTests(ITestOutputHelper output) : IDisposable
+public sealed class ExtensionLicenseTests(ITestOutputHelper output) : IDisposable
 {
     private readonly string _root = Path.Combine(
-        Path.GetTempPath(), "einzel-licence", Guid.NewGuid().ToString("N"));
+        Path.GetTempPath(), "einzel-license", Guid.NewGuid().ToString("N"));
 
     public void Dispose()
     {
@@ -71,15 +71,15 @@ public sealed class ExtensionLicenceTests(ITestOutputHelper output) : IDisposabl
         return manifest;
     }
 
-    /// <summary>A scaffolded extension declares a licence from the first minute.</summary>
+    /// <summary>A scaffolded extension declares a license from the first minute.</summary>
     /// <remarks>
     /// The same argument as <c>einzel init</c> writing a model that runs: a field that has
     /// to be added later is one that gets left out. An author who wants something other
-    /// than the repository's own licence edits one line, which is a better prompt than an
+    /// than the repository's own license edits one line, which is a better prompt than an
     /// absence.
     /// </remarks>
     [Fact]
-    public void AScaffoldedExtensionDeclaresItsLicence()
+    public void AScaffoldedExtensionDeclaresItsLicense()
     {
         Register("declared");
 
@@ -87,30 +87,30 @@ public sealed class ExtensionLicenceTests(ITestOutputHelper output) : IDisposabl
 
         Assert.Equal(0, listed.ExitCode);
 
-        var licence = JsonNode.Parse(listed.Stdout)!["extensions"]![0]!["licence"]?.GetValue<string>();
+        var license = JsonNode.Parse(listed.Stdout)!["extensions"]![0]!["license"]?.GetValue<string>();
 
-        output.WriteLine($"scaffolded licence: {licence}");
+        output.WriteLine($"scaffolded license: {license}");
 
-        Assert.Equal("Apache-2.0", licence);
+        Assert.Equal("Apache-2.0", license);
     }
 
     /// <summary>An extension that does not say is reported as not saying.</summary>
     /// <remarks>
     /// <para>
     /// <b>Null in the machine-readable form and words in the human one.</b> A placeholder
-    /// would let a caller mistake "did not declare one" for a licence it recognises, which
+    /// would let a caller mistake "did not declare one" for a license it recognizes, which
     /// is the failure this field exists to prevent — and it is the same rule this engine
     /// applies to an undefined measurement, mattering more here because the reader cannot
     /// recompute the answer for themselves.
     /// </para>
     /// <para>
-    /// The line has to say it too. Omitting the licence where there is none would make the
+    /// The line has to say it too. Omitting the license where there is none would make the
     /// undeclared extension the only one whose line is short, which is a difference nobody
     /// reads as a warning.
     /// </para>
     /// </remarks>
     [Fact]
-    public void AnExtensionThatDeclaresNoLicenceSaysSoRatherThanLookingLikeTheOthers()
+    public void AnExtensionThatDeclaresNoLicenseSaysSoRatherThanLookingLikeTheOthers()
     {
         var manifest = Register("silent");
 
@@ -119,8 +119,8 @@ public sealed class ExtensionLicenceTests(ITestOutputHelper output) : IDisposabl
         var document = JsonNode.Parse(original)!.AsObject();
 
         // Asserted, because a replacement that matched nothing would leave the scaffolded
-        // licence in place and this test would pass for the wrong reason.
-        Assert.True(document.Remove("licence"), "the scaffold should have written one to remove");
+        // license in place and this test would pass for the wrong reason.
+        Assert.True(document.Remove("license"), "the scaffold should have written one to remove");
 
         File.WriteAllText(manifest, document.ToJsonString());
 
@@ -134,7 +134,7 @@ public sealed class ExtensionLicenceTests(ITestOutputHelper output) : IDisposabl
         output.WriteLine(line.Trim());
 
         // Absent, not a placeholder.
-        Assert.Null(JsonNode.Parse(json.Stdout)!["extensions"]![0]!["licence"]);
+        Assert.Null(JsonNode.Parse(json.Stdout)!["extensions"]![0]!["license"]);
 
         // And visible, on the same line and in the same place as a declared one.
         Assert.Contains("NOT DECLARED", line, StringComparison.Ordinal);
@@ -147,7 +147,7 @@ public sealed class ExtensionLicenceTests(ITestOutputHelper output) : IDisposabl
     /// which without opening the manifest.
     /// </remarks>
     [Fact]
-    public void ADeclaredLicenceAndAMissingOneReadDifferently()
+    public void ADeclaredLicenseAndAMissingOneReadDifferently()
     {
         var manifest = Register("subject");
 
@@ -155,7 +155,7 @@ public sealed class ExtensionLicenceTests(ITestOutputHelper output) : IDisposabl
 
         var document = JsonNode.Parse(File.ReadAllText(manifest))!.AsObject();
 
-        Assert.True(document.Remove("licence"));
+        Assert.True(document.Remove("license"));
 
         File.WriteAllText(manifest, document.ToJsonString());
 

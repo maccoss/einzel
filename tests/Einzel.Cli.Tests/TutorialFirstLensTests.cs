@@ -565,7 +565,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
             return wrong;
         }
 
-        var midplane = Parameter("entranceLength") + Parameter("gap") + (Parameter("centreLength") / 2.0);
+        var midplane = Parameter("entranceLength") + Parameter("gap") + (Parameter("centerLength") / 2.0);
 
         void Stated(string sentence)
         {
@@ -577,7 +577,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
 
         string F(double value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
 
-        Stated($"{F(Parameter("entranceLength"), "0")} + {F(Parameter("gap"), "0")} + {F(Parameter("centreLength"), "0")}/2 = {F(midplane, "0")} mm");
+        Stated($"{F(Parameter("entranceLength"), "0")} + {F(Parameter("gap"), "0")} + {F(Parameter("centerLength"), "0")}/2 = {F(midplane, "0")} mm");
         Stated($"crosses the axis at **{F(focus[0].X, "0.0")} mm**");
         Stated($"the focal length is about {F(focus[0].X - midplane, "0")} mm");
         Stated($"moved upstream to **{F(focus[1].X, "0.0")} mm**");
@@ -598,17 +598,18 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
             wrong.Add($"the last run lands at {focus[3].X} mm and the first at {focus[0].X}: setting the parameters back did not give the model back");
         }
 
-        // "The warning is gone": the second solve, after the edit, carries none.
+        // The template solves with nothing to say, and the page's deliberate edit earns the
+        // warning it describes. Both matter: a newcomer's first solve must be clean.
         var solves = printed.Where(p => p.Command.Arguments[0] == "solve").ToList();
 
         if (solves.Count != 2
-            || !solves[0].Lines.Any(l => l.Contains("mesh.node-on-shared-face", StringComparison.Ordinal))
-            || solves[1].Lines.Any(l => l.StartsWith('[')))
+            || solves[0].Lines.Any(l => l.StartsWith('['))
+            || !solves[1].Lines.Any(l => l.Contains("mesh.node-on-shared-face", StringComparison.Ordinal)))
         {
-            wrong.Add("the page says the first solve warns of mesh.node-on-shared-face and the second, after the edit, does not");
+            wrong.Add("the page says the first solve is clean and the second, after the edit, warns of mesh.node-on-shared-face");
         }
 
-        Stated("The warning is gone.");
+        Stated("This model solves without a warning.");
 
         // "The 500 V and 600 V rows match the single runs in step 9."
         var scan = printed.First(p => p.Command.Arguments[0] == "scan").Lines;
@@ -848,12 +849,8 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
     /// A fenced block whose first line starts with <c>$ </c> is a session. A <c>json</c> block
     /// introduced by "Create `path`:" is a file to write. Any other <c>json</c> block is the
     /// first of a pair - what to find, then what to put there - in the model the prose last
-    /// named; "the `centre` electrode" in the prose means the text is looked for from that
+    /// named; "the `center` electrode" in the prose means the text is looked for from that
     /// electrode on, since the same line appears in every tube.
-    /// </para>
-    /// <para>
-    /// Where the page says to make "the same `maxY` change" again in a second model, the first
-    /// pair is applied to that model too.
     /// </para>
     /// </remarks>
     private static List<Item> Items(string page)
@@ -862,7 +859,6 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
         var blocks = Fence().Matches(page).Cast<Match>().ToList();
         var proseFrom = 0;
         string? pendingFind = null;
-        EditFile? first = null;
 
         foreach (var block in blocks)
         {
@@ -926,14 +922,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
                 Assert.True(named is not null || items.OfType<EditFile>().Any(), "an edit is described before any model is named");
 
                 var path = named?.Groups[1].Value ?? items.OfType<EditFile>().Last().Path;
-                var after = prose.Contains("`centre` electrode", StringComparison.Ordinal) ? "\"name\": \"centre\"" : null;
-
-                // "First, the same `maxY` change ... as in step 6": the first pair, on this model.
-                if (first is not null && prose.Contains("the same `maxY` change", StringComparison.Ordinal))
-                {
-                    items.Add(first with { Path = path, What = "the same maxY change as before" });
-                    after = null;
-                }
+                var after = prose.Contains("`center` electrode", StringComparison.Ordinal) ? "\"name\": \"center\"" : null;
 
                 items.Add(new EditFile(path, after, body, string.Empty, string.Empty));
                 continue;
@@ -943,7 +932,6 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
             var complete = open with { Replace = body, What = $"replaced {Normalize(pendingFind.Split('\n')[0])} ..." };
 
             items[^1] = complete;
-            first ??= complete;
             pendingFind = null;
         }
 

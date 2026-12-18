@@ -333,7 +333,7 @@ public sealed class RfIntegrationTests(ITestOutputHelper output)
 /// The authors simulated this in SIMION 8.1. That is the project thesis restated
 /// as a fact for the second time in these targets - the Ion Processor was
 /// simulated in an in-house package nobody outside the group can run, and this one
-/// in software behind a licence.
+/// in software behind a license.
 /// </para>
 /// </remarks>
 public sealed class RectangularWaveformTests(ITestOutputHelper output)
@@ -375,7 +375,7 @@ public sealed class RectangularWaveformTests(ITestOutputHelper output)
     public void ASquareWaveMovesTheCutOffToSevenOneTwo()
     {
         // The headline check. A switching drive is not a cosmetic change to a
-        // sinusoidal one: the boundary moves by more than twenty per cent, and an
+        // sinusoidal one: the boundary moves by more than twenty percent, and an
         // implementation that treated the waveform as a detail would land on 0.908
         // and look fine.
         const double Low = 0.4;

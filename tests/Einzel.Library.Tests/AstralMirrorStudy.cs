@@ -11,14 +11,14 @@ using Xunit.Abstractions;
 namespace Einzel.Library.Tests;
 
 /// <summary>
-/// The Astral analyser's ion mirror, at its published potentials.
+/// The Astral analyzer's ion mirror, at its published potentials.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>What is published and what is not.</b> Stewart et al. give the mirror's electrical
 /// design completely — five electrodes per mirror, "one grounded U0, one strongly
 /// accelerating to provide spatial focusing U1, and three reflecting U2–U4", with the
-/// potential of each as a coefficient of the nominal ion energy, optimised in simulation
+/// potential of each as a coefficient of the nominal ion energy, optimized in simulation
 /// to produce a flat time-of-flight over an interval of <b>4000 V ± 100 V</b>. What no
 /// paper states is the electrode <i>lengths</i>, which is what decides where those
 /// potential steps sit along the axis.
@@ -49,12 +49,12 @@ public sealed class AstralMirrorStudy(ITestOutputHelper output)
 
     /// <summary>
     /// Table 1's C coefficients: the potential of each electrode as a multiple of the
-    /// nominal ion energy, at the optimised working point (TE1 = TE2 = 0).
+    /// nominal ion energy, at the optimized working point (TE1 = TE2 = 0).
     /// </summary>
     /// <remarks>
     /// U0 is grounded and is the profile's entrance. U1 is strongly accelerating — negative
     /// for a positive ion, so the beam is sped up on entry, which is what provides the
-    /// spatial focusing. U2 is still below earth; U3 and U4 straddle the beam energy, so an
+    /// spatial focusing. U2 is still below ground; U3 and U4 straddle the beam energy, so an
     /// ion at the nominal 4 keV turns between them.
     /// </remarks>
     private static readonly string[] Names = ["stage1", "stage2", "stage3", "stage4"];
@@ -63,7 +63,7 @@ public sealed class AstralMirrorStudy(ITestOutputHelper output)
     /// The crowd-control paper's Table 1 as printed has U2 = -1.158. Both papers say in prose
     /// that electrodes 2 to 4 are positive, and fitting the four voltages to the design paper's
     /// published on-axis potential gives U2 positive at every board gap tried (+1.24 at 40 mm,
-    /// +1.76 at 50) while reproducing U1 to one per cent - so the table has one sign wrong.
+    /// +1.76 at 50) while reproducing U1 to one percent - so the table has one sign wrong.
     /// docs/astral-log.md section 62.
     /// </summary>
     private static readonly double[] Coefficients = [-1.840, +1.158, 0.916, 1.503];
@@ -94,7 +94,7 @@ public sealed class AstralMirrorStudy(ITestOutputHelper output)
 
     /// <summary>The published potentials, and where an ion turns in them.</summary>
     /// <remarks>
-    /// Before optimising anything: the potential set alone fixes the turning point, because
+    /// Before optimizing anything: the potential set alone fixes the turning point, because
     /// an ion of energy E turns where the potential reaches E/q whatever the lengths are.
     /// At the nominal 4 keV that is between U3 (3664 V) and U4 (6012 V), which is what a
     /// reflecting stage is for — and the check that the coefficients have been read with
@@ -186,7 +186,7 @@ public sealed class AstralMirrorStudy(ITestOutputHelper output)
     /// <para>
     /// <b>The inverse problem.</b> The potentials are published and fixed; the lengths are
     /// not published and are the design variables. What is asked of them is the property
-    /// the paper states its coefficients were optimised for — a flat time of flight over
+    /// the paper states its coefficients were optimized for — a flat time of flight over
     /// <b>4000 V ± 100 V</b> — expressed as the resolving power over exactly that window.
     /// </para>
     /// <para>
@@ -194,10 +194,10 @@ public sealed class AstralMirrorStudy(ITestOutputHelper output)
     /// t / 2dt and <see cref="MirrorPair"/> composes a periodic flight by multiplying one
     /// period, so both scale together and the ratio is the same at any count. That is the
     /// arithmetic-not-physics caveat recorded for the ion-processor handover, and here it
-    /// is what makes the search affordable: the optimisation runs on a single bounce.
+    /// is what makes the search affordable: the optimization runs on a single bounce.
     /// </para>
     /// <para>
-    /// Driven through the shipped optimiser over the template's own declared parameter
+    /// Driven through the shipped optimizer over the template's own declared parameter
     /// surface, rather than a search written here — the same machinery that recovered
     /// Denison's round-rod ratio to 1.14148.
     /// </para>
@@ -207,7 +207,7 @@ public sealed class AstralMirrorStudy(ITestOutputHelper output)
     {
         var document = ModelJson.Parse(DeviceTemplates.Read("astral-mirror"));
 
-        // Exactly the published window: 4000 +/- 100 V is +/- 2.5 per cent.
+        // Exactly the published window: 4000 +/- 100 V is +/- 2.5 percent.
         var spread = AcceptanceVolts / NominalEnergy;
 
         var objective = FiguresOfMerit.Evaluator("resolvingPower", energySpread: spread, ions: 9);
@@ -219,7 +219,7 @@ public sealed class AstralMirrorStudy(ITestOutputHelper output)
 
         var clock = System.Diagnostics.Stopwatch.StartNew();
 
-        var result = Optimiser.Run(
+        var result = Optimizer.Run(
             document,
             [
                 // THE STAGE THICKNESSES, not the depths. Searching the depths directly let
@@ -234,13 +234,13 @@ public sealed class AstralMirrorStudy(ITestOutputHelper output)
                 new DesignVariable("stage4", Quantity.From(5.0, "mm"), Quantity.From(120.0, "mm")),
             ],
             objective,
-            ObjectiveSense.Maximise,
-            OptimisationAlgorithm.NelderMead,
-            new OptimisationSettings { MaximumEvaluations = 240, Restarts = 1 });
+            ObjectiveSense.Maximize,
+            OptimizationAlgorithm.NelderMead,
+            new OptimizationSettings { MaximumEvaluations = 240, Restarts = 1 });
 
         output.WriteLine(string.Empty);
         output.WriteLine(
-            $"optimised             R = {result.Objective.Format("1")}  "
+            $"optimized             R = {result.Objective.Format("1")}  "
             + $"in {result.Evaluations} evaluations, {clock.Elapsed.TotalSeconds:F0} s"
             + $"{(result.Converged ? string.Empty : " (budget exhausted)")}");
 
@@ -259,7 +259,7 @@ public sealed class AstralMirrorStudy(ITestOutputHelper output)
         // the published set is not.
         // Deconstructed, because Measured offers no way to take the scalar alone
         // (GRD-1) - the envelope comes with it whether the caller wants it or not.
-        static double Millimetres(Core.Results.Measured measured)
+        static double Millimeters(Core.Results.Measured measured)
         {
             var (value, _, _, _) = measured;
             return value.In("mm");
@@ -268,7 +268,7 @@ public sealed class AstralMirrorStudy(ITestOutputHelper output)
         // Cumulative, which is what the template derives - and monotone by construction,
         // since every thickness is positive.
         var depths = Names
-            .Select(n => Millimetres(result.Best[n]))
+            .Select(n => Millimeters(result.Best[n]))
             .Aggregate(new List<double>(), (running, thickness) =>
             {
                 running.Add((running.Count > 0 ? running[^1] : 0.0) + thickness);
@@ -289,7 +289,7 @@ public sealed class AstralMirrorStudy(ITestOutputHelper output)
 
         Assert.True(
             optimum.SiValue > (before ?? 0.0),
-            $"the optimiser returned R = {optimum.SiValue:N0} against {before:N0} "
+            $"the optimizer returned R = {optimum.SiValue:N0} against {before:N0} "
             + "for the starting geometry, so the search found nothing");
     }
 }

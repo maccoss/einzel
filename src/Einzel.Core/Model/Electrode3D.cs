@@ -70,7 +70,7 @@ public enum CylinderAxis
 /// <remarks>
 /// One record with a shape discriminator rather than a hierarchy, for the same
 /// reason the two-dimensional one is: an unknown or misspelled shape produces a
-/// single clear error naming the permitted values, instead of a deserialiser
+/// single clear error naming the permitted values, instead of a deserializer
 /// exception naming a .NET type nobody has heard of.
 /// </remarks>
 public sealed record CompiledElectrode3D
@@ -165,34 +165,34 @@ public sealed record CompiledElectrode3D
     /// <summary>Which shape this is.</summary>
     public required Electrode3DShape Shape { get; init; }
 
-    /// <summary>Box bounds, in metres.</summary>
+    /// <summary>Box bounds, in meters.</summary>
     public double MinX { get; init; }
 
-    /// <summary>Box bounds, in metres.</summary>
+    /// <summary>Box bounds, in meters.</summary>
     public double MinY { get; init; }
 
-    /// <summary>Box bounds, in metres.</summary>
+    /// <summary>Box bounds, in meters.</summary>
     public double MinZ { get; init; }
 
-    /// <summary>Box bounds, in metres.</summary>
+    /// <summary>Box bounds, in meters.</summary>
     public double MaxX { get; init; }
 
-    /// <summary>Box bounds, in metres.</summary>
+    /// <summary>Box bounds, in meters.</summary>
     public double MaxY { get; init; }
 
-    /// <summary>Box bounds, in metres.</summary>
+    /// <summary>Box bounds, in meters.</summary>
     public double MaxZ { get; init; }
 
-    /// <summary>Sphere or cylinder centre, in metres.</summary>
-    public double CentreX { get; init; }
+    /// <summary>Sphere or cylinder center, in meters.</summary>
+    public double CenterX { get; init; }
 
-    /// <summary>Sphere or cylinder centre, in metres.</summary>
-    public double CentreY { get; init; }
+    /// <summary>Sphere or cylinder center, in meters.</summary>
+    public double CenterY { get; init; }
 
-    /// <summary>Sphere or cylinder centre, in metres.</summary>
-    public double CentreZ { get; init; }
+    /// <summary>Sphere or cylinder center, in meters.</summary>
+    public double CenterZ { get; init; }
 
-    /// <summary>Sphere or cylinder radius, in metres.</summary>
+    /// <summary>Sphere or cylinder radius, in meters.</summary>
     public double Radius { get; init; }
 
     /// <summary>Which axis a cylinder runs along.</summary>
@@ -233,7 +233,7 @@ public sealed record CompiledElectrode3D
     private bool SweepsFully =>
         Math.Abs(ToHalfTurns - FromHalfTurns) >= 2.0 - 1e-12;
 
-    /// <summary>Which axis a box is tilted about, through its own centre.</summary>
+    /// <summary>Which axis a box is tilted about, through its own center.</summary>
     public CylinderAxis TiltAxis { get; init; }
 
     /// <summary>How far a box is tilted about <see cref="TiltAxis"/>, in half turns.</summary>
@@ -242,10 +242,10 @@ public sealed record CompiledElectrode3D
     /// <b>Boxes only, and a small angle is the point.</b> Every primitive here is
     /// axis-aligned, which builds the devices the specification's table asks for and
     /// cannot express a plate that is deliberately <i>not</i> parallel to another. An
-    /// asymmetric-track analyser is exactly that: its two mirrors converge by a couple of
-    /// hundred microns over a third of a metre, and that convergence is the whole mechanism
+    /// asymmetric-track analyzer is exactly that: its two mirrors converge by a couple of
+    /// hundred microns over a third of a meter, and that convergence is the whole mechanism
     /// - it is what makes the drift decelerate and reverse. Without it the model is a
-    /// generic multi-reflection analyser wearing the right dimensions.
+    /// generic multi-reflection analyzer wearing the right dimensions.
     /// </para>
     /// <para>
     /// <b>Half turns rather than radians</b>, the convention the drive decomposition and the
@@ -256,7 +256,7 @@ public sealed record CompiledElectrode3D
     /// <para>
     /// <b>A tilt below one cell is resolved, not lost</b>, because the surface is a cut cell:
     /// Shortley-Weller stores how far a conductor is as a fraction of a cell, so a 200 um
-    /// convergence on a 1.2 mm mesh is carried rather than rasterised away. That is the same
+    /// convergence on a 1.2 mm mesh is carried rather than rasterized away. That is the same
     /// property that made the shape derivative in FLD-1 legible, met again.
     /// </para>
     /// </remarks>
@@ -268,7 +268,7 @@ public sealed record CompiledElectrode3D
     /// <summary>Takes a point into the box's own frame, where it is axis-aligned again.</summary>
     /// <remarks>
     /// The whole of what a tilt costs: rotate the query by minus the tilt about the box's
-    /// centre and every existing formula applies unchanged. Written this way rather than as
+    /// center and every existing formula applies unchanged. Written this way rather than as
     /// a new shape because a tilted box <i>is</i> a box - giving it its own signed-distance
     /// and first-entry code would be two implementations of one solid, which is how the two
     /// disagree later.
@@ -280,13 +280,13 @@ public sealed record CompiledElectrode3D
             return (x, y, z);
         }
 
-        var centreX = 0.5 * (MinX + MaxX);
-        var centreY = 0.5 * (MinY + MaxY);
-        var centreZ = 0.5 * (MinZ + MaxZ);
+        var centerX = 0.5 * (MinX + MaxX);
+        var centerY = 0.5 * (MinY + MaxY);
+        var centerZ = 0.5 * (MinZ + MaxZ);
 
-        var dx = x - centreX;
-        var dy = y - centreY;
-        var dz = z - centreZ;
+        var dx = x - centerX;
+        var dy = y - centerY;
+        var dz = z - centerZ;
 
         // Minus the tilt: the box is declared tilted, so a world point comes back by
         // rotating the other way.
@@ -297,27 +297,27 @@ public sealed record CompiledElectrode3D
         {
             CylinderAxis.X => (
                 x,
-                centreY + (dy * cos) + (dz * sin),
-                centreZ - (dy * sin) + (dz * cos)),
+                centerY + (dy * cos) + (dz * sin),
+                centerZ - (dy * sin) + (dz * cos)),
 
             CylinderAxis.Y => (
-                centreX + (dx * cos) - (dz * sin),
+                centerX + (dx * cos) - (dz * sin),
                 y,
-                centreZ + (dx * sin) + (dz * cos)),
+                centerZ + (dx * sin) + (dz * cos)),
 
             CylinderAxis.Z => (
-                centreX + (dx * cos) + (dy * sin),
-                centreY - (dx * sin) + (dy * cos),
+                centerX + (dx * cos) + (dy * sin),
+                centerY - (dx * sin) + (dy * cos),
                 z),
 
             _ => throw Unhandled(),
         };
     }
 
-    /// <summary>Lower end of a cylinder along its axis, in metres.</summary>
+    /// <summary>Lower end of a cylinder along its axis, in meters.</summary>
     public double Lower { get; init; }
 
-    /// <summary>Upper end of a cylinder along its axis, in metres.</summary>
+    /// <summary>Upper end of a cylinder along its axis, in meters.</summary>
     public double Upper { get; init; }
 
     /// <summary>The potential held, in volts. The DC part when driven.</summary>
@@ -336,7 +336,7 @@ public sealed record CompiledElectrode3D
     public bool IsDriven => Taps.Any(t => t.Amplitude != 0.0);
 
     /// <summary>
-    /// The smallest half-extent of this electrode, in metres.
+    /// The smallest half-extent of this electrode, in meters.
     /// </summary>
     /// <remarks>
     /// What decides how far a multigrid hierarchy may coarsen before the electrode
@@ -404,21 +404,21 @@ public sealed record CompiledElectrode3D
     /// contain one of its nodes.
     /// </summary>
     /// <remarks>
-    /// Its centre, which every one of these shapes is convex about. Used so that a
+    /// Its center, which every one of these shapes is convex about. Used so that a
     /// coarse multigrid level can still say the electrode is <em>there</em>: an
-    /// electrode that rasterises to no nodes at all has stopped being part of the
+    /// electrode that rasterizes to no nodes at all has stopped being part of the
     /// problem, and the coarse grid then solves a different one.
     /// </remarks>
-    public (double X, double Y, double Z) Centre
+    public (double X, double Y, double Z) Center
     {
         get
         {
-            var centre = SolidCentre;
+            var center = SolidCenter;
 
             // With no hole, or a hole that leaves the middle alone, the middle as it always was.
-            if (Holes.Count == 0 || SignedDistance(centre.X, centre.Y, centre.Z) < 0.0)
+            if (Holes.Count == 0 || SignedDistance(center.X, center.Y, center.Z) < 0.0)
             {
-                return centre;
+                return center;
             }
 
             // A hole through the middle - an aperture, which is what holes are mostly for -
@@ -428,7 +428,7 @@ public sealed record CompiledElectrode3D
             const int Steps = 9;
 
             var (minX, minY, minZ, maxX, maxY, maxZ) = Bounds;
-            var best = centre;
+            var best = center;
             var depth = 0.0;
 
             for (var i = 0; i < Steps; i++)
@@ -456,18 +456,18 @@ public sealed record CompiledElectrode3D
     }
 
     /// <summary>The middle of the shape as declared, its holes not yet cut.</summary>
-    private (double X, double Y, double Z) SolidCentre => Shape switch
+    private (double X, double Y, double Z) SolidCenter => Shape switch
     {
-        Electrode3DShape.Sphere => (CentreX, CentreY, CentreZ),
+        Electrode3DShape.Sphere => (CenterX, CenterY, CenterZ),
 
         Electrode3DShape.Box => (
             0.5 * (MinX + MaxX), 0.5 * (MinY + MaxY), 0.5 * (MinZ + MaxZ)),
 
         Electrode3DShape.Cylinder => Axis switch
         {
-            CylinderAxis.X => (0.5 * (Lower + Upper), CentreY, CentreZ),
-            CylinderAxis.Y => (CentreX, 0.5 * (Lower + Upper), CentreZ),
-            _ => (CentreX, CentreY, 0.5 * (Lower + Upper)),
+            CylinderAxis.X => (0.5 * (Lower + Upper), CenterY, CenterZ),
+            CylinderAxis.Y => (CenterX, 0.5 * (Lower + Upper), CenterZ),
+            _ => (CenterX, CenterY, 0.5 * (Lower + Upper)),
         },
         Electrode3DShape.Prism => ToWorld(
             0.5 * (Lower + Upper),
@@ -476,13 +476,13 @@ public sealed record CompiledElectrode3D
 
         Electrode3DShape.Revolve => RevolveCenter(),
 
-        Electrode3DShape.Mesh => MeshCentre(),
+        Electrode3DShape.Mesh => MeshCenter(),
 
         _ => throw Unhandled(),
     };
 
     /// <summary>The middle of a mesh's box in its file's frame, put where the part is.</summary>
-    private (double X, double Y, double Z) MeshCentre()
+    private (double X, double Y, double Z) MeshCenter()
     {
         var x = 0.5 * (Surface.MinX + Surface.MaxX);
         var y = 0.5 * (Surface.MinY + Surface.MaxY);
@@ -513,10 +513,10 @@ public sealed record CompiledElectrode3D
             OffsetX + (Scale * box.MaxX), OffsetY + (Scale * box.MaxY), OffsetZ + (Scale * box.MaxZ));
     }
 
-    /// <summary>The smallest box containing this electrode, in metres.</summary>
+    /// <summary>The smallest box containing this electrode, in meters.</summary>
     /// <remarks>
     /// <para>
-    /// Beside <see cref="Centre"/> and <see cref="CharacteristicSize"/>, and here for the
+    /// Beside <see cref="Center"/> and <see cref="CharacteristicSize"/>, and here for the
     /// same reason: a caller that needs to know where an electrode <em>is</em> must ask the
     /// electrode rather than switch on its shape, or architecture invariant 2 is broken one
     /// caller at a time and a fourth shape needs a change in every one of them.
@@ -533,8 +533,8 @@ public sealed record CompiledElectrode3D
         Bounds => Shape switch
     {
         Electrode3DShape.Sphere => (
-            CentreX - Radius, CentreY - Radius, CentreZ - Radius,
-            CentreX + Radius, CentreY + Radius, CentreZ + Radius),
+            CenterX - Radius, CenterY - Radius, CenterZ - Radius,
+            CenterX + Radius, CenterY + Radius, CenterZ + Radius),
 
         Electrode3DShape.Box => TiltedBounds(),
 
@@ -544,16 +544,16 @@ public sealed record CompiledElectrode3D
         Electrode3DShape.Cylinder => Axis switch
         {
             CylinderAxis.X => (
-                Math.Min(Lower, Upper), CentreY - Radius, CentreZ - Radius,
-                Math.Max(Lower, Upper), CentreY + Radius, CentreZ + Radius),
+                Math.Min(Lower, Upper), CenterY - Radius, CenterZ - Radius,
+                Math.Max(Lower, Upper), CenterY + Radius, CenterZ + Radius),
 
             CylinderAxis.Y => (
-                CentreX - Radius, Math.Min(Lower, Upper), CentreZ - Radius,
-                CentreX + Radius, Math.Max(Lower, Upper), CentreZ + Radius),
+                CenterX - Radius, Math.Min(Lower, Upper), CenterZ - Radius,
+                CenterX + Radius, Math.Max(Lower, Upper), CenterZ + Radius),
 
             _ => (
-                CentreX - Radius, CentreY - Radius, Math.Min(Lower, Upper),
-                CentreX + Radius, CentreY + Radius, Math.Max(Lower, Upper)),
+                CenterX - Radius, CenterY - Radius, Math.Min(Lower, Upper),
+                CenterX + Radius, CenterY + Radius, Math.Max(Lower, Upper)),
         },
 
         _ => throw Unhandled(),
@@ -566,17 +566,17 @@ public sealed record CompiledElectrode3D
     /// Every shape-dispatching member here names all three cases and throws on the
     /// rest, rather than letting one of them stand as a default. Defaults were how
     /// two of them came to disagree - the size switch fell through to a box and the
-    /// centre switch to a sphere - and a fourth shape would have been sized as one
-    /// thing and centred as another with no diagnostic anywhere. Unreachable through
+    /// center switch to a sphere - and a fourth shape would have been sized as one
+    /// thing and centered as another with no diagnostic anywhere. Unreachable through
     /// the document format, which rejects an unknown shape at parse.
     /// </remarks>
     private ArgumentOutOfRangeException Unhandled() =>
         new(nameof(Shape), Shape, "unhandled electrode shape");
 
     /// <summary>Whether a point lies within this electrode's conductor.</summary>
-    /// <param name="x">x, in metres.</param>
-    /// <param name="y">y, in metres.</param>
-    /// <param name="z">z, in metres.</param>
+    /// <param name="x">x, in meters.</param>
+    /// <param name="y">y, in meters.</param>
+    /// <param name="z">z, in meters.</param>
     /// <returns><see langword="true"/> when inside or on the surface.</returns>
     public bool Contains(double x, double y, double z) => Contains(x, y, z, 0.0);
 
@@ -691,7 +691,7 @@ public sealed record CompiledElectrode3D
     /// work in the box's own frame and need nothing; a bounding box is a statement in world
     /// coordinates and genuinely grows. Rotating a half-extent about an axis mixes the other
     /// two, and the extent of the result is the sum of their absolute contributions - which
-    /// is exact rather than a bound, since a box's corners realise it.
+    /// is exact rather than a bound, since a box's corners realize it.
     /// </remarks>
     private (double MinX, double MinY, double MinZ, double MaxX, double MaxY, double MaxZ)
         TiltedBounds()
@@ -708,9 +708,9 @@ public sealed record CompiledElectrode3D
             return (lowX, lowY, lowZ, highX, highY, highZ);
         }
 
-        var centreX = 0.5 * (lowX + highX);
-        var centreY = 0.5 * (lowY + highY);
-        var centreZ = 0.5 * (lowZ + highZ);
+        var centerX = 0.5 * (lowX + highX);
+        var centerY = 0.5 * (lowY + highY);
+        var centerZ = 0.5 * (lowZ + highZ);
 
         var halfX = 0.5 * (highX - lowX);
         var halfY = 0.5 * (highY - lowY);
@@ -728,18 +728,18 @@ public sealed record CompiledElectrode3D
         };
 
         return (
-            centreX - halfX, centreY - halfY, centreZ - halfZ,
-            centreX + halfX, centreY + halfY, centreZ + halfZ);
+            centerX - halfX, centerY - halfY, centerZ - halfZ,
+            centerX + halfX, centerY + halfY, centerZ + halfZ);
     }
 
     /// <summary>
     /// Signed distance to this electrode's surface: negative inside, positive
     /// outside, zero on it.
     /// </summary>
-    /// <param name="x">x, in metres.</param>
-    /// <param name="y">y, in metres.</param>
-    /// <param name="z">z, in metres.</param>
-    /// <returns>The signed distance, in metres.</returns>
+    /// <param name="x">x, in meters.</param>
+    /// <param name="y">y, in meters.</param>
+    /// <param name="z">z, in meters.</param>
+    /// <returns>The signed distance, in meters.</returns>
     /// <remarks>
     /// With <see cref="Holes"/> this is the larger of the solid's distance and the negated
     /// distance of each hole. Its sign is exact - negative in the metal, positive in a hole
@@ -766,9 +766,9 @@ public sealed record CompiledElectrode3D
         {
             case Electrode3DShape.Sphere:
             {
-                var dx = x - CentreX;
-                var dy = y - CentreY;
-                var dz = z - CentreZ;
+                var dx = x - CenterX;
+                var dy = y - CenterY;
+                var dz = z - CenterZ;
 
                 return Math.Sqrt((dx * dx) + (dy * dy) + (dz * dz)) - Radius;
             }
@@ -799,8 +799,8 @@ public sealed record CompiledElectrode3D
             {
                 var (along, a, b) = Resolve(x, y, z);
 
-                var da = a - CentreOf(0);
-                var db = b - CentreOf(1);
+                var da = a - CenterOf(0);
+                var db = b - CenterOf(1);
 
                 var radial = Math.Sqrt((da * da) + (db * db)) - Radius;
                 var axial = Math.Max(Lower - along, along - Upper);
@@ -821,7 +821,7 @@ public sealed record CompiledElectrode3D
                 // The exact distance to an extrusion: the outline's own signed distance in
                 // the cross-section and the slab's along the axis, combined as a box's
                 // two-dimensional and axial parts are. Exact because the outline's
-                // distance is exact, which is what lets a slot a quarter of a millimetre
+                // distance is exact, which is what lets a slot a quarter of a millimeter
                 // wide be a cut cell along the whole length of a rod.
                 var (along, a, b) = Resolve(x, y, z);
                 var across = PolygonDistance(a, b);
@@ -855,12 +855,12 @@ public sealed record CompiledElectrode3D
     /// <summary>
     /// Where a segment first enters this electrode's conductor, as a fraction of it.
     /// </summary>
-    /// <param name="fromX">Segment start x, in metres.</param>
-    /// <param name="fromY">Segment start y, in metres.</param>
-    /// <param name="fromZ">Segment start z, in metres.</param>
-    /// <param name="toX">Segment end x, in metres.</param>
-    /// <param name="toY">Segment end y, in metres.</param>
-    /// <param name="toZ">Segment end z, in metres.</param>
+    /// <param name="fromX">Segment start x, in meters.</param>
+    /// <param name="fromY">Segment start y, in meters.</param>
+    /// <param name="fromZ">Segment start z, in meters.</param>
+    /// <param name="toX">Segment end x, in meters.</param>
+    /// <param name="toY">Segment end y, in meters.</param>
+    /// <param name="toZ">Segment end z, in meters.</param>
     /// <returns>The fraction at which the conductor is first met, or null when missed.</returns>
     /// <remarks>
     /// Entry rather than crossing, and closed form rather than bisection, for the
@@ -1050,9 +1050,9 @@ public sealed record CompiledElectrode3D
 
             case Electrode3DShape.Sphere:
                 return Quadratic(
-                    fromX - CentreX, toX - fromX,
-                    fromY - CentreY, toY - fromY,
-                    fromZ - CentreZ, toZ - fromZ,
+                    fromX - CenterX, toX - fromX,
+                    fromY - CenterY, toY - fromY,
+                    fromZ - CenterZ, toZ - fromZ,
                     Radius, 0.0, out low, out high);
 
             case Electrode3DShape.Cylinder:
@@ -1061,8 +1061,8 @@ public sealed record CompiledElectrode3D
                 var (toAlong, toA, toB) = Resolve(toX, toY, toZ);
 
                 if (!Quadratic(
-                    fromA - CentreOf(0), toA - fromA,
-                    fromB - CentreOf(1), toB - fromB,
+                    fromA - CenterOf(0), toA - fromA,
+                    fromB - CenterOf(1), toB - fromB,
                     0.0, 0.0,
                     Radius, slack, out var radialLow, out var radialHigh))
                 {
@@ -1210,12 +1210,12 @@ public sealed record CompiledElectrode3D
         _ => (z, x, y),
     };
 
-    /// <summary>The cylinder centre's component across its axis.</summary>
-    private double CentreOf(int which) => Axis switch
+    /// <summary>The cylinder center's component across its axis.</summary>
+    private double CenterOf(int which) => Axis switch
     {
-        CylinderAxis.X => which == 0 ? CentreY : CentreZ,
-        CylinderAxis.Y => which == 0 ? CentreX : CentreZ,
-        _ => which == 0 ? CentreX : CentreY,
+        CylinderAxis.X => which == 0 ? CenterY : CenterZ,
+        CylinderAxis.Y => which == 0 ? CenterX : CenterZ,
+        _ => which == 0 ? CenterX : CenterY,
     };
 
     /// <summary>The inverse of <see cref="Resolve"/>: an (along, a, b) triple back in world axes.</summary>
@@ -1558,7 +1558,7 @@ public sealed record CompiledElectrode3D
     /// <para>
     /// <b>Closed form, because every edge of the profile revolves into a quadric.</b> A
     /// slanted edge sweeps a cone, one parallel to the axis a cylinder, one perpendicular to
-    /// it an annular disc - and a segment meets each of those at the roots of a quadratic.
+    /// it an annular disk - and a segment meets each of those at the roots of a quadratic.
     /// So this is the prism's method with the edge lines replaced by the surfaces they turn
     /// into: find every crossing exactly, then decide each interval between consecutive
     /// crossings at its midpoint, since between two crossings the segment is wholly inside
@@ -1630,7 +1630,7 @@ public sealed record CompiledElectrode3D
             // An outline is written as expressions, so a face meant to be flat comes out flat
             // only to rounding: the C-trap's inner rod has its last hyperbola vertex at
             // 3.0000000000000009 mm meeting a corner at 3.0000000000000001, an edge sloping by
-            // 8.7e-19 m. Compared with zero that is not a disc but a cone of slope 2e15, whose
+            // 8.7e-19 m. Compared with zero that is not a disk but a cone of slope 2e15, whose
             // quadratic is so ill-conditioned that the root is lost and the crossing simply
             // disappears. The same rod's other face WAS exactly flat, because -rodHalfWidth and
             // the run's first vertex round the same way - so one side of a mirror-symmetric
@@ -1641,7 +1641,7 @@ public sealed record CompiledElectrode3D
 
             if (Math.Abs(dh) <= 1e-12 * scale)
             {
-                // An annular disc: one plane, met once, at a radius the edge has to span.
+                // An annular disk: one plane, met once, at a radius the edge has to span.
                 if (dAlong == 0.0)
                 {
                     continue;

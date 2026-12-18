@@ -19,11 +19,11 @@ namespace Einzel.Library.Tests;
 /// measures what is being left out, on the device whose capacity question raised it.
 /// </para>
 /// <para>
-/// One Poisson solve on the instrument's own mesh, with every electrode earthed and the
+/// One Poisson solve on the instrument's own mesh, with every electrode grounded and the
 /// packet's charge as the source, is the packet's field with its images in it. At the middle
 /// of a round packet the packet's own field is nothing by symmetry, so the field there is the
 /// images' alone. The first test holds that reading to a closed form: a line charge between
-/// two earthed planes. The second reads it in the linear ion trap's cross-section.
+/// two grounded planes. The second reads it in the linear ion trap's cross-section.
 /// </para>
 /// <para>
 /// A cross-section's packet is a line: charge per unit length along the rods. That is the
@@ -81,7 +81,7 @@ public sealed class ImageChargeStudy(ITestOutputHelper output)
     private static double OwnPeakField(double sigma) => 0.4513 * LineCharge / (2.0 * Math.PI * Epsilon0 * sigma);
 
     /// <summary>
-    /// A line charge between two earthed planes: the field at the charge is its images', and
+    /// A line charge between two grounded planes: the field at the charge is its images', and
     /// their sum is a cotangent.
     /// </summary>
     /// <remarks>
@@ -95,7 +95,7 @@ public sealed class ImageChargeStudy(ITestOutputHelper output)
     [InlineData(5.0)]
     [InlineData(10.0)]
     [InlineData(20.0)]
-    public void ALineChargeBetweenEarthedPlanesFeelsItsImages(double millimeters)
+    public void ALineChargeBetweenGroundedPlanesFeelsItsImages(double millimeters)
     {
         const double Height = 0.04;
         const double HalfWidth = 0.16;
@@ -145,7 +145,7 @@ public sealed class ImageChargeStudy(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// <para>
-    /// A round wire of charge at distance <c>d</c> from the axis of an earthed pipe of radius
+    /// A round wire of charge at distance <c>d</c> from the axis of a grounded pipe of radius
     /// <c>R</c> is pulled outward by <c>lambda d / (2 pi epsilon0 (R^2 - d^2))</c>. Four
     /// hyperbolic rods with gaps between them are not a pipe, and the closed form is printed
     /// beside the measurement for scale, not asserted.
@@ -163,7 +163,7 @@ public sealed class ImageChargeStudy(ITestOutputHelper output)
         var model = ModelValidator.Validate(ModelJson.Parse(DeviceTemplates.Read("linear-ion-trap"))).Model!;
         var declared = model.Fields.Single(f => f.Solve is not null).Solve!;
 
-        // Every conductor earthed: the charge is the only thing in the solve.
+        // Every conductor grounded: the charge is the only thing in the solve.
         var solve = declared with
         {
             Electrodes = [.. declared.Electrodes.Select(e => e with { Potential = 0.0, Taps = [] })],

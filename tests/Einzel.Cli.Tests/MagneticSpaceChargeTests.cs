@@ -47,7 +47,7 @@ public sealed class MagneticSpaceChargeTests : IDisposable
     }
 
     /// <summary>
-    /// The corpus's cyclotron example with a cloud: a disc of ions a millimeter across, all
+    /// The corpus's cyclotron example with a cloud: a disk of ions a millimeter across, all
     /// launched along +x from the plane x = 0 at one speed, pushing on each other.
     /// </summary>
     private static JsonObject Cyclotron(string method, long population, bool longitudinal, double spreadMm = 1.0)
@@ -132,7 +132,7 @@ public sealed class MagneticSpaceChargeTests : IDisposable
 
         // And the run says the packet was pushed: the magnet did not quietly send it down the
         // independent-ion path.
-        Assert.Contains("spacecharge.modelled", run.Stdout, StringComparison.Ordinal);
+        Assert.Contains("spacecharge.modeled", run.Stdout, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class MagneticSpaceChargeTests : IDisposable
         document["sequence"] = JsonNode.Parse(
             """
             [
-              { "name": "thermalise", "duration": { "value": 1, "unit": "us" }, "mode": "diffusion" },
+              { "name": "thermalize", "duration": { "value": 1, "unit": "us" }, "mode": "diffusion" },
               { "name": "fly", "duration": { "value": 49, "unit": "us" }, "mode": "trajectory" }
             ]
             """);

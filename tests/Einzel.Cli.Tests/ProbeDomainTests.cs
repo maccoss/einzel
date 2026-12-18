@@ -62,7 +62,7 @@ public sealed class ProbeDomainTests : IDisposable
         string.Create(CultureInfo.InvariantCulture, $"{{\"value\": {value:R}, \"unit\": \"{unit}\"}}");
 
     /// <summary>
-    /// A cross-section from -12.7 to 0.3 mm in x and 0 to 9 mm in y: bounds whose millimetre values
+    /// A cross-section from -12.7 to 0.3 mm in x and 0 to 9 mm in y: bounds whose millimeter values
     /// do not all round-trip, and one (the 0.3 mm face) whose last grid node lands an ulp short of
     /// the declared face. A 100 V plate inside makes the field at every face non-zero; a 50 V plate
     /// runs out through the top face, past the domain.
@@ -181,7 +181,7 @@ public sealed class ProbeDomainTests : IDisposable
     public void TheCompositeExportsFarFacesAreTheSolvedFaces()
     {
         // The default box comes from the SI bounds themselves, so the last layer is the face. Through
-        // a millimetre round trip the 9 mm top face landed beyond the domain, and the grid-short
+        // a millimeter round trip the 9 mm top face landed beyond the domain, and the grid-short
         // 0.3 mm face was read as outside: both far layers were written as zeros.
         var model = FaceModel();
         var vti = Export(model, "--step-mm", "0.5");
@@ -217,7 +217,7 @@ public sealed class ProbeDomainTests : IDisposable
         Assert.True(lastX > 1.0, $"the x = 0.3 mm face reads {lastX} V/m");
         Assert.True(lastY > 1.0, $"the y = 9 mm face reads {lastY} V/m");
 
-        // The millimetre box hands back the same faces under the probe's own conversion, so a box
+        // The millimeter box hands back the same faces under the probe's own conversion, so a box
         // taken from it (as a later caller does) is not an ulp beyond the domain either.
         var (mmMin, mmMax) = probe.DomainMm()!.Value;
         var (siMin, siMax) = probe.DomainSi()!.Value;
@@ -279,7 +279,7 @@ public sealed class ProbeDomainTests : IDisposable
         var probe = FieldProbe.Open(model);
         var (min, max) = probe.DomainMm()!.Value;
 
-        // The box spans both mirrors, so a point a millimetre inside each end is a mirror image of
+        // The box spans both mirrors, so a point a millimeter inside each end is a mirror image of
         // the other and holds the same potential. Over the declared half alone the two points are
         // a cap and a midpoint, nowhere near each other.
         var near = probe.At(0, new Vec3(min.X + 1.0, 0.0, 0.0), 0.0);
@@ -288,7 +288,7 @@ public sealed class ProbeDomainTests : IDisposable
         Assert.Equal("ok", far.Status);
         Assert.Equal(near.PotentialV!.Value, far.PotentialV!.Value, 9);
 
-        // Five metres off, the mirror pair has nothing to say, and the probe must say so rather than
+        // Five meters off, the mirror pair has nothing to say, and the probe must say so rather than
         // report a 0 V, 0 V/m "ok" that reads as a measurement of vacuum.
         using var document = Probe(model, "--at-mm", "5000,0,0");
         Assert.Equal("outside-domain", Row(document).GetProperty("status").GetString());
@@ -365,9 +365,9 @@ public sealed class ProbeDomainTests : IDisposable
         var probe = FieldProbe.Open(FaceModel("turned", tiltHalfTurns: 0.25));
         var solve = probe.Model.Fields[0].Solve!;
         var tilt = new Einzel.Fields.RotatedField(
-            Einzel.Fields.FieldFreeSpace.Instance, solve.TiltHalfTurns, solve.TiltCentreX, solve.TiltCentreZ);
+            Einzel.Fields.FieldFreeSpace.Instance, solve.TiltHalfTurns, solve.TiltCenterX, solve.TiltCenterZ);
 
-        static Vec3 Mm(Vec3 metres) => new(metres.X * 1e3, metres.Y * 1e3, metres.Z * 1e3);
+        static Vec3 Mm(Vec3 meters) => new(meters.X * 1e3, meters.Y * 1e3, meters.Z * 1e3);
 
         // The plate spans x from -8 to -4 mm and y from 3 to 6 mm in its own frame, and runs
         // along that frame's z. A point on its mid-line, turned into the world, where the plate
@@ -429,7 +429,7 @@ public sealed class ProbeDomainTests : IDisposable
 
         // A surface's path, which asks for no name.
         var probe = FieldProbe.Open(model);
-        var point = FieldProbe.MillimetresToMetres(new Vec3(-1.5, 11.0, 0.0));
+        var point = FieldProbe.MillimetersToMeters(new Vec3(-1.5, 11.0, 0.0));
         Assert.Equal(ProbeStatus.OutsideDomain, probe.SamplePotential(in point, 0.0, false, out _, out _, out _, out _, out _));
         Assert.Equal(ProbeStatus.OutsideDomain, probe.Sample(in point, 0.0, out _, out _));
 
@@ -460,10 +460,10 @@ public sealed class ProbeDomainTests : IDisposable
         // Per point, doubled only where both halves answer: the declared box is -20 to 20 mm and
         // its image 10 to 50 mm, so they overlap from 10 to 20 mm. Doubled everywhere, an
         // overshoot past 40 V beside the jaw at x = 0 went unflagged under a bound of 80 V.
-        Assert.Equal((0.0, 40.0), probe.AppliedRangeAt(FieldProbe.MillimetresToMetres(new Vec3(-15.0, 5.0, 0.0)), 0.0, cycleMean: false));
-        Assert.Equal((0.0, 80.0), probe.AppliedRangeAt(FieldProbe.MillimetresToMetres(new Vec3(12.0, 5.0, 0.0)), 0.0, cycleMean: false));
-        Assert.Equal((0.0, 40.0), probe.AppliedRangeAt(FieldProbe.MillimetresToMetres(new Vec3(40.0, 5.0, 0.0)), 0.0, cycleMean: false));
-        Assert.Equal((0.0, 0.0), probe.AppliedRangeAt(FieldProbe.MillimetresToMetres(new Vec3(70.0, 5.0, 0.0)), 0.0, cycleMean: false));
+        Assert.Equal((0.0, 40.0), probe.AppliedRangeAt(FieldProbe.MillimetersToMeters(new Vec3(-15.0, 5.0, 0.0)), 0.0, cycleMean: false));
+        Assert.Equal((0.0, 80.0), probe.AppliedRangeAt(FieldProbe.MillimetersToMeters(new Vec3(12.0, 5.0, 0.0)), 0.0, cycleMean: false));
+        Assert.Equal((0.0, 40.0), probe.AppliedRangeAt(FieldProbe.MillimetersToMeters(new Vec3(40.0, 5.0, 0.0)), 0.0, cycleMean: false));
+        Assert.Equal((0.0, 0.0), probe.AppliedRangeAt(FieldProbe.MillimetersToMeters(new Vec3(70.0, 5.0, 0.0)), 0.0, cycleMean: false));
 
         // And the surface holds each node to its own bound.
         var (surface, _, _) = SurfaceCommand.Sample(path, new SurfaceRequest(Plane: "xy", BoxMm: [-19, -9, 49, 9], Samples: 69));

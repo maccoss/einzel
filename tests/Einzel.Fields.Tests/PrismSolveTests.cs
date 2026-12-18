@@ -44,9 +44,9 @@ public sealed class PrismSolveTests(ITestOutputHelper output)
         };
 
         Assert.Equal(box.Bounds, prism.Bounds);
-        Assert.Equal(box.Centre.X, prism.Centre.X, 15);
-        Assert.Equal(box.Centre.Y, prism.Centre.Y, 15);
-        Assert.Equal(box.Centre.Z, prism.Centre.Z, 15);
+        Assert.Equal(box.Center.X, prism.Center.X, 15);
+        Assert.Equal(box.Center.Y, prism.Center.Y, 15);
+        Assert.Equal(box.Center.Z, prism.Center.Z, 15);
 
         var random = new Random(20260906);
         var worst = 0.0;

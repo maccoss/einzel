@@ -11,12 +11,12 @@ namespace Einzel.Transport.Collisions;
 /// figure 4 makes a requirement rather than a benefit above 10^-2 mbar: "the
 /// neutral jet off the inlet capillary drags ions and frequently dominates the
 /// axial DC gradient". A jet is not uniform across a ring stack, and a funnel
-/// modelled in a gas that moves all in one piece is a funnel whose gas is not
+/// modeled in a gas that moves all in one piece is a funnel whose gas is not
 /// doing what a funnel's gas does.
 /// </para>
 /// <para>
 /// Einzel consumes a velocity field; it does not compute one. That boundary is
-/// deliberate and is the same one §17 draws around visualisation: computing a
+/// deliberate and is the same one §17 draws around visualization: computing a
 /// compressible flow through a differentially pumped stack is a CFD problem, and a
 /// half-hearted one inside an ion-optics engine would be worse than none because
 /// it would look like an answer.
@@ -27,7 +27,7 @@ namespace Einzel.Transport.Collisions;
 /// into the timing budget over a hundred thousand cell crossings. That argument
 /// does not transfer: the gas velocity's derivative is never used, it enters the
 /// drift-diffusion flux as a value at a face, and a CFD field arrives with its own
-/// discretisation error far above anything the interpolant adds.
+/// discretization error far above anything the interpolant adds.
 /// </para>
 /// <para>
 /// <strong>Clamped outside, and the overhang is measurable.</strong> A flow that
@@ -46,8 +46,8 @@ public sealed class SampledGasFlow : IGasFlow
     /// <param name="countX">Nodes along x, at least one.</param>
     /// <param name="countY">Nodes along y.</param>
     /// <param name="countZ">Nodes along z.</param>
-    /// <param name="originSi">Position of node (0,0,0), in metres.</param>
-    /// <param name="spacingSi">Node spacing, in metres. Zero on an axis with one node.</param>
+    /// <param name="originSi">Position of node (0,0,0), in meters.</param>
+    /// <param name="spacingSi">Node spacing, in meters. Zero on an axis with one node.</param>
     /// <param name="values">
     /// Three components per node, x fastest then y then z - the order VTK reads an
     /// extent in and the order this engine writes one.
@@ -103,10 +103,10 @@ public sealed class SampledGasFlow : IGasFlow
     /// <inheritdoc/>
     public double FastestSpeedSi { get; }
 
-    /// <summary>The lower corner of the sampled region, in metres.</summary>
+    /// <summary>The lower corner of the sampled region, in meters.</summary>
     public Vec3 MinimumSi => _grid.MinimumSi;
 
-    /// <summary>The upper corner, in metres.</summary>
+    /// <summary>The upper corner, in meters.</summary>
     public Vec3 MaximumSi => _grid.MaximumSi;
 
     /// <inheritdoc/>
@@ -125,7 +125,7 @@ public sealed class SampledGasFlow : IGasFlow
     /// <summary>
     /// How much of a box lies outside the sampled region, as a volume fraction.
     /// </summary>
-    /// <param name="minimumSi">Lower corner of the box, in metres.</param>
+    /// <param name="minimumSi">Lower corner of the box, in meters.</param>
     /// <param name="maximumSi">Upper corner.</param>
     /// <returns>Zero when the box is wholly inside, one when it is wholly outside.</returns>
     /// <remarks>
