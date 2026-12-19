@@ -6070,6 +6070,10 @@ against ourselves**: the benchmark resolves the difference between the collision
 says which way a hybrid potential would have to lean. A speed-dependent cross section - hard
 core plus polarization - is the next physics this device asks for, and it is one function.
 
+**Superseded on 2026-12-19.** With 200 ions a point on independent collision streams the 50
+percent points are 314 / 383 / 450 kHz and 500 for Langevin, and the two models do not bracket
+the measurement below 500 kHz. The current curves are in `docs/literature-targets.md` §5.
+
 ## 78. Transmission against RF amplitude: the threshold lands on the measurement
 
 The other published curve, Kim et al. 2000 Figure 6 (as reproduced in Kelly et al. 2010):

@@ -6250,3 +6250,21 @@ where the handlers are attached. And **a window checked by clicking its buttons 
 its picture checked**: the gestures were verified live once, when they were written, and
 every later look at the window used the toolbar and the panels. After a change to a window's
 layout, drag in it.
+
+## An explanation is easiest to write for a result nobody has repeated
+
+Twelve ions a species said that lowering the helium pressure in a linear ion trap broadened its
+peaks from 0.62 to 1.44 u. Four pages of this project carried that number with a mechanism (the
+gas damps each ion's phase before the excitation grows it) and a resolution (the published
+instrument must have been retuned). Run again with 96 ions, on two seeds and with the old slot
+as well as the new, there is no broadening. The mechanism was never tested; it only fitted.
+
+Two more went the same way on the same night. "The two collision models bracket the measured
+curve at every frequency" was written from 20 ions a point, beside a table in which the
+measurement lay under both models at four of seven. And a comparison quoted as 1.45 times apart
+had lost 92 percent of its density at the sides of its box, with a warning saying so on the run.
+
+The rules: **before explaining a difference, repeat it on a second seed**, which costs one run
+where the explanation costs a page that others will cite. **Read a summary sentence against its
+own table**, row by row. And where a figure is quoted from a run that carried a warning, quote
+the warning or fix what it names first.

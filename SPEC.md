@@ -151,7 +151,7 @@ Einzel. **That, rather than a date, is the trigger.**
 | 2 | An update offered, deferred, later accepted | **Not met** — no update mechanism |
 | 3 | Mathieu diagram reproduced | Met twice — ideal field q = 0.90684, solved round rods q = 0.90525 |
 | 3 | Quadrupole transmission against resolution | **Met** — the band closes onto the tabulated apex q = 0.70600, R rising 1.6 to 15.6, both edges bisected to ACC-6 |
-| 3 | Funnel transmission against a published benchmark | **Met, with stated caveats, on the PNNL 100-electrode funnel.** Both published curves on one template, one per transport mode: Kim et al. 2000's transmission against RF amplitude in the diffusive mode (threshold ~14 Vpp against a measured 16, nothing tuned; the plateau's absolute 65 % is not compared, since space charge and the inlet are not modeled), and Page et al. 2006's low-m/z cutoff in the collision-by-collision mode (mechanism, shape and gradient ordering reproduced; hard spheres 17–22 % low in frequency, Langevin on the measurement, the two bracketing the curve). `docs/literature-targets.md` §5; handoff 76–78. |
+| 3 | Funnel transmission against a published benchmark | **Met, with stated caveats, on the PNNL 100-electrode funnel.** Both published curves on one template, one per transport mode: Kim et al. 2000's transmission against RF amplitude in the diffusive mode (threshold ~14 Vpp against a measured 16, nothing tuned; the plateau's absolute 65 % is not compared, since space charge and the inlet are not modeled), and Page et al. 2006's low-m/z cutoff in the collision-by-collision mode (mechanism, shape and gradient ordering reproduced; hard spheres 20–26 % low in frequency, Langevin on the measurement at the cutoff and too slow above it; 200 ions a point, re-measured 2026-12-19). `docs/literature-targets.md` §5; handoff 76–78. |
 | 3 | Cross-mode agreement in the overlap band | Met — 0.49 standard errors |
 | 4 | Trap sequences (§21 lists them under Phase 4) | **Partly met on a published trap.** The 2002 LTQ cross-section as `linear-ion-trap`: resonance ejection at the paper's working point, and a mass-selective-instability scan at its 5,555 u/s giving unit resolution from m/z 195 to 1522 as the paper claims; the ramp is a phase staircase, the axial sections are not modeled, and passage through the ejection slot depends on a slot profile the paper does not give. Amendment 37; `docs/literature-targets.md` §2. |
 
@@ -3025,11 +3025,18 @@ published numbers.
   plateau excursion, which takes a derivative or difference across energy and so shares member
   zero's stream at every offset on purpose (common random numbers;
   `TheEnergyScanSharesOneCollisionStreamAcrossOffsets`). The solver-behavior version is 4. Re-measured values,
-  and the two tests that had passed by luck, are in the changelog entry. **Not
-  re-measured** (hours each): the linear-ion-trap and Stellar scan figures, the slot
-  exit-optics table, the capacity and Kohn-theorem runs, the low-pressure retuning, the
-  einzel-lens gallery's gas series, the PNNL funnel cutoff, and `einzel compare` at 82.8 Td.
-  **Open, found on the way: `einzel preview` flies a gas model in vacuum and says nothing.**
+  and the two tests that had passed by luck, are in the changelog entry. The
+  figures left over then were **re-measured on 2026-12-19**, and two conclusions changed. *The
+  Velos pressure alone does not broaden a linear-ion-trap peak*: 0.62 to 1.44 u at m/z 524 had
+  been published from twelve ions, and 96 ions on two seeds give 0.57 and 0.73 u at the LTQ's
+  pressure against 0.55 and 0.51 at the Velos's. *The 82.8 Td comparison is 1.25 times apart
+  and not 1.45*: its density grid lost 92 percent of the ions at its sides. Also re-measured,
+  conclusions unchanged: the scan widths at four masses, the retuning, the Stellar scans (144
+  ions), the PNNL cutoff (200 ions a point; the two collision models do not bracket the
+  measurement below 500 kHz, as had been written) and the lens gallery's gas series. **Not
+  re-measured**: the capacity and Kohn-theorem runs (days), and the slot exit-optics table,
+  whose slot shape the template no longer has. `einzel preview`, which flew a gas model in
+  vacuum when this was written, flies it through the gas since the pictures were fixed.
 - ~~**The focusing coefficients' envelope understates the higher orders**~~ - **done,
   2026-12-06.** `FocusingMeasured` carried `ResidualOfFit / spread` as the 68% half-width of
   c1, c2 and c3 alike. `FocusingAnalysis.Fit` now returns `StandardErrors` from the fit's
@@ -4503,10 +4510,10 @@ the UI and render threads.
     linear in it and checked at the midpoint, refused for an analytic element or a diffusive
     phase, on a cross-section and on a volume solve alike; a ramped RF flies an ion to 2 µm
     of a forty-step staircase against 240 µm from the held control; ~~**the dual-pressure comparison retuned**~~ -
-    **done**: with the 2002 excitation held, the Velos analyzer pressure alone broadens
-    m/z 524 from 0.62 to 1.44 u, and half the excitation brings it back to 0.62, so the
-    2009 paper's gain is a retuning and a gentler excitation is the part of it that
-    matters; ~~**the axial structure**~~ - **done**, with a `prism` primitive (the 2-D
+    **done, and redone on 2026-12-19**: with the 2002 excitation held, the Velos analyzer
+    pressure alone changes nothing consistent (an earlier 1.44 u at m/z 524 did not
+    reproduce), and at half the excitation the lower pressure is the sharper, 0.32 and 0.27 u
+    against 0.42 and 0.39, so the 2009 paper's gain needs its retuning; ~~**the axial structure**~~ - **done**, with a `prism` primitive (the 2-D
     polygon given a length) so the same hyperbolic slotted half-rods make the paper's three
     12 / 37 / 12 mm sections in `linear-ion-trap-3d`: the end sections 3 V above the center
     make a 2.9 V well holding a 300 K ion within 8.7 mm, where the excitation is uniform to
@@ -4562,7 +4569,7 @@ the UI and render threads.
     is the ejection across the slot and the cloud's axial extent, which the volume trap holds
     and the cross-section cannot. **The Stellar's own trap** is in hand
     (Remes 2024) and shipped as `stellar-ion-trap`; its scan at the paper's four rates gives
-    a floor of 0.15-0.33 u against the paper's 0.35-1.0 Th, the broadenings the instrument
+    a floor of 0.13-0.33 u against the paper's 0.35-1.0 Th, the broadenings the instrument
     has (a millimeter cloud, amplitude noise, real machining) being absent from the template.
 
 8. **Two templates were rebuilt from their real electrodes, and what is left in the C-trap is
@@ -4803,9 +4810,9 @@ the UI and render threads.
        0.150 to 0.140 us; the funnel's single ion 28.779 to 28.648 us and its exit radius
        1.588 to 2.446 mm. **That last number was never mesh-converged**: the same ion leaves
        at 1.59, 2.41, 2.45, 0.02 and 0.66 mm for mesh shifts of 0, 0.05, 0.1, 0.2 and 0.3 of a
-       cell, arriving every time (`docs/pressure.md`). **Not re-measured**: the PNNL funnel's
-       low-m/z cutoff (a hand study in trajectory mode, already a realization on older
-       collision streams).
+       cell, arriving every time (`docs/pressure.md`). The PNNL funnel's
+       low-m/z cutoff was re-measured on the moved mesh on 2026-12-19 (`docs/literature-targets.md`
+       §5).
      - *The einzel lens, 148*: **done, 2026-12-17**, the same solve to the bit. It had been left
        because the first tutorial taught the reader to clear it; the tutorial now has the reader
        cause it on purpose and put it right, so a newcomer's first solve says nothing
