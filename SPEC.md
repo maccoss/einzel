@@ -24,16 +24,16 @@ that has drifted is worse than none, because it is trusted.
 
 | | Requirements |
 | --- | --- |
-| **Met**, with evidence | 82 |
-| **Partial**, with a stated gap | 14 |
-| **Not built** | 20 |
+| **Met**, with evidence | 84 |
+| **Partial**, with a stated gap | 18 |
+| **Not built** | 14 |
 | **Unverified** — plausible but unmeasured | 2 |
 | Total tagged in r06 | 118 |
 
-A count is a weak summary and it flatters the project: **fourteen of the 20 not
-built are the update mechanism and distribution**, which is one assembly that does
-not exist, while the 82 met are spread across the parts that carry numbers. The
-useful reading is the register, not the total.
+A count is a weak summary: seven of the 14 not built are the update mechanism's version floor,
+its pins and its reports, four are the Python runtime and the in-process extension runner, two
+are Gmsh, and the 84 met are spread across the parts that carry numbers. The useful reading is the
+register, not the total.
 
 **This table had drifted badly, and a test now counts it.** It read 64 / 14 / 37 / 3
 against an actual 78 / 14 / 22 / 4, and described the shell and MCP as "whole
@@ -68,10 +68,10 @@ Einzel.Compute      the SIMD and ILGPU dispatch layer (CMP-1, PERF-5)
 ```
 
 `Einzel.Update` (the launch-time release check, staging, and the installer's hooks) arrived
-with the installer and has met a stub feed only: 26.2.0 is the first release published, so GRD-11's
-defect taint has not yet compared a version against a published floor. **The `UPD-*` register rows
-below still read Not built and have not been re-statused against it** (found 2026-12-05; each
-row needs its own evidence, which is its own change). The shell exists with nine of
+with the installer and has met a stub feed only. No version has been published, so nothing has
+updated from one release to another, and GRD-11's defect taint has no published floor to
+compare against. The `UPD-*` and `DST-1` rows below were brought up to date against it on
+2026-12-19. The shell exists with nine of
 §16's eleven views built and two partly built - the sequence editor shows a timeline
 without editing it, and the animation timeline has no scrubbing - and the update notice is
 one of the nine (see [the shell section](#the-shell-and-the-rest-of-16)).
@@ -94,10 +94,10 @@ followed.
 | Phase | Planned scope | Actual |
 | --- | --- | --- |
 | **1** · Spine, project, CLI | Model, units, symmetry, DC solver, superposition, tricubic, integrator, schema, errors, result objects, manifests, CLI, VTU | **Complete**, and its acceptance is met: ACC-1 on a reflectron, the memo's mirror pair tracked end to end, GRD-1 enforced with no bypass, an agent building a DC model from prose |
-| **2** · Extensions, sweeps, shell, figures | Both extension runners, examples corpus v1, sensitivity fields, tolerance MC, optimization, ILGPU, WPF shell, `Einzel.Render`, installer, update mechanism | **Split.** Sweeps, sensitivity fields, both optimizers, the sandboxed extension runner and `Einzel.Render` are done. The in-process runner, ILGPU, the shell, the installer, the update mechanism and **the examples corpus** are not |
+| **2** · Extensions, sweeps, shell, figures | Both extension runners, examples corpus v1, sensitivity fields, tolerance MC, optimization, ILGPU, WPF shell, `Einzel.Render`, installer, update mechanism | **Split.** Sweeps, sensitivity fields, both optimizers, the sandboxed extension runner and `Einzel.Render` are done. The shell, the examples corpus, the installer and the launch-time update check followed later. The in-process runner and ILGPU are not built |
 | **3** · RF and pressure | Time-domain RF, statistical diffusion, collision models, gas velocity import, sequencer, space charge, Class B analysis, density export | **Scope complete.** Every named deliverable is built, gas velocity import included. What is left is on the acceptance side: the funnel benchmark needs a §23 decision and an affordable driven diffusive step. **Class B is complete** - the secular spectrum against the Mathieu characteristic exponent, and isolation efficiency against notch width on an arbitrary waveform that recovers the published digital cut-off |
-| **4** · Traps, animation, MCP | Waveform excitation, multi-notch isolation, trap sequences, device library, animation, MCP | Trap sequences and the device library are largely done ahead of schedule. Waveforms, animation and MCP are not started |
-| **5** · Generalize and release | BEM, MSH interchange, CAD import, public repository | Not started |
+| **4** · Traps, animation, MCP | Waveform excitation, multi-notch isolation, trap sequences, device library, animation, MCP | Trap sequences and the device library are largely done ahead of schedule. Waveform excitation, animation and the live-session server are built |
+| **5** · Generalize and release | BEM, MSH interchange, CAD import, public repository | CAD import (STL and STEP) and the public repository are done. BEM and MSH are not started |
 
 **Why it went this way, and whether that was right.** The order has been driven by
 *what makes the physics real* rather than by phase boundaries — each increment
@@ -112,29 +112,25 @@ principle is that "the schema and the CLI are Phase 1 deliverables… which de-r
 the thesis early", and the corpus EX-1 asks for is the other half of that: an agent
 has no Einzel forum posts or example files in its training data, and shipping
 models it can pull into context is the counter. For most of the project one model
-of thirty existed; the corpus now holds thirty-nine, gated on every change (the examples-corpus
-entry of *What to do next*). **What remains is distribution**: **82 of the 118
-requirements are met**, and fourteen of the twenty-one that are not built at all
-are the update mechanism and distribution. Nobody can install this.
+of thirty existed; the corpus now holds forty-four, gated on every change (the examples-corpus
+entry of *What to do next*). What was left after that was distribution, and it is built: an installer, portable
+archives and an update check, waiting for the first published release.
 
 ### The phase ORDER no longer describes the work, and that is deliberate
 
 The table below says how each phase's acceptance criteria stand, and they are largely met. What
 it does not say is that **the phases were not done in order**. r06 puts the installer and the
-update mechanism in Phase 2; they are the largest unbuilt block in the register, while Phases 3
-and 4 are substantially done and pieces of 5 are too.
+update mechanism in Phase 2; they were built last, after Phases 3 and 4 were substantially done
+and pieces of 5 were too.
 
 **The reason is that distribution is worth nothing until there is a second user.** Packaging an
 engine whose numbers are still being established would have spent Phase 2 on the one deliverable
 no one could yet use, and the sequencing principle r06 states for itself - seams first, the
-agent thesis de-risked early - is what actually governed. Fourteen of the twenty-one not-built
-requirements are `UPD-*` and `DST-*`, which is one assembly that does not exist rather than
-fourteen scattered gaps.
+agent thesis de-risked early - is what actually governed.
 
-**What this note is for.** A reader who takes the phase order literally concludes the project is
-behind on Phase 2 and goes to build an installer. It is not behind; it deferred one block on
-purpose, and the block moves to the front the moment somebody other than its author needs to run
-Einzel. **That, rather than a date, is the trigger.**
+**What this note is for.** A reader who takes the phase order literally would have concluded for
+most of the project that it was behind on Phase 2. It was not behind; it deferred one block on
+purpose, and built it when somebody other than its author was going to run Einzel.
 
 ### Phase acceptance, checked
 
@@ -148,10 +144,10 @@ Einzel. **That, rather than a date, is the trigger.**
 | 2 | PERF-6 with the FLD-2 residual inside ACC-1 | Partial — the residual behaves (quadratic, (δ/L)²), the full campaign has not been run |
 | 2 | Memo §6 items 1, 2 and 9 answered | Item 1 answered. 2 and 9 not worked up |
 | 2 | A publication-quality vector figure generated headlessly in CI | Met |
-| 2 | An update offered, deferred, later accepted | **Not met** — no update mechanism |
+| 2 | An update offered, deferred, later accepted | Partly met — each step is built and tested against a stand-in feed; a real one needs two published releases |
 | 3 | Mathieu diagram reproduced | Met twice — ideal field q = 0.90684, solved round rods q = 0.90525 |
 | 3 | Quadrupole transmission against resolution | **Met** — the band closes onto the tabulated apex q = 0.70600, R rising 1.6 to 15.6, both edges bisected to ACC-6 |
-| 3 | Funnel transmission against a published benchmark | **Met, with stated caveats, on the PNNL 100-electrode funnel.** Both published curves on one template, one per transport mode: Kim et al. 2000's transmission against RF amplitude in the diffusive mode (threshold ~14 Vpp against a measured 16, nothing tuned; the plateau's absolute 65 % is not compared, since space charge and the inlet are not modeled), and Page et al. 2006's low-m/z cutoff in the collision-by-collision mode (mechanism, shape and gradient ordering reproduced; hard spheres 17–22 % low in frequency, Langevin on the measurement, the two bracketing the curve). `docs/literature-targets.md` §5; handoff 76–78. |
+| 3 | Funnel transmission against a published benchmark | **Met, with stated caveats, on the PNNL 100-electrode funnel.** Both published curves on one template, one per transport mode: Kim et al. 2000's transmission against RF amplitude in the diffusive mode (threshold ~14 Vpp against a measured 16, nothing tuned; the plateau's absolute 65 % is not compared, since space charge and the inlet are not modeled), and Page et al. 2006's low-m/z cutoff in the collision-by-collision mode (mechanism, shape and gradient ordering reproduced; hard spheres 20–26 % low in frequency, Langevin on the measurement at the cutoff and too slow above it; 200 ions a point, re-measured 2026-12-19). `docs/literature-targets.md` §5; handoff 76–78. |
 | 3 | Cross-mode agreement in the overlap band | Met — 0.49 standard errors |
 | 4 | Trap sequences (§21 lists them under Phase 4) | **Partly met on a published trap.** The 2002 LTQ cross-section as `linear-ion-trap`: resonance ejection at the paper's working point, and a mass-selective-instability scan at its 5,555 u/s giving unit resolution from m/z 195 to 1522 as the paper claims; the ramp is a phase staircase, the axial sections are not modeled, and passage through the ejection slot depends on a slot profile the paper does not give. Amendment 37; `docs/literature-targets.md` §2. |
 
@@ -2648,8 +2644,8 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `DST-1` | Windows: a per-user installer requiring no administrator rights, so it works on a locked-down instrument PC, published as an asset on the GitHub release. | Not built, and **deferred indefinitely** | The portable zip needs no installer, and r06's rationale for this one - a locked-down instrument PC - is speculative rather than observed. The reason the assets are self-contained is the one that survives: somebody who wants to model an ion optic should not first have to install a .NET SDK. Together with the twelve UPD rows this is thirteen of the unbuilt requirements, all resting on the same unobserved need. |
-| `DST-2` | Portable zip alongside, for machines where installing is not permitted. | **Met** | `einzel-cli-win-x64.zip`, 37 MB, and `einzel-shell-win-x64.zip`, 80 MB, both self-contained: they carry their own runtime, so nothing is installed and nothing has to be. The shell is a separate asset because it brings the WPF desktop runtime and is two and a half times the download; somebody running an agent loop on a build server should not pay for a window they will never open. Verified end to end by a dispatch run of the release workflow. |
+| `DST-1` | Windows: a per-user installer requiring no administrator rights, so it works on a locked-down instrument PC, published as an asset on the GitHub release. | Partial | Built and not yet published. `release.yml` packs a per-user installer with Velopack, refuses to publish without it, and a dry run of the workflow built it. Installed by hand it goes to `%LocalAppData%`, asks for no administrator rights, and puts the window in the Start menu and `einzel` on the user's PATH; `Einzel.Update.Tests` holds the PATH edit and that the workflow and the app agree on package, channel and repository. It becomes Met when a release carrying it is published. It was once recorded here as deferred indefinitely. |
+| `DST-2` | Portable zip alongside, for machines where installing is not permitted. | **Met** | `einzel-cli-win-x64.zip`, 37 MB, and `einzel-shell-win-x64.zip`, 80 MB, both self-contained: they carry their own runtime, so nothing is installed and nothing has to be. The shell is a separate asset because it is two and a half times the download; somebody running an agent loop on a build server should not pay for a window they will never open. Verified end to end by a dispatch run of the release workflow. |
 | `DST-3` | Linux: a tarball, engine and CLI only. No installer and no silent updater. | **Met** | `einzel-cli-linux-x64.tar.gz`, 35 MB, the command line and the MCP server, self-contained. No installer and no updater exist for it to have, and `PORTABLE.txt` inside the archive says so along with UPD-2 and UPD-9's guarantees that it never contacts the network. |
 | `DST-4` | SHA256SUMS.txt published with every release. | **Met** | One file, computed in a single job over the assets as they will actually be published, rather than per-job and concatenated - sums generated beside each build would be sums of files nobody can prove are these files. |
 | `DST-5` | Releases are built by CI on a version tag. Nothing distributed is ever built locally. | **Met** | `.github/workflows/release.yml`, on `v*`. The tag is the human decision; everything after it happens on a clean checkout. The suite runs on both platforms as the gate (the CI workflow does not trigger on tags), and then **the published binary is run before it is shipped** - `--version`, `doctor`, `init`, `run`, `test`, `schema` - which checks the thing being distributed rather than the thing being built. The release is created as a **draft**: a tag says build this, and publishing binaries is a separate act by somebody who has looked. A malformed tag is refused rather than stamped onto an asset (three guards: shape, prerelease suffix, component count). |
@@ -2675,7 +2671,7 @@ in a table.
 | `EXT-5` | Large arrays cross by shared memory with an Arrow or raw-buffer layout, never by JSON. | Not built | Large arrays still cross as JSON. No shared memory, no Arrow layout. |
 | `EXT-6` | A vendored interpreter ships with the application. | Not built | An interpreter is **discovered**, not vendored. `einzel doctor` says so rather than passing it off. |
 | `EXT-7` | Outputs are attributed per | Partial | A deliberate JSON Schema subset - type, required, properties, items, enum, numeric bounds - because a full implementation would put remote `$ref` resolution inside a sandbox whose point is having no network. Unrecognized keywords are ignored rather than refused. |
-| `EXT-8` | Before an update is applied, the updater reports which installed extensions fall outside the new engine's compatible range. The cleanest extension of all ... | Not built | Needs the updater, which does not exist. |
+| `EXT-8` | Before an update is applied, the updater reports which installed extensions fall outside the new engine's compatible range. The cleanest extension of all ... | Not built | The updater exists and does not report it. `einzel ext list` names the extensions the *running* engine cannot run; the report asked for is against the one about to be installed. |
 
 ### Field subsystem (§10)
 
@@ -2705,7 +2701,7 @@ in a table.
 | `GRD-8` | Spending is deliberate Any operation exceeding a configurable cost threshold requires a prior estimate. | **Met** | `einzel estimate` takes **a study as well as a model**, which is the operation anyone actually plans against - short by the evaluation count before, and silently. A diffusive run's step is computable exactly and predicted 901 against 901 actual. A trajectory run's is path-dependent, so it is **measured by a short pilot flight** rather than omitted: the whole flight where it finishes inside the window, otherwise scaled and declared a floor. The solve rate is measured on **this machine, on this geometry** - a hardcoded constant put the C-trap's 5.9 s solve at 1.81 s. End to end: **6.25 s estimated against 7.06 s actual** on a volume model, where the same model was 1.81 s before. A study's flight is sampled across its own declared range, since evaluation cost varies **2.2x** along a scan that crosses a focus; on that scan the estimate is **0.76x of wall clock and 0.89x of the computation**, the difference being process start, which is excluded and said to be. Pilots repeat while repeating is cheap and report the cheapest, which took the rate's run-to-run spread from a factor of two to **2 percent**. **The mesh is reported too**: each axis rounds its interval count up to a power of two, so cost is a step function of the cell size - a 635 x 48 x 350 mm analyzer at a requested 1 mm gets 0.62 x 0.75 x 0.68 mm and 34.2 M nodes, and 1.5 mm costs **7.9x less**. The suggested size is evaluated with the grid's own arithmetic and asserted to deliver what it promises, because a rule of thumb offered 1.24 mm, which lands on the boundary and gives the identical mesh. **What one evaluation IS depends on the transport**: the ordinary case solves once and flies `members` ions, but a diffusive run steps a density and a space-charge run advances the packet in lockstep, so for those the model's own cost already IS one evaluation and multiplying it by the ion count charges twice - for a diffusive model, for trajectories that mode does not produce. Process start is excluded and said to be. **`members` is what one evaluation of the named figure flies, not the study's ion count** - the registry carries a `FlightBasis` per figure and the estimate asks it, so `flightTime` costs its three-rung convergence ladder rather than a 21-ion ensemble. Billing every figure the ion count put a 2000-draw reflectron sweep at **29 s against a measured 1.08 s**, and an agent in the acceptance run shrank its study to get past it; an unrecognized figure falls back to the ensemble count, the conservative direction. **The threshold is now configurable** (`--threshold <seconds>`), which the requirement asked for and which was a constant, and the refusal says in its first clause that the study is not blocked - only `estimate` exits 3. **And an operation past the gate now reports while it runs**: the requirement covers deciding whether to start and said nothing about the hours after, so a run the gate priced at four hours then went silent for four hours. `einzel run --progress` says where it is every thirty seconds by default and leaves a checkpoint that survives the process; see Amendment 44. **And it no longer prices a run that cannot happen**: the Astral at a 1 mm cell is 68.3 M nodes against a 64 M limit, and `estimate` reported 35 minutes and exited 3 on the cost gate for a solve `run` would refuse. The limit is one constant (`VolumeMesh.MaximumNodes`) read by the validator and by the solver's allocation guard, and `estimate` validates first, so it meets the same `GRID_TOO_LARGE` refusal rather than a second copy of the limit. See Amendment 33. **The memory figure is measured.** The solver states what each solve holds beside its arrays (`SolveMemoryModel`), with each coarse level charged at the size its grid really is: **149.5 bytes a node** on the Galerkin hierarchy and **48.8** on the rediscretized one on a deep grid (46.5 with no coarse level), **135.25** on a plane, **8** more for each basis channel before the last, and **248** a density node, once per species, for a diffusive run - explicit, implicit or ramped through a sequence - with **56** more a species for a cycle-averaged well's cache, **4** once for the conductors' map where a solved element has electrodes, and **8** for each instant the density is recorded at (`einzel estimate --snapshots`) - so the Astral at a 1 mm cell needs **9.5 GiB**. Cut links are stored over their cut arms, and how many arms are cut depends on the geometry while the statement does not rasterize, so that term is billed as an allowance - a quarter of a cut arm a node against the densest shipped template's 0.217 - which `CutArmAllowanceTests` measures every shipped volume template inside; a denser geometry is under-billed by 16 bytes a cut arm past it. The figure is the **live set**, which is what has to fit. `SolveMemoryTests` pins the figures, band 0.90 to 1.02, and `FirstTierMemoryTests` holds them with nothing ever promoted by the JIT. `DiffusiveMemoryTests` pins every term of the diffusive statement the same way, each in the configuration that has it - plain, implicit, ramped through a sequence, driven, recording instants, a mixture, a mixture with a self-field - as a slope between two grids and as what it adds to the run without it, and measures a run four times in one process to hold that nothing is kept from one run into the next. **Every memory test reads the live set from inside the build, and none samples**: a live set can only rise at an allocation, so the solvers and the density run allocate every per-node array through one allocator (`GridArrays`, in `Einzel.Core`, public to allocate through and internal to watch) and the test reads there, on the build's own thread, in a child process pinned fully optimized with a controlled environment and a workstation, non-concurrent collector, forcing a full collection wherever the live set could pass what has already been read. A case that fails, runs past its own time or takes its child down fails by name and alone, and the cases after it are measured by a fresh child. `GridArraySourceTests` compiles the engine's sources and follows the size of every allocation back to where it comes from: storage for bare numbers is refused unless its size is shown to be a count of things, and storage for things only if its size is shown to be a grid's - by the whole rule in `Einzel.Fields`, `Einzel.Transport` and `Einzel.Io`, which allocate by the node what a solve or a run holds, and by its first half in `Einzel.Commands`, whose sizes mostly arrive from outside it; 438 allocations are judged and four listed. An allocation on a thread other than the measuring one is recorded and fails the measurement by name. Each reading is an interval read two ways, from the process and from the build alone - its grid arrays followed by weak handles - so another thread allocating beside it moves neither end, and an edge the interval straddles fails as inconclusive by name; it passes in Debug and Release alike. Measured: slopes of 146.95 to 146.97 against 146.97 on the Galerkin slabs, 44.98 to 45.00 against 44.98 on a rediscretized sphere, 43.87 to 43.88 against 43.87 on a thin grid, and 135.34 to 135.36 against 135.25 on a plane; 247.89 to 248.11 against 248 for a diffusive run on a drift tube, 251.87 to 252.13 against 252 in a bore, 247.84 to 248.16 implicit, 250.93 to 252.34 against 252 ramped, 303.86 to 304.14 against 304 driven, 279.88 to 280.12 against 280 recording four instants, 495.91 to 496.09 against 496 for two species and 565.19 to 565.39 against 566 with their self-field; 150.8 on the Astral at 4 mm against 151.3 stated; a second volume channel 8.0 against 8. How the figure was found to be a fifth of the truth, and the defects measuring it found, are in `docs/changelog.md`. The 64 M-node limit is recorded as the wrong kind of rule for memory, which is a property of the machine rather than the document; `docs/cli.md`. **A study's memory is one evaluation's times the evaluations in flight**, and was billed as one: a scan or sweep runs up to `maxParallelism` - one per processor by default - at once, each solving its own field, so a sixteen-way scan was billed a sixteenth. The estimate now reports `inFlight` and the product, asked of the drivers themselves (`ParameterScan.InFlight`, `ToleranceStudy.InFlight`, one `Parallelism.Degree` that their loops run at), and `StudyInFlightTests` runs both drivers with an evaluator that counts the calls inside it at once: 2, 3 and one per processor for three scans and 2 and 3 for two sweeps, matching, at a `maxParallelism` low enough that a driver ignoring it would show on a four-core runner. **And each evaluation is billed at the dearest end of the study's range**, as its flight already was sampled: the shipped mirror pair's solve runs to half the separation, so even a 700 to 800 mm scan crosses a power of two in the mesh and its far end holds twice the nominal. **Mean-field space charge is billed** - 62 bytes a density node, once whatever the species count, 70 for a mixture - where its own remarks said "a mean-field solve adds its own grids" and nothing was charged: measured at 61.0 to 61.5 on 129 by 129 grids and 61.2 to 61.4 on 257 by 257, Cartesian and cylindrical, and pinned by `DiffusiveMemoryTests` through a real run. A run of one step reads 25 of it, because the first Poisson solve precedes the stepping loop; the test asserts a refresh inside it. **And wherever the run steps a density**, not only where the model's own mode is diffusive: a trajectory model whose sequence enters a diffusive phase is billed the density's working set and its recorded instants (`tube-entered`, 247.84 to 248.18 against 248), and each mode is costed over its own phases from one decomposition (`Spans`) that the pilot, the stepping, the basis and a study all read - half a flight in each mode costs 0.5000 of the wholly diffusive run, where the routing first written for it paid the diffusive phases twice; and `--snapshots` on a run that steps no density is refused by name rather than billed nothing. |
 | `GRD-9` | Human work is never silently lost Where an agent and a human share a live model, mutations are attributed in a shared linear journal. | **Met** | `SessionJournal`, served by `Einzel.Mcp`. The attribution and the shared linear stack are MCP-1's row. What this row adds is the *never silently lost* half, and building MCP-1 did **not** deliver it: the journal knew only about mutations made through it, so a person editing the model in their own editor had their change overwritten by the agent's next whole-document edit with nothing anywhere to say so. **The sharper consequence was to undo** - an unrecorded change breaks the chain, so walking back landed on a document predating the person's edit and discarded it as a *side effect of reversing something else*. `Reconcile` now records an outside change as an entry attributed to `outside` (not to the person: another tool, another session and a git checkout look identical from here), refuses an edit written against the document as it was, and makes the refusal recoverable by having `model_read` take the change up. Checked by mutation - a no-op `Reconcile` fails three of nine journal tests. `docs/live-session.md` |
 | `GRD-10` | Drift is detectable, in both directions A stored result can be checked against both the current model and the currently installed engine. | **Met** | `einzel verify` separates drift from notes: an edited model or a changed solver-behavior version invalidates; a different engine build with identical numerics does not. |
-| `GRD-11` | Known-defective versions taint their output A result produced by a version below the published floor (§18) carries a non-suppressible defect warning. The ... | Partial | The taint mechanism exists and rides in the warning list. There is no published defect floor to compare against, because there are no releases. |
+| `GRD-11` | Known-defective versions taint their output A result produced by a version below the published floor (§18) carries a non-suppressible defect warning. The ... | Partial | The taint mechanism exists and rides in the warning list. There is no published defect floor to compare against (UPD-10). |
 | `GRD-12` | A rendering never looks more precise than its data Decimation tolerance, time compression, and preview status are recorded in every rendered artifact ... | **Met** | Decimation tolerance recorded in the file, the `--json` result and stamped on the page. Density contour levels likewise. |
 
 ### Device library (§14)
@@ -2830,18 +2826,18 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `UPD-1` | The shell is the only component that checks for updates, and only at launch. No periodic timer, no background polling. | Not built | The shell exists and does not check for updates, because `Einzel.Update` does not. The half that is a prohibition holds vacuously - nothing anywhere polls - and the half that is a capability needs the whole of section 18. |
+| `UPD-1` | The shell is the only component that checks for updates, and only at launch. No periodic timer, no background polling. | **Met** | `UpdateWorkflow.CheckAtLaunchAsync` asks the feed once per process, from the window's notice bar at launch, and a second call does nothing (`TheFeedIsAskedOncePerProcessHoweverOftenTheCheckIsCalled`). There is no timer. A copy the installer did not install never asks (`ACopyVelopackDoesNotManageNeverChecks`). Nothing below the shell references `Einzel.Update`. |
 | `UPD-2` | The CLI never contacts the network. einzel doctor reports from a cache the shell writes; --check performs an explicit live check because the user asked. ... | **Met** | Satisfied in the strong direction: the CLI makes no network call at all, and there is no cache for `doctor` to read because nothing writes one. |
-| `UPD-3` | . UI-1 The shell owns layout, input, the interactive viewport, and the update check. It owns no physics, no validation rules, no file format knowledge, ... | Not built | Not built. |
-| `UPD-4` | The notice is non-modal. | Not built | Not built. |
-| `UPD-5` | A project may pin an engine version. A pinned project run under a different version reports the mismatch and exits with a distinct code rather than ... | Not built | Not built. |
-| `UPD-6` | An update never applies while a run, sweep, or solve is active , and never mid-session. Staged on download, applied on next launch. | Not built | Not built. |
-| `UPD-7` | Applying an update regenerates the platform layer of AGENTS.md in projects opened afterward. | Not built | Not built. |
-| `UPD-8` | Before applying, the updater reports what will change : extensions falling outside the new engine's compatible range, whether field caches will be ... | Not built | Not built. |
-| `UPD-9` | Linux and portable installs never self-update. einzel self-update is always explicit. The version floor, without coercion A published policy file declares ... | Not built | Not built. |
-| `UPD-10` | A version below the floor keeps working normally . | Not built | Not built. |
-| `UPD-11` | Every result it produces carries a non-suppressible defect warning naming the defect ( | Not built | Not built. |
-| `UPD-12` | einzel verify reports which stored results were produced by a version now known defective. This is the recall mechanism , and it works retrospectively on ... | Not built | Not built. |
+| `UPD-3` | Updates are never forced. Install on exit, remind next launch, remind in thirty days, skip this version. No option is nagged, escalated, or removed after repeated deferral. | Partial | Never forced: nothing is downloaded until asked and nothing is applied until Restart is pressed. *Remind next launch* (`NotNowHidesTheNoticeAndDoesNotRemember`) and *skip this version* (`ASkippedVersionIsNotOfferedAgainButALaterOneIs`) are built; *install on exit* and *remind in thirty days* are not. This row had the text of another requirement that cites UPD-3, until 2026-12-19. |
+| `UPD-4` | The notice is non-modal. | **Met** | `UpdateNoticeBar` is a strip docked above the viewport, not a dialog: the window takes input with it up. A check that fails is logged and not shown (`AFailedCheckIsLoggedAndNotShown`). |
+| `UPD-5` | A project may pin an engine version. A pinned project run under a different version reports the mismatch and exits with a distinct code rather than ... | Not built | No project can pin a version. The distinct exit exists for an *extension* whose compatible range excludes this engine (`ENGINE_PIN_MISMATCH`, exit 5, `EnginePinExitTests`); a project's own pin has nowhere to be written. |
+| `UPD-6` | An update never applies while a run, sweep, or solve is active , and never mid-session. Staged on download, applied on next launch. | Partial | The prohibition is held: a restart into a staged release is refused while the window has a run in flight (`ARestartIsRefusedWhileARunIsActiveAndTheDownloadIsKept`) or while any other process runs from the install, naming it (`ARestartIsRefusedWhileAnotherEinzelProcessRunsFromTheInstallAndNamesIt`). Two things are left. A staged release is *offered* at the next launch and not applied by it, on purpose: applying ends every process under the install, and an agent may be using the installed CLI. And it has met a stand-in feed only; applying a real update needs two published releases. |
+| `UPD-7` | Applying an update regenerates the platform layer of AGENTS.md in projects opened afterward. | Not built | Nothing regenerates a project's `AGENTS.md` after an update. `einzel agents-md` does it by hand, and `einzel doctor` compares the layer's version stamp with the running engine. |
+| `UPD-8` | Before applying, the updater reports what will change : extensions falling outside the new engine's compatible range, whether field caches will be ... | Not built | The updater names the processes an update would end and nothing else. `einzel ext list` says which installed extensions *this* engine cannot run, which is the comparison it would need made against the new one. |
+| `UPD-9` | Linux and portable installs never self-update. `einzel self-update` is always explicit. | Partial | The first half holds: the updater acts only in a copy its installer made, the Linux and portable archives have none, and the command line has no network call. There is no `self-update` verb. |
+| `UPD-10` | A version below the floor keeps working normally . | Not built | There is no version floor, so there is nothing to be below. It needs the published policy file that declares a minimum version and the reason. |
+| `UPD-11` | Every result a version below the floor produces carries a non-suppressible defect warning naming the defect (GRD-11), propagated to exports, figures and videos by GRD-2. | Not built | Needs the policy file of UPD-10. The carrying half exists: a non-suppressible warning reaches exports and figures today. |
+| `UPD-12` | einzel verify reports which stored results were produced by a version now known defective. This is the recall mechanism , and it works retrospectively on ... | Not built | Needs the policy file of UPD-10. `einzel verify` already reads the engine version out of every stored manifest, which is what it would compare. |
 
 ---
 
@@ -3025,11 +3021,18 @@ published numbers.
   plateau excursion, which takes a derivative or difference across energy and so shares member
   zero's stream at every offset on purpose (common random numbers;
   `TheEnergyScanSharesOneCollisionStreamAcrossOffsets`). The solver-behavior version is 4. Re-measured values,
-  and the two tests that had passed by luck, are in the changelog entry. **Not
-  re-measured** (hours each): the linear-ion-trap and Stellar scan figures, the slot
-  exit-optics table, the capacity and Kohn-theorem runs, the low-pressure retuning, the
-  einzel-lens gallery's gas series, the PNNL funnel cutoff, and `einzel compare` at 82.8 Td.
-  **Open, found on the way: `einzel preview` flies a gas model in vacuum and says nothing.**
+  and the two tests that had passed by luck, are in the changelog entry. The
+  figures left over then were **re-measured on 2026-12-19**, and two conclusions changed. *The
+  Velos pressure alone does not broaden a linear-ion-trap peak*: 0.62 to 1.44 u at m/z 524 had
+  been published from twelve ions, and 96 ions on two seeds give 0.57 and 0.73 u at the LTQ's
+  pressure against 0.55 and 0.51 at the Velos's. *The 82.8 Td comparison is 1.25 times apart
+  and not 1.45*: its density grid lost 92 percent of the ions at its sides. Also re-measured,
+  conclusions unchanged: the scan widths at four masses, the retuning, the Stellar scans (144
+  ions), the PNNL cutoff (200 ions a point; the two collision models do not bracket the
+  measurement below 500 kHz, as had been written) and the lens gallery's gas series. **Not
+  re-measured**: the capacity and Kohn-theorem runs (days), and the slot exit-optics table,
+  whose slot shape the template no longer has. `einzel preview`, which flew a gas model in
+  vacuum when this was written, flies it through the gas since the pictures were fixed.
 - ~~**The focusing coefficients' envelope understates the higher orders**~~ - **done,
   2026-12-06.** `FocusingMeasured` carried `ResidualOfFit / spread` as the 68% half-width of
   c1, c2 and c3 alike. `FocusingAnalysis.Fit` now returns `StandardErrors` from the fit's
@@ -4516,10 +4519,10 @@ the UI and render threads.
     linear in it and checked at the midpoint, refused for an analytic element or a diffusive
     phase, on a cross-section and on a volume solve alike; a ramped RF flies an ion to 2 µm
     of a forty-step staircase against 240 µm from the held control; ~~**the dual-pressure comparison retuned**~~ -
-    **done**: with the 2002 excitation held, the Velos analyzer pressure alone broadens
-    m/z 524 from 0.62 to 1.44 u, and half the excitation brings it back to 0.62, so the
-    2009 paper's gain is a retuning and a gentler excitation is the part of it that
-    matters; ~~**the axial structure**~~ - **done**, with a `prism` primitive (the 2-D
+    **done, and redone on 2026-12-19**: with the 2002 excitation held, the Velos analyzer
+    pressure alone changes nothing consistent (an earlier 1.44 u at m/z 524 did not
+    reproduce), and at half the excitation the lower pressure is the sharper, 0.32 and 0.27 u
+    against 0.42 and 0.39, so the 2009 paper's gain needs its retuning; ~~**the axial structure**~~ - **done**, with a `prism` primitive (the 2-D
     polygon given a length) so the same hyperbolic slotted half-rods make the paper's three
     12 / 37 / 12 mm sections in `linear-ion-trap-3d`: the end sections 3 V above the center
     make a 2.9 V well holding a 300 K ion within 8.7 mm, where the excitation is uniform to
@@ -4575,7 +4578,7 @@ the UI and render threads.
     is the ejection across the slot and the cloud's axial extent, which the volume trap holds
     and the cross-section cannot. **The Stellar's own trap** is in hand
     (Remes 2024) and shipped as `stellar-ion-trap`; its scan at the paper's four rates gives
-    a floor of 0.15-0.33 u against the paper's 0.35-1.0 Th, the broadenings the instrument
+    a floor of 0.13-0.33 u against the paper's 0.35-1.0 Th, the broadenings the instrument
     has (a millimeter cloud, amplitude noise, real machining) being absent from the template.
 
 8. **Two templates were rebuilt from their real electrodes, and what is left in the C-trap is
@@ -4816,9 +4819,9 @@ the UI and render threads.
        0.150 to 0.140 us; the funnel's single ion 28.779 to 28.648 us and its exit radius
        1.588 to 2.446 mm. **That last number was never mesh-converged**: the same ion leaves
        at 1.59, 2.41, 2.45, 0.02 and 0.66 mm for mesh shifts of 0, 0.05, 0.1, 0.2 and 0.3 of a
-       cell, arriving every time (`docs/pressure.md`). **Not re-measured**: the PNNL funnel's
-       low-m/z cutoff (a hand study in trajectory mode, already a realization on older
-       collision streams).
+       cell, arriving every time (`docs/pressure.md`). The PNNL funnel's
+       low-m/z cutoff was re-measured on the moved mesh on 2026-12-19 (`docs/literature-targets.md`
+       §5).
      - *The einzel lens, 148*: **done, 2026-12-17**, the same solve to the bit. It had been left
        because the first tutorial taught the reader to clear it; the tutorial now has the reader
        cause it on purpose and put it right, so a newcomer's first solve says nothing
@@ -4902,19 +4905,14 @@ the UI and render threads.
      the exact comparison.
 
 
-12. **Distribution, and the trigger is a person rather than a date.** Fourteen of the
-   twenty-one not-built requirements are `UPD-*` and `DST-*` - one assembly that does not exist -
-   and SPEC's own summary is blunt about the consequence: **nobody can install this**.
-
-   **Deferred on purpose and last on purpose.** Packaging an engine whose numbers were still
-   being established would have spent Phase 2 on the one deliverable nobody could use. It is
-   worth nothing while Einzel has one user and one agent, and worth more than any physics the
-   moment there is a second of either, because the second user's first experience is `install`
-   and there is not one.
-
-   So the trigger is **somebody other than its author needing to run this**, which in practice
-   means deciding to publish. Until then the entry exists to stop a reader concluding from the
-   phase table that the project is behind.
+12. ~~**Distribution, and the trigger is a person rather than a date.**~~ - **built, and
+   waiting for the first published release.** It was deferred on purpose and last on purpose:
+   packaging an engine whose numbers were still being established would have spent Phase 2 on the
+   one deliverable nobody could use. The installer, the portable archives and the launch-time
+   update check exist (`DST-1` to `DST-5` and the `UPD-*` rows say what each is held to).
+   **Left**: publishing a release, which is what lets an update from one version to the next be
+   tried at all; and, of the requirements, the version floor with its warnings and recall, a
+   project's version pin, and the report of what an update would change.
 
 13. ~~**Rectangular drives as switches, and the follow-ups from the sequence-boundary
    reviews (PR #76).**~~ - **done.** A rectangular drive reports its edges through

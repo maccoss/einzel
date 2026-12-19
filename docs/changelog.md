@@ -9518,6 +9518,59 @@ Two findings from Stage 1 that bear on the spec:
   estimate over the gate at an ordinary rate still fails, as does exit 3 from anything else
   (`EstimateMayExitThreeOnlyOnASlowMachine`).
 
+- **The gas figures published from correlated collision streams are measured again, and three
+  statements built on them were wrong.** Since the per-ion streams were made independent, a
+  list of figures had stood as "not re-measured (hours each)". Run on 2026-12-19, with three to
+  ten times the ions; no engine code changed.
+
+  | figure | before | now |
+  | --- | --- | --- |
+  | linear ion trap, m/z 195 / 524 / 1422 / 1522 at 5,555 u/s | 0.75 / 0.62 / 0.64 / 0.54 u (12 ions) | 0.50 / 0.55 / 0.65 / 0.58 (48) |
+  | m/z 524 at the LTQ's pressure, then the Velos analyzer's | 0.62, then 1.44 u | 0.57 and 0.73, then 0.55 and 0.51 (96 ions, two seeds) |
+  | the same at half the excitation | not run, then 0.62 u | 0.42 and 0.39, then 0.32 and 0.27 |
+  | Stellar, m/z 622, 33 / 67 / 125 / 200 kDa/s, 7.7 V | 0.19 / 0.14 / 0.15 / 0.15 u (48) | 0.20 / 0.27 / 0.13 / 0.13 (144) |
+  | the same at 15.4 V | 0.33 / 0.22 / 0.18 / 0.25 u | 0.33 / 0.20 / 0.14 / 0.28 |
+  | PNNL funnel 50 percent point, 9.0 / 19.1 / 29.1 V/cm | ~320 / ~380 / ~470 kHz (20 a point) | 314 / 383 / 450 (200) |
+  | the same with Langevin collisions, 19.1 V/cm | ~500 kHz | 500 |
+  | drift tube at 82.8 Td, trajectory against diffusion | 252.1 +/- 6.8 against 174.1 us | 258.8 +/- 2.8 against 207.0 |
+
+  **The lower pressure does not broaden the peaks.** That had been published as a finding
+  against the Velos paper, with a mechanism, and it does not reproduce: not on a second seed,
+  and not with the slot shape of the time, which rules the geometry out. What made the old
+  number is not established. With a gentler excitation the lower pressure is the sharper of the
+  two, which is the Velos paper's direction. **The two collision models do not bracket the
+  funnel's measured curve at every frequency**, only from 500 kHz up; below that the
+  measurement lies at or just under the polarization curve. **The 82.8 Td comparison is 1.25
+  times apart, not 1.45**: the original model was not kept, and one rebuilt from its description
+  gives its numbers back (258.8 against 173.5) with 92 percent of the density lost at the sides
+  of a 12 mm box. Widened until everything arrives, the diffusive transit is the closed form's
+  207 us and what is left is the low-field mobility.
+
+  Unchanged by it: under one u across the calibration masses; the Stellar model sharper than
+  the instrument, by more at higher rates; the funnel's loss mechanism and its ordering with
+  gradient; and every conclusion of the einzel-lens gallery's gas series, whose tables are
+  replaced. Two ways of reading a width are used and said: the Gaussian with the same central
+  half for the linear ion trap, a kernel density for the Stellar's spike and tail, where the
+  first is erratic (0.04 to 0.77 u on the same eight runs).
+
+  **Not re-measured**: the capacity and Kohn-theorem runs (days), and the extraction-plate table,
+  which is on slot shapes the template no longer has. The gallery's pressure pictures and the
+  ion-trap spectrum figure are the first measurement's, and say so. Hand-run studies, in no
+  test.
+
+- **SPEC's update and installer rows say what is built.** Thirteen rows of the register still
+  read "Not built" from before `Einzel.Update` and the installer existed, which SPEC itself had
+  noted on 2026-12-05 and left. Each was checked against the code and its tests. Two are met
+  (one check a launch, a notice that is not a dialog), four are partial (the installer, which no
+  published release carries yet; a remind-in-thirty-days and an install-on-exit that were never
+  built; an apply step that has met a stand-in feed only; portable copies that never update
+  themselves, with no `self-update` verb), and seven are not built: a project's version pin,
+  regenerating `AGENTS.md`, the report of what an update would change, extensions included, and
+  the version floor with its warnings and recall. One row carried another requirement's text.
+  The register reads 84 / 18 / 14 / 2. The phase table and two paragraphs beside it, which said
+  the shell, the corpus, animation and the live-session server did not exist and that nobody
+  could install this, are corrected with it.
+
 - **Clicking an electrode in the window says what it is, and electrodes can be hidden.** The
   first half existed: the turn about the cursor had taught the viewport which surface is under a
   place on the screen. A click now shows the electrode's name and what it holds, with buttons to
