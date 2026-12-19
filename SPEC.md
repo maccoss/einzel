@@ -3854,7 +3854,11 @@ surface~~ - `einzel render surface`, on the CLI only so far (on the linear ion t
 axial well off the data, about 3.85 V deep at the end sections' middles, `docs/rendering.md`).
 The viewport and stills now name a driven field's instant. ~~A cutting plane and a color
 map of the field in the window~~ - **done, 2026-12-19**: **Cut** in the window and `render still
---cut`, on the electrodes' own color scale (`docs/shell.md`, `ViewportCutTests`). **Still open**: the
+--cut`, on the electrodes' own color scale (`docs/shell.md`, `ViewportCutTests`). ~~Equipotentials
+spread over readings inside metal, so that many were drawn nowhere or inside a rod~~ - **fixed,
+2026-12-19**: they are spread over what the field reaches on the plane drawn, held to what the
+electrodes hold, in the window, stills, sections, animations and cuts (`EquipotentialRangeTests`);
+a model with an analytic field has no such bound and is corrected only inside metal. **Still open**: the
 surface view in the window, and the field strength as a color map. ~~Picking an electrode
 for its name and potential~~ - **done, 2026-12-19**: a click gives the name and everything it
 holds (every supply, every phase of a sequence), electrodes can be hidden singly or by the

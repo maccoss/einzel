@@ -273,7 +273,7 @@ public static class ViewportPicture
         return InDrawOrder(
         [
             new PictureLayer(
-                "field", [], cut is null ? Field(outcome) : CuttingPlane.Equipotentials(cut, outcome, span, knee), 1.0, WritesDepth: true),
+                "field", [], cut is null ? Field(outcome) : CuttingPlane.Equipotentials(cut, span, knee), 1.0, WritesDepth: true),
             new PictureLayer("paths", [], paths, 1.0, WritesDepth: true),
             new PictureLayer("ends", [], ends, 1.0, WritesDepth: true),
             new PictureLayer("stops", [], stops, 1.0, WritesDepth: true),

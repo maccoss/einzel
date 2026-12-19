@@ -160,6 +160,10 @@ public static class RenderCommand
 
         var hash = ModelHash.Of(text);
 
+        // One field for the transport behind a density and for the drawing, solved when first
+        // asked for; the probe round it knows what the electrodes hold.
+        var handed = new Lazy<FieldProbe>(() => FieldProbe.Assemble(validation.Model!, absolute, text));
+
         // PRJ-3 in a figure: enough to regenerate it, and enough to notice when it
         // has stopped matching the model beside it.
         var provenance = new List<string>
@@ -199,7 +203,7 @@ public static class RenderCommand
         {
             try
             {
-                var (built, fieldWarnings) = Fields.FieldAssembly.BuildReported(validation.Model!);
+                var (built, fieldWarnings) = (handed.Value.Field, handed.Value.Warnings);
 
                 // A mixture is stepped by its own path, and asking the single-species one
                 // for it does not fail - it runs the FIRST population's mass against a
@@ -341,7 +345,7 @@ public static class RenderCommand
         var renderGas = DeclaredFlight.GasFor(validation.Model!);
 
         var figure = SectionRenderer.Render(
-            validation.Model!, spec, provenance, densities, plan: null,
+            validation.Model!, spec, provenance, densities, Plan(handed.Value),
             gas: renderGas,
             transportWarnings: DeclaredFlight.RegimeWarnings(validation.Model!, renderGas));
 
@@ -474,6 +478,7 @@ public static class RenderCommand
         }
 
         var hash = ModelHash.Of(text);
+        var handed = new Lazy<FieldProbe>(() => FieldProbe.Assemble(validation.Model!, absolute, text));
         var animation = spec.Animation.Compile();
 
         var provenance = new List<string>
@@ -497,7 +502,7 @@ public static class RenderCommand
                 .Select(f => f.SimulatedSeconds)
                 .ToList();
 
-            var (built, fieldWarnings) = Fields.FieldAssembly.BuildReported(validation.Model!);
+            var (built, fieldWarnings) = (handed.Value.Field, handed.Value.Warnings);
 
             // Through the timeline where there is one. A film of a parking packet being
             // released is the whole reason to animate this device, and the ramp that
@@ -559,8 +564,8 @@ public static class RenderCommand
 
         var frames = AnimationRenderer.Render(
             validation.Model!, spec, animation, provenance, densities,
-            gas: animationGas);
-
+            gas: animationGas,
+            built: () => Plan(handed.Value));
 
         var artifacts = new List<string>(frames.Count + 1);
 
@@ -743,4 +748,11 @@ public static class RenderCommand
             ? RunCheckpointWriter.Announcing(progress)
             : null;
 
+    /// <summary>What the renderer is handed with a field already built.</summary>
+    private static SectionRenderer.FramePlan Plan(FieldProbe probe) => new()
+    {
+        Field = probe.Field,
+        FieldWarnings = probe.Warnings,
+        Reading = probe.HeldToApplied,
+    };
 }

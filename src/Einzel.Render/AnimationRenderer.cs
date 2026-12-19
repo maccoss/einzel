@@ -70,13 +70,19 @@ public static class AnimationRenderer
     /// from the model - which <b>refuses</b> a declared but unresolved imported field
     /// rather than falling back to a vacuum.
     /// </param>
+    /// <param name="built">
+    /// Hands over the field already built, with what building it said and what its readings may
+    /// count for; null to build it here. Asked once, after everything that can be refused
+    /// without a field has been.
+    /// </param>
     public static IReadOnlyList<RenderedFrame> Render(
         CompiledModel model,
         RenderSpec spec,
         AnimationSpec animation,
         IReadOnlyList<string>? provenance = null,
         IReadOnlyList<Transport.Diffusion.DensityField>? densities = null,
-        Transport.Collisions.BackgroundGas? gas = null)
+        Transport.Collisions.BackgroundGas? gas = null,
+        Func<SectionRenderer.FramePlan>? built = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(spec);
@@ -125,7 +131,10 @@ public static class AnimationRenderer
             });
         }
 
-        var (field, fieldWarnings) = FieldAssembly.BuildReported(model);
+        var handed = built?.Invoke();
+        var (field, fieldWarnings) = handed?.Field is { } prebuilt
+            ? (prebuilt, handed.FieldWarnings)
+            : FieldAssembly.BuildReported(model);
         var drawn = densities is null ? Fly(model, field, frames.Count, gas) : null;
         var samples = drawn?.Samples ?? [];
 
@@ -188,7 +197,7 @@ public static class AnimationRenderer
             probes.Add(frames[index].SimulatedSeconds);
         }
 
-        var range = SectionRenderer.PotentialRange(model, spec, field, probes);
+        var range = SectionRenderer.PotentialRange(model, spec, field, probes, handed?.Reading);
 
         var rendered = new List<RenderedFrame>(frames.Count);
 
@@ -207,6 +216,7 @@ public static class AnimationRenderer
                 TrajectoryWarnings = drawn?.Warnings ?? [],
                 AtSeconds = frame.SimulatedSeconds,
                 PotentialRange = range,
+                Reading = handed?.Reading,
                 DensityPeak = peak,
                 Banner = Banner(frame),
             };

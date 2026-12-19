@@ -764,6 +764,40 @@ public sealed class FieldProbe
             ? ranges.Select(r => Math.Max(Math.Abs(r.Low), Math.Abs(r.High))).DefaultIfEmpty(0.0).Max()
             : null;
 
+    /// <summary>A reading of the field as it may count toward a picture's range of potentials.</summary>
+    /// <param name="pointMeters">Where it was read, in meters.</param>
+    /// <param name="atSeconds">The instant it was read at.</param>
+    /// <param name="reading">What the field read there, in volts.</param>
+    /// <returns>
+    /// The reading, held to what the conductors can give at that point; where an analytic element
+    /// leaves no such bound, what the conductor holds for a point in metal and the reading itself
+    /// anywhere else. Not a number where the point is in metal that has no one potential.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// A range taken from the readings as they come is not the field's. Within a cell or so inside
+    /// a conductor the interpolant carries the outside field on, so that it is right up to the
+    /// surface, and what it reads there is past what anything holds: 778 V in the C-trap's 500 V
+    /// rods, 1,401 V in the TIMS tunnel's 60 V rings, whose RF is an analytic element. Equipotentials
+    /// spaced over that range fell outside the field, and the picture had seven of twelve.
+    /// </para>
+    /// <para>
+    /// The surface holds its own range the same way (<see cref="AppliedRangeAt"/>).
+    /// </para>
+    /// </remarks>
+    internal double HeldToApplied(in Vec3 pointMeters, double atSeconds, double reading)
+    {
+        if (AppliedRangeAt(in pointMeters, atSeconds, cycleMean: false) is { } bound)
+        {
+            return Math.Clamp(reading, bound.Low, bound.High);
+        }
+
+        var status = SamplePotential(
+            in pointMeters, atSeconds, cycleMean: false, out _, out _, out _, out _, out var held);
+
+        return status == ProbeStatus.InsideConductor ? held ?? double.NaN : reading;
+    }
+
     /// <summary>Evaluates the field at a point.</summary>
     /// <param name="index">The row number.</param>
     /// <param name="positionMm">Where, in millimeters.</param>

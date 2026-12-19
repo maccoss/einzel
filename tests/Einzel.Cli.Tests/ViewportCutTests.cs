@@ -226,7 +226,7 @@ public sealed class ViewportCutTests(ITestOutputHelper output) : IDisposable
                 Assert.True(deeper > 0.0, $"{plane} from {view}");
                 Assert.Equal(!cut.KeepsPositive, cut.LinesOnPositive);
 
-                var lines = CuttingPlane.Equipotentials(cut, scene, 500.0, null);
+                var lines = CuttingPlane.Equipotentials(cut, 500.0, null);
 
                 Assert.NotEmpty(lines);
                 Assert.All(lines, line => Assert.All(
@@ -375,8 +375,8 @@ public sealed class ViewportCutTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>The legend of a cut picture has one potential scale, the electrodes', where the field is only theirs.</summary>
     /// <remarks>
-    /// The C-trap's rods hold 500 V and its scene's own range is wider, read by the interpolant
-    /// beside metal. Colors run to that would leave the plane pale beside rods at full color.
+    /// The C-trap's rods hold 500 V, and read beside metal the interpolant is past it. Colors run
+    /// to that would leave the plane pale beside rods at full color.
     /// </remarks>
     [Fact]
     public void ThePlaneIsOnTheElectrodesScale()
@@ -384,13 +384,11 @@ public sealed class ViewportCutTests(ITestOutputHelper output) : IDisposable
         var scene = ViewportCommand.Execute(Template("c-trap"));
         var cut = CuttingPlane.Make(scene, "xy");
 
-        Assert.True(scene.HighestPotentialVolts > 510.0, "the scene's range is no wider than the rods, so this tests nothing");
-
         var rows = ViewportPicture.Scales(scene, cut);
 
         Assert.Equal(["energy", "potential"], rows.Select(r => r.Quantity));
         Assert.Equal((-500.0, 500.0), (rows[1].Low, rows[1].High));
-        Assert.Contains(ViewportPicture.Scales(scene), r => r.High > 510.0);
+        Assert.Equal(rows, ViewportPicture.Scales(scene));
     }
 
     /// <summary>With no offset given, the plane is through the axis the instrument is built round, or its middle.</summary>

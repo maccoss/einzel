@@ -401,13 +401,13 @@ public static class ViewportCommand
             // The geometry is still drawn. RND-8 forbids trajectories through a
             // diffusive region, not the instrument they would have flown through - and a
             // funnel with no rings shown is a picture of nothing at all.
-            var (conductors, low, high) = Geometry(model, field, warnings);
+            var (conductors, low, high) = Geometry(model, probe, warnings);
 
             var (shells, peak, at) = Cloud(model, field, warnings, densityAtSeconds);
 
             return new ViewportOutcome(
                 absolute, [], false, null, null,
-                conductors, Levels(model, field, warnings, low, high, KneeOf(conductors)), low, high,
+                conductors, Levels(model, probe, warnings, low, high, KneeOf(conductors)), low, high,
                 shells, peak, at, Ends(model, []), warnings);
         }
 
@@ -576,13 +576,13 @@ public static class ViewportCommand
             highest = highest is { } high ? Math.Max(high, energy) : energy;
         }
 
-        var (surfaces, floor, ceiling) = Geometry(model, field, warnings, paths);
+        var (surfaces, floor, ceiling) = Geometry(model, probe, warnings, paths);
 
         using var contouring = PhaseClock.Time("levels");
 
         return new ViewportOutcome(
             absolute, paths, true, lowest, highest,
-            surfaces, Levels(model, field, warnings, floor, ceiling, KneeOf(surfaces), paths), floor, ceiling,
+            surfaces, Levels(model, probe, warnings, floor, ceiling, KneeOf(surfaces), paths), floor, ceiling,
             [], null, null, Ends(model, paths), warnings);
     }
 
@@ -670,8 +670,9 @@ public static class ViewportCommand
         ArgumentNullException.ThrowIfNull(watcher);
 
         var absolute = Path.GetFullPath(modelPath);
+        var text = File.ReadAllText(absolute);
         var validation = ModelValidator.Validate(
-            Io.ModelJson.Parse(File.ReadAllText(absolute)), null, Path.GetDirectoryName(absolute));
+            Io.ModelJson.Parse(text), null, Path.GetDirectoryName(absolute));
 
         if (!validation.IsValid)
         {
@@ -695,9 +696,10 @@ public static class ViewportCommand
         }
 
         var warnings = new List<ValidityWarning>();
-        var (field, built) = FieldAssembly.BuildReported(model);
+        var probe = Assembled(model, absolute, text);
+        var field = probe.Field;
 
-        warnings.AddRange(built);
+        warnings.AddRange(probe.Warnings);
 
         warnings.Add(new ValidityWarning(
             "render.no-trajectories",
@@ -708,8 +710,8 @@ public static class ViewportCommand
 
         // ONCE, AND SHARED BY EVERY FRAME. A stage may change what an electrode holds and
         // not where it is, so the meshes are the same at every instant of the run.
-        var (conductors, low, high) = Geometry(model, field, warnings);
-        var levels = Levels(model, field, warnings, low, high, KneeOf(conductors));
+        var (conductors, low, high) = Geometry(model, probe, warnings);
+        var levels = Levels(model, probe, warnings, low, high, KneeOf(conductors));
         var ends = Ends(model, []);
 
         var relay = new ViewportRelay(
@@ -1403,11 +1405,16 @@ public static class ViewportCommand
     /// once, for the same reason the energy scale is: a color scale taken per electrode
     /// would paint a rod at +500 V and one at -500 V identically.
     /// </para>
+    /// <para>
+    /// <b>The sampled field counts only as far as the electrodes can take it</b>
+    /// (<see cref="FieldProbe.HeldToApplied"/>): read inside metal the interpolant is past what
+    /// anything holds, and levels spread over that are levels the field never reaches.
+    /// </para>
     /// </remarks>
     private static (IReadOnlyList<ConductorSurface> Conductors, double? Low, double? High)
         Geometry(
             CompiledModel model,
-            IElectrostaticField field,
+            FieldProbe probe,
             List<ValidityWarning> warnings,
             IReadOnlyList<TrajectoryPath>? paths = null)
     {
@@ -1577,12 +1584,10 @@ public static class ViewportCommand
         // have no scale to sit on.
         if (Extent(model, paths ?? []) is { } box)
         {
-            foreach (var value in Plane(field, box, PlaneColumns))
+            if (Reached(probe, box, Plane(probe.Field, box, PlaneColumns)) is { } reached)
             {
-                if (double.IsFinite(value))
-                {
-                    Cover(value);
-                }
+                Cover(reached.Low);
+                Cover(reached.High);
             }
         }
 
@@ -1987,8 +1992,10 @@ public static class ViewportCommand
     /// viewport exists to show.
     /// </para>
     /// <para>
-    /// The levels are fixed from the same anchored range the conductors are colored on,
-    /// so a contour and an electrode at the same potential are the same color.
+    /// <b>Spaced over what the field reaches on this plane, and colored on the scene's scale.</b>
+    /// A contour and an electrode at one potential are one color whatever the levels are, so the
+    /// levels need not run to what the electrodes reach off the plane: the C-trap's negative rods
+    /// are above and below it, and half the levels were at potentials it has nowhere.
     /// </para>
     /// <para>
     /// <b>Evenly spaced, with the lower group's own levels added</b> where the electrodes fall
@@ -1999,18 +2006,20 @@ public static class ViewportCommand
     /// </remarks>
     private static List<Equipotential> Levels(
         CompiledModel model,
-        IElectrostaticField field,
+        FieldProbe probe,
         List<ValidityWarning> warnings,
         double? low,
         double? high,
         double? knee,
         IReadOnlyList<TrajectoryPath>? paths = null)
     {
-        if (low is not { } floor || high is not { } ceiling || ceiling - floor <= 0.0
+        if (low is not { } lowest || high is not { } highest || highest - lowest <= 0.0
             || Extent(model, paths ?? []) is not { } box)
         {
             return [];
         }
+
+        var field = probe.Field;
 
         // The contours are sampled at one instant, and for a driven or sequenced field that is
         // t = 0 - the top of the RF cycle, or the first phase - which no instrument holds for any
@@ -2030,6 +2039,18 @@ public static class ViewportCommand
 
         var values = Plane(field, box, PlaneColumns);
 
+        // A plane midway between two electrodes at opposite potentials is at ground but for the
+        // solve's rounding, and levels spread over that would draw the rounding.
+        var span = Math.Max(Math.Abs(lowest), Math.Abs(highest));
+
+        if (Reached(probe, box, values) is not { } reached
+            || reached.High - reached.Low <= SurfaceCommand.NoiseFloor * span)
+        {
+            return [];
+        }
+
+        var (floor, ceiling) = reached;
+
         var columns = values.GetLength(0);
         var rows = values.GetLength(1);
 
@@ -2038,7 +2059,7 @@ public static class ViewportCommand
 
         var levels = new List<Equipotential>();
 
-        foreach (var level in LevelValues(floor, ceiling, knee))
+        foreach (var level in LevelValues(floor, ceiling, span, knee))
         {
 
             var traced = new List<IReadOnlyList<double>>();
@@ -2074,14 +2095,22 @@ public static class ViewportCommand
     }
 
     /// <summary>The potentials the equipotentials are drawn at, in ascending order.</summary>
-    /// <param name="floor">The lowest potential in the picture.</param>
+    /// <param name="floor">The lowest potential on the plane the lines are drawn on.</param>
     /// <param name="ceiling">The highest.</param>
+    /// <param name="span">The potential farthest from ground anywhere in the picture.</param>
     /// <param name="knee">The scale's knee (<see cref="Shading.Knee"/>), or null.</param>
     /// <returns>
-    /// <see cref="EquipotentialCount"/> levels evenly spaced between the two, and where there is a
-    /// knee, the lower group's own levels as well.
+    /// <see cref="EquipotentialCount"/> levels evenly spaced between the two, fewer where the plane
+    /// has only a small part of the picture's potentials, and where there is a knee, the lower
+    /// group's own levels as well.
     /// </returns>
     /// <remarks>
+    /// <para>
+    /// <b>Never closer together than a field of one sign running to <paramref name="span"/> has
+    /// them.</b> A plane across the middle of a lens's 500 V tube varies by a fraction of a volt,
+    /// and twelve lines over that would draw a field where there is none to speak of. There the
+    /// levels are whole steps from ground, so they stay put as a cutting plane is moved.
+    /// </para>
     /// <para>
     /// <b>The evenly spaced levels are always drawn, where they always were.</b> Where the
     /// electrodes fall into groups more than a decade apart, a further
@@ -2099,13 +2128,29 @@ public static class ViewportCommand
     /// say, so both are drawn.
     /// </para>
     /// </remarks>
-    internal static IReadOnlyList<double> LevelValues(double floor, double ceiling, double? knee)
+    internal static IReadOnlyList<double> LevelValues(double floor, double ceiling, double span, double? knee)
     {
         var values = new List<double>(EquipotentialCount + (2 * LowerGroupLevels));
 
-        for (var n = 1; n <= EquipotentialCount; n++)
+        // To a rounding, so that 0 to 500 V in a 500 V picture is the even case.
+        if (ceiling - floor >= span * (1.0 - 1e-9))
         {
-            values.Add(floor + ((ceiling - floor) * n / (EquipotentialCount + 1.0)));
+            for (var n = 1; n <= EquipotentialCount; n++)
+            {
+                values.Add(floor + ((ceiling - floor) * n / (EquipotentialCount + 1.0)));
+            }
+        }
+        else
+        {
+            for (var n = -EquipotentialCount; n <= EquipotentialCount; n++)
+            {
+                var level = span * n / (EquipotentialCount + 1.0);
+
+                if (level > floor && level < ceiling)
+                {
+                    values.Add(level);
+                }
+            }
         }
 
         if (knee is { } k && k > 0.0)
@@ -2149,16 +2194,13 @@ public static class ViewportCommand
 
         var rows = Math.Clamp((int)Math.Round(columns * spanV / spanU), 8, columns);
 
-        var stepU = spanU / (columns - 1);
-        var stepV = spanV / (rows - 1);
-
         var values = new double[columns, rows];
 
         for (var j = 0; j < rows; j++)
         {
             for (var i = 0; i < columns; i++)
             {
-                var point = new Vec3(box.MinX + (i * stepU), box.MinY + (j * stepV), 0.0);
+                var point = PlanePoint(box, columns, rows, i, j);
 
                 values[i, j] = field is ITimeVaryingField driven
                     ? driven.PotentialAt(in point, 0.0)
@@ -2168,6 +2210,56 @@ public static class ViewportCommand
 
         return values;
     }
+
+    /// <summary>The lowest and highest potential the field reaches on the section plane.</summary>
+    /// <param name="probe">The field, and what its electrodes hold.</param>
+    /// <param name="box">The box the plane was sampled over.</param>
+    /// <param name="values">What <see cref="Plane"/> read there.</param>
+    /// <returns>The two ends in volts, or null where nothing finite was read.</returns>
+    private static (double Low, double High)? Reached(
+        FieldProbe probe,
+        (double MinX, double MinY, double MinZ, double MaxX, double MaxY, double MaxZ) box,
+        double[,] values)
+    {
+        int columns = values.GetLength(0), rows = values.GetLength(1);
+        double? low = null, high = null;
+
+        for (var j = 0; j < rows; j++)
+        {
+            for (var i = 0; i < columns; i++)
+            {
+                var value = values[i, j];
+
+                // Asked only of a reading that would widen the range, which is few of them.
+                if (!double.IsFinite(value) || (low <= value && value <= high))
+                {
+                    continue;
+                }
+
+                value = probe.HeldToApplied(PlanePoint(box, columns, rows, i, j), 0.0, value);
+
+                if (double.IsFinite(value))
+                {
+                    low = low is { } l ? Math.Min(l, value) : value;
+                    high = high is { } h ? Math.Max(h, value) : value;
+                }
+            }
+        }
+
+        return low is { } floor && high is { } ceiling ? (floor, ceiling) : null;
+    }
+
+    /// <summary>Where one sample of <see cref="Plane"/> is, in meters.</summary>
+    private static Vec3 PlanePoint(
+        (double MinX, double MinY, double MinZ, double MaxX, double MaxY, double MaxZ) box,
+        int columns,
+        int rows,
+        int i,
+        int j) =>
+        new(
+            box.MinX + (i * (Math.Max(box.MaxX - box.MinX, 1e-9) / (columns - 1))),
+            box.MinY + (j * (Math.Max(box.MaxY - box.MinY, 1e-9) / (rows - 1))),
+            0.0);
 
     /// <summary>Concatenates meshes into one, offsetting each one's indices.</summary>
     private static SurfaceMesh Join(IEnumerable<SurfaceMesh> parts)
