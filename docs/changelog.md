@@ -9446,5 +9446,23 @@ Two findings from Stage 1 that bear on the spec:
   dropping the shift, the fallback taken from the frame's center, and five in the gesture
   rules. Two were written as code that did not compile and were run again in another spelling.
 
+  **From review, three ways the view changed when it should not or did not when it should.**
+  Every drag is a turn by hand, so keeping the frame after any of them drew the far end of a
+  lengthened tube off the screen, where the picture used to refit: a camera that is neither
+  zoomed nor moved now refits when an edit changes how far the scene reaches (by more than
+  half a percent) and is left exactly alone when it does not; zoomed in or moved, the frame is
+  kept. A watched run's first frame shrank and shifted a zoomed, hand-turned view, because
+  growing the frame is a union with a box round the instrument and that camera's frame is
+  centered away from it: such a camera now takes the run into its depth alone. And the
+  toolbar, one row that did not wrap, ran to about 1100 pixels with the two new buttons, so
+  at half an ordinary screen Watch run and Stop were past the window's edge: it wraps, and at
+  960 pixels they are on a second row (looked at in a live window). Nine further deliberate
+  breaks each fail a test: an edit always or never keeping a whole view, no room in the
+  reach, a moved view not counted as a part, a refitted camera still marked as turned, a
+  watched frame always or never growing a turned frame, a kept view not taking the run into
+  its depth, and the toolbar put back in one row. The fifth passed at first, since a refit
+  camera is refitted again whichever way it is marked; the test now zooms it and watches a
+  drifting packet, where the mark decides whether the frame grows.
+
   **Not built**: free rotation with roll, a continuous spin, and a still from the window's
   own camera. `docs/shell.md`, "A turn is about what the cursor is on".

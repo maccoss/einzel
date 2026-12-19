@@ -451,6 +451,174 @@ public sealed class ViewportCameraTests(ITestOutputHelper output)
         Assert.NotEqual(new ViewportCamera(scene, before.View).Framing, before.Framing);
     }
 
+    /// <summary>
+    /// A person looking at the whole instrument keeps a view turned by hand through an edit
+    /// that leaves the instrument where it was, and gets a refit when the edit made it reach
+    /// further.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Every drag turns the camera by hand, a few pixels of one included. Keeping the frame
+    /// after any of them, whatever the edit did, drew the far end of a lengthened tube off the
+    /// screen, where before the camera could turn about a point the picture refitted. So a
+    /// camera that is neither zoomed nor moved refits when what is drawn reaches somewhere it
+    /// did not, and is left alone when it does not - an edit to a voltage, say.
+    /// </para>
+    /// <para>
+    /// The control is in the test: the kept frame would have put a corner of the longer rod
+    /// outside the picture, or the refit would be about nothing.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void AnEditRefitsAWholeViewOnlyWhenTheInstrumentReachesFurther()
+    {
+        var scene = Scene(Rod(), density: null);
+        var before = new ViewportCamera(scene, Side);
+
+        before.Orbit(3.0, 2.0, (40.0, 1.0, 1.0));
+
+        // The same instrument at another voltage reaches where it did: the view is kept.
+        var recharged = Scene(Rod() with { PotentialVolts = 250.0 }, density: null);
+        var kept = new ViewportCamera(recharged, before.View);
+        kept.KeepZoomFrom(before);
+
+        Assert.Equal(before.Matrix(1.6), kept.Matrix(1.6));
+
+        // And so is one a thousandth longer, which is inside the room a frame is drawn with.
+        var barely = Scene(Rod() with { VerticesMm = [.. Rod().VerticesMm.Select(v => 1.001 * v)] }, density: null);
+        var still = new ViewportCamera(barely, before.View);
+        still.KeepZoomFrom(before);
+
+        Assert.Equal(before.Matrix(1.6), still.Matrix(1.6));
+
+        // Twice as long, it reaches further: the edit's camera fits it at the turned angles.
+        var longer = Scene(Rod() with { VerticesMm = [.. Rod().VerticesMm.Select(v => 2.0 * v)] }, density: null);
+        var refitted = new ViewportCamera(longer, before.View);
+        refitted.KeepZoomFrom(before);
+
+        Assert.Equal(new ViewportCamera(longer, before.View).Matrix(1.6), refitted.Matrix(1.6));
+
+        var cutOff = RodCorners().Max(corner =>
+        {
+            var (x, y) = Clip(before.Matrix(1.6), (2.0 * corner.X, 2.0 * corner.Y, 2.0 * corner.Z));
+
+            return Math.Max(Math.Abs(x), Math.Abs(y));
+        });
+
+        var shown = RodCorners().Max(corner =>
+        {
+            var (x, y) = Clip(refitted.Matrix(1.6), (2.0 * corner.X, 2.0 * corner.Y, 2.0 * corner.Z));
+
+            return Math.Max(Math.Abs(x), Math.Abs(y));
+        });
+
+        output.WriteLine($"the longer rod's farthest corner: {cutOff:F3} of the half-screen in the kept frame, {shown:F3} refitted");
+
+        Assert.True(cutOff > 1.0, $"the control: {cutOff:F3}");
+        Assert.True(shown <= 1.0, $"{shown:F3}");
+
+        // A refitted camera is no longer one turned by hand: the next edit refits as any does,
+        // and zoomed in it still grows to hold a watched packet, as a camera opened at these
+        // angles and never turned does.
+        var next = new ViewportCamera(scene, before.View);
+        next.KeepZoomFrom(refitted);
+
+        Assert.Equal(new ViewportCamera(scene, before.View).Matrix(1.6), next.Matrix(1.6));
+
+        var opened = new ViewportCamera(longer, before.View);
+        var drifting = Scene(Rod() with { VerticesMm = [.. Rod().VerticesMm.Select(v => 2.0 * v)] }, Shell(200.0, 300.0));
+
+        opened.ZoomAbout(2.0, 0.0, 0.0);
+        refitted.ZoomAbout(2.0, 0.0, 0.0);
+
+        Assert.Equal(opened.Take(drifting), refitted.Take(drifting));
+        Assert.True(refitted.Framing.HalfWidthMm > 1.5 * new ViewportCamera(longer, before.View).Framing.HalfWidthMm);
+
+        // Moved across the screen without zooming is looking at a part too, and is kept.
+        before.PanBy(0.3, 0.0);
+
+        var moved = new ViewportCamera(longer, before.View);
+        moved.KeepZoomFrom(before);
+
+        Assert.Equal(before.Matrix(1.6)[..2], moved.Matrix(1.6)[..2]);
+        Assert.Equal(before.Matrix(1.6)[12..14], moved.Matrix(1.6)[12..14]);
+    }
+
+    /// <summary>
+    /// A watched run leaves a view that was turned by hand and zoomed in on a part where it
+    /// is across the screen, and still keeps its packet between the near and far planes.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Turned half way round about one end of the rod, the frame is centered a rod's length
+    /// from the rod's middle. Growing it to hold a run's frame is a union with a box round
+    /// the instrument, which is twice as wide and centered between the two: the picture
+    /// shrank and the end the person had zoomed in on moved. The control is the same turn
+    /// with no zoom, where the frame does grow, since that person is looking at all of it.
+    /// </para>
+    /// <para>
+    /// The packet is put half a meter away along the line of sight, further than the frame's
+    /// depth reaches, so the second half fails for a camera that changed nothing at all.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void AWatchedRunLeavesAZoomedTurnedViewWhereItIs()
+    {
+        var far = new DensityShell(
+            DensityPerCubicMeter: 1e10,
+            DecadesBelowPeak: 0,
+            VerticesMm: [-40.0, -1.0, 500.0, -30.0, -1.0, 500.0, -30.0, 1.0, 500.0, -40.0, 1.0, 500.0],
+            Normals: [.. Enumerable.Repeat(0.0, 12)],
+            Triangles: [0, 1, 2, 0, 2, 3]);
+
+        var scene = Scene(Rod(), density: null);
+        var running = Scene(Rod(), far);
+        var end = (X: 50.0, Y: 0.0, Z: 0.0);
+
+        var camera = new ViewportCamera(scene, Side);
+        camera.ZoomAbout(6.0, 0.9, 0.0);
+        camera.Orbit(180.0, 0.0, end);
+
+        var before = camera.Matrix(1.6);
+
+        camera.Take(running);
+
+        var after = camera.Matrix(1.6);
+
+        foreach (var column in new[] { 0, 4, 8, 12 })
+        {
+            Assert.Equal(before[column], after[column]);
+            Assert.Equal(before[column + 1], after[column + 1]);
+        }
+
+        foreach (var index in Enumerable.Range(0, 4))
+        {
+            var z = (after[2] * far.VerticesMm[3 * index]) + (after[6] * far.VerticesMm[(3 * index) + 1])
+                + (after[10] * far.VerticesMm[(3 * index) + 2]) + after[14];
+            var was = (before[2] * far.VerticesMm[3 * index]) + (before[6] * far.VerticesMm[(3 * index) + 1])
+                + (before[10] * far.VerticesMm[(3 * index) + 2]) + before[14];
+
+            Assert.True(Math.Abs(was) > 1.0, $"the control: the packet was at clip depth {was:F2} before");
+            Assert.InRange(z, -1.0, 1.0);
+        }
+
+        // Fit is how the rest is asked for, and it holds the packet the run drifted into.
+        var fitted = camera.Fit();
+
+        Assert.True(fitted.HalfDepthMm > 200.0 || fitted.HalfWidthMm > 200.0 || fitted.HalfHeightMm > 200.0);
+
+        // The control: turned the same way and not zoomed, the frame grows to hold the run.
+        var whole = new ViewportCamera(scene, Side);
+        whole.Orbit(180.0, 0.0, end);
+
+        var narrow = whole.Framing.HalfWidthMm;
+        var grown = whole.Take(running).HalfWidthMm;
+
+        output.WriteLine($"not zoomed, the frame's half-width went from {narrow:F1} to {grown:F1} mm");
+
+        Assert.True(grown > 1.5 * narrow, $"{narrow:F1} to {grown:F1}");
+    }
+
     /// <summary>A box dragged over the picture is enlarged until it fills the viewport.</summary>
     /// <remarks>
     /// The middle of the box goes to the middle of the screen, the side that binds reaches the

@@ -373,8 +373,18 @@ public sealed class ViewportCamera
     /// point, a center carried away from the middle of the instrument. Refitting the new scene
     /// at the same angles and laying the old zoom and shift over that would put a different
     /// part of the instrument on screen after every edit. So the frame itself is carried
-    /// over, with its depth measured again against the new scene, and Fit or a named view
-    /// is how the person asks for a refit.
+    /// over, with its depth measured again against the new scene.
+    /// </para>
+    /// <para>
+    /// <b>Unless the person is looking at the whole instrument and the edit changed how far
+    /// it reaches.</b> Every drag turns the camera by hand, a few pixels of one included, and
+    /// the first version kept the frame after any of them: lengthen a tube after nudging the
+    /// view and the far end was drawn off the screen, where before this camera could be
+    /// turned about a point the picture refitted. Somebody who has neither zoomed nor moved
+    /// the picture is looking at all of it, so when what is drawn reaches somewhere it did not
+    /// (<see cref="ReachTolerance"/>), the edit's camera fits the new scene at the angles it
+    /// was turned to. Zoomed in on a part, the frame is kept whatever the edit did, and Fit
+    /// or a named view is how the person asks for the rest.
     /// </para>
     /// </remarks>
     public void KeepZoomFrom(ViewportCamera previous)
@@ -384,12 +394,20 @@ public sealed class ViewportCamera
         double zoom;
         (double X, double Y) pan;
         Framing? turned;
+        Framing? reached = null;
 
         lock (previous._gate)
         {
             zoom = previous._zoom;
             pan = previous._pan;
             turned = previous._turnedByHand ? previous._framing : null;
+
+            // How far the scene before the edit reached at the angles it was turned to, asked
+            // only where it decides something: of a camera looking at the whole instrument.
+            if (turned is not null && !previous.LooksAtAPart)
+            {
+                reached = Framing.Measure(previous._scene, turned.Azimuth, turned.Elevation);
+            }
         }
 
         lock (_gate)
@@ -397,12 +415,28 @@ public sealed class ViewportCamera
             _zoom = zoom;
             _pan = pan;
 
-            if (turned is not null)
+            if (turned is null)
             {
-                _view = (turned.Azimuth, turned.Elevation);
-                _framing = turned with { HalfDepthMm = Math.Max(turned.HalfDepthMm, DepthToHold(turned)) };
-                _turnedByHand = true;
+                return;
             }
+
+            _view = (turned.Azimuth, turned.Elevation);
+
+            if (reached is not null)
+            {
+                var reaches = Framing.Measure(_scene, turned.Azimuth, turned.Elevation);
+
+                if (!SameReach(reached, reaches))
+                {
+                    _framing = reaches;
+                    _turnedByHand = false;
+
+                    return;
+                }
+            }
+
+            _framing = turned with { HalfDepthMm = Math.Max(turned.HalfDepthMm, DepthToHold(turned)) };
+            _turnedByHand = true;
         }
     }
 
@@ -411,9 +445,20 @@ public sealed class ViewportCamera
     /// <returns>The frame, grown to hold it.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="frame"/> is null.</exception>
     /// <remarks>
+    /// <para>
     /// The frame only grows. A packet that drifts out of the box it was framed in leaves an
     /// empty viewport, and re-measuring per frame would make the camera breathe with the
     /// packet instead of letting the packet move.
+    /// </para>
+    /// <para>
+    /// <b>A view turned by hand and zoomed in on a part is left where it is.</b> Growing is a
+    /// union of the frame with the run's frame, and after a turn about a point the frame is
+    /// centered away from the instrument: the union of two boxes an instrument's length apart
+    /// is twice as wide and centered between them, so the first frame of a watch shrank the
+    /// picture and moved the detail the person had zoomed in on. Such a camera takes the
+    /// run's reach into its depth, so the packet is not cut off by the near or far plane, and
+    /// into what Fit and a named view fit to, and changes nothing across the screen.
+    /// </para>
     /// </remarks>
     public Framing Take(ViewportOutcome frame)
     {
@@ -429,10 +474,53 @@ public sealed class ViewportCamera
                     : ((x, y, z), (x, y, z));
             }
 
+            if (LooksAtAPart)
+            {
+                _framing = _framing with { HalfDepthMm = Math.Max(_framing.HalfDepthMm, DepthToHold(_framing)) };
+
+                return _framing;
+            }
+
             _framing = _framing.Union(Framing.Measure(frame, _view.Azimuth, _view.Elevation));
 
             return _framing;
         }
+    }
+
+    /// <summary>
+    /// How far two measures of a scene may differ, as a fraction of the larger one's largest
+    /// half-extent, and still be the same reach: half a percent.
+    /// </summary>
+    /// <remarks>
+    /// A frame is drawn with eight percent of room round it (<see cref="Framing.Matrix"/>),
+    /// so a scene that grew by less than this is still wholly on screen in the frame it had.
+    /// A flight path that ends a few micrometers from where it did before an edit is not a
+    /// reason to move the picture.
+    /// </remarks>
+    private const double ReachTolerance = 0.005;
+
+    /// <summary>
+    /// Whether the person has turned the camera by hand and then zoomed in or moved the
+    /// picture: they are looking at a part of the instrument, and the view is theirs to keep.
+    /// Read under the lock.
+    /// </summary>
+    private bool LooksAtAPart => _turnedByHand && (_zoom != 1.0 || _pan != (0.0, 0.0));
+
+    /// <summary>Whether two measures of a scene at the same angles reach the same places.</summary>
+    private static bool SameReach(Framing before, Framing after)
+    {
+        var scale = Math.Max(
+            Math.Max(before.HalfWidthMm, before.HalfHeightMm),
+            Math.Max(Math.Max(before.HalfDepthMm, after.HalfWidthMm), Math.Max(after.HalfHeightMm, after.HalfDepthMm)));
+
+        var allowed = ReachTolerance * scale;
+
+        return Math.Abs(before.CenterMm.X - after.CenterMm.X) <= allowed
+            && Math.Abs(before.CenterMm.Y - after.CenterMm.Y) <= allowed
+            && Math.Abs(before.CenterMm.Z - after.CenterMm.Z) <= allowed
+            && Math.Abs(before.HalfWidthMm - after.HalfWidthMm) <= allowed
+            && Math.Abs(before.HalfHeightMm - after.HalfHeightMm) <= allowed
+            && Math.Abs(before.HalfDepthMm - after.HalfDepthMm) <= allowed;
     }
 
     /// <summary>

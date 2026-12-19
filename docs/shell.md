@@ -1412,6 +1412,29 @@ own coordinates fixed. Two things follow from the center moving.
   whole, with its depth measured against the new scene. A camera that was only zoomed still
   refits, as before, and Fit or a named view is how a person asks for a refit.
 
+**Three things a review of this found, each a view changing when it should not or not changing
+when it should.**
+
+- **Every drag is a turn by hand, a few pixels of one included**, and the first version kept
+  the frame after any of them whatever the edit did: nudge the view, lengthen a tube, and the
+  far end was drawn off the screen where the picture used to refit. Somebody who has neither
+  zoomed nor moved the picture is looking at all of it. For that camera an edit that changes
+  how far the drawn scene reaches (by more than half a percent, which is inside the eight
+  percent of room a frame is drawn with) refits at the turned angles, and an edit that does
+  not - a voltage, say - leaves the view exactly where it was. Zoomed in or moved, the frame
+  is kept whatever the edit did.
+- **A watched run moved a zoomed view.** A watch grows the frame by a union with the run's
+  frame, which holds the whole instrument. After a turn about a point the camera's frame is
+  centered away from the instrument, so the union was twice as wide and centered between the
+  two: the first frame of a watch shrank the picture and moved the detail that had been zoomed
+  in on. A camera turned by hand and zoomed or moved now takes the run into its depth, so the
+  packet is not cut off by the near or far plane, and changes nothing across the screen. Not
+  zoomed, the frame still grows to hold the packet, and Fit holds it either way.
+- **The toolbar ran off a narrow window.** It was one row that did not wrap, and the two new
+  buttons made it about 1100 pixels long, so at half of an ordinary screen Watch run and Stop
+  were past the edge. It is a panel that wraps: at 960 pixels Watch run, Stop and the hint are
+  on a second row, and at 1500 it is the one row it was.
+
 **Which button and key mean what is `ViewportGestures`, under `Presentation/`**, tested
 without a window: the right and middle buttons always move, Ctrl or an armed box draws a
 box, Shift moves, and nothing held turns. A dragged rectangle under six pixels on a side is a
