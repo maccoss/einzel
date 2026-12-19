@@ -1372,6 +1372,24 @@ angle; breaking that changed no test, and the reason is that it was redundant - 
 depth is already twice its largest half-extent, and a box fits in a sphere of the square root
 of three times that. It was deleted rather than kept untested.
 
+**And for a month none of it worked, in a window nobody had dragged in.** The gestures are
+handled on the panel that holds the picture. The pointer is only over a panel that has a
+background; the picture inside is drawn by the compositor and the ruler over it takes no
+input, so neither is hit. The panel had `Background="White"` in the markup when the gestures
+were written. Deleting the Windows shell wrapped the panel and the new color legend in a
+parent, the background went to the parent, and from 2026-11-09 a press, a drag, the wheel
+and a double click over the picture went to the parent and did nothing. The comment beside
+the handlers went on saying "the panel has a background". Every check of the window since
+had clicked buttons and typed values and none had dragged. Found by driving a live window
+with posted mouse messages while building a better turn: the picture did not move on the
+build under test or on the build before it. The background is now set in code on the line
+before the handlers are attached, and `ViewportTakesTheMouseTests` requires that whatever is
+given a press handler is given a background first. In a live window with the fix: a
+100-pixel drag turns the trap 40 degrees, the wheel enlarges it about the cursor, a
+right-button drag moves it, and a double click fits it again. The test reads source; that a
+background is what makes a panel take the mouse is the live measurement and nothing a test
+here runs.
+
 ### The session moved, and the window stopped going around it
 
 The first Avalonia window called `ViewportCommand` and `OutlineCommand` itself. That drew the

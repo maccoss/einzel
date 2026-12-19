@@ -211,9 +211,14 @@ public sealed partial class MainWindow : Window, IDisposable
 
         this.FindControl<TabControl>("Panels")!.SelectionChanged += (_, _) => ReadIfUnread();
 
-        // The viewport's gestures, on the panel that holds it: the scale drawn over the
-        // picture takes no clicks, and the panel has a background, so it is hit wherever the
-        // picture is.
+        // The viewport's gestures, on the panel that holds it. The panel is given its
+        // background here, beside the handlers that depend on it, because a panel with none
+        // is not something the pointer can be over: the picture is drawn by the compositor
+        // and the scale over it takes no input, so nothing else in the panel is hit either,
+        // and a press goes to whatever is behind. The background was once in the markup, a
+        // layout change moved it to the panel's parent, and from then until this line the
+        // mouse did nothing over the picture.
+        _host.Background = Brushes.White;
         _host.PointerPressed += OnViewportPressed;
         _host.PointerMoved += OnViewportMoved;
         _host.PointerReleased += (_, e) =>
