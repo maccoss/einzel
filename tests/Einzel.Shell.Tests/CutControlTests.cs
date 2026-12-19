@@ -21,16 +21,34 @@ public sealed class CutControlTests : IDisposable
     /// <inheritdoc />
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
+    /// <summary>The camera the window opens a model in.</summary>
+    private double[] Iso
+    {
+        get
+        {
+            var (azimuth, elevation) = ViewportPicture.Views["iso"];
+
+            return new ViewportCamera(_lens, (azimuth, elevation)).Matrix(1.0);
+        }
+    }
+
+    /// <summary>Makes the cut asked for and shows it, as the window does with nothing in between.</summary>
+    private void Take(CutControl bar, double[] matrix)
+    {
+        var asked = bar.Asked;
+        bar.Show(bar.Making(_lens, matrix)(), asked);
+    }
+
     /// <summary>Nothing is cut until it is asked for, and closing it leaves nothing cut.</summary>
     [Fact]
     public void NothingIsCutUntilItIsAskedFor()
     {
         var bar = new CutControl();
 
-        Assert.Null(bar.Making(_lens, null)());
+        Assert.Null(bar.Making(_lens, Iso)());
 
         bar.Open(true);
-        bar.Show(bar.Making(_lens, null)());
+        Take(bar, Iso);
 
         Assert.Equal("xy", bar.Cut?.Plane);
         Assert.Equal("z = 0.00 mm", bar.Text);
@@ -43,9 +61,10 @@ public sealed class CutControlTests : IDisposable
         // An answer that arrives after it was closed is not shown.
         var late = new CutControl();
         late.Open(true);
-        var made = late.Making(_lens, null)();
+        var asked = late.Asked;
+        var made = late.Making(_lens, Iso)();
         late.Open(false);
-        late.Show(made);
+        late.Show(made, asked);
 
         Assert.Null(late.Cut);
     }
@@ -63,21 +82,21 @@ public sealed class CutControlTests : IDisposable
         var bar = new CutControl();
 
         bar.Open(true);
-        bar.Show(bar.Making(_lens, front)());
+        Take(bar, front);
 
         var side = bar.Cut!.KeepsPositive;
 
         Assert.NotEqual(side, bar.Cut.Facing(back).KeepsPositive);
 
         bar.Move(1.5);
-        bar.Show(bar.Making(_lens, back)());
+        Take(bar, back);
 
         Assert.Equal(1.5, bar.Cut!.OffsetMm);
         Assert.Equal(side, bar.Cut.KeepsPositive);
         Assert.Equal(!side, bar.Cut.LinesOnPositive);
 
         bar.TurnRound();
-        bar.Show(bar.Making(_lens, back)());
+        Take(bar, back);
 
         Assert.Equal(!side, bar.Cut!.KeepsPositive);
 
@@ -85,7 +104,7 @@ public sealed class CutControlTests : IDisposable
         Assert.Equal(!side, bar.Cut.LinesOnPositive);
 
         bar.TurnRound();
-        bar.Show(bar.Making(_lens, back)());
+        Take(bar, back);
 
         Assert.Equal(side, bar.Cut!.KeepsPositive);
     }
@@ -98,7 +117,7 @@ public sealed class CutControlTests : IDisposable
         var bar = new CutControl();
 
         bar.Open(true);
-        bar.Show(bar.Making(_lens, matrix)());
+        Take(bar, matrix);
         bar.Move(2.0);
         bar.TurnRound();
 
@@ -107,7 +126,7 @@ public sealed class CutControlTests : IDisposable
         Assert.Equal(2.0, bar.OffsetMm);
 
         bar.Choose("yz");
-        bar.Show(bar.Making(_lens, matrix)());
+        Take(bar, matrix);
 
         var cut = bar.Cut!;
 
@@ -125,7 +144,7 @@ public sealed class CutControlTests : IDisposable
         bar.Open(true);
         bar.Choose("yz");
         bar.Move(1e4);
-        bar.Show(bar.Making(_lens, null)());
+        Take(bar, Iso);
 
         Assert.Equal(bar.Cut!.HighestOffsetMm, bar.Cut.OffsetMm);
 
@@ -145,10 +164,98 @@ public sealed class CutControlTests : IDisposable
         bar.Open(true);
         bar.Move(1.0);
 
-        var making = bar.Making(_lens, null);
+        var making = bar.Making(_lens, Iso);
 
         bar.Move(3.0);
 
         Assert.Equal(1.0, making()!.OffsetMm);
+    }
+
+    /// <summary>
+    /// A change asked for while a cut was being made is owed until a cut that answers it is shown,
+    /// and closing one is never undone by an answer that was on its way.
+    /// </summary>
+    /// <remarks>
+    /// The redraw after an edit makes the new scene's cut in the background. A slider moved or
+    /// the cut closed meanwhile was set aside and then forgotten, which left a picture cut open
+    /// under a button that said it was not.
+    /// </remarks>
+    [Fact]
+    public void AChangeMadeMeanwhileIsOwed()
+    {
+        var bar = new CutControl();
+
+        Assert.False(bar.Owed);
+
+        bar.Open(true);
+        Assert.True(bar.Owed);
+
+        Take(bar, Iso);
+        Assert.False(bar.Owed);
+
+        foreach (var change in (Action[])[() => bar.Move(2.0), bar.TurnRound, () => bar.Choose("yz"), () => bar.Open(false)])
+        {
+            var asked = bar.Asked;
+            var made = bar.Making(_lens, Iso)();
+
+            change();
+            bar.Show(made, asked);
+
+            Assert.True(bar.Owed);
+
+            Take(bar, Iso);
+            Assert.False(bar.Owed);
+        }
+
+        Assert.Null(bar.Cut);
+    }
+
+    /// <summary>The first cut opens toward the camera it will be seen from, on every plane.</summary>
+    [Fact]
+    public void TheFirstCutOpensTowardTheView()
+    {
+        foreach (var plane in CutControl.Planes)
+        {
+            var bar = new CutControl();
+
+            bar.Open(true);
+            bar.Choose(plane);
+            Take(bar, Iso);
+
+            var deeper = Iso[2 + (4 * (plane == "xy" ? 2 : plane == "xz" ? 1 : 0))] > 0.0;
+
+            Assert.Equal(deeper, bar.Cut!.KeepsPositive);
+        }
+    }
+
+    /// <summary>What reading the plane found is said by code, with the words behind it, and nothing where it found nothing.</summary>
+    [Fact]
+    public void TheBarSaysWhatThePlaneFound()
+    {
+        var bar = new CutControl();
+
+        bar.Open(true);
+        Take(bar, Iso);
+
+        var clean = bar.Cut! with { Warnings = [] };
+        bar.Show(clean, bar.Asked);
+
+        Assert.Null(bar.Warned);
+        Assert.Null(bar.WarnedInFull);
+
+        bar.Show(
+            clean with
+            {
+                Warnings =
+                [
+                    new("render.plateau-disagrees", "the ring reads 657 V", Einzel.Core.Results.WarningSeverity.ValidityViolation),
+                    new("probe.refused", "3 points refused", Einzel.Core.Results.WarningSeverity.Qualified),
+                ],
+            },
+            bar.Asked);
+
+        Assert.Equal("render.plateau-disagrees, probe.refused", bar.Warned);
+        Assert.Contains("657 V", bar.WarnedInFull, StringComparison.Ordinal);
+        Assert.Contains("3 points", bar.WarnedInFull, StringComparison.Ordinal);
     }
 }

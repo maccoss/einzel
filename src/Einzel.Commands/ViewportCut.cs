@@ -57,6 +57,12 @@ public sealed record ViewportCut
     /// <summary>What sampling the plane found that the scene's own warnings do not say.</summary>
     public IReadOnlyList<ValidityWarning> Warnings { get; init; } = [];
 
+    /// <summary>
+    /// The potential farthest from ground that the conductors hold at the instant drawn, in volts;
+    /// null where an analytic element leaves the field without such a bound.
+    /// </summary>
+    internal double? WidestHeldVolts { get; init; }
+
     /// <summary>The axis the plane is normal to: 0, 1 or 2.</summary>
     internal int Normal => Plane switch { "xy" => 2, "xz" => 1, _ => 0 };
 
@@ -142,7 +148,7 @@ public static class CuttingPlane
             throw Refused(
                 "offset-mm",
                 string.Create(CultureInfo.InvariantCulture, $"a plane at {axis} = {offset:G6} mm does not meet the instrument, which runs from {axis} = {min[n]:G6} to {max[n]:G6} mm"),
-                string.Create(CultureInfo.InvariantCulture, $"choose an offset between {min[n]:G6} and {max[n]:G6}, or leave it out for the middle"));
+                string.Create(CultureInfo.InvariantCulture, $"choose an offset between {min[n]:G6} and {max[n]:G6}, or leave it out to have it chosen"));
         }
 
         var (surface, warnings) = SurfaceCommand.Sample(
@@ -157,6 +163,7 @@ public static class CuttingPlane
             HighestOffsetMm = max[n],
             Surface = surface,
             Warnings = Own(surface, warnings),
+            WidestHeldVolts = probe.WidestHeld(0.0),
         };
     }
 
@@ -336,14 +343,28 @@ public static class CuttingPlane
     /// range is wider where the interpolant was read beside or inside metal - on the C-trap 778 V
     /// for rods that hold 500 - and colors run out to it would leave the plane pale. With an
     /// analytic element in the model there is no such bound, and it is the wider of the two.
+    /// <para>
+    /// The electrodes are painted by their declared potentials and the plane is the field at the
+    /// instant drawn, which is in a sequence's first phase. Where that phase, or a second supply,
+    /// takes metal past what was declared, the scale runs to what it holds then: colors stopped
+    /// at the declared value would paint the whole of it one red under a legend saying less.
+    /// </para>
     /// </remarks>
-    internal static double Span(ViewportCut cut, double field, double metal) =>
-        metal > 0.0 && cut.Surface.AppliedLowest is not null ? metal : Math.Max(field, metal);
+    internal static double Span(ViewportCut cut, double field, double metal)
+    {
+        if (cut.WidestHeldVolts is not { } held || !(Math.Max(held, metal) > 0.0))
+        {
+            return Math.Max(field, metal);
+        }
+
+        // To a rounding the same number, so a plain static model keeps one scale and not two.
+        return held > metal * (1.0 + 1e-9) ? held : metal;
+    }
 
     /// <summary>How far the lines on the plane are brought in front of it, along the normal.</summary>
     internal static double Lift(ViewportCut cut, IReadOnlyList<PictureLine> paths)
     {
-        var reach = FlightReach * (cut.Surface.Across[^1] - cut.Surface.Across[0]);
+        var reach = FlightReach * Longer(cut.Surface);
         var n = cut.Normal;
         var behind = 0.0;
 
@@ -524,7 +545,11 @@ public static class CuttingPlane
     private static double Forward(ViewportCut cut, double distance) => cut.LinesOnPositive ? distance : -distance;
 
     /// <summary>A distance too small to see, that keeps a line on the plane from being lost in it.</summary>
-    private static double Hair(PotentialSurface surface) => 5e-4 * (surface.Across[^1] - surface.Across[0]);
+    private static double Hair(PotentialSurface surface) => 5e-4 * Longer(surface);
+
+    /// <summary>The plane's longer side, in millimeters, whichever axis it is along.</summary>
+    private static double Longer(PotentialSurface surface) =>
+        Math.Max(surface.Across[^1] - surface.Across[0], surface.Deep[^1] - surface.Deep[0]);
 
     private static (double X, double Y, double Z) Point(ViewportCut cut, double across, double deep, double offset)
     {
@@ -564,7 +589,9 @@ public static class CuttingPlane
     /// What is drawn of the instrument, within what was solved of it: the picture is framed to
     /// the first, so a plane over the whole of a solve's box ran off the window, and the field is
     /// known only inside the second. Along z a cross-section has no bound of its own - the solve
-    /// says the geometry repeats - and the box is as deep as its metal is drawn.
+    /// says the geometry repeats - and the box is as deep as its metal is drawn, whatever is
+    /// drawn beyond it: an ion that escaped along z is two meters off in a picture of plates
+    /// ten millimeters deep, and a plane out to it would have no sample in the plates.
     /// </para>
     /// <para>
     /// A model with nothing solved is boxed by what is drawn alone, padded on each axis by a tenth
@@ -587,6 +614,11 @@ public static class CuttingPlane
             double[] low = [domain.Min.X, domain.Min.Y, domain.Min.Z];
             double[] high = [domain.Max.X, domain.Max.Y, domain.Max.Z];
             var repeats = probe.Model.Fields.Any(f => f.Solve is { Symmetry: SolveSymmetry.Translational });
+
+            if (repeats && MetalAlongZ(scene) is { } metal)
+            {
+                (min[2], max[2]) = metal;
+            }
 
             for (var axis = 0; axis < 3; axis++)
             {
@@ -617,6 +649,22 @@ public static class CuttingPlane
         var pad = longest > 0.0 ? 0.1 * longest : 1.0;
 
         return ([min[0] - pad, min[1] - pad, min[2] - pad], [max[0] + pad, max[1] + pad, max[2] + pad]);
+    }
+
+    /// <summary>How far along z the metal is drawn, or null where none is.</summary>
+    private static (double Low, double High)? MetalAlongZ(ViewportOutcome scene)
+    {
+        var (low, high) = (double.PositiveInfinity, double.NegativeInfinity);
+
+        foreach (var conductor in scene.Conductors)
+        {
+            for (var v = 2; v < conductor.VerticesMm.Count; v += 3)
+            {
+                (low, high) = (Math.Min(low, conductor.VerticesMm[v]), Math.Max(high, conductor.VerticesMm[v]));
+            }
+        }
+
+        return high > low ? (low, high) : null;
     }
 
     /// <summary>Where along its normal a plane is put when nobody says.</summary>

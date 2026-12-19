@@ -751,6 +751,19 @@ public sealed class FieldProbe
         return any ? (new Vec3(minX, minY, minZ), new Vec3(maxX, maxY, maxZ)) : null;
     }
 
+    /// <summary>The potential farthest from ground that any one element's conductors hold at an instant.</summary>
+    /// <param name="atSeconds">The instant.</param>
+    /// <returns>Its size in volts; null where an element is analytic, which has no conductors to bound it.</returns>
+    /// <remarks>
+    /// Element by element and not summed as <see cref="AppliedRange"/> is: for the ends of a color
+    /// scale, which are what the metal holds and not a bound on a sum of fields that may never
+    /// both be large in one place.
+    /// </remarks>
+    internal double? WidestHeld(double atSeconds) =>
+        ElementRanges(atSeconds, cycleMean: false) is { } ranges
+            ? ranges.Select(r => Math.Max(Math.Abs(r.Low), Math.Abs(r.High))).DefaultIfEmpty(0.0).Max()
+            : null;
+
     /// <summary>Evaluates the field at a point.</summary>
     /// <param name="index">The row number.</param>
     /// <param name="positionMm">Where, in millimeters.</param>

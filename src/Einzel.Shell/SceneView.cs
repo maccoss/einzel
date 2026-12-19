@@ -221,7 +221,18 @@ public sealed class SceneView : OpenGlControlBase
         get => _cut;
         set
         {
-            _cut = value;
+            lock (_gate)
+            {
+                _cut = value;
+
+                // A scene handed over and not drawn yet brings its own cut with it, which is the
+                // older of the two.
+                if (_replacement is not null)
+                {
+                    _replacementCut = value;
+                }
+            }
+
             _metalChanged = true;
             RequestNextFrameRendering();
         }
@@ -479,9 +490,6 @@ public sealed class SceneView : OpenGlControlBase
             api.UniformMatrix4(_mvpLocation, 1, false, m);
         }
 
-        // What a mesh or a line with no colors of its own is multiplied by.
-        api.VertexAttrib3(2, 1f, 1f, 1f);
-
         var picture = _picture;
 
         for (var i = 0; i < picture.Count && i < _uploaded.Count; i++)
@@ -707,6 +715,15 @@ public sealed class SceneView : OpenGlControlBase
         }
     }
 
+    /// <summary>The attribute a vertex's own color is in.</summary>
+    /// <remarks>
+    /// A mesh or a line with no colors leaves it off and reads the current value, which is white
+    /// and has to be set before <b>each</b> draw: after a draw that had it on, as the cutting
+    /// plane's does, OpenGL leaves the value unspecified, and once a frame would tint all the
+    /// metal drawn after the plane on a driver that keeps the last vertex's color there.
+    /// </remarks>
+    private const uint ColorAttribute = 2;
+
     /// <summary>Draws one layer by the rules the composition gave it.</summary>
     private unsafe void Draw(GL api, PictureLayer layer, (List<Mesh> Meshes, List<Line> Lines) uploaded)
     {
@@ -728,6 +745,7 @@ public sealed class SceneView : OpenGlControlBase
         foreach (var line in uploaded.Lines)
         {
             api.Uniform3(_colorLocation, line.R, line.G, line.B);
+            api.VertexAttrib3(ColorAttribute, 1f, 1f, 1f);
             api.BindVertexArray(line.Vao);
             api.DrawArrays(PrimitiveType.LineStrip, 0, (uint)line.Count);
         }
@@ -735,6 +753,7 @@ public sealed class SceneView : OpenGlControlBase
         foreach (var mesh in uploaded.Meshes)
         {
             api.Uniform3(_colorLocation, mesh.R, mesh.G, mesh.B);
+            api.VertexAttrib3(ColorAttribute, 1f, 1f, 1f);
             api.BindVertexArray(mesh.Vao);
             api.DrawElements(PrimitiveType.Triangles, (uint)mesh.Count, DrawElementsType.UnsignedInt, null);
         }

@@ -16,6 +16,12 @@ namespace Einzel.Shell.Presentation;
 /// plane is chosen. Chosen again at every move of the slider, or every turn, it would swap the
 /// metal from one side of the plane to the other as the camera passed edge-on.
 /// </para>
+/// <para>
+/// <b>What is asked for is counted, and so is what has been answered.</b> A cut is made in the
+/// background, beside a redraw that makes one of its own, so a change can fall between the two:
+/// asked for after the redraw took its question and set aside because a redraw was under way.
+/// <see cref="Owed"/> says one has, and the window asks again when the redraw ends.
+/// </para>
 /// </remarks>
 public sealed class CutControl
 {
@@ -37,6 +43,25 @@ public sealed class CutControl
     /// <summary>The cut last made, or null when there is none to show.</summary>
     public ViewportCut? Cut { get; private set; }
 
+    /// <summary>How many changes have been asked for: the question a cut being made answers.</summary>
+    public int Asked { get; private set; }
+
+    private int _answered;
+
+    /// <summary>Whether something was asked for that no cut shown yet answers.</summary>
+    public bool Owed => _answered != Asked;
+
+    /// <summary>What sampling the plane found, as codes for the bar; null where it found nothing.</summary>
+    /// <remarks>GRD-2: a plane whose readings were clamped or refused must not look clean.</remarks>
+    public string? Warned => Cut is { Warnings.Count: > 0 } cut
+        ? string.Join(", ", cut.Warnings.Select(w => w.Code).Distinct(StringComparer.Ordinal))
+        : null;
+
+    /// <summary>The same in full, for whoever asks what a code means.</summary>
+    public string? WarnedInFull => Cut is { Warnings.Count: > 0 } cut
+        ? string.Join(Environment.NewLine + Environment.NewLine, cut.Warnings.Select(w => w.Message))
+        : null;
+
     /// <summary>What the bar says about where the plane is.</summary>
     public string Text => Cut is { } cut
         ? string.Create(CultureInfo.InvariantCulture, $"{cut.NormalAxis} = {cut.OffsetMm:F2} mm")
@@ -47,6 +72,7 @@ public sealed class CutControl
     public void Open(bool on)
     {
         On = on;
+        Asked++;
 
         if (!on)
         {
@@ -73,19 +99,31 @@ public sealed class CutControl
         }
 
         Plane = plane;
+        Asked++;
         Middle();
     }
 
     /// <summary>Moves the plane along its normal.</summary>
     /// <param name="offsetMm">Where, in millimeters.</param>
-    public void Move(double offsetMm) => OffsetMm = offsetMm;
+    public void Move(double offsetMm)
+    {
+        OffsetMm = offsetMm;
+        Asked++;
+    }
 
     /// <summary>Keeps the other side's metal.</summary>
-    public void TurnRound() => _flip = !_flip;
+    public void TurnRound()
+    {
+        _flip = !_flip;
+        Asked++;
+    }
 
     /// <summary>The cut of a scene as it is asked for now, to be made in the background.</summary>
     /// <param name="scene">The scene.</param>
-    /// <param name="matrix">The matrix the picture is drawn with, or null before anything is.</param>
+    /// <param name="matrix">
+    /// The matrix the picture is drawn with, or the one it will be where nothing is drawn yet:
+    /// the side the cut opens toward is kept from then on, so it cannot be left to a default.
+    /// </param>
     /// <returns>What makes it: null from it when none is asked for.</returns>
     /// <remarks>
     /// The plane is read at some hundred thousand points, so a window makes it off its own
@@ -93,9 +131,10 @@ public sealed class CutControl
     /// cannot change the question part way. <see cref="Show"/> takes the answer in. A plane left
     /// past the end of an instrument that an edit made shorter is brought back to its end.
     /// </remarks>
-    public Func<ViewportCut?> Making(ViewportOutcome scene, IReadOnlyList<double>? matrix)
+    public Func<ViewportCut?> Making(ViewportOutcome scene, IReadOnlyList<double> matrix)
     {
         ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(matrix);
 
         if (!On)
         {
@@ -116,14 +155,9 @@ public sealed class CutControl
 
             var cut = CuttingPlane.Make(scene, plane, offset);
 
-            if (kept is { } side)
-            {
-                cut = cut with { KeepsPositive = side, LinesOnPositive = !side };
-            }
-            else if (matrix is not null)
-            {
-                cut = cut.Facing(matrix);
-            }
+            cut = kept is { } side
+                ? cut with { KeepsPositive = side, LinesOnPositive = !side }
+                : cut.Facing(matrix);
 
             return flip ? cut with { KeepsPositive = !cut.KeepsPositive } : cut;
         };
@@ -131,9 +165,11 @@ public sealed class CutControl
 
     /// <summary>Takes in a cut that has been made.</summary>
     /// <param name="cut">What <see cref="Making"/> gave.</param>
-    public void Show(ViewportCut? cut)
+    /// <param name="asked"><see cref="Asked"/> as it was when that was called.</param>
+    public void Show(ViewportCut? cut, int asked)
     {
         Cut = On ? cut : null;
+        _answered = asked;
 
         // The side it opened toward, once, and only for the plane still asked for: turning it
         // round is kept apart, and a cut of the plane before this one says nothing about it.

@@ -92,6 +92,9 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private readonly Coalescing _cutting;
 
+    /// <summary>The scene last handed to the view.</summary>
+    private ViewportOutcome? _drawn;
+
     /// <summary>Set while the cut bar is being filled in, so that filling it in asks for nothing.</summary>
     private bool _fillingCut;
 
@@ -155,7 +158,17 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _redraw = new Coalescing(DrawOnceAsync);
         _cutting = new Coalescing(CutOnceAsync);
-        _redraw.BusyChanged += (_, _) => UpdateControls();
+        _redraw.BusyChanged += (_, _) =>
+        {
+            UpdateControls();
+
+            // Asked for while the redraw was under way, after it had taken its own question or
+            // before it failed: nobody else will answer it.
+            if (!_redraw.Busy && _cut.Owed)
+            {
+                _ = _cutting.RequestAsync();
+            }
+        };
 
         // Each of the three long runs closes the tree while it runs: what it runs is the
         // document on disk, and an edit part way through would give a picture or figures of
@@ -497,6 +510,7 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             _host.Children.Clear();
             _view = null;
+            _drawn = null;
             _electrodes.Show(null);
             _cut.Forget();
             this.FindControl<ToggleButton>("CutOpen")!.IsChecked = false;
@@ -621,16 +635,18 @@ public sealed partial class MainWindow : Window, IDisposable
 
         // The new scene's own cut, made before it is drawn, so the two arrive together.
         ViewportCut? cut = null;
+        string? uncut = null;
+        var asked = _cut.Asked;
 
         if (_cut.On)
         {
             try
             {
-                cut = await Task.Run(_cut.Making(outcome, Matrix())).ConfigureAwait(true);
+                cut = await Task.Run(_cut.Making(outcome, Matrix(outcome))).ConfigureAwait(true);
             }
             catch (Exception refused)
             {
-                _status.Text = "Could not cut this model: " + Reason(refused);
+                uncut = Reason(refused);
             }
 
             if (!ReferenceEquals(session, _session))
@@ -639,20 +655,32 @@ public sealed partial class MainWindow : Window, IDisposable
             }
         }
 
-        Draw(path, outcome, cut);
+        _cut.Show(cut, asked);
+        Draw(path, outcome);
+
+        // After the drawing's own line, which would otherwise replace it.
+        if (uncut is not null)
+        {
+            _status.Text += "   ·   could not cut it open: " + uncut;
+        }
+
         _current = true;
     }
 
     /// <summary>Puts a measured scene into the window.</summary>
     /// <param name="modelPath">The model document that was drawn.</param>
     /// <param name="outcome">What the command layer produced.</param>
-    /// <param name="cut">The plane it is drawn cut open on, or null.</param>
     /// <remarks>
     /// On the UI thread, and separate from the measuring so that the split between what is
     /// computed and what is displayed is visible rather than implied.
     /// </remarks>
-    private void Draw(string modelPath, ViewportOutcome outcome, ViewportCut? cut)
+    private void Draw(string modelPath, ViewportOutcome outcome)
     {
+        // The cut as it now stands, not as it was asked for: closed meanwhile, there is none.
+        var cut = _cut.Cut;
+
+        _drawn = outcome;
+
         if (_view is null)
         {
             _view = new SceneView { Scene = outcome, View = _angles, ConductorOpacity = _opacity, Cut = cut };
@@ -667,7 +695,6 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         _electrodes.Show(outcome);
-        _cut.Show(cut);
         ShowCut();
 
         _heading.Text = string.Create(
@@ -1356,16 +1383,19 @@ public sealed partial class MainWindow : Window, IDisposable
     /// <remarks>In the background and one at a time, so a slider being dragged is followed and never queued.</remarks>
     private async Task CutOnceAsync()
     {
-        if (_view is not { Scene: { } scene } view)
+        // The scene last handed to the view, which draws it at its next frame: the view's own is
+        // the one before it until then.
+        if (_view is not { } view || _drawn is not { } scene)
         {
             return;
         }
 
         ViewportCut? cut;
+        var asked = _cut.Asked;
 
         try
         {
-            cut = await Task.Run(_cut.Making(scene, Matrix())).ConfigureAwait(true);
+            cut = await Task.Run(_cut.Making(scene, Matrix(scene))).ConfigureAwait(true);
         }
         catch (Exception refused)
         {
@@ -1373,21 +1403,24 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
-        // A redraw meanwhile has drawn another scene and made that scene's cut itself.
-        if (!ReferenceEquals(view, _view) || !ReferenceEquals(view.Scene, scene) || _redraw.Busy)
+        // Of a scene that is no longer the one drawn. Whatever was asked for is still owed, and
+        // the redraw that replaced it asks again as it ends.
+        if (!ReferenceEquals(view, _view) || !ReferenceEquals(_drawn, scene))
         {
             return;
         }
 
-        _cut.Show(cut);
+        _cut.Show(cut, asked);
         view.Cut = _cut.Cut;
         ShowCut();
         ShowLegend(scene);
     }
 
-    /// <summary>The matrix the picture is drawn with now, or null before there is one.</summary>
-    private double[]? Matrix() =>
-        _view is { Bounds: { Width: > 0.0, Height: > 0.0 } bounds } view ? view.CurrentMatrix(bounds.Width / bounds.Height) : null;
+    /// <summary>The matrix the picture is drawn with now, or will be where nothing is drawn yet.</summary>
+    /// <param name="scene">The scene to be drawn.</param>
+    private double[] Matrix(ViewportOutcome scene) =>
+        (_view is { Bounds: { Width: > 0.0, Height: > 0.0 } bounds } view ? view.CurrentMatrix(bounds.Width / bounds.Height) : null)
+            ?? new ViewportCamera(scene, _angles).Matrix(1.0);
 
     /// <summary>Fills in the bar from the cut now drawn.</summary>
     private void ShowCut()
@@ -1418,6 +1451,11 @@ public sealed partial class MainWindow : Window, IDisposable
 
             this.FindControl<ComboBox>("CutPlane")!.SelectedItem = cut.Plane;
             this.FindControl<TextBlock>("CutText")!.Text = _cut.Text;
+
+            var warned = this.FindControl<TextBlock>("CutWarned")!;
+            warned.Text = _cut.Warned;
+            warned.IsVisible = _cut.Warned is not null;
+            ToolTip.SetTip(warned, _cut.WarnedInFull);
         }
         finally
         {

@@ -270,6 +270,9 @@
         them, and only there while the instrument is cut.
       -->
       <DockPanel x:Name="CutBar" DockPanel.Dock="Bottom" Margin="10,2,10,0" IsVisible="False">
+        <!-- What reading the plane found wrong with it, by code; the words are in the tip. -->
+        <TextBlock x:Name="CutWarned" DockPanel.Dock="Bottom" FontSize="11" Foreground="#9A5B00"
+                   TextWrapping="Wrap" IsVisible="False" />
         <ComboBox x:Name="CutPlane" DockPanel.Dock="Left" MinWidth="64" MinHeight="26" Padding="8,2"
                   Background="#E4E8EC" Foreground="#202830"
                   AutomationProperties.Name="Cutting plane" ToolTip.Tip="The plane to cut on" />

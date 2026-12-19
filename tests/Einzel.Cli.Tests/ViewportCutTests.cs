@@ -256,6 +256,79 @@ public sealed class ViewportCutTests(ITestOutputHelper output) : IDisposable
         Assert.InRange(Along(shifted[0], 2).First() + 60.0, 0.0, (CuttingPlane.FlightReach + 0.001) * length);
     }
 
+    /// <summary>The reach is of the plane's longer side, whichever axis that is along.</summary>
+    [Fact]
+    public void TheReachIsOfTheLongerSide()
+    {
+        var made = CuttingPlane.Make(ViewportCommand.Execute(Template("einzel-lens")), "xy");
+        var across = new ViewportCut
+        {
+            Plane = "xy", OffsetMm = 0.0, LowestOffsetMm = -1.0, HighestOffsetMm = 1.0,
+            Surface = made.Surface with { Across = [0.0, 10.0], Deep = [0.0, 100.0] },
+        };
+        var along = across with { Surface = made.Surface with { Across = [0.0, 100.0], Deep = [0.0, 10.0] } };
+
+        // 2 mm behind a plane 100 mm long is within its 3; of 10 mm it would be past 0.3.
+        PictureLine[] beam = [Line(-2.0, -2.0)];
+
+        Assert.Equal(2.05, CuttingPlane.Lift(across, beam), 9);
+        Assert.Equal(CuttingPlane.Lift(along, beam), CuttingPlane.Lift(across, beam));
+    }
+
+    /// <summary>An ion that flew far along z does not stretch a cross-section's plane after it.</summary>
+    [Fact]
+    public void AnIonAlongTheDepthDoesNotStretchThePlane()
+    {
+        var scene = ViewportCommand.Execute(Template("quadrupole"));
+        var strayed = scene with
+        {
+            Trajectories = [.. scene.Trajectories, scene.Trajectories[0] with { PointsMm = [[0.0, 0.0, 0.0], [0.0, 0.0, 2000.0]] }],
+        };
+
+        foreach (var plane in new[] { "xy", "xz", "yz" })
+        {
+            var (was, now) = (CuttingPlane.Make(scene, plane), CuttingPlane.Make(strayed, plane));
+
+            Assert.Equal((was.OffsetMm, was.LowestOffsetMm, was.HighestOffsetMm), (now.OffsetMm, now.LowestOffsetMm, now.HighestOffsetMm));
+            Assert.Equal((was.Surface.Across[^1], was.Surface.Deep[^1]), (now.Surface.Across[^1], now.Surface.Deep[^1]));
+            Assert.Equal(was.Surface.Plateaus.Count, now.Surface.Plateaus.Count);
+        }
+    }
+
+    /// <summary>Where the first phase takes the metal past what was declared, the colors run to what it holds then.</summary>
+    /// <remarks>
+    /// The lens is declared at 500 V and its first phase puts it at 5000: the plane is the field in
+    /// that phase, and a scale ending at 500 would paint all of it one red. With the phase at
+    /// 300 the declared 500 is the wider, and the electrodes are still painted by it.
+    /// </remarks>
+    [Theory]
+    [InlineData(5000.0, 5000.0)]
+    [InlineData(300.0, 500.0)]
+    public void ThePlanesScaleHoldsWhatTheFirstPhaseHolds(double first, double ends)
+    {
+        var path = Template("einzel-lens");
+        var model = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+
+        model["sequence"] = System.Text.Json.Nodes.JsonNode.Parse($$"""
+            [
+              { "name": "first", "duration": { "value": 1, "unit": "us" }, "set": { "centerPotential": { "value": {{first}}, "unit": "V" } } },
+              { "name": "then", "duration": { "value": 1, "unit": "us" } }
+            ]
+            """);
+
+        var scene = ViewportCommand.Execute(Write($"phased-{first}", model.ToJsonString()));
+        var cut = CuttingPlane.Make(scene, "xy");
+        var scale = ViewportPicture.Scales(scene, cut).Single(r => r.Quantity is "field" or "potential");
+
+        Assert.Equal(ends, scale.High, 6);
+        Assert.Equal(first, cut.Surface.Plateaus.Max(p => p.PotentialV), 6);
+
+        // So the metal at the top of the field is not past the end of the ramp.
+        var highest = Enumerable.Range(0, cut.Surface.Across.Count).Max(i => cut.Surface.Drawn(i, cut.Surface.Deep.Count / 4));
+
+        Assert.True(highest <= scale.High * (1.0 + 1e-9));
+    }
+
     /// <summary>The legend of a cut picture has one potential scale, the electrodes', where the field is only theirs.</summary>
     /// <remarks>
     /// The C-trap's rods hold 500 V and its scene's own range is wider, read by the interpolant
