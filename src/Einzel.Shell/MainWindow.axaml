@@ -140,8 +140,9 @@
           The gestures said once, where they are used. They worked in the WPF viewport and
           nothing there said so; a gesture nobody knows about is not a capability.
         -->
-        <TextBlock Text="drag to turn  ·  right-drag or Shift-drag to move  ·  wheel to zoom  ·  double-click to fit"
-                   FontSize="11" Foreground="#8A8A8A" VerticalAlignment="Center" />
+        <TextBlock Text="drag to turn  ·  wheel to zoom  ·  double-click to enlarge  ·  more..."
+                   FontSize="11" Foreground="#8A8A8A" VerticalAlignment="Center"
+                   ToolTip.Tip="Drag: turn the instrument about the spot under the cursor.&#x0a;Right-drag or Shift-drag: move the picture.&#x0a;Wheel: zoom toward the cursor.&#x0a;Ctrl-drag, or Zoom box and then drag: enlarge a rectangle.&#x0a;Double click on the instrument: bring that spot to the middle and enlarge it.&#x0a;Double click on the background, or Fit: fit the whole instrument again." />
       </StackPanel>
     </Border>
 

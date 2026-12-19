@@ -62,8 +62,17 @@ What you are looking at, left to right:
 ![The trap from the iso view](figures/guide-lit-iso.png)
 
 The view buttons above the viewport turn the camera: **Iso** (the view above), **Side**, **Top**,
-**Front**, and **Fit** to fit the instrument in the window again. With the mouse: **drag** to turn,
-**right-drag** or **Shift-drag** to move, the **wheel** to zoom, and **double-click** to fit.
+**Front**, and **Fit** to fit the instrument in the window again. With the mouse:
+
+- **Drag** to turn. The trap turns about the spot the cursor was on when the drag began, so a
+  detail you have zoomed in on stays where it is while everything else turns round it.
+- **Right-drag** or **Shift-drag** to move the picture.
+- The **wheel** zooms toward the cursor.
+- **Ctrl-drag** a rectangle to enlarge that part until it fills the picture, or press **Zoom box**
+  and then drag.
+- **Double-click** on the trap to bring that spot to the middle and enlarge it. Double-click on the
+  white background to fit the whole trap again.
+- **Picture only** hides the panels either side and gives the picture the whole window.
 
 How to read the picture:
 

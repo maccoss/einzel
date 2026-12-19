@@ -1349,9 +1349,12 @@ did not show at all; GRD-1 counts it as part of the envelope.
 
 ### Orbit, pan and zoom
 
-Drag to turn, right-drag or Shift-drag to move, the wheel to zoom about the cursor, and a
-double-click or **Fit** to refit at the current angle. The named views fit exactly and leave
-nothing of the mouse behind, so pressing one is the same picture every time.
+Drag to turn about the spot under the cursor, right-drag or Shift-drag to move, the wheel to
+zoom about the cursor, Ctrl-drag (or **Zoom box** and a drag) to enlarge a rectangle, a
+double-click on the instrument to center that spot and enlarge it, and a double-click on the
+background or **Fit** to refit at the current angle. **Picture only** hides the panels either
+side. The named views fit exactly and leave nothing of the mouse behind, so pressing one is
+the same picture every time.
 
 **The bookkeeping is in `ViewportCamera`, where it is tested; the window only maps pixels.**
 Zoom and pan are a scale and a shift in clip space applied after the fitted frame, so an
@@ -1371,6 +1374,57 @@ widened the depth to the scene's reach from the center, so nothing would be clip
 angle; breaking that changed no test, and the reason is that it was redundant - the frame's
 depth is already twice its largest half-extent, and a box fits in a sphere of the square root
 of three times that. It was deleted rather than kept untested.
+
+### A turn is about what the cursor is on
+
+**Turning about the middle of the instrument is right for the whole instrument and wrong for a
+detail.** Zoomed in on a slot, the first drag swung the slot out of the picture, because the
+pivot was somewhere else. A drag now turns about the point of the model that was under the
+cursor when it began, and that point keeps its place on the screen, and its depth, for the
+whole drag.
+
+**Finding the point is `ViewportPick`, in the command layer.** It is asked of the composed
+picture and the matrix it is drawn with, which are exactly what the window and a still draw
+from, so a pick cannot disagree with the picture about where a surface is. The camera is
+orthographic, so the line of sight through the cursor is a line of constant clip x and y: a
+triangle is hit where the cursor lies inside its projection, and the nearest hit is the one
+with the smallest clip depth, as the depth test draws it. About a millisecond on the C-trap's
+21,000 triangles and the einzel lens's 48,000.
+
+**Pointing at nothing is still pointing somewhere.** Inside a trap, looking along its axis,
+the cursor is over empty space and a person turning the picture there means the trap round
+the cursor. A miss takes the depth of whatever drawn point, of a surface or of a line, is
+nearest the cursor on screen (in pixels, so the window's shape is allowed for); only a
+picture with nothing in view falls back to the depth of the middle of the scene.
+
+**The arithmetic is one line, `c' = P - R'^T R (P - c)`**: the frame's center is carried round
+the pivot by the turn (`Framing.CenterAbout`), which holds the pivot's position in the view's
+own coordinates fixed. Two things follow from the center moving.
+
+- **The depth has to be measured again.** About the frame's center nothing can leave the near
+  and far planes, which is why the first camera never measured it. About one end of a rod
+  seen end-on, half a turn puts the far end 150 mm from the frame's center where the frame
+  reached 100. The frame's depth is set to how far the box of everything drawn reaches from
+  the new center along the line of sight.
+- **An edit keeps a frame turned by hand.** Such a frame is not the fit of any view, so
+  refitting the edited scene at the same angles and laying the old zoom over it would show a
+  different part of the instrument after every edit. The new camera takes the old frame
+  whole, with its depth measured against the new scene. A camera that was only zoomed still
+  refits, as before, and Fit or a named view is how a person asks for a refit.
+
+**Which button and key mean what is `ViewportGestures`, under `Presentation/`**, tested
+without a window: the right and middle buttons always move, Ctrl or an armed box draws a
+box, Shift moves, and nothing held turns. A dragged rectangle under six pixels on a side is a
+click and not a box.
+
+**Checked in a live window** on the C-trap, by posting mouse messages to it: zoomed in on one
+end of the trap with the wheel, two drags from that end leave the end under the cursor while
+the trap turns; **Zoom box** and a drag enlarge the rectangle and release the button; a
+double click on a rod brings that spot to the middle at two and a half times the size, and on
+the background fits the trap; **Picture only** gives the picture the window's full width and
+gives the panels back. **Not checked there**: Ctrl-drag and Shift-drag, since the window reads
+those keys from the keyboard and not from a posted message; the rule that maps them is the
+tested one.
 
 ### The session moved, and the window stopped going around it
 

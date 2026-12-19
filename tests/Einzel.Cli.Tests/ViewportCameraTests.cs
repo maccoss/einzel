@@ -385,6 +385,18 @@ public sealed class ViewportCameraTests(ITestOutputHelper output)
 
         Assert.Equal(new ViewportCamera(scene, Front).Matrix(1.6), camera.Matrix(1.6));
         Assert.Equal(new ViewportCamera(scene, Front).Framing, camera.Framing);
+
+        // And an edit after the fit refits, as for a camera never turned: the fit is what a
+        // person presses to give the frame back.
+        camera.ZoomAbout(2.0, 0.0, 0.0);
+
+        var edited = new ViewportCamera(Scene(Box(-3.0, 3.0), density: null), Front);
+        edited.KeepZoomFrom(camera);
+
+        var untouched = new ViewportCamera(Scene(Box(-3.0, 3.0), density: null), Front);
+        untouched.ZoomAbout(2.0, 0.0, 0.0);
+
+        Assert.Equal(untouched.Matrix(1.6), edited.Matrix(1.6));
     }
 
     /// <summary>An edit keeps a frame that was turned by hand, exactly.</summary>
