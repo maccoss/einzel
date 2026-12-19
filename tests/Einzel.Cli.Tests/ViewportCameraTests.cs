@@ -270,6 +270,251 @@ public sealed class ViewportCameraTests(ITestOutputHelper output)
         Assert.Equal(5.0, after.Zoom, 12);
     }
 
+    /// <summary>A turn about a point leaves that point where it was on the screen.</summary>
+    /// <remarks>
+    /// <para>
+    /// The point of turning about what is pointed at. Zoomed in on one end of a rod and
+    /// turned about the rod's middle, the end swings out of the picture; turned about the end
+    /// it stays under the cursor at every angle, whatever zoom and shift the camera has.
+    /// </para>
+    /// <para>
+    /// The control is the same turns about the frame's center, where the same point must
+    /// move: a camera that ignored the pivot passes neither half.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void ATurnAboutAPointLeavesThatPointWhereItWas()
+    {
+        var scene = Scene(Rod(), density: null);
+        var pivot = (X: 40.0, Y: 0.5, Z: 1.0);
+
+        var camera = new ViewportCamera(scene, Side);
+        camera.ZoomAbout(6.0, 0.7, 0.1);
+        camera.PanBy(-0.2, 0.05);
+
+        var control = new ViewportCamera(scene, Side);
+        control.ZoomAbout(6.0, 0.7, 0.1);
+        control.PanBy(-0.2, 0.05);
+
+        var side = camera.Framing;
+        var before = Clip(camera.Matrix(1.6), pivot);
+        var depthBefore = side.DepthOf(pivot);
+        var farthest = 0.0;
+
+        for (var step = 1; step <= 8; step++)
+        {
+            var turned = camera.Orbit(25.0, step % 2 == 0 ? 11.0 : -4.0, pivot);
+            control.Orbit(25.0, step % 2 == 0 ? 11.0 : -4.0);
+
+            var after = Clip(camera.Matrix(1.6), pivot);
+
+            Assert.Equal(before.X, after.X, 10);
+            Assert.Equal(before.Y, after.Y, 10);
+
+            // Its depth is kept too, so the pivot is neither brought forward nor pushed back.
+            Assert.Equal(depthBefore, turned.DepthOf(pivot), 9);
+
+            // And the scale: a turn is not a refit.
+            Assert.Equal(side.HalfWidthMm, turned.HalfWidthMm, 12);
+            Assert.Equal(side.HalfHeightMm, turned.HalfHeightMm, 12);
+
+            var moved = Clip(control.Matrix(1.6), pivot);
+
+            farthest = Math.Max(farthest, Math.Max(Math.Abs(moved.X - before.X), Math.Abs(moved.Y - before.Y)));
+        }
+
+        output.WriteLine($"about its own center the same point moved up to {farthest:F3} of the half-screen");
+
+        Assert.True(farthest > 0.5, $"the control: {farthest:F3}");
+        Assert.Equal(control.View, camera.View);
+    }
+
+    /// <summary>
+    /// After turning about a point far from the middle, the whole instrument is still between
+    /// the near and far planes.
+    /// </summary>
+    /// <remarks>
+    /// A rod seen end-on has a frame two millimeters across and a hundred deep. Turned half
+    /// way round about its near end the rod lies wholly on the other side of that end, up to
+    /// a hundred and fifty millimeters from the frame's center where the frame reached a
+    /// hundred: without the frame's depth being measured again the far end is cut off. About
+    /// the center nothing leaves, which is why the first camera never measured it.
+    /// </remarks>
+    [Fact]
+    public void ATurnAboutOneEndKeepsTheWholeInstrumentInDepth()
+    {
+        var scene = Scene(Rod(), density: null);
+        var camera = new ViewportCamera(scene, Front);
+        var end = (X: 50.0, Y: 0.0, Z: 0.0);
+
+        var deepest = 0.0;
+
+        for (var step = 0; step < 12; step++)
+        {
+            camera.Orbit(15.0, 0.0, end);
+
+            var matrix = camera.Matrix(1.6);
+
+            foreach (var corner in RodCorners())
+            {
+                var z = (matrix[2] * corner.X) + (matrix[6] * corner.Y) + (matrix[10] * corner.Z) + matrix[14];
+
+                Assert.InRange(z, -1.0, 1.0);
+            }
+
+            deepest = Math.Max(deepest, RodCorners().Max(corner => Math.Abs(camera.Framing.DepthOf(corner))));
+        }
+
+        output.WriteLine($"the rod reached {deepest:F1} mm from the frame's center along the line of sight");
+
+        // The case is only a test if the rod went further than the opening frame's depth holds.
+        Assert.True(deepest > 2.0 * 50.0, $"{deepest:F1} mm");
+    }
+
+    /// <summary>A fit after a turn about a point is still exact.</summary>
+    [Fact]
+    public void AFitAfterATurnAboutAPointIsExact()
+    {
+        var scene = Scene(Rod(), density: null);
+        var camera = new ViewportCamera(scene, Iso);
+
+        camera.Orbit(71.0, -23.0, (45.0, 1.0, -1.0));
+        camera.ZoomTo(-0.2, -0.3, 0.4, 0.1);
+
+        camera.Fit(Front);
+
+        Assert.Equal(new ViewportCamera(scene, Front).Matrix(1.6), camera.Matrix(1.6));
+        Assert.Equal(new ViewportCamera(scene, Front).Framing, camera.Framing);
+    }
+
+    /// <summary>An edit keeps a frame that was turned by hand, exactly.</summary>
+    /// <remarks>
+    /// <para>
+    /// A camera turned about a point has a center carried away from the middle of the
+    /// instrument and the half-extents of the view it was turned from. Refitting the edited
+    /// scene at the same angles and laying the old zoom over it would show a different part
+    /// of the instrument after every edit, so the frame itself is carried over.
+    /// </para>
+    /// <para>
+    /// The control is a camera that was only zoomed: it refits, as it always did, which for a
+    /// rod turned to another angle is a different frame.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void AnEditKeepsAFrameTurnedByHand()
+    {
+        var scene = Scene(Rod(), density: null);
+        var before = new ViewportCamera(scene, Side);
+
+        before.ZoomAbout(8.0, 0.6, 0.0);
+        before.Orbit(64.0, 18.0, (40.0, 1.0, 1.0));
+
+        var after = new ViewportCamera(scene, before.View);
+        after.KeepZoomFrom(before);
+
+        Assert.Equal(before.Matrix(1.6), after.Matrix(1.6));
+        Assert.Equal(before.View, after.View);
+
+        // A second edit carries it again: the new camera knows it was turned by hand.
+        var again = new ViewportCamera(scene, after.View);
+        again.KeepZoomFrom(after);
+
+        Assert.Equal(before.Matrix(1.6), again.Matrix(1.6));
+
+        // A larger instrument after the edit is still wholly between the near and far planes.
+        var longer = Scene(Rod() with { VerticesMm = [.. Rod().VerticesMm.Select(v => 4.0 * v)] }, density: null);
+        var grown = new ViewportCamera(longer, before.View);
+        grown.KeepZoomFrom(before);
+
+        var matrix = grown.Matrix(1.6);
+
+        foreach (var corner in RodCorners())
+        {
+            var z = (matrix[2] * 4.0 * corner.X) + (matrix[6] * 4.0 * corner.Y) + (matrix[10] * 4.0 * corner.Z) + matrix[14];
+
+            Assert.InRange(z, -1.0, 1.0);
+        }
+
+        // The control: without a turn, an edit refits, and a fit at this angle is not this frame.
+        Assert.NotEqual(new ViewportCamera(scene, before.View).Framing, before.Framing);
+    }
+
+    /// <summary>A box dragged over the picture is enlarged until it fills the viewport.</summary>
+    /// <remarks>
+    /// The middle of the box goes to the middle of the screen, the side that binds reaches the
+    /// edges exactly and the other side stays inside. Checked on the model points that were
+    /// drawn at the box's corners, found by inverting the matrix before the zoom.
+    /// </remarks>
+    [Theory]
+    [InlineData(-0.5, 0.1, 0.0, 0.3, 4.0)]
+    [InlineData(0.2, -0.9, 0.4, 0.1, 2.0)]
+    [InlineData(0.6, 0.6, -0.4, -0.4, 2.0)]
+    public void ABoxIsEnlargedUntilItFillsTheViewport(double x0, double y0, double x1, double y1, double factor)
+    {
+        var camera = new ViewportCamera(Scene(Rod(), density: null), Iso);
+        camera.ZoomAbout(1.5, -0.3, 0.2);
+
+        var matrix = camera.Matrix(1.6);
+        var first = ViewportPick.Unproject(matrix, x0, y0, 0.0);
+        var second = ViewportPick.Unproject(matrix, x1, y1, 0.0);
+        var zoomBefore = camera.Zoom;
+
+        Assert.True(camera.ZoomTo(x0, y0, x1, y1));
+
+        var a = Clip(camera.Matrix(1.6), first);
+        var b = Clip(camera.Matrix(1.6), second);
+
+        output.WriteLine($"corners now at ({a.X:F4}, {a.Y:F4}) and ({b.X:F4}, {b.Y:F4}), zoom {camera.Zoom / zoomBefore:F4}x");
+
+        Assert.Equal(factor, camera.Zoom / zoomBefore, 10);
+        Assert.Equal(0.0, a.X + b.X, 10);
+        Assert.Equal(0.0, a.Y + b.Y, 10);
+        Assert.Equal(1.0, Math.Max(Math.Abs(a.X), Math.Abs(a.Y)), 10);
+        Assert.InRange(Math.Min(Math.Abs(a.X), Math.Abs(a.Y)), 0.0, 1.0);
+    }
+
+    /// <summary>A box with no width or no height changes nothing.</summary>
+    [Fact]
+    public void ABoxWithNoSizeChangesNothing()
+    {
+        var camera = new ViewportCamera(Scene(Rod(), density: null), Iso);
+        camera.ZoomAbout(3.0, 0.1, 0.1);
+
+        var before = camera.Matrix(1.6);
+
+        Assert.False(camera.ZoomTo(0.2, 0.2, 0.2, 0.7));
+        Assert.False(camera.ZoomTo(0.2, 0.2, 0.9, 0.2));
+        Assert.False(camera.ZoomTo(double.NaN, 0.2, 0.9, 0.5));
+        Assert.Equal(before, camera.Matrix(1.6));
+    }
+
+    /// <summary>A double click brings the spot to the middle and enlarges it, within the zoom's bounds.</summary>
+    [Fact]
+    public void CenteringBringsTheSpotToTheMiddle()
+    {
+        var camera = new ViewportCamera(Scene(Rod(), density: null), Iso);
+        camera.PanBy(0.1, -0.2);
+
+        var spot = ViewportPick.Unproject(camera.Matrix(1.6), 0.45, -0.35, 0.0);
+        var other = ViewportPick.Unproject(camera.Matrix(1.6), 0.55, -0.35, 0.0);
+
+        camera.CenterOn(0.45, -0.35, 2.5);
+
+        var middle = Clip(camera.Matrix(1.6), spot);
+        var beside = Clip(camera.Matrix(1.6), other);
+
+        Assert.Equal(0.0, middle.X, 10);
+        Assert.Equal(0.0, middle.Y, 10);
+        Assert.Equal(0.25, beside.X, 10);
+        Assert.Equal(2.5, camera.Zoom, 12);
+
+        // Bounded as the wheel is: asking for a millionfold stops at ten thousand.
+        camera.CenterOn(0.0, 0.0, 1e6);
+
+        Assert.Equal(1e4, camera.Zoom, 6);
+        Assert.Equal(0.0, Clip(camera.Matrix(1.6), spot).X, 6);
+    }
+
     private static (double X, double Y) Clip(double[] m, (double X, double Y, double Z) p) =>
         ((m[0] * p.X) + (m[4] * p.Y) + (m[8] * p.Z) + m[12],
          (m[1] * p.X) + (m[5] * p.Y) + (m[9] * p.Z) + m[13]);

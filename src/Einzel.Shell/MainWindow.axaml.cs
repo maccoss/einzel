@@ -49,6 +49,7 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly Button _resultsRun;
     private readonly Button _resultsPreview;
     private readonly Button _regimeInspect;
+    private ToggleButton _zoomBox = null!;
 
     /// <summary>One long run at a time - a watch, a full run or a regime walk - and Stop for a watch.</summary>
     private readonly RunGate _gate = new();
@@ -77,8 +78,20 @@ public sealed partial class MainWindow : Window, IDisposable
     /// <summary>Where a drag in the viewport last was, while one is in progress.</summary>
     private Avalonia.Point? _dragFrom;
 
-    /// <summary>Whether the drag in progress moves the picture rather than turning it.</summary>
-    private bool _panning;
+    /// <summary>What the drag in progress does.</summary>
+    private ViewportDrag _drag;
+
+    /// <summary>Where the drag in progress began.</summary>
+    private Avalonia.Point _dragStart;
+
+    /// <summary>The point of the instrument a turning drag turns about: what was under the cursor when it began.</summary>
+    private (double X, double Y, double Z)? _pivot;
+
+    /// <summary>The rectangle drawn while a box to enlarge is being dragged out.</summary>
+    private Border? _band;
+
+    /// <summary>The widths of the side panels, kept while the picture has the whole window.</summary>
+    private GridLength[]? _panelWidths;
     private (double Azimuth, double Elevation) _angles = ViewportPicture.Views["iso"];
     private double _opacity = 1.0;
 
@@ -162,6 +175,11 @@ public sealed partial class MainWindow : Window, IDisposable
 
         this.FindControl<Button>("ViewFit")!.Click += (_, _) => _view?.Fit(_view.View);
 
+        _zoomBox = this.FindControl<ToggleButton>("ZoomBox")!;
+
+        var pictureOnly = this.FindControl<ToggleButton>("PictureOnly")!;
+        pictureOnly.IsCheckedChanged += (_, _) => GiveThePictureTheWindow(pictureOnly.IsChecked == true);
+
         var transparent = this.FindControl<ToggleButton>("Transparent")!;
 
         transparent.IsCheckedChanged += (_, _) =>
@@ -216,14 +234,10 @@ public sealed partial class MainWindow : Window, IDisposable
         // picture is.
         _host.PointerPressed += OnViewportPressed;
         _host.PointerMoved += OnViewportMoved;
-        _host.PointerReleased += (_, e) =>
-        {
-            _dragFrom = null;
-            e.Pointer.Capture(null);
-        };
-        _host.PointerCaptureLost += (_, _) => _dragFrom = null;
+        _host.PointerReleased += OnViewportReleased;
+        _host.PointerCaptureLost += (_, _) => EndDrag();
         _host.PointerWheelChanged += OnViewportWheel;
-        _host.DoubleTapped += (_, _) => _view?.Fit(_view.View);
+        _host.DoubleTapped += OnViewportDoubleTapped;
 
         // On the list rather than in the template, so every row's box reports here whatever
         // the list has been rebuilt into. Tunneling for the keys, because a text box may
@@ -1080,7 +1094,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void OnViewportPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_view is null)
+        if (_view is not { } view)
         {
             return;
         }
@@ -1088,14 +1102,24 @@ public sealed partial class MainWindow : Window, IDisposable
         var point = e.GetCurrentPoint(_host);
         var buttons = point.Properties;
 
-        // Turn with the left button; move with the right or middle one, or with Shift - the
-        // last because a trackpad has no middle button and a laptop's right click is awkward
-        // to drag with.
-        _panning = buttons.IsRightButtonPressed
-            || buttons.IsMiddleButtonPressed
-            || e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        // Which button and key mean what is ViewportGestures' decision, where it is tested.
+        _drag = ViewportGestures.DragFor(
+            buttons.IsRightButtonPressed,
+            buttons.IsMiddleButtonPressed,
+            e.KeyModifiers.HasFlag(KeyModifiers.Shift),
+            e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta),
+            _zoomBox.IsChecked == true);
 
+        _dragStart = point.Position;
         _dragFrom = point.Position;
+
+        // A turn is about what the cursor is on when it begins, and stays about it for the
+        // whole drag: found once here, since the point is the model's and does not move.
+        var (clipX, clipY) = ViewportGestures.Clip(
+            point.Position.X, point.Position.Y, _host.Bounds.Width, _host.Bounds.Height);
+
+        _pivot = _drag == ViewportDrag.Turn ? view.Pick(clipX, clipY)?.PointMm : null;
+
         e.Pointer.Capture(_host);
         e.Handled = true;
     }
@@ -1111,20 +1135,139 @@ public sealed partial class MainWindow : Window, IDisposable
         var width = Math.Max(1.0, _host.Bounds.Width);
         var height = Math.Max(1.0, _host.Bounds.Height);
 
-        if (_panning)
+        switch (_drag)
         {
-            // Clip space runs two units across the viewport, and up where the screen runs down.
-            view.PanBy(2.0 * (at.X - from.X) / width, -2.0 * (at.Y - from.Y) / height);
-        }
-        else
-        {
-            // The point under the cursor follows it, both ways: dragging right brings the near side
-            // of the instrument right, and dragging down brings it down. Checked live against the
-            // near corner of a plate, after a first version turned it the wrong way sideways.
-            view.Orbit(OrbitDegreesPerPixel * (at.X - from.X), OrbitDegreesPerPixel * (at.Y - from.Y));
+            case ViewportDrag.Move:
+                // Clip space runs two units across the viewport, and up where the screen runs down.
+                view.PanBy(2.0 * (at.X - from.X) / width, -2.0 * (at.Y - from.Y) / height);
+                break;
+
+            case ViewportDrag.ZoomBox:
+                ShowBand(at);
+                break;
+
+            default:
+                // The point under the cursor follows it, both ways: dragging right brings the near side
+                // of the instrument right, and dragging down brings it down. Checked live against the
+                // near corner of a plate, after a first version turned it the wrong way sideways.
+                view.Orbit(
+                    OrbitDegreesPerPixel * (at.X - from.X), OrbitDegreesPerPixel * (at.Y - from.Y), _pivot);
+                break;
         }
 
         _dragFrom = at;
+    }
+
+    private void OnViewportReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_dragFrom is not null && _drag == ViewportDrag.ZoomBox && _view is { } view)
+        {
+            var at = e.GetPosition(_host);
+
+            if (ViewportGestures.IsBox(_dragStart.X, _dragStart.Y, at.X, at.Y))
+            {
+                var (x0, y0) = ViewportGestures.Clip(
+                    _dragStart.X, _dragStart.Y, _host.Bounds.Width, _host.Bounds.Height);
+                var (x1, y1) = ViewportGestures.Clip(at.X, at.Y, _host.Bounds.Width, _host.Bounds.Height);
+
+                view.ZoomTo(x0, y0, x1, y1);
+            }
+
+            // One box for each press of the button, so the next drag turns the picture again.
+            _zoomBox.IsChecked = false;
+        }
+
+        EndDrag();
+        e.Pointer.Capture(null);
+    }
+
+    private void EndDrag()
+    {
+        _dragFrom = null;
+        _pivot = null;
+
+        if (_band is { } band)
+        {
+            _host.Children.Remove(band);
+            _band = null;
+        }
+    }
+
+    /// <summary>Draws the rectangle being dragged out, from where the drag began to the cursor.</summary>
+    private void ShowBand(Avalonia.Point at)
+    {
+        if (_band is null)
+        {
+            // Over the picture and taking no input, as the scale is.
+            _band = new Border
+            {
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0x20, 0x60, 0xC0)),
+                BorderThickness = new Avalonia.Thickness(1.5),
+                Background = new SolidColorBrush(Color.FromArgb(0x28, 0x20, 0x60, 0xC0)),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+                IsHitTestVisible = false,
+            };
+
+            _host.Children.Add(_band);
+        }
+
+        _band.Margin = new Avalonia.Thickness(Math.Min(_dragStart.X, at.X), Math.Min(_dragStart.Y, at.Y), 0.0, 0.0);
+        _band.Width = Math.Abs(at.X - _dragStart.X);
+        _band.Height = Math.Abs(at.Y - _dragStart.Y);
+    }
+
+    /// <summary>
+    /// A double click on the instrument brings that spot to the middle and enlarges it; on the
+    /// background it fits the whole instrument again.
+    /// </summary>
+    private void OnViewportDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (_view is not { } view)
+        {
+            return;
+        }
+
+        var at = e.GetPosition(_host);
+        var (clipX, clipY) = ViewportGestures.Clip(at.X, at.Y, _host.Bounds.Width, _host.Bounds.Height);
+
+        if (view.Pick(clipX, clipY) is { OnSurface: true })
+        {
+            view.CenterOn(clipX, clipY, ViewportGestures.DoubleClickZoom);
+        }
+        else
+        {
+            view.Fit(view.View);
+        }
+    }
+
+    /// <summary>Hides the panels either side of the picture, or puts them back.</summary>
+    private void GiveThePictureTheWindow(bool whole)
+    {
+        var columns = this.FindControl<Grid>("Workspace")!.ColumnDefinitions;
+
+        if (whole && _panelWidths is null)
+        {
+            _panelWidths = [.. columns.Select(column => column.Width)];
+
+            // The picture's column is the middle one; the panels and their splitters go to nothing.
+            for (var column = 0; column < columns.Count; column++)
+            {
+                if (column != 2)
+                {
+                    columns[column].Width = new GridLength(0.0);
+                }
+            }
+        }
+        else if (!whole && _panelWidths is { } widths)
+        {
+            for (var column = 0; column < columns.Count && column < widths.Length; column++)
+            {
+                columns[column].Width = widths[column];
+            }
+
+            _panelWidths = null;
+        }
     }
 
     private void OnViewportWheel(object? sender, PointerWheelEventArgs e)
