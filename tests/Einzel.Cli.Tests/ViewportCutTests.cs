@@ -257,6 +257,49 @@ public sealed class ViewportCutTests(ITestOutputHelper output) : IDisposable
         Assert.InRange(Along(shifted[0], 2).First() + 60.0, 0.0, (CuttingPlane.FlightReach + 0.001) * length);
     }
 
+    /// <summary>A plane along the seam of an electrode written as two halves shows it whole.</summary>
+    /// <remarks>
+    /// A slotted rod is two halves that meet on a plane, and that plane is the instrument's own
+    /// middle, where a cut goes when nobody says. A point exactly on the seam is in one half, the
+    /// other or neither by the last bit, which drew the three-section trap's rods as squiggles.
+    /// The halves here meet at y = 0.1 + 0.2, which is not the 0.3 the plane is asked for at.
+    /// </remarks>
+    [Fact]
+    public void APlaneAlongASeamShowsTheMetalWhole()
+    {
+        var scene = ViewportCommand.Execute(Write("halves", Halves));
+        var cut = CuttingPlane.Make(scene, "xz", 0.3);
+        var layer = ViewportPicture.Compose(scene, 1.0, null, cut).Single(l => l.Name == "cut");
+        var area = layer.Meshes.Skip(1).Sum(Area);
+
+        output.WriteLine($"{area:F2} mm2 of metal against {12 * 8}");
+
+        Assert.InRange(area, 0.95 * 12 * 8, 1.0001 * 12 * 8);
+        Assert.Equal(0.3, cut.OffsetMm);
+
+        // And the kept half's own face on the seam is not drawn in the plane's place: 96 mm2 of
+        // it, which came through the plane in stripes.
+        foreach (var side in new[] { true, false })
+        {
+            var kept = Metal(scene, cut with { KeepsPositive = side });
+
+            Assert.True(Seam(Metal(scene, null)) > 90.0);
+            Assert.Equal(0.0, Seam(kept));
+            Assert.True(kept.Sum(Area) > 90.0);
+        }
+
+        static double Seam(IEnumerable<PictureMesh> meshes) => meshes.Sum(mesh => Area(mesh with
+        {
+            Triangles =
+            [
+                .. Enumerable.Range(0, mesh.Triangles.Count / 3)
+                    .Select(t => mesh.Triangles.Skip(3 * t).Take(3).ToArray())
+                    .Where(t => t.All(v => Math.Abs(mesh.VerticesMm[(3 * v) + 1] - 0.3) < 1e-3))
+                    .SelectMany(t => t),
+            ],
+        }));
+    }
+
     /// <summary>The reach is of the plane's longer side, whichever axis that is along.</summary>
     [Fact]
     public void TheReachIsOfTheLongerSide()
@@ -458,6 +501,36 @@ public sealed class ViewportCutTests(ITestOutputHelper output) : IDisposable
 
         return total;
     }
+
+    private const string Halves = """
+        {
+          "schemaVersion": "0.33",
+          "name": "halves",
+          "ion": { "massToCharge": { "value": 100, "unit": "Da" }, "chargeNumber": 1 },
+          "source": {
+            "position": { "value": [-9, 5, 0], "unit": "mm" },
+            "direction": { "value": [1, 0, 0] },
+            "accelerationPotential": { "value": 10, "unit": "V" }
+          },
+          "fields": [ { "type": "solved3d", "solve3d": {
+            "minX": { "value": -10, "unit": "mm" }, "maxX": { "value": 10, "unit": "mm" },
+            "minY": { "value": -10, "unit": "mm" }, "maxY": { "value": 10, "unit": "mm" },
+            "minZ": { "value": -10, "unit": "mm" }, "maxZ": { "value": 10, "unit": "mm" },
+            "cellSize": { "value": 1.3, "unit": "mm" },
+            "electrodes": [
+              { "name": "upper", "shape": "box", "potential": { "value": 100, "unit": "V" },
+                "minX": { "value": -6, "unit": "mm" }, "maxX": { "value": 6, "unit": "mm" },
+                "minY": { "value": 0.30000000000000004, "unit": "mm" }, "maxY": { "value": 3, "unit": "mm" },
+                "minZ": { "value": -4, "unit": "mm" }, "maxZ": { "value": 4, "unit": "mm" } },
+              { "name": "lower", "shape": "box", "potential": { "value": 100, "unit": "V" },
+                "minX": { "value": -6, "unit": "mm" }, "maxX": { "value": 6, "unit": "mm" },
+                "minY": { "value": -3, "unit": "mm" }, "maxY": { "value": 0.3, "unit": "mm" },
+                "minZ": { "value": -4, "unit": "mm" }, "maxZ": { "value": 4, "unit": "mm" } }
+            ] } } ],
+          "detector": { "planePoint": { "value": [9, 0, 0], "unit": "mm" }, "normal": { "value": [-1, 0, 0] } },
+          "transport": { "maximumFlightTime": { "value": 100, "unit": "us" } }
+        }
+        """;
 
     private const string Uniform = """
         {

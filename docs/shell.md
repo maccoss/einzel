@@ -1519,13 +1519,17 @@ what was solved. The scene keeps the field it was drawn from (`ViewportOutcome.P
 solves nothing and the slider reads a field already there, in the background, one plane at a
 time.
 
-**Four choices about what is drawn.**
+**Five choices about what is drawn.**
 
 - **The plane is as large as what is drawn of the instrument**, within what was solved. Over the
   whole of a solve's box it ran off the window, which is framed to the instrument.
 - **With no offset given it is through zero where the instrument is built round zero**, and in
   its middle otherwise. The middle of the three-section trap's drawn box is 2.4 mm off its axis,
   where the plane cuts the rods and misses the ions.
+- **It is read a millionth of the instrument beside the place asked for.** A slotted rod is two
+  halves that meet on the instrument's middle, and exactly there a point is in either half or
+  neither by a rounding. The kept half's own face on the seam is left out, since the plane shows
+  that metal and two surfaces in one place come through each other in stripes.
 - **The flights are drawn in front of the plane they run along.** Half the ions of a beam on the
   plane are a hair behind it. All of them are moved forward by how far behind they come, up to 3
   percent of the plane's length. Looking square at the plane, nothing has moved.

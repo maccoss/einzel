@@ -9584,6 +9584,12 @@ Two findings from Stage 1 that bear on the spec:
   fail one. **The last two have none**: they are in the window's own code, and the tint was read
   off the OpenGL reference and not seen.
 
+  **And the live window found one more, which the eight fixes had nothing to do with**: a plane
+  with no offset given goes through zero, where the three-section trap's rods, each written as
+  two halves, have their seam, and every rod came out as squiggles. The plane is read tens of
+  nanometers beside the seam now (`APlaneAlongASeamShowsTheMetalWhole`: 0 mm2 of metal of 96
+  before).
+
   **Found on the way and not changed**: that 778 V is in every picture of the C-trap, cut or not.
   The range the uncut picture's equipotentials are spaced over includes the interpolant read
   inside metal, where it carries the outside field on, so the levels are spread past anything the

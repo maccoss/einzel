@@ -112,6 +112,9 @@ public static class CuttingPlane
     /// </remarks>
     public const double FlightReach = 0.03;
 
+    /// <summary>How far beside the place asked for the plane is read, as a fraction of the instrument along its normal.</summary>
+    private const double SeamClearance = 1e-6;
+
     /// <summary>Cuts a scene.</summary>
     /// <param name="scene">The scene, as <see cref="ViewportCommand.Execute"/> drew it.</param>
     /// <param name="plane"><c>xy</c>, <c>xz</c> or <c>yz</c>; null for a cross-section's own plane, or the one holding a volume's two longer sides.</param>
@@ -151,9 +154,16 @@ public static class CuttingPlane
                 string.Create(CultureInfo.InvariantCulture, $"choose an offset between {min[n]:G6} and {max[n]:G6}, or leave it out to have it chosen"));
         }
 
+        // Read a hair beside where it was asked for. An electrode written as two halves meets on
+        // the instrument's own middle, and there a point is in one half, the other or neither by
+        // the last bit: the rod came out as squiggles where it is solid metal. A millionth of
+        // the instrument is tens of nanometers, and beyond every rounding.
+        var beside = SeamClearance * (max[n] - min[n]);
+        var read = offset + beside <= max[n] ? offset + beside : offset - beside;
+
         var (surface, warnings) = SurfaceCommand.Sample(
             probe,
-            new SurfaceRequest(Plane: chosen, OffsetMm: offset, BoxMm: [min[a], min[b], max[a], max[b]], Samples: Samples));
+            new SurfaceRequest(Plane: chosen, OffsetMm: read, BoxMm: [min[a], min[b], max[a], max[b]], Samples: Samples));
 
         return new ViewportCut
         {
@@ -397,11 +407,14 @@ public static class CuttingPlane
     /// <remarks>
     /// A triangle that crosses is cut at the plane, each new corner at its place along the edge
     /// with the normal interpolated there, so the metal ends on the plane and not at the nearest
-    /// vertex.
+    /// vertex. A face lying in the plane goes as well: the half of a rod that is kept has its
+    /// seam there, the plane shows that metal already, and two surfaces in one place come through
+    /// one another in stripes.
     /// </remarks>
     internal static PictureMesh Clip(ViewportCut cut, PictureMesh mesh)
     {
         var n = cut.Normal;
+        var flat = Hair(cut.Surface);
         var side = new List<double>(mesh.VerticesMm.Count / 3);
         var (kept, removed) = (0, 0);
 
@@ -419,7 +432,12 @@ public static class CuttingPlane
             }
         }
 
-        if (removed == 0)
+        bool Lies(int t) =>
+            Math.Abs(side[mesh.Triangles[t]]) < flat
+            && Math.Abs(side[mesh.Triangles[t + 1]]) < flat
+            && Math.Abs(side[mesh.Triangles[t + 2]]) < flat;
+
+        if (removed == 0 && !Enumerable.Range(0, mesh.Triangles.Count / 3).Any(t => Lies(3 * t)))
         {
             return mesh;
         }
@@ -452,6 +470,11 @@ public static class CuttingPlane
 
         for (var t = 0; t + 2 < mesh.Triangles.Count; t += 3)
         {
+            if (Lies(t))
+            {
+                continue;
+            }
+
             corners.Clear();
 
             for (var e = 0; e < 3; e++)
