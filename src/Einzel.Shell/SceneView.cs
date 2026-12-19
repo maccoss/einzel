@@ -221,19 +221,49 @@ public sealed class SceneView : OpenGlControlBase
         }
     }
 
-    /// <summary>Turns the instrument in place by a mouse drag.</summary>
+    /// <summary>Turns the instrument by a mouse drag, about a point that stays where it is.</summary>
     /// <param name="azimuth">Degrees about the vertical.</param>
     /// <param name="elevation">Degrees of tilt.</param>
+    /// <param name="pivotMm">The point of the model to turn about; null turns about the frame's center.</param>
     /// <remarks>
     /// The arithmetic is <see cref="ViewportCamera.Orbit"/>'s, where it is tested; this only
     /// keeps the named view in step, so an edit's rebuild starts from where the camera is.
     /// </remarks>
-    public void Orbit(double azimuth, double elevation) =>
+    public void Orbit(double azimuth, double elevation, (double X, double Y, double Z)? pivotMm = null) =>
         Moved(camera =>
         {
-            camera.Orbit(azimuth, elevation);
+            camera.Orbit(azimuth, elevation, pivotMm);
             _view = camera.View;
         });
+
+    /// <summary>The point of the instrument under a place on the viewport.</summary>
+    /// <param name="clipX">Across, in clip coordinates.</param>
+    /// <param name="clipY">Up, in clip coordinates.</param>
+    /// <returns>What <see cref="ViewportCamera.Pick"/> finds, or null before anything is drawn.</returns>
+    public PickedPoint? Pick(double clipX, double clipY)
+    {
+        if (_camera is not { } camera || Bounds.Width <= 0.0 || Bounds.Height <= 0.0)
+        {
+            return null;
+        }
+
+        return camera.Pick(_picture, Bounds.Width / Bounds.Height, clipX, clipY);
+    }
+
+    /// <summary>Brings a point of the viewport to its middle and zooms.</summary>
+    /// <param name="clipX">The point across, in clip coordinates.</param>
+    /// <param name="clipY">The point up.</param>
+    /// <param name="factor">Above one zooms in.</param>
+    public void CenterOn(double clipX, double clipY, double factor) =>
+        Moved(camera => camera.CenterOn(clipX, clipY, factor));
+
+    /// <summary>Enlarges a rectangle of the viewport until it fills it.</summary>
+    /// <param name="clipX0">One corner across, in clip coordinates.</param>
+    /// <param name="clipY0">That corner up.</param>
+    /// <param name="clipX1">The opposite corner across.</param>
+    /// <param name="clipY1">The opposite corner up.</param>
+    public void ZoomTo(double clipX0, double clipY0, double clipX1, double clipY1) =>
+        Moved(camera => camera.ZoomTo(clipX0, clipY0, clipX1, clipY1));
 
     /// <summary>Moves the picture across the screen, in clip coordinates.</summary>
     /// <param name="clipX">How far across.</param>
