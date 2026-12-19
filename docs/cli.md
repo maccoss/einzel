@@ -127,6 +127,7 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `--view iso\|side\|top\|front` | `render still` only: the named view, the same names as the window's buttons |
 | `--width-px N`, `--height-px N` | `render still` only: the picture's size, 16 to 8192 pixels; the unit is in the name, as `--width-mm` does it |
 | `--see-through` | `render still` only: draw the conductors translucent, as the window's toggle does |
+| `--hide <electrode>` | `render still` only, repeatable: leave an electrode out of the picture, by name or by the stem a repeated one's copies share (`--hide ring`). The field, the flights and the other electrodes' colors are unchanged |
 | `--no-scale` | `render still` only: leave out the ruler, which is drawn by default in the corner the instrument covers least (and left out anyway when the picture is too small to hold it) |
 | `--progress [<seconds>]` | `run` and both render verbs: how often to say where the transport has got to, on stderr. Thirty seconds by default and when given bare, `0` for silence |
 | `--project <dir>` | Project root; otherwise inferred by walking up from the model |
@@ -1206,7 +1207,7 @@ command line and a sample.
 | `ext test` | - | `--input`, `--project` | 2 |
 | `ext register` | `--dry-run` | `--kind`, `--project` | 2 |
 | `render section` | `--dry-run`, `--no-trajectory` | `--at-us`, `--caption`, `--equipotentials`, `--format`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
-| `render still` | `--dry-run`, `--no-scale`, `--see-through` | `--height-px`, `--out`, `--project`, `--view`, `--width-px` | 2 |
+| `render still` | `--dry-run`, `--no-scale`, `--see-through` | `--height-px`, `--hide` (repeatable), `--out`, `--project`, `--view`, `--width-px` | 2 |
 | `render surface` | `--cycle-mean`, `--dry-run`, `--no-scale` | `--at-us`, `--box-mm`, `--csv`, `--height`, `--height-mm-per-ev`, `--height-mm-per-v`, `--height-px`, `--mesh-lines`, `--offset-mm`, `--out`, `--plane`, `--project`, `--relief`, `--samples`, `--view`, `--width-px` | 2 |
 | `render animation` | `--dry-run` | `--caption`, `--format`, `--fps`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 

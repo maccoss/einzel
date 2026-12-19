@@ -3850,8 +3850,11 @@ summed potential and E on a grid, checked against the probe node by node. ~~No p
 surface~~ - `einzel render surface`, on the CLI only so far (on the linear ion trap it reads the
 axial well off the data, about 3.85 V deep at the end sections' middles, `docs/rendering.md`).
 The viewport and stills now name a driven field's instant. **Still open**: a cutting plane and a
-color map of the field in the window, the surface view in the window, and picking an electrode for
-its name and potential. **The window's camera turns about what the cursor is on (2026-12-18)**:
+color map of the field in the window, and the surface view in the window. ~~Picking an electrode
+for its name and potential~~ - **done, 2026-12-19**: a click gives the name and everything it
+holds (every supply, every phase of a sequence), electrodes can be hidden singly or by the
+stack, and `render still --hide` and its `holdings` are the same two on the command line
+(`docs/shell.md`, `ViewportElectrodesTests`). **The window's camera turns about what the cursor is on (2026-12-18)**:
 `ViewportPick` finds the point of the drawn picture under a place on the screen, and says which
 layer and mesh it is on, which is the first half of picking an electrode; a drag turns about that
 point, a dragged box or a double click enlarges a part, and the picture can take the whole

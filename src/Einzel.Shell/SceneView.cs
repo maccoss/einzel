@@ -168,7 +168,7 @@ public sealed class SceneView : OpenGlControlBase
 
             if (Scene is { } scene)
             {
-                var recomposed = ViewportPicture.Compose(scene, value);
+                var recomposed = ViewportPicture.Compose(scene, value, _hidden);
 
                 // The density may have moved on since the scene was measured, and it is the
                 // one layer a watch replaces - so it is carried over rather than reset.
@@ -179,6 +179,29 @@ public sealed class SceneView : OpenGlControlBase
             RequestNextFrameRendering();
         }
     } = 1.0;
+
+    private volatile IReadOnlySet<string> _hidden = new HashSet<string>(StringComparer.Ordinal);
+    private volatile bool _metalChanged;
+
+    /// <summary>The electrodes left out of the picture, by name.</summary>
+    /// <remarks>
+    /// Only the metal is composed and uploaded again, and that on the render thread, where the GL
+    /// context is. The camera and the colors do not move: the electrode is still in the
+    /// instrument and only its drawing is gone (<see cref="ViewportPicture.Compose"/>). A pick
+    /// made before the next frame is of the picture still on screen.
+    /// </remarks>
+    public IReadOnlySet<string> HiddenElectrodes
+    {
+        get => _hidden;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+
+            _hidden = value;
+            _metalChanged = true;
+            RequestNextFrameRendering();
+        }
+    }
 
     private (double Azimuth, double Elevation) _view = ViewportPicture.Views["iso"];
 
@@ -249,6 +272,13 @@ public sealed class SceneView : OpenGlControlBase
 
         return camera.Pick(_picture, Bounds.Width / Bounds.Height, clipX, clipY);
     }
+
+    /// <summary>The electrode under a place on the viewport.</summary>
+    /// <param name="clipX">Across, in clip coordinates.</param>
+    /// <param name="clipY">Up, in clip coordinates.</param>
+    /// <returns>The electrode and what it holds, or null where none is drawn there.</returns>
+    public ElectrodeHolding? ElectrodeAt(double clipX, double clipY) =>
+        Scene is { } scene ? ViewportElectrodes.At(scene, _drawnHidden, Pick(clipX, clipY)) : null;
 
     /// <summary>Brings a point of the viewport to its middle and zooms.</summary>
     /// <param name="clipX">The point across, in clip coordinates.</param>
@@ -338,7 +368,9 @@ public sealed class SceneView : OpenGlControlBase
             return;
         }
 
-        _picture = ViewportPicture.Compose(scene, ConductorOpacity);
+        _picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden);
+        _drawnHidden = _hidden;
+        _metalChanged = false;
 
         foreach (var layer in _picture)
         {
@@ -377,6 +409,11 @@ public sealed class SceneView : OpenGlControlBase
         if (replaced is { } scene)
         {
             Rebuild(api, scene);
+        }
+
+        if (_metalChanged)
+        {
+            ReplaceMetal(api);
         }
 
         if (arrived is { } frame)
@@ -531,7 +568,7 @@ public sealed class SceneView : OpenGlControlBase
 
         _scene = scene;
 
-        var picture = ViewportPicture.Compose(scene, ConductorOpacity);
+        var picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden);
 
         foreach (var layer in picture)
         {
@@ -539,6 +576,8 @@ public sealed class SceneView : OpenGlControlBase
         }
 
         _picture = picture;
+        _drawnHidden = _hidden;
+        _metalChanged = false;
 
         var camera = new ViewportCamera(scene, _view);
 
@@ -548,6 +587,43 @@ public sealed class SceneView : OpenGlControlBase
         }
 
         _camera = camera;
+        FramingChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>What was left out of the picture now drawn, which a pick is made in.</summary>
+    private IReadOnlySet<string> _drawnHidden = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>Draws the metal again with the electrodes now hidden left out.</summary>
+    /// <remarks>The two layers electrodes are drawn in; every other keeps its buffers.</remarks>
+    private void ReplaceMetal(GL api)
+    {
+        // Cleared before the names are read, so a change made meanwhile is drawn next frame
+        // rather than lost.
+        _metalChanged = false;
+
+        if (Scene is not { } scene)
+        {
+            return;
+        }
+
+        var hidden = _hidden;
+        var composed = ViewportPicture.Compose(scene, ConductorOpacity, hidden);
+        var picture = _picture.ToArray();
+
+        for (var i = 0; i < picture.Length && i < _uploaded.Count; i++)
+        {
+            if (picture[i].Name is "rims" or "conductors" && Find(composed, picture[i].Name) is { } layer)
+            {
+                Release(api, _uploaded[i]);
+                _uploaded[i] = Upload(api, layer);
+                picture[i] = layer;
+            }
+        }
+
+        _picture = picture;
+        _drawnHidden = hidden;
+
+        // The camera has not moved, and the ruler may: it sits where the picture is emptiest.
         FramingChanged?.Invoke(this, EventArgs.Empty);
     }
 
