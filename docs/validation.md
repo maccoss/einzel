@@ -698,25 +698,24 @@ stretched 3-D trap; it has not been bisected and is quoted as a bracket.
 
 | m/z | FWHM | m/Δm | paper |
 | --- | --- | --- | --- |
-| 195 | 0.75 u | 254 | "unit resolution up to m/z 2000 at 5555 Da/sec" |
-| 524 | 0.62 u | 830 | |
-| 1422 | 0.64 u | 2206 | |
-| 1522 | 0.54 u | 2791 | |
+| 195 | 0.50 u | 390 | "unit resolution up to m/z 2000 at 5555 Da/sec" |
+| 524 | 0.55 u | 958 | |
+| 1422 | 0.65 u | 2201 | |
+| 1522 | 0.58 u | 2644 | |
 
-Twelve ions per peak, so each width is good to about a quarter of itself; the claim that
-survives is under one u everywhere, which is the paper's. Ions leave at an effective q of
-0.862 to 0.869 rather than the nominal 0.88 - captured from below, as a positive octupole
+Forty-eight ions per peak, re-measured on 2026-12-19 on independent collision streams (twelve
+ions first read 0.75 / 0.62 / 0.64 / 0.54), each width good to 0.06 to 0.15 u; the claim is
+under one u everywhere, which is the paper's. Ions leave at an effective q of
+0.863 to 0.868 rather than the nominal 0.88 - captured from below, as a positive octupole
 allows - which a mass calibration absorbs as every instrument's does. Ejection *through*
 the slot depends on a slot profile the paper does not give and is recorded as a
 sensitivity.
 
-**And the pressure, changed alone, goes the other way from the Velos paper.** At the 2002
-settings, dropping the helium from 4.0e-3 to 5.3e-4 mbar broadens m/z 524 from 0.62 to
-1.44 u and m/z 1522 from 0.54 to 0.90; doubling the rate at 4.0e-3 costs 0.62 to 0.90 and
-0.54 to 0.63. The gas damps each ion's own phase before the excitation grows it. Retuned,
-the gap closes: half the excitation at 5.3e-4 mbar gives 0.62 u, the 3 mTorr width. The
-Velos compared two retuned instruments, and a gentler excitation is the retuning that
-matters.
+**And the pressure, changed alone, does nothing consistent.** At the 2002 settings, m/z 524 is
+0.55 u wide at 4.0e-3 mbar and 0.54 at 5.3e-4. This page used to say the lower pressure
+broadened it to 1.44 u; that was twelve ions on correlated collision streams and does not
+reproduce. Half the excitation separates the pressures, 96 ions on two seeds: 0.42 and 0.39 u
+at 4.0e-3 against 0.32 and 0.27 at 5.3e-4 - the Velos paper's direction, once retuned.
 
 **A ramped phase against a staircase.** The RF quadrupole's amplitude ramped from q 0.5 to
 0.8 over 40 µs flies an ion to within 2 µm of where a 40-step staircase puts it, against
@@ -727,8 +726,8 @@ a ramp from zero amplitude works. The linear-ion-trap scans are ramps from here 
 slots, 0.5 mTorr: the slot dipole and the stretch octupole vanish to 1e-15 of the quadrupole
 (1.5e-3 and 1.7e-3 in the 2002 trap), the quadrupole term is 0.6966 of ideal against 0.7062
 for r0 = 4.76 mm, the stability edge is between effective q 0.900 and 0.905. Its scan at
-33 / 67 / 125 / 200 kDa/s, m/z 622, 48 ions: **0.19 / 0.14 / 0.15 / 0.15 u** at half the
-2002 excitation and 0.33 / 0.22 / 0.18 / 0.25 at full, against the paper's ~0.35 / 0.5 /
+33 / 67 / 125 / 200 kDa/s, m/z 622, 144 ions: **0.20 / 0.27 / 0.13 / 0.13 u** at half the
+2002 excitation and 0.33 / 0.20 / 0.14 / 0.28 at full, against the paper's ~0.35 / 0.5 /
 0.7 / 1.0 Th. The model is a floor: an ideal trap with a cold cloud ejects within a few RF
 cycles, and the instrument's broadenings are not in the template.
 
@@ -763,16 +762,17 @@ paper's own closed form for it.
 
 | DC gradient | measured 50 % point | model, hard-sphere collisions | model, Langevin | eq. 7 |
 | --- | --- | --- | --- | --- |
-| 9.0 V/cm | 425 kHz | ~320 | | 351 |
-| 19.1 V/cm | 485 kHz | ~380 | ~500 | 511 |
-| 29.1 V/cm | 565 kHz | ~470 | | 631 |
+| 9.0 V/cm | 425 kHz | 314 | | 351 |
+| 19.1 V/cm | 485 kHz | 383 | 500 | 511 |
+| 29.1 V/cm | 565 kHz | 450 | | 631 |
 
-Twenty ions a point, so ±0.1 in transmission. Below the cutoff every loss is on a tapered ring
-and above it there is none, which is the paper's account of the mechanism; the rise is 200 kHz
-wide against a measured 250; the ordering and spacing with gradient are the measurement's to a
-few percent. The two limiting collision models bracket the measured curve at every frequency:
-hard spheres rise as sharply as the instrument and a hundred kilohertz early, polarization
-capture puts the cutoff where the instrument has it and rises too slowly. **That is REG-3's
+Two hundred ions a point (re-measured 2026-12-19), so ±0.035 in transmission. The losses are on
+the tapered rings, all but 21 of 2,346, which is the paper's account of the mechanism; the rise is 200 kHz
+wide against a measured 250; the ordering with gradient is the measurement's and the
+spacing within ten percent of it. Hard spheres rise as sharply as the instrument and a hundred
+kilohertz early; polarization capture puts the cutoff where the instrument has it and rises too
+slowly. The measurement lies between them from 500 kHz up, and at or a little under the
+polarization curve below that. **That is REG-3's
 cross-mode comparison made against a published instrument rather than against ourselves**, and
 it resolves the two collision models where the engine's own checks (each against its own closed
 form) could not.
