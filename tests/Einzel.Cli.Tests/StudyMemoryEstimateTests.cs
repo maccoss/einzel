@@ -412,13 +412,13 @@ public sealed class StudyInFlightTests(ITestOutputHelper output) : IDisposable
         var axis = new ScanAxis(
             "capToCap", Quantity.From(700.0, "mm"), Quantity.From(760.0, "mm"), points);
 
-        var counter = new Concurrency(expected);
-        WithThreads(() => ParameterScan.Run(document, axis, counter.Evaluate, directory, maxParallelism));
+        var most = Most(expected, evaluate =>
+            ParameterScan.Run(document, axis, evaluate, directory, maxParallelism));
 
         output.WriteLine($"scan of {points} at maxParallelism {maxParallelism?.ToString(CultureInfo.InvariantCulture) ?? "unset"}: "
-            + $"estimate {expected}, driver {counter.Most}");
+            + $"estimate {expected}, driver {most}");
 
-        Assert.Equal(expected, counter.Most);
+        Assert.Equal(expected, most);
     }
 
     [Theory]
@@ -430,16 +430,43 @@ public sealed class StudyInFlightTests(ITestOutputHelper output) : IDisposable
         var expected = EstimateCommand.ForStudy(path, calibrate: false).Study!.InFlight;
         var (document, directory) = StudyProject.Document(path);
 
-        var counter = new Concurrency(expected);
-
-        WithThreads(() => ToleranceStudy.Run(
-            document, StudyProject.SweepChannels, counter.Evaluate, draws, seed: 7, oneAtATime,
+        var most = Most(expected, evaluate => ToleranceStudy.Run(
+            document, StudyProject.SweepChannels, evaluate, draws, seed: 7, oneAtATime,
             sourceDirectory: directory, maxParallelism: maxParallelism));
 
         output.WriteLine($"sweep of {draws} draws, attribution {oneAtATime}, maxParallelism {maxParallelism}: "
-            + $"estimate {expected}, driver {counter.Most}");
+            + $"estimate {expected}, driver {most}");
 
-        Assert.Equal(expected, counter.Most);
+        Assert.Equal(expected, most);
+    }
+
+    /// <summary>The most evaluations a driver had going at once, asked patiently.</summary>
+    /// <remarks>
+    /// The two ways to be wrong are not alike. More at once than expected is the driver's doing
+    /// whatever the machine is busy with, and is reported at once. Fewer may only be a machine
+    /// that did not start the other threads while the first one waited: a Windows runner read 1 of
+    /// 3 on a change nowhere near this. So a low count is asked again with a longer wait, and
+    /// believed when ten seconds of quiet did not bring the rest.
+    /// </remarks>
+    private int Most<T>(int expected, Func<Func<CompiledModel, double?>, T> run)
+    {
+        var most = 0;
+
+        foreach (var quiet in (int[])[200, 2_000, 10_000])
+        {
+            var counter = new Concurrency(expected, TimeSpan.FromMilliseconds(quiet));
+            WithThreads(() => run(counter.Evaluate));
+            most = counter.Most;
+
+            if (most >= expected)
+            {
+                break;
+            }
+
+            output.WriteLine($"{most} of {expected} after {quiet} ms of quiet");
+        }
+
+        return most;
     }
 
     /// <summary>Runs a driver with the thread pool able to start every thread it asks for at once.</summary>
@@ -467,11 +494,10 @@ public sealed class StudyInFlightTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>Counts how many evaluations are inside it at once.</summary>
-    private sealed class Concurrency(int expected)
+    /// <param name="expected">The count it waits for.</param>
+    /// <param name="quiet">How long arrivals may stop before a phase is taken to have no more coming.</param>
+    private sealed class Concurrency(int expected, TimeSpan quiet)
     {
-        /// <summary>How long arrivals may stop before a phase is taken to have no more coming.</summary>
-        private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(200);
-
         private readonly Stopwatch _clock = Stopwatch.StartNew();
         private int _current;
         private int _most;
@@ -493,7 +519,7 @@ public sealed class StudyInFlightTests(ITestOutputHelper output) : IDisposable
             }
 
             while (Volatile.Read(ref _current) < expected
-                && _clock.Elapsed - TimeSpan.FromTicks(Interlocked.Read(ref _lastArrivalTicks)) < Quiet)
+                && _clock.Elapsed - TimeSpan.FromTicks(Interlocked.Read(ref _lastArrivalTicks)) < quiet)
             {
                 Thread.Sleep(1);
             }

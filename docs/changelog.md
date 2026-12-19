@@ -9574,3 +9574,11 @@ Two findings from Stage 1 that bear on the spec:
   inside metal, where it carries the outside field on, so the levels are spread past anything the
   electrodes hold and fewer of them are drawn (7 of 12). **Not done**: a tilted plane, the field
   strength as the color, an instant other than the first.
+
+- **A test of how many evaluations a study runs at once no longer fails on a machine too busy to
+  start them.** `StudyInFlightTests` waited 200 ms for the other evaluations to arrive, and a
+  Windows runner read 1 of 3 on a change nowhere near it. Too many at once is the driver's doing
+  and is still reported at once; too few is asked again with a longer wait, and believed after ten
+  seconds with no arrival. With every arrival staggered by up to 1.2 s the old test fails three of
+  its five cases and the new one none; a driver that runs one at a time, or one too many, still
+  fails. No engine code changed.
