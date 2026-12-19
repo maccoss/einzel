@@ -68,8 +68,8 @@ Einzel.Compute      the SIMD and ILGPU dispatch layer (CMP-1, PERF-5)
 ```
 
 `Einzel.Update` (the launch-time release check, staging, and the installer's hooks) arrived
-with the installer and has met a stub feed only: no release is published, so GRD-11's defect
-taint still has no published floor to compare a version against. **The `UPD-*` register rows
+with the installer and has met a stub feed only: 26.2.0 is the first release published, so GRD-11's
+defect taint has not yet compared a version against a published floor. **The `UPD-*` register rows
 below still read Not built and have not been re-statused against it** (found 2026-12-05; each
 row needs its own evidence, which is its own change). The shell exists with nine of
 §16's eleven views built and two partly built - the sequence editor shows a timeline

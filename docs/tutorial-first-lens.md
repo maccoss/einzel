@@ -42,8 +42,8 @@ There are three ways to get the `einzel` command, and
 - **Windows, Linux or macOS:** unpack the portable archive for your platform,
   install the .NET 10 runtime, and add the unpacked directory to your `PATH`.
 - **From source:** `dotnet build --configuration Release`, then add
-  `src/Einzel.Cli/bin/Release/net10.0` to your `PATH`. Until the first release is
-  published this is the only way; see [Build and run](../README.md#build-and-run).
+  `src/Einzel.Cli/bin/Release/net10.0` to your `PATH`; see
+  [Build and run](../README.md#build-and-run).
 
 Open a new terminal and check:
 

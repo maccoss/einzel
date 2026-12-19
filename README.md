@@ -31,7 +31,7 @@ instruction rather than a complaint.
 ## Status
 
 **The current version is 26.2.0**, the first public release. Get it from
-[GitHub Releases](https://github.com/maccoss/einzel/releases/latest), or build from source, below. A
+[GitHub Releases](https://github.com/maccoss/einzel/releases), or build from source, below. A
 release offers:
 
 - **Windows: an installer**, `MacCossLab.Einzel-stable-Setup.exe`. Per-user, no administrator rights,
