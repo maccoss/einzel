@@ -9376,3 +9376,16 @@ Two findings from Stage 1 that bear on the spec:
   both spellings of three words, the American one as the unadvertised alias, so the rename
   made `"optimize" or "optimize"` and two dictionary entries with one key. The alias now
   runs the other way.
+
+- **26.2.0 is cut as the first public release.** 26.1.0 was tagged and stayed a draft, so nobody
+  had it, and the notes accumulated since were a thousand lines written change by change against
+  a version nobody had used. The release's notes are written new, for a reader who has never
+  seen the program: what it is, how to install it, what it does, how it was checked, what it
+  does not do. This page is the change record. Bumping the version failed three tests, which was
+  worth a rehearsal: one had `26.1.0` typed into it and replaced nothing at the new version,
+  caught because it checks that its edit happened; it asks the build now.
+  **A review of the release change found two pages still saying nothing was published**:
+  the tutorial called building from source "the only way" until a first release, and SPEC's
+  note on `Einzel.Update` said "no release is published". Both now agree with the README, and
+  the README's install link goes to the releases page, which exists before the tag is pushed
+  where the latest-release address does not.

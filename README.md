@@ -30,9 +30,9 @@ instruction rather than a complaint.
 
 ## Status
 
-**Version 26.1.0 is the version in the tree, and there is no public release yet**, so today the way to
-get Einzel is to build it from source, below. When a release is published on
-[GitHub Releases](https://github.com/maccoss/einzel/releases) it will offer:
+**The current version is 26.2.0**, the first public release. Get it from
+[GitHub Releases](https://github.com/maccoss/einzel/releases), or build from source, below. A
+release offers:
 
 - **Windows: an installer**, `MacCossLab.Einzel-stable-Setup.exe`. Per-user, no administrator rights,
   .NET included. It is **not code-signed yet, so SmartScreen warns on first run: click More info, then
@@ -88,7 +88,7 @@ flight time   10.180506 +/- 6.05E-11 us
 energy drift  1.08E-011 relative (ACC-4 budget 1e-6)
 steps         141, 0.2000 m advanced analytically
 final x       -100.000000 mm
-engine        26.1.0+<commit>, model sha256:2e3ceb9...
+engine        26.2.0+<commit>, model sha256:2e3ceb9...
 ```
 
 That 10.180506 µs has a closed form, and the shipped test asserts against the closed form
