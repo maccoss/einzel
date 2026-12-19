@@ -64,6 +64,8 @@ What you are looking at, left to right:
 The view buttons above the viewport turn the camera: **Iso** (the view above), **Side**, **Top**,
 **Front**, and **Fit** to fit the instrument in the window again. With the mouse:
 
+- **Click** an electrode to see its name and what it holds, and to hide it: the housing and the
+  shields are in the way of the rods. **Show all** brings everything back.
 - **Drag** to turn. The trap turns about the spot the cursor was on when the drag began, so a
   detail you have zoomed in on stays where it is while everything else turns round it.
 - **Right-drag** or **Shift-drag** to move the picture.

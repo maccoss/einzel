@@ -212,6 +212,11 @@ public static class ViewportPicture
     /// <summary>Composes what the viewport draws, in the order it is drawn.</summary>
     /// <param name="outcome">What the command layer measured.</param>
     /// <param name="conductorOpacity">How opaque the conductors are, from zero to one.</param>
+    /// <param name="hidden">
+    /// Names of electrodes to leave out, or null for none. An electrode left out is not drawn and
+    /// nothing else changes: the others keep their colors, the legend its ends and the camera its
+    /// frame, because the metal is still there and the field and the flights are still its.
+    /// </param>
     /// <returns>
     /// The field, the paths, the marks, the rims of open ends, the conductors and the density,
     /// as layers.
@@ -235,7 +240,8 @@ public static class ViewportPicture
     /// so an empty layer is the transport mode's answer carried through.
     /// </para>
     /// </remarks>
-    public static IReadOnlyList<PictureLayer> Compose(ViewportOutcome outcome, double conductorOpacity = 1.0)
+    public static IReadOnlyList<PictureLayer> Compose(
+        ViewportOutcome outcome, double conductorOpacity = 1.0, IReadOnlySet<string>? hidden = null)
     {
         ArgumentNullException.ThrowIfNull(outcome);
 
@@ -249,8 +255,8 @@ public static class ViewportPicture
             new PictureLayer("paths", [], Paths(outcome), 1.0, WritesDepth: true),
             new PictureLayer("ends", [], EndMarks(outcome), 1.0, WritesDepth: true),
             new PictureLayer("stops", [], StopMarks(outcome), 1.0, WritesDepth: true),
-            new PictureLayer("rims", [], Rims(outcome), 1.0, WritesDepth: true),
-            new PictureLayer("conductors", Conductors(outcome), [], opacity, WritesDepth: opacity >= 1.0),
+            new PictureLayer("rims", [], Rims(outcome, hidden), 1.0, WritesDepth: true),
+            new PictureLayer("conductors", Conductors(outcome, hidden), [], opacity, WritesDepth: opacity >= 1.0),
             new PictureLayer("density", Density(outcome), [], DensityOpacity, WritesDepth: false),
         ]);
     }
@@ -707,6 +713,7 @@ public static class ViewportPicture
     /// outline at both ends of its drawn depth.
     /// </summary>
     /// <param name="outcome">What the command layer produced.</param>
+    /// <param name="hidden">Names of electrodes left out, or null for none.</param>
     /// <returns>
     /// One line for each rim of each drawn conductor (<see cref="ConductorSurface.RimsMm"/>);
     /// none for a picture of closed surfaces.
@@ -742,7 +749,7 @@ public static class ViewportPicture
     /// edges are what is left to read its shape by.
     /// </para>
     /// </remarks>
-    public static IReadOnlyList<PictureLine> Rims(ViewportOutcome outcome)
+    public static IReadOnlyList<PictureLine> Rims(ViewportOutcome outcome, IReadOnlySet<string>? hidden = null)
     {
         ArgumentNullException.ThrowIfNull(outcome);
 
@@ -751,7 +758,7 @@ public static class ViewportPicture
         var knee = outcome.PotentialKneeVolts;
         var lines = new List<PictureLine>();
 
-        foreach (var conductor in drawn)
+        foreach (var conductor in Shown(outcome, hidden))
         {
             if (conductor.RimsMm.Count == 0)
             {
@@ -777,14 +784,29 @@ public static class ViewportPicture
     private static IReadOnlyList<ConductorSurface> Drawn(ViewportOutcome outcome) =>
         ViewportOutcome.DrawnConductors(outcome.Conductors);
 
-    private static List<PictureMesh> Conductors(ViewportOutcome outcome)
+    /// <summary>The conductors a picture draws, in the order of its meshes.</summary>
+    /// <param name="outcome">What the command layer measured.</param>
+    /// <param name="hidden">Names of electrodes left out, or null for none.</param>
+    /// <returns>One surface for each mesh of the conductors layer, at the same place in the list.</returns>
+    public static IReadOnlyList<ConductorSurface> Shown(ViewportOutcome outcome, IReadOnlySet<string>? hidden)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        var drawn = Drawn(outcome);
+
+        return hidden is null || hidden.Count == 0 ? drawn : [.. drawn.Where(c => !hidden.Contains(c.Name))];
+    }
+
+    private static List<PictureMesh> Conductors(ViewportOutcome outcome, IReadOnlySet<string>? hidden)
     {
         var drawn = Drawn(outcome);
         var span = Shading.Span(drawn);
         var knee = outcome.PotentialKneeVolts;
         var meshes = new List<PictureMesh>();
 
-        foreach (var conductor in drawn)
+        // The span over every conductor and the meshes over those shown, so hiding the one at
+        // the highest potential does not repaint the rest.
+        foreach (var conductor in Shown(outcome, hidden))
         {
             var (r, g, b) = ColorRamp.Diverging(Shading.Fraction(conductor, span, knee));
 

@@ -949,9 +949,9 @@ Anything a phase does not name keeps the value it has outside the sequence.
 ```
 
 `ramp` names where each parameter **ends**, and it gets there linearly in time from
-wherever it stood at the phase's start - the value the phase `set`, or the value in force
-before it. A mass-selective instability scan is exactly this: the RF amplitude rises
-steadily and every ion leaves when its own q reaches the ejection point. Written as
+the value the phase `set`, or the model's own value where the phase sets none: a phase does
+not inherit what the one before it set. A mass-selective instability scan is exactly this:
+the RF amplitude rises steadily and every ion leaves when its own q reaches the ejection point. Written as
 phases that each hold a value, the scan is a staircase of thousands of steps; the
 linear-ion-trap studies were run that way before the ramp existed, at 4 µs a step, and a
 step of 4 µs is a fifth of a peak width at 200 kDa/s. Written with a ramp it is one phase.
