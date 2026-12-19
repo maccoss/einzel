@@ -9582,3 +9582,14 @@ Two findings from Stage 1 that bear on the spec:
   seconds with no arrival. With every arrival staggered by up to 1.2 s the old test fails three of
   its five cases and the new one none; a driver that runs one at a time, or one too many, still
   fails. No engine code changed.
+
+- **The memory-protocol test that needs a progress line fills its own pipe no longer, and the
+  account given of it twice was wrong.** `SayingWhereACaseHasGotToMovesNoReading` failed again on a
+  Windows runner with no line written during the measurement, after the change that makes the
+  build wait for one. The second thread was not short of processor time: it was stopped in a
+  write. A Windows pipe holds about four kilobytes, a line is 250 bytes, and at a line every five
+  milliseconds some twenty of them fill it whenever the test host is kept from reading, so both 5 s
+  waits ran out - 14 s for the test, and the eighteen lines of the earlier failure fit the same
+  size. A host made to read 12 s late reproduces it exactly (13 s, 20 lines, none measured). A
+  line now comes every quarter of a second, and the wait is for two, since the first may have been
+  composed before the measurement began. With the same late host it passes. No engine code changed.

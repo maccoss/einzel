@@ -343,28 +343,34 @@ public sealed class ChildProtocolTests(ITestOutputHelper output)
     /// </summary>
     /// <remarks>
     /// The same solve measured twice in children of their own: once told to say every thirty
-    /// seconds, which it never reaches, and once every five milliseconds, so that lines are
-    /// written all through its measurement by the second thread. The most of the build's own
+    /// seconds, which it never reaches, and once every quarter of a second, with the build made to
+    /// wait for a line while it is measured. The most of the build's own
     /// grid arrays alive at once is the same to the byte, and what the second thread allocated
     /// for each line it wrote is a small part of what the memory tests' verdicts allow another
     /// thread between two readings - where at the shipped interval a line comes once in
     /// thirty seconds.
     /// <para>
     /// A line's cost, and not what was allocated between two readings in this test: that is
-    /// the line's cost times how many lines fit between two readings at five milliseconds a
-    /// line, which is how slow the machine is. A workstation wrote 21 lines through the
+    /// the line's cost times how many lines fit between two readings, which is how slow the
+    /// machine is. At five milliseconds a line, as this test once had it, a workstation wrote 21 lines through the
     /// measurement and read 1,792 bytes between two readings; a loaded Linux runner wrote 211
     /// and read 17,024, over a limit of 16,384 this test once set there, with every reading
     /// of the build the same to the byte.
     /// </para>
     /// <para>
-    /// How many lines are written is the machine's too, in the other direction: a Windows
-    /// runner wrote eighteen through the 0.6 s the case was built unmeasured and none through
-    /// its measurement, where this test once asked for three, then for one in four tries, and
-    /// failed both ways. So the line is no longer left to the scheduler: the talking build
-    /// stops at its second grid array until the second thread has written one
-    /// (<see cref="ChildBudget.WaitsForALineAtArray"/>), which is after the measurement's
+    /// The talking build stops at its second grid array until the second thread has written a
+    /// line (<see cref="ChildBudget.WaitsForALineAtArray"/>), which is after the measurement's
     /// baseline and before its later readings, where a line could move one.
+    /// </para>
+    /// <para>
+    /// <b>A quarter of a second between lines, because the pipe is four kilobytes.</b> A line is
+    /// about 250 bytes, so some seventeen of them fill it, and then the thread that writes them
+    /// stops until this process reads. At five milliseconds a line that took a tenth of a second,
+    /// and a Windows runner whose test host was kept from reading wrote eighteen lines one time
+    /// and twenty-eight another, all while the case was built unmeasured, and none after. Both
+    /// were first put down to the scheduler. A host made to read twelve seconds late
+    /// (<see cref="ChildBudget.ReadsLate"/>) shows it every time at five milliseconds, and not at
+    /// this spacing.
     /// </para>
     /// </remarks>
     [Fact]
@@ -405,7 +411,7 @@ public sealed class ChildProtocolTests(ITestOutputHelper output)
         // nothing about what a line does to one. The build waits at its second grid array
         // until one has been, so there is one however the machine schedules the thread that
         // writes them; the unmeasured build before it waits there too, which costs nothing.
-        var (talking, lines) = Measured(TimeSpan.FromMilliseconds(5), waitsAtArray: 2);
+        var (talking, lines) = Measured(TimeSpan.FromMilliseconds(250), waitsAtArray: 2);
 
         Assert.True(lines >= 1, "no line saying where the case had got to was written during its measurement");
 
