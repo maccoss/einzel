@@ -308,6 +308,48 @@ public sealed record Framing(
     }
 
     /// <summary>
+    /// Where a frame's center must go for a point to keep its place on the screen, and its
+    /// depth, when the camera turns from one view to another.
+    /// </summary>
+    /// <param name="centerMm">The frame's center before the turn.</param>
+    /// <param name="pivotMm">The point that stays where it is.</param>
+    /// <param name="from">The view before, as azimuth and elevation in degrees.</param>
+    /// <param name="to">The view after.</param>
+    /// <returns>The center after the turn.</returns>
+    /// <remarks>
+    /// The pivot's position in the view's own coordinates, measured from the center, is what
+    /// a frame draws it at. Holding that fixed while the rotation changes gives
+    /// <c>c' = P - R'^T R (P - c)</c>: the center is carried round the pivot by the turn.
+    /// </remarks>
+    internal static (double X, double Y, double Z) CenterAbout(
+        (double X, double Y, double Z) centerMm,
+        (double X, double Y, double Z) pivotMm,
+        (double Azimuth, double Elevation) from,
+        (double Azimuth, double Elevation) to)
+    {
+        var before = Rotation(from.Azimuth, from.Elevation);
+        var after = Rotation(to.Azimuth, to.Elevation);
+
+        var (u, v, w) = Apply(
+            before, pivotMm.X - centerMm.X, pivotMm.Y - centerMm.Y, pivotMm.Z - centerMm.Z);
+
+        return (
+            pivotMm.X - ((after[0] * u) + (after[3] * v) + (after[6] * w)),
+            pivotMm.Y - ((after[1] * u) + (after[4] * v) + (after[7] * w)),
+            pivotMm.Z - ((after[2] * u) + (after[5] * v) + (after[8] * w)));
+    }
+
+    /// <summary>How far a point is from this frame's center along the line of sight, in millimeters.</summary>
+    /// <param name="pointMm">The point, in the model's frame.</param>
+    /// <returns>Positive toward the viewer.</returns>
+    internal double DepthOf((double X, double Y, double Z) pointMm)
+    {
+        var r = Rotation(Azimuth, Elevation);
+
+        return Apply(r, pointMm.X - CenterMm.X, pointMm.Y - CenterMm.Y, pointMm.Z - CenterMm.Z).W;
+    }
+
+    /// <summary>
     /// Turn about the vertical by the azimuth, then tilt by the elevation, as a row-major 3x3.
     /// </summary>
     /// <remarks>

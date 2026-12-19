@@ -37,7 +37,12 @@ If you know SIMION, start with
   units, an interval and any warning that applies to it.
 - **Design studies**: scans, tolerance studies, finding a stability edge, and two optimizers.
 - **Pictures**: a 3-D window to turn, edit and fly a model in, and the same pictures from the
-  command line, with section drawings in SVG and PDF.
+  command line, with section drawings in SVG and PDF. In the window, a drag turns the
+  instrument about the spot under the cursor, so a detail you have zoomed in on stays put;
+  the wheel zooms toward the cursor; Ctrl-drag, or **Zoom box** and a drag, enlarges a
+  rectangle; a double click on the instrument centers and enlarges that spot, and on the
+  background fits it all again; right-drag or Shift-drag moves the picture; **Picture only**
+  hides the side panels. Hover over the gesture hint in the toolbar for the list.
 
 It ships 23 device templates (lenses, quadrupoles, funnels, linear, 3-D and orbital traps, a
 trapped-ion-mobility analyzer, reflecting time-of-flight analyzers) and 44 worked examples.
