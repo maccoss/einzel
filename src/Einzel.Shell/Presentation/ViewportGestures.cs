@@ -1,0 +1,89 @@
+namespace Einzel.Shell.Presentation;
+
+/// <summary>What dragging across the viewport does.</summary>
+public enum ViewportDrag
+{
+    /// <summary>Turns the instrument about the point the drag began on.</summary>
+    Turn,
+
+    /// <summary>Moves the picture across the screen.</summary>
+    Move,
+
+    /// <summary>Draws a rectangle that is enlarged to fill the viewport when the drag ends.</summary>
+    ZoomBox,
+}
+
+/// <summary>
+/// What the mouse means over the viewport, decided where it can be tested without a window.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The window holds layout and input and nothing else, so which button and which key mean
+/// what is here, and the window only reads the mouse and asks. The camera's arithmetic is in
+/// <c>ViewportCamera</c>.
+/// </para>
+/// <para>
+/// <b>Every gesture has a spelling that needs no second mouse button and no keyboard</b>, since a
+/// laptop's trackpad has one button and a right-button drag on one is awkward: Shift moves
+/// the picture, and the Zoom box button arms a box for the next drag.
+/// </para>
+/// </remarks>
+public static class ViewportGestures
+{
+    /// <summary>
+    /// The smallest side, in pixels, of a dragged rectangle that is taken as a box to enlarge.
+    /// </summary>
+    /// <remarks>
+    /// A press and release with the hand not quite still is a click, not a request to enlarge
+    /// a rectangle three pixels across four thousand times.
+    /// </remarks>
+    public const double SmallestBoxPixels = 6.0;
+
+    /// <summary>How much a double click on the instrument enlarges it.</summary>
+    public const double DoubleClickZoom = 2.5;
+
+    /// <summary>What a drag that starts now does.</summary>
+    /// <param name="right">Whether the right button is down.</param>
+    /// <param name="middle">Whether the middle button is down.</param>
+    /// <param name="shift">Whether Shift is held.</param>
+    /// <param name="control">Whether Ctrl, or Command on a Mac, is held.</param>
+    /// <param name="boxArmed">Whether the Zoom box button is pressed in.</param>
+    /// <returns>The kind of drag.</returns>
+    /// <remarks>
+    /// The right and middle buttons always move the picture, whatever is armed or held: they
+    /// mean one thing. With the left button, Ctrl or an armed box draws a box, Shift moves,
+    /// and nothing held turns.
+    /// </remarks>
+    public static ViewportDrag DragFor(bool right, bool middle, bool shift, bool control, bool boxArmed)
+    {
+        if (right || middle)
+        {
+            return ViewportDrag.Move;
+        }
+
+        if (control || boxArmed)
+        {
+            return ViewportDrag.ZoomBox;
+        }
+
+        return shift ? ViewportDrag.Move : ViewportDrag.Turn;
+    }
+
+    /// <summary>A point of the viewport in clip coordinates.</summary>
+    /// <param name="x">Pixels from the left edge.</param>
+    /// <param name="y">Pixels from the top edge.</param>
+    /// <param name="width">The viewport's width in pixels.</param>
+    /// <param name="height">The viewport's height in pixels.</param>
+    /// <returns>Across and up, each from minus one to one, up being positive.</returns>
+    public static (double X, double Y) Clip(double x, double y, double width, double height) =>
+        ((2.0 * x / Math.Max(1.0, width)) - 1.0, 1.0 - (2.0 * y / Math.Max(1.0, height)));
+
+    /// <summary>Whether a dragged rectangle is large enough to be a box to enlarge.</summary>
+    /// <param name="fromX">Where the drag began, in pixels.</param>
+    /// <param name="fromY">Where the drag began, in pixels.</param>
+    /// <param name="toX">Where it ended.</param>
+    /// <param name="toY">Where it ended.</param>
+    /// <returns>True where both sides are at least <see cref="SmallestBoxPixels"/>.</returns>
+    public static bool IsBox(double fromX, double fromY, double toX, double toY) =>
+        Math.Abs(toX - fromX) >= SmallestBoxPixels && Math.Abs(toY - fromY) >= SmallestBoxPixels;
+}
