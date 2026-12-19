@@ -360,8 +360,11 @@ public sealed class ChildProtocolTests(ITestOutputHelper output)
     /// <para>
     /// How many lines are written is the machine's too, in the other direction: a Windows
     /// runner wrote eighteen through the 0.6 s the case was built unmeasured and none through
-    /// its measurement, where this test once asked for three. One is enough to be about
-    /// something, and a run with none is measured again.
+    /// its measurement, where this test once asked for three, then for one in four tries, and
+    /// failed both ways. So the line is no longer left to the scheduler: the talking build
+    /// stops at its second grid array until the second thread has written one
+    /// (<see cref="ChildBudget.WaitsForALineAtArray"/>), which is after the measurement's
+    /// baseline and before its later readings, where a line could move one.
     /// </para>
     /// </remarks>
     [Fact]
@@ -369,10 +372,13 @@ public sealed class ChildProtocolTests(ITestOutputHelper output)
     {
         const string Solve = "rods=0.00005";
 
-        (MeasuredBuild Build, int Lines) Measured(TimeSpan says)
+        (MeasuredBuild Build, int Lines) Measured(TimeSpan says, int waitsAtArray = 0)
         {
             var run = MeasuringChild.Measure(
-                MemoryCases.Host, JitTier.Optimized, [Solve], ChildBudget.Default with { Says = says });
+                MemoryCases.Host,
+                JitTier.Optimized,
+                [Solve],
+                ChildBudget.Default with { Says = says, WaitsForALineAtArray = waitsAtArray });
 
             output.WriteLine(run.Text);
 
@@ -396,21 +402,12 @@ public sealed class ChildProtocolTests(ITestOutputHelper output)
         Assert.True(none == 0, $"{none} lines from a case that finished inside thirty seconds");
 
         // A line has to be written while the build is under the measurement, or the run says
-        // nothing about what a line does to one. Whether one is, is the scheduler's: the
-        // measured stage of this solve is about a tenth of a second, the second thread sleeps
-        // on a timer that ticks every fifteen milliseconds where nothing has asked for finer,
-        // and the child has one core, which the measuring thread is using. So a run in which
-        // none was written is taken again - it tested nothing, which is not the same as
-        // failing - and four in a row with none is a failure that says so.
-        var (talking, lines) = Measured(TimeSpan.FromMilliseconds(5));
+        // nothing about what a line does to one. The build waits at its second grid array
+        // until one has been, so there is one however the machine schedules the thread that
+        // writes them; the unmeasured build before it waits there too, which costs nothing.
+        var (talking, lines) = Measured(TimeSpan.FromMilliseconds(5), waitsAtArray: 2);
 
-        for (var again = 1; lines == 0 && again < 4; again++)
-        {
-            output.WriteLine("no line was written while the build was measured: measured again");
-            (talking, lines) = Measured(TimeSpan.FromMilliseconds(5));
-        }
-
-        Assert.True(lines >= 1, "no line saying where the case had got to was written during its measurement, in four tries");
+        Assert.True(lines >= 1, "no line saying where the case had got to was written during its measurement");
 
         Assert.Equal(quiet.Peak.Tracked, talking.Peak.Tracked);
         Assert.Equal(quiet.Peak.Readings, talking.Peak.Readings);

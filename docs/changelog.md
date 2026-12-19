@@ -9376,3 +9376,22 @@ Two findings from Stage 1 that bear on the spec:
   both spellings of three words, the American one as the unadvertised alias, so the rename
   made `"optimize" or "optimize"` and two dictionary entries with one key. The alias now
   runs the other way.
+
+- **A memory-protocol test makes sure of the line it needs instead of waiting on the
+  scheduler for it.** `ChildProtocolTests.SayingWhereACaseHasGotToMovesNoReading` measures one
+  solve with a second thread writing a line every five milliseconds and shows the readings do
+  not move. It needs at least one line written while the build is under the measurement, and
+  on the Windows runner the second thread got none in four tries: the release pull request's
+  run failed on it with every reading of the build the same to the byte, the fourth time
+  this test has failed a run for the runner's scheduling (it had asked for three lines, then
+  for one in four tries). The talking build now stops at its second grid array until the
+  second thread has written a line (`ChildBudget.WaitsForALineAtArray`, a test-only setting
+  the child reads from its environment): after the measurement's baseline and before its
+  later readings, where a line could move one. The wait sleeps, which gives the one core
+  away and allocates nothing, and gives up after five seconds.
+
+  **Shown by making the scheduler's case happen on a workstation**: with a line every three
+  seconds, longer than the whole case, no line is written on its own (0 lines, and the test
+  fails), and with the wait exactly one is and the test passes. At five milliseconds a
+  workstation reads 29 to 43 lines and 447 to 450 bytes a line, as before. The other 124
+  memory, protocol and measurement tests of the project pass. No engine code changed.
