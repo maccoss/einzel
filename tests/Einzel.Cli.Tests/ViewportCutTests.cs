@@ -175,7 +175,8 @@ public sealed class ViewportCutTests(ITestOutputHelper output) : IDisposable
         {
             for (var j = 0; j < 40; j++)
             {
-                var picked = camera.Pick(picture, 1.6, (2.0 * (i + 0.5) / 60) - 1.0, (2.0 * (j + 0.5) / 40) - 1.0);
+                var (across, up) = ((2.0 * (i + 0.5) / 60) - 1.0, (2.0 * (j + 0.5) / 40) - 1.0);
+                var picked = camera.Pick(picture, 1.6, across, up);
 
                 if (picked.Layer != "cut")
                 {
@@ -185,7 +186,7 @@ public sealed class ViewportCutTests(ITestOutputHelper output) : IDisposable
                 var (x, y, _) = picked.PointMm;
                 var here = solve.Electrodes.MinBy(e => e.SignedDistance(1e-3 * x, 1e-3 * Math.Abs(y)))!;
                 var depth = 1e3 * here.SignedDistance(1e-3 * x, 1e-3 * Math.Abs(y));
-                var holding = ViewportElectrodes.At(scene, hidden, picked, cut);
+                var holding = ViewportElectrodes.Under(scene, hidden, picture, camera, 1.6, across, up, cut);
 
                 if (holding is null)
                 {

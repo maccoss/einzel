@@ -1473,7 +1473,8 @@ A click that does not travel (under four pixels, `ViewportGestures.IsClick`) ask
 under the cursor. If it is metal, a card in the corner of the picture gives the electrode's name
 and what it holds, with a **Hide** button and, for one ring of a stack, a button that hides the
 whole stack. While anything is hidden the card says what, with **Show all** beside it: a
-drawing with metal missing has to say so. Nothing turns during a click, which it did before by
+drawing with metal missing has to say so. A click goes through a packet, whose shells are drawn
+translucent, to the metal seen through it. Nothing turns during a click, which it did before by
 a fraction of a degree.
 
 **What it holds is worked out from the compiled electrode and not read off its color.** The
@@ -1529,8 +1530,20 @@ time.
   plane are a hair behind it. All of them are moved forward by how far behind they come, up to 3
   percent of the plane's length. Looking square at the plane, nothing has moved.
 - **The side is chosen when the plane is**, toward the viewer, and then kept. Chosen at every
-  turn, the metal would change sides as the camera passed edge-on. The equipotentials, now drawn
+  turn, the metal would change sides as the camera passed edge-on. Pressed before the first
+  picture is drawn, it opens toward the view the picture will be framed in. The equipotentials, now drawn
   on the plane, stay on the viewer's face when **Other side** is pressed.
+
+**The scale holds what the metal holds then.** The electrodes are painted by their declared
+potentials and the plane is the field at the instant drawn, in a sequence's first phase. Where
+that phase, or a second supply, takes the metal past what was declared, the plane's scale runs to
+what it holds and the legend gives the two separately.
+
+**Nothing asked for is lost, and nothing found is kept quiet.** A cut is made beside a redraw
+that makes its own, so a slider moved or a cut closed at that moment could fall between the two;
+`CutControl.Owed` counts what was asked against what was answered, and the window asks again as
+the redraw ends. What sampling the plane found (a conductor the field disagrees with, points
+refused) is named under the slider, with the words in its tip.
 
 **Checked in a live window** on the C-trap and the three-section linear ion trap: opening,
 sliding, changing planes, turning round, and clicking metal. **Not done**: a plane at an angle,

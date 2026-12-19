@@ -9531,7 +9531,10 @@ Two findings from Stage 1 that bear on the spec:
   traveling-wave guide or a trap's endcap is one of two. **Hiding moves nothing else**: colors,
   legend, frame, field and flights are the whole instrument's.
 
-  `ViewportElectrodesTests` (20) and `ElectrodeSelectionTests` (5). Which electrode a click names
+  **A click goes through the density.** A review found that a packet's translucent shells took it,
+  so on a funnel or a tunnel an electrode seen through one said nothing.
+
+  `ViewportElectrodesTests` (21) and `ElectrodeSelectionTests` (5). Which electrode a click names
   is checked against the declared shape at the point picked, over a grid of 960 clicks on the
   lens with nothing hidden, the first tube and the middle one. **Nineteen deliberate breaks,
   each failing a test, three of them not at first**: colors taken from what is left (the test
@@ -9568,6 +9571,18 @@ Two findings from Stage 1 that bear on the spec:
   range was pale (778 V where the rods hold 500); over the solve's whole box it ran off the
   window; the source's mark was half buried; on the other side the equipotentials were on the back
   of the plane; and the middle of the three-section trap misses its ions by 2.4 mm.
+
+  **A review found eight more, all fixed.** A change made while a redraw was under way was dropped,
+  which could leave the picture cut with the button off; Cut pressed before the first picture
+  opened on a fixed side, whichever way the viewer was; colors stopped at the declared
+  voltage where a sequence's first phase holds more; the reach that keeps a beam in front of the
+  plane was a share of its first side and not its longer one; one ion escaping along z stretched a
+  cross-section's plane after it; the window showed none of the cut's warnings; the reason a cut
+  failed was overwritten at once; and the white that uncolored metal is drawn with was set once a
+  frame, where OpenGL leaves it unspecified after the plane's own draw, so a Linux driver could
+  have tinted every electrode. The first six have tests, and twelve deliberate breaks of them each
+  fail one. **The last two have none**: they are in the window's own code, and the tint was read
+  off the OpenGL reference and not seen.
 
   **Found on the way and not changed**: that 778 V is in every picture of the C-trap, cut or not.
   The range the uncut picture's equipotentials are spaced over includes the interpolant read
