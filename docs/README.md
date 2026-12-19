@@ -71,9 +71,8 @@ ranked list of what to do next. It is kept current in the same change that alter
 says. [`changelog.md`](changelog.md) is the chronological record of how each piece got there
 and is not a status page.
 
-Nothing here is released software: version 26.1.0 is in the tree and its GitHub release is a
-draft, so the way to get Einzel today is to build it from source (see the
-[README](../README.md)). Effort estimates, performance targets, and the numerical error
+The current version is 26.2.0, the first public release (see the [README](../README.md) for how
+to install it or build from source). Effort estimates, performance targets, and the numerical error
 budget in the specification are engineering judgment rather than measured values, except
 where these pages quote a measurement.
 

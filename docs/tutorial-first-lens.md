@@ -17,7 +17,7 @@ You will:
 7. scan the voltage with a study file,
 8. pin a result with a test, and write a report.
 
-Every command below was run, in this order, on the 26.1.0 Release build, on
+Every command below was run, in this order, on the 26.2.0 Release build, on
 Windows. The output excerpts are copied from those runs, and a test runs the page
 again on every change and compares what the commands print with what is quoted
 here. Where lines are left out you will see `...`; long paths are shortened the
@@ -42,16 +42,16 @@ There are three ways to get the `einzel` command, and
 - **Windows, Linux or macOS:** unpack the portable archive for your platform,
   install the .NET 10 runtime, and add the unpacked directory to your `PATH`.
 - **From source:** `dotnet build --configuration Release`, then add
-  `src/Einzel.Cli/bin/Release/net10.0` to your `PATH`. Until the first release is
-  published this is the only way; see [Build and run](../README.md#build-and-run).
+  `src/Einzel.Cli/bin/Release/net10.0` to your `PATH`; see
+  [Build and run](../README.md#build-and-run).
 
 Open a new terminal and check:
 
 ```
 $ einzel --version
-26.1.0+<commit>
+26.2.0+<commit>
 $ einzel doctor
-ok   engine               26.1.0+<commit>
+ok   engine               26.2.0+<commit>
 ok   runtime              10.0.15
 ok   platform             Microsoft Windows 10.0.26300
 ok   schema descriptions  available
@@ -319,7 +319,7 @@ flight time   8.394351 +/- 3.02E-05 us
 energy drift  1.87E-009 relative (ACC-4 budget 1e-6)
 steps         3257, 0.0000 m advanced analytically
 final x       161.000000 mm
-engine        26.1.0+<commit>, model sha256:8a298b2...
+engine        26.2.0+<commit>, model sha256:8a298b2...
 
 wrote results\einzel-lens.manifest.json
 wrote .einzel\einzel-lens.trajectory.vtu
