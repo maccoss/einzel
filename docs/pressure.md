@@ -369,11 +369,19 @@ about and none of which were obvious beforehand:
   edge of its box: 89% of it, in the case that exposed this. **The two modes were
   being asked about different instruments, one with walls and one without.**
 
-With those understood, the honest reading of a 1e-2 mbar comparison at 82.8 townsend
-— trajectory 252.1 ± 6.8 µs against diffusion 174.1 µs, 1.45× apart, a realization on the
-per-ion streams made independent later and not re-measured — is not that
-the solvers disagree. It is that the low-field mobility is outside its fitted range,
-which `mobility.outside-fit` says on the same report.
+**And the comparison that closed this page had two of the three in it.** It was reported as a
+1e-2 mbar comparison at 82.8 townsend - the 38 mm drift tube above with 20 V/m - giving
+trajectory 252.1 ± 6.8 µs against diffusion 174.1 µs, 1.45× apart, and read as the low-field
+mobility outside its fitted range. That model was not kept. Rebuilt from the description and run
+on 2026-12-19, 400 ions on independent streams, it gives 258.8 ± 2.8 against 173.5, so it is
+very likely the same one - and its diffusive side delivers **7.7 percent** of
+its ions: its box ends 6 mm either side of the axis, a thinner gas spreads the packet into the
+sides, and the mean transit is over the few that got across fast. The report says so
+(`regime.comparison-unmatched-boundaries` and `regime.comparison-incomplete`). With the box widened to 40 or 80 mm either side, all of the ions arrive and
+the diffusive transit is 207 µs, which is `L / (K E)` to a percent: **the disagreement is 1.25×,
+not 1.45×**, and that much is the mobility, which `mobility.outside-fit` names: the ions are
+heated at 82.8 Td and drift more slowly than a thermal mobility says, 1.25 times here against
+1.40 at 166 Td.
 
 ## What a diffusive run costs, before it starts
 
