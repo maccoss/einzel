@@ -51,11 +51,14 @@ public sealed class SceneView : OpenGlControlBase
     private const string VertexBody = """
     layout(location = 0) in vec3 aPosition;
     layout(location = 1) in vec3 aNormal;
+    layout(location = 2) in vec3 aColor;
     uniform mat4 uModelViewProjection;
     out vec3 vNormal;
+    out vec3 vColor;
     void main()
     {
         vNormal = aNormal;
+        vColor = aColor;
         gl_Position = uModelViewProjection * vec4(aPosition, 1.0);
     }
     """;
@@ -66,6 +69,7 @@ public sealed class SceneView : OpenGlControlBase
     private IReadOnlyList<PictureLayer> _picture = [];
     private ViewportOutcome? _pending;
     private ViewportOutcome? _replacement;
+    private ViewportCut? _replacementCut;
 
     // Read on the UI thread by the see-through toggle and replaced on the render thread when
     // an edit redraws the scene, so every read sees one whole scene or the other.
@@ -118,6 +122,7 @@ public sealed class SceneView : OpenGlControlBase
     /// <summary>Draws a different scene in place of the one on screen.</summary>
     /// <param name="scene">The model as the command layer measured it after an edit.</param>
     /// <exception cref="ArgumentNullException"><paramref name="scene"/> is null.</exception>
+    /// <param name="cut">The plane to draw it cut open on, or null for the whole of it.</param>
     /// <remarks>
     /// <para>
     /// <b>For an edit, which changes everything a watch does not.</b> A parameter moves an
@@ -138,13 +143,14 @@ public sealed class SceneView : OpenGlControlBase
     /// off screen. The ruler drawn over the viewport is what says the scale moved.
     /// </para>
     /// </remarks>
-    public void Replace(ViewportOutcome scene)
+    public void Replace(ViewportOutcome scene, ViewportCut? cut = null)
     {
         ArgumentNullException.ThrowIfNull(scene);
 
         lock (_gate)
         {
             _replacement = scene;
+            _replacementCut = cut;
             _pending = null;
         }
 
@@ -168,7 +174,7 @@ public sealed class SceneView : OpenGlControlBase
 
             if (Scene is { } scene)
             {
-                var recomposed = ViewportPicture.Compose(scene, value, _hidden);
+                var recomposed = ViewportPicture.Compose(scene, value, _hidden, _cut);
 
                 // The density may have moved on since the scene was measured, and it is the
                 // one layer a watch replaces - so it is carried over rather than reset.
@@ -198,6 +204,35 @@ public sealed class SceneView : OpenGlControlBase
             ArgumentNullException.ThrowIfNull(value);
 
             _hidden = value;
+            _metalChanged = true;
+            RequestNextFrameRendering();
+        }
+    }
+
+    private volatile ViewportCut? _cut;
+
+    /// <summary>The plane the instrument is drawn cut open on, or null for the whole of it.</summary>
+    /// <remarks>
+    /// Of the scene now drawn: a cut of another one would put one field's colors inside another's
+    /// metal, so <see cref="Replace"/> takes a new scene's cut with it.
+    /// </remarks>
+    public ViewportCut? Cut
+    {
+        get => _cut;
+        set
+        {
+            lock (_gate)
+            {
+                _cut = value;
+
+                // A scene handed over and not drawn yet brings its own cut with it, which is the
+                // older of the two.
+                if (_replacement is not null)
+                {
+                    _replacementCut = value;
+                }
+            }
+
             _metalChanged = true;
             RequestNextFrameRendering();
         }
@@ -279,7 +314,7 @@ public sealed class SceneView : OpenGlControlBase
     /// <returns>The electrode and what it holds, or null where none is drawn there.</returns>
     public ElectrodeHolding? ElectrodeAt(double clipX, double clipY) =>
         Scene is { } scene && _camera is { } camera && Bounds is { Width: > 0.0, Height: > 0.0 }
-            ? ViewportElectrodes.Under(scene, _drawnHidden, _picture, camera, Bounds.Width / Bounds.Height, clipX, clipY)
+            ? ViewportElectrodes.Under(scene, _drawnHidden, _picture, camera, Bounds.Width / Bounds.Height, clipX, clipY, _drawnCut)
             : null;
 
     /// <summary>Brings a point of the viewport to its middle and zooms.</summary>
@@ -370,8 +405,9 @@ public sealed class SceneView : OpenGlControlBase
             return;
         }
 
-        _picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden);
+        _picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden, _cut);
         _drawnHidden = _hidden;
+        _drawnCut = _cut;
         _metalChanged = false;
 
         foreach (var layer in _picture)
@@ -404,6 +440,11 @@ public sealed class SceneView : OpenGlControlBase
             _pending = null;
             replaced = _replacement;
             _replacement = null;
+
+            if (replaced is not null)
+            {
+                _cut = _replacementCut;
+            }
         }
 
         // The scene before the frame: a frame posted after a replacement is a frame of the
@@ -514,6 +555,7 @@ public sealed class SceneView : OpenGlControlBase
 
         return $$"""
             in vec3 vNormal;
+            in vec3 vColor;
             uniform vec3 uColor;
             uniform float uAlpha;
             out vec4 fragColor;
@@ -522,7 +564,7 @@ public sealed class SceneView : OpenGlControlBase
                 vec3 light = normalize(vec3({{Float(lx)}}, {{Float(ly)}}, {{Float(lz)}}));
                 float size = length(vNormal);
                 float lambert = size > 0.0 ? abs(dot(vNormal / size, light)) : 0.0;
-                fragColor = vec4(uColor * ({{Float(ambient)}} + {{Float(1.0 - ambient)}} * lambert), uAlpha);
+                fragColor = vec4(uColor * vColor * ({{Float(ambient)}} + {{Float(1.0 - ambient)}} * lambert), uAlpha);
             }
             """;
     }
@@ -570,7 +612,7 @@ public sealed class SceneView : OpenGlControlBase
 
         _scene = scene;
 
-        var picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden);
+        var picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden, _cut);
 
         foreach (var layer in picture)
         {
@@ -579,6 +621,7 @@ public sealed class SceneView : OpenGlControlBase
 
         _picture = picture;
         _drawnHidden = _hidden;
+        _drawnCut = _cut;
         _metalChanged = false;
 
         var camera = new ViewportCamera(scene, _view);
@@ -595,8 +638,14 @@ public sealed class SceneView : OpenGlControlBase
     /// <summary>What was left out of the picture now drawn, which a pick is made in.</summary>
     private IReadOnlySet<string> _drawnHidden = new HashSet<string>(StringComparer.Ordinal);
 
-    /// <summary>Draws the metal again with the electrodes now hidden left out.</summary>
-    /// <remarks>The two layers electrodes are drawn in; every other keeps its buffers.</remarks>
+    /// <summary>The plane the picture now drawn is cut on.</summary>
+    private ViewportCut? _drawnCut;
+
+    /// <summary>Draws the instrument again with other electrodes hidden, or cut on another plane.</summary>
+    /// <remarks>
+    /// Every layer but the density, which a watch may have moved on since the scene was measured
+    /// and which keeps its buffers.
+    /// </remarks>
     private void ReplaceMetal(GL api)
     {
         // Cleared before the names are read, so a change made meanwhile is drawn next frame
@@ -609,12 +658,13 @@ public sealed class SceneView : OpenGlControlBase
         }
 
         var hidden = _hidden;
-        var composed = ViewportPicture.Compose(scene, ConductorOpacity, hidden);
+        var cut = _cut;
+        var composed = ViewportPicture.Compose(scene, ConductorOpacity, hidden, cut);
         var picture = _picture.ToArray();
 
         for (var i = 0; i < picture.Length && i < _uploaded.Count; i++)
         {
-            if (picture[i].Name is "rims" or "conductors" && Find(composed, picture[i].Name) is { } layer)
+            if (picture[i].Name is "field" or "paths" or "ends" or "stops" or "rims" or "cut" or "conductors" && Find(composed, picture[i].Name) is { } layer)
             {
                 Release(api, _uploaded[i]);
                 _uploaded[i] = Upload(api, layer);
@@ -624,6 +674,7 @@ public sealed class SceneView : OpenGlControlBase
 
         _picture = picture;
         _drawnHidden = hidden;
+        _drawnCut = cut;
 
         // The camera has not moved, and the ruler may: it sits where the picture is emptiest.
         FramingChanged?.Invoke(this, EventArgs.Empty);
@@ -666,6 +717,15 @@ public sealed class SceneView : OpenGlControlBase
         }
     }
 
+    /// <summary>The attribute a vertex's own color is in.</summary>
+    /// <remarks>
+    /// A mesh or a line with no colors leaves it off and reads the current value, which is white
+    /// and has to be set before <b>each</b> draw: after a draw that had it on, as the cutting
+    /// plane's does, OpenGL leaves the value unspecified, and once a frame would tint all the
+    /// metal drawn after the plane on a driver that keeps the last vertex's color there.
+    /// </remarks>
+    private const uint ColorAttribute = 2;
+
     /// <summary>Draws one layer by the rules the composition gave it.</summary>
     private unsafe void Draw(GL api, PictureLayer layer, (List<Mesh> Meshes, List<Line> Lines) uploaded)
     {
@@ -687,6 +747,7 @@ public sealed class SceneView : OpenGlControlBase
         foreach (var line in uploaded.Lines)
         {
             api.Uniform3(_colorLocation, line.R, line.G, line.B);
+            api.VertexAttrib3(ColorAttribute, 1f, 1f, 1f);
             api.BindVertexArray(line.Vao);
             api.DrawArrays(PrimitiveType.LineStrip, 0, (uint)line.Count);
         }
@@ -694,6 +755,7 @@ public sealed class SceneView : OpenGlControlBase
         foreach (var mesh in uploaded.Meshes)
         {
             api.Uniform3(_colorLocation, mesh.R, mesh.G, mesh.B);
+            api.VertexAttrib3(ColorAttribute, 1f, 1f, 1f);
             api.BindVertexArray(mesh.Vao);
             api.DrawElements(PrimitiveType.Triangles, (uint)mesh.Count, DrawElementsType.UnsignedInt, null);
         }

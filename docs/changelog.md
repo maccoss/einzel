@@ -9601,3 +9601,69 @@ Two findings from Stage 1 that bear on the spec:
   its phase. A phase does not inherit what the one before it set; it starts from the model's own
   value, which is what the engine has always done and the page now says. **Not done**: marking
   the selected electrode in the picture.
+
+- **The instrument can be cut open on a plane, and the plane is colored by the potential.**
+  The last of the viewport requests left open in SPEC's R4 but two. **Cut** in the window takes
+  the metal away on the viewer's side of an `xy`, `xz` or `yz` plane, with a slider along the
+  normal and a button for the other side; `einzel render still --cut yz --offset-mm 48` is the same
+  picture.
+
+  Sampled by the code behind `render surface` and painted on the electrodes' scale, lit evenly,
+  so a color on the plane is the legend's. A scene now keeps the field it was drawn from, so a
+  cut solves nothing (asserted by counting field assemblies: one for a drawing and two cuts).
+  The window's shader gained a color a vertex; a mesh with none uploads what it did.
+
+  `ViewportCutTests` (20) and `CutControlTests` (5). The plane's colors are checked against a
+  uniform field's formula; the metal kept on the two sides of a plane sums to the whole by area
+  to 1e-12, electrode by electrode; the lens's section is its declared rectangles within a cell;
+  2,400 clicks name the electrode whose declared shape is there. **Twenty-five deliberate breaks,
+  each failing a test, two of them not at first**: cross-section outlines left whole (asked of the
+  function and not of the picture) and the room round a model with nothing solved.
+
+  **What looking at it changed**, none of it visible to a test first: the plane on the scene's
+  range was pale (778 V where the rods hold 500); over the solve's whole box it ran off the
+  window; the source's mark was half buried; on the other side the equipotentials were on the back
+  of the plane; and the middle of the three-section trap misses its ions by 2.4 mm.
+
+  **A review found eight more, all fixed.** A change made while a redraw was under way was dropped,
+  which could leave the picture cut with the button off; Cut pressed before the first picture
+  opened on a fixed side, whichever way the viewer was; colors stopped at the declared
+  voltage where a sequence's first phase holds more; the reach that keeps a beam in front of the
+  plane was a share of its first side and not its longer one; one ion escaping along z stretched a
+  cross-section's plane after it; the window showed none of the cut's warnings; the reason a cut
+  failed was overwritten at once; and the white that uncolored metal is drawn with was set once a
+  frame, where OpenGL leaves it unspecified after the plane's own draw, so a Linux driver could
+  have tinted every electrode. The first six have tests, and twelve deliberate breaks of them each
+  fail one. **The last two have none**: they are in the window's own code, and the tint was read
+  off the OpenGL reference and not seen.
+
+  **And the live window found one more, which the eight fixes had nothing to do with**: a plane
+  with no offset given goes through zero, where the three-section trap's rods, each written as
+  two halves, have their seam, and every rod came out as squiggles. The plane is read tens of
+  nanometers beside the seam now (`APlaneAlongASeamShowsTheMetalWhole`: 0 mm2 of metal of 96
+  before).
+
+  **Found on the way and not changed**: that 778 V is in every picture of the C-trap, cut or not.
+  The range the uncut picture's equipotentials are spaced over includes the interpolant read
+  inside metal, where it carries the outside field on, so the levels are spread past anything the
+  electrodes hold and fewer of them are drawn (7 of 12). **Not done**: a tilted plane, the field
+  strength as the color, an instant other than the first.
+
+- **A test of how many evaluations a study runs at once no longer fails on a machine too busy to
+  start them.** `StudyInFlightTests` waited 200 ms for the other evaluations to arrive, and a
+  Windows runner read 1 of 3 on a change nowhere near it. Too many at once is the driver's doing
+  and is still reported at once; too few is asked again with a longer wait, and believed after ten
+  seconds with no arrival. With every arrival staggered by up to 1.2 s the old test fails three of
+  its five cases and the new one none; a driver that runs one at a time, or one too many, still
+  fails. No engine code changed.
+
+- **The memory-protocol test that needs a progress line fills its own pipe no longer, and the
+  account given of it twice was wrong.** `SayingWhereACaseHasGotToMovesNoReading` failed again on a
+  Windows runner with no line written during the measurement, after the change that makes the
+  build wait for one. The second thread was not short of processor time: it was stopped in a
+  write. A Windows pipe holds about four kilobytes, a line is 250 bytes, and at a line every five
+  milliseconds some twenty of them fill it whenever the test host is kept from reading, so both 5 s
+  waits ran out - 14 s for the test, and the eighteen lines of the earlier failure fit the same
+  size. A host made to read 12 s late reproduces it exactly (13 s, 20 lines, none measured). A
+  line now comes every quarter of a second, and the wait is for two, since the first may have been
+  composed before the measurement began. With the same late host it passes. No engine code changed.

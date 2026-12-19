@@ -1498,6 +1498,62 @@ what was left out, a name that is no electrode's is refused before anything is s
 Hide buttons, Show all, and a turn with tubes hidden. **Not done**: marking the selected
 electrode in the picture, and hiding one of two elements' electrodes that share a name.
 
+### Cutting the instrument open
+
+**Cut** takes away the metal on the viewer's side of a plane and colors the plane by the
+potential on it. A bar under the picture chooses the plane (`xy`, `xz` or `yz`), slides it along
+its normal and turns it to keep the other side. `einzel render still --cut <plane>
+[--offset-mm d]` draws the same picture (AGT-2). The work is `CuttingPlane` in the command layer;
+the bar's decisions are `CutControl`, tested without a window.
+
+**The colors are the legend's.** The plane is on the scale the electrodes are painted on, and it
+is lit evenly, so a color on it can be read off the bar below. The legend then has one potential
+row. The scene's own range is wider where the interpolant was read beside metal (778 V on the
+C-trap, whose rods hold 500), and colors run out to that would leave the plane pale. Metal the
+plane passes through is drawn dark, a shade that still leans to its potential's hue. A click on it
+names the electrode, as a click on its surface does.
+
+**One field.** The plane is sampled by the code that samples `einzel render surface`: metal at
+what its conductor holds, the field held to what the conductors can give it, nothing outside
+what was solved. The scene keeps the field it was drawn from (`ViewportOutcome.Probe`), so cutting
+solves nothing and the slider reads a field already there, in the background, one plane at a
+time.
+
+**Five choices about what is drawn.**
+
+- **The plane is as large as what is drawn of the instrument**, within what was solved. Over the
+  whole of a solve's box it ran off the window, which is framed to the instrument.
+- **With no offset given it is through zero where the instrument is built round zero**, and in
+  its middle otherwise. The middle of the three-section trap's drawn box is 2.4 mm off its axis,
+  where the plane cuts the rods and misses the ions.
+- **It is read a millionth of the instrument beside the place asked for.** A slotted rod is two
+  halves that meet on the instrument's middle, and exactly there a point is in either half or
+  neither by a rounding. The kept half's own face on the seam is left out, since the plane shows
+  that metal and two surfaces in one place come through each other in stripes.
+- **The flights are drawn in front of the plane they run along.** Half the ions of a beam on the
+  plane are a hair behind it. All of them are moved forward by how far behind they come, up to 3
+  percent of the plane's length. Looking square at the plane, nothing has moved.
+- **The side is chosen when the plane is**, toward the viewer, and then kept. Chosen at every
+  turn, the metal would change sides as the camera passed edge-on. Pressed before the first
+  picture is drawn, it opens toward the view the picture will be framed in. The equipotentials, now drawn
+  on the plane, stay on the viewer's face when **Other side** is pressed.
+
+**The scale holds what the metal holds then.** The electrodes are painted by their declared
+potentials and the plane is the field at the instant drawn, in a sequence's first phase. Where
+that phase, or a second supply, takes the metal past what was declared, the plane's scale runs to
+what it holds and the legend gives the two separately.
+
+**Nothing asked for is lost, and nothing found is kept quiet.** A cut is made beside a redraw
+that makes its own, so a slider moved or a cut closed at that moment could fall between the two;
+`CutControl.Owed` counts what was asked against what was answered, and the window asks again as
+the redraw ends. What sampling the plane found (a conductor the field disagrees with, points
+refused) is named under the slider, with the words in its tip.
+
+**Checked in a live window** on the C-trap and the three-section linear ion trap: opening,
+sliding, changing planes, turning round, and clicking metal. **Not done**: a plane at an angle,
+the field strength in place of the potential, an instant other than the first, and a sharper edge
+to the metal, which is drawn by 401 samples along the plane and is a stair at that step.
+
 ### The session moved, and the window stopped going around it
 
 The first Avalonia window called `ViewportCommand` and `OutlineCommand` itself. That drew the

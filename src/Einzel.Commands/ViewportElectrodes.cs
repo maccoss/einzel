@@ -173,6 +173,7 @@ public static class ViewportElectrodes
     /// <param name="aspect">Viewport width over height.</param>
     /// <param name="clipX">The place across, in clip coordinates.</param>
     /// <param name="clipY">The place up.</param>
+    /// <param name="cut">The plane that picture was cut on, or null.</param>
     /// <returns>The electrode, or null where none is.</returns>
     /// <remarks>
     /// Asked through the density, which is drawn translucent: a person who clicks metal they can
@@ -186,26 +187,34 @@ public static class ViewportElectrodes
         ViewportCamera camera,
         double aspect,
         double clipX,
-        double clipY)
+        double clipY,
+        ViewportCut? cut = null)
     {
         ArgumentNullException.ThrowIfNull(picture);
         ArgumentNullException.ThrowIfNull(camera);
 
-        return At(outcome, hidden, camera.Pick([.. picture.Where(l => l.Name != "density")], aspect, clipX, clipY));
+        return At(outcome, hidden, camera.Pick([.. picture.Where(l => l.Name != "density")], aspect, clipX, clipY), cut);
     }
 
     /// <summary>The electrode a pick landed on.</summary>
     /// <param name="outcome">The scene the picture was composed from.</param>
     /// <param name="hidden">The names left out of that picture, as given to <see cref="ViewportPicture.Compose"/>.</param>
     /// <param name="picked">What <see cref="ViewportPick.At"/> found in it.</param>
+    /// <param name="cut">The plane that picture was cut on, or null.</param>
     /// <returns>The electrode, or null where the pick is on nothing or on something else.</returns>
     /// <remarks>
     /// The pick names a mesh of the layer by its place, so this counts the same surfaces the
     /// composition drew, by the same function.
     /// </remarks>
-    public static ElectrodeHolding? At(ViewportOutcome outcome, IReadOnlySet<string>? hidden, PickedPoint? picked)
+    public static ElectrodeHolding? At(
+        ViewportOutcome outcome, IReadOnlySet<string>? hidden, PickedPoint? picked, ViewportCut? cut = null)
     {
         ArgumentNullException.ThrowIfNull(outcome);
+
+        if (cut is not null && picked is { OnSurface: true, Layer: "cut" })
+        {
+            return CuttingPlane.At(outcome, hidden, cut, picked.Mesh);
+        }
 
         if (picked is not { OnSurface: true, Layer: "conductors" })
         {

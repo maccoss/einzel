@@ -36,7 +36,7 @@ public sealed record PictureLine(
     IReadOnlyList<double> PointsMm, double R, double G, double B, IReadOnlyList<double>? SegmentColors = null);
 
 /// <summary>One layer of a composed picture, drawn whole before the next.</summary>
-/// <param name="Name">What the layer is: field, paths, ends, stops, rims, conductors or density.</param>
+/// <param name="Name">What the layer is: field, paths, ends, stops, rims, cut, conductors or density.</param>
 /// <param name="Meshes">Its surfaces.</param>
 /// <param name="Lines">Its polylines.</param>
 /// <param name="Alpha">How opaque it is, from zero to one.</param>
@@ -217,9 +217,14 @@ public static class ViewportPicture
     /// nothing else changes: the others keep their colors, the legend its ends and the camera its
     /// frame, because the metal is still there and the field and the flights are still its.
     /// </param>
+    /// <param name="cut">
+    /// A plane to cut the instrument open on, or null for the whole instrument. The metal on one
+    /// side of it goes, the potential on it is drawn in color, and the equipotentials are drawn
+    /// on it where they were drawn on the plane z = 0.
+    /// </param>
     /// <returns>
-    /// The field, the paths, the marks, the rims of open ends, the conductors and the density,
-    /// as layers.
+    /// The field, the paths, the marks, the rims of open ends, the cutting plane, the conductors
+    /// and the density, as layers.
     /// </returns>
     /// <remarks>
     /// <para>
@@ -241,22 +246,40 @@ public static class ViewportPicture
     /// </para>
     /// </remarks>
     public static IReadOnlyList<PictureLayer> Compose(
-        ViewportOutcome outcome, double conductorOpacity = 1.0, IReadOnlySet<string>? hidden = null)
+        ViewportOutcome outcome, double conductorOpacity = 1.0, IReadOnlySet<string>? hidden = null, ViewportCut? cut = null)
     {
         ArgumentNullException.ThrowIfNull(outcome);
 
         var opacity = Math.Clamp(conductorOpacity, 0.0, 1.0);
+        var knee = outcome.PotentialKneeVolts;
+        var span = cut is null ? 0.0 : CutSpan(outcome, cut);
+        var rims = Rims(outcome, hidden);
+        IReadOnlyList<PictureLine> paths = Paths(outcome);
+        var ends = EndMarks(outcome);
+        var stops = StopMarks(outcome);
+
+        // The flights, and the marks at their ends with them, in front of the plane they run along.
+        if (cut is not null)
+        {
+            var lift = CuttingPlane.Lift(cut, paths);
+
+            paths = CuttingPlane.Lifted(cut, paths, lift);
+            ends = CuttingPlane.Lifted(cut, ends, lift);
+            stops = CuttingPlane.Lifted(cut, stops, lift);
+        }
 
         // In the rasterizer's pass order, so the window - which draws its layers in list order -
         // draws them as the still does: one rule, not two that happen to agree today.
         return InDrawOrder(
         [
-            new PictureLayer("field", [], Field(outcome), 1.0, WritesDepth: true),
-            new PictureLayer("paths", [], Paths(outcome), 1.0, WritesDepth: true),
-            new PictureLayer("ends", [], EndMarks(outcome), 1.0, WritesDepth: true),
-            new PictureLayer("stops", [], StopMarks(outcome), 1.0, WritesDepth: true),
-            new PictureLayer("rims", [], Rims(outcome, hidden), 1.0, WritesDepth: true),
-            new PictureLayer("conductors", Conductors(outcome, hidden), [], opacity, WritesDepth: opacity >= 1.0),
+            new PictureLayer(
+                "field", [], cut is null ? Field(outcome) : CuttingPlane.Equipotentials(cut, outcome, span, knee), 1.0, WritesDepth: true),
+            new PictureLayer("paths", [], paths, 1.0, WritesDepth: true),
+            new PictureLayer("ends", [], ends, 1.0, WritesDepth: true),
+            new PictureLayer("stops", [], stops, 1.0, WritesDepth: true),
+            new PictureLayer("rims", [], cut is null ? rims : CuttingPlane.Clip(cut, rims), 1.0, WritesDepth: true),
+            new PictureLayer("cut", cut is null ? [] : CuttingPlane.Meshes(cut, hidden, span, knee), [], 1.0, WritesDepth: true),
+            new PictureLayer("conductors", Conductors(outcome, hidden, cut), [], opacity, WritesDepth: opacity >= 1.0),
             new PictureLayer("density", Density(outcome), [], DensityOpacity, WritesDepth: false),
         ]);
     }
@@ -292,6 +315,7 @@ public static class ViewportPicture
 
     /// <summary>The scales the colors in this picture mean, each one that means something.</summary>
     /// <param name="outcome">The bundle the picture is composed from.</param>
+    /// <param name="cut">The plane it is cut open on, or null.</param>
     /// <returns>
     /// Energy where there are trajectories, then the potential scales, in drawing order;
     /// empty for a picture whose layers carry no quantity, such as bare geometry at ground.
@@ -316,7 +340,7 @@ public static class ViewportPicture
     /// question about the picture and is recorded in <c>docs/shell.md</c>.
     /// </para>
     /// </remarks>
-    public static IReadOnlyList<ColorScale> Scales(ViewportOutcome? outcome)
+    public static IReadOnlyList<ColorScale> Scales(ViewportOutcome? outcome, ViewportCut? cut = null)
     {
         // No picture, no scales: what a window shows when it has cleared its viewport or has
         // not drawn one yet. Decided here so it is not a second rule in code-behind.
@@ -356,6 +380,25 @@ public static class ViewportPicture
         // nothing drawn falls outside the scale that is stated.
         var wider = Math.Max(field, metal);
 
+        // Cut open, the plane is most of what is colored, and it and the lines on it have one span.
+        if (cut is not null)
+        {
+            var span = CutSpan(outcome, cut);
+
+            if (metal > 0.0 && metal != span)
+            {
+                scales.Add(new ColorScale("electrodes", "V", -metal, metal, Diverging: true, knee));
+            }
+
+            if (span > 0.0)
+            {
+                scales.Add(new ColorScale(
+                    metal > 0.0 && metal != span ? "field" : "potential", "V", -span, span, Diverging: true, knee));
+            }
+
+            return scales;
+        }
+
         if (field > 0.0 && metal > 0.0 && Math.Abs(field - metal) <= 0.01 * wider)
         {
             scales.Add(new ColorScale("potential", "V", -wider, wider, Diverging: true, knee));
@@ -384,6 +427,9 @@ public static class ViewportPicture
     private static double PotentialSpan(ViewportOutcome outcome) => Math.Max(
         Math.Abs(outcome.LowestPotentialVolts ?? 0.0),
         Math.Abs(outcome.HighestPotentialVolts ?? 0.0));
+
+    private static double CutSpan(ViewportOutcome outcome, ViewportCut cut) =>
+        CuttingPlane.Span(cut, PotentialSpan(outcome), Shading.Widest(Drawn(outcome)));
 
     /// <summary>The ends of the sequential ramp, anchored once across the whole bundle.</summary>
     private static (double Low, double High) EnergyEnds(ViewportOutcome outcome)
@@ -797,7 +843,7 @@ public static class ViewportPicture
         return hidden is null || hidden.Count == 0 ? drawn : [.. drawn.Where(c => !hidden.Contains(c.Name))];
     }
 
-    private static List<PictureMesh> Conductors(ViewportOutcome outcome, IReadOnlySet<string>? hidden)
+    private static List<PictureMesh> Conductors(ViewportOutcome outcome, IReadOnlySet<string>? hidden, ViewportCut? cut)
     {
         var drawn = Drawn(outcome);
         var span = Shading.Span(drawn);
@@ -810,7 +856,9 @@ public static class ViewportPicture
         {
             var (r, g, b) = ColorRamp.Diverging(Shading.Fraction(conductor, span, knee));
 
-            meshes.Add(new PictureMesh(conductor.VerticesMm, conductor.Normals, conductor.Triangles, r, g, b));
+            var mesh = new PictureMesh(conductor.VerticesMm, conductor.Normals, conductor.Triangles, r, g, b);
+
+            meshes.Add(cut is null ? mesh : CuttingPlane.Clip(cut, mesh));
         }
 
         return meshes;
