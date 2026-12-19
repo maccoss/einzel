@@ -2459,6 +2459,13 @@ field, a live run watched while it steps, the journal, results by accuracy class
 regime inspector (both run in the background, where WPF froze its window for the length of
 the run), the sequence editor, the project view and the extension manager.
 
+**The viewport's orbit, pan and zoom did not work from 2026-11-09 to 2026-12-18**, in a
+window whose every later check used its buttons: the deletion below moved a background off
+the panel the mouse handlers are on, and a panel with none is not hit by the pointer. Found
+by dragging in a live window; the background is set beside the handlers now and a source
+test holds the two together. No test runs a window, so the evidence that the gestures work
+is that live check (docs/shell.md, "Orbit, pan and zoom").
+
 **There were two shells, and the WPF one was deleted on 2026-11-09** (Amendment 53) once
 every view was across. What that leaves: no `net10.0-windows` target anywhere in the
 solution, no skipped test project, and Helix Toolkit and SharpDX out of the dependency
