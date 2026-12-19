@@ -9376,3 +9376,26 @@ Two findings from Stage 1 that bear on the spec:
   both spellings of three words, the American one as the unadvertised alias, so the rename
   made `"optimize" or "optimize"` and two dictionary entries with one key. The alias now
   runs the other way.
+
+- **The mouse did nothing over the window's picture, since 2026-11-09, and does again.**
+  Turning, moving and zooming are handled on the panel that holds the picture, and the
+  pointer is only over a panel that has a background: the picture is drawn by the
+  compositor and the ruler over it takes no input, so nothing else in the panel is hit.
+  The background was in the markup when the gestures were written. Deleting the Windows
+  shell (#68) wrapped the panel and the new legend in a parent and the background went with
+  the parent, so every press, drag, wheel turn and double click over the picture went there
+  and no handler was called. Named views and Fit are buttons and kept working, which is
+  what every later check of the window used.
+
+  **Found by dragging in a live window**, with mouse messages posted to it, while building a
+  turn about the cursor: the picture did not move on that build or on the release branch's
+  unchanged one. With the background back, a 100-pixel drag turns the C-trap 40 degrees,
+  five notches of the wheel enlarge it about the cursor, a right-button drag moves it and a
+  double click fits it again.
+
+  The background is set in code on the line before the handlers are attached, so a markup
+  edit cannot separate them, and `ViewportTakesTheMouseTests` reads the window's source and
+  fails if anything is given a press handler with no background before it (checked by
+  removing the line). **It does not run a window**: nothing in the suite can, without a
+  headless platform package, which is not added here. `docs/shell.md`, "Orbit, pan and
+  zoom"; `docs/lessons.md`.

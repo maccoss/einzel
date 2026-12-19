@@ -6236,3 +6236,17 @@ hide a serial loss of any size. And a method that is called per row or per node 
 loop wants `AggressiveOptimization` (as an inlined helper wants `AggressiveInlining`),
 because the JIT's own heuristics are tuned for code that either loops long or is called
 often over a long time.
+
+## A handler depends on a property set somewhere else, and nothing ties the two
+
+The viewport's mouse handlers were attached in code to a panel whose background was set in
+the markup, and a panel with no background is not hit by the pointer. A layout change moved
+the background to the panel's parent. Nothing failed: the build, every test, and every check
+of the window that clicked a button. For a month a drag over the picture did nothing, and
+the comment beside the handlers still said the panel had a background.
+
+**What a piece of code depends on belongs on the line beside it.** The background is now set
+where the handlers are attached. And **a window checked by clicking its buttons has not had
+its picture checked**: the gestures were verified live once, when they were written, and
+every later look at the window used the toolbar and the panels. After a change to a window's
+layout, drag in it.
