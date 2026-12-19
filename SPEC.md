@@ -4893,19 +4893,14 @@ the UI and render threads.
      the exact comparison.
 
 
-12. **Distribution, and the trigger is a person rather than a date.** Fourteen of the
-   twenty-one not-built requirements are `UPD-*` and `DST-*` - one assembly that does not exist -
-   and SPEC's own summary is blunt about the consequence: **nobody can install this**.
-
-   **Deferred on purpose and last on purpose.** Packaging an engine whose numbers were still
-   being established would have spent Phase 2 on the one deliverable nobody could use. It is
-   worth nothing while Einzel has one user and one agent, and worth more than any physics the
-   moment there is a second of either, because the second user's first experience is `install`
-   and there is not one.
-
-   So the trigger is **somebody other than its author needing to run this**, which in practice
-   means deciding to publish. Until then the entry exists to stop a reader concluding from the
-   phase table that the project is behind.
+12. ~~**Distribution, and the trigger is a person rather than a date.**~~ - **built, and
+   waiting for the first published release.** It was deferred on purpose and last on purpose:
+   packaging an engine whose numbers were still being established would have spent Phase 2 on the
+   one deliverable nobody could use. The installer, the portable archives and the launch-time
+   update check exist (`DST-1` to `DST-5` and the `UPD-*` rows say what each is held to).
+   **Left**: publishing a release, which is what lets an update from one version to the next be
+   tried at all; and, of the requirements, the version floor with its warnings and recall, a
+   project's version pin, and the report of what an update would change.
 
 13. ~~**Rectangular drives as switches, and the follow-ups from the sequence-boundary
    reviews (PR #76).**~~ - **done.** A rectangular drive reports its edges through
