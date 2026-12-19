@@ -139,10 +139,12 @@ square angstroms:
 | 1e-3 Torr (1.33e-3 mbar) | 38.8 mm | 6.47 | 1.58 | 199 / 66 | 17 | center 44, entrance 25, exit 9, 4 still in flight | 6 of 100 |
 | 2e-3 Torr (2.67e-3 mbar) | 19.4 mm | 3.24 | 506 | 465 / 80 | 9 | entrance 46, center 32, 7 still in flight, exit 4 | 4 of 100 |
 
-**The 506 is not a misprint.** The engine's collisions-per-flight figure is the nominal ion's
-own flight, and at 2e-3 Torr that ion is now scattered out of the lens and wanders in the gas
-to the 1 ms limit, colliding all the way; before, its stream happened to let it through. The
-mean free path and Knudsen number are properties of the gas and did not move.
+**The 506 is not a count.** The engine's collisions-per-flight figure is an expectation: the
+collision rate at the nominal ion's launch speed, times how long that ion flew. At 2e-3 Torr the
+ion is now scattered out of the lens and wanders in the gas to the 1 ms limit, a hundred times
+longer than the crossing; before, its stream happened to let it through. Slowed by its first
+few collisions it meets far fewer than 506: the ensemble column is what was counted, 465 over all
+100 rays. The mean free path and Knudsen number are properties of the gas and did not move.
 
 What the same table read on the correlated streams (vacuum 56 / center 44 / 29 was on an earlier
 build; the vacuum row moved by one ray with the engine's later field changes, not with the
@@ -243,7 +245,8 @@ changes the ion's energy, and the drift was measured against the launch energy. 
 carries no violation at all**: every gas run is Qualified only - the same codes less the energy
 drift, plus `mesh.not-in-interval` and, on the hard-sphere runs, `detector.arrivals-beyond-instrument`,
 both added to the engine since - and `TRAJECTORY_INCOMPLETE` now on hard spheres at 1e-3 Torr as
-well as 2e-3, because the nominal ion there is one of the rays left in flight.
+well as 2e-3: the nominal ion strikes a tube after 6.2 us at 1e-3, and is one of the rays left in
+flight at 2e-3.
 
 ## Rough edges met while building this
 
