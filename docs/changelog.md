@@ -9413,6 +9413,25 @@ Two findings from Stage 1 that bear on the spec:
   headless platform package, which is not added here. `docs/shell.md`, "Orbit, pan and
   zoom"; `docs/lessons.md`.
 
+- **A memory-protocol test makes sure of the line it needs instead of waiting on the
+  scheduler for it.** `ChildProtocolTests.SayingWhereACaseHasGotToMovesNoReading` measures one
+  solve with a second thread writing a line every five milliseconds and shows the readings do
+  not move. It needs at least one line written while the build is under the measurement, and
+  on the Windows runner the second thread got none in four tries: the release pull request's
+  run failed on it with every reading of the build the same to the byte, the fourth time
+  this test has failed a run for the runner's scheduling (it had asked for three lines, then
+  for one in four tries). The talking build now stops at its second grid array until the
+  second thread has written a line (`ChildBudget.WaitsForALineAtArray`, a test-only setting
+  the child reads from its environment): after the measurement's baseline and before its
+  later readings, where a line could move one. The wait sleeps, which gives the one core
+  away and allocates nothing, and gives up after five seconds.
+
+  **Shown by making the scheduler's case happen on a workstation**: with a line every three
+  seconds, longer than the whole case, no line is written on its own (0 lines, and the test
+  fails), and with the wait exactly one is and the test passes. At five milliseconds a
+  workstation reads 29 to 43 lines and 447 to 450 bytes a line, as before. The other 124
+  memory, protocol and measurement tests of the project pass. No engine code changed.
+
 - **The gas figures published from correlated collision streams are measured again, and three
   statements built on them were wrong.** Since the per-ion streams were made independent, a
   list of figures had stood as "not re-measured (hours each)". Run on 2026-12-19, with three to
@@ -9427,7 +9446,7 @@ Two findings from Stage 1 that bear on the spec:
   | the same at 15.4 V | 0.33 / 0.22 / 0.18 / 0.25 u | 0.33 / 0.20 / 0.14 / 0.28 |
   | PNNL funnel 50 percent point, 9.0 / 19.1 / 29.1 V/cm | ~320 / ~380 / ~470 kHz (20 a point) | 314 / 383 / 450 (200) |
   | the same with Langevin collisions, 19.1 V/cm | ~500 kHz | 500 |
-  | drift tube at 82.8 Td, trajectory against diffusion | 252.1 +/- 6.8 against 174.1 us | 255.4 +/- 3.7 against 207.0 |
+  | drift tube at 82.8 Td, trajectory against diffusion | 252.1 +/- 6.8 against 174.1 us | 258.8 +/- 2.8 against 207.0 |
 
   **The lower pressure does not broaden the peaks.** That had been published as a finding
   against the Velos paper, with a mechanism, and it does not reproduce: not on a second seed,

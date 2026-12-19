@@ -100,6 +100,13 @@ internal sealed record ChildBudget(TimeSpan Startup, Func<string, TimeSpan> Case
     /// </summary>
     internal TimeSpan ReadsLate { get; init; }
 
+    /// <summary>
+    /// For a test alone: the grid array of each stage at which the child's measuring thread
+    /// waits for a line saying where the case has got to (<see cref="LiveSigns.WaitForALineAt"/>).
+    /// Zero, the default, never waits.
+    /// </summary>
+    internal int WaitsForALineAtArray { get; init; }
+
     /// <summary>Three minutes to start, ten for any one case.</summary>
     internal static ChildBudget Default { get; } = new(TimeSpan.FromMinutes(3), _ => TimeSpan.FromMinutes(10));
 }
@@ -181,6 +188,9 @@ internal static class MeasuringChild
 
     /// <summary>The variable telling the child how often to say where a case has got to, in milliseconds.</summary>
     internal const string SaysEveryVariable = "EINZEL_MEASURING_SAYS_EVERY_MS";
+
+    /// <summary>The variable telling the child at which grid array of a stage to wait for a line; for a test alone.</summary>
+    internal const string WaitsForALineVariable = "EINZEL_MEASURING_WAITS_FOR_A_LINE_AT_ARRAY";
 
     /// <summary>The line the child writes once it has finished every case.</summary>
     internal const string EndLine = "END";
@@ -479,6 +489,13 @@ internal static class MeasuringChild
 
         Whereabouts.Report(SaysEvery());
 
+        if (long.TryParse(
+                Environment.GetEnvironmentVariable(WaitsForALineVariable), NumberStyles.None, CultureInfo.InvariantCulture, out var array)
+            && array > 0)
+        {
+            LiveSigns.WaitForALineAt(array);
+        }
+
         foreach (var item in cases)
         {
             Console.WriteLine(BeginLine + item);
@@ -706,6 +723,7 @@ internal static class MeasuringChild
                     if (Stopwatch.GetElapsedTime(Interlocked.Read(ref began)) >= every && Line() is { } line)
                     {
                         Console.WriteLine(line);
+                        LiveSigns.Said();
                     }
                 }
             })
@@ -782,6 +800,11 @@ internal static class MeasuringChild
 
         start.Environment[SaysEveryVariable] =
             Math.Max(1L, (long)budget.Says.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
+
+        if (budget.WaitsForALineAtArray > 0)
+        {
+            start.Environment[WaitsForALineVariable] = budget.WaitsForALineAtArray.ToString(CultureInfo.InvariantCulture);
+        }
 
         using var child = new Process { StartInfo = start };
 

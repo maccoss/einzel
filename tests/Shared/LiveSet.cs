@@ -570,6 +570,27 @@ internal static class LiveSigns
     private static long steps;
     private static long last = System.Diagnostics.Stopwatch.GetTimestamp();
     private static int collecting;
+    private static long lines;
+    private static long waitsAtArray;
+
+    /// <summary>Lines another thread has written of where the case has got to.</summary>
+    internal static long Lines => Interlocked.Read(ref lines);
+
+    /// <summary>Another thread has written a line of where the case has got to.</summary>
+    internal static void Said() => Interlocked.Increment(ref lines);
+
+    /// <summary>
+    /// For a test alone: the measuring thread, on allocating this grid array of a stage, waits
+    /// until another thread has written a line of where the case has got to. Zero, the
+    /// default, never waits.
+    /// </summary>
+    /// <remarks>
+    /// A test that asks what a line written during a measurement does to it needs a line
+    /// written during a measurement, and whether the thread that writes them gets the
+    /// processor in a tenth of a second is the machine's. A build that stops at one of its
+    /// arrays until a line has been written has one however the machine schedules.
+    /// </remarks>
+    internal static void WaitForALineAt(long array) => Interlocked.Exchange(ref waitsAtArray, array);
 
     /// <summary>Grid arrays the build has allocated under a measurement since <see cref="Reset"/>.</summary>
     internal static long Arrays => Interlocked.Read(ref arrays);
@@ -600,8 +621,23 @@ internal static class LiveSigns
     /// <summary>A grid array allocated under a measurement.</summary>
     internal static void Array()
     {
-        Interlocked.Increment(ref arrays);
+        var count = Interlocked.Increment(ref arrays);
+
         Sign();
+
+        if (count == Interlocked.Read(ref waitsAtArray))
+        {
+            // Sleeping gives the processor away, which is the point where the child has one
+            // core, and allocates nothing. Bounded, so a thread that never writes fails the
+            // test that asked for a line and does not hang the child.
+            var seen = Lines;
+            var from = System.Diagnostics.Stopwatch.GetTimestamp();
+
+            while (Lines == seen && System.Diagnostics.Stopwatch.GetElapsedTime(from) < TimeSpan.FromSeconds(5))
+            {
+                Thread.Sleep(1);
+            }
+        }
     }
 
     /// <summary>A step the build reported.</summary>

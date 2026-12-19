@@ -6261,7 +6261,7 @@ as well as the new, there is no broadening. The mechanism was never tested; it o
 
 Two more went the same way on the same night. "The two collision models bracket the measured
 curve at every frequency" was written from 20 ions a point, beside a table in which the
-measurement lay under both models at four of seven. And a comparison quoted as 1.45 times apart
+measurement lay under both models at three of seven frequencies. And a comparison quoted as 1.45 times apart
 had lost 92 percent of its density at the sides of its box, with a warning saying so on the run.
 
 The rules: **before explaining a difference, repeat it on a second seed**, which costs one run
