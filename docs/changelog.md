@@ -9389,3 +9389,62 @@ Two findings from Stage 1 that bear on the spec:
   note on `Einzel.Update` said "no release is published". Both now agree with the README, and
   the README's install link goes to the releases page, which exists before the tag is pushed
   where the latest-release address does not.
+
+- **The window's camera turns about what the cursor is on, and a part of the picture can be
+  enlarged three more ways.** Asked for by name: turn about what I am looking at, and enlarge
+  the picture better. A drag turned the instrument about the middle of its frame, so zoomed in
+  on a slot the first drag swung the slot out of view.
+
+  **A drag now turns about the point of the model under the cursor when it began**, and that
+  point keeps its place on the screen and its depth for the whole drag
+  (`ViewportCamera.Orbit` with a pivot; the frame's center is carried round it,
+  `c' = P - R'^T R (P - c)`). **`ViewportPick`, in the command layer, finds the point**: it is
+  asked of the composed picture and the matrix it is drawn with, so it cannot disagree with
+  the picture about where a surface is. A triangle is hit where the cursor lies inside its
+  projection and the nearest hit has the smallest clip depth. Over empty space it takes the
+  depth of whatever drawn point is nearest the cursor on screen, and the middle of the scene
+  when nothing is in view. About a millisecond on the C-trap (21,396 triangles) and the
+  einzel lens (47,616). It also says which layer and mesh was hit, which is the first half of
+  picking an electrode for its name and voltage.
+
+  **Enlarging**: Ctrl-drag, or the **Zoom box** button and a drag, enlarges a rectangle until
+  it fills the viewport (`ZoomTo`); a double click on the instrument brings that spot to the
+  middle at 2.5 times the size (`CenterOn`) and on the background fits; **Picture only** hides
+  the panels either side. Which button and key mean what is `ViewportGestures` under
+  `Presentation/`.
+
+  **Two things followed from the center moving.** About its own center a frame's depth never
+  needed measuring; about one end of a rod seen end-on, half a turn puts the far end 150 mm
+  from the center where the frame reached 100, so the depth is set from the box of everything
+  drawn. And an edit used to refit and lay the old zoom over the fit, which after a turn about
+  a point would show a different part of the instrument; a camera turned by hand now hands
+  its whole frame to the edit's camera, and Fit or a named view is how a refit is asked for.
+
+  | check | result |
+  | --- | --- |
+  | a point turned about, eight turns, zoomed and shifted | same place on screen to 1e-10 and same depth to 1e-9; about the center the same point moves over half a screen |
+  | half a turn about one end of a rod seen end-on | every corner between the near and far planes; the rod reaches over 100 mm from the center |
+  | of two plates one behind the other, from both sides | the pick names the plate the rasterizer draws in front, and the answer changes with the side |
+  | the point picked on a plate, three views, zoomed and shifted | the point written down, to 1e-9 mm |
+  | a box 0.5 by 0.2 of the screen | its corners at (1, 0.4) and (-1, -0.4), zoom 4 |
+  | 200 random points unprojected | within 1e-9 mm |
+
+  **Checked in a live window on the C-trap** by posting mouse messages: zoomed in on one end,
+  two drags from that end leave it under the cursor while the trap turns; Zoom box, double
+  click on a rod and on the background, and Picture only each do what they say. Ctrl-drag and
+  Shift-drag were not checked there, since the window reads those keys from the keyboard and
+  not from a posted message. That live check is also what found the mouse fix of the entry
+  before this one.
+
+  **Twenty-seven deliberate breaks, each failing a test**: the pivot ignored, the center
+  carried the wrong way, the depth not measured (after a turn, and after an edit), an edit not
+  keeping a turned frame or its camera forgetting it was turned, a fit not forgetting the
+  hand, a box fitted by its larger scale or accepted with no height, centering keeping the
+  old shift or unbounded, the farthest or the first surface picked, depth outside the frame
+  hit, a layer not drawn picked, a miss taking the handed depth, lines not counted, nearness
+  in clip units, points out of view counted, the picked point not interpolated, the unproject
+  dropping the shift, the fallback taken from the frame's center, and five in the gesture
+  rules. Two were written as code that did not compile and were run again in another spelling.
+
+  **Not built**: free rotation with roll, a continuous spin, and a still from the window's
+  own camera. `docs/shell.md`, "A turn is about what the cursor is on".

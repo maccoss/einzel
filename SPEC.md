@@ -3844,7 +3844,15 @@ surface~~ - `einzel render surface`, on the CLI only so far (on the linear ion t
 axial well off the data, about 3.85 V deep at the end sections' middles, `docs/rendering.md`).
 The viewport and stills now name a driven field's instant. **Still open**: a cutting plane and a
 color map of the field in the window, the surface view in the window, and picking an electrode for
-its name and potential. ~~A cross-section looked at straight along z showed no metal at all~~ - found
+its name and potential. **The window's camera turns about what the cursor is on (2026-12-18)**:
+`ViewportPick` finds the point of the drawn picture under a place on the screen, and says which
+layer and mesh it is on, which is the first half of picking an electrode; a drag turns about that
+point, a dragged box or a double click enlarges a part, and the picture can take the whole
+window. Checked by closed forms and the rasterizer's own picture in tests and by simulated mouse
+in a live window (`docs/shell.md`, "A turn is about what the cursor is on"). Not built: free
+rotation with roll, a continuous spin, and a still from the window's own camera (a still takes a
+named view only, so a view turned by hand has no command spelling, the gap Amendment 25 names).
+~~A cross-section looked at straight along z showed no metal at all~~ - found
 2026-12-11 (`render still --view side` on `rectilinear-trap`: its conductors are prisms with no
 end caps, and an uncapped wall seen end-on has no area) and fixed the next day: each prism's
 outline at both ends of its drawn depth is drawn as a line in the conductor's own color,

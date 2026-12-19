@@ -266,7 +266,7 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
-      <Panel x:Name="ViewportHost" Background="White" />
+      <Panel x:Name="ViewportHost" />
     </DockPanel>
 
       <GridSplitter Grid.Column="3" Background="#3A3A3A" />
