@@ -9557,3 +9557,16 @@ Two findings from Stage 1 that bear on the spec:
   which is on slot shapes the template no longer has. The gallery's pressure pictures and the
   ion-trap spectrum figure are the first measurement's, and say so. Hand-run studies, in no
   test.
+
+- **SPEC's update and installer rows say what is built.** Thirteen rows of the register still
+  read "Not built" from before `Einzel.Update` and the installer existed, which SPEC itself had
+  noted on 2026-12-05 and left. Each was checked against the code and its tests. Two are met
+  (one check a launch, a notice that is not a dialog), four are partial (the installer, which no
+  published release carries yet; a remind-in-thirty-days and an install-on-exit that were never
+  built; an apply step that has met a stand-in feed only; portable copies that never update
+  themselves, with no `self-update` verb), and seven are not built: a project's version pin,
+  regenerating `AGENTS.md`, the report of what an update would change, extensions included, and
+  the version floor with its warnings and recall. One row carried another requirement's text.
+  The register reads 84 / 18 / 14 / 2. The phase table and two paragraphs beside it, which said
+  the shell, the corpus, animation and the live-session server did not exist and that nobody
+  could install this, are corrected with it.
