@@ -1467,6 +1467,37 @@ gives the panels back. **Not checked there**: Ctrl-drag and Shift-drag, since th
 those keys from the keyboard and not from a posted message; the rule that maps them is the
 tested one.
 
+### Clicking an electrode says what it is, and it can be put out of the way
+
+A click that does not travel (under four pixels, `ViewportGestures.IsClick`) asks what is
+under the cursor. If it is metal, a card in the corner of the picture gives the electrode's name
+and what it holds, with a **Hide** button and, for one ring of a stack, a button that hides the
+whole stack. While anything is hidden the card says what, with **Show all** beside it: a
+drawing with metal missing has to say so. A click goes through a packet, whose shells are drawn
+translucent, to the metal seen through it. Nothing turns during a click, which it did before by
+a fraction of a degree.
+
+**What it holds is worked out from the compiled electrode and not read off its color.** The
+color is one number, the peak reached off the electrode's first supply. `ElectrodeHolding`
+carries every supply with its frequency and phase, a printed board's range, and a line for each
+phase of a sequence where the phases differ, with both ends of a ramp: a trap's endcap carrying
+a supplementary excitation, or a gate at ground until it opens, holds more than a color can say.
+
+**Hiding changes the drawing and nothing else.** The field and the flights are the instrument's
+with the electrode in it. The electrodes left keep their colors, the legend its ends and the
+camera its frame, even where the one hidden was at the highest potential. Hiding is by name, so
+it outlives an edit, and two field elements that each declare a name lose both.
+
+**The command line has the same two things** (AGT-2). `einzel render still --hide <name>`, as
+often as wanted, leaves electrodes out; a name covers the copies of a repeated electrode, so
+`--hide ring` is the stack, the rule `detector.collectors` reads names by. The PNG's text says
+what was left out, a name that is no electrode's is refused before anything is solved, and
+`--json` lists under `holdings` what every electrode holds.
+
+**Checked in a live window** on the einzel lens and the traveling-wave guide: the click, both
+Hide buttons, Show all, and a turn with tubes hidden. **Not done**: marking the selected
+electrode in the picture, and hiding one of two elements' electrodes that share a name.
+
 ### The session moved, and the window stopped going around it
 
 The first Avalonia window called `ViewportCommand` and `OutlineCommand` itself. That drew the

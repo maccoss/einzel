@@ -84,6 +84,12 @@ public sealed partial class MainWindow : Window, IDisposable
     /// <summary>Where the drag in progress began.</summary>
     private Avalonia.Point _dragStart;
 
+    /// <summary>Whether the mouse has gone far enough since the press to be dragging.</summary>
+    private bool _dragging;
+
+    /// <summary>The electrode clicked and the ones hidden.</summary>
+    private readonly ElectrodeSelection _electrodes = new();
+
     /// <summary>The point of the instrument a turning drag turns about: what was under the cursor when it began.</summary>
     private (double X, double Y, double Z)? _pivot;
 
@@ -191,6 +197,11 @@ public sealed partial class MainWindow : Window, IDisposable
                 view.ConductorOpacity = _opacity;
             }
         };
+
+        _electrodes.Changed += (_, _) => ShowElectrode();
+        this.FindControl<Button>("HideElectrode")!.Click += (_, _) => _electrodes.Hide();
+        this.FindControl<Button>("HideElectrodeGroup")!.Click += (_, _) => _electrodes.HideGroup();
+        this.FindControl<Button>("ShowElectrodes")!.Click += (_, _) => _electrodes.ShowAll();
 
         _watch.Click += (_, _) => _ = WatchAsync();
         _stop.Click += (_, _) =>
@@ -475,6 +486,7 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             _host.Children.Clear();
             _view = null;
+            _electrodes.Show(null);
         }
 
         // The legend describes the picture, and there is none until the new model draws.
@@ -619,6 +631,8 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             _view.Replace(outcome);
         }
+
+        _electrodes.Show(outcome);
 
         _heading.Text = string.Create(
             CultureInfo.InvariantCulture,
@@ -1117,6 +1131,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _dragStart = point.Position;
         _dragFrom = point.Position;
+        _dragging = false;
 
         // A turn is about what the cursor is on when it begins, and stays about it for the
         // whole drag: found once here, since the point is the model's and does not move.
@@ -1139,6 +1154,14 @@ public sealed partial class MainWindow : Window, IDisposable
         var at = e.GetPosition(_host);
         var width = Math.Max(1.0, _host.Bounds.Width);
         var height = Math.Max(1.0, _host.Bounds.Height);
+
+        // A hand is not quite still during a click, and a click must not turn the picture.
+        if (!_dragging && ViewportGestures.IsClick(_dragStart.X, _dragStart.Y, at.X, at.Y))
+        {
+            return;
+        }
+
+        _dragging = true;
 
         switch (_drag)
         {
@@ -1180,6 +1203,13 @@ public sealed partial class MainWindow : Window, IDisposable
 
             // One box for each press of the button, so the next drag turns the picture again.
             _zoomBox.IsChecked = false;
+        }
+        else if (_dragFrom is not null && _drag == ViewportDrag.Turn && !_dragging && _view is { } clicked)
+        {
+            var (x, y) = ViewportGestures.Clip(
+                _dragStart.X, _dragStart.Y, _host.Bounds.Width, _host.Bounds.Height);
+
+            _electrodes.Click(clicked.ElectrodeAt(x, y));
         }
 
         EndDrag();
@@ -1244,6 +1274,30 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             view.Fit(view.View);
         }
+    }
+
+    /// <summary>Shows the electrode clicked and what is hidden, over the picture's corner.</summary>
+    /// <remarks>What they say is <see cref="ElectrodeSelection"/>'s; this only puts it on the screen.</remarks>
+    private void ShowElectrode()
+    {
+        if (_view is { } view && !ReferenceEquals(view.HiddenElectrodes, _electrodes.Hidden))
+        {
+            view.HiddenElectrodes = _electrodes.Hidden;
+        }
+
+        var selected = _electrodes.Selected;
+
+        this.FindControl<Border>("ElectrodeCard")!.IsVisible = selected is not null || _electrodes.HiddenText is not null;
+        this.FindControl<StackPanel>("ElectrodeDetails")!.IsVisible = selected is not null;
+        Text("ElectrodeName", selected?.Name ?? string.Empty);
+        Text("ElectrodeHolds", selected is null ? string.Empty : string.Join(Environment.NewLine, selected.Lines()));
+
+        var group = this.FindControl<Button>("HideElectrodeGroup")!;
+        group.Content = _electrodes.GroupText;
+        group.IsVisible = _electrodes.GroupText is not null;
+
+        this.FindControl<DockPanel>("ElectrodesHidden")!.IsVisible = _electrodes.HiddenText is not null;
+        Text("HiddenElectrodes", _electrodes.HiddenText ?? string.Empty);
     }
 
     /// <summary>Hides the panels either side of the picture, or puts them back.</summary>
