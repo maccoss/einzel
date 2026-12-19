@@ -47,6 +47,13 @@ public sealed record ViewportCut
     /// </remarks>
     public bool KeepsPositive { get; init; }
 
+    /// <summary>Whether the lines on the plane are drawn on the face its normal points out of.</summary>
+    /// <remarks>
+    /// The viewer's face, so it stays where it is when the other side's metal is kept: lines that
+    /// went with the metal would then be on the back of the plane.
+    /// </remarks>
+    public bool LinesOnPositive { get; init; } = true;
+
     /// <summary>What sampling the plane found that the scene's own warnings do not say.</summary>
     public IReadOnlyList<ValidityWarning> Warnings { get; init; } = [];
 
@@ -71,7 +78,9 @@ public sealed record ViewportCut
         var along = matrix[2 + (4 * Normal)];
         var scale = Math.Abs(matrix[2]) + Math.Abs(matrix[6]) + Math.Abs(matrix[10]);
 
-        return this with { KeepsPositive = along > 1e-9 * scale };
+        var farther = along > 1e-9 * scale;
+
+        return this with { KeepsPositive = farther, LinesOnPositive = !farther };
     }
 }
 
@@ -98,19 +107,23 @@ public static class CuttingPlane
     public const double FlightReach = 0.03;
 
     /// <summary>Cuts a scene.</summary>
-    /// <param name="probe">The field of the model the scene was drawn from.</param>
-    /// <param name="scene">The scene.</param>
+    /// <param name="scene">The scene, as <see cref="ViewportCommand.Execute"/> drew it.</param>
     /// <param name="plane"><c>xy</c>, <c>xz</c> or <c>yz</c>; null for a cross-section's own plane, or the one holding a volume's two longer sides.</param>
-    /// <param name="offsetMm">Where along the normal, in millimeters; null for the middle of the instrument.</param>
+    /// <param name="offsetMm">
+    /// Where along the normal, in millimeters; null for zero where the instrument is built round it,
+    /// and otherwise its middle.
+    /// </param>
     /// <returns>The cut, keeping the negative side until <see cref="ViewportCut.Facing"/> is asked.</returns>
     /// <exception cref="EinzelException">
     /// The plane is not one, or the offset is past the instrument, located at <c>--cut</c> or
     /// <c>--offset-mm</c>.
     /// </exception>
-    public static ViewportCut Make(FieldProbe probe, ViewportOutcome scene, string? plane = null, double? offsetMm = null)
+    /// <exception cref="ArgumentException">The scene is a frame of a run, which carries no field.</exception>
+    public static ViewportCut Make(ViewportOutcome scene, string? plane = null, double? offsetMm = null)
     {
-        ArgumentNullException.ThrowIfNull(probe);
         ArgumentNullException.ThrowIfNull(scene);
+
+        var probe = Field(scene);
 
         if (plane is not (null or "xy" or "xz" or "yz"))
         {
@@ -120,7 +133,7 @@ public static class CuttingPlane
         var (min, max) = Extent(probe, scene);
         var chosen = plane ?? DefaultPlane(probe.Model, min, max);
         var (a, b, n) = chosen switch { "xy" => (0, 1, 2), "xz" => (0, 2, 1), _ => (1, 2, 0) };
-        var offset = offsetMm ?? (0.5 * (min[n] + max[n]));
+        var offset = offsetMm ?? Middle(min[n], max[n]);
 
         if (!(offset >= min[n] && offset <= max[n]))
         {
@@ -146,6 +159,24 @@ public static class CuttingPlane
             Warnings = Own(surface, warnings),
         };
     }
+
+    /// <summary>How far along its normal a plane can be and still meet the instrument.</summary>
+    /// <param name="scene">The scene, as <see cref="ViewportCommand.Execute"/> drew it.</param>
+    /// <param name="plane">The plane, or null for the one <see cref="Make"/> would choose.</param>
+    /// <returns>The lowest and highest offsets <see cref="Make"/> takes, in millimeters.</returns>
+    public static (double LowMm, double HighMm) Range(ViewportOutcome scene, string? plane = null)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+
+        var probe = Field(scene);
+        var (min, max) = Extent(probe, scene);
+        var n = (plane ?? DefaultPlane(probe.Model, min, max)) switch { "xy" => 2, "xz" => 1, _ => 0 };
+
+        return (min[n], max[n]);
+    }
+
+    private static FieldProbe Field(ViewportOutcome scene) => scene.Probe
+        ?? throw new ArgumentException("this scene was not drawn from a field it still has, so there is nothing to read on a plane", nameof(scene));
 
     /// <summary>The electrode whose metal a pick on the plane landed in.</summary>
     internal static ElectrodeHolding? At(ViewportOutcome scene, IReadOnlySet<string>? hidden, ViewportCut cut, int mesh)
@@ -261,7 +292,7 @@ public static class CuttingPlane
 
         var lifted = cut.OffsetMm + Forward(cut, Hair(surface));
 
-        foreach (var level in ViewportCommand.LevelValues(low, high, knee))
+        foreach (var level in ViewportCommand.LevelValues(Math.Max(low, -span), Math.Min(high, span), knee))
         {
             // Darker than the color it lies on, which is the same color.
             var (r, g, b) = ColorRamp.Diverging(Shading.Fraction(level, span, knee));
@@ -298,8 +329,19 @@ public static class CuttingPlane
         return lines;
     }
 
-    /// <summary>The flights, brought in front of the plane where they run along it.</summary>
-    internal static List<PictureLine> Flights(ViewportCut cut, IReadOnlyList<PictureLine> paths)
+    /// <summary>The potential either way of ground that the ends of the plane's colors stand for, in volts.</summary>
+    /// <remarks>
+    /// What the electrodes reach, where the field is only theirs: a field with no charge in it is
+    /// nowhere outside what its boundary holds, and the plane is held to that. The scene's own
+    /// range is wider where the interpolant was read beside or inside metal - on the C-trap 778 V
+    /// for rods that hold 500 - and colors run out to it would leave the plane pale. With an
+    /// analytic element in the model there is no such bound, and it is the wider of the two.
+    /// </remarks>
+    internal static double Span(ViewportCut cut, double field, double metal) =>
+        metal > 0.0 && cut.Surface.AppliedLowest is not null ? metal : Math.Max(field, metal);
+
+    /// <summary>How far the lines on the plane are brought in front of it, along the normal.</summary>
+    internal static double Lift(ViewportCut cut, IReadOnlyList<PictureLine> paths)
     {
         var reach = FlightReach * (cut.Surface.Across[^1] - cut.Surface.Across[0]);
         var n = cut.Normal;
@@ -309,7 +351,7 @@ public static class CuttingPlane
         {
             for (var p = n; p < path.PointsMm.Count; p += 3)
             {
-                var depth = Side(cut, path.PointsMm[p]);
+                var depth = cut.LinesOnPositive ? cut.OffsetMm - path.PointsMm[p] : path.PointsMm[p] - cut.OffsetMm;
 
                 if (depth <= reach)
                 {
@@ -318,14 +360,17 @@ public static class CuttingPlane
             }
         }
 
-        var shift = Forward(cut, behind + Hair(cut.Surface));
-
-        return
-        [
-            .. paths.Select(path =>
-                path with { PointsMm = [.. path.PointsMm.Select((v, p) => p % 3 == n ? v + shift : v)] }),
-        ];
+        return Forward(cut, behind + Hair(cut.Surface));
     }
+
+    /// <summary>Lines moved along the plane's normal.</summary>
+    internal static List<PictureLine> Lifted(ViewportCut cut, IReadOnlyList<PictureLine> lines, double shift) =>
+    [
+        .. lines.Select(line => line with
+        {
+            PointsMm = [.. line.PointsMm.Select((v, p) => p % 3 == cut.Normal ? v + shift : v)],
+        }),
+    ];
 
     /// <summary>A surface with the part in front of the plane taken away.</summary>
     /// <remarks>
@@ -475,8 +520,8 @@ public static class CuttingPlane
     private static double Side(ViewportCut cut, double along) =>
         cut.KeepsPositive ? along - cut.OffsetMm : cut.OffsetMm - along;
 
-    /// <summary>A distance toward the side taken away, signed along the normal.</summary>
-    private static double Forward(ViewportCut cut, double distance) => cut.KeepsPositive ? -distance : distance;
+    /// <summary>A distance out of the face the lines are drawn on, signed along the normal.</summary>
+    private static double Forward(ViewportCut cut, double distance) => cut.LinesOnPositive ? distance : -distance;
 
     /// <summary>A distance too small to see, that keeps a line on the plane from being lost in it.</summary>
     private static double Hair(PotentialSurface surface) => 5e-4 * (surface.Across[^1] - surface.Across[0]);
@@ -516,12 +561,13 @@ public static class CuttingPlane
     /// <summary>The box the plane is cut across, in millimeters.</summary>
     /// <remarks>
     /// <para>
-    /// The box what was solved occupies, which is where the field is known. Along z a
-    /// cross-section has no such bound - the solve says the geometry repeats - and its metal is
-    /// drawn as far as the ions go, so there the box is the drawn metal's.
+    /// What is drawn of the instrument, within what was solved of it: the picture is framed to
+    /// the first, so a plane over the whole of a solve's box ran off the window, and the field is
+    /// known only inside the second. Along z a cross-section has no bound of its own - the solve
+    /// says the geometry repeats - and the box is as deep as its metal is drawn.
     /// </para>
     /// <para>
-    /// A model with nothing solved is boxed by what is flown in it, padded on each axis by a tenth
+    /// A model with nothing solved is boxed by what is drawn alone, padded on each axis by a tenth
     /// of the longest, since a flight along a line has no width of its own.
     /// </para>
     /// </remarks>
@@ -530,47 +576,40 @@ public static class CuttingPlane
         double[] min = [double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity];
         double[] max = [double.NegativeInfinity, double.NegativeInfinity, double.NegativeInfinity];
 
-        void Take(int axis, double value)
+        foreach (var (x, y, z) in Framing.Points(scene))
         {
-            min[axis] = Math.Min(min[axis], value);
-            max[axis] = Math.Max(max[axis], value);
+            (min[0], min[1], min[2]) = (Math.Min(min[0], x), Math.Min(min[1], y), Math.Min(min[2], z));
+            (max[0], max[1], max[2]) = (Math.Max(max[0], x), Math.Max(max[1], y), Math.Max(max[2], z));
         }
 
         if (probe.DomainMm() is { } domain)
         {
-            (min, max) = ([domain.Min.X, domain.Min.Y, domain.Min.Z], [domain.Max.X, domain.Max.Y, domain.Max.Z]);
-
+            double[] low = [domain.Min.X, domain.Min.Y, domain.Min.Z];
+            double[] high = [domain.Max.X, domain.Max.Y, domain.Max.Z];
             var repeats = probe.Model.Fields.Any(f => f.Solve is { Symmetry: SolveSymmetry.Translational });
-            var metal = ViewportOutcome.DrawnConductors(scene.Conductors);
 
-            if (repeats && metal.Count > 0)
+            for (var axis = 0; axis < 3; axis++)
             {
-                (min[2], max[2]) = (double.PositiveInfinity, double.NegativeInfinity);
-
-                foreach (var conductor in metal)
+                if (!(axis == 2 && repeats))
                 {
-                    for (var p = 2; p < conductor.VerticesMm.Count; p += 3)
-                    {
-                        Take(2, conductor.VerticesMm[p]);
-                    }
+                    (min[axis], max[axis]) = (Math.Max(min[axis], low[axis]), Math.Min(max[axis], high[axis]));
+                }
+
+                // Nothing drawn, or nothing drawn with any width along this axis.
+                if (!(max[axis] > min[axis]))
+                {
+                    (min[axis], max[axis]) = (low[axis], high[axis]);
                 }
             }
 
             return (min, max);
         }
 
-        foreach (var point in scene.Trajectories.SelectMany(t => t.PointsMm))
-        {
-            Take(0, point[0]);
-            Take(1, point[1]);
-            Take(2, point[2]);
-        }
-
         if (!double.IsFinite(min[0]))
         {
             throw Refused(
                 "cut",
-                "there is nothing here to cut: no element of this model is solved in a box, and no flight is drawn to take one from",
+                "there is nothing here to cut: no element of this model is solved in a box, and nothing is drawn to take one from",
                 "leave --cut out");
         }
 
@@ -579,6 +618,17 @@ public static class CuttingPlane
 
         return ([min[0] - pad, min[1] - pad, min[2] - pad], [max[0] + pad, max[1] + pad, max[2] + pad]);
     }
+
+    /// <summary>Where along its normal a plane is put when nobody says.</summary>
+    /// <remarks>
+    /// Through zero where the instrument is built round it - at least a quarter of it on either
+    /// side - which is where its beam is: the
+    /// three-section trap's drawn box is 5 mm taller on one side than the other, and the middle
+    /// of it cuts the rods and misses the ions. Along a beam that starts at zero and runs one
+    /// way, zero is the instrument's end, and the middle is the place to open it.
+    /// </remarks>
+    private static double Middle(double low, double high) =>
+        Math.Min(-low, high) > 0.25 * (high - low) ? 0.0 : 0.5 * (low + high);
 
     /// <summary>A cross-section's own plane; otherwise the one holding the two longer sides.</summary>
     private static string DefaultPlane(CompiledModel model, double[] min, double[] max)

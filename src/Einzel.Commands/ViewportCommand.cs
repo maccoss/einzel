@@ -271,6 +271,13 @@ public sealed record ViewportOutcome(
     /// </remarks>
     public double? PotentialKneeVolts => Shading.Knee(DrawnConductors(Conductors));
 
+    /// <summary>The field the scene was drawn from, for cutting it open; null for a scene made another way.</summary>
+    /// <remarks>
+    /// Kept so that moving a cutting plane reads a field already solved. Not part of what a
+    /// scene says: a frame of a watched run has none, and nothing writes it out.
+    /// </remarks>
+    internal FieldProbe? Probe { get; init; }
+
     /// <summary>The conductors that have anything to draw: what the scale is taken over.</summary>
     /// <param name="conductors">Every conductor surface.</param>
     /// <returns>Those with at least one triangle.</returns>
@@ -322,8 +329,9 @@ public static class ViewportCommand
         ArgumentOutOfRangeException.ThrowIfLessThan(samplesPerPath, 2);
 
         var absolute = Path.GetFullPath(modelPath);
+        var text = File.ReadAllText(absolute);
         var validation = ModelValidator.Validate(
-            Io.ModelJson.Parse(File.ReadAllText(absolute)), null, Path.GetDirectoryName(absolute));
+            Io.ModelJson.Parse(text), null, Path.GetDirectoryName(absolute));
 
         if (!validation.IsValid)
         {
@@ -331,14 +339,23 @@ public static class ViewportCommand
         }
 
         var model = validation.Model!;
+        var probe = Assembled(model, absolute, text);
+
+        return Scene(model, absolute, probe, samplesPerPath, densityAtSeconds) with { Probe = probe };
+    }
+
+    /// <summary>Draws a model through a field already assembled.</summary>
+    private static ViewportOutcome Scene(
+        CompiledModel model, string absolute, FieldProbe probe, int samplesPerPath, double? densityAtSeconds)
+    {
         var warnings = new List<ValidityWarning>();
 
         // The field's own warnings ride out with the picture, because a viewport is a
         // number a person reads with their eyes: a bundle drawn through a field that
         // never converged looks exactly like one drawn through a field that did.
-        var (field, built) = Assembled(model);
+        var field = probe.Field;
 
-        warnings.AddRange(built);
+        warnings.AddRange(probe.Warnings);
 
         var mode = TransportModes.All.FirstOrDefault(
             m => string.Equals(m.Name, model.TransportMode, StringComparison.Ordinal));
@@ -570,11 +587,11 @@ public static class ViewportCommand
     }
 
     /// <summary>The model's field and what its solves said, timed as a phase.</summary>
-    private static (IElectrostaticField Field, IReadOnlyList<ValidityWarning> Warnings) Assembled(CompiledModel model)
+    private static FieldProbe Assembled(CompiledModel model, string absolute, string text)
     {
         using var timed = PhaseClock.Time("field");
 
-        return FieldAssembly.BuildReported(model);
+        return FieldProbe.Assemble(model, absolute, text);
     }
 
     /// <summary>

@@ -3012,7 +3012,9 @@ public static class Program
                 "usage: einzel render still <model.json> [--out <file.png>] "
                 + "[--view " + string.Join("|", ViewportPicture.Views.Keys) + "]");
             Console.Error.WriteLine(
-                "       [--width-px N] [--height-px N] [--see-through] [--hide <electrode>]... [--no-scale] [--dry-run] [--json]");
+                "       [--width-px N] [--height-px N] [--see-through] [--hide <electrode>]... [--cut xy|xz|yz [--offset-mm d]]");
+            Console.Error.WriteLine(
+                "       [--no-scale] [--dry-run] [--json]");
 
             return (int)ExitCode.ValidationFailure;
         }
@@ -3025,8 +3027,17 @@ public static class Program
 
         var view = named ?? "iso";
 
-        if (!TryPictureSize(options, "a still", out var width, out var height))
+        if (!TryPictureSize(options, "a still", out var width, out var height)
+            || !TryChoiceFlag(options, "cut", ["xy", "xz", "yz"], out var cut, exact: true)
+            || !TryNumberFlag(options, "offset-mm", "a number of millimeters", out var cutOffset))
         {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        if (cut is null && cutOffset is not null)
+        {
+            Refuse(options, "offset-mm", "--offset-mm says where along its normal the cutting plane is, and there is no plane: give --cut xy, xz or yz with it");
+
             return (int)ExitCode.ValidationFailure;
         }
 
@@ -3042,7 +3053,9 @@ public static class Program
             options.PathValue(PathOption.Out),
             options.Has("dry-run"),
             scale: !options.Has("no-scale"),
-            hide: [.. options.Values("hide").OfType<string>()]);
+            hide: [.. options.Values("hide").OfType<string>()],
+            cut: cut,
+            cutOffsetMm: cutOffset);
 
         if (options.Has("json"))
         {
@@ -3059,6 +3072,7 @@ public static class Program
             + (outcome.ScaleMm is { } arm
                 ? $"; ruler arms {ScaleIndicator.Format(arm)} along {string.Join(", ", outcome.ScaleAxes)}, {outcome.ScaleCorner}"
                 : string.Empty)
+            + (outcome.Cut is { } plane ? string.Create(CultureInfo.InvariantCulture, $"; cut on {plane} at {outcome.CutOffsetMm:G6} mm") : string.Empty)
             + (outcome.Hidden.Count > 0 ? $"; hidden: {string.Join(", ", outcome.Hidden)}" : string.Empty)
             + (outcome.Tainted ? "; marked with a hatched band for a validity violation" : string.Empty));
 

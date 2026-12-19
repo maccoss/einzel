@@ -3849,8 +3849,10 @@ basis channels and not the field an ion sees, and no E~~ - `einzel export --comp
 summed potential and E on a grid, checked against the probe node by node. ~~No potential-energy
 surface~~ - `einzel render surface`, on the CLI only so far (on the linear ion trap it reads the
 axial well off the data, about 3.85 V deep at the end sections' middles, `docs/rendering.md`).
-The viewport and stills now name a driven field's instant. **Still open**: a cutting plane and a
-color map of the field in the window, and the surface view in the window. ~~Picking an electrode
+The viewport and stills now name a driven field's instant. ~~A cutting plane and a color
+map of the field in the window~~ - **done, 2026-12-19**: **Cut** in the window and `render still
+--cut`, on the electrodes' own color scale (`docs/shell.md`, `ViewportCutTests`). **Still open**: the
+surface view in the window, and the field strength as a color map. ~~Picking an electrode
 for its name and potential~~ - **done, 2026-12-19**: a click gives the name and everything it
 holds (every supply, every phase of a sequence), electrodes can be hidden singly or by the
 stack, and `render still --hide` and its `holdings` are the same two on the command line

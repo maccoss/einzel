@@ -87,6 +87,14 @@ public sealed partial class MainWindow : Window, IDisposable
     /// <summary>Whether the mouse has gone far enough since the press to be dragging.</summary>
     private bool _dragging;
 
+    /// <summary>The cutting plane asked for, made one at a time as it is moved.</summary>
+    private readonly CutControl _cut = new();
+
+    private readonly Coalescing _cutting;
+
+    /// <summary>Set while the cut bar is being filled in, so that filling it in asks for nothing.</summary>
+    private bool _fillingCut;
+
     /// <summary>The electrode clicked and the ones hidden.</summary>
     private readonly ElectrodeSelection _electrodes = new();
 
@@ -146,6 +154,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _legend = this.FindControl<ItemsControl>("Legend")!;
 
         _redraw = new Coalescing(DrawOnceAsync);
+        _cutting = new Coalescing(CutOnceAsync);
         _redraw.BusyChanged += (_, _) => UpdateControls();
 
         // Each of the three long runs closes the tree while it runs: what it runs is the
@@ -197,6 +206,8 @@ public sealed partial class MainWindow : Window, IDisposable
                 view.ConductorOpacity = _opacity;
             }
         };
+
+        WireCut();
 
         _electrodes.Changed += (_, _) => ShowElectrode();
         this.FindControl<Button>("HideElectrode")!.Click += (_, _) => _electrodes.Hide();
@@ -487,6 +498,8 @@ public sealed partial class MainWindow : Window, IDisposable
             _host.Children.Clear();
             _view = null;
             _electrodes.Show(null);
+            _cut.Forget();
+            this.FindControl<ToggleButton>("CutOpen")!.IsChecked = false;
         }
 
         // The legend describes the picture, and there is none until the new model draws.
@@ -606,22 +619,43 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
-        Draw(path, outcome);
+        // The new scene's own cut, made before it is drawn, so the two arrive together.
+        ViewportCut? cut = null;
+
+        if (_cut.On)
+        {
+            try
+            {
+                cut = await Task.Run(_cut.Making(outcome, Matrix())).ConfigureAwait(true);
+            }
+            catch (Exception refused)
+            {
+                _status.Text = "Could not cut this model: " + Reason(refused);
+            }
+
+            if (!ReferenceEquals(session, _session))
+            {
+                return;
+            }
+        }
+
+        Draw(path, outcome, cut);
         _current = true;
     }
 
     /// <summary>Puts a measured scene into the window.</summary>
     /// <param name="modelPath">The model document that was drawn.</param>
     /// <param name="outcome">What the command layer produced.</param>
+    /// <param name="cut">The plane it is drawn cut open on, or null.</param>
     /// <remarks>
     /// On the UI thread, and separate from the measuring so that the split between what is
     /// computed and what is displayed is visible rather than implied.
     /// </remarks>
-    private void Draw(string modelPath, ViewportOutcome outcome)
+    private void Draw(string modelPath, ViewportOutcome outcome, ViewportCut? cut)
     {
         if (_view is null)
         {
-            _view = new SceneView { Scene = outcome, View = _angles, ConductorOpacity = _opacity };
+            _view = new SceneView { Scene = outcome, View = _angles, ConductorOpacity = _opacity, Cut = cut };
             _host.Children.Add(_view);
 
             // Over the viewport, so it is never hidden by the instrument and never takes a click.
@@ -629,10 +663,12 @@ public sealed partial class MainWindow : Window, IDisposable
         }
         else
         {
-            _view.Replace(outcome);
+            _view.Replace(outcome, cut);
         }
 
         _electrodes.Show(outcome);
+        _cut.Show(cut);
+        ShowCut();
 
         _heading.Text = string.Create(
             CultureInfo.InvariantCulture,
@@ -660,7 +696,7 @@ public sealed partial class MainWindow : Window, IDisposable
     /// </remarks>
     private void ShowLegend(ViewportOutcome? outcome)
     {
-        var rows = LegendRow.RowsFor(outcome);
+        var rows = LegendRow.RowsFor(outcome, outcome is null ? null : _cut.Cut);
 
         _legend.ItemsSource = rows;
         _legend.IsVisible = rows.Count > 0;
@@ -1273,6 +1309,119 @@ public sealed partial class MainWindow : Window, IDisposable
         else
         {
             view.Fit(view.View);
+        }
+    }
+
+    /// <summary>Connects the cut button and its bar.</summary>
+    private void WireCut()
+    {
+        var open = this.FindControl<ToggleButton>("CutOpen")!;
+        var plane = this.FindControl<ComboBox>("CutPlane")!;
+        var offset = this.FindControl<Slider>("CutOffset")!;
+
+        plane.ItemsSource = CutControl.Planes;
+
+        open.IsCheckedChanged += (_, _) =>
+        {
+            _cut.Open(open.IsChecked == true);
+            _ = _cutting.RequestAsync();
+        };
+
+        plane.SelectionChanged += (_, _) =>
+        {
+            if (!_fillingCut && plane.SelectedItem is string chosen)
+            {
+                _cut.Choose(chosen);
+                _ = _cutting.RequestAsync();
+            }
+        };
+
+        offset.ValueChanged += (_, e) =>
+        {
+            if (!_fillingCut)
+            {
+                _cut.Move(e.NewValue);
+                _ = _cutting.RequestAsync();
+            }
+        };
+
+        this.FindControl<Button>("CutOtherSide")!.Click += (_, _) =>
+        {
+            _cut.TurnRound();
+            _ = _cutting.RequestAsync();
+        };
+    }
+
+    /// <summary>Makes the cut now asked for and draws it.</summary>
+    /// <remarks>In the background and one at a time, so a slider being dragged is followed and never queued.</remarks>
+    private async Task CutOnceAsync()
+    {
+        if (_view is not { Scene: { } scene } view)
+        {
+            return;
+        }
+
+        ViewportCut? cut;
+
+        try
+        {
+            cut = await Task.Run(_cut.Making(scene, Matrix())).ConfigureAwait(true);
+        }
+        catch (Exception refused)
+        {
+            _status.Text = "Could not cut this model: " + Reason(refused);
+            return;
+        }
+
+        // A redraw meanwhile has drawn another scene and made that scene's cut itself.
+        if (!ReferenceEquals(view, _view) || !ReferenceEquals(view.Scene, scene) || _redraw.Busy)
+        {
+            return;
+        }
+
+        _cut.Show(cut);
+        view.Cut = _cut.Cut;
+        ShowCut();
+        ShowLegend(scene);
+    }
+
+    /// <summary>The matrix the picture is drawn with now, or null before there is one.</summary>
+    private double[]? Matrix() =>
+        _view is { Bounds: { Width: > 0.0, Height: > 0.0 } bounds } view ? view.CurrentMatrix(bounds.Width / bounds.Height) : null;
+
+    /// <summary>Fills in the bar from the cut now drawn.</summary>
+    private void ShowCut()
+    {
+        this.FindControl<DockPanel>("CutBar")!.IsVisible = _cut.Cut is not null;
+
+        if (_cut.Cut is not { } cut)
+        {
+            return;
+        }
+
+        _fillingCut = true;
+
+        try
+        {
+            var slider = this.FindControl<Slider>("CutOffset")!;
+
+            slider.Minimum = cut.LowestOffsetMm;
+            slider.Maximum = cut.HighestOffsetMm;
+            slider.SmallChange = (cut.HighestOffsetMm - cut.LowestOffsetMm) / 200.0;
+            slider.LargeChange = (cut.HighestOffsetMm - cut.LowestOffsetMm) / 20.0;
+
+            // Left where the hand has it while more moves are owed, or it would jump back.
+            if (_cut.OffsetMm is null)
+            {
+                slider.Value = cut.OffsetMm;
+            }
+
+            this.FindControl<ComboBox>("CutPlane")!.SelectedItem = cut.Plane;
+            this.FindControl<TextBlock>("CutText")!.Text = _cut.Text;
+        }
+        finally
+        {
+            _fillingCut = false;
         }
     }
 

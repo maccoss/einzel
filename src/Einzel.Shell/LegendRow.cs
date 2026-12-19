@@ -66,13 +66,14 @@ public sealed class LegendRow
 
     /// <summary>The rows the legend shows for a picture, and none for no picture.</summary>
     /// <param name="outcome">What is on screen, or null when the viewport is empty.</param>
+    /// <param name="cut">The plane it is cut open on, or null.</param>
     /// <returns>One row per scale <see cref="ViewportPicture.Scales"/> states.</returns>
     /// <remarks>
     /// The one path every change of picture goes through - a draw, a watched frame, a cleared
     /// viewport - so a legend cannot outlive the picture it described.
     /// </remarks>
-    public static IReadOnlyList<LegendRow> RowsFor(ViewportOutcome? outcome) =>
-        ViewportPicture.Scales(outcome).Select(s => new LegendRow(s)).ToList();
+    public static IReadOnlyList<LegendRow> RowsFor(ViewportOutcome? outcome, ViewportCut? cut = null) =>
+        ViewportPicture.Scales(outcome, cut).Select(s => new LegendRow(s)).ToList();
 
     /// <summary>What the colors stand for: energy, field, electrodes or potential.</summary>
     public string Quantity { get; }

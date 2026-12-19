@@ -130,6 +130,8 @@
                       ToolTip.Tip="Hide the panels either side and give the picture the whole window" />
         <Border Width="1" Background="#3A3A3A" />
         <ToggleButton x:Name="Transparent" Content="See through metal" MinWidth="150" />
+        <ToggleButton x:Name="CutOpen" Content="Cut" MinWidth="52"
+                      ToolTip.Tip="Cut the instrument open on a plane and color the plane by the potential there" />
         <Border Width="1" Background="#3A3A3A" />
         <!--
           The other half of the window's purpose: not only seeing the instrument, but
@@ -263,6 +265,23 @@
         the picture already applies. Rows appear only where they mean something, so a
         diffusive model shows no energy scale.
       -->
+      <!--
+        Where the cut is. Under the picture with the scales, since it is moved while looking at
+        them, and only there while the instrument is cut.
+      -->
+      <DockPanel x:Name="CutBar" DockPanel.Dock="Bottom" Margin="10,2,10,0" IsVisible="False">
+        <ComboBox x:Name="CutPlane" DockPanel.Dock="Left" MinWidth="64" MinHeight="26" Padding="8,2"
+                  Background="#E4E8EC" Foreground="#202830"
+                  AutomationProperties.Name="Cutting plane" ToolTip.Tip="The plane to cut on" />
+        <Button x:Name="CutOtherSide" DockPanel.Dock="Right" Content="Other side" Margin="8,0,0,0"
+                Background="#E4E8EC" Foreground="#202830"
+                ToolTip.Tip="Keep the metal on the other side of the plane" />
+        <TextBlock x:Name="CutText" DockPanel.Dock="Right" Width="104" FontSize="12" Foreground="#303840"
+                   TextAlignment="Right" VerticalAlignment="Center" />
+        <Slider x:Name="CutOffset" Margin="10,0" VerticalAlignment="Center"
+                AutomationProperties.Name="Cutting plane position" />
+      </DockPanel>
+
       <ItemsControl x:Name="Legend" DockPanel.Dock="Bottom" Margin="10,6" IsVisible="False">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="shell:LegendRow">
