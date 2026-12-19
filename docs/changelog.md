@@ -9508,3 +9508,12 @@ Two findings from Stage 1 that bear on the spec:
 
   **Not built**: free rotation with roll, a continuous spin, and a still from the window's
   own camera. `docs/shell.md`, "A turn is about what the cursor is on".
+
+- **The tutorial test no longer fails where the machine is slow enough to pass the cost
+  gate.** `einzel estimate` exits 3 above its 30 s gate and measures on the machine it runs
+  on; a Windows runner timed a small solve at 117 s per million nodes, put the page's
+  nine-point scan at 83 s and failed `TutorialFirstLensTests`. Exit 3 is now the page's
+  success where the estimate itself reports 40 s per million nodes or more - the page's scan
+  cannot reach the gate below about 45 - and the rows it printed are still compared. An
+  estimate over the gate at an ordinary rate still fails, as does exit 3 from anything else
+  (`EstimateMayExitThreeOnlyOnASlowMachine`).

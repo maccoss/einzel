@@ -364,7 +364,9 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
                             printed.Add((command, lines));
                             output.WriteLine($"$ einzel {string.Join(' ', command.Arguments)}   -> exit {exit}, {lines.Count} lines, {command.Quoted.Count} quoted");
 
-                            if (exit != expectedExit && !OnlyThePythonInterpreterIsMissing(command, exit, lines))
+                            if (exit != expectedExit
+                                && !OnlyThePythonInterpreterIsMissing(command, exit, lines)
+                                && !OnlyTheMachineIsSlow(command, exit, lines))
                             {
                                 wrong.Add($"`einzel {string.Join(' ', command.Arguments)}` exited {exit}, and the page shows it "
                                     + (expectedExit == 0 ? "succeeding" : "reporting a stale result")
@@ -749,6 +751,55 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
         var warnings = lines.Where(l => l.StartsWith("WARN", StringComparison.Ordinal)).ToList();
 
         return warnings.Count == 1 && warnings[0].StartsWith("WARN python interpreter ", StringComparison.Ordinal);
+    }
+
+    /// <summary>The slowest solve rate, in seconds per million nodes, of a machine the page's estimates fit.</summary>
+    /// <remarks>
+    /// The page's scan is nine solves of 66,625 nodes, so it passes the cost gate's 30 s only
+    /// where a solve costs more than about 45 s per million nodes; a workstation measures 15 to
+    /// 30. Below this, an estimate over the gate is the engine's billing and not the machine.
+    /// </remarks>
+    private const double SlowMachineSecondsPerMillionNodes = 40.0;
+
+    /// <summary>
+    /// <c>einzel estimate</c> exits 3 when the cost it measured is above its gate, and it
+    /// measures on the machine it runs on: a Windows runner timing a small solve at 117 s per
+    /// million nodes put the page's nine-point scan at 83 s and failed the test. So exit 3 is
+    /// the page's success where the estimate itself says the machine is that slow, and the
+    /// rows it printed are still compared. An estimate over the gate at an ordinary rate is a
+    /// change in what is billed, and fails.
+    /// </summary>
+    private static bool OnlyTheMachineIsSlow(Command command, int exit, IReadOnlyList<string> lines)
+    {
+        if (exit != 3 || command.Arguments is not ["estimate", ..])
+        {
+            return false;
+        }
+
+        var rate = lines
+            .Select(line => Regex.Match(line, @"([0-9.]+) s per million nodes, measured on this machine"))
+            .FirstOrDefault(match => match.Success);
+
+        return rate is not null
+            && double.Parse(rate.Groups[1].Value, CultureInfo.InvariantCulture) >= SlowMachineSecondsPerMillionNodes;
+    }
+
+    /// <summary>
+    /// The estimate allowance admits a slow machine and nothing else: the gate passed at an
+    /// ordinary rate, no measured rate, another exit code and another verb still fail.
+    /// </summary>
+    [Fact]
+    public void EstimateMayExitThreeOnlyOnASlowMachine()
+    {
+        var estimate = new Command(["estimate", "studies/focus-vs-voltage.json"], []);
+        const string Slow = "basis: Plane solves: 117 s per million nodes, measured on this machine by solving this geometry";
+        const string Ordinary = "basis: Plane solves: 22.4 s per million nodes, measured on this machine by solving this geometry";
+
+        Assert.True(OnlyTheMachineIsSlow(estimate, 3, ["total 83 s, peak 35.9 MiB", Slow]));
+        Assert.False(OnlyTheMachineIsSlow(estimate, 3, ["total 83 s, peak 35.9 MiB", Ordinary]));
+        Assert.False(OnlyTheMachineIsSlow(estimate, 3, ["total 83 s, peak 35.9 MiB", "basis: analytic"]));
+        Assert.False(OnlyTheMachineIsSlow(estimate, 1, [Slow]));
+        Assert.False(OnlyTheMachineIsSlow(new Command(["run", "m.json"], []), 3, [Slow]));
     }
 
     /// <summary>
