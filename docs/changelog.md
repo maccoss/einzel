@@ -9531,7 +9531,10 @@ Two findings from Stage 1 that bear on the spec:
   traveling-wave guide or a trap's endcap is one of two. **Hiding moves nothing else**: colors,
   legend, frame, field and flights are the whole instrument's.
 
-  `ViewportElectrodesTests` (20) and `ElectrodeSelectionTests` (5). Which electrode a click names
+  **A click goes through the density.** A review found that a packet's translucent shells took it,
+  so on a funnel or a tunnel an electrode seen through one said nothing.
+
+  `ViewportElectrodesTests` (21) and `ElectrodeSelectionTests` (5). Which electrode a click names
   is checked against the declared shape at the point picked, over a grid of 960 clicks on the
   lens with nothing hidden, the first tube and the middle one. **Nineteen deliberate breaks,
   each failing a test, three of them not at first**: colors taken from what is left (the test

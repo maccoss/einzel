@@ -1473,7 +1473,8 @@ A click that does not travel (under four pixels, `ViewportGestures.IsClick`) ask
 under the cursor. If it is metal, a card in the corner of the picture gives the electrode's name
 and what it holds, with a **Hide** button and, for one ring of a stack, a button that hides the
 whole stack. While anything is hidden the card says what, with **Show all** beside it: a
-drawing with metal missing has to say so. Nothing turns during a click, which it did before by
+drawing with metal missing has to say so. A click goes through a packet, whose shells are drawn
+translucent, to the metal seen through it. Nothing turns during a click, which it did before by
 a fraction of a degree.
 
 **What it holds is worked out from the compiled electrode and not read off its color.** The

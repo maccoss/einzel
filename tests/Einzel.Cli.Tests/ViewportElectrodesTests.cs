@@ -179,6 +179,46 @@ public sealed class ViewportElectrodesTests(ITestOutputHelper output) : IDisposa
         Assert.Equal(solve.Electrodes.Select(e => e.Name).Where(n => n != hide).Order(), named.Keys.Order());
     }
 
+    /// <summary>Metal seen through a packet answers a click, as metal with nothing in front of it does.</summary>
+    /// <remarks>
+    /// A shell is put across the whole view between the camera and the lens, which is the packet of
+    /// a density run at its most in the way. Without it and with it every place names the same.
+    /// </remarks>
+    [Fact]
+    public void ADensityInFrontDoesNotSwallowAClick()
+    {
+        var scene = ViewportCommand.Execute(Template("einzel-lens"));
+        var camera = new ViewportCamera(scene, ViewportPicture.Views["side"]);
+        var bare = ViewportPicture.Compose(scene);
+        var named = 0;
+
+        foreach (var z in new[] { -30.0, 30.0 })
+        {
+            var fogged = ViewportPicture.Compose(scene with
+            {
+                Density =
+                [
+                    new DensityShell(
+                        1.0, 1,
+                        [-200, -200, z, 300, -200, z, 300, 200, z, -200, 200, z],
+                        [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
+                        [0, 1, 2, 0, 2, 3]),
+                ],
+            });
+
+            for (var i = 0; i < 20; i++)
+            {
+                var x = (2.0 * (i + 0.5) / 20) - 1.0;
+                var clear = ViewportElectrodes.Under(scene, null, bare, camera, 1.6, x, 0.2);
+
+                Assert.Equal(clear?.Name, ViewportElectrodes.Under(scene, null, fogged, camera, 1.6, x, 0.2)?.Name);
+                named += clear is null ? 0 : 1;
+            }
+        }
+
+        Assert.True(named >= 20, $"{named} of 40 places are on metal, so this tests little");
+    }
+
     /// <summary>Hiding an electrode takes it out of the picture and changes nothing else in it.</summary>
     [Fact]
     public void HidingChangesNothingButTheElectrodeHidden()

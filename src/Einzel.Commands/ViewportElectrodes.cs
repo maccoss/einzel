@@ -165,6 +165,35 @@ public static class ViewportElectrodes
         ];
     }
 
+    /// <summary>The electrode under a place on the screen.</summary>
+    /// <param name="outcome">The scene the picture was composed from.</param>
+    /// <param name="hidden">The names left out of that picture.</param>
+    /// <param name="picture">The picture, as drawn.</param>
+    /// <param name="camera">The camera it is drawn from.</param>
+    /// <param name="aspect">Viewport width over height.</param>
+    /// <param name="clipX">The place across, in clip coordinates.</param>
+    /// <param name="clipY">The place up.</param>
+    /// <returns>The electrode, or null where none is.</returns>
+    /// <remarks>
+    /// Asked through the density, which is drawn translucent: a person who clicks metal they can
+    /// see through a packet is asking about the metal, and the shell in front of it is nothing
+    /// anybody can be told the voltage of.
+    /// </remarks>
+    public static ElectrodeHolding? Under(
+        ViewportOutcome outcome,
+        IReadOnlySet<string>? hidden,
+        IReadOnlyList<PictureLayer> picture,
+        ViewportCamera camera,
+        double aspect,
+        double clipX,
+        double clipY)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        ArgumentNullException.ThrowIfNull(camera);
+
+        return At(outcome, hidden, camera.Pick([.. picture.Where(l => l.Name != "density")], aspect, clipX, clipY));
+    }
+
     /// <summary>The electrode a pick landed on.</summary>
     /// <param name="outcome">The scene the picture was composed from.</param>
     /// <param name="hidden">The names left out of that picture, as given to <see cref="ViewportPicture.Compose"/>.</param>

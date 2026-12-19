@@ -278,7 +278,9 @@ public sealed class SceneView : OpenGlControlBase
     /// <param name="clipY">Up, in clip coordinates.</param>
     /// <returns>The electrode and what it holds, or null where none is drawn there.</returns>
     public ElectrodeHolding? ElectrodeAt(double clipX, double clipY) =>
-        Scene is { } scene ? ViewportElectrodes.At(scene, _drawnHidden, Pick(clipX, clipY)) : null;
+        Scene is { } scene && _camera is { } camera && Bounds is { Width: > 0.0, Height: > 0.0 }
+            ? ViewportElectrodes.Under(scene, _drawnHidden, _picture, camera, Bounds.Width / Bounds.Height, clipX, clipY)
+            : null;
 
     /// <summary>Brings a point of the viewport to its middle and zooms.</summary>
     /// <param name="clipX">The point across, in clip coordinates.</param>
