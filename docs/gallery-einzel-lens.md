@@ -127,14 +127,34 @@ from the fixed build.
 
 What the engine reports for each pressure (`einzel run --json`, the `regime` block and the
 ensemble). "Collisions per flight" is the engine's figure for the nominal on-axis ion; the
-ensemble totals are over all 100 rays. Hard-sphere series, 80 square angstroms:
+ensemble totals are over all 100 rays. **Re-measured on 2026-12-19**, on the build after the
+per-ion collision streams were made independent (see "Caveat on the scattered panels" below);
+what these tables read before is in the second table of each pair. Hard-sphere series, 80
+square angstroms:
 
 | Pressure | Mean free path | Knudsen number (aperture 6 mm) | Collisions per flight | Ensemble collisions / ions scattered | Reach exit plane (within the 3 mm bore) | Lost on | Within 0.5 mm of axis at the focal plane, x = 49 mm |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| vacuum | - | - | 0 | 0 / 0 | 56 | center 44 | 29 of 100 |
-| 5e-4 Torr (6.67e-4 mbar) | 77.7 mm | 12.9 | 1.18 | 85 / 38 | 32 | center 46, entrance 13, exit 7, 2 still in flight at the 1 ms limit | 19 of 100 |
-| 1e-3 Torr (1.33e-3 mbar) | 38.8 mm | 6.47 | 2.40 | 323 / 60 | 20 | center 40, entrance 20, 10 still in flight, exit 8 | 10 of 100 |
-| 2e-3 Torr (2.67e-3 mbar) | 19.4 mm | 3.24 | 3.45 | 593 / 79 | 14 | entrance 37, center 31, 12 still in flight, exit 4 | 4 of 100 |
+| vacuum | - | - | 0 | 0 / 0 | 57 | center 43 | 29 of 100 |
+| 5e-4 Torr (6.67e-4 mbar) | 77.7 mm | 12.9 | 1.22 | 118 / 48 | 40 | center 37, entrance 14, exit 4, 3 still in flight at the 1 ms limit | 11 of 100 |
+| 1e-3 Torr (1.33e-3 mbar) | 38.8 mm | 6.47 | 1.58 | 199 / 66 | 17 | center 44, entrance 25, exit 9, 4 still in flight | 6 of 100 |
+| 2e-3 Torr (2.67e-3 mbar) | 19.4 mm | 3.24 | 506 | 465 / 80 | 9 | entrance 46, center 32, 7 still in flight, exit 4 | 4 of 100 |
+
+**The 506 is not a count.** The engine's collisions-per-flight figure is an expectation: the
+collision rate at the nominal ion's launch speed, times how long that ion flew. At 2e-3 Torr the
+ion is now scattered out of the lens and wanders in the gas to the 1 ms limit, a hundred times
+longer than the crossing; before, its stream happened to let it through. Slowed by its first
+few collisions it meets far fewer than 506: the ensemble column is what was counted, 465 over all
+100 rays. The mean free path and Knudsen number are properties of the gas and did not move.
+
+What the same table read on the correlated streams (vacuum 56 / center 44 / 29 was on an earlier
+build; the vacuum row moved by one ray with the engine's later field changes, not with the
+streams, which a vacuum flight does not draw on):
+
+| Pressure | Collisions per flight | Ensemble collisions / ions scattered | Reach exit plane | Lost on | Within 0.5 mm at x = 49 mm |
+| --- | --- | --- | --- | --- | --- |
+| 5e-4 Torr | 1.18 | 85 / 38 | 32 | center 46, entrance 13, exit 7, 2 in flight | 19 |
+| 1e-3 Torr | 2.40 | 323 / 60 | 20 | center 40, entrance 20, 10 in flight, exit 8 | 10 |
+| 2e-3 Torr | 3.45 | 593 / 79 | 14 | entrance 37, center 31, 12 in flight, exit 4 | 4 |
 
 The last column came from separate runs with the detector moved to x = 49 mm, the focal plane.
 The rms radius of survivors is not a useful figure for the gas runs: scattered ions are mostly
@@ -147,17 +167,22 @@ range):
 
 | Pressure | Mean free path | Knudsen number | Collisions per flight | Ensemble collisions / ions scattered | Reach exit plane | Within 0.5 mm of axis at x = 49 mm |
 | --- | --- | --- | --- | --- | --- | --- |
-| 5e-4 Torr | 924 mm | 154 | 0.098 | 5 / 5 | 53 | 28 |
-| 1e-3 Torr | 462 mm | 77 | 0.207 | 28 / 12 | 53 | 26 |
-| 2e-3 Torr | 231 mm | 38.5 | 0.446 | 112 / 25 | 48 | 21 |
+| 5e-4 Torr | 924 mm | 154 | 0.098 | 7 / 7 | 52 | 27 |
+| 1e-3 Torr | 462 mm | 77 | 0.197 | 25 / 13 | 53 | 23 |
+| 2e-3 Torr | 231 mm | 38.5 | 0.394 | 93 / 27 | 45 | 20 |
+
+On the correlated streams: 5 / 5, 53, 28; 28 / 12, 53, 26; 112 / 25, 48, 21.
 
 Reading it against the source:
 
 - **Focus degrades with pressure: reproduced with hard spheres, weakly with Langevin.** With hard
-  spheres the number of rays within 0.5 mm of the axis at the focus falls 29, 19, 10, 4 as the
-  pressure goes 0, 5e-4, 1e-3, 2e-3 Torr, and transmission 56, 32, 20, 14 percent. With Langevin
-  capture the same quantities go 29, 28, 26, 21 and 56, 53, 53, 48: the ordering is right and the
-  effect is small.
+  spheres the number of rays within 0.5 mm of the axis at the focus falls 29, 11, 6, 4 as the
+  pressure goes 0, 5e-4, 1e-3, 2e-3 Torr, and transmission 57, 40, 17, 9 percent. With Langevin
+  capture the same quantities go 29, 27, 23, 20 and 57, 52, 53, 45: the ordering is right and the
+  effect is small. **Re-measured on independent streams, the reading is unchanged** and the
+  numbers moved by about what 100 rays allow (a binomial count near 50 of 100 has a standard
+  error of 5): on the correlated streams they were 29, 19, 10, 4 and 56, 32, 20, 14 with hard
+  spheres, and 29, 28, 26, 21 and 56, 53, 53, 48 with Langevin capture.
 - **Which collision model.** Langevin capture is the model for slow ions in a gas, and the engine
   places it at 1e-5 to 1e-2 mbar. This ion is at 50 eV, about 11 eV in the center of mass with
   nitrogen, well above where polarization capture sets the cross section, and Langevin gives 0.1
@@ -168,8 +193,9 @@ Reading it against the source:
   (`regime.model-below-validity`), so the main figure rests on a model used outside its stated
   range. Both series are shown so the reader can see how much depends on that choice.
 - **A lighter gas.** One run with helium (Langevin, polarizability 0.205 cubic angstroms, mass 4)
-  at 1e-3 Torr, 60 rays: 4 collisions in total and 32 of 60 reach the exit plane against 33 of 60
-  in vacuum, so helium shows no visible degradation here. Not tabulated further.
+  at 1e-3 Torr, 60 rays: 5 collisions in total and 32 of 60 reach the exit plane against 33 of 60
+  in vacuum, so helium shows no visible degradation here (re-measured; it was 4 collisions and
+  the same 32 against 33). Not tabulated further.
 - **The pressure pictures: the two stacked figures predate a fix, and the fixed picture shows
   something else.** When those two figures were rendered, `render still` and the viewport flew
   every ray in vacuum, whatever gas the model declared, while `einzel run` on the same model
@@ -185,9 +211,11 @@ Reading it against the source:
 
   The lens is the small colored bar the rays fan out from; note each panel's ruler. A still
   frames the whole flight, and the flight is no longer confined to the lens: ions scattered out
-  of it wander through the gas until the 1 ms limit. At 2e-3 Torr with hard spheres the twelve
-  rays "still in flight" end 163 to 385 mm from the source, eleven of them behind it
-  (`einzel run --json`, the per-ion ledger, re-run 2026-12-06). There is no vacuum panel in this
+  of it wander through the gas until the 1 ms limit. At 2e-3 Torr with hard spheres the seven
+  rays "still in flight" end 140 to 335 mm from the source, six of them behind it
+  (`einzel run --json`, the per-ion ledger, re-run 2026-12-19; on the correlated streams it was
+  twelve rays, 163 to 385 mm, eleven behind). The figure itself is from the earlier build and
+  was not re-rendered, so its rays are the correlated streams' draws. There is no vacuum panel in this
   figure; vacuum stills are unchanged by the fix, checked on five other examples.
   The stacked figures are kept because there is no way yet to ask a still to frame the
   instrument alone, and a picture of the scattering inside the bore needs that.
@@ -205,17 +233,20 @@ Collected from the runs on this page.
   with many rays from one point. Setting `population` to 1 removes it.
 - Vacuum series, final geometry: `convergence.at-resolution` at 0 V and
   `CONVERGENCE_ORDER_BELOW_NOMINAL` at +20 and +40 V; none at +10, +30 and +42 V.
-- Gas series: `collisions.single-ion-interval` (Qualified, every run), `regime.overlap-band`
-  (Qualified; 1e-3 and 2e-3 Torr, both models), `regime.model-below-validity` (Qualified; every
-  hard-sphere run), `ENERGY_DRIFT_EXCEEDS_BUDGET` (ValidityViolation; every hard-sphere run and
-  Langevin at 1e-3 and 2e-3 Torr, relative drift of order 0.5) and `TRAJECTORY_INCOMPLETE`
-  (hard sphere, 2e-3 Torr).
+- Gas series, as first run: `collisions.single-ion-interval` (Qualified, every run),
+  `regime.overlap-band` (Qualified; 1e-3 and 2e-3 Torr, both models), `regime.model-below-validity`
+  (Qualified; every hard-sphere run), `ENERGY_DRIFT_EXCEEDS_BUDGET` (ValidityViolation; every
+  hard-sphere run and Langevin at 1e-3 and 2e-3 Torr, relative drift of order 0.5) and
+  `TRAJECTORY_INCOMPLETE` (hard sphere, 2e-3 Torr).
 
 The energy-drift violation could not mean in a gas what its message says: a collision legitimately
 changes the ion's energy, and the drift was measured against the launch energy. **Fixed since**
-(2026-12-07): the reference is taken again after every collision, so a gas run's drift measures the
-integrator between collisions, and a re-run of this series would not carry it. The list above is
-what these runs printed when they were made.
+(2026-12-07): the reference is taken again after every collision. **The re-run of 2026-12-19
+carries no violation at all**: every gas run is Qualified only - the same codes less the energy
+drift, plus `mesh.not-in-interval` and, on the hard-sphere runs, `detector.arrivals-beyond-instrument`,
+both added to the engine since - and `TRAJECTORY_INCOMPLETE` now on hard spheres at 1e-3 Torr as
+well as 2e-3: the nominal ion strikes a tube after 6.2 us at 1e-3, and is one of the rays left in
+flight at 2e-3.
 
 ## Rough edges met while building this
 
@@ -247,12 +278,13 @@ what these runs printed when they were made.
 
 ## Caveat on the scattered panels
 
-A project review on 2026-11-14 found that per-ion collision random streams are seeded
-consecutively and are correlated (SPEC.md, review item R0). The scattered panels are
-qualitatively right, but ensemble statistics in gas (transmission, scattered counts, the share
-within 0.5 mm of the axis) should not be quoted as results until that is fixed. The vacuum
-series is not affected: with no collisions there is no random stream, and the rays come from the
-cloud seed, not the gas seed.
+A project review on 2026-11-14 found that per-ion collision random streams were seeded
+consecutively and were correlated (SPEC.md, review item R0). That was fixed (#77), and **the
+pressure tables on this page were re-measured on independent streams on 2026-12-19**; the
+reading of every table is unchanged and its counts moved by about their binomial error. The two
+stacked pressure figures and the "rays as flown" figure were not re-rendered, so the rays drawn
+in them are still the correlated streams' draws. The vacuum series is not affected: with no
+collisions there is no random stream.
 
 ## What is an assumption and what is a result
 

@@ -405,16 +405,18 @@ cross-section cannot check.
 **The scan, at the paper's four rates.** The RF frequency, the ejection q and the
 excitation are not published, so the 2002 trap's are carried over: 1 MHz, q = 0.88, and its
 excitation law at half amplitude (7.7 V at m/z 622, the low-pressure working point the
-retuning found) and at full (15.4 V). Forty-eight ions per rate, the RF ramped as one phase
-from effective q 0.82 through the stability edge to 0.94. The distributions are a spike
-with a tail, so the width is the full width at half maximum of a kernel density (0.05 u):
+retuning found) and at full (15.4 V). One hundred and forty-four ions per rate on independent
+collision streams (re-measured 2026-12-19; the first measurement had 48 and read 0.19 / 0.14 /
+0.15 / 0.15 u at 7.7 V and 0.33 / 0.22 / 0.18 / 0.25 at 15.4), the RF ramped as one phase from
+effective q 0.82 through the stability edge to 0.94. The distributions are a spike with a tail,
+so the width is the full width at half maximum of a kernel density (0.05 u):
 
 | rate | model, 7.7 V | model, 15.4 V | paper, at m/z 622 |
 | --- | --- | --- | --- |
-| 33 kDa/s | 0.19 u | 0.33 u | ~0.35 Th |
-| 67 kDa/s | 0.14 u | 0.22 u | ~0.5 Th |
-| 125 kDa/s | 0.15 u | 0.18 u | ~0.7 Th |
-| 200 kDa/s | 0.15 u | 0.25 u | ~1.0 Th |
+| 33 kDa/s | 0.20 u | 0.33 u | ~0.35 Th |
+| 67 kDa/s | 0.27 u | 0.20 u | ~0.5 Th |
+| 125 kDa/s | 0.13 u | 0.14 u | ~0.7 Th |
+| 200 kDa/s | 0.13 u | 0.28 u | ~1.0 Th |
 
 **Sharper than the instrument, and the gap grows with the rate.** In time rather than mass
 the instrument's widths are a nearly constant 5 to 10 µs of ejection spread at every rate;
@@ -506,52 +508,52 @@ the face, and the hard-sphere cross-section.
 The paper's figure 8 is a full scan of the calibration mixture (caffeine 195, MRFA 524,
 Ultramark 1022 to 1822) at 5,555 u/s, and the text says the 20 µm mechanical tolerance
 "was found to be sufficient to obtain unit resolution up to m/z 2000" at that rate. The
-model's version: a cloud of twelve ions per species, thermal at 300 K and 0.05 mm wide,
-cooled three hundred microseconds in helium, then the RF ramped as a staircase (4 µs
-steps) at the rate a 5,555 u/s scan implies for that mass, with the paper's excitation
-law (3 V + 20 mV per m/z) at 421.3 kHz. Each ion's ejection instant is read as a mass on
-the scan law; the species are flown separately, so there is no space charge.
+model's version, re-measured on 2026-12-19 with 48 ions a species on independent collision
+streams: thermal at 300 K and 0.05 mm wide, cooled three hundred microseconds in helium, then
+the RF ramped from effective q 0.82 to 0.94 at 5,555 u/s with the paper's excitation law (3 V +
+20 mV per m/z) at 421.3 kHz. Each ion's ejection instant is read as a mass on the scan; the
+species are flown separately, so there is no space charge.
 
-| m/z | ions ejected | FWHM (u, from the central half) | m/Δm | ejected at effective q |
-| --- | --- | --- | --- | --- |
-| 195.09 | 12 | 0.75 | 254 | 0.8625 |
-| 524.26 | 12 | 0.62 | 830 | 0.8674 |
-| 1421.98 | 12 | 0.64 | 2206 | 0.8685 |
-| 1521.97 | 12 | 0.54 | 2791 | 0.8687 |
+| m/z | ions ejected | FWHM (u, Gaussian of the same central half) | m/Δm | ejected at effective q | first measured, 12 ions |
+| --- | --- | --- | --- | --- | --- |
+| 195.09 | 48 | 0.50 | 390 | 0.8634 | 0.75 |
+| 524.26 | 48 | 0.55 | 958 | 0.8672 | 0.62 |
+| 1421.98 | 48 | 0.65 | 2201 | 0.8683 | 0.64 |
+| 1521.97 | 48 | 0.58 | 2644 | 0.8684 | 0.54 |
 
-**Unit resolution across the range at the paper's rate, with nothing tuned** - the widths
-sit between 0.5 and 0.75 u from m/z 195 to 1522, which is what the paper claims and what
-its figure 8 shows. Twelve ions per peak makes each width good to perhaps a quarter of
-itself; the statement that survives that is "under one u everywhere". Two things about
-the mass axis. Ions leave at an effective q of 0.862 to 0.869 rather than at the
-excitation's nominal 0.88 - the excitation captures them from below and pulls them out
-early, and a positive octupole (which the stretch supplies) is what lets an ion driven
-below its small-amplitude frequency stay in resonance as its amplitude grows - so a scan
-calibrated by the ideal formula would read 1.5 percent low. Every instrument calibrates
-its mass axis against known ions rather than from metal, so this is absorbed exactly as it
-is in practice; the drift of the ejection q with mass (0.8625 to 0.8687) is what a
-multi-point calibration curve is for. The figure is
-[`docs/figures/linear-ion-trap-spectrum.svg`](figures/linear-ion-trap-spectrum.svg).
+**Unit resolution across the range at the paper's rate, with nothing tuned** - under one u
+from m/z 195 to 1522, which is what the paper claims and what its figure 8 shows, and each
+width is good to 0.06 to 0.15 u. Two things about the mass axis. Ions leave at an effective q
+of 0.863 to 0.868 rather than at the excitation's nominal 0.88 - the excitation captures them
+from below and pulls them out early, and a positive octupole (which the stretch supplies) is
+what lets an ion driven below its small-amplitude frequency stay in resonance as its amplitude
+grows - so a scan calibrated by the ideal formula would read 1.5 percent low. Every instrument
+calibrates its mass axis against known ions rather than from metal, so this is absorbed exactly
+as it is in practice; the drift of the ejection q with mass is what a multi-point calibration
+curve is for. The figure is
+[`docs/figures/linear-ion-trap-spectrum.svg`](figures/linear-ion-trap-spectrum.svg), drawn from
+the first measurement.
 
-**The Velos claim, asked of the pressure alone, is not reproduced.** Second et al.
-attribute the Velos's higher resolution at a given scan rate to its analyzer cell's lower
-pressure (~4e-4 Torr, 5.3e-4 mbar). The same scan with only the helium pressure and the
-rate changed, twelve ions per species:
+**The Velos claim: not seen from the pressure alone, and seen once the excitation is gentler.**
+Second et al. attribute the Velos's higher resolution at a given scan rate to its analyzer
+cell's lower pressure (~4e-4 Torr, 5.3e-4 mbar). The same scan with only the helium pressure and
+the rate changed, 48 ions:
 
 | pressure | rate | m/z 524 FWHM | m/z 1522 FWHM |
 | --- | --- | --- | --- |
-| 4.0e-3 mbar | 5,555 u/s | 0.62 u | 0.54 u |
-| 5.3e-4 mbar | 5,555 u/s | 1.44 u | 0.90 u |
-| 5.3e-4 mbar | 11,111 u/s | 1.25 u | 1.20 u |
-| 4.0e-3 mbar | 11,111 u/s | 0.90 u | 0.63 u |
+| 4.0e-3 mbar | 5,555 u/s | 0.55 u | 0.58 u |
+| 5.3e-4 mbar | 5,555 u/s | 0.54 u | 0.37 u |
+| 4.0e-3 mbar | 11,111 u/s | 0.55 u | 0.57 u |
+| 5.3e-4 mbar | 11,111 u/s | 0.38 u | 0.54 u |
 
-Less gas broadens every peak here at the 2002 excitation, because the gas is what damps
-each ion's own thermal phase before the excitation grows it. **Retuning closes the gap**:
-at 5.3e-4 mbar, half the paper's excitation amplitude (6.7 V) gives 0.62 u at m/z 524 -
-the 3 mTorr width exactly - while the paper's 13.5 V gives 1.44 and twice it 1.46. The
-Velos paper compares two tuned instruments and does not itemize the retuning; this
-model says a gentler excitation is the part of it that matters for the width. Resolved
-as a working-point difference rather than a disagreement about the instrument.
+At the 2002 excitation neither makes a consistent difference. **This replaces an
+earlier finding that the lower pressure alone broadened every peak** (m/z 524 from 0.62 to 1.44
+u, twelve ions, on collision streams later found to be correlated between ions): with 96 ions
+on two seeds it is 0.57 and 0.73 u at 4e-3 mbar against 0.55 and 0.51 at 5.3e-4, and the slot
+shape of the time gives the same (`docs/device-templates.md`). **Half the excitation separates
+the two**: 0.42 and 0.39 u at 4e-3 against 0.32 and 0.27 at 5.3e-4, and 0.22 u at 48 ions. The
+Velos paper compares two tuned instruments and does not itemize the retuning; this model says a
+gentler excitation is the part that lets the lower pressure narrow the peak.
 
 **What the model does not reproduce: ejection through the slot.** With the slot cut as a
 0.25 mm channel straight through the rod, three quarters of the ions ejected toward it
@@ -923,11 +925,32 @@ adjacent rings through 10 nF; a 500 kΩ resistor chain for the DC gradient. Ship
 | --- | --- | --- | --- |
 | transmission against RF amplitude [K] | threshold: 3% at 10 Vpp, 40% at 15, 85% at 20, plateau from 25; plateau 3.3 nA of 5 nA in (65%) | 1 Torr N₂, 0.7 MHz, 16 V/cm, gramicidin, 5 nA | **threshold reproduced** — diffusive mode, nothing tuned: 0.164 / 0.578 / 0.920 / 0.976 / 0.991 at 10 / 15 / 20 / 25 / 30 Vpp against 0.05 / 0.39 / 0.85 / 0.97 / 1.00 normalized; 50 % near 14 Vpp against 16. The plateau's absolute 65 % is not compared: space charge and the inlet are not modeled. **Re-measured after the template stopped running at all**: once diffusive collection was restricted to an aligned grid face, the shipped template's detector (101.5 mm) sat inside a grid ending at a literal 102 mm and every run was refused - the numbers were first taken before that rule and were re-taken on the corrected template, moving by at most 0.013, to 0.165 / 0.583 / 0.911 / 0.973 / 0.990. **Re-measured again after the face slack (issue 59)** moved ring-83's face onto its node column: 0.1652 / 0.5831 / 0.9109 / 0.9726 / 0.9902, the same to every digit of those; at 15 Vpp the build before gives 0.58275. **Re-measured again after the field mesh was moved a tenth of a cell off the plate faces (`meshShift`)**, which is a different solve: 0.16410 / 0.57755 / 0.91956 / 0.97624 / 0.99148, against 0.16548 / 0.58396 / 0.91111 / 0.97255 / 0.99020 on the same build before the move (15 Vpp had already drifted from 0.583 to 0.584 with engine changes in between). The largest move is 0.008, at 20 Vpp; the 50 % point is still near 14 Vpp, and the run no longer carries `mesh.node-on-shared-face`. **Two validity violations ride on every amplitude**: `mobility.outside-fit` (the field passes 100 Td somewhere on the grid, 1,250 to 1,650 Td at its worst point) and `rf.quiver-exceeds-mesh` (the drive sweeps the ion 0.20 to 0.61 mm against a 0.195 mm cell, growing with amplitude) - so the cycle-averaged description is marginal exactly where the curve is steep, and the agreement is stated with that attached. Handoff §78 |
 | the same, Tolmachev's simulation [K] | same threshold, plateau 3.3 nA | same, with space charge | comparison partner, not a target |
-| low-m/z cutoff against RF frequency, m/z 118.2 [P] Fig. 3 | 50% at 425 / 485 / 565 kHz for 9.0 / 19.1 / 29.1 V/cm | 1.9 Torr, 80 Vpp, singly charged betaine | **mechanism, shape and gradient ordering reproduced; 17–22 % low in frequency** — trajectory mode, hard-sphere collisions, 20 ions a point: 50 % at ~320 / ~380 / ~470 kHz, every loss below the cutoff on a tapered ring (a realization on the per-ion collision streams made independent later, not re-measured; nor re-measured on the mesh moved a tenth of a cell since). with Langevin collisions instead the 50 % point is ~500 kHz against the measured 485, rising too slowly above it (0.75 at 600 kHz against 0.97): the two limiting collision models bracket the measured curve; log §77 |
+| low-m/z cutoff against RF frequency, m/z 118.2 [P] Fig. 3 | 50% at 425 / 485 / 565 kHz for 9.0 / 19.1 / 29.1 V/cm | 1.9 Torr, 80 Vpp, singly charged betaine | **mechanism, shape and gradient ordering reproduced; 20–26 % low in frequency** — trajectory mode, hard-sphere collisions, 200 ions a point on independent collision streams (re-measured 2026-12-19): 50 % at 314 / 383 / 450 kHz, the losses on the tapered rings (21 of 2,346 on the exit plate, over all 28 points). The first measurement, 20 ions a point, read ~320 / ~380 / ~470. With Langevin collisions instead the 50 % point is 500 kHz against the measured 485, rising too slowly above it (0.72 at 600 kHz against 0.97): the measurement lies between the two models from 500 kHz up and at or just under the Langevin curve below; log §77 |
 | cutoff frequency against m/z, six ions [P] Fig. 4 | at 19.1 V/cm: 485, 290, 195, 170, 140, 130 kHz for m/z 118, 322, 622, 922, 1522, 2122 | 1.9 Torr, 80 Vpp | not yet attempted |
 | cutoff independent of RF amplitude [P] Fig. 5 | the same curve at 60, 80, 100, 120 Vpp | 19.1 V/cm | not yet attempted |
 | the closed form [P] eq. 7 | (m/z)ₗₒw = 8 e E_DC sin A / (m_u ω² δ), δ = pitch/π = 0.318 mm, tan A = 0.25 | predicts 511 kHz for m/z 118 at 19.1 V/cm against a measured 485; 351 against 425 at 9.0; 631 against 565 at 29.1 | the analytic partner |
 | m/z transmission window, SIMION with drag [L] | "compares favourably" with the measured window of the 28-electrode funnel | 1–10 Torr | the cross-code partner; the paper is behind Wiley and only its abstract has been read |
+
+**The low-m/z cutoff's curves**, fraction of 200 ions arriving (re-measured 2026-12-19;
+m/z 118.2, 80 Vpp, 1.9 Torr, trajectory mode, hard spheres of 125 Å² unless said), with the
+measurement read off Fig. 3:
+
+| kHz | 9.0 V/cm | measured | 19.1 V/cm | Langevin | measured | 29.1 V/cm | measured |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 300 | 0.42 | 0.07 | 0.14 | 0.04 | 0.00 | 0.09 | 0.00 |
+| 350 | 0.72 | 0.15 | 0.34 | 0.08 | 0.05 | 0.14 | 0.00 |
+| 400 | 0.84 | 0.35 | 0.59 | 0.18 | 0.13 | 0.33 | 0.00 |
+| 450 | 0.96 | 0.63 | 0.75 | 0.36 | 0.31 | 0.50 | 0.06 |
+| 500 | 0.98 | 0.78 | 0.85 | 0.50 | 0.60 | 0.64 | 0.20 |
+| 550 | 1.00 | 0.94 | 0.92 | 0.62 | 0.81 | 0.76 | 0.44 |
+| 600 | 1.00 | 0.98 | 0.98 | 0.72 | 0.97 | 0.88 | 0.63 |
+
+Each is good to 0.02 to 0.035. The cross section still barely moves it: at 450 kHz and 19.1
+V/cm, 100, 125 and 150 Å² give 0.84, 0.75 and 0.74, where the collision model gives 0.75 against
+0.36. **What the better counting changes: the two models do not bracket the instrument at every
+frequency**, as was written from 20 ions a point. From 500 kHz up the measurement lies between
+them. At 450 kHz and below it lies at or a little under the polarization curve (0.31 against
+0.36, 0.13 against 0.18), and hard spheres are far above both.
 
 **Three caveats that travel with every comparison here.** The transmission measurement
 carried 5 nA of ion current, so space charge is in it and Tolmachev's simulation included
