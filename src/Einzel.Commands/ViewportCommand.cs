@@ -95,6 +95,13 @@ public sealed record ConductorSurface(
     /// </para>
     /// </remarks>
     public IReadOnlyList<IReadOnlyList<double>> RimsMm { get; init; } = [];
+
+    /// <summary>The electrode this is a surface of, and everything it holds.</summary>
+    /// <remarks>
+    /// Null only for a surface made by hand. A board's pieces and a mirror image carry the same
+    /// one, since they are one electrode.
+    /// </remarks>
+    public ElectrodeHolding? Holding { get; init; }
 }
 
 /// <summary>Where a flight begins and where it is caught.</summary>
@@ -264,6 +271,13 @@ public sealed record ViewportOutcome(
     /// </remarks>
     public double? PotentialKneeVolts => Shading.Knee(DrawnConductors(Conductors));
 
+    /// <summary>The field the scene was drawn from, for cutting it open; null for a scene made another way.</summary>
+    /// <remarks>
+    /// Kept so that moving a cutting plane reads a field already solved. Not part of what a
+    /// scene says: a frame of a watched run has none, and nothing writes it out.
+    /// </remarks>
+    internal FieldProbe? Probe { get; init; }
+
     /// <summary>The conductors that have anything to draw: what the scale is taken over.</summary>
     /// <param name="conductors">Every conductor surface.</param>
     /// <returns>Those with at least one triangle.</returns>
@@ -315,8 +329,9 @@ public static class ViewportCommand
         ArgumentOutOfRangeException.ThrowIfLessThan(samplesPerPath, 2);
 
         var absolute = Path.GetFullPath(modelPath);
+        var text = File.ReadAllText(absolute);
         var validation = ModelValidator.Validate(
-            Io.ModelJson.Parse(File.ReadAllText(absolute)), null, Path.GetDirectoryName(absolute));
+            Io.ModelJson.Parse(text), null, Path.GetDirectoryName(absolute));
 
         if (!validation.IsValid)
         {
@@ -324,14 +339,23 @@ public static class ViewportCommand
         }
 
         var model = validation.Model!;
+        var probe = Assembled(model, absolute, text);
+
+        return Scene(model, absolute, probe, samplesPerPath, densityAtSeconds) with { Probe = probe };
+    }
+
+    /// <summary>Draws a model through a field already assembled.</summary>
+    private static ViewportOutcome Scene(
+        CompiledModel model, string absolute, FieldProbe probe, int samplesPerPath, double? densityAtSeconds)
+    {
         var warnings = new List<ValidityWarning>();
 
         // The field's own warnings ride out with the picture, because a viewport is a
         // number a person reads with their eyes: a bundle drawn through a field that
         // never converged looks exactly like one drawn through a field that did.
-        var (field, built) = Assembled(model);
+        var field = probe.Field;
 
-        warnings.AddRange(built);
+        warnings.AddRange(probe.Warnings);
 
         var mode = TransportModes.All.FirstOrDefault(
             m => string.Equals(m.Name, model.TransportMode, StringComparison.Ordinal));
@@ -563,11 +587,11 @@ public static class ViewportCommand
     }
 
     /// <summary>The model's field and what its solves said, timed as a phase.</summary>
-    private static (IElectrostaticField Field, IReadOnlyList<ValidityWarning> Warnings) Assembled(CompiledModel model)
+    private static FieldProbe Assembled(CompiledModel model, string absolute, string text)
     {
         using var timed = PhaseClock.Time("field");
 
-        return FieldAssembly.BuildReported(model);
+        return FieldProbe.Assemble(model, absolute, text);
     }
 
     /// <summary>
@@ -1403,8 +1427,10 @@ public static class ViewportCommand
             high = high is { } h ? Math.Max(h, potential) : potential;
         }
 
-        foreach (var element in model.Fields)
+        for (var index = 0; index < model.Fields.Count; index++)
         {
+            var element = model.Fields[index];
+
             if (element.Solve is { } plane)
             {
                 // A prism has to stop somewhere and the model does not say where: a
@@ -1438,8 +1464,9 @@ public static class ViewportCommand
                 }
 
                 var drawn = new List<Drawn>();
+                var holdings = ViewportElectrodes.Of(plane, index);
 
-                foreach (var electrode in plane.Electrodes)
+                foreach (var (electrode, holding) in plane.Electrodes.Zip(holdings))
                 {
                     // A printed board has no interior, so the level-set extraction every
                     // other shape goes through finds nothing - which is how the planar
@@ -1453,7 +1480,7 @@ public static class ViewportCommand
                             Cover(potential + electrode.DriveAmplitude);
                             Cover(potential - electrode.DriveAmplitude);
 
-                            drawn.Add(new Drawn(electrode.Name, potential, electrode.DriveAmplitude, mesh, edges));
+                            drawn.Add(new Drawn(holding, potential, electrode.DriveAmplitude, mesh, edges));
                         }
 
                         continue;
@@ -1471,7 +1498,7 @@ public static class ViewportCommand
 
                     if (solid.TriangleCount > 0)
                     {
-                        drawn.Add(new Drawn(electrode.Name, electrode.Potential, electrode.DriveAmplitude, solid, rims));
+                        drawn.Add(new Drawn(holding, electrode.Potential, electrode.DriveAmplitude, solid, rims));
                     }
                 }
 
@@ -1481,8 +1508,9 @@ public static class ViewportCommand
             if (element.Solve3D is { } volume)
             {
                 var drawn = new List<Drawn>();
+                var holdings = ViewportElectrodes.Of(volume, index);
 
-                foreach (var electrode in volume.Electrodes)
+                foreach (var (electrode, holding) in volume.Electrodes.Zip(holdings))
                 {
                     Cover(electrode.Potential);
                     Cover(electrode.Potential + electrode.DriveAmplitude);
@@ -1536,7 +1564,7 @@ public static class ViewportCommand
                     // surface, so there is no open end to edge.
                     if (mesh!.TriangleCount > 0)
                     {
-                        drawn.Add(new Drawn(electrode.Name, electrode.Potential, electrode.DriveAmplitude, mesh, NoRims));
+                        drawn.Add(new Drawn(holding, electrode.Potential, electrode.DriveAmplitude, mesh, NoRims));
                     }
                 }
 
@@ -1596,7 +1624,7 @@ public static class ViewportCommand
     }
 
     /// <summary>One conductor surface on its way out, before the reflection is taken.</summary>
-    /// <param name="Name">The electrode's declared name.</param>
+    /// <param name="Holding">The electrode it is a surface of.</param>
     /// <param name="Potential">What this surface holds, in volts.</param>
     /// <param name="Amplitude">Its drive amplitude, in volts.</param>
     /// <param name="Mesh">The surface, in meters.</param>
@@ -1604,7 +1632,7 @@ public static class ViewportCommand
     /// The edges of its open ends, each as x, y, z triples in meters; none for a closed surface.
     /// </param>
     private sealed record Drawn(
-        string Name, double Potential, double Amplitude, SurfaceMesh Mesh, IReadOnlyList<double[]> Rims);
+        ElectrodeHolding Holding, double Potential, double Amplitude, SurfaceMesh Mesh, IReadOnlyList<double[]> Rims);
 
     /// <summary>What a closed surface has for rims.</summary>
     private static readonly IReadOnlyList<double[]> NoRims = [];
@@ -1630,7 +1658,7 @@ public static class ViewportCommand
     {
         foreach (var d in drawn)
         {
-            surfaces.Add(Surface(d.Name, d.Potential, d.Amplitude, d.Mesh, d.Rims));
+            surfaces.Add(Surface(d.Holding, d.Potential, d.Amplitude, d.Mesh, d.Rims));
         }
 
         if (reflectAboutX is not { } plane)
@@ -1642,7 +1670,7 @@ public static class ViewportCommand
         foreach (var d in drawn)
         {
             surfaces.Add(Surface(
-                d.Name, d.Potential, d.Amplitude, Mirrored(d.Mesh, plane), [.. d.Rims.Select(rim => Mirrored(rim, plane))]));
+                d.Holding, d.Potential, d.Amplitude, Mirrored(d.Mesh, plane), [.. d.Rims.Select(rim => Mirrored(rim, plane))]));
         }
     }
 
@@ -2160,8 +2188,8 @@ public static class ViewportCommand
 
     /// <summary>A mesh in meters, as a conductor in millimeters.</summary>
     private static ConductorSurface Surface(
-        string name, double potential, double amplitude, SurfaceMesh mesh, IReadOnlyList<double[]> rims) =>
-        new(name,
+        ElectrodeHolding holding, double potential, double amplitude, SurfaceMesh mesh, IReadOnlyList<double[]> rims) =>
+        new(holding.Name,
             potential,
             amplitude,
             [.. mesh.Vertices.Select(v => v * 1e3)],
@@ -2170,6 +2198,7 @@ public static class ViewportCommand
         {
             // Scaled exactly as the vertices are, so a rim's points are the mesh's own.
             RimsMm = [.. rims.Select(rim => (IReadOnlyList<double>)[.. rim.Select(v => v * 1e3)])],
+            Holding = holding,
         };
 
     /// <summary>Flies one ion and returns its path, sampled for display.</summary>

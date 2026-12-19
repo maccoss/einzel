@@ -84,6 +84,20 @@ public sealed partial class MainWindow : Window, IDisposable
     /// <summary>Where the drag in progress began.</summary>
     private Avalonia.Point _dragStart;
 
+    /// <summary>Whether the mouse has gone far enough since the press to be dragging.</summary>
+    private bool _dragging;
+
+    /// <summary>The cutting plane asked for, made one at a time as it is moved.</summary>
+    private readonly CutControl _cut = new();
+
+    private readonly Coalescing _cutting;
+
+    /// <summary>Set while the cut bar is being filled in, so that filling it in asks for nothing.</summary>
+    private bool _fillingCut;
+
+    /// <summary>The electrode clicked and the ones hidden.</summary>
+    private readonly ElectrodeSelection _electrodes = new();
+
     /// <summary>The point of the instrument a turning drag turns about: what was under the cursor when it began.</summary>
     private (double X, double Y, double Z)? _pivot;
 
@@ -140,6 +154,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _legend = this.FindControl<ItemsControl>("Legend")!;
 
         _redraw = new Coalescing(DrawOnceAsync);
+        _cutting = new Coalescing(CutOnceAsync);
         _redraw.BusyChanged += (_, _) => UpdateControls();
 
         // Each of the three long runs closes the tree while it runs: what it runs is the
@@ -191,6 +206,13 @@ public sealed partial class MainWindow : Window, IDisposable
                 view.ConductorOpacity = _opacity;
             }
         };
+
+        WireCut();
+
+        _electrodes.Changed += (_, _) => ShowElectrode();
+        this.FindControl<Button>("HideElectrode")!.Click += (_, _) => _electrodes.Hide();
+        this.FindControl<Button>("HideElectrodeGroup")!.Click += (_, _) => _electrodes.HideGroup();
+        this.FindControl<Button>("ShowElectrodes")!.Click += (_, _) => _electrodes.ShowAll();
 
         _watch.Click += (_, _) => _ = WatchAsync();
         _stop.Click += (_, _) =>
@@ -475,6 +497,9 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             _host.Children.Clear();
             _view = null;
+            _electrodes.Show(null);
+            _cut.Forget();
+            this.FindControl<ToggleButton>("CutOpen")!.IsChecked = false;
         }
 
         // The legend describes the picture, and there is none until the new model draws.
@@ -594,22 +619,43 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
-        Draw(path, outcome);
+        // The new scene's own cut, made before it is drawn, so the two arrive together.
+        ViewportCut? cut = null;
+
+        if (_cut.On)
+        {
+            try
+            {
+                cut = await Task.Run(_cut.Making(outcome, Matrix())).ConfigureAwait(true);
+            }
+            catch (Exception refused)
+            {
+                _status.Text = "Could not cut this model: " + Reason(refused);
+            }
+
+            if (!ReferenceEquals(session, _session))
+            {
+                return;
+            }
+        }
+
+        Draw(path, outcome, cut);
         _current = true;
     }
 
     /// <summary>Puts a measured scene into the window.</summary>
     /// <param name="modelPath">The model document that was drawn.</param>
     /// <param name="outcome">What the command layer produced.</param>
+    /// <param name="cut">The plane it is drawn cut open on, or null.</param>
     /// <remarks>
     /// On the UI thread, and separate from the measuring so that the split between what is
     /// computed and what is displayed is visible rather than implied.
     /// </remarks>
-    private void Draw(string modelPath, ViewportOutcome outcome)
+    private void Draw(string modelPath, ViewportOutcome outcome, ViewportCut? cut)
     {
         if (_view is null)
         {
-            _view = new SceneView { Scene = outcome, View = _angles, ConductorOpacity = _opacity };
+            _view = new SceneView { Scene = outcome, View = _angles, ConductorOpacity = _opacity, Cut = cut };
             _host.Children.Add(_view);
 
             // Over the viewport, so it is never hidden by the instrument and never takes a click.
@@ -617,8 +663,12 @@ public sealed partial class MainWindow : Window, IDisposable
         }
         else
         {
-            _view.Replace(outcome);
+            _view.Replace(outcome, cut);
         }
+
+        _electrodes.Show(outcome);
+        _cut.Show(cut);
+        ShowCut();
 
         _heading.Text = string.Create(
             CultureInfo.InvariantCulture,
@@ -646,7 +696,7 @@ public sealed partial class MainWindow : Window, IDisposable
     /// </remarks>
     private void ShowLegend(ViewportOutcome? outcome)
     {
-        var rows = LegendRow.RowsFor(outcome);
+        var rows = LegendRow.RowsFor(outcome, outcome is null ? null : _cut.Cut);
 
         _legend.ItemsSource = rows;
         _legend.IsVisible = rows.Count > 0;
@@ -1117,6 +1167,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _dragStart = point.Position;
         _dragFrom = point.Position;
+        _dragging = false;
 
         // A turn is about what the cursor is on when it begins, and stays about it for the
         // whole drag: found once here, since the point is the model's and does not move.
@@ -1139,6 +1190,14 @@ public sealed partial class MainWindow : Window, IDisposable
         var at = e.GetPosition(_host);
         var width = Math.Max(1.0, _host.Bounds.Width);
         var height = Math.Max(1.0, _host.Bounds.Height);
+
+        // A hand is not quite still during a click, and a click must not turn the picture.
+        if (!_dragging && ViewportGestures.IsClick(_dragStart.X, _dragStart.Y, at.X, at.Y))
+        {
+            return;
+        }
+
+        _dragging = true;
 
         switch (_drag)
         {
@@ -1180,6 +1239,13 @@ public sealed partial class MainWindow : Window, IDisposable
 
             // One box for each press of the button, so the next drag turns the picture again.
             _zoomBox.IsChecked = false;
+        }
+        else if (_dragFrom is not null && _drag == ViewportDrag.Turn && !_dragging && _view is { } clicked)
+        {
+            var (x, y) = ViewportGestures.Clip(
+                _dragStart.X, _dragStart.Y, _host.Bounds.Width, _host.Bounds.Height);
+
+            _electrodes.Click(clicked.ElectrodeAt(x, y));
         }
 
         EndDrag();
@@ -1244,6 +1310,143 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             view.Fit(view.View);
         }
+    }
+
+    /// <summary>Connects the cut button and its bar.</summary>
+    private void WireCut()
+    {
+        var open = this.FindControl<ToggleButton>("CutOpen")!;
+        var plane = this.FindControl<ComboBox>("CutPlane")!;
+        var offset = this.FindControl<Slider>("CutOffset")!;
+
+        plane.ItemsSource = CutControl.Planes;
+
+        open.IsCheckedChanged += (_, _) =>
+        {
+            _cut.Open(open.IsChecked == true);
+            _ = _cutting.RequestAsync();
+        };
+
+        plane.SelectionChanged += (_, _) =>
+        {
+            if (!_fillingCut && plane.SelectedItem is string chosen)
+            {
+                _cut.Choose(chosen);
+                _ = _cutting.RequestAsync();
+            }
+        };
+
+        offset.ValueChanged += (_, e) =>
+        {
+            if (!_fillingCut)
+            {
+                _cut.Move(e.NewValue);
+                _ = _cutting.RequestAsync();
+            }
+        };
+
+        this.FindControl<Button>("CutOtherSide")!.Click += (_, _) =>
+        {
+            _cut.TurnRound();
+            _ = _cutting.RequestAsync();
+        };
+    }
+
+    /// <summary>Makes the cut now asked for and draws it.</summary>
+    /// <remarks>In the background and one at a time, so a slider being dragged is followed and never queued.</remarks>
+    private async Task CutOnceAsync()
+    {
+        if (_view is not { Scene: { } scene } view)
+        {
+            return;
+        }
+
+        ViewportCut? cut;
+
+        try
+        {
+            cut = await Task.Run(_cut.Making(scene, Matrix())).ConfigureAwait(true);
+        }
+        catch (Exception refused)
+        {
+            _status.Text = "Could not cut this model: " + Reason(refused);
+            return;
+        }
+
+        // A redraw meanwhile has drawn another scene and made that scene's cut itself.
+        if (!ReferenceEquals(view, _view) || !ReferenceEquals(view.Scene, scene) || _redraw.Busy)
+        {
+            return;
+        }
+
+        _cut.Show(cut);
+        view.Cut = _cut.Cut;
+        ShowCut();
+        ShowLegend(scene);
+    }
+
+    /// <summary>The matrix the picture is drawn with now, or null before there is one.</summary>
+    private double[]? Matrix() =>
+        _view is { Bounds: { Width: > 0.0, Height: > 0.0 } bounds } view ? view.CurrentMatrix(bounds.Width / bounds.Height) : null;
+
+    /// <summary>Fills in the bar from the cut now drawn.</summary>
+    private void ShowCut()
+    {
+        this.FindControl<DockPanel>("CutBar")!.IsVisible = _cut.Cut is not null;
+
+        if (_cut.Cut is not { } cut)
+        {
+            return;
+        }
+
+        _fillingCut = true;
+
+        try
+        {
+            var slider = this.FindControl<Slider>("CutOffset")!;
+
+            slider.Minimum = cut.LowestOffsetMm;
+            slider.Maximum = cut.HighestOffsetMm;
+            slider.SmallChange = (cut.HighestOffsetMm - cut.LowestOffsetMm) / 200.0;
+            slider.LargeChange = (cut.HighestOffsetMm - cut.LowestOffsetMm) / 20.0;
+
+            // Left where the hand has it while more moves are owed, or it would jump back.
+            if (_cut.OffsetMm is null)
+            {
+                slider.Value = cut.OffsetMm;
+            }
+
+            this.FindControl<ComboBox>("CutPlane")!.SelectedItem = cut.Plane;
+            this.FindControl<TextBlock>("CutText")!.Text = _cut.Text;
+        }
+        finally
+        {
+            _fillingCut = false;
+        }
+    }
+
+    /// <summary>Shows the electrode clicked and what is hidden, over the picture's corner.</summary>
+    /// <remarks>What they say is <see cref="ElectrodeSelection"/>'s; this only puts it on the screen.</remarks>
+    private void ShowElectrode()
+    {
+        if (_view is { } view && !ReferenceEquals(view.HiddenElectrodes, _electrodes.Hidden))
+        {
+            view.HiddenElectrodes = _electrodes.Hidden;
+        }
+
+        var selected = _electrodes.Selected;
+
+        this.FindControl<Border>("ElectrodeCard")!.IsVisible = selected is not null || _electrodes.HiddenText is not null;
+        this.FindControl<StackPanel>("ElectrodeDetails")!.IsVisible = selected is not null;
+        Text("ElectrodeName", selected?.Name ?? string.Empty);
+        Text("ElectrodeHolds", selected is null ? string.Empty : string.Join(Environment.NewLine, selected.Lines()));
+
+        var group = this.FindControl<Button>("HideElectrodeGroup")!;
+        group.Content = _electrodes.GroupText;
+        group.IsVisible = _electrodes.GroupText is not null;
+
+        this.FindControl<DockPanel>("ElectrodesHidden")!.IsVisible = _electrodes.HiddenText is not null;
+        Text("HiddenElectrodes", _electrodes.HiddenText ?? string.Empty);
     }
 
     /// <summary>Hides the panels either side of the picture, or puts them back.</summary>

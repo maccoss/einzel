@@ -39,6 +39,22 @@ public static class ViewportGestures
     /// </remarks>
     public const double SmallestBoxPixels = 6.0;
 
+    /// <summary>How far, in pixels, the mouse may wander between a press and a release and still be a click.</summary>
+    /// <remarks>
+    /// Below it nothing turns or moves: a click asks what an electrode is, and answering it with
+    /// the instrument a degree round from where it was would be an answer nobody asked for.
+    /// </remarks>
+    public const double ClickPixels = 4.0;
+
+    /// <summary>Whether the mouse is still close enough to where it was pressed to be a click.</summary>
+    /// <param name="fromX">Where it was pressed, in pixels.</param>
+    /// <param name="fromY">Where it was pressed, in pixels.</param>
+    /// <param name="toX">Where it is.</param>
+    /// <param name="toY">Where it is.</param>
+    /// <returns>True within <see cref="ClickPixels"/>.</returns>
+    public static bool IsClick(double fromX, double fromY, double toX, double toY) =>
+        Math.Sqrt(((toX - fromX) * (toX - fromX)) + ((toY - fromY) * (toY - fromY))) < ClickPixels;
+
     /// <summary>How much a double click on the instrument enlarges it.</summary>
     public const double DoubleClickZoom = 2.5;
 

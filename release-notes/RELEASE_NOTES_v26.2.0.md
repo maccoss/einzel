@@ -42,7 +42,9 @@ If you know SIMION, start with
   the wheel zooms toward the cursor; Ctrl-drag, or **Zoom box** and a drag, enlarges a
   rectangle; a double click on the instrument centers and enlarges that spot, and on the
   background fits it all again; right-drag or Shift-drag moves the picture; **Picture only**
-  hides the side panels. Hover over the gesture hint in the toolbar for the list.
+  hides the side panels. Click an electrode to see its name and what it holds, and to hide it
+  (`einzel render still --hide` on the command line). **Cut** opens the instrument on a plane you
+  can slide and colors the plane by the potential there (`--cut`). Hover over the gesture hint in the toolbar for the list.
 
 It ships 23 device templates (lenses, quadrupoles, funnels, linear, 3-D and orbital traps, a
 trapped-ion-mobility analyzer, reflecting time-of-flight analyzers) and 44 worked examples.

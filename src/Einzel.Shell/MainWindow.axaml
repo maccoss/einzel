@@ -130,6 +130,8 @@
                       ToolTip.Tip="Hide the panels either side and give the picture the whole window" />
         <Border Width="1" Background="#3A3A3A" />
         <ToggleButton x:Name="Transparent" Content="See through metal" MinWidth="150" />
+        <ToggleButton x:Name="CutOpen" Content="Cut" MinWidth="52"
+                      ToolTip.Tip="Cut the instrument open on a plane and color the plane by the potential there" />
         <Border Width="1" Background="#3A3A3A" />
         <!--
           The other half of the window's purpose: not only seeing the instrument, but
@@ -157,9 +159,9 @@
           The gestures said once, where they are used. They worked in the WPF viewport and
           nothing there said so; a gesture nobody knows about is not a capability.
         -->
-        <TextBlock Text="drag to turn  ·  wheel to zoom  ·  double-click to enlarge  ·  more..."
+        <TextBlock Text="click an electrode to ask about it  ·  drag to turn  ·  wheel to zoom  ·  more..."
                    FontSize="11" Foreground="#8A8A8A" VerticalAlignment="Center"
-                   ToolTip.Tip="Drag: turn the instrument about the spot under the cursor.&#x0a;Right-drag or Shift-drag: move the picture.&#x0a;Wheel: zoom toward the cursor.&#x0a;Ctrl-drag, or Zoom box and then drag: enlarge a rectangle.&#x0a;Double click on the instrument: bring that spot to the middle and enlarge it.&#x0a;Double click on the background, or Fit: fit the whole instrument again." />
+                   ToolTip.Tip="Click an electrode: its name and what it holds, and a button to hide it.&#x0a;Drag: turn the instrument about the spot under the cursor.&#x0a;Right-drag or Shift-drag: move the picture.&#x0a;Wheel: zoom toward the cursor.&#x0a;Ctrl-drag, or Zoom box and then drag: enlarge a rectangle.&#x0a;Double click on the instrument: bring that spot to the middle and enlarge it.&#x0a;Double click on the background, or Fit: fit the whole instrument again." />
       </WrapPanel>
     </Border>
 
@@ -263,6 +265,23 @@
         the picture already applies. Rows appear only where they mean something, so a
         diffusive model shows no energy scale.
       -->
+      <!--
+        Where the cut is. Under the picture with the scales, since it is moved while looking at
+        them, and only there while the instrument is cut.
+      -->
+      <DockPanel x:Name="CutBar" DockPanel.Dock="Bottom" Margin="10,2,10,0" IsVisible="False">
+        <ComboBox x:Name="CutPlane" DockPanel.Dock="Left" MinWidth="64" MinHeight="26" Padding="8,2"
+                  Background="#E4E8EC" Foreground="#202830"
+                  AutomationProperties.Name="Cutting plane" ToolTip.Tip="The plane to cut on" />
+        <Button x:Name="CutOtherSide" DockPanel.Dock="Right" Content="Other side" Margin="8,0,0,0"
+                Background="#E4E8EC" Foreground="#202830"
+                ToolTip.Tip="Keep the metal on the other side of the plane" />
+        <TextBlock x:Name="CutText" DockPanel.Dock="Right" Width="104" FontSize="12" Foreground="#303840"
+                   TextAlignment="Right" VerticalAlignment="Center" />
+        <Slider x:Name="CutOffset" Margin="10,0" VerticalAlignment="Center"
+                AutomationProperties.Name="Cutting plane position" />
+      </DockPanel>
+
       <ItemsControl x:Name="Legend" DockPanel.Dock="Bottom" Margin="10,6" IsVisible="False">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="shell:LegendRow">
@@ -283,7 +302,41 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
-      <Panel x:Name="ViewportHost" />
+      <Grid>
+        <Panel x:Name="ViewportHost" />
+
+        <!--
+          The electrode clicked: its name, what it holds, and the way to take it out of the
+          picture. Beside the viewport's panel rather than in it, so opening another model
+          does not clear it away and a click on its buttons is not a click on the picture.
+          While anything is hidden the line that says so stays, whatever is selected: a
+          drawing with metal missing has to say what is missing.
+        -->
+        <Border x:Name="ElectrodeCard" IsVisible="False"
+                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" MaxWidth="360"
+                Background="#F2FFFFFF" BorderBrush="#C9CFD4" BorderThickness="1" CornerRadius="4" Padding="10,8">
+          <StackPanel Spacing="6">
+            <StackPanel x:Name="ElectrodeDetails" Spacing="4">
+              <SelectableTextBlock x:Name="ElectrodeName" FontSize="14" FontWeight="SemiBold" Foreground="#202830" TextWrapping="Wrap" />
+              <SelectableTextBlock x:Name="ElectrodeHolds" FontSize="12" Foreground="#303840" TextWrapping="Wrap" />
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button x:Name="HideElectrode" Content="Hide" MinWidth="56"
+                        Background="#E4E8EC" Foreground="#202830"
+                        ToolTip.Tip="Leave this electrode out of the picture. The field and the flights are unchanged." />
+                <Button x:Name="HideElectrodeGroup" IsVisible="False"
+                        Background="#E4E8EC" Foreground="#202830"
+                        ToolTip.Tip="Leave this electrode and the others of its set out of the picture" />
+              </StackPanel>
+            </StackPanel>
+            <DockPanel x:Name="ElectrodesHidden" IsVisible="False">
+              <Button x:Name="ShowElectrodes" DockPanel.Dock="Right" Content="Show all" Margin="8,0,0,0"
+                      Background="#E4E8EC" Foreground="#202830" />
+              <SelectableTextBlock x:Name="HiddenElectrodes" FontSize="11" Foreground="#505860"
+                                   TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
     </DockPanel>
 
       <GridSplitter Grid.Column="3" Background="#3A3A3A" />

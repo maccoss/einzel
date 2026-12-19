@@ -683,10 +683,23 @@ public sealed class FieldProbe
             throw new EinzelException(validation.Errors);
         }
 
-        var model = validation.Model!;
+        return Assemble(validation.Model!, absolute, modelText);
+    }
+
+    /// <summary>Assembles the field of a model already validated.</summary>
+    /// <param name="model">The model.</param>
+    /// <param name="absolutePath">Where its document is.</param>
+    /// <param name="modelText">The document it was compiled from, for the hash.</param>
+    /// <returns>A probe over its field.</returns>
+    /// <remarks>
+    /// For a command that needs the field for its own work and hands it on to be asked about, so
+    /// that asking does not solve it again: the viewport draws a scene and then cuts it.
+    /// </remarks>
+    internal static FieldProbe Assemble(CompiledModel model, string absolutePath, string modelText)
+    {
         var (field, warnings, leaves) = FieldAssembly.BuildMapped(model);
 
-        return new FieldProbe(model, field, warnings, leaves, absolute, Einzel.Commands.ModelHash.Of(modelText));
+        return new FieldProbe(model, field, warnings, leaves, absolutePath, Einzel.Commands.ModelHash.Of(modelText));
     }
 
     /// <summary>The box the model's bounded elements occupy, in millimeters, when there is one.</summary>

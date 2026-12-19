@@ -9517,3 +9517,79 @@ Two findings from Stage 1 that bear on the spec:
   cannot reach the gate below about 45 - and the rows it printed are still compared. An
   estimate over the gate at an ordinary rate still fails, as does exit 3 from anything else
   (`EstimateMayExitThreeOnlyOnASlowMachine`).
+
+- **Clicking an electrode in the window says what it is, and electrodes can be hidden.** The
+  first half existed: the turn about the cursor had taught the viewport which surface is under a
+  place on the screen. A click now shows the electrode's name and what it holds, with buttons to
+  hide it, or the whole stack where it is one ring of one, and a line that says what is hidden
+  for as long as anything is. `einzel render still --hide <name>`, repeatable, does the same for a
+  picture, and its `--json` lists what every electrode holds.
+
+  **What it holds is every supply and every phase**, worked out from the compiled electrode
+  (`ElectrodeHolding`) and carried on each drawn surface from the one place surfaces are made.
+  The number beside an electrode's color is its first supply's amplitude, which on the
+  traveling-wave guide or a trap's endcap is one of two. **Hiding moves nothing else**: colors,
+  legend, frame, field and flights are the whole instrument's.
+
+  `ViewportElectrodesTests` (20) and `ElectrodeSelectionTests` (5). Which electrode a click names
+  is checked against the declared shape at the point picked, over a grid of 960 clicks on the
+  lens with nothing hidden, the first tube and the middle one. **Nineteen deliberate breaks,
+  each failing a test, three of them not at first**: colors taken from what is left (the test
+  hid the only electrode off ground, and gray is gray on any scale), a cross-section's outlines
+  left behind (asked of the function and not of the picture), and a still that ignored `--hide`
+  (the files differed in the text that said it had been obeyed). Checked in a live window, where
+  looking at it changed two wordings: a phase of "-1.5 of a cycle" reads as 0.5, and the stack's
+  button names the stack.
+
+  **Found on the way, in the format page**: it said a ramp starts from "the value in force before"
+  its phase. A phase does not inherit what the one before it set; it starts from the model's own
+  value, which is what the engine has always done and the page now says. **Not done**: marking
+  the selected electrode in the picture.
+
+- **The instrument can be cut open on a plane, and the plane is colored by the potential.**
+  The last of the viewport requests left open in SPEC's R4 but two. **Cut** in the window takes
+  the metal away on the viewer's side of an `xy`, `xz` or `yz` plane, with a slider along the
+  normal and a button for the other side; `einzel render still --cut yz --offset-mm 48` is the same
+  picture.
+
+  Sampled by the code behind `render surface` and painted on the electrodes' scale, lit evenly,
+  so a color on the plane is the legend's. A scene now keeps the field it was drawn from, so a
+  cut solves nothing (asserted by counting field assemblies: one for a drawing and two cuts).
+  The window's shader gained a color a vertex; a mesh with none uploads what it did.
+
+  `ViewportCutTests` (20) and `CutControlTests` (5). The plane's colors are checked against a
+  uniform field's formula; the metal kept on the two sides of a plane sums to the whole by area
+  to 1e-12, electrode by electrode; the lens's section is its declared rectangles within a cell;
+  2,400 clicks name the electrode whose declared shape is there. **Twenty-five deliberate breaks,
+  each failing a test, two of them not at first**: cross-section outlines left whole (asked of the
+  function and not of the picture) and the room round a model with nothing solved.
+
+  **What looking at it changed**, none of it visible to a test first: the plane on the scene's
+  range was pale (778 V where the rods hold 500); over the solve's whole box it ran off the
+  window; the source's mark was half buried; on the other side the equipotentials were on the back
+  of the plane; and the middle of the three-section trap misses its ions by 2.4 mm.
+
+  **Found on the way and not changed**: that 778 V is in every picture of the C-trap, cut or not.
+  The range the uncut picture's equipotentials are spaced over includes the interpolant read
+  inside metal, where it carries the outside field on, so the levels are spread past anything the
+  electrodes hold and fewer of them are drawn (7 of 12). **Not done**: a tilted plane, the field
+  strength as the color, an instant other than the first.
+
+- **A test of how many evaluations a study runs at once no longer fails on a machine too busy to
+  start them.** `StudyInFlightTests` waited 200 ms for the other evaluations to arrive, and a
+  Windows runner read 1 of 3 on a change nowhere near it. Too many at once is the driver's doing
+  and is still reported at once; too few is asked again with a longer wait, and believed after ten
+  seconds with no arrival. With every arrival staggered by up to 1.2 s the old test fails three of
+  its five cases and the new one none; a driver that runs one at a time, or one too many, still
+  fails. No engine code changed.
+
+- **The memory-protocol test that needs a progress line fills its own pipe no longer, and the
+  account given of it twice was wrong.** `SayingWhereACaseHasGotToMovesNoReading` failed again on a
+  Windows runner with no line written during the measurement, after the change that makes the
+  build wait for one. The second thread was not short of processor time: it was stopped in a
+  write. A Windows pipe holds about four kilobytes, a line is 250 bytes, and at a line every five
+  milliseconds some twenty of them fill it whenever the test host is kept from reading, so both 5 s
+  waits ran out - 14 s for the test, and the eighteen lines of the earlier failure fit the same
+  size. A host made to read 12 s late reproduces it exactly (13 s, 20 lines, none measured). A
+  line now comes every quarter of a second, and the wait is for two, since the first may have been
+  composed before the measurement began. With the same late host it passes. No engine code changed.

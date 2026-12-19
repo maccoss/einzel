@@ -28,7 +28,7 @@ public readonly record struct Mesh(uint Vao, uint Vbo, uint Ebo, int Count, floa
     {
         ArgumentNullException.ThrowIfNull(mesh);
 
-        return Upload(api, mesh.VerticesMm, mesh.Normals, mesh.Triangles, (float)mesh.R, (float)mesh.G, (float)mesh.B);
+        return Upload(api, mesh.VerticesMm, mesh.Normals, mesh.Triangles, mesh.Colors, (float)mesh.R, (float)mesh.G, (float)mesh.B);
     }
 
     private static unsafe Mesh Upload(
@@ -36,6 +36,7 @@ public readonly record struct Mesh(uint Vao, uint Vbo, uint Ebo, int Count, floa
         IReadOnlyList<double> verticesMm,
         IReadOnlyList<double> normals,
         IReadOnlyList<int> triangles,
+        IReadOnlyList<double>? colors,
         float r,
         float g,
         float b)
@@ -43,16 +44,27 @@ public readonly record struct Mesh(uint Vao, uint Vbo, uint Ebo, int Count, floa
         ArgumentNullException.ThrowIfNull(api);
 
         var vertices = verticesMm.Count / 3;
-        var interleaved = new float[vertices * 6];
+
+        // A color a vertex only where the picture gives one, which a cutting plane does: a
+        // trap's metal is most of a million vertices of one color each electrode.
+        var stride = colors is null ? 6 : 9;
+        var interleaved = new float[vertices * stride];
 
         for (var v = 0; v < vertices; v++)
         {
-            interleaved[(v * 6) + 0] = (float)verticesMm[(v * 3) + 0];
-            interleaved[(v * 6) + 1] = (float)verticesMm[(v * 3) + 1];
-            interleaved[(v * 6) + 2] = (float)verticesMm[(v * 3) + 2];
-            interleaved[(v * 6) + 3] = (float)normals[(v * 3) + 0];
-            interleaved[(v * 6) + 4] = (float)normals[(v * 3) + 1];
-            interleaved[(v * 6) + 5] = (float)normals[(v * 3) + 2];
+            interleaved[(v * stride) + 0] = (float)verticesMm[(v * 3) + 0];
+            interleaved[(v * stride) + 1] = (float)verticesMm[(v * 3) + 1];
+            interleaved[(v * stride) + 2] = (float)verticesMm[(v * 3) + 2];
+            interleaved[(v * stride) + 3] = (float)normals[(v * 3) + 0];
+            interleaved[(v * stride) + 4] = (float)normals[(v * 3) + 1];
+            interleaved[(v * stride) + 5] = (float)normals[(v * 3) + 2];
+
+            if (colors is not null)
+            {
+                interleaved[(v * stride) + 6] = (float)colors[(v * 3) + 0];
+                interleaved[(v * stride) + 7] = (float)colors[(v * 3) + 1];
+                interleaved[(v * stride) + 8] = (float)colors[(v * 3) + 2];
+            }
         }
 
         var indices = new uint[triangles.Count];
@@ -89,10 +101,19 @@ public readonly record struct Mesh(uint Vao, uint Vbo, uint Ebo, int Count, floa
                 BufferUsageARB.StaticDraw);
         }
 
+        var bytes = (uint)(stride * sizeof(float));
+
         api.EnableVertexAttribArray(0);
-        api.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), (void*)0);
+        api.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, bytes, (void*)0);
         api.EnableVertexAttribArray(1);
-        api.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), (void*)(3 * sizeof(float)));
+        api.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, bytes, (void*)(3 * sizeof(float)));
+
+        // Left off where there are none, and the shader then reads the white the view sets.
+        if (colors is not null)
+        {
+            api.EnableVertexAttribArray(2);
+            api.VertexAttribPointer(2, 3, VertexAttribPointerType.Float, false, bytes, (void*)(6 * sizeof(float)));
+        }
 
         api.BindVertexArray(0);
 

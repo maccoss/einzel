@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using Einzel.Core.Model;
 using Einzel.Core.Results;
 using Einzel.Io;
 using Einzel.Project;
@@ -34,8 +35,21 @@ public sealed record StillOutcome
     /// <summary>Whether the conductors were drawn translucent.</summary>
     public required bool SeeThrough { get; init; }
 
-    /// <summary>Declared electrodes drawn - not surfaces, of which a board is many.</summary>
+    /// <summary>Declared electrodes drawn, those hidden left out - not surfaces, of which a board is many.</summary>
     public required int Electrodes { get; init; }
+
+    /// <summary>Every electrode of the model that has metal to draw, and what it holds.</summary>
+    /// <remarks>What a click on one in the window reports, so an agent looking at the picture can ask too.</remarks>
+    public IReadOnlyList<ElectrodeHolding> Holdings { get; init; } = [];
+
+    /// <summary>The electrodes left out of the picture by <c>--hide</c>; empty when none was.</summary>
+    public IReadOnlyList<string> Hidden { get; init; } = [];
+
+    /// <summary>The plane the instrument was cut open on, or absent.</summary>
+    public string? Cut { get; init; }
+
+    /// <summary>Where along its normal, in millimeters; absent with no cut.</summary>
+    public double? CutOffsetMm { get; init; }
 
     /// <summary>Equipotential levels drawn.</summary>
     public required int FieldLevels { get; init; }
@@ -103,6 +117,12 @@ public static class StillCommand
     /// <param name="outputPath">Where to write, or null to name it after the model.</param>
     /// <param name="dryRun">Whether to draw without writing.</param>
     /// <param name="scale">Whether to draw the scale indicator.</param>
+    /// <param name="cut">The plane to cut the instrument open on, <c>xy</c>, <c>xz</c> or <c>yz</c>; null for none.</param>
+    /// <param name="cutOffsetMm">Where along that plane's normal, in millimeters; null to let it be chosen (<see cref="CuttingPlane.Make"/>).</param>
+    /// <param name="hide">
+    /// Electrodes to leave out, each by its name or by the stem several share
+    /// (<see cref="ViewportElectrodes.Covers"/>).
+    /// </param>
     /// <returns>What was drawn and where it went.</returns>
     /// <exception cref="ArgumentException">The model path is blank, or the view has no such name.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A size is outside 16 to 8192 pixels.</exception>
@@ -116,7 +136,10 @@ public static class StillCommand
         bool seeThrough = false,
         string? outputPath = null,
         bool dryRun = false,
-        bool scale = true)
+        bool scale = true,
+        IReadOnlyList<string>? hide = null,
+        string? cut = null,
+        double? cutOffsetMm = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(project);
@@ -143,13 +166,23 @@ public static class StillCommand
         // known without rasterizing anything.
         ArtifactFiles.CheckAll([(outFlag, path)], absolute);
 
-        var hash = ModelHash.Of(File.ReadAllText(absolute));
+        var text = File.ReadAllText(absolute);
+        var hash = ModelHash.Of(text);
+        var hidden = Hidden(text, absolute, hide ?? []);
 
         var outcome = ViewportCommand.Execute(absolute);
-        var layers = ViewportPicture.Compose(
-            outcome, seeThrough ? ViewportPicture.SeeThroughOpacity : 1.0);
         var framing = Framing.Measure(outcome, angles.Azimuth, angles.Elevation);
         var matrix = framing.Matrix((double)width / height);
+
+        // Opened toward the viewer, whichever view it is drawn from.
+        var opened = cut is null ? null : CuttingPlane.Make(outcome, cut, cutOffsetMm).Facing(matrix);
+        var layers = ViewportPicture.Compose(
+            outcome, seeThrough ? ViewportPicture.SeeThroughOpacity : 1.0, hidden, opened);
+
+        if (opened is not null)
+        {
+            outcome = outcome with { Warnings = [.. outcome.Warnings, .. opened.Warnings] };
+        }
 
         var tainted = outcome.Warnings.Any(w => w.Severity == WarningSeverity.ValidityViolation);
 
@@ -182,7 +215,7 @@ public static class StillCommand
         if (!dryRun)
         {
             ArtifactFiles.Write(outFlag, path, PngWriter.Write(rgb, width, height, Provenance(
-                absolute, hash, view, angles, width, height, seeThrough, outcome, ruler)), absolute);
+                absolute, hash, view, angles, width, height, seeThrough, outcome, ruler, hidden, opened)), absolute);
         }
 
         return new StillOutcome
@@ -195,7 +228,11 @@ public static class StillCommand
             Height = height,
             View = view,
             SeeThrough = seeThrough,
-            Electrodes = outcome.ElectrodeCount(),
+            Electrodes = ViewportPicture.Shown(outcome, hidden).Select(c => c.Name).Distinct(StringComparer.Ordinal).Count(),
+            Holdings = ViewportElectrodes.Of(outcome),
+            Hidden = [.. hidden.Order(StringComparer.Ordinal)],
+            Cut = opened?.Plane,
+            CutOffsetMm = opened?.OffsetMm,
             FieldLevels = outcome.Equipotentials.Count,
             Trajectories = outcome.Trajectories.Count,
             DensityShells = outcome.Density.Count,
@@ -211,6 +248,21 @@ public static class StillCommand
                 Suppressible = w.IsSuppressible,
             })],
         };
+    }
+
+    /// <summary>The electrodes asked to be left out, checked against the model before it is solved.</summary>
+    private static IReadOnlySet<string> Hidden(string text, string absolute, IReadOnlyList<string> hide)
+    {
+        if (hide.Count == 0)
+        {
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        var validation = ModelValidator.Validate(ModelJson.Parse(text), null, Path.GetDirectoryName(absolute));
+
+        return validation.IsValid
+            ? ViewportElectrodes.Hidden(validation.Model!, hide)
+            : throw new Core.Errors.EinzelException(validation.Errors);
     }
 
     /// <summary>A composed layer, as the rasterizer takes it.</summary>
@@ -253,7 +305,9 @@ public static class StillCommand
         int height,
         bool seeThrough,
         ViewportOutcome outcome,
-        ScaleIndicator? ruler)
+        ScaleIndicator? ruler,
+        IReadOnlySet<string> hidden,
+        ViewportCut? cut)
     {
         var text = new List<(string, string)>
         {
@@ -264,6 +318,20 @@ public static class StillCommand
                 CultureInfo.InvariantCulture,
                 $"einzel render still, view {view} (azimuth {angles.Azimuth:G}, elevation {angles.Elevation:G}), {width} by {height} px, orthographic; {outcome.ElectrodeCount()} electrodes{(seeThrough ? " drawn translucent" : string.Empty)}, {outcome.Equipotentials.Count} equipotential levels, {outcome.Trajectories.Count} trajectories, {outcome.Density.Count} density contours")),
         };
+
+        // A picture with metal missing says so: somebody handed the file cannot see what is not there.
+        if (hidden.Count > 0)
+        {
+            text.Add(("Hidden", "electrodes of the model left out of this picture: "
+                + string.Join(", ", hidden.Order(StringComparer.Ordinal))));
+        }
+
+        if (cut is not null)
+        {
+            text.Add(("Cut", string.Create(
+                CultureInfo.InvariantCulture,
+                $"opened on the {cut.Plane} plane at {cut.NormalAxis} = {cut.OffsetMm:G6} mm, the metal nearer the viewer left out; the plane is colored by the potential there, on the electrodes' scale, and metal it passes through is drawn dark")));
+        }
 
         // The scale in words as well as in lines, because the lines are only as good as the
         // pixels they survive being resized into.

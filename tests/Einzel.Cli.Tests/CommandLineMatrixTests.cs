@@ -112,6 +112,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["format"] = ("pdf", "pfd"),
         ["width-mm"] = ("80", "wide"),
         ["height-px"] = ("64", "1000px"),
+        ["hide"] = ("center", "middle"),
+        ["cut"] = ("xy", "zz"),
         ["width-px"] = ("64", "+64"),
         ["view"] = ("top", "upward"),
         ["height"] = ("energy", "tall"),
@@ -150,6 +152,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("agents-md", "project")] = ["--dry-run"],
         [("doctor", "project")] = [],
         [("project", "project")] = [],
+        // The scaffolded reflectron is a formula and has no electrode to hide.
+        [("render still", "hide")] = ["{root}/models/lens.json", "--dry-run"],
+        [("render still", "offset-mm")] = ["{root}/models/lens.json", "--dry-run", "--cut", "xy"],
         [("render surface", "height-mm-per-ev")] = [Model, "--dry-run", "--box-mm", "0,0,10,10", "--height", "energy"],
     };
 
@@ -365,6 +370,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
     private void Project()
     {
         Assert.Equal(0, Program.Main(["init", _root]));
+        Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "lens.json"), "--from-template", "einzel-lens"]));
 
         Directory.CreateDirectory(Path.Combine(_root, "studies"));
         Directory.CreateDirectory(Path.Combine(_root, "figures"));

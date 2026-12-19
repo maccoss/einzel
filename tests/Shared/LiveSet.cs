@@ -581,8 +581,8 @@ internal static class LiveSigns
 
     /// <summary>
     /// For a test alone: the measuring thread, on allocating this grid array of a stage, waits
-    /// until another thread has written a line of where the case has got to. Zero, the
-    /// default, never waits.
+    /// until another thread has written a line composed since of where the case has got to. Zero,
+    /// the default, never waits.
     /// </summary>
     /// <remarks>
     /// A test that asks what a line written during a measurement does to it needs a line
@@ -630,10 +630,14 @@ internal static class LiveSigns
             // Sleeping gives the processor away, which is the point where the child has one
             // core, and allocates nothing. Bounded, so a thread that never writes fails the
             // test that asked for a line and does not hang the child.
+            //
+            // Two lines and not one: the first may have been composed before this stage began.
+            // One thread writes them all, so the second is composed after the first was
+            // written, and so after the wait began.
             var seen = Lines;
             var from = System.Diagnostics.Stopwatch.GetTimestamp();
 
-            while (Lines == seen && System.Diagnostics.Stopwatch.GetElapsedTime(from) < TimeSpan.FromSeconds(5))
+            while (Lines < seen + 2 && System.Diagnostics.Stopwatch.GetElapsedTime(from) < TimeSpan.FromSeconds(5))
             {
                 Thread.Sleep(1);
             }
