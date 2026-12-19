@@ -250,9 +250,9 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
 
         foreach (var (page, pattern) in new[]
         {
-            ("README.md", @"\*\*Version (\d+\.\d+\.\d+) is the version in the tree"),
+            ("README.md", @"\*\*The current version is (\d+\.\d+\.\d+)\*\*"),
             ("README.md", @"engine\s+(\d+\.\d+\.\d+)\+<commit>"),
-            ("docs/README.md", @"version (\d+\.\d+\.\d+) is in the tree"),
+            ("docs/README.md", @"current version is (\d+\.\d+\.\d+)"),
             ("docs/tutorial-first-lens.md", @"on the (\d+\.\d+\.\d+) Release build"),
         })
         {
