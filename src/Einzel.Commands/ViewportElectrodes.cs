@@ -169,14 +169,21 @@ public static class ViewportElectrodes
     /// <param name="outcome">The scene the picture was composed from.</param>
     /// <param name="hidden">The names left out of that picture, as given to <see cref="ViewportPicture.Compose"/>.</param>
     /// <param name="picked">What <see cref="ViewportPick.At"/> found in it.</param>
+    /// <param name="cut">The plane that picture was cut on, or null.</param>
     /// <returns>The electrode, or null where the pick is on nothing or on something else.</returns>
     /// <remarks>
     /// The pick names a mesh of the layer by its place, so this counts the same surfaces the
     /// composition drew, by the same function.
     /// </remarks>
-    public static ElectrodeHolding? At(ViewportOutcome outcome, IReadOnlySet<string>? hidden, PickedPoint? picked)
+    public static ElectrodeHolding? At(
+        ViewportOutcome outcome, IReadOnlySet<string>? hidden, PickedPoint? picked, ViewportCut? cut = null)
     {
         ArgumentNullException.ThrowIfNull(outcome);
+
+        if (cut is not null && picked is { OnSurface: true, Layer: "cut" })
+        {
+            return CuttingPlane.At(outcome, hidden, cut, picked.Mesh);
+        }
 
         if (picked is not { OnSurface: true, Layer: "conductors" })
         {

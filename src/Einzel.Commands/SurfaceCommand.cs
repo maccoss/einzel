@@ -240,6 +240,9 @@ public sealed record PotentialSurface
     /// <summary>Points outside every element's domain, or in a conductor's declared shape past its solve.</summary>
     public required int OutsideDomain { get; init; }
 
+    /// <summary>Which nodes those are, in the order of <see cref="Values"/>; null where not kept.</summary>
+    public IReadOnlyList<bool>? Outside { get; init; }
+
     /// <summary>Points the field refused.</summary>
     public required int Refused { get; init; }
 
@@ -622,6 +625,25 @@ public static class SurfaceCommand
         Check(request);
 
         var probe = FieldProbe.Open(modelPath, modelText);
+        var (surface, warnings) = Sample(probe, request, maxParallelism);
+
+        return (surface, probe, warnings);
+    }
+
+    /// <summary>Samples the potential of a field already assembled.</summary>
+    /// <param name="probe">The field.</param>
+    /// <param name="request">Where and how.</param>
+    /// <param name="maxParallelism">Rows sampled at once; null for one per processor, 1 to sample serially.</param>
+    /// <returns>The sampled surface and the warnings sampling earned.</returns>
+    /// <exception cref="EinzelException">The request is malformed.</exception>
+    /// <remarks>For a plane that is moved: the field is solved once and read at each place.</remarks>
+    internal static (PotentialSurface Surface, IReadOnlyList<ValidityWarning> Warnings) Sample(
+        FieldProbe probe, SurfaceRequest request, int? maxParallelism = null)
+    {
+        ArgumentNullException.ThrowIfNull(probe);
+        ArgumentNullException.ThrowIfNull(request);
+        Check(request);
+
         var model = probe.Model;
 
         // Under --cycle-mean no phase is drawn: the instant picks the operating point and the mean
@@ -726,6 +748,7 @@ public static class SurfaceCommand
         var boundLow = new double[nu * nv];
         var boundHigh = new double[nu * nv];
         var outsideRows = new int[nu];
+        var outsideNodes = new bool[nu * nv];
         var refusedRows = new int[nu];
 
         // Row by row across the processors: every node writes only its own slots, the probe is
@@ -754,6 +777,7 @@ public static class SurfaceCommand
                 else if (status == ProbeStatus.OutsideDomain)
                 {
                     outsideRows[i]++;
+                    outsideNodes[k] = true;
                 }
                 else if (status == ProbeStatus.InsideConductor)
                 {
@@ -1127,9 +1151,10 @@ public static class SurfaceCommand
             AppliedHighest = applied?.High,
             NodeLowest = nodeLow,
             NodeHighest = nodeHigh,
+            Outside = outsideNodes,
         };
 
-        return (surface, probe, warnings);
+        return (surface, warnings);
     }
 
     /// <summary>
