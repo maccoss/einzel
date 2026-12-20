@@ -269,6 +269,7 @@ public sealed partial class MainWindow : Window, IDisposable
         this.FindControl<Button>("ExtensionsRead")!.Click += (_, _) => Read("Extensions");
 
         WirePlots();
+        WireSurface();
 
         // A list's choice changing bubbles up as the same event, so only the tabs' own counts.
         this.FindControl<TabControl>("Panels")!.SelectionChanged += (_, e) =>
@@ -1209,6 +1210,8 @@ public sealed partial class MainWindow : Window, IDisposable
             _regimeShown = false;
             Text("RegimeStatus", _regime.Status + Dated);
         }
+
+        DateSurface();
     }
 
     private void OnViewportPressed(object? sender, PointerPressedEventArgs e)

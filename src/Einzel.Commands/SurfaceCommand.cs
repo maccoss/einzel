@@ -418,6 +418,15 @@ public sealed record SurfaceOutcome
 
     /// <summary>Everything that qualifies the picture, which the PNG also carries (GRD-2).</summary>
     public required IReadOnlyList<WarningJson> Warnings { get; init; }
+
+    /// <summary>The codes of <see cref="Warnings"/>, each once, in the order first met; the codes of validity violations first.</summary>
+    /// <remarks>
+    /// For the window, which may not reach the record a warning is serialized as and still has to say
+    /// what qualifies the picture it shows. Left out of <c>--json</c>, which carries the warnings whole.
+    /// </remarks>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<string> WarningCodes =>
+        [.. Warnings.OrderBy(w => w.Severity == nameof(WarningSeverity.ValidityViolation) ? 0 : 1).Select(w => w.Code).Distinct(StringComparer.Ordinal)];
 }
 
 /// <summary>
