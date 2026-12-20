@@ -708,7 +708,7 @@ public sealed class ShellSession
     {
         ArgumentNullException.ThrowIfNull(plot);
 
-        var written = PlotCommand.Write(plot, PlotCommand.ProjectOf(Journal.ModelPath), destination);
+        var written = PlotCommand.Save(plot, PlotCommand.ProjectOf(Journal.ModelPath), destination);
 
         Record($"einzel render plot {Quoted(plot.SourcePath)} --of {plot.Of} --out {Quoted(destination)}", entry: null);
 

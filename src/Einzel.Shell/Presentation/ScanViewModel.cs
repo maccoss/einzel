@@ -327,7 +327,7 @@ public sealed class ScanViewModel
 
         Rows = [.. at.Values];
 
-        Say(status ?? plot.Notes[0] + (plot.Warnings.Any(w => w.Code == PlotCommand.ModelChangedCode)
+        Say(status ?? plot.Notes[0] + (plot.ModelChanged
             ? " - the model has been edited since"
             : string.Empty));
     }

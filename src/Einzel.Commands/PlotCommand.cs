@@ -87,6 +87,15 @@ public sealed record PlotOutcome
     /// <summary>The caveats the plotted numbers were stored with, and any of the plot's own (GRD-2).</summary>
     public IReadOnlyList<WarningJson> Warnings { get; init; } = [];
 
+    /// <summary>Whether the model has been edited since what is plotted was stored.</summary>
+    /// <remarks>
+    /// The same thing the <see cref="PlotCommand.ModelChangedCode"/> warning says, for a caller
+    /// that may not use the type a warning is written in: the window reaches the platform through
+    /// this assembly alone (UI-1).
+    /// </remarks>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ModelChanged => Warnings.Any(w => w.Code == PlotCommand.ModelChangedCode);
+
     /// <summary>The stored document it was read from.</summary>
     public required string SourcePath { get; init; }
 
@@ -333,6 +342,24 @@ public static class PlotCommand
         }
 
         return plot with { Artifacts = [.. destinations.Select(d => d.Path)], Written = !dryRun };
+    }
+
+    /// <summary>Draws a plot to a named file, in the format its name ends in.</summary>
+    /// <param name="plot">The plot.</param>
+    /// <param name="project">The project it is of.</param>
+    /// <param name="destination">The file, ending in <c>.svg</c> or <c>.pdf</c>.</param>
+    /// <returns>The plot, with what was written.</returns>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <exception cref="EinzelException">The destination cannot be written.</exception>
+    /// <remarks>
+    /// For the window. A call to <see cref="Write"/> names the renderer's format type even where
+    /// it is left out, and the window must not depend on the renderer (UI-1).
+    /// </remarks>
+    public static PlotOutcome Save(PlotOutcome plot, ProjectLayout project, string destination)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(destination);
+
+        return Write(plot, project, destination);
     }
 
     /// <summary>A plot's values as a table, one row per value.</summary>

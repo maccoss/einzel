@@ -1391,7 +1391,7 @@ A plot is of a run or a scan made before the model was last edited.
 - **Raised by:** `render plot`, and the window's plots
 - **When:** The stored result's model is still there and is no longer the document it was made from. A model only written out differently is the same document.
 - **What to do:** Run the model, or the scan, again. The plot is right for the model as it was.
-- **Source:** `Einzel.Commands/PlotCommand.cs:531`
+- **Source:** `Einzel.Commands/PlotCommand.cs:558`
 
 ### render.density-at-instant
 
