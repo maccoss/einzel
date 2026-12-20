@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:presentation="clr-namespace:Einzel.Shell.Presentation"
         xmlns:shell="clr-namespace:Einzel.Shell"
+        xmlns:commands="clr-namespace:Einzel.Commands;assembly=Einzel.Commands"
         x:Class="Einzel.Shell.MainWindow"
         Width="1500" Height="860"
         Icon="avares://einzel-shell/Assets/einzel.ico"
@@ -426,6 +427,21 @@
             <SelectableTextBlock DockPanel.Dock="Top" x:Name="ResultsStatus" FontSize="11"
                                  Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
 
+            <!--
+              The stored run's distribution, above its figures. The plot is the command layer's
+              drawing, so it is what "Save figure" writes and what einzel render plot writes.
+            -->
+            <DockPanel x:Name="RunPlotArea" DockPanel.Dock="Top" Margin="0,0,0,8" IsVisible="False">
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
+                <TextBlock Text="The stored run:" FontSize="11" Foreground="#9A9A9A" VerticalAlignment="Center" />
+                <ComboBox x:Name="RunPlotKind" MinWidth="110" MinHeight="26" FontSize="12" Padding="8,2"
+                          AutomationProperties.Name="Which plot of the stored run" />
+                <Button x:Name="RunPlotSave" Content="Save figure..." FontSize="12"
+                        ToolTip.Tip="einzel render plot - as SVG or PDF" />
+              </StackPanel>
+              <shell:PlotView x:Name="RunPlot" Height="250" />
+            </DockPanel>
+
             <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="140" Margin="0,6,0,0">
               <ItemsControl x:Name="ResultsWarnings" ItemTemplate="{StaticResource Note}" />
             </ScrollViewer>
@@ -461,6 +477,98 @@
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.DataTemplates>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+        </TabItem>
+
+        <!--
+          One parameter over a range, and the curve that comes of it. What can be varied, what
+          can be read and the range the boxes start with are the command layer's; what is typed
+          is checked in ScanViewModel.
+        -->
+        <TabItem Header="Scan">
+          <DockPanel Margin="8,6">
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="44,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,0,0,6">
+              <TextBlock Grid.Row="0" Text="Vary" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              <ComboBox x:Name="ScanParameterBox" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch"
+                        MinHeight="28" FontSize="12" Padding="8,2" Margin="0,2"
+                        AutomationProperties.Name="Parameter to vary">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="commands:ScanParameter">
+                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Description}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+
+              <TextBlock Grid.Row="1" Text="from" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                <TextBox x:Name="ScanFrom" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
+                         VerticalAlignment="Center" VerticalContentAlignment="Center"
+                         AutomationProperties.Name="Start of the range" />
+                <TextBlock Text="to" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                <TextBox x:Name="ScanTo" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
+                         VerticalAlignment="Center" VerticalContentAlignment="Center"
+                         AutomationProperties.Name="End of the range" />
+                <TextBlock x:Name="ScanUnit" FontSize="12" Foreground="#E0E0E0" VerticalAlignment="Center" />
+              </StackPanel>
+
+              <TextBlock Grid.Row="2" Text="in" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                <TextBox x:Name="ScanPoints" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
+                         VerticalAlignment="Center" VerticalContentAlignment="Center"
+                         AutomationProperties.Name="Number of points" />
+                <TextBlock Text="points" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                <CheckBox x:Name="ScanLog" Content="spaced by ratio" FontSize="12" Margin="8,0,0,0"
+                          ToolTip.Tip="For a range that spans powers of ten" />
+              </StackPanel>
+
+              <TextBlock Grid.Row="3" Text="Read" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              <ComboBox x:Name="ScanFigure" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Stretch"
+                        MinHeight="28" FontSize="12" Padding="8,2" Margin="0,2"
+                        AutomationProperties.Name="Figure of merit to read">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="commands:FigureOfMeritInfo">
+                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Description}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
+              <Button x:Name="ScanRun" Content="Scan" FontSize="12"
+                      ToolTip.Tip="einzel scan - writes a study, a manifest and a result" />
+              <Button x:Name="ScanSave" Content="Save figure..." FontSize="12" IsEnabled="False"
+                      ToolTip.Tip="einzel render plot - as SVG or PDF" />
+              <ComboBox x:Name="ScanStored" MinWidth="150" MaxWidth="230" MinHeight="28" FontSize="12" Padding="8,2"
+                        PlaceholderText="Stored scans" IsVisible="False" AutomationProperties.Name="Stored scans of this model">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="presentation:StoredScan">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+
+            <SelectableTextBlock DockPanel.Dock="Top" x:Name="ScanStatus" FontSize="11"
+                                 Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
+
+            <shell:PlotView x:Name="ScanPlot" DockPanel.Dock="Top" Height="280" IsVisible="False" Margin="0,0,0,6" />
+
+            <ScrollViewer>
+              <ItemsControl x:Name="ScanRows">
+                <!-- A scan may have thousands of points; only the rows in sight are laid out. -->
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <SelectableTextBlock Text="{Binding}" FontSize="11" Foreground="#C8D8E8"
+                                         FontFamily="Consolas,Menlo,monospace" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
               </ItemsControl>
             </ScrollViewer>
           </DockPanel>

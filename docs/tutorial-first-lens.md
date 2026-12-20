@@ -609,6 +609,11 @@ How to read the rest:
 - Unlike a single run, the per-point values in `results/focus-vs-voltage.scan.json`
   are plain numbers without intervals.
 
+To see it as a graph, `einzel render plot results/focus-vs-voltage.scan.json` draws the curve into
+`figures/`. And a scan needs no file of your own: `einzel scan` also takes a model with
+`--parameter`, `--from`, `--to` and `--figure`, and writes the study for you, which is what the
+window's **Scan** tab does.
+
 Other study kinds use the same file shape: `einzel sweep` (tolerance Monte Carlo
 over declared parameters), `einzel optimize` (Nelder-Mead or CMA-ES) and
 `einzel boundary` (bisection onto a boundary).

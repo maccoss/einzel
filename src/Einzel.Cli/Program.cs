@@ -1169,13 +1169,48 @@ public static class Program
         if (options.Positional.Count == 0)
         {
             Console.Error.WriteLine("usage: einzel scan <study.json> [--project <dir>] [--dry-run] [--json]");
+            Console.Error.WriteLine("       einzel scan <model.json> --parameter <name> --from <x> --to <y> --figure <name>");
+            Console.Error.WriteLine("              [--points N] [--log] [--ions N] [--project <dir>] [--dry-run] [--json]");
+            Console.Error.WriteLine("  --from, --to  in the parameter's own declared unit, as 'einzel outline' lists it");
             Console.Error.WriteLine("run 'einzel schema --study' for the shape of a study file");
             return (int)ExitCode.ValidationFailure;
         }
 
-        var studyPath = Path.GetFullPath(options.Positional[0]);
-        var root = options.PathValue(PathOption.Project) ?? InferProjectRoot(studyPath);
-        var outcome = StudyCommand.Scan(studyPath, new ProjectLayout(root), options.Has("dry-run"));
+        if (!TryScanRequest(options, out var request))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        var given = Path.GetFullPath(options.Positional[0]);
+        var layout = new ProjectLayout(options.PathValue(PathOption.Project) ?? InferProjectRoot(given));
+        var said = System.Diagnostics.Stopwatch.StartNew();
+
+        // Said every half minute and no oftener, on stderr, as a run's progress is.
+        void Progress(ScanProgress reached)
+        {
+            if (said.Elapsed.TotalSeconds >= 30.0)
+            {
+                said.Restart();
+                Console.Error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{reached.Done} of {reached.Points} points"));
+            }
+        }
+
+        ScanOutcome outcome;
+
+        try
+        {
+            outcome = request is null
+                ? StudyCommand.Scan(given, layout, options.Has("dry-run"), Progress)
+                : StudyCommand.Scan(given, request, layout, options.Has("dry-run"), Progress);
+        }
+        catch (EinzelException refused) when (request is not null && refused.Error.Path is ("/scan/parameter" or "/figureOfMerit"))
+        {
+            // Nobody wrote the study these are places in: what was typed is the flag.
+            throw new EinzelException(refused.Error with
+            {
+                Path = refused.Error.Path == "/figureOfMerit" ? "/args/--figure" : "/args/--parameter",
+            });
+        }
 
         if (options.Has("json"))
         {
@@ -1190,6 +1225,11 @@ public static class Program
                 invariant,
                 $"would scan {outcome.Parameter} over {outcome.FigureOfMerit.Name} in "
                 + $"{outcome.ModelPath}"));
+
+            if (request is not null)
+            {
+                Console.Out.WriteLine($"would write {outcome.StudyPath}");
+            }
 
             return (int)ExitCode.Success;
         }
@@ -1249,6 +1289,56 @@ public static class Program
         }
 
         return (int)ExitCode.Success;
+    }
+
+    /// <summary>
+    /// The scan a command line describes, or null where it names a study file instead.
+    /// </summary>
+    /// <param name="options">The command line.</param>
+    /// <param name="request">The scan, or null.</param>
+    /// <returns>False where what was given does not describe one, which has been said.</returns>
+    private static bool TryScanRequest(CommandLine options, out ScanRequest? request)
+    {
+        request = null;
+
+        if (!TryNumberFlag(options, "from", "a number in the parameter's own unit", out var from)
+            || !TryNumberFlag(options, "to", "a number in the parameter's own unit", out var to)
+            || !TryWholeFlag(options, "points", 11, 2, 100_000, out var points, "a whole number of points")
+            || !TryWholeFlag(options, "ions", 0, 1, 10_000_000, out var ions, "a whole number of ions"))
+        {
+            return false;
+        }
+
+        var parameter = options.Value("parameter");
+        var figure = options.Value("figure");
+
+        (string Flag, bool Given, string Why)[] needed =
+        [
+            ("parameter", parameter is not null, "names what to vary"),
+            ("from", from is not null, "says where to start"),
+            ("to", to is not null, "says where to end"),
+            ("figure", figure is not null, "names the figure of merit to read: one of "
+                + string.Join(", ", FiguresOfMerit.All.Select(f => f.Name))),
+        ];
+
+        // None of it: the file is a study, which says all this for itself.
+        if (!needed.Any(n => n.Given) && !options.Has("points") && !options.Has("ions") && !options.Has("log"))
+        {
+            return true;
+        }
+
+        foreach (var (flag, given, why) in needed)
+        {
+            if (!given)
+            {
+                return Refuse(options, flag, $"a scan described on the command line needs --{flag}, which {why}.");
+            }
+        }
+
+        request = new ScanRequest(
+            parameter!, from!.Value, to!.Value, figure!, points, options.Has("log"), ions > 0 ? ions : null);
+
+        return true;
     }
 
     private static int Boundary(CommandLine options)
@@ -2870,7 +2960,7 @@ public static class Program
         // reads it. A first word that is no kind, after flags, is the model of an implicit
         // section, as it always was: `render --out x.svg m.json`.
         var kind = VerbFlags.SubVerb(args) is { } word
-            && (word is "section" or "still" or "animation" or "surface" || !args[1].StartsWith('-'))
+            && (word is "section" or "still" or "animation" or "surface" or "plot" || !args[1].StartsWith('-'))
             ? word
             : null;
 
@@ -2887,6 +2977,11 @@ public static class Program
         if (kind is "surface")
         {
             return Surface(options);
+        }
+
+        if (kind is "plot")
+        {
+            return Plot(options);
         }
 
         var positional = kind is null ? options.Positional : options.Positional.Skip(1).ToList();
@@ -2980,6 +3075,84 @@ public static class Program
         Console.Out.WriteLine(
             $"decimated to {outcome.DecimationToleranceMm:G3} mm; trajectory "
             + $"{outcome.TrajectoryPointsSampled} points to {outcome.TrajectoryPoints}");
+
+        // GRD-2: onto stderr, so a warning is not lost in a pipe that keeps stdout.
+        foreach (var warning in outcome.Warnings)
+        {
+            Console.Error.WriteLine($"[{warning.Severity}] {warning.Code}: {warning.Message}");
+        }
+
+        return (int)ExitCode.Success;
+    }
+
+    /// <summary>Draws a stored result as a graph: arrival times, a landing pattern, a scan.</summary>
+    private static int Plot(CommandLine options)
+    {
+        var positional = options.Positional.Skip(1).ToList();
+
+        if (positional.Count == 0)
+        {
+            Console.Error.WriteLine(
+                "usage: einzel render plot <results/x.result.json | results/x.scan.json | model.json>");
+            Console.Error.WriteLine(
+                "       [--of " + string.Join("|", PlotCommand.Kinds) + "] [--bins N] [--out <file>] [--csv <file>]");
+            Console.Error.WriteLine(
+                "       [--format svg|pdf] [--width-mm W] [--project <dir>] [--dry-run] [--json]");
+            Console.Error.WriteLine("draws what a run or a scan stored; a model stands for its last run");
+
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        if (!TryChoiceFlag(options, "of", PlotCommand.Kinds, out var of)
+            || !TryWholeFlag(options, "bins", 0, PlotCommand.FewestBins, PlotCommand.MostBins, out var bins, "a whole number of bins")
+            || !TryNumberFlag(options, "width-mm", "a width in millimeters", out var width)
+            || !TryChoiceFlag(options, "format", FormatNames, out var format))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        var given = Path.GetFullPath(positional[0]);
+
+        // A stored document is in a project's results folder, so the project is the folder that
+        // is in, whether or not there are models beside it.
+        var holder = Path.GetDirectoryName(given);
+        var layout = new ProjectLayout(
+            options.PathValue(PathOption.Project)
+            ?? (string.Equals(Path.GetFileName(holder), "results", StringComparison.OrdinalIgnoreCase)
+                ? Path.GetDirectoryName(holder)
+                : null)
+            ?? InferProjectRoot(given));
+
+        var outcome = PlotCommand.Write(
+            PlotCommand.Read(PlotCommand.Stored(given, layout), of, bins > 0 ? bins : null),
+            layout,
+            options.PathValue(PathOption.Out),
+            format is null ? null : FormatOf(format, FigureFormat.Svg),
+            options.PathValue(PathOption.Csv),
+            width ?? PlotCommand.DefaultWidthMm,
+            options.Has("dry-run"));
+
+        if (options.Has("json"))
+        {
+            return Emit(outcome);
+        }
+
+        foreach (var artifact in outcome.Artifacts)
+        {
+            Console.Out.WriteLine(outcome.Written ? $"wrote {artifact}" : $"would write {artifact}");
+        }
+
+        Console.Out.WriteLine(outcome.Title);
+
+        foreach (var note in outcome.Notes)
+        {
+            Console.Out.WriteLine("  " + note);
+        }
+
+        if (outcome.Available.Count > 1)
+        {
+            Console.Out.WriteLine("  can also be drawn with --of " + string.Join(" or ", outcome.Available.Where(a => a != outcome.Of)));
+        }
 
         // GRD-2: onto stderr, so a warning is not lost in a pipe that keeps stdout.
         foreach (var warning in outcome.Warnings)
@@ -4551,6 +4724,8 @@ public static class Program
           report [dir] [--out <f>]      an account of what has been run, as one HTML page
           sweep <study.json>            tolerance Monte Carlo, and which parameter binds first
           scan <study.json>             one parameter across a range, one row per point
+          scan <model.json>             the same, described here and written down as a study
+                --parameter <name> --from <x> --to <y> --figure <name> [--points N] [--log]
           boundary <study.json>         bisect onto a stability boundary (Class B, ACC-6)
           optimize <study.json>         search the declared parameters for a better design
           export <model.json>           write the solved field as VTK ImageData
@@ -4560,6 +4735,8 @@ public static class Program
           render animation <spec.json>  frames on a declared playback mapping (RND-7)
           render still <model.json>     the 3D viewport's picture of the instrument, as a PNG
           render surface <model.json>   the potential on a plane drawn as height, as a PNG
+          render plot <result or scan>  a stored result as a graph: arrival times, landing, a scan
+                --of arrivals|landing|scan [--bins N] [--csv <f>] [--format svg|pdf]
           ext list | test | register    the extension authoring loop
           agents-md [dir]               regenerate the platform layer of AGENTS.md
 

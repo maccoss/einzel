@@ -615,7 +615,8 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
     /// A view is a tab beside the viewport, or one of the three that are not tabs: the model
     /// tree, the viewport itself and the update notice, each of which is a file whose presence
     /// is checked. Section 16's own total of eleven is the specification's and is not counted
-    /// here.
+    /// here. A tab that section does not ask for is not one of its views, and the page has to
+    /// say that it is an addition.
     /// </remarks>
     [Fact]
     public void TheShellPageCountsTheViewsTheWindowHas()
@@ -630,6 +631,12 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
         var stated = Number(Claim("docs/shell.md", @"\*\*([A-Za-z-]+|\d+) exist\*\*"));
 
         output.WriteLine($"views: stated {stated}; {tabs.Count} tabs ({string.Join(", ", tabs)}) and {notTabs} others");
+
+        foreach (var added in new[] { "Scan" })
+        {
+            Assert.True(tabs.Remove(added), $"the window has no {added} tab");
+            Assert.Contains($"**{added}** tab, which §16 does not ask for", Read("docs/shell.md"), StringComparison.Ordinal);
+        }
 
         Assert.Equal(tabs.Count + notTabs, stated);
 

@@ -8,6 +8,15 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   mass push on each other: isotopes ejected from a trap through the ones still in it, or a light
   ion overtaking a heavy one. Schema 0.34.
 
+- The window draws a run: its Results tab shows when the ions arrived and where they landed, for the
+  model's last stored run. `einzel render plot` writes the same graphs, and a scan's curve, as SVG or
+  PDF, with `--csv` for the values.
+- A **Scan** tab varies one parameter over a range and draws the curve as the points finish. On the
+  command line, `einzel scan model.json --parameter centerPotential --from 200 --to 600 --figure
+  axisCrossing` does the same with no study file to write first.
+- A run that steps a density with no sequence now writes its arrival spectrum beside its result, as
+  a sequenced one did.
+
 ## Bug Fixes
 
 - A cloud flown with space charge now counts the ions still flying at the end as confined. It

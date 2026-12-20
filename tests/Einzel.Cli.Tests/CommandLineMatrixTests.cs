@@ -53,7 +53,11 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["sweep"] = ["{root}/studies/sweep.json", "--dry-run"],
         [LegacySpelling.OptimizeVerb] = ["{root}/studies/optimize.json", "--dry-run"],
         ["optimize"] = ["{root}/studies/optimize.json", "--dry-run"],
-        ["scan"] = ["{root}/studies/scan.json", "--dry-run"],
+        ["scan"] =
+        [
+            Model, "--parameter", "turningDepth", "--from", "45", "--to", "55",
+            "--figure", "flightTime", "--points", "2", "--dry-run",
+        ],
         ["boundary"] = ["{root}/studies/boundary.json", "--dry-run"],
         ["preview"] = [Model],
         ["test"] = ["--project", "{root}"],
@@ -78,6 +82,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["render still"] = [Model, "--dry-run"],
         ["render surface"] = [Model, "--dry-run", "--box-mm", "0,0,10,10"],
         ["render animation"] = ["{root}/figures/film.json", "--dry-run"],
+        ["render plot"] = ["{root}/results/slit.result.json", "--dry-run"],
     };
 
     /// <summary>
@@ -124,6 +129,13 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["plane"] = ("xy", "zz"),
         ["relief"] = ("0.2", "abc"),
         ["fps"] = ("24", "30fps"),
+        ["parameter"] = ("turningDepth", null),
+        ["from"] = ("45", "45mm"),
+        ["to"] = ("55", "high"),
+        ["points"] = ("2", "2.5"),
+        ["figure"] = ("flightTime", null),
+        ["of"] = ("landing", "spectrum"),
+        ["bins"] = ("10", "many"),
     };
 
     /// <summary>Where a flag belongs to another form of its verb, the command line of that form.</summary>
@@ -371,6 +383,11 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
     {
         Assert.Equal(0, Program.Main(["init", _root]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "lens.json"), "--from-template", "einzel-lens"]));
+
+        // A cloud's stored run, for the plots of it.
+        var slit = Path.Combine(_root, "models", "slit.json");
+        Assert.Equal(0, Program.Main(["new", slit, "--from-example", "slit-transmission"]));
+        Assert.Equal(0, Program.Main(["run", slit]));
 
         Directory.CreateDirectory(Path.Combine(_root, "studies"));
         Directory.CreateDirectory(Path.Combine(_root, "figures"));

@@ -86,6 +86,45 @@ public sealed record SweepOutcome
 /// </param>
 public sealed record ScanRow(double Value, double? FigureOfMerit, string? Failure);
 
+/// <summary>A scan asked for in a sentence: what to vary, over what, and what to read.</summary>
+/// <param name="Parameter">A parameter the model declares and does not derive.</param>
+/// <param name="From">Where to start, in the parameter's own declared unit.</param>
+/// <param name="To">Where to end, in the same unit. Included.</param>
+/// <param name="FigureOfMerit">What to read at each point, by its name in the registry.</param>
+/// <param name="Points">How many points, counting both ends.</param>
+/// <param name="Logarithmic">Whether the points are spaced by ratio rather than by difference.</param>
+/// <param name="Ions">How many ions a figure flies where the model declares no cloud, or null.</param>
+public sealed record ScanRequest(
+    string Parameter,
+    double From,
+    double To,
+    string FigureOfMerit,
+    int Points = 11,
+    bool Logarithmic = false,
+    int? Ions = null);
+
+/// <summary>A parameter that can be scanned, with a range to start from.</summary>
+/// <param name="Name">Its name.</param>
+/// <param name="Unit">The unit its range is given in, or <c>1</c>.</param>
+/// <param name="Value">What it is now.</param>
+/// <param name="From">Where a first look might start.</param>
+/// <param name="To">Where it might end.</param>
+/// <param name="Description">What the model says it is.</param>
+public sealed record ScanParameter(string Name, string Unit, double Value, double From, double To, string? Description);
+
+/// <summary>What a model can be scanned over, and what can be read at each point.</summary>
+/// <param name="Parameters">Every parameter that can be varied, as the model lists them.</param>
+/// <param name="Figures">Every figure of merit in the registry.</param>
+/// <param name="Figure">The figure most likely to be wanted for this model.</param>
+public sealed record ScanChoices(
+    IReadOnlyList<ScanParameter> Parameters, IReadOnlyList<FigureOfMeritInfo> Figures, string Figure);
+
+/// <summary>How far a scan has got.</summary>
+/// <param name="Done">How many points have finished.</param>
+/// <param name="Points">How many there are.</param>
+/// <param name="SoFar">The scan with the points that have finished, in the order of the scan.</param>
+public sealed record ScanProgress(int Done, int Points, ScanOutcome SoFar);
+
 /// <summary>What a scan found.</summary>
 public sealed record ScanOutcome
 {
@@ -103,6 +142,12 @@ public sealed record ScanOutcome
 
     /// <summary>The unit the scan's values are quoted in.</summary>
     public required string Unit { get; init; }
+
+    /// <summary>Where the scan starts, in <see cref="Unit"/>.</summary>
+    public double? From { get; init; }
+
+    /// <summary>Where it ends, in <see cref="Unit"/>.</summary>
+    public double? To { get; init; }
 
     /// <summary>How the points were spaced.</summary>
     public required string Spacing { get; init; }
@@ -600,6 +645,254 @@ public static class StudyCommand
         };
     }
 
+    /// <summary>Describes a scan of one parameter, and runs it.</summary>
+    /// <param name="modelPath">The model.</param>
+    /// <param name="request">What to vary, over what, and what to read.</param>
+    /// <param name="project">Where the study and its results belong.</param>
+    /// <param name="dryRun">Report what would be done, write nothing and compute nothing (CLI-4).</param>
+    /// <param name="progress">Told how far the scan has got each time a point finishes, or null.</param>
+    /// <param name="stopping">Watched for a request to give up, between points.</param>
+    /// <returns>The outcome.</returns>
+    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
+    /// <exception cref="EinzelException">
+    /// The model does not validate, the request does not fit it, or a study that is not this
+    /// scan already has the name.
+    /// </exception>
+    /// <exception cref="OperationCanceledException"><paramref name="stopping"/> was canceled.</exception>
+    /// <remarks>
+    /// <para>
+    /// <b>Written down as a study, then run as one.</b> A scan asked for in a sentence - in the
+    /// window, or as flags - is the same scan as one in a file, so it is put in one under
+    /// <c>studies/</c> and everything that follows is the ordinary path: the manifest names the
+    /// study, <c>einzel verify</c> and <c>einzel report</c> see it, and it can be run again,
+    /// edited or handed on.
+    /// </para>
+    /// <para>
+    /// <b>One file for each model, parameter and figure</b>, so trying a wider range replaces
+    /// the last try rather than leaving a folder of them. Only a file this wrote is replaced,
+    /// and only where nothing but the range, the ion count or the number at once has changed in
+    /// it; a study somebody has written or added to is refused, by name.
+    /// </para>
+    /// </remarks>
+    public static ScanOutcome Scan(
+        string modelPath,
+        ScanRequest request,
+        ProjectLayout project,
+        bool dryRun = false,
+        Action<ScanProgress>? progress = null,
+        CancellationToken stopping = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(project);
+
+        var model = Path.GetFullPath(modelPath);
+        var outline = OutlineCommand.Execute(model);
+
+        if (!outline.Valid)
+        {
+            throw new EinzelException(outline.Errors);
+        }
+
+        var figure = Figure(Required(request.FigureOfMerit));
+
+        // The range is in the parameter's own unit, as a value set from the command line is.
+        // The study that is written says which.
+        var parameter = outline.Parameters.FirstOrDefault(p => p.Name == request.Parameter)
+            ?? throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/scan/parameter",
+                Constraint = $"the model declares no parameter '{request.Parameter}'",
+                Suggestion = "it can be scanned over " + string.Join(", ", outline.Parameters.Where(p => p.Editable).Select(p => p.Name)),
+            });
+
+        var study = new StudyDocument
+        {
+            Name = $"{figure.Name} against {parameter.Name}",
+            Description = DescribedHere,
+            FigureOfMerit = figure.Name,
+            Ions = request.Ions ?? FiguresOfMerit.DefaultIons,
+            Scan = new ScanDocument
+            {
+                Parameter = parameter.Name,
+                From = request.From,
+                To = request.To,
+                Unit = string.IsNullOrWhiteSpace(parameter.Unit) ? "1" : parameter.Unit,
+                Points = request.Points,
+                Spacing = request.Logarithmic ? "logarithmic" : "linear",
+            },
+        };
+
+        // Refused here, before a file is written, by the checks the scan itself makes.
+        var validation = ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(model)), null, Path.GetDirectoryName(model));
+        StudyBinding.Axis(study).Bind(validation.Model!.Parameters, "/scan");
+
+        var path = Path.Combine(project.Studies, FileName(model, parameter.Name, figure.Name));
+
+        study = study with
+        {
+            Model = Path.GetRelativePath(project.Studies, model).Replace('\\', '/'),
+            MaxParallelism = AtOnce(model, request.Points),
+        };
+
+        if (dryRun)
+        {
+            return Planned(path, model, figure, StudyBinding.Axis(study), study.Scan!);
+        }
+
+        RefuseAnothersStudy(path, study);
+        ArtifactFiles.Write(null, path, ArtifactFiles.Utf8(Written(study)), model);
+
+        return Scan(path, project, dryRun: false, progress, stopping);
+    }
+
+    /// <summary>What a model can be scanned over, with something to start from.</summary>
+    /// <param name="modelPath">The model.</param>
+    /// <returns>The choices.</returns>
+    /// <exception cref="EinzelException">The model does not validate.</exception>
+    /// <remarks>
+    /// The range offered is half as much again either side of the value the model has, inside
+    /// the bounds it declares: a declared bound is often as far as a part can be made, and a
+    /// scan across all of it is mostly of designs nobody means. The figure offered is the one a
+    /// model of its kind is usually asked for - how much gets through where it launches a cloud,
+    /// when the density arrives where it steps one, when the ion arrives otherwise.
+    /// </remarks>
+    public static ScanChoices Choices(string modelPath)
+    {
+        var outline = OutlineCommand.Execute(modelPath);
+
+        if (!outline.Valid)
+        {
+            throw new EinzelException(outline.Errors);
+        }
+
+        var full = Path.GetFullPath(modelPath);
+        var model = ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(full)), null, Path.GetDirectoryName(full)).Model!;
+
+        return new ScanChoices(
+            [.. outline.Parameters.Where(p => p is { Editable: true, Value: not null }).Select(Offered)],
+            FiguresOfMerit.All,
+            model.Modes.Contains("diffusion") ? "transitTime" : model.Cloud.IsCloud ? "transmission" : "flightTime");
+    }
+
+    private static ScanParameter Offered(ParameterOutline parameter)
+    {
+        var value = parameter.Value!.Value;
+        var half = value == 0.0 ? 1.0 : 0.5 * Math.Abs(value);
+
+        // At zero there is no scale to take from the value, so the bounds give it.
+        var (low, high) = value == 0.0 && parameter is { Minimum: { } least, Maximum: { } most }
+            ? (least, most)
+            : (Math.Max(value - half, parameter.Minimum ?? double.NegativeInfinity), Math.Min(value + half, parameter.Maximum ?? double.PositiveInfinity));
+
+        return new ScanParameter(
+            parameter.Name, string.IsNullOrWhiteSpace(parameter.Unit) ? "1" : parameter.Unit, value, low, high, parameter.Description);
+    }
+
+    private const string DescribedHere = "Written by einzel scan from a range given on the command line or in the window.";
+
+    private static string FileName(string model, string parameter, string figure)
+    {
+        var name = $"{Path.GetFileNameWithoutExtension(model)}-{parameter}-{figure}";
+
+        // A figure may be an extension's, 'ext:name', and a parameter's name is the author's.
+        return string.Concat(name.Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' ? c : '-')) + ".json";
+    }
+
+    /// <summary>How many points to run at once, where one a processor would not fit in memory.</summary>
+    /// <remarks>
+    /// Each point in flight holds its own solved field, so a volume model on a machine of many
+    /// cores can ask for more memory than there is. Null leaves it at one a processor, which is
+    /// what a study that does not say means.
+    /// </remarks>
+    private static int? AtOnce(string model, int points)
+    {
+        var estimate = EstimateCommand.Execute(model, calibrate: false);
+        var each = (estimate.DeclaredMemoryMiB ?? estimate.MemoryMiB) * 1024.0 * 1024.0;
+        var room = 0.6 * GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+        var wanted = ParameterScan.InFlight(points, null);
+
+        return each * wanted > room ? Math.Max(1, (int)(room / each)) : null;
+    }
+
+    private static void RefuseAnothersStudy(string path, StudyDocument study)
+    {
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
+        StudyDocument? there = null;
+
+        try
+        {
+            there = JsonSerializer.Deserialize<StudyDocument>(File.ReadAllText(path), Reading);
+        }
+        catch (JsonException)
+        {
+            // Not a study at all, so not one this wrote.
+        }
+
+        static StudyDocument ButTheRange(StudyDocument s) => s with { Scan = null, Ions = 0, MaxParallelism = null };
+
+        if (there is null || ButTheRange(there) != ButTheRange(study))
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.IoRefused,
+                Path = "/scan",
+                Constraint = $"{path} is already there and is not a scan this wrote, so it is not replaced",
+                Suggestion = "run it as it is with 'einzel scan', or rename it",
+            });
+        }
+    }
+
+    // Only what a scan reads: a study file written out whole would carry an optimizer's algorithm
+    // and a sweep's draws, and a person opening it would wonder what they do here.
+    private static string Written(StudyDocument study)
+    {
+        var text = JsonSerializer.Serialize(
+            new
+            {
+                schemaVersion = study.SchemaVersion,
+                name = study.Name,
+                description = study.Description,
+                model = study.Model,
+                figureOfMerit = study.FigureOfMerit,
+                ions = study.Ions,
+                maxParallelism = study.MaxParallelism,
+                scan = new
+                {
+                    parameter = study.Scan!.Parameter,
+                    from = study.Scan.From,
+                    to = study.Scan.To,
+                    unit = study.Scan.Unit,
+                    points = study.Scan.Points,
+                    spacing = study.Scan.Spacing,
+                },
+            },
+            CommandJson.Options);
+
+        return text + "\n";
+    }
+
+    private static ScanOutcome Planned(
+        string studyPath, string modelPath, FigureOfMeritInfo figure, ScanAxis axis, ScanDocument scan) => new()
+        {
+            StudyPath = studyPath,
+            ModelPath = modelPath,
+            FigureOfMerit = figure,
+            Parameter = axis.Parameter,
+            Unit = scan.Unit!,
+            From = scan.From,
+            To = scan.To,
+            Spacing = axis.Spacing.ToString().ToLowerInvariant(),
+            Succeeded = 0,
+            Points = [],
+            Artifacts = [],
+        };
+
     /// <summary>Runs a scan.</summary>
     /// <param name="studyPath">Path to the study file.</param>
     /// <param name="project">Where artifacts belong.</param>
@@ -614,7 +907,17 @@ public static class StudyCommand
     /// scan. Written as a study it gets what those did not - a manifest, a result
     /// file beside the model, and a form an agent can author.
     /// </remarks>
-    public static ScanOutcome Scan(string studyPath, ProjectLayout project, bool dryRun = false)
+    /// <param name="progress">Told how far the scan has got each time a point finishes, or null.</param>
+    /// <param name="stopping">
+    /// Watched for a request to give up, between points. A stopped scan stores nothing.
+    /// </param>
+    /// <exception cref="OperationCanceledException"><paramref name="stopping"/> was canceled.</exception>
+    public static ScanOutcome Scan(
+        string studyPath,
+        ProjectLayout project,
+        bool dryRun = false,
+        Action<ScanProgress>? progress = null,
+        CancellationToken stopping = default)
     {
         ArgumentNullException.ThrowIfNull(project);
 
@@ -625,22 +928,11 @@ public static class StudyCommand
         var document = ModelJson.Parse(modelText);
 
         var unit = study.Scan!.Unit!;
-        var spacing = axis.Spacing.ToString().ToLowerInvariant();
+        var planned = Planned(absolute, modelPath, figure, axis, study.Scan);
 
         if (dryRun)
         {
-            return new ScanOutcome
-            {
-                StudyPath = absolute,
-                ModelPath = modelPath,
-                FigureOfMerit = figure,
-                Parameter = axis.Parameter,
-                Unit = unit,
-                Spacing = spacing,
-                Succeeded = 0,
-                Points = [],
-                Artifacts = [],
-            };
+            return planned;
         }
 
         var inputHashes = RunInputs.Capture(document, modelPath, project.Root, absolute);
@@ -649,32 +941,53 @@ public static class StudyCommand
         var evaluate = Evaluate(
             figure.Name, project, study.EnergySpread, study.Ions, ledger, out var extension);
 
-        var result = ParameterScan.Run(
-            document, axis, evaluate, Path.GetDirectoryName(modelPath),
-            study.MaxParallelism);
-
         // One conversion out of SI for the figure and one for the scan variable, so
         // nothing leaves here as a bare number under a label it does not match.
         var figureScale = 1.0 / Core.Units.Quantity.From(1.0, figure.Unit).SiValue;
         var axisScale = 1.0 / Core.Units.Quantity.From(1.0, unit).SiValue;
 
+        ScanRow Row(ScanPoint p) => new(p.ValueSi * axisScale, p.FigureOfMerit * figureScale, p.Failure);
+
+        // The points so far, kept in the order of the scan whatever order they finish in.
+        var finished = new SortedDictionary<int, ScanRow>();
+        var said = new System.Diagnostics.Stopwatch();
+
+        var result = ParameterScan.Run(
+            document, axis, evaluate, Path.GetDirectoryName(modelPath),
+            study.MaxParallelism,
+            progress is null
+                ? null
+                : point =>
+                {
+                    finished[point.Index] = Row(point);
+
+                    // The first and the last always, and between them no oftener than anybody can
+                    // see: each report carries every point so far, so one a point is the square
+                    // of them, and a scan of thousands spent its time reporting.
+                    if (finished.Count > 1 && finished.Count < axis.Points && said.ElapsedMilliseconds < 50)
+                    {
+                        return;
+                    }
+
+                    said.Restart();
+                    progress(new ScanProgress(
+                        finished.Count,
+                        axis.Points,
+                        planned with
+                        {
+                            Points = [.. finished.Values],
+                            Succeeded = finished.Values.Count(r => r.FigureOfMerit is not null),
+                        }));
+                },
+            stopping);
+
         var span = Math.Abs(axis.To.SiValue - axis.From.SiValue);
 
-        var outcome = new ScanOutcome
+        var outcome = planned with
         {
-            StudyPath = absolute,
-            ModelPath = modelPath,
-            FigureOfMerit = figure,
-            Parameter = axis.Parameter,
-            Unit = unit,
-            Spacing = spacing,
             Nominal = result.Nominal * figureScale,
             Succeeded = result.Succeeded,
-            Points =
-            [
-                .. result.Points.Select(p => new ScanRow(
-                    p.ValueSi * axisScale, p.FigureOfMerit * figureScale, p.Failure)),
-            ],
+            Points = [.. result.Points.Select(Row)],
             Steepest = result.SteepestInterval is { } steepest && span > 0.0
                 ? new ScanTransition(
                     steepest.LowSi * axisScale,

@@ -236,7 +236,7 @@ public sealed record VerbFlags(
         ["sweep"] = Of(["dry-run"], ["project"], 1, required: 1),
         ["optimize"] = Of(["dry-run"], ["project"], 1, required: 1),
         [LegacySpelling.OptimizeVerb] = Of(["dry-run"], ["project"], 1, required: 1),
-        ["scan"] = Of(["dry-run"], ["project"], 1, required: 1),
+        ["scan"] = Of(["dry-run", "log"], ["figure", "from", "ions", "parameter", "points", "project", "to"], 1, required: 1),
         ["boundary"] = Of(["dry-run"], ["project"], 1, required: 1),
         ["preview"] = Of([], [], 1, required: 1),
         ["test"] = Of([], ["project"], 1),
@@ -270,6 +270,7 @@ public sealed record VerbFlags(
                 "offset-mm", "out", "plane", "project", "relief", "samples", "view", "width-px"],
             2,
             ["offset", "box", "at", "height-mm"], required: 2),
+        ["render plot"] = Of(["dry-run"], ["bins", "csv", "format", "of", "out", "project", "width-mm"], 2, required: 2),
         ["render animation"] = Of(["dry-run"], ["caption", "format", "fps", "out", "project", "width-mm"], 2, optional: ["progress"], required: 2),
     };
 

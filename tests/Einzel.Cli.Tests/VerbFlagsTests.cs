@@ -26,8 +26,9 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         ["agents setup"] = ("AgentSetup", []), ["agents score"] = ("AgentScore", []),
         ["ext"] = ("ExtList", []), ["ext list"] = ("ExtList", []),
         ["ext test"] = ("ExtTest", []), ["ext register"] = ("ExtRegister", []),
-        ["render section"] = ("Render", ["Still", "Surface", "Animation"]),
+        ["render section"] = ("Render", ["Still", "Surface", "Animation", "Plot"]),
         ["render still"] = ("Still", []), ["render surface"] = ("Surface", []), ["render animation"] = ("Animation", []),
+        ["render plot"] = ("Plot", []),
     };
 
     // Read as a value under a name chosen at run time (`Value(hasPoint ? "at-mm" : "line-mm")`),
@@ -543,7 +544,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
     [InlineData("ext bogus --zzz", "an action ext has", "ext's actions are list, register, test")]
     [InlineData("ext --json bogus", "an action ext has", "ext's actions are list, register, test")]
     [InlineData("agents bogus", "an action agents has", "agents' actions are score, setup, tasks")]
-    [InlineData("render bogus --zzz", "a kind render has", "render's kinds are animation, section, still, surface")]
+    [InlineData("render bogus --zzz", "a kind render has", "render's kinds are animation, plot, section, still, surface")]
     public void AnUnknownSubVerbIsRefusedNamingTheKnownOnes(string line, string constraint, string suggestion)
     {
         var problem = Program.CommandLineProblem(line.Split(' '));

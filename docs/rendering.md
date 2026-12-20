@@ -1202,6 +1202,48 @@ the depth bias and adding a mode; nothing in `src/Einzel.Shell` was touched. Arb
 (only the three coordinate planes, at an offset). Free camera angles (only the named views). A
 color key beyond the bar.
 
+## `render plot` - a graph of what was stored
+
+```
+einzel render plot <model.json | stored.json> [--of arrivals|landing|scan] [--bins N] [--format svg|pdf]
+                   [--out file] [--csv file] [--width-mm N] [--project dir] [--dry-run] [--json]
+```
+
+A run ends in one number and an interval, and the first question about a peak is what shape it is.
+Given a model, this draws the last run the project stored; given a file under `results/`, that run
+or scan.
+
+- **`arrivals`**: how many ions arrived when. A cloud's are counted into bins, one outline for each
+  surface that counts ions and, in a run of several species, for each species. How many bins is
+  worked out from the spread of the times (Freedman and Diaconis), between 5 and 100. A run that
+  steps a density has no ions to count and is drawn as a rate, in ions per unit of time.
+- **`landing`**: where each counted ion ended, seen along the flight.
+- **`scan`**: the curve a scan found, with the value at the model's own setting as a dashed line.
+  **A point that gave no value is a cross on the axis and a break in the line**, with its reason in
+  `--json`, the table and the window's pointer: on a stability scan the break is the answer.
+
+**It computes nothing a run did not.** The points are the stored ones, so a plot and the numbers
+beside it cannot disagree, and a run without a cloud is refused with what would give it one. The
+times of a narrow packet are counted from a round time just before it, which the axis names:
+twenty nanoseconds of width on an axis of eight microseconds is a row of labels that differ in
+the sixth figure.
+
+**What qualifies the run is written on the plot**, by code, under its title; a plot of a model
+edited since carries `plot.model-changed`. `--csv` writes the plotted values and the warnings in
+full.
+
+**A density's arrivals are a file now.** A sequenced run has written its spectrum to
+`<name>.arrivals.csv` since the TIMS work, and one with no sequence threw it away and kept the mean
+and the spread. Both write it, and the manifest vouches for it. A row is the ions handed over in
+one time step, stamped at the step's end; the plot spreads them over the step, so its curve has
+its mean half a step before the run's (0.456 us on the corpus drift tube, whose step is 0.911).
+
+**One layout, drawn twice.** `PlotDrawing` in `Einzel.Commands` decides the ticks, the ranges, the
+colors and every label's place, and hands out outlines and words. The SVG and PDF writers draw that,
+and so does the window, for the reason the viewport's picture is composed there: two layouts would
+come to disagree about the same data. Tested in `PlotTests` against the stored documents, counted
+again by other means.
+
 ## Not built
 
 - **Filled density bands, and a color scale.** Contour lines carry the levels in the

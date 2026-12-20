@@ -287,6 +287,24 @@ at all.
 einzel scan studies/low-mass-cutoff.json
 ```
 
+**The file can be left to the command.** Trying one parameter is the commonest thing to want and
+the file above is eleven lines of it, so a scan can be described instead:
+
+```
+einzel scan models/quadrupole-rf.json --parameter q --from 0.80 --to 0.95 --points 31 --figure transmission
+```
+
+The range is in the parameter's own unit. It is the same scan and not a second kind: the command
+writes `studies/quadrupole-rf-q-transmission.json` and runs that, so what it found can be run
+again, verified and kept like any other. Another range of the same parameter and figure replaces
+the file. **One that says anything the command does not write is somebody's own study and is
+refused instead**, as is a file that is no study at all. It also starts fewer points at once where
+the estimate says that many would not fit in this machine's memory, which a study file does not
+do: what somebody wrote down is theirs.
+
+The window's **Scan** tab makes the same scan ([The shell](shell.md)), and `einzel render plot`
+draws either ([Rendering](rendering.md)).
+
 `spacing` may be `logarithmic`, which is what a range spanning decades needs: a
 pressure scan from 1e-4 to 10 mbar taken linearly puts every point but one above a
 millibar and says nothing about the thin end — and the thin end is where the

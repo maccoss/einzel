@@ -11,6 +11,9 @@ public enum HeavyRun
 
     /// <summary>The regime panel walking the model's path.</summary>
     Regime,
+
+    /// <summary>The scan panel varying a parameter.</summary>
+    Scan,
 }
 
 /// <summary>
@@ -89,6 +92,9 @@ public sealed class RunGate : IDisposable
                 "stopping - the walk ends at the flight's next step, or when the field solve in "
                 + "progress finishes; a solve cannot be interrupted part way, so this can take "
                 + "as long as the solve does",
+            HeavyRun.Scan =>
+                "stopping - the scan ends when the points under way have finished; no more are "
+                + "started, and nothing is stored",
             _ =>
                 "stopping - the run ends when the field solve or the step in progress finishes; "
                 + "a solve cannot be interrupted part way, so this can take as long as the solve does",

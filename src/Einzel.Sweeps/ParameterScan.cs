@@ -318,12 +318,23 @@ public static class ParameterScan
     /// imported gas field is then refused rather than run in a gas it does not
     /// describe.
     /// </param>
+    /// <param name="reached">
+    /// Told each point as it finishes, or null. One at a time, in the order they finish and not
+    /// the order of the scan, from whichever thread finished it.
+    /// </param>
+    /// <param name="stopping">
+    /// Watched for a request to give up, before the model's own value is computed and before
+    /// each point. A point under way is finished; none is started after.
+    /// </param>
+    /// <exception cref="OperationCanceledException"><paramref name="stopping"/> was canceled.</exception>
     public static ScanResult Run(
         ModelDocument document,
         ScanAxis axis,
         Func<CompiledModel, double?> evaluate,
         string? sourceDirectory = null,
-        int? maxParallelism = null)
+        int? maxParallelism = null,
+        Action<ScanPoint>? reached = null,
+        CancellationToken stopping = default)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(axis);
@@ -367,6 +378,8 @@ public static class ParameterScan
         // design it came from rather than only against itself.
         double? nominal;
 
+        stopping.ThrowIfCancellationRequested();
+
         try
         {
             nominal = evaluate(baseline);
@@ -403,11 +416,12 @@ public static class ParameterScan
         var rows = new ScanPoint[axis.Points];
 
         var parallelism = Parallelism.Degree(maxParallelism);
+        var telling = new Lock();
 
         Parallel.For(
             0,
             axis.Points,
-            new ParallelOptions { MaxDegreeOfParallelism = parallelism },
+            new ParallelOptions { MaxDegreeOfParallelism = parallelism, CancellationToken = stopping },
             index =>
             {
                 var value = axis.At(index);
@@ -419,6 +433,14 @@ public static class ParameterScan
 
                 rows[index] = Evaluate(
                     document, overrides, evaluate, index, value.SiValue, sourceDirectory);
+
+                if (reached is not null)
+                {
+                    lock (telling)
+                    {
+                        reached(rows[index]);
+                    }
+                }
             });
 
         var points = new List<ScanPoint>(rows);

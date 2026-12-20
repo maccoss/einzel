@@ -963,6 +963,8 @@ depends on the flight; and on the Astral the redraw is now the one 24-oscillatio
   data for the other two is already on each path.
 - **Scrubbing**, which is the animation timeline's shell half. Per-phase playback rates and
   frame export are built.
+- **More than one parameter in a scan**, and the other studies - tolerance sweeps, optimization
+  and boundary searches - from the window. All run from the command line.
 - **Two more views**: the figure composer, and the animation timeline (per-phase rates and
   frame export are built; scrubbing is not). The update notice is no longer among them -
   `Einzel.Update` exists and the window carries its bar.
@@ -1289,6 +1291,45 @@ reads once, and the results command checks the run's manifest hash against the t
 and refuses a mismatch. Tested by editing the model from inside the run's own "solving"
 announcement, which lands at a known moment after its read; a delay would be a race the test
 could lose on a fast machine and then pass measuring nothing.
+
+### Plots of the stored run, and a tab that scans
+
+Asked for as the two things a person at the window had to leave it for: seeing a peak, and
+trying a range of a setting.
+
+**The Results tab opens on the plots of the model's last stored run**: when its ions arrived, and
+where. They are of the run the project has and not of what the tab last computed, since a preview
+stores nothing and has no distribution; so a model run last week opens with its peak there to see,
+and one edited since says the plot is of the model as it was. **Save figure...** writes what is on
+the screen as SVG or PDF.
+
+The window has a **Scan** tab, which §16 does not ask for. Choose what to vary, a range, how
+many points and what to read, and the curve fills in as the points finish, in order however they
+finish. The boxes start with half as much again either side of the value the model has, inside its
+bounds: a declared bound is often as far as a part can be made, and a scan across all of it is
+mostly of designs nobody means. **Stop** keeps what it had drawn and stores nothing,
+and the status says both. A scan is kept as a study, a manifest and a result, as the command's is,
+and the list of stored ones brings any of them back.
+
+**A quick scan of thousands of points is drawn at most twenty times a second**, one drawing waiting at
+a time. With one queued for each point that finished, nine thousand of them left a live window
+working through its backlog and hearing nothing else, Stop included.
+
+**Pointing at a plot gives the nearest value**, or the reason there is none.
+
+Where each part is decided is the rule this shell has: the plot is laid out in the command layer
+(`PlotDrawing`, which `einzel render plot` writes from, [Rendering](rendering.md)); what may be
+scanned and the range offered first are `StudyCommand.Choices`; what is typed is checked in
+`ScanViewModel`, where a decimal comma is refused by name. Each scan and each saved figure is in the
+journal as the command that makes it again, and the tests run those lines and compare. A scan is
+one of the long runs, so it takes its turn with the others and closes the parameter tree while it
+runs.
+
+**The reading under the pointer could not be photographed as a hand would see it.** Windows sends a
+window whose pointer is elsewhere a "left" after every posted move, which takes the reading down
+again; logging the events showed both arriving, and with the leaving ignored for one build the
+reading was right on a point and on a gap. The shipped control takes it down when the pointer
+leaves.
 
 ### Stop, on a results run and a regime walk
 
