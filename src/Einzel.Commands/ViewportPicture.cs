@@ -273,7 +273,7 @@ public static class ViewportPicture
         return InDrawOrder(
         [
             new PictureLayer(
-                "field", [], cut is null ? Field(outcome) : CuttingPlane.Equipotentials(cut, span, knee), 1.0, WritesDepth: true),
+                "field", [], cut is null ? Field(outcome) : CuttingPlane.Equipotentials(cut, span, LineReach(outcome, span), knee), 1.0, WritesDepth: true),
             new PictureLayer("paths", [], paths, 1.0, WritesDepth: true),
             new PictureLayer("ends", [], ends, 1.0, WritesDepth: true),
             new PictureLayer("stops", [], stops, 1.0, WritesDepth: true),
@@ -427,6 +427,12 @@ public static class ViewportPicture
     private static double PotentialSpan(ViewportOutcome outcome) => Math.Max(
         Math.Abs(outcome.LowestPotentialVolts ?? 0.0),
         Math.Abs(outcome.HighestPotentialVolts ?? 0.0));
+
+    /// <summary>The volts a cut's lines are spread over: the scene's, and no more than its colors run to.</summary>
+    private static double LineReach(ViewportOutcome outcome, double span) =>
+        outcome.LowestPotentialVolts is { } low && outcome.HighestPotentialVolts is { } high
+            ? Math.Min(span, high - low)
+            : span;
 
     private static double CutSpan(ViewportOutcome outcome, ViewportCut cut) =>
         CuttingPlane.Span(cut, PotentialSpan(outcome), Shading.Widest(Drawn(outcome)));

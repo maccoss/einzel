@@ -9696,9 +9696,11 @@ Two findings from Stage 1 that bear on the spec:
   Across the middle of the einzel lens the plane is inside the 500 V tube and the bore varies by 0.9 V;
   twelve lines over that draw a field where there is next to none. Lines are never closer than a
   thirteenth of the highest potential in the picture, which is where a field of one sign has them, and
-  on such a plane they are whole steps from ground, so they hold still as the plane is moved.
+  on such a plane they are whole steps from ground, so they hold still as the plane is moved. **A review
+  found what that did to a floated instrument**: plates at 950 and 1000 V with no ground in the picture
+  had no line at all, the steps being 77 V. The step is taken from the whole range where that is less.
 
-  `EquipotentialRangeTests` (13 cases): five templates to their declared volts exactly, a plane at
+  `EquipotentialRangeTests` (14 cases): five templates to their declared volts exactly, a plane at
   ground midway between opposite plates, cuts, the lens's middle, the level rule by arithmetic, and
   section and animation figures against ones drawn with the bound written out by hand. **Thirteen
   deliberate breaks, each failing a test, one not at first**: the cut's guard against drawing the

@@ -85,7 +85,7 @@ public sealed class EquipotentialRangeTests(ITestOutputHelper output) : IDisposa
             Surface = across.Surface with { Values = [.. across.Surface.Values.Select((_, k) => k % 2 == 0 ? 1e-12 : -1e-12)] },
         };
 
-        Assert.Empty(CuttingPlane.Equipotentials(rounding, 500.0, null));
+        Assert.Empty(CuttingPlane.Equipotentials(rounding, 500.0, 500.0, null));
 
         // The plane across the gap has the whole field on it.
         Assert.Equal(12, Lines(scene, CuttingPlane.Make(scene, "xz", 0.0)).Count);
@@ -127,7 +127,54 @@ public sealed class EquipotentialRangeTests(ITestOutputHelper output) : IDisposa
         Assert.InRange(gap, 4, 12);
     }
 
-    /// <summary>Where the levels go: evenly over the plane's range, and no closer than a thirteenth of the picture's.</summary>
+    /// <summary>An instrument floated to a kilovolt, with no ground in the picture, has all its lines.</summary>
+    /// <remarks>
+    /// Plates at 1000 and 950 V between mirror edges. Spaced by the potential farthest from ground the
+    /// lines were 77 V apart and none fell in the 50 V there are.
+    /// </remarks>
+    [Fact]
+    public void AFloatedInstrumentHasAllItsLines()
+    {
+        static string Plate(string name, int minX, int maxX, int volts) =>
+            $$"""
+            { "name": "{{name}}", "shape": "rectangle", "potential": { "value": {{volts}}, "unit": "V" },
+              "minX": { "value": {{minX}}, "unit": "mm" }, "maxX": { "value": {{maxX}}, "unit": "mm" },
+              "minY": { "value": -11, "unit": "mm" }, "maxY": { "value": 11, "unit": "mm" } }
+            """;
+
+        Directory.CreateDirectory(_root);
+        var path = Path.Combine(_root, "floated.json");
+
+        File.WriteAllText(path, $$"""
+            { "schemaVersion": "0.33", "name": "floated",
+              "ion": { "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 1 },
+              "source": { "position": { "value": [5, 0, 0], "unit": "mm" }, "direction": { "value": [1, 0, 0] },
+                "accelerationPotential": { "value": 10, "unit": "V" } },
+              "fields": [{ "type": "solved2d", "solve": {
+                "minX": { "value": 0, "unit": "mm" }, "maxX": { "value": 40, "unit": "mm" },
+                "minY": { "value": -10, "unit": "mm" }, "maxY": { "value": 10, "unit": "mm" },
+                "cellSize": { "value": 0.5, "unit": "mm" },
+                "leftEdge": "neumann", "rightEdge": "neumann", "topEdge": "neumann", "bottomEdge": "neumann",
+                "electrodes": [{{Plate("high", -1, 3, 1000)}}, {{Plate("low", 37, 41, 950)}}] } }],
+              "detector": { "planePoint": { "value": [30, 0, 0], "unit": "mm" }, "normal": { "value": [-1, 0, 0] } },
+              "transport": { "mode": "trajectory", "maximumFlightTime": { "value": 100, "unit": "us" } } }
+            """);
+
+        var scene = ViewportCommand.Execute(path, samplesPerPath: 16);
+        var levels = scene.Equipotentials.Select(e => e.PotentialVolts).ToList();
+
+        output.WriteLine($"{scene.LowestPotentialVolts} to {scene.HighestPotentialVolts} V: {string.Join(", ", levels)}");
+
+        Assert.Equal(12, levels.Count);
+        Assert.All(levels, v => Assert.InRange(v, 950.0, 1000.0));
+        // The scene is a hundredth of a volt wider, read inside a plate, so here they are whole steps.
+        Assert.InRange(Lines(scene, CuttingPlane.Make(scene, "xy")).Count, 12, 13);
+
+        // Half way along, the plane is at one potential and has none.
+        Assert.Empty(Lines(scene, CuttingPlane.Make(scene, "yz", 20.0)));
+    }
+
+    /// <summary>Where the levels go: evenly over the plane's range, and no closer than a thirteenth of the reach.</summary>
     [Fact]
     public void LevelsAreEvenAndNeverFinerThanThePicture()
     {
@@ -140,6 +187,7 @@ public sealed class EquipotentialRangeTests(ITestOutputHelper output) : IDisposa
         Assert.Equal([10.0, 20.0, 30.0], Over(2.0, 34.0));
         Assert.Equal([-10.0, 0.0, 10.0], Over(-15.0, 17.0));
         Assert.Empty(Over(101.0, 109.0));
+        Assert.Equal([980.0, 990.0, 1000.0], Over(975.0, 1005.0));
 
         // A lower group's own lines are drawn on a plane that has nothing else.
         Assert.Equal([-7.5, -5.0, -2.5, 2.5, 5.0, 7.5],

@@ -283,7 +283,8 @@ can give at that point (`FieldProbe.HeldToApplied`, the bound `einzel render sur
 the levels run over the plane's own range. Every shipped template with electrodes draws all
 twelve. `render section`, `render animation` and a cutting plane take their ranges the same way.
 
-**Never closer together than a thirteenth of the highest potential in the picture.** Across the
+**Never closer together than a thirteenth of the highest potential in the picture**, or of the whole
+range where that is less, as it is for an instrument floated to a kilovolt with no ground in it. Across the
 middle of the einzel lens the plane is inside the 500 V tube and varies by under a volt; twelve
 lines over that would draw a field where there is next to none. There the levels are whole steps from
 ground, and that plane has no line.

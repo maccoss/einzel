@@ -226,7 +226,7 @@ public sealed class ViewportCutTests(ITestOutputHelper output) : IDisposable
                 Assert.True(deeper > 0.0, $"{plane} from {view}");
                 Assert.Equal(!cut.KeepsPositive, cut.LinesOnPositive);
 
-                var lines = CuttingPlane.Equipotentials(cut, 500.0, null);
+                var lines = CuttingPlane.Equipotentials(cut, 500.0, 500.0, null);
 
                 Assert.NotEmpty(lines);
                 Assert.All(lines, line => Assert.All(

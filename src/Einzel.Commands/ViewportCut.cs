@@ -290,7 +290,11 @@ public static class CuttingPlane
     /// Over this plane's own range and not the scene's, whose lines are on z = 0: what the
     /// electrodes reach somewhere else is nothing a line here can show.
     /// </remarks>
-    internal static List<PictureLine> Equipotentials(ViewportCut cut, double span, double? knee)
+    /// <param name="cut">The plane.</param>
+    /// <param name="span">The volts the ends of its colors stand for.</param>
+    /// <param name="reach">The volts a full set of lines is spread over (<see cref="ViewportCommand.LineReach"/>).</param>
+    /// <param name="knee">The scale's knee, or null.</param>
+    internal static List<PictureLine> Equipotentials(ViewportCut cut, double span, double reach, double? knee)
     {
         var lines = new List<PictureLine>();
 
@@ -321,7 +325,7 @@ public static class CuttingPlane
 
         var lifted = cut.OffsetMm + Forward(cut, Hair(surface));
 
-        foreach (var level in ViewportCommand.LevelValues(Math.Max(low, -span), Math.Min(high, span), span, knee))
+        foreach (var level in ViewportCommand.LevelValues(Math.Max(low, -span), Math.Min(high, span), reach, knee))
         {
             // Darker than the color it lies on, which is the same color.
             var (r, g, b) = ColorRamp.Diverging(Shading.Fraction(level, span, knee));

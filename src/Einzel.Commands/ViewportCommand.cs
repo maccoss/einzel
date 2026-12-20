@@ -2059,7 +2059,7 @@ public static class ViewportCommand
 
         var levels = new List<Equipotential>();
 
-        foreach (var level in LevelValues(floor, ceiling, span, knee))
+        foreach (var level in LevelValues(floor, ceiling, LineReach(lowest, highest), knee))
         {
 
             var traced = new List<IReadOnlyList<double>>();
@@ -2097,7 +2097,7 @@ public static class ViewportCommand
     /// <summary>The potentials the equipotentials are drawn at, in ascending order.</summary>
     /// <param name="floor">The lowest potential on the plane the lines are drawn on.</param>
     /// <param name="ceiling">The highest.</param>
-    /// <param name="span">The potential farthest from ground anywhere in the picture.</param>
+    /// <param name="reach">The volts a full set of lines is spread over (<see cref="LineReach"/>).</param>
     /// <param name="knee">The scale's knee (<see cref="Shading.Knee"/>), or null.</param>
     /// <returns>
     /// <see cref="EquipotentialCount"/> levels evenly spaced between the two, fewer where the plane
@@ -2106,7 +2106,7 @@ public static class ViewportCommand
     /// </returns>
     /// <remarks>
     /// <para>
-    /// <b>Never closer together than a field of one sign running to <paramref name="span"/> has
+    /// <b>Never closer together than a field of one sign running to <paramref name="reach"/> has
     /// them.</b> A plane across the middle of a lens's 500 V tube varies by a fraction of a volt,
     /// and twelve lines over that would draw a field where there is none to speak of. There the
     /// levels are whole steps from ground, so they stay put as a cutting plane is moved.
@@ -2128,12 +2128,12 @@ public static class ViewportCommand
     /// say, so both are drawn.
     /// </para>
     /// </remarks>
-    internal static IReadOnlyList<double> LevelValues(double floor, double ceiling, double span, double? knee)
+    internal static IReadOnlyList<double> LevelValues(double floor, double ceiling, double reach, double? knee)
     {
         var values = new List<double>(EquipotentialCount + (2 * LowerGroupLevels));
 
         // To a rounding, so that 0 to 500 V in a 500 V picture is the even case.
-        if (ceiling - floor >= span * (1.0 - 1e-9))
+        if (ceiling - floor >= reach * (1.0 - 1e-9))
         {
             for (var n = 1; n <= EquipotentialCount; n++)
             {
@@ -2142,9 +2142,13 @@ public static class ViewportCommand
         }
         else
         {
-            for (var n = -EquipotentialCount; n <= EquipotentialCount; n++)
+            // Wherever the plane is: an instrument floated to a kilovolt has its lines up there.
+            // Under thirteen of them, since the plane has less than the reach.
+            var step = reach / (EquipotentialCount + 1.0);
+
+            for (var n = (long)Math.Floor(floor / step); n <= (long)Math.Ceiling(ceiling / step); n++)
             {
-                var level = span * n / (EquipotentialCount + 1.0);
+                var level = reach * n / (EquipotentialCount + 1.0);
 
                 if (level > floor && level < ceiling)
                 {
@@ -2175,6 +2179,17 @@ public static class ViewportCommand
 
         return values;
     }
+
+    /// <summary>The volts a full set of equipotentials is spread over in a picture.</summary>
+    /// <param name="lowest">The lowest potential in the picture.</param>
+    /// <param name="highest">The highest.</param>
+    /// <returns>
+    /// The potential farthest from ground, or the whole range where that is less: with rods at 500 V
+    /// either way a plane that has only one sign still has a full set, and electrodes at 950 and
+    /// 1000 V, with no ground between them, have one over their 50.
+    /// </returns>
+    internal static double LineReach(double lowest, double highest) =>
+        Math.Min(Math.Max(Math.Abs(lowest), Math.Abs(highest)), highest - lowest);
 
     /// <summary>The potential sampled over the section plane, z = 0.</summary>
     /// <remarks>
