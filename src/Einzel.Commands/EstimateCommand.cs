@@ -1,4 +1,5 @@
 using Einzel.Core.Model;
+using Einzel.Core.Units;
 using Einzel.Fields.Solved;
 
 namespace Einzel.Commands;
@@ -2371,18 +2372,26 @@ public static class EstimateCommand
         // And each is the size as it will be printed, rounded up: the reader asks for the three
         // figures on the page, and rounding to the nearest put 1.501 mm on it as 1.5, which is
         // below the boundary and left that axis as it was under a promise of half.
+        //
+        // The next size up is asked about as well. Where the boundary is itself a round number,
+        // which side of it that number falls is a rounding in the box's own extent: 139 mm less
+        // 91 is a rounding more than 48, so 1.5 mm does not halve it and 1.51 does.
         var best = worst.NodeCount;
         var at = 0.0;
 
         foreach (var spacing in worst.Spacing)
         {
-            var candidate = AsPrinted(2.0 * spacing);
-            var nodes = NodesAt(extents, candidate);
-
-            if (nodes < best)
+            foreach (var millimeters in PrintableFrom(2.0 * spacing))
             {
-                best = nodes;
-                at = candidate;
+                // Converted as a document's own value is, so the size asked about is the size
+                // a reader gets by typing it.
+                var nodes = NodesAt(extents, Quantity.From(millimeters, "mm").SiValue);
+
+                if (nodes < best)
+                {
+                    best = nodes;
+                    at = millimeters;
+                }
             }
         }
 
@@ -2406,7 +2415,7 @@ public static class EstimateCommand
         return note + string.Create(
             Inv,
             $" Cost is therefore a step function of the cell size: asking for "
-            + $"{at * 1e3:G3} mm would give {best / 1e6:G3} M nodes against "
+            + $"{at:G3} mm would give {best / 1e6:G3} M nodes against "
             + $"{worst.NodeCount / 1e6:G3} M, which is {(double)worst.NodeCount / best:F1}x less.");
     }
 
@@ -2538,20 +2547,30 @@ public static class EstimateCommand
         return Core.Numerics.PlaneMesh.Product(x, y);
     }
 
-    /// <summary>A cell size rounded up to the three figures of millimeters it is printed in.</summary>
+    /// <summary>The first two sizes in three figures of millimeters at or above a cell size.</summary>
     /// <param name="cell">A cell size, in meters.</param>
-    /// <returns>The size the printed text reads back as, in meters, no smaller than asked.</returns>
+    /// <returns>Two sizes in millimeters, each exactly what its printed text reads back as.</returns>
     /// <remarks>
-    /// A size three figures already hold is left alone: the comparison allows a billionth, since
-    /// 1.5 mm worked out from a spacing is 1.5 to a rounding.
+    /// A size three figures already hold comes first: the comparison allows a billionth, since
+    /// 1.5 mm worked out from a spacing is 1.5 to a rounding. That can leave it a rounding short
+    /// of the size asked about, which is why the one after it is given too.
     /// </remarks>
-    private static double AsPrinted(double cell)
+    private static double[] PrintableFrom(double cell)
     {
         var millimeters = cell * 1e3;
-        var unit = Math.Pow(10.0, Math.Floor(Math.Log10(millimeters)) - 2.0);
-        var rounded = Math.Ceiling(millimeters / unit * (1.0 - 1e-9)) * unit;
+        var exponent = (int)Math.Floor(Math.Log10(millimeters)) - 2;
+        var digits = (long)Math.Ceiling(millimeters / Math.Pow(10.0, exponent) * (1.0 - 1e-9));
 
-        return double.Parse(rounded.ToString("G3", Inv), Inv) / 1e3;
+        // Rounded up past three figures: 999.6 is 1000, and the size after it 1010.
+        if (digits >= 1000)
+        {
+            digits = 100;
+            exponent++;
+        }
+
+        return [Read(digits), Read(digits + 1)];
+
+        double Read(long figures) => double.Parse(string.Create(Inv, $"{figures}E{exponent}"), Inv);
     }
 
     /// <summary>Invariant formatting, because a basis line travels.</summary>

@@ -9835,3 +9835,13 @@ Two findings from Stage 1 that bear on the spec:
   `MeshCliffTests`: the rows above, and 400 boxes flat and deep in round and awkward sizes, 381 of
   which are offered a coarser mesh and all of which get what they were told. Four faults put back,
   each failing a test. No mesh and no number from a run moves.
+
+  **A review found two more, both at halving points that are round numbers.** Whether 1.5 mm halves
+  a 48 mm axis is the last bit of the box's extent, and 139 mm less 91 is a rounding more than 48:
+  the advice was 1.5 mm for 1.98x where 1.51 mm gives 3.91x. The next size up is now asked about
+  too. And the size asked about was a rounding away from the one a document gives for the same text
+  (divided by a thousand, where a document multiplies by a thousandth), so 2.25 mm was promised
+  1.97x and gives 3.88x; it is converted as a document's is. The boxes above could show neither,
+  since the flat ones all start at zero. 400 more stand anywhere, and each is also held to the best
+  saving a hair past a halving point gives. Each fault put back fails a test; with the next size
+  asked about, the second no longer breaks a promise and only offers a size coarser than need be.
