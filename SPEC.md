@@ -4303,8 +4303,13 @@ the UI and render threads.
     intervals reads R = 66.93 where the law carried on from the 256-interval 128 ms rung
     gives 72.3, an exponent of 0.194: the flat slope holds into Hernandez's ramp times. The published measurements do not flatten (Michelmann 2015 is linear in the fourth root over a fifteenfold range; Hernandez 2014 rises to 450 ms), so the flattening is the model's. **It is not the missing field plateau (tested 2026-12-14)**:
     with the field constant over the second half of the tunnel R rises 12 percent at 128 and at
-    512 ms (57.03 and 74.65) and the exponent between them is the same 0.194. The cause is not
-    established. A position, a transit or a transmission from these runs stands; a width or a
+    512 ms (57.03 and 74.65) and the exponent between them is the same 0.194. **That test used
+    the wrong gas, and the cause is found (2026-12-19).** The gas file was a straight line
+    between the published end values; with the published curve the plateau's R goes from 75 to
+    103 at 512 ms. What is left is the bore rounding a short plateau, and a one-dimensional
+    model with both (`tools/tims-axial`) gives the published instrument's forty measured
+    resolving powers at 2.9 mbar to 2.3 percent on average with nothing fitted (10.5 high at
+    3.1). Held by `TimsSlowRampTests`. A position, a transit or a transmission from these runs stands; a width or a
     resolving power carries the caveat. The gap to Hernandez's 100-250 is now arithmetic: his ramps
     (×1.3-1.8), his flow (×1.3), and an accumulation plateau this tunnel lacks, leaving
     ~1.5 unresolved in the width. `mobilityResolvingPower` is a Class B figure of merit.
