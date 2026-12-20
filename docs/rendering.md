@@ -1214,10 +1214,13 @@ Given a model, this draws the last run the project stored; given a file under `r
 or scan.
 
 - **`arrivals`**: how many ions arrived when. A cloud's are counted into bins, one outline for each
-  surface that counts ions and, in a run of several species, for each species. How many bins is
+  detector that counts ions and, in a run of several species, for each species. A collector drawn as
+  several electrodes is one detector: `dynodeLeft-1a` and the ten others are one peak (`collectorOf`
+  in the result says which piece is whose, and a run stored before it did is drawn by piece). How many bins is
   worked out from the spread of the times (Freedman and Diaconis), between 5 and 100. A run that
   steps a density has no ions to count and is drawn as a rate, in ions per unit of time.
-- **`landing`**: where each counted ion ended, seen along the flight.
+- **`landing`**: where each counted ion ended, seen along the direction the landing places vary least
+  in, which the plot names ("seen along y"). On a flat detector that is straight at it.
 - **`scan`**: the curve a scan found, with the value at the model's own setting as a dashed line.
   **A point that gave no value is a cross on the axis and a break in the line**, with its reason in
   `--json`, the table and the window's pointer: on a stability scan the break is the answer.

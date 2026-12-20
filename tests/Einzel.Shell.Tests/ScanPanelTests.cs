@@ -200,6 +200,9 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         var scan = Focus(session, from, to, points);
         var actions = session.Actions.Count;
 
+        // Asked first: a scan of a hundred thousand points let through is an hour of them.
+        Assert.Null(scan.Request());
+
         Assert.False(await scan.RunAsync(OneAtATime()));
         Assert.Contains(said, scan.Status, StringComparison.Ordinal);
         Assert.Equal(actions, session.Actions.Count);

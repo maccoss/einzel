@@ -1315,7 +1315,12 @@ and the list of stored ones brings any of them back.
 a time. With one queued for each point that finished, nine thousand of them left a live window
 working through its backlog and hearing nothing else, Stop included.
 
-**Pointing at a plot gives the nearest value**, or the reason there is none.
+**What is in the Scan tab's boxes is the person's.** Only choosing a parameter writes in them, and
+then only the range; a curve being drawn, finished or brought back leaves them alone.
+
+**Pointing at a plot gives the nearest value**, or the reason there is none. It is drawn by a control
+of its own over the plot, so moving the pointer does not draw the plot again: two hundred moves
+across a landing pattern of a hundred thousand ions were answered in half a second.
 
 Where each part is decided is the rule this shell has: the plot is laid out in the command layer
 (`PlotDrawing`, which `einzel render plot` writes from, [Rendering](rendering.md)); what may be

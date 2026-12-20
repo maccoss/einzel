@@ -62,6 +62,14 @@ public sealed class DescribedScanTests(ITestOutputHelper output) : IDisposable
         var plot = PlotCommand.Read(PlotCommand.ScansOf(model, Layout)[0]);
         Assert.Equal(scan.Points.Select(p => p.FigureOfMerit), plot.Series[0].Y);
         Assert.Equal(scan.Nominal, plot.Reference!.Value);
+
+        // The manifest vouches for the study it wrote, as for one that was there to be read.
+        StudyCommand.Scan(model, Focus, Layout);
+        Assert.True(Assert.Single(VerifyCommand.Execute(_root).Results).Current);
+        File.AppendAllText(Study, " ");
+        Assert.Contains(
+            Assert.Single(VerifyCommand.Execute(_root).Results).Drift,
+            d => d.Contains("lens-centerPotential-axisCrossing.json", StringComparison.Ordinal));
     }
 
     /// <summary>A second range replaces the first; a study somebody wrote is left alone.</summary>

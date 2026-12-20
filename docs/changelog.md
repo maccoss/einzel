@@ -9882,11 +9882,25 @@ Two findings from Stage 1 that bear on the spec:
   for each. A scan now says where it is at most twenty times a second, one drawing waits at a time and
   takes the newest, and only the rows in sight are laid out: a redraw is 0 to 5 ms, and Stop is heard.
 
-  `PlotTests` (18 cases), `DescribedScanTests` (13), `ScanPanelTests` (11). Twenty-three deliberate
+  `PlotTests` (21 cases), `DescribedScanTests` (15), `ScanPanelTests` (15). Twenty-three deliberate
   breaks, each failing a test, **four of them not at first**. The histogram test passed with every bin
   shifted by one, because all the ions of the slit example arrive at one instant; its beam is given a
   length now. The others were a range offered past a bound, points spaced by ratio, and a report that
   arrives after the scan has ended.
+
+  **A review found ten more, all fixed.** Choosing a parameter or a stored scan put the points, the
+  figure and the range back to what the panel last knew. A stopped scan had already replaced the last
+  one's study, so a good result read as out of date; the study is written with the result now. A dry
+  run did not ask whether the study was somebody's own. A dynode drawn as eleven electrodes had a
+  peak for each piece - twenty ions of the three-section trap on two dynodes were six outlines.
+  Reasons for points with no value were searched for one by one, the square of their number. A range
+  below zero spaced by ratio was drawn off the page. A density run made on Windows could not be
+  plotted on Linux, its file being stored with a backslash. A scan stopped before its first point
+  showed the last one's curve as its own. Each move of the pointer drew every ion again. **The tenth
+  was mostly wrong**: that a landing pattern on a dynode would be seen from the side. Run, the ions
+  land on a flat floor and the view is straight at it; what was missing was the plot saying which
+  way it looks. Twelve more breaks, each caught, one of them not at first. The backslash has a test
+  that cannot fail on Windows, and breaking it was not tried on Linux.
 
   **Not done**: two parameters at once, and the other studies from the window. `docs/rendering.md`,
   "`render plot`"; `docs/shell.md`, "Plots of the stored run, and a tab that scans".

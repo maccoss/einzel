@@ -297,7 +297,8 @@ einzel scan models/quadrupole-rf.json --parameter q --from 0.80 --to 0.95 --poin
 The range is in the parameter's own unit. It is the same scan and not a second kind: the command
 writes `studies/quadrupole-rf-q-transmission.json` and runs that, so what it found can be run
 again, verified and kept like any other. Another range of the same parameter and figure replaces
-the file. **One that says anything the command does not write is somebody's own study and is
+the file. **The study is written when the scan has finished, with its result**, so a scan that is
+stopped or fails leaves the last one, study and result, as it was. **One that says anything the command does not write is somebody's own study and is
 refused instead**, as is a file that is no study at all. It also starts fewer points at once where
 the estimate says that many would not fit in this machine's memory, which a study file does not
 do: what somebody wrote down is theirs.

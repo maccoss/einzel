@@ -346,7 +346,9 @@ dynode behind each - and one plane cannot stand for two surfaces facing opposite
 An ion that strikes one has arrived exactly as one that crosses the plane has: it counts in
 the transmission, its time is in the arrival-time peak and everything taken from it, and it
 is not among the losses. The run says where the arrivals arrived (`arrivedAt` in the
-ensemble: each collector that took any and `the detector plane`, largest first). A name is
+ensemble: each collector that took any and `the detector plane`, largest first). Where a
+collector is written as pieces the counts are by piece, and `collectorOf` gives the name each
+piece is declared under, which is how `einzel render plot` draws a dynode as one peak. A name is
 an electrode's, in any solved element, and also stands for every electrode named with it
 and a hyphen after - a repeat's copies `ring-0`, `ring-1`, or the pieces one conductor is
 written as, `dynodeLeft-1a`. A name that matches nothing is refused, since it would declare
