@@ -16,6 +16,11 @@ namespace Einzel.Shell;
 /// <b>It decides nothing.</b> The ticks, the ranges, the colors and the words are
 /// <see cref="PlotDrawing"/>'s, which is also what <c>einzel render plot</c> writes to a file;
 /// this puts them on the screen and passes on where the pointer is.
+/// <para>
+/// <b>What is under the pointer is drawn by a control of its own, over the plot.</b> Drawn with
+/// the plot, each move of the pointer drew all of it again, and a landing pattern of a hundred
+/// thousand ions is a hundred thousand outlines.
+/// </para>
 /// </remarks>
 public sealed class PlotView : Control
 {
@@ -24,6 +29,14 @@ public sealed class PlotView : Control
     private PlotOutcome? _plot;
     private PlotDrawing? _drawing;
     private Point? _pointer;
+    private readonly ReadingOverlay _over = new();
+
+    /// <summary>Makes an empty plot.</summary>
+    public PlotView()
+    {
+        LogicalChildren.Add(_over);
+        VisualChildren.Add(_over);
+    }
 
     /// <summary>What is plotted, or null for an empty control.</summary>
     public PlotOutcome? Plot
@@ -32,8 +45,7 @@ public sealed class PlotView : Control
         set
         {
             _plot = value;
-            _drawing = null;
-            InvalidateVisual();
+            Redraw();
         }
     }
 
@@ -41,9 +53,23 @@ public sealed class PlotView : Control
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
+        Redraw();
+    }
+
+    private void Redraw()
+    {
         _drawing = null;
         InvalidateVisual();
+        Read();
     }
+
+    /// <summary>The plot laid out at the size the control has, or null where there is none to lay out.</summary>
+    private PlotDrawing? Laid() => _plot is null || !(Bounds.Width > 40.0) || !(Bounds.Height > 40.0)
+        ? null
+        : _drawing ??= PlotDrawing.For(_plot, Bounds.Width, Bounds.Height, TextSize);
+
+    // The reading follows the pointer, and the plot is left as it was drawn.
+    private void Read() => _over.Show(_pointer is { } at ? Laid()?.Nearest(at.X, at.Y) : null);
 
     /// <inheritdoc />
     protected override void OnPointerMoved(PointerEventArgs e)
@@ -51,7 +77,7 @@ public sealed class PlotView : Control
         ArgumentNullException.ThrowIfNull(e);
         base.OnPointerMoved(e);
         _pointer = e.GetPosition(this);
-        InvalidateVisual();
+        Read();
     }
 
     /// <inheritdoc />
@@ -59,7 +85,7 @@ public sealed class PlotView : Control
     {
         base.OnPointerExited(e);
         _pointer = null;
-        InvalidateVisual();
+        Read();
     }
 
     /// <inheritdoc />
@@ -72,19 +98,17 @@ public sealed class PlotView : Control
         // is over: a control that draws nothing in a place is not there to be pointed at.
         context.FillRectangle(Brushes.White, new Rect(Bounds.Size));
 
-        if (_plot is null || !(Bounds.Width > 40.0) || !(Bounds.Height > 40.0))
+        if (Laid() is not { } drawing)
         {
             return;
         }
 
-        _drawing ??= PlotDrawing.For(_plot, Bounds.Width, Bounds.Height, TextSize);
-
-        foreach (var shape in _drawing.Shapes)
+        foreach (var shape in drawing.Shapes)
         {
             Draw(context, shape);
         }
 
-        foreach (var label in _drawing.Labels)
+        foreach (var label in drawing.Labels)
         {
             var text = Text(label.Text, label.Size, label.Color);
 
@@ -96,11 +120,6 @@ public sealed class PlotView : Control
             };
 
             context.DrawText(text, new Point(left, label.Y - text.Baseline));
-        }
-
-        if (_pointer is { } at && _drawing.Nearest(at.X, at.Y) is { } reading)
-        {
-            Read(context, reading);
         }
     }
 
@@ -133,24 +152,48 @@ public sealed class PlotView : Control
             geometry);
     }
 
-    private void Read(DrawingContext context, PlotReading reading)
-    {
-        context.DrawEllipse(null, new Pen(Brush(PlotDrawing.Ink, 1.0), 1.2), new Point(reading.X, reading.Y), 4.5, 4.5);
-
-        var text = Text(reading.Text, TextSize, PlotDrawing.Ink);
-        text.MaxTextWidth = Math.Max(40.0, Bounds.Width - 16.0);
-
-        // Beside the value, moved in from whichever edges it would cross.
-        var left = Math.Clamp(reading.X + 8.0, 4.0, Math.Max(4.0, Bounds.Width - text.Width - 10.0));
-        var top = Math.Clamp(reading.Y - text.Height - 10.0, 2.0, Math.Max(2.0, Bounds.Height - text.Height - 6.0));
-        var box = new Rect(left - 4.0, top - 2.0, text.Width + 8.0, text.Height + 4.0);
-
-        context.DrawRectangle(Brush("#FFFFFF", 0.94), new Pen(Brush("#9AA4AC", 1.0), 1.0), box, 3.0, 3.0);
-        context.DrawText(text, new Point(left, top));
-    }
-
     private static FormattedText Text(string text, double size, string color) => new(
         text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, size, Brush(color, 1.0));
 
     private static SolidColorBrush Brush(string color, double opacity) => new(Color.Parse(color), opacity);
+
+    /// <summary>The value under the pointer, over the plot it is read from.</summary>
+    private sealed class ReadingOverlay : Control
+    {
+        private PlotReading? _reading;
+
+        public ReadingOverlay() => IsHitTestVisible = false;
+
+        public void Show(PlotReading? reading)
+        {
+            if (_reading != reading)
+            {
+                _reading = reading;
+                InvalidateVisual();
+            }
+        }
+
+        public override void Render(DrawingContext context)
+        {
+            base.Render(context);
+
+            if (_reading is not { } reading)
+            {
+                return;
+            }
+
+            context.DrawEllipse(null, new Pen(Brush(PlotDrawing.Ink, 1.0), 1.2), new Point(reading.X, reading.Y), 4.5, 4.5);
+
+            var text = Text(reading.Text, TextSize, PlotDrawing.Ink);
+            text.MaxTextWidth = Math.Max(40.0, Bounds.Width - 16.0);
+
+            // Beside the value, moved in from whichever edges it would cross.
+            var left = Math.Clamp(reading.X + 8.0, 4.0, Math.Max(4.0, Bounds.Width - text.Width - 10.0));
+            var top = Math.Clamp(reading.Y - text.Height - 10.0, 2.0, Math.Max(2.0, Bounds.Height - text.Height - 6.0));
+            var box = new Rect(left - 4.0, top - 2.0, text.Width + 8.0, text.Height + 4.0);
+
+            context.DrawRectangle(Brush("#FFFFFF", 0.94), new Pen(Brush("#9AA4AC", 1.0), 1.0), box, 3.0, 3.0);
+            context.DrawText(text, new Point(left, top));
+        }
+    }
 }

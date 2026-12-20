@@ -86,6 +86,11 @@ public sealed class DescribedScanTests(ITestOutputHelper output) : IDisposable
             Assert.NotEqual(File.ReadAllText(Study), mine);
             File.WriteAllText(Study, mine);
 
+            // A dry run gives the verdict the run would.
+            Assert.Equal(
+                ErrorCodes.IoRefused,
+                Assert.Throws<EinzelException>(() => StudyCommand.Scan(model, Focus, Layout, dryRun: true)).Error.Code);
+
             var refused = Assert.Throws<EinzelException>(() => StudyCommand.Scan(model, Focus, Layout));
             Assert.Equal(ErrorCodes.IoRefused, refused.Error.Code);
             Assert.Equal(mine, File.ReadAllText(Study));
@@ -158,6 +163,50 @@ public sealed class DescribedScanTests(ITestOutputHelper output) : IDisposable
         // Those under way when it was asked, and no more.
         Assert.InRange(points, 1, Environment.ProcessorCount + 1);
         Assert.Empty(Directory.EnumerateFiles(Path.Combine(_root, "results")));
+    }
+
+    /// <summary>
+    /// A stopped scan leaves the last one as it was, study and all, and the first of its kind
+    /// leaves no study either.
+    /// </summary>
+    [Fact]
+    public void AStoppedScanLeavesTheLastOneStanding()
+    {
+        var model = Lens();
+
+        void Stop(ScanRequest request)
+        {
+            using var stopping = new CancellationTokenSource();
+
+            Assert.ThrowsAny<OperationCanceledException>(() => StudyCommand.Scan(
+                model, request, Layout, progress: _ => stopping.Cancel(), stopping: stopping.Token));
+        }
+
+        Stop(Focus with { Points = 400 });
+        Assert.False(File.Exists(Study));
+
+        StudyCommand.Scan(model, Focus, Layout);
+        var study = File.ReadAllText(Study);
+
+        Stop(Focus with { From = 0, To = 2000, Points = 400 });
+
+        Assert.Equal(study, File.ReadAllText(Study));
+        Assert.True(Assert.Single(VerifyCommand.Execute(_root).Results).Current);
+    }
+
+    /// <summary>A study made somebody's own while the scan ran is theirs, and nothing is stored over it.</summary>
+    [Fact]
+    public void AStudyEditedDuringTheScanIsNotWrittenOver()
+    {
+        var model = Lens();
+        StudyCommand.Scan(model, Focus, Layout);
+
+        var mine = File.ReadAllText(Study).Replace("Written by einzel scan", "The focus we quoted", StringComparison.Ordinal);
+
+        Assert.Throws<EinzelException>(() => StudyCommand.Scan(
+            model, Focus with { To = 700 }, Layout, progress: _ => File.WriteAllText(Study, mine)));
+
+        Assert.Equal(mine, File.ReadAllText(Study));
     }
 
     /// <summary>A scan of many quick points is not told of one by one.</summary>

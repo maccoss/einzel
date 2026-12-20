@@ -83,6 +83,17 @@ public sealed class ScanViewModel
     /// <summary>Raised on the window's thread when the curve or the status has changed.</summary>
     public event EventHandler? Changed;
 
+    /// <summary>
+    /// Raised when the panel has something new to put in its boxes: another parameter's range,
+    /// or the model's own list of what can be varied.
+    /// </summary>
+    /// <remarks>
+    /// Apart from <see cref="Changed"/>, because what is in the boxes is the person's. Filled in
+    /// again whenever the curve changed, they lost what had been typed each time a stored scan
+    /// was shown, and twenty times a second while one ran.
+    /// </remarks>
+    public event EventHandler? Offered;
+
     /// <summary>Reads what the model as it stands can be scanned over, keeping what was chosen.</summary>
     /// <remarks>
     /// Called when the panel is opened and after an edit. A choice the model still has is kept,
@@ -119,6 +130,7 @@ public sealed class ScanViewModel
         }
 
         ReadStored();
+        Offered?.Invoke(this, EventArgs.Empty);
 
         // A curve on show is read again, so one whose model has just been edited says so.
         if (Plot is { } shown && Stored.FirstOrDefault(s => s.Path == shown.SourcePath) is { } same)
@@ -144,7 +156,7 @@ public sealed class ScanViewModel
         From = Text(parameter.From);
         To = Text(parameter.To);
 
-        Changed?.Invoke(this, EventArgs.Empty);
+        Offered?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Shows a stored scan.</summary>
@@ -196,6 +208,12 @@ public sealed class ScanViewModel
             return null;
         }
 
+        if (points > StudyCommand.MostScanPoints)
+        {
+            Say(string.Create(CultureInfo.InvariantCulture, $"a scan has {StudyCommand.MostScanPoints} points at most, and {points} were asked for"));
+            return null;
+        }
+
         return new ScanRequest(Parameter.Name, from, to, Figure.Name, points, Logarithmic);
     }
 
@@ -217,6 +235,11 @@ public sealed class ScanViewModel
         {
             return false;
         }
+
+        // What was on show is another scan's, and left there it would be taken for this one's -
+        // by a stop most of all, which says that what is shown is what this one had drawn.
+        Plot = null;
+        Rows = [];
 
         Say("working out the model as it stands, then the points...");
 
@@ -288,8 +311,8 @@ public sealed class ScanViewModel
             running = false;
             Stopped = true;
 
-            Say(Plot is null || Rows.Count == 0
-                ? "stopped - nothing was stored"
+            Say(Plot is null
+                ? "stopped before a point had finished - nothing was stored"
                 : "stopped - what it had drawn is kept here, and nothing was stored");
 
             return false;
@@ -316,13 +339,19 @@ public sealed class ScanViewModel
 
         var curve = plot.Series[0];
         var at = new SortedList<double, string>();
+        var why = new Dictionary<double, string>();
+
+        foreach (var gap in plot.Gaps)
+        {
+            why[gap.X] = gap.Why;
+        }
 
         for (var i = 0; i < curve.X.Count; i++)
         {
             at[curve.X[i]] = curve.Y[i] is { } y
                 ? string.Create(CultureInfo.InvariantCulture, $"{curve.X[i],12:G6}  {y,14:G7}")
                 : string.Create(CultureInfo.InvariantCulture, $"{curve.X[i],12:G6}  ")
-                    + (plot.Gaps.FirstOrDefault(g => g.X == curve.X[i])?.Why ?? "no value");
+                    + why.GetValueOrDefault(curve.X[i], "no value");
         }
 
         Rows = [.. at.Values];

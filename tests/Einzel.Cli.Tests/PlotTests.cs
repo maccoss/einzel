@@ -181,6 +181,36 @@ public sealed class PlotTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(ensemble.GetProperty("arrived").GetInt32(), plot.Series.Sum(s => s.Y.Sum()));
     }
 
+    /// <summary>A detector written as several electrodes has one peak and one landing pattern.</summary>
+    /// <remarks>The slit's two jaws named as two pieces of one dynode, as the ion trap's eleven are.</remarks>
+    [Fact]
+    public void ACollectorWrittenAsPiecesIsOneSeries()
+    {
+        var model = Model("slit-transmission", ("\"slitUpper\"", "\"dynode-1a\""), ("\"slitLower\"", "\"dynode-1b\""));
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(model))!;
+
+        document["schemaVersion"] = "0.34";
+        document["detector"]!["collectors"] = new System.Text.Json.Nodes.JsonArray("dynode");
+        File.WriteAllText(model, document.ToJsonString());
+
+        var stored = Run(model);
+        var at = JsonDocument.Parse(File.ReadAllText(stored)).RootElement
+            .GetProperty("ensemble").GetProperty("arrivedAt").EnumerateArray()
+            .ToDictionary(a => a.GetProperty("surface").GetString()!, a => a.GetProperty("ions").GetInt32());
+
+        // Counted by piece, where each ion landed, and drawn by detector.
+        Assert.Equal(["dynode-1a", "dynode-1b", "the detector plane"], at.Keys.Order());
+
+        foreach (var of in new[] { PlotCommand.Arrivals, PlotCommand.Landing })
+        {
+            var plot = PlotCommand.Read(stored, of);
+            Assert.Equal(["dynode", "the detector plane"], plot.Series.Select(s => s.Name).Order());
+
+            var dynode = plot.Series.Single(s => s.Name == "dynode");
+            Assert.Equal(at["dynode-1a"] + at["dynode-1b"], of == PlotCommand.Arrivals ? dynode.Y.Sum() : dynode.Y.Count);
+        }
+    }
+
     /// <summary>A landing pattern is every counted ion's own place, seen along the flight.</summary>
     [Fact]
     public void ALandingPatternIsWhereEachIonEnded()
@@ -195,6 +225,7 @@ public sealed class PlotTests(ITestOutputHelper output) : IDisposable
 
         // The beam runs along x onto a plane across it, so x is the direction looked along.
         Assert.Equal(("y", "z"), (plot.X.Label, plot.Y.Label));
+        Assert.Contains("seen along x", plot.Notes);
         Assert.Equal(ended, plot.Series[0].X.Zip(plot.Series[0].Y, (y, z) => (y, z!.Value)));
     }
 
@@ -209,6 +240,19 @@ public sealed class PlotTests(ITestOutputHelper output) : IDisposable
 
         Assert.Equal([PlotCommand.Arrivals], plot.Available);
         Assert.Equal("per us", plot.Y.Unit);
+
+        // Stored with the other system's separator, as a project run on one and read on another is.
+        var text = File.ReadAllText(stored);
+
+        foreach (var separator in new[] { "/", "\\\\" })
+        {
+            File.WriteAllText(stored, System.Text.RegularExpressions.Regex.Replace(
+                text, @"results(/|\\\\)(?=drift)", _ => "results" + separator));
+            Assert.Contains("results" + separator + "drift-tube-diffusion.arrivals.csv", File.ReadAllText(stored), StringComparison.Ordinal);
+            Assert.Equal(plot.Series[0].Y, PlotCommand.Read(stored).Series[0].Y);
+        }
+
+        File.WriteAllText(stored, text);
 
         var step = curve.X[1] - curve.X[0];
         var ions = curve.Y.Sum(y => y!.Value) * step;
@@ -381,6 +425,75 @@ public sealed class PlotTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(ticks.Count, ticks.Distinct().Count());
             Assert.All(drawing.Shapes.SelectMany(s => s.Points), p => Assert.True(double.IsFinite(p.X) && double.IsFinite(p.Y)));
         }
+    }
+
+    /// <summary>A range below zero can be spaced by ratio, and is drawn on the page in its own order.</summary>
+    [Fact]
+    public void ANegativeRangeSpacedByRatioIsOnThePage()
+    {
+        double[] at = [-10000, -1000, -100];
+
+        var plot = new PlotOutcome
+        {
+            Of = PlotCommand.Scan,
+            Available = [PlotCommand.Scan],
+            Title = "t",
+            X = new PlotAxis("x", "V", Logarithmic: true),
+            Y = new PlotAxis("y", "1"),
+            Series = [new PlotSeries("y", PlotMark.Line, at, [1, 2, 3])],
+            SourcePath = "x.scan.json",
+        };
+
+        var drawing = PlotDrawing.For(plot, 500, 300, 10);
+        var places = at.Select(x => drawing.At(x, 1).X).ToList();
+
+        Assert.All(places, p => Assert.InRange(p, drawing.Left, drawing.Right));
+
+        // Each a factor of ten on, so evenly spaced, and rising to the right as any axis does.
+        Assert.True(places[0] < places[1]);
+        Assert.Equal(places[1] - places[0], places[2] - places[1], 1e-9);
+
+        var ticks = drawing.Labels.Where(l => l.Anchor == PlotAnchor.Middle).Select(l => l.Text).SkipLast(1).ToList();
+        output.WriteLine(string.Join(" | ", ticks));
+        Assert.Equal(["-1E+04", "-1000", "-100"], ticks);
+    }
+
+    /// <summary>Asking what is under the pointer costs no allocation for each place on the plot.</summary>
+    /// <remarks>It is asked at every move, and a landing pattern has as many places as ions.</remarks>
+    [Fact]
+    public void PointingAtALargePlotDoesNotSpellOutEveryPlace()
+    {
+        const int places = 100_000;
+        double[] x = [.. Enumerable.Range(0, places).Select(i => (double)(i % 997))];
+
+        var drawing = PlotDrawing.For(
+            new PlotOutcome
+            {
+                Of = PlotCommand.Landing,
+                Available = [PlotCommand.Landing],
+                Title = "t",
+                X = new PlotAxis("x", "mm"),
+                Y = new PlotAxis("y", "mm"),
+                Series = [new PlotSeries("y", PlotMark.Points, x, [.. Enumerable.Range(0, places).Select(i => (double?)(i % 991))])],
+                SourcePath = "x.result.json",
+            },
+            500, 300, 10);
+
+        var (px, py) = drawing.At(500, 500);
+        Assert.NotNull(drawing.Nearest(px, py));
+
+        // The least of several, since the runtime's own one-off work lands in whichever it likes.
+        var least = long.MaxValue;
+
+        for (var i = 0; i < 5; i++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            drawing.Nearest(px, py);
+            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+
+        output.WriteLine($"{least} bytes to find one of {places}");
+        Assert.True(least < 10_000, $"{least} bytes");
     }
 
     /// <summary>The figure and the table are written together, and hold what is plotted.</summary>

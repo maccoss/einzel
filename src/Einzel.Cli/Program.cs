@@ -1303,7 +1303,7 @@ public static class Program
 
         if (!TryNumberFlag(options, "from", "a number in the parameter's own unit", out var from)
             || !TryNumberFlag(options, "to", "a number in the parameter's own unit", out var to)
-            || !TryWholeFlag(options, "points", 11, 2, 100_000, out var points, "a whole number of points")
+            || !TryWholeFlag(options, "points", 11, 2, StudyCommand.MostScanPoints, out var points, "a whole number of points")
             || !TryWholeFlag(options, "ions", 0, 1, 10_000_000, out var ions, "a whole number of ions"))
         {
             return false;

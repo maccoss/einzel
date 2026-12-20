@@ -673,6 +673,11 @@ public static class StudyCommand
     /// and only where nothing but the range, the ion count or the number at once has changed in
     /// it; a study somebody has written or added to is refused, by name.
     /// </para>
+    /// <para>
+    /// <b>It is written when the scan has finished, with its result.</b> Written first, a scan
+    /// that was stopped left the last one's result beside a study that was no longer its own,
+    /// so a good result read as out of date because somebody pressed Stop.
+    /// </para>
     /// </remarks>
     public static ScanOutcome Scan(
         string modelPath,
@@ -736,15 +741,18 @@ public static class StudyCommand
             MaxParallelism = AtOnce(model, request.Points),
         };
 
-        if (dryRun)
+        // Before a dry run answers, so that it gives the verdict the run would.
+        RefuseAnothersStudy(path, study);
+        ArtifactFiles.CheckAll([(null, path)], model);
+
+        void Store()
         {
-            return Planned(path, model, figure, StudyBinding.Axis(study), study.Scan!);
+            // Asked again: a long scan is time enough for somebody to have made the file theirs.
+            RefuseAnothersStudy(path, study);
+            ArtifactFiles.Write(null, path, ArtifactFiles.Utf8(Written(study)), model);
         }
 
-        RefuseAnothersStudy(path, study);
-        ArtifactFiles.Write(null, path, ArtifactFiles.Utf8(Written(study)), model);
-
-        return Scan(path, project, dryRun: false, progress, stopping);
+        return Scan(study, model, path, project, dryRun, progress, Store, stopping);
     }
 
     /// <summary>What a model can be scanned over, with something to start from.</summary>
@@ -789,6 +797,9 @@ public static class StudyCommand
         return new ScanParameter(
             parameter.Name, string.IsNullOrWhiteSpace(parameter.Unit) ? "1" : parameter.Unit, value, low, high, parameter.Description);
     }
+
+    /// <summary>The most points a described scan may have, on the command line and in the window.</summary>
+    public const int MostScanPoints = 100_000;
 
     private const string DescribedHere = "Written by einzel scan from a range given on the command line or in the window.";
 
@@ -922,6 +933,21 @@ public static class StudyCommand
         ArgumentNullException.ThrowIfNull(project);
 
         var (study, modelPath, absolute) = Load(studyPath);
+
+        return Scan(study, modelPath, absolute, project, dryRun, progress, writeStudy: null, stopping);
+    }
+
+    /// <summary>Runs a scan whose study is in hand: read from its file, or not yet written to one.</summary>
+    private static ScanOutcome Scan(
+        StudyDocument study,
+        string modelPath,
+        string absolute,
+        ProjectLayout project,
+        bool dryRun,
+        Action<ScanProgress>? progress,
+        Action? writeStudy,
+        CancellationToken stopping)
+    {
         var figure = Figure(Required(study.FigureOfMerit));
         var axis = StudyBinding.Axis(study);
         var modelText = File.ReadAllText(modelPath);
@@ -935,7 +961,7 @@ public static class StudyCommand
             return planned;
         }
 
-        var inputHashes = RunInputs.Capture(document, modelPath, project.Root, absolute);
+        var inputHashes = RunInputs.Capture(document, modelPath, project.Root, writeStudy is null ? absolute : null);
         var ledger = new WarningLedger();
 
         var evaluate = Evaluate(
@@ -999,6 +1025,17 @@ public static class StudyCommand
             Warnings = [.. result.Warnings, .. ledger.Collected],
             Artifacts = [],
         };
+
+        if (writeStudy is not null)
+        {
+            writeStudy();
+
+            // The manifest vouches for the study as it does for one read from its file.
+            inputHashes = new SortedDictionary<string, string>(inputHashes.ToDictionary(), StringComparer.Ordinal)
+            {
+                [RunManifest.Portable(Path.GetRelativePath(project.Root, absolute))] = ContentHash.OfFile(absolute),
+            };
+        }
 
         return outcome with
         {

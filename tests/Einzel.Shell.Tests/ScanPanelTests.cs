@@ -108,6 +108,84 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(status, scan.Status);
     }
 
+    /// <summary>
+    /// Only another parameter, or the model's own list, puts anything in the boxes: a scan
+    /// running, finishing or brought back leaves what has been typed alone.
+    /// </summary>
+    [Fact]
+    public async Task ACurveLeavesTheBoxesAlone()
+    {
+        var scan = Focus(Open("--from-template", "einzel-lens"));
+        var offered = 0;
+        var changed = 0;
+        scan.Offered += (_, _) => offered++;
+        scan.Changed += (_, _) => changed++;
+
+        Assert.True(await scan.RunAsync(OneAtATime()));
+        scan.Show(scan.Stored[0]);
+        Assert.True(changed > 2);
+        Assert.Equal(0, offered);
+
+        // What was typed for the points and chosen to read stays through another parameter.
+        (scan.Points, scan.Logarithmic) = ("41", true);
+        scan.Choose(scan.Parameters.Single(p => p.Name == "beamEnergy"));
+
+        Assert.Equal(1, offered);
+        Assert.Equal(("500", "1500", "41", true, "axisCrossing"), (scan.From, scan.To, scan.Points, scan.Logarithmic, scan.Figure!.Name));
+    }
+
+    /// <summary>A scan stopped before a point is done does not pass the last curve off as its own.</summary>
+    [Fact]
+    public async Task AStopBeforeAnyPointShowsNoCurve()
+    {
+        var scan = Focus(Open("--from-template", "einzel-lens"));
+        Assert.True(await scan.RunAsync(OneAtATime()));
+        Assert.NotNull(scan.Plot);
+
+        using var stopping = new CancellationTokenSource();
+        await stopping.CancelAsync();
+
+        Assert.False(await scan.RunAsync(OneAtATime(), stopping.Token));
+        output.WriteLine(scan.Status);
+
+        Assert.True(scan.Stopped);
+        Assert.Null(scan.Plot);
+        Assert.Empty(scan.Rows);
+        Assert.StartsWith("stopped before a point had finished", scan.Status, StringComparison.Ordinal);
+
+        // The finished one is still stored, and comes back.
+        scan.Show(Assert.Single(scan.Stored));
+        Assert.Equal(3, scan.Rows.Count);
+    }
+
+    /// <summary>Tens of thousands of points with no value are listed, each with why, in no time to notice.</summary>
+    [Fact]
+    public void ManyPointsWithNoValueAreListedQuickly()
+    {
+        var session = Open("--from-template", "einzel-lens");
+        var scan = Focus(session);
+        var outcome = StudyCommand.Scan(session.Journal.ModelPath, new ScanRequest("centerPotential", 400, 600, "axisCrossing", 3), PlotCommand.ProjectOf(session.Journal.ModelPath));
+        scan.Refresh();
+
+        var many = outcome with
+        {
+            Artifacts = [],
+            Points = [.. Enumerable.Range(0, 50_000).Select(i => new ScanRow(i, null, $"lost {i}"))],
+        };
+        File.WriteAllText(scan.Stored[0].Path, CommandJson.Write(many));
+
+        scan.Show(scan.Stored[0]);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        scan.Show(scan.Stored[0]);
+        output.WriteLine($"{scan.Rows.Count} rows in {clock.ElapsedMilliseconds} ms");
+
+        Assert.Equal(50_000, scan.Rows.Count);
+        Assert.EndsWith("lost 49999", scan.Rows[^1], StringComparison.Ordinal);
+
+        // Searched for one by one these take over a billion comparisons, several seconds.
+        Assert.True(clock.ElapsedMilliseconds < 2500, $"{clock.ElapsedMilliseconds} ms");
+    }
+
     /// <summary>What is not a number, or not a scan, is said by name and runs nothing.</summary>
     [Theory]
     [InlineData("4,00", "600", "3", "start of the range")]
@@ -115,6 +193,7 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
     [InlineData("400", "600", "1", "two points or more")]
     [InlineData("400", "600", "3.5", "two points or more")]
     [InlineData("NaN", "600", "3", "start of the range")]
+    [InlineData("400", "600", "100001", "100000 points at most")]
     public async Task WhatIsTypedWrongIsSaidAndRunsNothing(string from, string to, string points, string said)
     {
         var session = Open("--from-template", "einzel-lens");

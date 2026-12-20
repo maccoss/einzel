@@ -39,6 +39,9 @@ public sealed partial class MainWindow
         {
             if (!_filling && Combo("ScanParameterBox").SelectedItem is ScanParameter chosen)
             {
+                // What has been typed and chosen so far is taken first, or the other boxes would
+                // go back to what the panel last knew.
+                TakeScanBoxes();
                 _scan?.Choose(chosen);
             }
         };
@@ -62,8 +65,10 @@ public sealed partial class MainWindow
         _runPlot = new RunPlotViewModel(session);
         _scan = new ScanViewModel(session);
         _scan.Changed += (_, _) => ShowScan();
+        _scan.Offered += (_, _) => FillScanBoxes();
 
         ShowRunPlot();
+        FillScanBoxes();
         ShowScan();
     }
 
@@ -89,7 +94,8 @@ public sealed partial class MainWindow
         });
     }
 
-    private void ShowScan()
+    /// <summary>Puts what the panel offers in its boxes.</summary>
+    private void FillScanBoxes()
     {
         if (_scan is not { } scan)
         {
@@ -98,37 +104,47 @@ public sealed partial class MainWindow
 
         Filling(() =>
         {
-            // The lists are the panel's own and are refilled in place, so what is selected in
-            // each is put back after.
-            foreach (var (name, items, chosen) in new (string, System.Collections.IEnumerable, object?)[]
-            {
-                ("ScanParameterBox", scan.Parameters, scan.Parameter),
-                ("ScanFigure", scan.Figures, scan.Figure),
-                ("ScanStored", scan.Stored, scan.Stored.FirstOrDefault(s => s.Path == scan.Plot?.SourcePath)),
-            })
-            {
-                var combo = Combo(name);
+            Choices("ScanParameterBox", scan.Parameters, scan.Parameter);
+            Choices("ScanFigure", scan.Figures, scan.Figure);
 
-                if (!ReferenceEquals(combo.ItemsSource, items))
-                {
-                    combo.ItemsSource = items;
-                }
-
-                if (!Equals(combo.SelectedItem, chosen))
-                {
-                    combo.SelectedItem = chosen;
-                }
-            }
-
-            Put("ScanFrom", scan.From);
-            Put("ScanTo", scan.To);
-            Put("ScanPoints", scan.Points);
+            Box("ScanFrom").Text = scan.From;
+            Box("ScanTo").Text = scan.To;
+            Box("ScanPoints").Text = scan.Points;
+            this.FindControl<CheckBox>("ScanLog")!.IsChecked = scan.Logarithmic;
         });
 
         this.FindControl<TextBlock>("ScanUnit")!.Text = scan.Parameter?.Unit is { } unit and not "1" ? unit : string.Empty;
+    }
+
+    // The lists are the panel's own and are refilled in place, so what is selected in each is put
+    // back after.
+    private void Choices(string name, System.Collections.IEnumerable items, object? chosen)
+    {
+        var combo = Combo(name);
+
+        if (!ReferenceEquals(combo.ItemsSource, items))
+        {
+            combo.ItemsSource = items;
+        }
+
+        if (!Equals(combo.SelectedItem, chosen))
+        {
+            combo.SelectedItem = chosen;
+        }
+    }
+
+    /// <summary>Shows the curve, its points and what the panel says, and leaves the boxes alone.</summary>
+    private void ShowScan()
+    {
+        if (_scan is not { } scan)
+        {
+            return;
+        }
+
+        Filling(() => Choices("ScanStored", scan.Stored, scan.Stored.FirstOrDefault(s => s.Path == scan.Plot?.SourcePath)));
+
         Combo("ScanStored").IsVisible = scan.Stored.Count > 0;
         this.FindControl<Button>("ScanSave")!.IsEnabled = scan.Stored.Any(s => s.Path == scan.Plot?.SourcePath);
-        this.FindControl<CheckBox>("ScanLog")!.IsChecked = scan.Logarithmic;
 
         var view = this.FindControl<PlotView>("ScanPlot")!;
         view.Plot = scan.Plot;
@@ -137,14 +153,6 @@ public sealed partial class MainWindow
         Items("ScanRows", scan.Rows);
 
         Text("ScanStatus", scan.Status);
-
-        void Put(string name, string text)
-        {
-            if (Box(name).Text != text)
-            {
-                Box(name).Text = text;
-            }
-        }
     }
 
     private void Filling(Action fill)

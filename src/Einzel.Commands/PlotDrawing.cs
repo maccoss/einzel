@@ -250,21 +250,26 @@ public sealed class PlotDrawing
             return null;
         }
 
-        PlotReading? best = null;
+        // Which is nearest first, and what it says once: this is asked at every move of the
+        // pointer, and a landing pattern may have a hundred thousand places on it.
         var least = double.PositiveInfinity;
+        var (bestSeries, bestAt) = (-1, -1);
 
-        void Offer(double far, double px, double py, Func<string> text)
+        bool Nearer(double far)
         {
-            if (far < least)
+            if (!(far < least))
             {
-                least = far;
-                best = new PlotReading(px, py, text());
+                return false;
             }
+
+            least = far;
+
+            return true;
         }
 
-        foreach (var series in _plot.Series)
+        for (var s = 0; s < _plot.Series.Count; s++)
         {
-            var named = _plot.Series.Count > 1 ? series.Name + ", " : string.Empty;
+            var series = _plot.Series[s];
 
             for (var i = 0; i < series.Y.Count; i++)
             {
@@ -273,35 +278,69 @@ public sealed class PlotDrawing
                     continue;
                 }
 
-                var said = $": {Number(value)}{Unit(_plot.Y)}";
+                double far;
 
                 if (series.Mark == PlotMark.Bars)
                 {
-                    var (from, to, height) = (_x.At(series.X[i]), _x.At(series.X[i + 1]), _y.At(value));
-                    var (a, b) = (series.X[i], series.X[i + 1]);
-
-                    if (x >= from && x <= to)
+                    if (x < _x.At(series.X[i]) || x > _x.At(series.X[i + 1]))
                     {
-                        // Of two histograms over the same bins, the one whose top is nearer.
-                        Offer(Math.Abs(height - y), (from + to) / 2.0, height, () => $"{named}{Number(a)} to {Number(b)}{Unit(_plot.X)}{said}");
+                        continue;
                     }
 
-                    continue;
+                    // Of two histograms over the same bins, the one whose top is nearer.
+                    far = Math.Abs(_y.At(value) - y);
+                }
+                else
+                {
+                    var (px, py) = At(series.X[i], value);
+                    far = ((px - x) * (px - x)) + ((py - y) * (py - y));
                 }
 
-                var at = series.X[i];
-                var (px, py) = At(at, value);
-                Offer(Math.Pow(px - x, 2) + Math.Pow(py - y, 2), px, py, () => $"{named}{Number(at)}{Unit(_plot.X)}{said}");
+                if (Nearer(far))
+                {
+                    (bestSeries, bestAt) = (s, i);
+                }
             }
         }
 
+        PlotGap? reason = null;
+
         foreach (var gap in _plot.Gaps)
         {
-            var px = _x.At(gap.X);
-            Offer(Math.Pow(px - x, 2) + Math.Pow(_gapY - y, 2), px, _gapY, () => $"{Number(gap.X)}{Unit(_plot.X)}: {gap.Why}");
+            var across = _x.At(gap.X) - x;
+
+            if (Nearer((across * across) + ((_gapY - y) * (_gapY - y))))
+            {
+                reason = gap;
+            }
         }
 
-        return best;
+        if (reason is not null)
+        {
+            return new PlotReading(_x.At(reason.X), _gapY, $"{Number(reason.X)}{Unit(_plot.X)}: {reason.Why}");
+        }
+
+        return bestAt < 0 ? null : Said(bestSeries, bestAt);
+    }
+
+    private PlotReading Said(int s, int i)
+    {
+        var series = _plot.Series[s];
+        var named = _plot.Series.Count > 1 ? series.Name + ", " : string.Empty;
+        var value = series.Y[i]!.Value;
+        var said = $": {Number(value)}{Unit(_plot.Y)}";
+
+        if (series.Mark != PlotMark.Bars)
+        {
+            var (px, py) = At(series.X[i], value);
+
+            return new PlotReading(px, py, $"{named}{Number(series.X[i])}{Unit(_plot.X)}{said}");
+        }
+
+        var (from, to) = (series.X[i], series.X[i + 1]);
+
+        return new PlotReading(
+            (_x.At(from) + _x.At(to)) / 2.0, _y.At(value), $"{named}{Number(from)} to {Number(to)}{Unit(_plot.X)}{said}");
     }
 
     private static string Unit(PlotAxis axis) => axis.Unit is "1" or "" ? string.Empty : " " + axis.Unit;
@@ -495,6 +534,22 @@ public sealed class PlotDrawing
         var low = double.PositiveInfinity;
         var high = double.NegativeInfinity;
 
+        if (logarithmic)
+        {
+            var all = values.Where(double.IsFinite).ToList();
+
+            // A range below zero is spaced by ratio as well as one above it, -100 V to -10 kV:
+            // the same axis by magnitude, with its signs, and still rising to the right.
+            if (all.Count > 0 && all.TrueForAll(v => v < 0.0))
+            {
+                var (least, most) = Range(all.Select(v => -v), logarithmic: true, margin);
+
+                return (-most, -least);
+            }
+
+            values = all;
+        }
+
         foreach (var value in values)
         {
             if (double.IsFinite(value) && (!logarithmic || value > 0.0))
@@ -531,6 +586,11 @@ public sealed class PlotDrawing
     private static List<double> Ticks(double low, double high, bool logarithmic, int wanted)
     {
         var ticks = new List<double>();
+
+        if (logarithmic && high < 0.0)
+        {
+            return [.. Ticks(-high, -low, logarithmic: true, wanted).Select(t => -t).Reverse()];
+        }
 
         if (logarithmic)
         {
@@ -591,7 +651,8 @@ public sealed class PlotDrawing
         public double At(double value)
         {
             var along = Logarithmic
-                ? Math.Log(Math.Max(value, double.Epsilon) / Low) / Math.Log(High / Low)
+                // A ratio, so that an axis of negative values works as one of positive ones does.
+                ? Math.Log(Math.Max(value / Low, double.Epsilon)) / Math.Log(High / Low)
                 : (value - Low) / (High - Low);
 
             return From + (along * (To - From));

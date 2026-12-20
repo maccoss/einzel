@@ -694,7 +694,10 @@ public static class PlotCommand
             return [];
         }
 
-        static string Where(IonEventJson ion) => ion.Surface ?? DetectorTally.PlaneChannel;
+        // A collector written as several electrodes is one detector and has one peak.
+        string Where(IonEventJson ion) =>
+            ion.Surface is not { } surface ? DetectorTally.PlaneChannel
+            : cloud.CollectorOf?.GetValueOrDefault(surface) ?? surface;
 
         List<IonEventJson> arrived = [.. cloud.Events.Where(e => Arrived(e, cloud))];
 
@@ -716,8 +719,9 @@ public static class PlotCommand
 
     private static PlotOutcome Landed(string stem, List<Group> groups)
     {
-        // A landing pattern is seen across the detector: the direction the ions vary least in,
-        // surface by surface, is the one looked along.
+        // A landing pattern is seen across the surface landed on, which the stored places show:
+        // the direction they vary least in, detector by detector, is the one looked along. Which
+        // it is is written on the plot, since on a curved surface it is a choice and not a fact.
         Func<IonEventJson, double>[] along = [e => e.XMm, e => e.YMm, e => e.ZMm];
         string[] names = ["x", "y", "z"];
 
@@ -736,6 +740,7 @@ public static class PlotCommand
                 .. groups.Select(g => new PlotSeries(
                     g.Name, PlotMark.Points, [.. g.Ions.Select(along[h])], [.. g.Ions.Select(e => (double?)along[v](e))])),
             ],
+            Notes = [$"seen along {names[3 - h - v]}"],
             SourcePath = string.Empty,
         };
     }
@@ -854,7 +859,8 @@ public static class PlotCommand
 
         foreach (var artifact in run.Artifacts.Where(a => a.EndsWith(ArrivalsEnding, StringComparison.Ordinal)))
         {
-            var file = Path.Combine(root, RunManifest.Local(artifact));
+            // Stored with the separator of the machine that ran it, and a project is moved.
+            var file = Path.Combine(root, RunManifest.Local(artifact.Replace('\\', '/')));
 
             if (!File.Exists(file))
             {

@@ -121,6 +121,17 @@ public sealed record EnsembleOutcome
     public IReadOnlyList<LossChannel>? ArrivedAt { get; init; }
 
     /// <summary>
+    /// For each surface in <see cref="ArrivedAt"/> that is a piece of a collector, the name the
+    /// model declares the collector by: <c>dynodeLeft</c> for <c>dynodeLeft-1a</c>. Absent where
+    /// no collector that took an ion is written as pieces.
+    /// </summary>
+    /// <remarks>
+    /// A dynode drawn as eleven electrodes is one detector, and its peak is the ions on all of
+    /// them. The counts stay by piece, which is where each ion landed; this is what adds them up.
+    /// </remarks>
+    public IReadOnlyDictionary<string, string>? CollectorOf { get; init; }
+
+    /// <summary>
     /// Every launched ion's outcome and end time, in launch order - the raw ledger
     /// the counts above are computed from. A mass scan is read off this list: each
     /// ion's ejection instant is its position on the scan's mass axis.
@@ -880,6 +891,7 @@ public static class RunCommand
 
             Losses = flight.Losses,
             ArrivedAt = flight.ArrivedAt.Count > 0 ? flight.ArrivedAt : null,
+            CollectorOf = CollectorOf(model, flight.ArrivedAt),
             Events = [.. flight.Events.Select(e => new IonEventJson(e.Ion, e.Outcome, e.Surface, e.TimeSeconds * 1e6, e.Position.X * 1e3, e.Position.Y * 1e3, e.Position.Z * 1e3))],
 
             // Absent rather than zero where there is no peak to measure. Zero is a
@@ -2120,6 +2132,29 @@ public static class RunCommand
                 EngineBuild.SolverBehaviorVersion,
                 Environment.MachineName,
                 DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    /// <summary>The declared collector each struck piece belongs to, or null where none is a piece.</summary>
+    private static SortedDictionary<string, string>? CollectorOf(CompiledModel model, IReadOnlyList<LossChannel> arrivedAt)
+    {
+        var declared = model.Source?.Detector?.Collectors ?? [];
+        var pieces = new SortedDictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var surface in arrivedAt.Select(a => a.Surface).Where(model.IsCollector))
+        {
+            // As the validator matches them: the name itself, or the name and a hyphen. Where two
+            // declared names cover a piece, the nearer one.
+            var whole = declared
+                .Where(name => name is not null && surface.StartsWith(name + "-", StringComparison.Ordinal))
+                .MaxBy(name => name!.Length);
+
+            if (whole is not null && !declared.Contains(surface, StringComparer.Ordinal))
+            {
+                pieces[surface] = whole;
+            }
+        }
+
+        return pieces.Count > 0 ? pieces : null;
     }
 
     /// <summary>Writes when a density's ions arrived: one row a step, the time and how many.</summary>
