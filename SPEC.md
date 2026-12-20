@@ -3871,8 +3871,10 @@ electrodes hold, in the window, stills, sections, animations and cuts (`Equipote
 a model with an analytic field has no such bound and is corrected only inside metal. ~~The field strength as a
 color map~~ - **done, 2026-12-20**: **Field strength** on the cut bar and `render still --cut-color
 field`, logarithmic over three decades topped at the plane's 99th percentile, checked against a
-uniform field and against the gradient of the sampled potential (`ViewportCutTests`). **Still
-open**: the surface view in the window. ~~Picking an electrode
+uniform field and against the gradient of the sampled potential (`ViewportCutTests`). ~~The surface
+view in the window~~ - **done, 2026-12-20**: a **Surface** tab draws it by `render surface` and
+shows the file that command writes, so the journaled line draws it again byte for byte
+(`SurfaceTabTests`); a view chosen from a list and drawn, not a turning one. ~~Picking an electrode
 for its name and potential~~ - **done, 2026-12-19**: a click gives the name and everything it
 holds (every supply, every phase of a sequence), electrodes can be hidden singly or by the
 stack, and `render still --hide` and its `holdings` are the same two on the command line

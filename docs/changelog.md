@@ -9958,3 +9958,19 @@ Two findings from Stage 1 that bear on the spec:
   caught. One was written wrong first: dropping the field's z part, which a uniform field along x
   does not have, changed nothing and passed; the bug it stood for - leaving out the part along the
   plane's normal - is caught on the plane the field crosses.
+
+- **The potential surface is a tab in the window.** `einzel render surface` - the potential on a
+  plane drawn as height above it - existed on the command line only, and was the last view in
+  SPEC's R4 the window did not have. A **Surface** tab chooses the plane, the offset in millimeters
+  (empty for the middle), potential or the ion's potential energy, the cycle mean of a driven field
+  and the view, and **Draw** runs `SurfaceCommand.Execute` in the background and shows the PNG it
+  writes where the command line writes one by default. The journal keeps that line without
+  `--out`, and run again it writes the same file byte for byte (`SurfaceTabTests`). A drawing and
+  not a turning view: the window's viewport draws instruments, and a surface turning under the mouse
+  would need it to draw something that is not one.
+
+  **Found on the way**: the surface's internal name for the energy height is `potential-energy`, and
+  the word `--height` takes is `energy`, so the first journaled line wrote a word the command line
+  refuses. The tab now offers the command line's own words and reads them with its parser. And
+  `SurfaceOutcome` gained `WarningCodes`, because the window may not reach the record a warning is
+  serialized as and still has to say what qualifies the picture it shows.

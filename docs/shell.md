@@ -1684,6 +1684,29 @@ is the gradient of the sampled potential to 1.5 percent (`ViewportCutTests`). Li
 a driven field is shown at the start of its first phase. Looked at in a live window on the einzel
 lens, side view: the toggle, the plane, and the legend's row reading 130 to 130088 V/m.
 
+### The Surface tab: the potential as height
+
+The window has a **Surface** tab, which §16 does not ask for: it draws the potential on a plane as height above it - SIMION's potential-energy
+view, which `einzel render surface` has drawn from the command line since it was built. The plane
+(the one the model suggests, or `xy`, `xz` or `yz`), its offset in millimeters (empty for the
+middle), whether the height is the potential or the potential energy of the model's ion, the cycle
+mean of a driven field, and the view are chosen in the tab; **Draw** asks for it.
+
+**The picture is the command's.** `ShellSession.SurfaceAsync` runs `SurfaceCommand.Execute`, which
+composes, rasterizes and writes the PNG where the command line writes one by default - the
+project's `figures/<model>.surface.png` - and the tab shows that file, read into memory so it holds
+no lock on it. The journal keeps the line with no `--out`, and running it again writes the same file
+byte for byte (`SurfaceTabTests`). What a person types is checked in `SurfaceViewModel`: an offset is
+a number of millimeters or nothing, and a refusal says what was typed. The height's two words are
+the command line's own (`SurfaceHeight.Spellings`). The line under the picture gives the plane, the
+height's range, and the codes of what qualifies it (`SurfaceOutcome.WarningCodes`). An edit marks a
+picture shown as of the model before it.
+
+**A drawing, not a turning view.** The view is chosen from the four the command names and drawn,
+at twice the tab's width in device pixels so it stays sharp when the panel is widened. A surface
+that turns under the mouse would need the window's own viewport to draw a picture that is not an
+instrument, which it does not do. Looked at in a live window on the einzel lens.
+
 ### The session moved, and the window stopped going around it
 
 The first Avalonia window called `ViewportCommand` and `OutlineCommand` itself. That drew the
