@@ -194,4 +194,288 @@ public sealed class MeshCliffTests(ITestOutputHelper output) : IDisposable
         // And the promise matches what it delivers, to the digit it was printed with.
         Assert.Equal(factor, actual, 1);
     }
+
+    /// <summary>The same promise for a cross-section, whose mesh has a rule of its own.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>An axis at its minimum.</b> A plane axis never takes fewer than four intervals. On a
+    /// 100 by 1 mm box at 0.26 mm the mesh is 513 by 5, its short axis at four because it must
+    /// be. The estimate worked out "what if" with its own copy of the rounding rule, which
+    /// allowed one interval, so it counted the short axis as halving too: it promised 3.3x for a
+    /// request that delivers 2.0x.
+    /// </para>
+    /// <para>
+    /// <b>A boundary that three figures round below.</b> On a 100.1 mm box the long axis halves
+    /// at 0.391016 mm, which prints as 0.391 - and 0.391 is below the boundary, so asking for
+    /// the size suggested gave the identical mesh under a promise of 2.0x. A volume has the same
+    /// case, checked beside it.
+    /// </para>
+    /// </remarks>
+    [Theory]
+    [InlineData(0.26, 100.0, 1.0)]
+    [InlineData(0.26, 100.1, 1.0)]
+    [InlineData(0.26, 100.1, 40.0)]
+    public void ACrossSectionsSuggestionCostsWhatItSays(double cellMm, double lengthMm, double heightMm)
+    {
+        var estimate = EstimateCommand.Execute(PlaneModel(cellMm, lengthMm, heightMm), calibrate: false);
+
+        Delivered(estimate, suggested => PlaneModel(suggested, lengthMm, heightMm));
+
+        // Two axes, so two roundings; the note said three of a plane too.
+        Assert.Contains("the product of two such roundings", estimate.Basis, StringComparison.Ordinal);
+    }
+
+    /// <summary>Four hundred boxes, flat and deep, sized in round and in awkward millimeters.</summary>
+    [Fact]
+    public void EverySuggestionOverManyBoxesCostsWhatItSays()
+    {
+        var random = new Random(20261220);
+        var suggestions = 0;
+
+        for (var box = 0; box < 400; box++)
+        {
+            // Half the sizes are whole millimeters, whose boundaries often print exactly.
+            double Size(double least, double most) =>
+                Math.Round(least + ((most - least) * random.NextDouble()), box % 2 == 0 ? 0 : 3);
+
+            var length = Size(95, 400);
+            var height = Size(1, 90);
+            var flat = box % 4 < 2;
+
+            // A volume is 635 mm long, so at under a millimeter it can be past what may be solved.
+            var cell = Math.Round((flat ? 0.3 : 1.0) + (2.0 * random.NextDouble()), 2);
+            Func<double, string> at = flat
+                ? size => PlaneModel(size, length, height)
+                : size => Model(size, height + 1.0);
+
+            var estimate = EstimateCommand.Execute(at(cell), calibrate: false);
+
+            if (!estimate.Basis.Contains("asking for ", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            suggestions++;
+            Delivered(estimate, at, say: false);
+        }
+
+        output.WriteLine($"{suggestions} suggestions of 400 boxes");
+
+        Assert.True(suggestions > 200, $"only {suggestions} boxes were offered a coarser mesh");
+    }
+
+    /// <summary>A volume whose halving point three figures round below.</summary>
+    /// <remarks>
+    /// 384.3 mm halves at 1.501172 mm, which prints as 1.5 and is below it: the estimate promised
+    /// 7.9x and the size it named delivered 3.9x, the depth having stayed where it was.
+    /// </remarks>
+    [Fact]
+    public void AVolumesSuggestionIsNotRoundedBelowItsBoundary()
+    {
+        var estimate = EstimateCommand.Execute(Model(1.0, 384.3), calibrate: false);
+
+        Assert.Contains("the product of three such roundings", estimate.Basis, StringComparison.Ordinal);
+
+        Delivered(estimate, suggested => Model(suggested, 384.3));
+    }
+
+    /// <summary>A halving point that is a round number, on a box that does not start at zero.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>One rounding decides whether the axis halves there.</b> 139 mm less 91 is a rounding
+    /// more than 48, so 1.5 mm does not halve it and 1.51 does: the estimate offered 1.5 mm for
+    /// 1.98x, where 1.51 gives 3.91x.
+    /// </para>
+    /// <para>
+    /// <b>And the size asked about has to be the one typed.</b> 2.25 mm is 2.25 times a
+    /// thousandth in a document, and the estimate asked about 2.25 divided by a thousand, a
+    /// rounding away: it promised 1.97x for a size that gives 3.88x.
+    /// </para>
+    /// </remarks>
+    [Theory]
+    [InlineData(1.3, 91.0, 48.0, -4.0, 88.0, 1.51)]
+    [InlineData(1.3, 97.0, 72.0, -10.0, 48.0, 2.25)]
+    public void ARoundHalvingPointIsOfferedAndKept(
+        double cellMm, double leftMm, double lengthMm, double bottomMm, double heightMm, double offeredMm)
+    {
+        string At(double size) => PlaneModel(size, lengthMm, heightMm, leftMm, bottomMm);
+
+        var estimate = EstimateCommand.Execute(At(cellMm), calibrate: false);
+
+        Delivered(estimate, At);
+        NothingCheaperIsMissed(estimate, At);
+
+        // The finest size that does it: 2.26 mm would keep its promise too, and is coarser than
+        // it need be, which is what asking about a size a rounding from the typed one offers.
+        Assert.Equal(offeredMm, Suggested(estimate.Basis));
+    }
+
+    /// <summary>Four hundred cross-sections of whole millimeters, anywhere along both axes.</summary>
+    [Fact]
+    public void NoSavingIsMissedWhereverTheBoxStands()
+    {
+        var random = new Random(48);
+        double[] cells = [0.3, 0.5, 0.6, 0.7, 1.0, 1.1, 1.3];
+        var suggestions = 0;
+
+        for (var box = 0; box < 400; box++)
+        {
+            double left = random.Next(-100, 200), length = 8 * random.Next(5, 40);
+            double bottom = random.Next(-60, 60), height = 4 * random.Next(1, 30);
+            string At(double size) => PlaneModel(size, length, height, left, bottom);
+
+            var estimate = EstimateCommand.Execute(At(cells[box % cells.Length]), calibrate: false);
+
+            if (!estimate.Basis.Contains("The mesh is ", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            NothingCheaperIsMissed(estimate, At);
+
+            if (estimate.Basis.Contains("asking for ", StringComparison.Ordinal))
+            {
+                suggestions++;
+                Delivered(estimate, At, say: false);
+            }
+        }
+
+        output.WriteLine($"{suggestions} suggestions of 400 boxes");
+
+        Assert.True(suggestions > 200, $"only {suggestions} boxes were offered a coarser mesh");
+    }
+
+    /// <summary>
+    /// Compares the saving offered with asking for a hair more than each axis's halving point.
+    /// </summary>
+    private static void NothingCheaperIsMissed(EstimateOutcome estimate, Func<double, string> at)
+    {
+        var element = estimate.Elements[0];
+        var fewest = element.Spacing.Min(spacing =>
+            EstimateCommand.Execute(at(2e3 * spacing * (1.0 + 1e-6)), calibrate: false).Elements[0].NodeCount);
+
+        if (fewest >= element.NodeCount)
+        {
+            return;
+        }
+
+        Assert.Contains("asking for ", estimate.Basis, StringComparison.Ordinal);
+
+        var offered = EstimateCommand.Execute(at(Suggested(estimate.Basis)), calibrate: false).Elements[0].NodeCount;
+
+        Assert.True(
+            offered <= fewest,
+            $"{string.Join(" x ", element.Nodes)} was offered {Suggested(estimate.Basis)} mm for {offered} nodes, "
+            + $"where a hair past a halving point gives {fewest}");
+    }
+
+    /// <summary>The cell size an estimate suggests, in millimeters, as it is printed.</summary>
+    private static double Suggested(string basis)
+    {
+        const string marker = "asking for ";
+
+        return double.Parse(
+            basis[(basis.IndexOf(marker, StringComparison.Ordinal) + marker.Length)..].Split(' ')[0],
+            System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Asks for the size an estimate suggests and checks the saving it promised.</summary>
+    private void Delivered(EstimateOutcome estimate, Func<double, string> at, bool say = true)
+    {
+        var basis = estimate.Basis;
+        var marker = "asking for ";
+
+        Assert.Contains(marker, basis, StringComparison.Ordinal);
+
+        var after = basis[(basis.IndexOf(marker, StringComparison.Ordinal) + marker.Length)..];
+        var suggested = Suggested(basis);
+        var promised = double.Parse(
+            after[(after.IndexOf("which is ", StringComparison.Ordinal) + 9)..].Split('x')[0],
+            System.Globalization.CultureInfo.InvariantCulture);
+
+        var coarser = EstimateCommand.Execute(at(suggested), calibrate: false).Elements[0];
+        var actual = (double)estimate.Elements[0].NodeCount / coarser.NodeCount;
+
+        var said =
+            $"{string.Join(" x ", estimate.Elements[0].Nodes)} -> {string.Join(" x ", coarser.Nodes)} "
+            + $"at {suggested} mm: promised {promised:F1}x, delivered {actual:F2}x";
+
+        if (say)
+        {
+            output.WriteLine(said);
+        }
+
+        // Printed to one decimal, so within half of one.
+        Assert.True(Math.Abs(promised - actual) < 0.051, said);
+    }
+
+    /// <summary>A cross-section of a given length and height, with one thin plate in it.</summary>
+    private string PlaneModel(
+        double cellMm, double lengthMm, double heightMm, double leftMm = 0.0, double bottomMm = 0.0)
+    {
+        Directory.CreateDirectory(_root);
+
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        var path = Path.Combine(
+            _root,
+            string.Create(invariant, $"plane-{cellMm:R}-{lengthMm:R}-{heightMm:R}-{leftMm:R}-{bottomMm:R}").Replace('.', 'p') + ".json");
+
+        var text = """
+            {
+              "schemaVersion": "0.33",
+              "name": "long-thin-plane",
+              "ion": { "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 1 },
+              "source": {
+                "position": { "value": [SOURCE, MIDDLE, 0], "unit": "mm" },
+                "direction": { "value": [1, 0, 0] },
+                "accelerationPotential": { "value": 4000, "unit": "V" }
+              },
+              "fields": [
+                {
+                  "type": "solved2d",
+                  "solve": {
+                    "minX": { "value": LEFT, "unit": "mm" },
+                    "maxX": { "value": RIGHT, "unit": "mm" },
+                    "minY": { "value": BOTTOM, "unit": "mm" },
+                    "maxY": { "value": TOP, "unit": "mm" },
+                    "cellSize": { "value": CELL, "unit": "mm" },
+                    "electrodes": [
+                      {
+                        "name": "plate",
+                        "shape": "rectangle",
+                        "minX": { "value": LEFT, "unit": "mm" },
+                        "maxX": { "value": PLATEEND, "unit": "mm" },
+                        "minY": { "value": BOTTOM, "unit": "mm" },
+                        "maxY": { "value": PLATETOP, "unit": "mm" },
+                        "potential": { "value": 100, "unit": "V" }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "detector": {
+                "planePoint": { "value": [DETECTOR, MIDDLE, 0], "unit": "mm" },
+                "normal": { "value": [-1, 0, 0] }
+              },
+              "transport": {
+                "maximumFlightTime": { "value": 100, "unit": "us" },
+                "relativeTolerance": 1e-10
+              }
+            }
+            """
+            .Replace("CELL", cellMm.ToString("R", invariant), StringComparison.Ordinal)
+            .Replace("LEFT", leftMm.ToString("R", invariant), StringComparison.Ordinal)
+            .Replace("RIGHT", (leftMm + lengthMm).ToString("R", invariant), StringComparison.Ordinal)
+            .Replace("BOTTOM", bottomMm.ToString("R", invariant), StringComparison.Ordinal)
+            .Replace("PLATETOP", (bottomMm + 0.1).ToString("R", invariant), StringComparison.Ordinal)
+            .Replace("TOP", (bottomMm + heightMm).ToString("R", invariant), StringComparison.Ordinal)
+            .Replace("PLATEEND", (leftMm + 10.0).ToString("R", invariant), StringComparison.Ordinal)
+            .Replace("SOURCE", (leftMm + 20.0).ToString("R", invariant), StringComparison.Ordinal)
+            .Replace("MIDDLE", (bottomMm + 0.5).ToString("R", invariant), StringComparison.Ordinal)
+            .Replace("DETECTOR", (leftMm + lengthMm - 10.0).ToString("R", invariant), StringComparison.Ordinal);
+
+        File.WriteAllText(path, text);
+
+        return path;
+    }
 }
