@@ -95,6 +95,18 @@ public interface ISelfField
     {
     }
 
+    /// <summary>
+    /// What a member's acceleration is multiplied by to compare forces across the packet:
+    /// proportional to the mass of the macroparticle, and one where every member has the same.
+    /// </summary>
+    /// <param name="member">Which macroparticle.</param>
+    /// <returns>The factor; one by default.</returns>
+    /// <remarks>
+    /// For Newton's third law, which the integrator checks at every stage: it is a statement
+    /// about forces, and in a packet of several masses the accelerations do not sum to zero.
+    /// </remarks>
+    double ForcePerAcceleration(int member) => 1.0;
+
     /// <summary>Adds each macroparticle's share of the packet's self-force.</summary>
     /// <param name="positions">Where every macroparticle is, in meters.</param>
     /// <param name="active">

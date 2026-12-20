@@ -180,9 +180,10 @@ public sealed class LegacySpellingTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
-    public void ThePresentVersionIsTheFirstWithTheNewSpelling()
+    public void OnlyADocumentFromBeforeTheNewSpellingMayUseTheOld()
     {
-        Assert.Equal(LegacySpelling.FirstAmericanVersion, ModelSchema.CurrentVersion);
+        Assert.Contains(LegacySpelling.FirstAmericanVersion, ModelSchema.SupportedVersions);
+        Assert.False(LegacySpelling.IsBeforeAmerican(ModelSchema.CurrentVersion));
         Assert.True(LegacySpelling.IsBeforeAmerican("0.32"));
         Assert.True(LegacySpelling.IsBeforeAmerican("0.1"));
         Assert.False(LegacySpelling.IsBeforeAmerican("0.33"));

@@ -1,4 +1,4 @@
-# Model format, schema 0.33
+# Model format, schema 0.34
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -1818,7 +1818,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.33 all load, and a test reads a document at every version the
+Schema 0.1 through 0.34 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed. That has one exception, made before
@@ -1837,9 +1837,10 @@ volume electrode, 0.22 the `mesh` electrode read from an STL file, 0.23 `scale` 
 cross-section electrode, 0.26 `record` planes, 0.27 a `birthWindow` on the source
 cloud, 0.28 `species` in a run that flies trajectories, 0.29 a `mesh` read from a
 STEP file with its `chordTolerance`, 0.30 the `importedMagnetic` field element, 0.31
-a `source` on a species, 0.32 `imageCharges` in a packet's self-field, and 0.33 the
-American spelling of the keys. All but the last are
-purely additive, and the last still reads what came before it, so every earlier
+a `source` on a species, 0.32 `imageCharges` in a packet's self-field, 0.33 the
+American spelling of the keys, and 0.34 several `species` with `"spaceCharge": "direct"`.
+All but 0.33 are
+purely additive, and 0.33 still reads what came before it, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,
 ignoring the field it does not know, and reporting a different flight with nothing
@@ -2141,19 +2142,42 @@ declared; the run as a whole has no flight time. Files a species writes carry it
 `results/<model>.<species>.crossings.csv`, or `species<N>` where the name is not usable as
 a file name.
 
-**They do not act on one another**, and the run says so (`mixture.flown-apart`). Each
-species draws the same launch positions, velocities at its own mass, and births from the
-one seed. A mixture whose populations push on each other is a density run with
-`"spaceCharge": "meanField"`.
+**With no space charge they do not act on one another**, and the run says so
+(`mixture.flown-apart`). Each species draws the same launch positions, velocities at its own
+mass, and births from the one seed.
+
+**With `"spaceCharge": "direct"` they are one packet** (schema 0.34), and every ion pushes on
+every other whatever their masses: isotopes ejected from a trap through the ones still in it,
+or a light ion overtaking a heavy one. What changes:
+
+- A species' `population` is how many ions its trajectories stand for, so it sets how hard
+  they push. Absent, each trajectory is one ion. Zero is a species that is pushed and does
+  not push: a tracer, or with every species at zero the same packet with no push at all.
+- A species keeps the seed it declares, so it starts where it would with no space charge,
+  unless an earlier species has already used that seed, as species sharing the model's source
+  do. Then it gets a draw of its own, since with one draw an ion of each would start at the
+  same point, and the run names the species that were redrawn.
+- The push is softened at the mean spacing of the trajectories: of the whole packet, or of the
+  closest packed of the species' own clouds where that is less, so that two clouds launched
+  apart are not softened for the distance between them.
+- Two species of one point each, at one point, are refused: the force between them has no
+  bound.
+- A species' flight time is still of one ion flown alone. Its cloud is what was flown in the
+  packet, and the run says so (`mixture.flown-together`), with the softening it used. The
+  estimate of a packet's own timing error and capacity is left out: one species is not the
+  packet.
+- `einzel estimate` bills the pairs of all the species' trajectories together.
+
+`pic` and `imageCharges` are written for a packet of one mass and are refused.
 
 What differs from a mixture stepped as densities:
 
 | | stepped as densities | flown as trajectories |
 | --- | --- | --- |
 | `mobility` | required, declared or derived from the gas | not needed; checked if declared |
-| `population` | required | optional; reported, and not used by the flight |
+| `population` | required | optional; reported, and the push it exerts with `spaceCharge` `direct` |
 | `rate` | a beam of that species | refused: a beam is a density's |
-| `spaceCharge` | `meanField` | `direct` and `pic` refused: the packet has one mass |
+| `spaceCharge` | `meanField` | `direct`; `pic` refused: its packet has one mass |
 
 **Only `einzel run` flies each species.** `estimate` bills each, and `report`, `verify` and
 the terminal list each. Every command that flies one ion - `preview`, the pictures, the
@@ -2206,8 +2230,8 @@ past the flight-time limit, and so on. How many ions a species stands for is sti
 
 **Trajectory runs only.** Where a density is stepped, every population is seeded from the
 one shape the model's source gives (see above), and a `source` on a species is refused at
-`/species/N/source`. Space charge between the populations is not modeled, as for any
-species flown as trajectories.
+`/species/N/source`. With `"spaceCharge": "direct"` the populations push on each other, as
+any species flown as trajectories do.
 
 ### What a mixture run reports
 

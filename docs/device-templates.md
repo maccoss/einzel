@@ -3649,7 +3649,8 @@ interquartile range of ±0.3 u against the control at every load), but with no c
 direction: in a gas any perturbation reshuffles which scheduled collisions are accepted,
 and that is the collision noise of 240 samples, not the force.
 
-**What this does and does not say about the 2002 capacity claim.** The paper's argument
+**What this does and does not say about the 2002 capacity claim.** (For one mass. With a second
+isotope in the trap the theorem does not protect either peak: "Two masses in the trap", below.) The paper's argument
 for a linear trap over a three-dimensional one is that the same ions spread along a line
 have a lower density and so a smaller space-charge perturbation. This model agrees that at
 the line densities an LTQ runs at, the resonance-ejection peak is not shifted or broadened
@@ -3676,7 +3677,7 @@ half-millimeter cloud has ions at amplitudes where the positive octupole lifts t
 frequency into the excitation early, which is also why the control's distribution spans
 4.6 u where the twelve-ion cold-cloud scans span a quarter of a unit.
 
-### The capacity question, asked of the volume trap, and answered no
+### The capacity question for one mass, asked of the volume trap, and answered no
 
 The cross-section could not settle the 2002 paper's capacity claim because it cannot hold
 the cloud axially and cannot eject through the slot with a three-dimensional cloud behind
@@ -3717,6 +3718,73 @@ per ion, any perturbation is amplified until the trajectory is uncorrelated with
 unpushed twin, and a larger one changes little. So a space-charge effect in this trap cannot
 be measured by differencing two runs at these macroparticle counts, however carefully they
 are seeded.
+
+### Two masses in the trap, which is what the paper measured
+
+**Every run above held ions of one mass, and that is the case a theorem protects.** The 2002
+paper's own measurement was not: its Figure 6a isolates m/z 519.3 to 529.3 and follows the
+position of the 524.3 peak as the trap is filled, so the heavier isotopes are still in the trap
+when the 524.3 ions leave. The peak moves to **lower** mass, in proportion to the load, by about
+0.2 u at the top of the plot (read off the figure). The trap's center of mass ignores the
+mutual force; the center of one isotope does not.
+
+Several `species` can now be flown as one packet (`"spaceCharge": "direct"`), so it was asked.
+Half the ions at 524.3 and half at 525.3, 70 trajectories of each, the released trap's
+cross-section at its shipped mesh, 5,555 u/s, 13.5 V of excitation, fourteen or sixteen phases
+of the excitation (64 for the packet in helium); each shift is against the same ions with no push, with its standard error
+over the phases.
+
+| how the push is summed | gas | ions per mm | 524.3 moves | 525.3 moves |
+| --- | --- | --- | --- | --- |
+| the packet, 5 mm slice, ends free | none | 800 | -0.031 ± 0.011 u | +0.043 ± 0.009 u |
+| | none | 2,400 | -0.090 ± 0.011 | +0.125 ± 0.009 |
+| | none | 4,800 | **-0.175 ± 0.013** | **+0.214 ± 0.008** |
+| | 3 mTorr helium | 2,400 | -0.011 ± 0.008 | +0.009 ± 0.006 |
+| endless lines of charge | none | 1,000 | -0.032 ± 0.009 | +0.105 ± 0.012 |
+| | none | 3,000 | -0.092 ± 0.012 | +0.327 ± 0.024 |
+| | none | 5,000 | -0.179 ± 0.016 | +0.477 ± 0.024 |
+| | 3 mTorr helium | 1,000 | +0.001 ± 0.014 | -0.015 ± 0.015 |
+| | | 3,000 | +0.023 ± 0.012 | -0.004 ± 0.006 |
+| | | 10,000 | **+0.089 ± 0.015** | +0.006 ± 0.011 |
+
+The densities are at the middle of the slice as launched, the cloud is 0.03 mm wide, and the push
+is softened at 0.012 mm in every row. With no gas and 60,000 ions of 524.3 **alone**, the packet's
+peak moves +0.036 ± 0.009 u where the mixture's moves -0.175.
+
+**With no gas the two isotopes push each other's peaks apart, in proportion to the load**: the
+paper's direction and the paper's straight line. **In the paper's helium they do not.** At the
+loads an LTQ runs at nothing is resolved, and at 10,000 per mm the lighter peak moves the
+**other** way, to higher mass. The damping is what decides it. The hard-sphere helium here (150
+square angstroms, a tetrapeptide's size) takes away an ion's momentum in 0.54 ms. A separate
+small model of the trap, ideal quadrupole and octupole with lines of charge at 1,000 ions per
+mm, was run with the damping as its only change: -0.186 ± 0.014 u with none, -0.102 ± 0.011
+with a quarter of the hard-sphere rate, +0.012 ± 0.003 with all of it. At that full rate it too
+goes the other way with load, +0.056 ± 0.005 at 3,000 per mm and +0.146 ± 0.010 at 10,000,
+where 524.3 alone moves +0.011 ± 0.002. The trap itself at a quarter of the cross section gives
+-0.018 ± 0.019, which by itself settles nothing. Why the damping turns the sign round is not
+established.
+
+**So the paper's shift is not reproduced at the paper's pressure**, and it is recorded as that.
+What could hold the difference, none of it measured here: how many ions a count in the figure
+stands for, which the paper does not say and without which the two axes cannot be laid over each
+other; the axial potentials, which the paper shows make the shift 1.7 times steeper when they
+squeeze the cloud to the middle; and the isotope further out (526.3).
+
+**Two traps in measuring it.** A slice with nothing holding its ends spreads along the axis
+during the scan - a few millivolts of its own potential is tens of meters a second - so the
+packet rows' densities are upper bounds. A 1 mm slice held by an axial well gave only -0.019 ±
+0.006 at 1,000 per mm, since an ion being ejected swings a millimeter, as far as that slice is
+long, and the push falls off too soon; the endless lines are the check on both. And the push has
+to be softened inside the cloud's width. The packet rows were first run at the spacing of 140
+trajectories, 0.071 mm or more than twice the width, and written down as they came; run again at
+0.012 mm they moved by one standard error or less (-0.027, -0.089 and -0.162 u before). `einzel
+run` would have flagged it, and these runs were made through a harness that did not. Lines
+softened at 4 and 12 um agree too (-0.043 and -0.032).
+
+**In a gas sixteen phases are too few.** The helium packet's row first came back as -0.052 ± 0.016
+u on sixteen, three standard errors from nothing, while two runs of its no-push control, the same
+but for a push of a billionth of an ion, lay 0.037 u apart. On 64 it is -0.011 ± 0.008, an eighth of
+the shift with no gas. The rows for lines in helium have fourteen.
 
 ### What the well is for, and it is diffusion
 

@@ -156,6 +156,46 @@ public static class PacketIntegrator
         IReadOnlyList<Collisions.CollisionSampler>? collisions = null)
     {
         ArgumentNullException.ThrowIfNull(launch);
+
+        var members = new IonSpecies[launch.Count];
+        Array.Fill(members, species);
+
+        return Fly(launch, members, field, interaction, settings, stopWhenNegative, collisions);
+    }
+
+    /// <summary>Flies a packet of several species, with the ions pushing on each other.</summary>
+    /// <param name="launch">Starting state of each macroparticle.</param>
+    /// <param name="species">The mass and charge of each macroparticle's ion, in the same order.</param>
+    /// <param name="field">The applied field.</param>
+    /// <param name="interaction">
+    /// The mutual force, or null to fly them independently. It has to know the species too:
+    /// one built for a packet of one mass gives every member that mass.
+    /// </param>
+    /// <param name="settings">Tolerances and ceilings.</param>
+    /// <param name="stopWhenNegative">The stopping surface.</param>
+    /// <param name="collisions">One gas sampler per macroparticle, or null for a flight in vacuum.</param>
+    /// <returns>What became of each macroparticle, in the order launched.</returns>
+    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="launch"/> is empty, or <paramref name="species"/> or
+    /// <paramref name="collisions"/> does not have one entry per macroparticle.
+    /// </exception>
+    /// <remarks>
+    /// The same loop as a packet of one species, which calls this: what differs between the
+    /// members is the one ratio the applied field acts through, and a packet whose members are
+    /// all alike computes exactly what it did when that ratio was a single number.
+    /// </remarks>
+    public static PacketResult Fly(
+        IReadOnlyList<PhaseState> launch,
+        IReadOnlyList<IonSpecies> species,
+        IElectrostaticField field,
+        ISelfField? interaction,
+        IntegrationSettings settings,
+        TrajectoryStopFunction stopWhenNegative,
+        IReadOnlyList<Collisions.CollisionSampler>? collisions = null)
+    {
+        ArgumentNullException.ThrowIfNull(launch);
+        ArgumentNullException.ThrowIfNull(species);
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(stopWhenNegative);
@@ -163,6 +203,13 @@ public static class PacketIntegrator
         if (launch.Count == 0)
         {
             throw new ArgumentException("a packet needs at least one macroparticle", nameof(launch));
+        }
+
+        if (species.Count != launch.Count)
+        {
+            throw new ArgumentException(
+                $"a packet of {launch.Count} needs the species of each macroparticle, not {species.Count}",
+                nameof(species));
         }
 
         if (collisions is not null && collisions.Count != launch.Count)
@@ -173,7 +220,13 @@ public static class PacketIntegrator
         }
 
         var count = launch.Count;
-        var chargeToMass = species.ChargeSi / species.MassSi;
+        var chargeToMass = new double[count];
+
+        for (var k = 0; k < count; k++)
+        {
+            chargeToMass[k] = species[k].ChargeSi / species[k].MassSi;
+        }
+
         var bounded = field as IConductorBounded;
         var driven = field as ITimeVaryingField;
 
@@ -188,9 +241,14 @@ public static class PacketIntegrator
         var magnetic = field as Einzel.Fields.Magnetic.IMagneticField;
         var sides = magnetic is null ? null : new Vec3[count];
         var faceCount = magnetic?.MagneticDiscontinuityMembers ?? 0;
-        var turnsPerCoulombTesla = species.MassSi > 0.0 && species.ChargeSi != 0.0
-            ? Math.Abs(species.ChargeSi) / (2.0 * Math.PI * species.MassSi)
-            : 0.0;
+        var turnsPerCoulombTesla = new double[count];
+
+        for (var k = 0; k < count; k++)
+        {
+            turnsPerCoulombTesla[k] = species[k].MassSi > 0.0 && species[k].ChargeSi != 0.0
+                ? Math.Abs(species[k].ChargeSi) / (2.0 * Math.PI * species[k].MassSi)
+                : 0.0;
+        }
 
         // A magnet turns a packet as it turns the beam: a bunch that was long along x is long
         // along y a quarter turn later, with the same RMS radius. A self-field that holds its
@@ -809,7 +867,7 @@ public static class PacketIntegrator
         double step,
         IElectrostaticField field,
         Vec3[]? sides,
-        double chargeToMass,
+        double[] chargeToMass,
         ISelfField? interaction,
         double time,
         double switchSeconds,
@@ -914,7 +972,7 @@ public static class PacketIntegrator
         bool[] active,
         IElectrostaticField field,
         Vec3[]? sides,
-        double chargeToMass,
+        double[] chargeToMass,
         ISelfField? interaction,
         double time,
         Vec3[] scratch,
@@ -947,8 +1005,12 @@ public static class PacketIntegrator
 
             for (var k = 0; k < state.Length; k++)
             {
-                total += scratch[k];
-                magnitude += scratch[k].Length;
+                // A force and not an acceleration: members of different masses answer equal
+                // and opposite forces with unequal accelerations. One for a packet of one mass.
+                var force = scratch[k] * interaction.ForcePerAcceleration(k);
+
+                total += force;
+                magnitude += force.Length;
             }
 
             if (magnitude > 0.0)
@@ -983,8 +1045,8 @@ public static class PacketIntegrator
             // With a magnet, B on the side of each magnet face this member's STEP started on
             // (see MagneticSides); without one, the call this always was.
             var applied = sides is null
-                ? DormandPrince54.Derivative(in state[k], field, chargeToMass, time, before)
-                : DormandPrince54.Derivative(in state[k], field, chargeToMass, time, in sides[k], before);
+                ? DormandPrince54.Derivative(in state[k], field, chargeToMass[k], time, before)
+                : DormandPrince54.Derivative(in state[k], field, chargeToMass[k], time, in sides[k], before);
 
             into[k] = new PhaseDerivative(applied.Velocity, applied.Acceleration + scratch[k]);
         }
@@ -1000,7 +1062,7 @@ public static class PacketIntegrator
         bool[] active,
         IElectrostaticField field,
         Vec3[]? sides,
-        double chargeToMass,
+        double[] chargeToMass,
         double time,
         bool before,
         Vec3[] scratch,
@@ -1014,8 +1076,8 @@ public static class PacketIntegrator
             }
 
             var applied = sides is null
-                ? DormandPrince54.Derivative(in state[k], field, chargeToMass, time, before)
-                : DormandPrince54.Derivative(in state[k], field, chargeToMass, time, in sides[k], before);
+                ? DormandPrince54.Derivative(in state[k], field, chargeToMass[k], time, before)
+                : DormandPrince54.Derivative(in state[k], field, chargeToMass[k], time, in sides[k], before);
 
             into[k] = new PhaseDerivative(applied.Velocity, applied.Acceleration + scratch[k]);
         });
@@ -1035,7 +1097,7 @@ public static class PacketIntegrator
         IElectrostaticField field,
         Einzel.Fields.Magnetic.IMagneticField? magnetic,
         Vec3[]? sides,
-        double chargeToMass,
+        double[] chargeToMass,
         ISelfField? interaction,
         double time,
         Vec3[] scratch,
@@ -1123,7 +1185,7 @@ public static class PacketIntegrator
     }
 
     /// <summary>
-    /// A twentieth of the cyclotron period of the member in the strongest B, in seconds, or
+    /// A twentieth of the cyclotron period of the member that turns fastest, in seconds, or
     /// positive infinity where no member is in a magnetic field.
     /// </summary>
     /// <remarks>
@@ -1136,20 +1198,19 @@ public static class PacketIntegrator
         bool[] active,
         Einzel.Fields.Magnetic.IMagneticField magnetic,
         Vec3[] sides,
-        double turnsPerCoulombTesla)
+        double[] turnsPerCoulombTesla)
     {
-        var strongest = 0.0;
+        var turnsPerSecond = 0.0;
 
         for (var k = 0; k < state.Length; k++)
         {
             if (active[k])
             {
                 var position = state[k].Position;
-                strongest = Math.Max(strongest, magnetic.MagneticFieldAt(in position, in sides[k]).Length);
+                turnsPerSecond = Math.Max(
+                    turnsPerSecond, turnsPerCoulombTesla[k] * magnetic.MagneticFieldAt(in position, in sides[k]).Length);
             }
         }
-
-        var turnsPerSecond = turnsPerCoulombTesla * strongest;
 
         return turnsPerSecond > 0.0
             ? 1.0 / (turnsPerSecond * TrajectoryIntegrator.StepsPerCyclotronPeriod)
@@ -1342,7 +1403,7 @@ public static class PacketIntegrator
     /// Hermite interpolation of the position from the two positions and velocities, and of the
     /// velocity from the two velocities and accelerations. Its error goes as the fourth power of
     /// the step where a straight line's goes as the second, which is what a landing on a curved
-    /// path needs: see where <see cref="Fly"/> lands a member in a magnet.
+    /// path needs: see where the flight lands a member in a magnet.
     /// </remarks>
     private static PhaseState AlongTheStep(
         in PhaseState from,

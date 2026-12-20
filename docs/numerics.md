@@ -2077,6 +2077,25 @@ fluctuations are those of the smaller sample. Reported on every such run
 (`spacecharge.macroparticle-collisions`), because a cooled cloud is exactly what such a run
 is for and its size is set by a balance the fluctuations enter.
 
+## A packet of several masses
+
+The pairwise sum and the packet integrator take a mass, a charge and a weight for each
+macroparticle, so species declared together are one packet. The sum for one species is
+untouched and gives what it gave to the bit; the sum for several is written beside it, scalar
+and vectorized.
+
+| check | result |
+| --- | --- |
+| two macroparticles from rest, masses, charges and weights all different | speeds in the inverse ratio of the masses to 1e-13; energy the potential they released to 1e-10 |
+| both sums against the definition, 2 to 61 members, some inactive, four kinds of ion | 1e-13 of the largest |
+| one species through the sum for several, 40 ions, 5 us | 1.6e-17 m apart after 13 mm |
+| three masses in half a tesla, 3 to 39 turns | each on its own orbit to 8e-11 of its radius |
+| two ions side by side through `einzel run`, one of them standing for three | apart in the ratio 12.00000000000; 25.6 times the starting gap at 9.10572 us against 9.10568 in closed form |
+
+The third-law check weighs each acceleration by the mass it moves
+(`ISelfField.ForcePerAcceleration`); without that, unequal masses would read as an imbalance.
+The step follows the member that turns fastest in a magnetic field, whichever it is.
+
 ## Making a pushed packet affordable, and the measurement that redirected the work
 
 The direct pair sum is O(N^2) and looks like the obvious thing to make faster. Measuring

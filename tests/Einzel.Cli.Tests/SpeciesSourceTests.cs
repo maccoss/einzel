@@ -279,7 +279,7 @@ public sealed class SpeciesSourceTests(ITestOutputHelper output) : IDisposable
         // What is not about a species' source is said once, of the model, and not again of
         // each species that has one: here the packet that pushes on itself has one mass.
         var pushed = Errors(Second(Source(10.0)).Replace(
-            "\"mode\": \"trajectory\",", "\"mode\": \"trajectory\", \"spaceCharge\": \"direct\",", StringComparison.Ordinal));
+            "\"mode\": \"trajectory\",", "\"mode\": \"trajectory\", \"spaceCharge\": \"pic\",", StringComparison.Ordinal));
 
         Assert.Contains(pushed, e => e.Path == "/transport/spaceCharge" && e.Constraint.Contains("one mass", StringComparison.Ordinal));
         Assert.DoesNotContain(pushed, e => e.Path.StartsWith("/species/1/transport", StringComparison.Ordinal));

@@ -1045,8 +1045,20 @@ public static class EstimateCommand
                 .Select(i => Estimate(absolute, mixture.ForSpecies(i), calibrate, threshold, availableMemoryBytes, snapshots))
                 .ToList();
 
+            // Pushing on each other they are one packet, whose sum is over every pair in it: the
+            // square of all the trajectories together and not the sum of each species' square.
+            var (charge, chargeBasis) = mixture.ModelsSpaceCharge
+                ? SelfField(mixture.ForSpecies(0) with
+                {
+                    Cloud = mixture.ForSpecies(0).Cloud with
+                    {
+                        Ions = Enumerable.Range(0, mixture.Species.Count).Sum(i => mixture.ForSpecies(i).Cloud.Ions),
+                    },
+                })
+                : (0.0, string.Empty);
+
             var further = each.Skip(1).Sum(one => one.TrajectorySeconds + one.MeshCompanionSeconds);
-            var total = each[0].Seconds + further;
+            var total = each[0].Seconds + further + charge - (mixture.ModelsSpaceCharge ? each[0].SelfFieldSeconds : 0.0);
             var measured = each.All(one => one.TrajectoryMeasured);
 
             return each[0] with
@@ -1057,7 +1069,12 @@ public static class EstimateCommand
                 TrajectorySeconds = each.Sum(one => one.TrajectorySeconds),
                 MeshCompanionSeconds = each.Sum(one => one.MeshCompanionSeconds),
                 TrajectoryMeasured = measured,
-                Basis = each[0].Basis + string.Create(
+                SelfFieldSeconds = charge,
+                Basis = mixture.ModelsSpaceCharge
+                    ? each[0].Basis + string.Create(
+                        Inv,
+                        $" Species: the model declares {mixture.Species.Count}, flown as one packet through the one solved field. For all of them together: {chargeBasis}")
+                    : each[0].Basis + string.Create(
                     Inv,
                     $" Species: the model declares {mixture.Species.Count}, each flown alone through the one solved field; the flights and the mesh companion are billed once a species, the solve once."),
             };

@@ -176,7 +176,7 @@ the manifest's `solverBehaviorVersion`, result keys (`normalizedEmittanceMmMrad`
 codes (`optimizer.*`, `spacecharge.modeled`), figures of merit (`normalizedEmittance`),
 template and example names (`traveling-wave-guide`, `thermalization`), every template's own
 parameter and electrode names, and the public API (`Optimizer`, `SolverBehaviorVersion`).
-The model schema is 0.33.
+The model schema is 0.34.
 
 **What still reads**, held by `LegacySpellingTests`: a model that declares a schema version
 before 0.33 may use the old keys, and reads to the same document; a stored manifest, a
@@ -2708,7 +2708,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the traveling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost thirty-one schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-three device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the traveling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-three templates have cost thirty-two schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -2782,7 +2782,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `SC-1` | For Class T runs the space-charge approximation parameters are validated against the direct method on a reference population. | **Met** | Both methods are `ISelfField` peers and are validated against each other **at matched smoothing**, which is what the requirement needs and what an unmatched comparison cannot give: the sum taken to its own point limit (softening/100, worth 3.5%) against a grid cell of 0.92 mean macroparticle spacings agrees to **0.08%**. Both approximation parameters are declared (`spaceChargeGrid`) and both are reported. The direct sum itself is validated by third law to 1e-14 and the uniform-sphere closed form to 5%. Either method may add the charge the packet draws onto the electrodes of a volume solve (`"imageCharges": true`, schema 0.32), held to the method of images: the series between two grounded planes to 0.5% at 8 cells, the inversion in a spherical cavity to under 0.1% (`ImageChargeTests`). |
+| `SC-1` | For Class T runs the space-charge approximation parameters are validated against the direct method on a reference population. | **Met** | Both methods are `ISelfField` peers and are validated against each other **at matched smoothing**, which is what the requirement needs and what an unmatched comparison cannot give: the sum taken to its own point limit (softening/100, worth 3.5%) against a grid cell of 0.92 mean macroparticle spacings agrees to **0.08%**. Both approximation parameters are declared (`spaceChargeGrid`) and both are reported. The direct sum itself is validated by third law to 1e-14 and the uniform-sphere closed form to 5%. Either method may add the charge the packet draws onto the electrodes of a volume solve (`"imageCharges": true`, schema 0.32), held to the method of images: the series between two grounded planes to 0.5% at 8 cells, the inversion in a spherical cavity to under 0.1% (`ImageChargeTests`). The direct method takes members of different mass, charge and weight since 2026-12-19, so several species push on each other; particle-in-cell and the image charges are still for one mass and refuse them. |
 
 ### Sequencer (§9)
 
@@ -4586,7 +4586,16 @@ the UI and render threads.
     instrument's densest ordinary load, shifts by 0.011 u and does not broaden. The reason
     is the generalized Kohn theorem: a dipole excitation drives the center of mass, which in
     a near-harmonic field does not feel the mutual force (checked to 1.8e-14 m in an ideal
-    RF quadrupole against members scattered by 18 mm). What is left of the capacity question
+    RF quadrupole against members scattered by 18 mm). **That theorem is about one mass, and the
+    2002 paper's measurement is not** (2026-12-19): its Figure 6a follows the 524.3 peak with
+    the heavier isotopes still in the trap. Several `species` now fly as one packet that pushes
+    on itself (schema 0.34), and two isotopes do move each other's peaks, 524.3 to lower mass
+    in proportion to the load as published (-0.175 +/- 0.013 u at 4,800 ions per mm) - **with no
+    gas**. In the paper's helium no shift is resolved up to 3,000 per mm, where the gas takes
+    an ion's momentum in half a millisecond, and at 10,000 per mm the peak moves the other way
+    (+0.089 +/- 0.015). So the published
+    shift is not reproduced at the published pressure; ions per count, the axial potentials and
+    the third isotope are what is not matched. What is left of the capacity question
     is the ejection across the slot and the cloud's axial extent, which the volume trap holds
     and the cross-section cannot. **The Stellar's own trap** is in hand
     (Remes 2024) and shipped as `stellar-ion-trap`; its scan at the paper's four rates gives

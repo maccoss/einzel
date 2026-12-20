@@ -25,7 +25,7 @@ Two things to know first.
 | `.GEM` files, Modify | Electrodes declared as primitives with parametric expressions, or read from an STL or STEP file | Subtraction of boxes, spheres and cylinders in 3-D only; no drawing; no assemblies |
 | Workbench (`.IOB`), array instances | A list of field elements, superposed in one coordinate frame | No placing, rotating or scaling a solved array |
 | Symmetry and mirroring | `cylindrical` or planar 2-D, full 3-D, Neumann edges, `reflectAboutX` | Similar coverage |
-| `.FLY2` / `.ION` particle definitions | The `ion` and `source` blocks, with an optional `cloud` | One source; several `species` are each flown alone |
+| `.FLY2` / `.ION` particle definitions | The `ion` and `source` blocks, with an optional `cloud` | One source; several `species` are flown alone, or pushing on each other |
 | Fly'm | `einzel run` | Answers carry an interval, warnings and a manifest |
 | Data recording | `results/*.json`, `--json`, `.vtu`, `.vti`, `.csv`; `record.planes` for crossings of a plane | Fixed outputs and declared planes rather than user-chosen events |
 | User programs (Lua), time-varying voltages | Declared drives, sequences and ramps; Python extensions for whole-run objectives | No per-step user code, by design |
@@ -166,10 +166,10 @@ What differs:
   0.24) and electrodes that collect, and a flight ends at whichever it reaches first.
   Electrodes also stop ions and every loss is named by electrode.
   The nearest thing to a list of particle groups is `species`, below.
-- **Several masses are several `species`, each flown alone.** A trajectory run of a model
-  with a `species` list flies each one through the same field and reports each (schema
-  0.28). They do not repel one another; ions that do are a density run with a mean field,
-  or one species with `direct` or `pic` space charge.
+- **Several masses are several `species`.** A trajectory run of a model with a `species`
+  list flies each one through the same field and reports each (schema 0.28). With no space
+  charge each is flown alone; with `"spaceCharge": "direct"` they are one packet and repel
+  one another whatever their masses (schema 0.34).
 - **Several starting groups are `species` with a `source` each.** A species may carry its
   own `source` (position, direction, energy and cloud) in place of the model's (schema
   0.31), and two species may be the same ion, so two clouds at two places are two species.
