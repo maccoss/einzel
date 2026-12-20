@@ -1392,8 +1392,6 @@ public static class FiguresOfMerit
         Action<Core.Results.ValidityWarning>? report)
     {
         var population = model.Cloud.Population ?? model.Cloud.Ions;
-        var tally = new DetectorTally(model);
-
         var interaction = PacketInteraction(model, cloud, species, population);
 
         // The same gas, the same one-stream-per-ion seeding, as the independent path:
@@ -1411,21 +1409,146 @@ public static class FiguresOfMerit
         var result = Transport.Interaction.PacketIntegrator.Fly(
             cloud, species, field, interaction, settings, detector, samplers);
 
+        return Tallied(model, result.Members, samplers, interaction.Warnings(), report);
+    }
+
+    /// <summary>One species of a packet of several, as the model its part of the packet is.</summary>
+    /// <param name="model">A model that flies several species.</param>
+    /// <param name="index">Which of them.</param>
+    /// <returns>
+    /// <see cref="CompiledModel.ForSpecies"/>, standing for the ions the species declares, and
+    /// launched from a draw of its own.
+    /// </returns>
+    /// <remarks>
+    /// <b>The draw has to be its own.</b> Species that share the model's source share its seed,
+    /// so flown alone they start from the same places, which does no harm and makes them
+    /// comparable. In one packet it would put an ion of each species at every starting point,
+    /// held apart by nothing but the softening. The first species keeps the declared draw, so it
+    /// starts where a packet of it alone would.
+    /// </remarks>
+    internal static CompiledModel InPacket(CompiledModel model, int index)
+    {
+        var one = model.ForSpecies(index);
+        var ions = model.Species[index].Population;
+
+        return one with
+        {
+            Cloud = one.Cloud with
+            {
+                Seed = index == 0
+                    ? one.Cloud.Seed
+                    : unchecked((int)(Transport.Collisions.MemberRandom.Key(one.Cloud.Seed, index, 0) >> 33)),
+                Population = ions > 0.0
+                    ? (int)Math.Clamp(Math.Round(ions), 1.0, int.MaxValue)
+                    : one.Cloud.Population,
+            },
+        };
+    }
+
+    /// <summary>Flies every species of a model as one packet, its ions pushing on each other.</summary>
+    /// <param name="model">A model that flies several species with the pairwise sum.</param>
+    /// <param name="field">The assembled field, which no species changes.</param>
+    /// <param name="report">Where the warnings the flight earns are sent, or null.</param>
+    /// <returns>What each species did, in the order declared, and the softening the packet was flown with.</returns>
+    /// <remarks>
+    /// <para>
+    /// The species are laid end to end in one packet and advanced on one step, so a light ion
+    /// leaving a trap does so through the heavier ones still in it - which no number of separate
+    /// runs computes, and a packet of one mass does not either: an excitation uniform over a
+    /// packet of one mass moves its center as if the ions did not push on each other at all.
+    /// </para>
+    /// <para>
+    /// Each trajectory of a species stands for its population over the trajectories its source
+    /// launches, or for one ion where it declares no population; the species need not be
+    /// weighted alike. Each ion's gas stream is numbered over the whole packet, so no two ions
+    /// share one.
+    /// </para>
+    /// </remarks>
+    internal static (IReadOnlyList<CloudFlight> Flights, double SofteningM) FlySpeciesTogether(
+        CompiledModel model, IElectrostaticField field, Action<Core.Results.ValidityWarning>? report = null)
+    {
+        var launch = new List<PhaseState>();
+        var ions = new List<IonSpecies>();
+        var weights = new List<double>();
+        var parts = new List<(CompiledModel Model, int From, int Count)>(model.Species.Count);
+
+        for (var i = 0; i < model.Species.Count; i++)
+        {
+            var one = InPacket(model, i);
+            var species = IonSpecies.FromModel(one);
+            var nominal = LaunchAt(one, 0.0);
+            var cloud = IonCloud.Draw(in nominal, species, one.Cloud, one.SourceDirection);
+            var population = model.Species[i].Population;
+
+            parts.Add((one, launch.Count, cloud.Length));
+            launch.AddRange(cloud);
+
+            for (var k = 0; k < cloud.Length; k++)
+            {
+                ions.Add(species);
+                weights.Add(population > 0.0 ? population / cloud.Length : 1.0);
+            }
+        }
+
+        var first = parts[0].Model;
+        var gas = DeclaredFlight.GasFor(first);
+        var samplers = gas.IsPresent
+            ? Enumerable.Range(0, launch.Count)
+                .Select(index => DeclaredFlight.Collisions(first, gas, ions[index], index)!)
+                .ToList()
+            : null;
+
+        var softening = RealizedSoftening([.. launch]);
+        Transport.Interaction.ISelfField interaction =
+            new Transport.Interaction.CoulombInteraction(ions, weights, softening);
+
+        var result = Transport.Interaction.PacketIntegrator.Fly(
+            launch,
+            ions,
+            field,
+            interaction,
+            new IntegrationSettings
+            {
+                RelativeTolerance = model.RelativeTolerance,
+                MaximumFlightTime = model.MaximumFlightTimeSi,
+            },
+            DetectorSurface.Of(first),
+            samplers);
+
+        return (
+            [.. parts.Select(part => Tallied(
+                part.Model,
+                [.. result.Members.Skip(part.From).Take(part.Count)],
+                samplers?.GetRange(part.From, part.Count),
+                interaction.Warnings(),
+                report))],
+            softening);
+    }
+
+    /// <summary>What the members of a packet, or of one species of it, did: arrivals, losses and warnings.</summary>
+    private static CloudFlight Tallied(
+        CompiledModel model,
+        IReadOnlyList<Transport.Interaction.PacketMember> members,
+        List<Transport.Collisions.CollisionSampler>? samplers,
+        IReadOnlyList<Core.Results.ValidityWarning> selfField,
+        Action<Core.Results.ValidityWarning>? report)
+    {
+        var tally = new DetectorTally(model);
+        var launched = members.Count;
+
         // What the self-field found about its own accuracy - charge it could not hold, a solve
         // that stopped short, a packet thinner than a cell - travels with the numbers it made,
         // and to a study's ledger through the same callback the integrator's own findings use.
-        var selfField = interaction.Warnings();
-
         foreach (var found in selfField)
         {
             report?.Invoke(found);
         }
 
-        var arrivals = new List<double>(cloud.Length);
-        var arrived = new List<PhaseState>(cloud.Length);
-        var atPlane = new List<PhaseState>(cloud.Length);
+        var arrivals = new List<double>(launched);
+        var arrived = new List<PhaseState>(launched);
+        var atPlane = new List<PhaseState>(launched);
         var losses = new Dictionary<string, int>(StringComparer.Ordinal);
-        var events = new List<IonEvent>(cloud.Length);
+        var events = new List<IonEvent>(launched);
         var collisions = 0;
         var scattered = 0;
         var gaveUp = new List<(TrajectoryOutcome Outcome, double Seconds)>();
@@ -1443,7 +1566,7 @@ public static class FiguresOfMerit
             }
         }
 
-        foreach (var member in result.Members)
+        foreach (var member in members)
         {
             var missed = tally.IsMiss(member.Outcome, member.FinalState.Position);
 
@@ -1506,7 +1629,7 @@ public static class FiguresOfMerit
             Events = events,
             ArrivedAt = tally.ArrivedAt(),
             DetectorWarnings = tally.Warning() is { } beyond ? [beyond] : [],
-            Warnings = [.. Unfinished(gaveUp, cloud.Length, together: true, report), .. selfField],
+            Warnings = [.. Unfinished(gaveUp, launched, together: true, report), .. selfField],
             Finished = gaveUp.Count == 0,
         };
     }

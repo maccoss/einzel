@@ -564,8 +564,9 @@ public static class ModelValidator
 
     /// <summary>What several species flown as trajectories cannot be combined with.</summary>
     /// <remarks>
-    /// Each species is flown alone through the one field, so nothing that makes ions act on
-    /// one another can be honored: the space-charge packet carries one mass.
+    /// With the pairwise sum the species are one packet and push on each other; with no space
+    /// charge each is flown alone. The grid method and the image charges are written for a
+    /// packet of one mass, so they are refused rather than run for the first species' mass.
     /// </remarks>
     private static void ValidateFlownMixture(CompiledModel model, List<EinzelError> errors)
     {
@@ -574,15 +575,59 @@ public static class ModelValidator
             return;
         }
 
-        errors.Add(new EinzelError
+        if (!string.Equals(model.SpaceChargeMode, "direct", StringComparison.Ordinal))
         {
-            Code = ErrorCodes.SchemaInvalid,
-            Path = "/transport/spaceCharge",
-            Constraint = $"spaceCharge '{model.SpaceChargeMode}' flies one packet of one mass, and this "
-                + "model flies several species, each alone",
-            Suggestion = "set \"spaceCharge\": \"none\", or model one ion with \"ion\"",
-        });
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/transport/spaceCharge",
+                Constraint = $"spaceCharge '{model.SpaceChargeMode}' carries a packet of one mass, and this "
+                    + "model flies several species",
+                Suggestion = "set \"spaceCharge\": \"direct\", which sums the push between every pair "
+                    + "whatever their masses, or \"none\" to fly each species alone",
+            });
+
+            return;
+        }
+
+        if (model.ImageCharges)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/transport/imageCharges",
+                Constraint = "image charges are solved for a packet of one mass, and this model flies several species",
+                Suggestion = "remove \"imageCharges\", or model one ion with \"ion\"",
+            });
+        }
+
+        // Two species of one point each, at one point, are the packet at a point that a single
+        // cloud is refused for: nothing separates them and the force between them is unbounded.
+        for (var i = 0; i < model.Species.Count; i++)
+        {
+            for (var j = i + 1; j < model.Species.Count; j++)
+            {
+                var (one, other) = (model.ForSpecies(i), model.ForSpecies(j));
+
+                if (AtAPoint(one.Cloud) && AtAPoint(other.Cloud)
+                    && (one.SourcePosition - other.SourcePosition).Length <= 0.0)
+                {
+                    errors.Add(new EinzelError
+                    {
+                        Code = ErrorCodes.ValueOutOfBounds,
+                        Path = $"/species/{j}",
+                        Constraint = $"species '{model.Species[i].Name}' and '{model.Species[j].Name}' start at one "
+                            + "point with no spread, where the force between them is unbounded and not large",
+                        Suggestion = "give the source cloud a transverseSpread or a longitudinalSpread, or give "
+                            + "one of them a source of its own",
+                    });
+                }
+            }
+        }
     }
+
+    private static bool AtAPoint(IonCloudSettings cloud) =>
+        cloud.TransverseSpreadM <= 0.0 && cloud.LongitudinalSpreadM <= 0.0;
 
     private static void ValidateSchemaVersion(ModelDocument document, List<EinzelError> errors)
     {
@@ -6789,7 +6834,8 @@ public static class ModelValidator
             return;
         }
 
-        if (model.Cloud.Ions < 2)
+        // A model of several species has at least two ions between them however few each has.
+        if (model.Cloud.Ions < 2 && !model.IsFlownMixture)
         {
             errors.Add(new EinzelError
             {

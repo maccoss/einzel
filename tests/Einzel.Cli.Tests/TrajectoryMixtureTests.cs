@@ -196,9 +196,9 @@ public sealed class TrajectoryMixtureTests(ITestOutputHelper output) : IDisposab
             "/species/1/population",
             "negative");
 
-        // The packet that pushes on itself has one mass.
+        // The packet solved on a grid has one mass; the pairwise sum takes several (PushedSpeciesTests).
         Refused(
-            Beam($"[ {Light}, {Heavy} ]", """ "cloud": { "ions": 20, "transverseSpread": { "value": 0.1, "unit": "mm" } } """, spaceCharge: "direct"),
+            Beam($"[ {Light}, {Heavy} ]", """ "cloud": { "ions": 20, "transverseSpread": { "value": 0.1, "unit": "mm" } } """, spaceCharge: "pic"),
             "/transport/spaceCharge",
             "one mass");
 

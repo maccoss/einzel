@@ -693,8 +693,9 @@ public sealed record FlownSpeciesJson
     public required int ChargeNumber { get; init; }
 
     /// <summary>
-    /// How many real ions of it the model declares, or absent where it declares none. Not used
-    /// by the flight: the species do not act on one another.
+    /// How many real ions of it the model declares, or absent where it declares none. Used by
+    /// the flight only where the species push on each other: its trajectories then carry the
+    /// charge of this many ions between them.
     /// </summary>
     public double? Population { get; init; }
 
@@ -756,9 +757,13 @@ public static class RunCommand
 {
     /// <summary>Flies the declared cloud and reports what it did.</summary>
     private static (EnsembleOutcome Outcome, bool Finished) Ensemble(
-        CompiledModel model, IReadOnlyList<ValidityWarning> fieldWarnings, PlaneRecord? record)
+        CompiledModel model,
+        IReadOnlyList<ValidityWarning> fieldWarnings,
+        PlaneRecord? record,
+        CloudFlight? inPacket = null)
     {
-        var flight = FiguresOfMerit.FlyCloud(model, record: record);
+        // One species of a packet of several has already been flown, with the others.
+        var flight = inPacket ?? FiguresOfMerit.FlyCloud(model, record: record);
 
         // Null when fewer than two ions arrived: an arrival peak needs two points to
         // have a width. The flight is still a result, and this used to return null
@@ -830,9 +835,12 @@ public static class RunCommand
                 // The flight's own account of itself: an integrator that gave up on members
                 // of the cloud says so on every number read off what was left.
                 .. flight.Warnings,
-                .. SpaceChargeWarnings(
-                    charge, limit, model,
-                    (double)charge.Population / Math.Max(1, model.Cloud.Ions)),
+                // A packet of several species says how it was modeled for all of them at once.
+                .. inPacket is not null
+                    ? []
+                    : SpaceChargeWarnings(
+                        charge, limit, model,
+                        (double)charge.Population / Math.Max(1, model.Cloud.Ions)),
             ];
 
         var held = flight.Remaining.Count;
@@ -1261,6 +1269,69 @@ public static class RunCommand
                     : ", inside it, so the force between neighbors is Coulombic at the scale the packet has"),
                 ratio > 1.0 ? WarningSeverity.ValidityViolation : WarningSeverity.Provenance),
         ];
+    }
+
+    /// <summary>What a run of several species that push on each other says about how it was done.</summary>
+    /// <remarks>
+    /// The packet is one, so this is said of it once: the sum, what each species' trajectories
+    /// stand for, and the softening against the thinnest direction any of their clouds has.
+    /// </remarks>
+    private static List<ValidityWarning> PacketOfSpeciesWarnings(CompiledModel model, double softening)
+    {
+        var parts = Enumerable.Range(0, model.Species.Count).Select(i => FiguresOfMerit.InPacket(model, i)).ToList();
+        var trajectories = parts.Sum(part => part.Cloud.Ions);
+
+        var standing = string.Join(", ", parts.Select((part, i) => string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"{part.Cloud.Ions} of '{model.Species[i].Name}' for {(model.Species[i].Population > 0.0 ? model.Species[i].Population : part.Cloud.Ions):G6} ions")));
+
+        var extents = parts
+            .SelectMany(part => new[] { part.Cloud.TransverseSpreadM, part.Cloud.LongitudinalSpreadM })
+            .Where(extent => extent > 0.0)
+            .ToArray();
+
+        var smallest = extents.Length > 0 ? extents.Min() : 0.0;
+        var ratio = smallest > 0.0 ? softening / smallest : 0.0;
+
+        var warnings = new List<ValidityWarning>
+        {
+            new(
+                "mixture.flown-together",
+                $"the {model.Species.Count} species were flown as one packet whose ions push on each other, by "
+                + $"direct summation over every pair: {standing}. Each trajectory carries the charge and the mass "
+                + "of the ions it stands for, and the force between two of them closer than the mean spacing is "
+                + "softened rather than Coulombic. Each species' flight time is of one ion flown alone, with no "
+                + "push on it; its ensemble is its part of the packet",
+                WarningSeverity.Provenance),
+            new(
+                "spacecharge.softening",
+                string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"the mutual force is softened below {softening * 1e3:F3} mm, the mean spacing of the packet's {trajectories} macroparticles as they were launched")
+                + (smallest > 0.0
+                    ? string.Create(
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        $", against a smallest declared extent of {smallest * 1e3:F3} mm")
+                    : string.Empty)
+                + (ratio > 1.0
+                    ? string.Create(
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        $". The softening exceeds the packet's thin dimension {ratio:F1}-fold, so the force across it is suppressed and the packet's own charge is largely not being felt; about {Math.Ceiling(trajectories * Math.Pow(ratio, 3)):F0} macroparticles would bring the spacing below that dimension")
+                    : string.Empty),
+                ratio > 1.0 ? WarningSeverity.ValidityViolation : WarningSeverity.Provenance),
+        };
+
+        if (model.Gas.IsPresent)
+        {
+            warnings.Add(new ValidityWarning(
+                "spacecharge.macroparticle-collisions",
+                $"the packet collides with the gas: each of its {trajectories} macroparticles scatters as one ion of its "
+                + "species, so the drag and diffusion are the ion's and the collisional fluctuations are those of "
+                + $"{trajectories} samples rather than of every ion they stand for",
+                WarningSeverity.Provenance));
+        }
+
+        return warnings;
     }
 
     private static IReadOnlyList<ValidityWarning> SpaceChargeWarnings(
@@ -2542,9 +2613,12 @@ public static class RunCommand
     /// The field is solved once, since nothing in it depends on the ion.
     /// </para>
     /// <para>
-    /// <b>They do not act on one another</b>, which the run says: flown alone, each species
-    /// is what several separate runs would give. A mixture whose populations push on each
-    /// other is a density run with a mean field.
+    /// <b>Whether they act on one another is the model's choice, and the run says which.</b>
+    /// With no space charge each species is flown alone and is what several separate runs
+    /// would give. With the pairwise sum their clouds are one packet, flown once before the
+    /// species are reported, and each species' cloud figures are its part of that packet; its
+    /// one nominal ion, whose flight time carries the convergence evidence, is still flown
+    /// alone.
     /// </para>
     /// <para>
     /// The run as a whole has no flight time, as a run of several densities has none: each
@@ -2566,7 +2640,21 @@ public static class RunCommand
         Action<string>? announce)
     {
         var flown = new List<FlownSpeciesJson>(model.Species.Count);
-        var carried = new List<ValidityWarning>
+        IReadOnlyList<CloudFlight>? packet = null;
+        var softening = 0.0;
+
+        if (model.ModelsSpaceCharge)
+        {
+            announce?.Invoke(string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"  flying {model.Species.Count} species as one packet, pushing on each other"));
+
+            (packet, softening) = FiguresOfMerit.FlySpeciesTogether(model, field);
+        }
+
+        var modeled = packet is null ? [] : PacketOfSpeciesWarnings(model, softening);
+
+        var carried = packet is not null ? [.. modeled] : new List<ValidityWarning>
         {
             new(
                 "mixture.flown-apart",
@@ -2587,8 +2675,10 @@ public static class RunCommand
                 $"  flying species '{member.Name}', {i + 1} of {model.Species.Count}"));
 
             var one = Flown(
-                model.ForSpecies(i), field, fieldWarnings, validation, project, inputHashes, schemaVersion,
-                timestampUtc, $"{stem}.{SpeciesFileName(member.Name, i)}", artifacts, exportVtu, announce);
+                packet is null ? model.ForSpecies(i) : FiguresOfMerit.InPacket(model, i),
+                field, [.. fieldWarnings, .. modeled], validation, project, inputHashes, schemaVersion,
+                timestampUtc, $"{stem}.{SpeciesFileName(member.Name, i)}", artifacts, exportVtu, announce,
+                packet?[i]);
 
             last = one;
 
@@ -2638,7 +2728,9 @@ public static class RunCommand
                         Quantity.Si(double.NaN, Dimension.TimeDimension),
                         Quantity.Si(0.0, Dimension.TimeDimension),
                         1.0),
-                    new Evidence.Convergence("several species, each flown alone", double.NaN, 0.0, double.NaN),
+                    new Evidence.Convergence(
+                        packet is null ? "several species, each flown alone" : "several species, flown as one packet",
+                        double.NaN, 0.0, double.NaN),
                     carried),
                 "us"),
             Outcome = "SpeciesFlown",
@@ -2671,7 +2763,8 @@ public static class RunCommand
         string stem,
         List<string> artifacts,
         bool exportVtu,
-        Action<string>? announce)
+        Action<string>? announce,
+        CloudFlight? inPacket = null)
     {
         var species = IonSpecies.FromModel(model);
 
@@ -2906,7 +2999,7 @@ public static class RunCommand
         // launches one, and of the one ion otherwise.
         var record = model.RecordingPlanes.Count > 0 ? new PlaneRecord() : null;
 
-        if (model.Cloud.IsCloud)
+        if (model.Cloud.IsCloud || inPacket is not null)
         {
             // The cloud flies the declared mesh alone, so its figures say that their
             // intervals leave the mesh out - beside a flight time whose interval now
@@ -2916,7 +3009,8 @@ public static class RunCommand
                 MeshUncertainty.CloudNote(model) is { } unmeshed
                     ? [.. fieldWarnings, unmeshed]
                     : fieldWarnings,
-                record);
+                record,
+                inPacket);
 
             // The nominal ion finishing is not the cloud finishing. Completion asks whether
             // the engine computed what the document describes, and a cloud the integrator gave

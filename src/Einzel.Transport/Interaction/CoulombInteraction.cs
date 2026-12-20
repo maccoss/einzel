@@ -49,6 +49,13 @@ public sealed class CoulombInteraction : ISelfField
     private double[] _az = [];
     private int[] _map = [];
 
+    // A packet of several species: the charge each macroparticle carries, and the charge to
+    // mass ratio it answers a field with. Null for a packet of one, whose sum is untouched.
+    private readonly double[]? _charges;
+    private readonly double[]? _chargeToMass;
+    private readonly double[]? _relativeMass;
+    private double[] _q = [];
+
     /// <summary>Builds the interaction for a weighted packet.</summary>
     /// <param name="population">Ions in the physical packet.</param>
     /// <param name="macroparticles">Trajectories actually computed.</param>
@@ -78,6 +85,64 @@ public sealed class CoulombInteraction : ISelfField
 
         SofteningLengthSi = softeningLengthSi;
     }
+
+    /// <summary>Builds the interaction for a packet of several species.</summary>
+    /// <param name="species">The ion each macroparticle stands for, in the packet's order.</param>
+    /// <param name="weights">How many real ions of it each macroparticle stands for.</param>
+    /// <param name="softeningLengthSi">Plummer softening, as for a packet of one species.</param>
+    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
+    /// <exception cref="ArgumentException">The lists are empty or not the same length.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A weight, a mass or the softening is not positive.</exception>
+    /// <remarks>
+    /// Two macroparticles may stand for different numbers of ions as well as for different
+    /// ions: a rare species is followed by as many trajectories as a common one if the model
+    /// says so. The force between two of them is the product of the charges they carry, and
+    /// each answers it with its own mass, so their accelerations are opposite and unequal.
+    /// </remarks>
+    public CoulombInteraction(IReadOnlyList<IonSpecies> species, IReadOnlyList<double> weights, double softeningLengthSi)
+    {
+        ArgumentNullException.ThrowIfNull(species);
+        ArgumentNullException.ThrowIfNull(weights);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(softeningLengthSi);
+
+        if (species.Count == 0 || species.Count != weights.Count)
+        {
+            throw new ArgumentException(
+                $"a packet needs a species and a weight for each macroparticle, and was given {species.Count} and {weights.Count}");
+        }
+
+        _charges = new double[species.Count];
+        _chargeToMass = new double[species.Count];
+        _relativeMass = new double[species.Count];
+
+        var total = 0.0;
+        var heaviest = 0.0;
+
+        for (var k = 0; k < species.Count; k++)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(weights[k], nameof(weights));
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(species[k].MassSi, nameof(species));
+
+            _charges[k] = species[k].ChargeSi * weights[k];
+            _chargeToMass[k] = species[k].ChargeSi / species[k].MassSi;
+            _relativeMass[k] = species[k].MassSi * weights[k];
+            total += weights[k];
+            heaviest = Math.Max(heaviest, _relativeMass[k]);
+        }
+
+        for (var k = 0; k < _relativeMass.Length; k++)
+        {
+            _relativeMass[k] /= heaviest;
+        }
+
+        // Ions to a trajectory over the packet, as a packet of one species states it.
+        Weight = total / species.Count;
+        _softeningSquaredSi = softeningLengthSi * softeningLengthSi;
+        SofteningLengthSi = softeningLengthSi;
+    }
+
+    /// <inheritdoc/>
+    public double ForcePerAcceleration(int member) => _relativeMass is null ? 1.0 : _relativeMass[member];
 
     /// <summary>Which implementation of the pair sum to run.</summary>
     /// <remarks>
@@ -227,9 +292,16 @@ public sealed class CoulombInteraction : ISelfField
                 + $"({accelerations.Length}) must be the same length");
         }
 
+        if (_charges is not null && _charges.Length != positions.Length)
+        {
+            throw new ArgumentException(
+                $"this interaction was built for {_charges.Length} macroparticles and was given {positions.Length}");
+        }
+
         // Force between two macroparticles is k q^2 / r^2; dividing by the mass of
         // the one being accelerated gives k q^2 / m per unit inverse-square, and
-        // both are the same here because a packet is one species.
+        // both are the same here because a packet is one species. A packet of several
+        // has its own sums below, so that this one stays the sum it was.
         var strength = CoulombConstantSi
             * _chargePerMacroparticleSi * _chargePerMacroparticleSi
             / _massPerMacroparticleSi;
@@ -240,6 +312,20 @@ public sealed class CoulombInteraction : ISelfField
             PairKernel.Vector => Vector.IsHardwareAccelerated,
             _ => Vector.IsHardwareAccelerated && positions.Length >= 2 * Vector<double>.Count,
         };
+
+        if (_charges is not null)
+        {
+            if (vectorized)
+            {
+                AccumulateSpeciesVector(positions, active, accelerations);
+            }
+            else
+            {
+                AccumulateSpeciesScalar(positions, active, accelerations);
+            }
+
+            return;
+        }
 
         if (vectorized)
         {
@@ -428,6 +514,162 @@ public sealed class CoulombInteraction : ISelfField
         }
     }
 
+    /// <summary>The pair sum for several species, one pair at a time: the reference (CMP-1).</summary>
+    /// <remarks>
+    /// The field each macroparticle makes goes as the charge it carries; what a member does in
+    /// the field of the others goes as its own charge to mass. Each pair is still visited once
+    /// and the two halves are the same geometry, so the forces balance by construction.
+    /// </remarks>
+    private void AccumulateSpeciesScalar(
+        ReadOnlySpan<Vec3> positions, ReadOnlySpan<bool> active, Span<Vec3> accelerations)
+    {
+        for (var i = 0; i < positions.Length; i++)
+        {
+            if (!active[i])
+            {
+                continue;
+            }
+
+            for (var j = i + 1; j < positions.Length; j++)
+            {
+                if (!active[j])
+                {
+                    continue;
+                }
+
+                var separation = positions[i] - positions[j];
+
+                var distanceSquared =
+                    (separation.X * separation.X)
+                    + (separation.Y * separation.Y)
+                    + (separation.Z * separation.Z)
+                    + _softeningSquaredSi;
+
+                var scale = CoulombConstantSi / (distanceSquared * Math.Sqrt(distanceSquared));
+
+                accelerations[i] += separation * (scale * _charges![j] * _chargeToMass![i]);
+                accelerations[j] -= separation * (scale * _charges[i] * _chargeToMass[j]);
+            }
+        }
+    }
+
+    /// <summary>The same sum, over vector lanes of j.</summary>
+    /// <remarks>
+    /// Laid out as the sum for one species is. The lanes gather the field at each member, from
+    /// the charges of the others; the member's own charge to mass is applied once, at the end.
+    /// </remarks>
+    private void AccumulateSpeciesVector(
+        ReadOnlySpan<Vec3> positions, ReadOnlySpan<bool> active, Span<Vec3> accelerations)
+    {
+        var n = positions.Length;
+
+        if (_x.Length < n)
+        {
+            _x = new double[n];
+            _y = new double[n];
+            _z = new double[n];
+            _ax = new double[n];
+            _ay = new double[n];
+            _az = new double[n];
+            _map = new int[n];
+        }
+
+        if (_q.Length < n)
+        {
+            _q = new double[n];
+        }
+
+        var m = 0;
+        for (var k = 0; k < n; k++)
+        {
+            if (!active[k])
+            {
+                continue;
+            }
+
+            _map[m] = k;
+            _x[m] = positions[k].X;
+            _y[m] = positions[k].Y;
+            _z[m] = positions[k].Z;
+            _q[m] = _charges![k];
+            _ax[m] = 0.0;
+            _ay[m] = 0.0;
+            _az[m] = 0.0;
+            m++;
+        }
+
+        var width = Vector<double>.Count;
+        var softening = new Vector<double>(_softeningSquaredSi);
+        var one = Vector<double>.One;
+
+        for (var i = 0; i < m - 1; i++)
+        {
+            var xi = new Vector<double>(_x[i]);
+            var yi = new Vector<double>(_y[i]);
+            var zi = new Vector<double>(_z[i]);
+            var qi = new Vector<double>(_q[i]);
+
+            var sumX = Vector<double>.Zero;
+            var sumY = Vector<double>.Zero;
+            var sumZ = Vector<double>.Zero;
+
+            var j = i + 1;
+
+            for (; j + width <= m; j += width)
+            {
+                var dx = xi - new Vector<double>(_x.AsSpan(j, width));
+                var dy = yi - new Vector<double>(_y.AsSpan(j, width));
+                var dz = zi - new Vector<double>(_z.AsSpan(j, width));
+
+                var squared = (dx * dx) + (dy * dy) + (dz * dz) + softening;
+                var scale = one / (squared * Vector.SquareRoot(squared));
+                var fromJ = scale * new Vector<double>(_q.AsSpan(j, width));
+                var fromI = scale * qi;
+
+                sumX += dx * fromJ;
+                sumY += dy * fromJ;
+                sumZ += dz * fromJ;
+
+                (new Vector<double>(_ax.AsSpan(j, width)) - (dx * fromI)).CopyTo(_ax.AsSpan(j, width));
+                (new Vector<double>(_ay.AsSpan(j, width)) - (dy * fromI)).CopyTo(_ay.AsSpan(j, width));
+                (new Vector<double>(_az.AsSpan(j, width)) - (dz * fromI)).CopyTo(_az.AsSpan(j, width));
+            }
+
+            var rowX = Vector.Sum(sumX);
+            var rowY = Vector.Sum(sumY);
+            var rowZ = Vector.Sum(sumZ);
+
+            for (; j < m; j++)
+            {
+                var dx = _x[i] - _x[j];
+                var dy = _y[i] - _y[j];
+                var dz = _z[i] - _z[j];
+
+                var squared = (dx * dx) + (dy * dy) + (dz * dz) + _softeningSquaredSi;
+                var scale = 1.0 / (squared * Math.Sqrt(squared));
+                var fromJ = scale * _q[j];
+                var fromI = scale * _q[i];
+
+                rowX += dx * fromJ;
+                rowY += dy * fromJ;
+                rowZ += dz * fromJ;
+
+                _ax[j] -= dx * fromI;
+                _ay[j] -= dy * fromI;
+                _az[j] -= dz * fromI;
+            }
+
+            _ax[i] += rowX;
+            _ay[i] += rowY;
+            _az[i] += rowZ;
+        }
+
+        for (var k = 0; k < m; k++)
+        {
+            accelerations[_map[k]] += new Vec3(_ax[k], _ay[k], _az[k]) * (CoulombConstantSi * _chargeToMass![_map[k]]);
+        }
+    }
+
     /// <summary>
     /// The electrostatic potential at a point, from every active macroparticle.
     /// </summary>
@@ -467,9 +709,9 @@ public sealed class CoulombInteraction : ISelfField
                 + (separation.Z * separation.Z)
                 + _softeningSquaredSi;
 
-            total += 1.0 / Math.Sqrt(distanceSquared);
+            total += (_charges is null ? 1.0 : _charges[k]) / Math.Sqrt(distanceSquared);
         }
 
-        return CoulombConstantSi * _chargePerMacroparticleSi * total;
+        return (_charges is null ? CoulombConstantSi * _chargePerMacroparticleSi : CoulombConstantSi) * total;
     }
 }

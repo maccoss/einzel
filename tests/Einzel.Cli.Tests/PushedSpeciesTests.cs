@@ -1,0 +1,274 @@
+using System.Text.Json;
+
+using Einzel.Core.Model;
+
+using Xunit.Abstractions;
+
+namespace Einzel.Cli.Tests;
+
+/// <summary>
+/// That several species declared with the pairwise sum are one packet, whose ions push on
+/// each other whatever their masses, from the document to the stored result.
+/// </summary>
+public sealed class PushedSpeciesTests(ITestOutputHelper output) : IDisposable
+{
+    private readonly string _root = Path.Combine(
+        Path.GetTempPath(), "einzel-pushed-species-" + Guid.NewGuid().ToString("N"));
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Two ions flying side by side at one speed, ten microns apart: they leave each other as
+    /// two bodies repelling from rest do, the light one twelve times as far as the heavy one
+    /// that stands for three ions, and reach the plane together.
+    /// </summary>
+    [Fact]
+    public void TwoSpeciesSideBySidePushApartAsTwoBodiesDo()
+    {
+        const double Gap = 10e-6;
+
+        // Energies in proportion to mass, so one speed.
+        var species = $"[ {Own("light", 100, 1, 10.0, -5.0)}, {Own("heavy", 400, 3, 40.0, 5.0)} ]";
+        var run = Run(Write(Model(species, "direct")));
+        var flown = run.GetProperty("flown").EnumerateArray().ToList();
+
+        var ends = flown.Select(f => f.GetProperty("ensemble").GetProperty("events")[0]).ToList();
+        var y = ends.Select(e => e.GetProperty("yMm").GetDouble() * 1e-3).ToList();
+        var t = ends.Select(e => e.GetProperty("timeUs").GetDouble() * 1e-6).ToList();
+
+        var moved = (Light: -5e-6 - y[0], Heavy: y[1] - 5e-6);
+
+        // From rest at d, a pair at separation u d has taken sqrt(d^3 mu / (2 k Q q)) times
+        // sqrt(u (u - 1)) + ln(sqrt u + sqrt(u - 1)).
+        const double E = 1.602176634e-19, Da = 1.66053906892e-27, K = 8.9875517923e9;
+        var reduced = 100.0 * 1200.0 / 1300.0 * Da;
+        var u = (y[1] - y[0]) / Gap;
+        var seconds = Math.Sqrt(Gap * Gap * Gap * reduced / (2.0 * K * E * 3.0 * E))
+            * (Math.Sqrt(u * (u - 1.0)) + Math.Log(Math.Sqrt(u) + Math.Sqrt(u - 1.0)));
+
+        output.WriteLine($"moved {moved.Light * 1e6:F4} and {moved.Heavy * 1e6:F4} um, ratio {moved.Light / moved.Heavy:R}; "
+            + $"{u:F3} gaps apart after {t[0] * 1e6:F6} us, closed form {seconds * 1e6:F6}");
+
+        Assert.Equal(12.0, moved.Light / moved.Heavy, 6);
+        Assert.Equal(seconds, t[0], seconds * 1e-3); // softened at 0.9 percent of the gap
+        Assert.Equal(t[0], t[1], 1e-12);
+
+        var codes = Codes(run);
+        Assert.Contains("mixture.flown-together", codes);
+        Assert.DoesNotContain("mixture.flown-apart", codes);
+    }
+
+    /// <summary>The same two, not pushing: side by side at the plane as at the source. The control.</summary>
+    [Fact]
+    public void WithNoSpaceChargeTheyStaySideBySide()
+    {
+        var run = Run(Write(Model($"[ {Own("light", 100, 1, 10.0, -5.0)}, {Own("heavy", 400, 3, 40.0, 5.0)} ]", "none")));
+        var ends = run.GetProperty("flown").EnumerateArray().Select(f => f.GetProperty("finalPositionMm")[1].GetDouble()).ToList();
+
+        Assert.Equal(-0.005, ends[0], 12);
+        Assert.Equal(0.005, ends[1], 12);
+        Assert.Contains("mixture.flown-apart", Codes(run));
+    }
+
+    /// <summary>
+    /// Species that share the model's source share its seed, and would start ion upon ion. In a
+    /// packet each has a draw of its own, the first keeping the declared one.
+    /// </summary>
+    [Fact]
+    public void SpeciesOfOnePacketDoNotStartOnTopOfEachOther()
+    {
+        var compiled = ModelValidator.Validate(JsonSerializer.Deserialize<ModelDocument>(
+            Model("""[ { "name": "a", "massToCharge": { "value": 500, "unit": "Da" } }, { "name": "b", "massToCharge": { "value": 501, "unit": "Da" } }, { "name": "c", "massToCharge": { "value": 502, "unit": "Da" } } ]""",
+                "direct", """ "cloud": { "ions": 50, "seed": 7, "transverseSpread": { "value": 0.1, "unit": "mm" } } """),
+            Io.ModelJson.Options)!).Model!;
+
+        var seeds = Enumerable.Range(0, 3).Select(i => Commands.FiguresOfMerit.InPacket(compiled, i).Cloud.Seed).ToList();
+
+        Assert.Equal(7, seeds[0]);
+        Assert.Equal(3, seeds.Distinct().Count());
+        Assert.All(Enumerable.Range(0, 3), i => Assert.Equal(7, compiled.ForSpecies(i).Cloud.Seed));
+    }
+
+    /// <summary>
+    /// A species that stands for next to nothing is pushed and does not push: the other one
+    /// flies as a packet of it alone, and this one is spread by it.
+    /// </summary>
+    [Fact]
+    public void ASpeciesOfAlmostNoIonsIsPushedAndDoesNotPush()
+    {
+        const string Cloud = """ "cloud": { "ions": 60, "seed": 3, "transverseSpread": { "value": 0.05, "unit": "mm" }, "longitudinalSpread": { "value": 0.05, "unit": "mm" } } """;
+
+        string Two(double many, double few) => $$"""
+            [ { "name": "many", "massToCharge": { "value": 500, "unit": "Da" }, "population": {{many:R}} },
+              { "name": "few", "massToCharge": { "value": 520, "unit": "Da" }, "population": {{few:R}} } ]
+            """;
+
+        List<double> Widths(JsonElement run) =>
+            [.. run.GetProperty("flown").EnumerateArray().Select(f =>
+            {
+                var y = f.GetProperty("ensemble").GetProperty("events").EnumerateArray().Select(e => e.GetProperty("yMm").GetDouble()).ToList();
+                Assert.Equal(60, y.Count);
+                var mean = y.Average();
+                return Math.Sqrt(y.Average(v => (v - mean) * (v - mean)));
+            })];
+
+        var pushed = Widths(Run(Write(Model(Two(60000, 1e-6), "direct", Cloud))));
+        var quiet = Widths(Run(Write(Model(Two(1e-6, 1e-6), "direct", Cloud))));
+
+        output.WriteLine($"many {quiet[0]:F4} to {pushed[0]:F4} mm, few {quiet[1]:F4} to {pushed[1]:F4} mm");
+
+        Assert.InRange(quiet[0], 0.03, 0.07);
+        Assert.True(pushed[0] > 1.5 * quiet[0]);
+        Assert.True(pushed[1] > 1.5 * quiet[1]);
+    }
+
+    /// <summary>
+    /// In a gas no two ions of the packet share a stream: two species of one mass, one ion each,
+    /// launched alike from two places, are scattered differently. Flown alone each is member
+    /// zero of its own run and they are scattered alike, which is the control.
+    /// </summary>
+    [Fact]
+    public void NoTwoIonsOfThePacketShareACollisionStream()
+    {
+        const string Gas = """
+            , "gas": { "model": "hardSphere", "pressure": { "value": 0.01, "unit": "mbar" }, "temperature": { "value": 300, "unit": "K" },
+                       "mass": { "value": 28.0, "unit": "Da" }, "crossSection": { "value": 150.0, "unit": "angstrom^2" }, "seed": 5 }
+            """;
+        var species = $"[ {Own("a", 500, 1e-9, 10.0, -500.0)}, {Own("b", 500, 1e-9, 10.0, 500.0)} ]";
+
+        double Apart(string method)
+        {
+            var z = Run(Write(Model(species, method, extra: Gas))).GetProperty("flown").EnumerateArray()
+                .Select(f => method == "none"
+                    ? f.GetProperty("finalPositionMm")[2].GetDouble()
+                    : f.GetProperty("ensemble").GetProperty("events")[0].GetProperty("zMm").GetDouble()).ToList();
+
+            output.WriteLine($"{method}: z {z[0]:F4} and {z[1]:F4} mm");
+            return Math.Abs(z[0] - z[1]);
+        }
+
+        Assert.True(Apart("none") < 1e-6);
+        Assert.True(Apart("direct") > 1e-2);
+    }
+
+    /// <summary>What the packet of several species does not do is refused where it is asked for.</summary>
+    [Theory]
+    [InlineData("pic", "", "/transport/spaceCharge")]
+    [InlineData("direct", ", \"imageCharges\": true", "/transport/imageCharges")]
+    public void WhatIsNotModeledForSeveralMassesIsRefused(string method, string extra, string path)
+    {
+        var species = $"[ {Own("light", 100, 1, 10.0, -5.0)}, {Own("heavy", 400, 3, 40.0, 5.0)} ]";
+
+        Assert.Contains(Errors(Model(species, method, extra: extra)), e => e.Path == path);
+        Assert.Empty(Errors(Model(species, "direct")));
+    }
+
+    /// <summary>Two species at one point with no spread have nothing to hold them apart.</summary>
+    [Fact]
+    public void TwoSpeciesAtOnePointAreRefused()
+    {
+        const string Bare = """[ { "name": "a", "massToCharge": { "value": 100, "unit": "Da" } }, { "name": "b", "massToCharge": { "value": 200, "unit": "Da" } } ]""";
+
+        Assert.Contains(Errors(Model(Bare, "direct")), e => e.Path == "/species/1");
+        Assert.Empty(Errors(Model(Bare, "none")));
+        Assert.Empty(Errors(Model(Bare, "direct", """ "cloud": { "ions": 4, "transverseSpread": { "value": 0.1, "unit": "mm" } } """)));
+    }
+
+    /// <summary>The estimate bills the pairs of the whole packet, not each species' own.</summary>
+    [Fact]
+    public void TheEstimateSumsOverThePairsOfTheWholePacket()
+    {
+        const string Three = """[ { "name": "a", "massToCharge": { "value": 500, "unit": "Da" } }, { "name": "b", "massToCharge": { "value": 501, "unit": "Da" } }, { "name": "c", "massToCharge": { "value": 502, "unit": "Da" } } ]""";
+        var path = Write(Model(Three, "direct", """ "cloud": { "ions": 100, "transverseSpread": { "value": 0.1, "unit": "mm" } } """));
+
+        var (_, stdout, stderr) = Cli("estimate", path, "--json");
+        var estimate = JsonDocument.Parse(stdout).RootElement;
+        var basis = estimate.GetProperty("basis").GetString()!;
+
+        output.WriteLine(basis + stderr);
+        Assert.Contains("300 trajectories give 44,850 pairs", basis, StringComparison.Ordinal);
+        Assert.True(estimate.GetProperty("selfFieldSeconds").GetDouble() > 0.0);
+        Assert.True(estimate.GetProperty("seconds").GetDouble() > estimate.GetProperty("selfFieldSeconds").GetDouble());
+    }
+
+    private static string Own(string name, double massToCharge, double population, double volts, double microns) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $$"""
+        { "name": "{{name}}", "massToCharge": { "value": {{massToCharge}}, "unit": "Da" }, "population": {{population}},
+          "source": { "position": { "value": [0.0, {{microns * 1e-3}}, 0.0], "unit": "mm" },
+                      "direction": { "value": [1, 0, 0] }, "accelerationPotential": { "value": {{volts}}, "unit": "V" } } }
+        """);
+
+    private static string Model(string species, string spaceCharge, string? cloud = null, string extra = "") => $$"""
+        {
+          "schemaVersion": "{{ModelSchema.CurrentVersion}}",
+          "name": "pushed-species",
+          "species": {{species}},
+          {{(species.Contains("\"source\"", StringComparison.Ordinal) ? string.Empty : $$"""
+          "source": {
+            "position": { "value": [0.0, 0.0, 0.0], "unit": "mm" },
+            "direction": { "value": [1, 0, 0] },
+            "accelerationPotential": { "value": 10.0, "unit": "V" }{{(cloud is null ? string.Empty : "," + cloud)}}
+          },
+          """)}}
+          "fields": [ { "type": "fieldFree" } ],
+          "detector": { "planePoint": { "value": [40.0, 0.0, 0.0], "unit": "mm" }, "normal": { "value": [-1, 0, 0] } },
+          "transport": {
+            "mode": "trajectory", "relativeTolerance": 1e-10,
+            "maximumFlightTime": { "value": 500.0, "unit": "us" }, "spaceCharge": "{{spaceCharge}}"{{extra}}
+          }
+        }
+        """;
+
+    private static List<string?> Codes(JsonElement run) =>
+        [.. run.GetProperty("flightTime").GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("code").GetString())];
+
+    private string Write(string json)
+    {
+        if (!Directory.Exists(_root))
+        {
+            Assert.Equal(0, Cli("init", _root).ExitCode);
+        }
+
+        var path = Path.Combine(_root, "models", "pushed.json");
+        File.WriteAllText(path, json);
+        return path;
+    }
+
+    private JsonElement Run(string path)
+    {
+        var (exit, stdout, stderr) = Cli("run", path, "--json", "--progress", "0", "--project", _root);
+
+        Assert.True(exit == 0 && stdout.TrimStart().StartsWith('{'), $"exit {exit}: {stdout}{stderr}");
+        return JsonDocument.Parse(stdout).RootElement.Clone();
+    }
+
+    private static IReadOnlyList<Core.Errors.EinzelError> Errors(string json) =>
+        ModelValidator.Validate(JsonSerializer.Deserialize<ModelDocument>(json, Io.ModelJson.Options)!).Errors;
+
+    private static (int ExitCode, string Stdout, string Stderr) Cli(params string[] args)
+    {
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var previousOut = Console.Out;
+        var previousError = Console.Error;
+
+        try
+        {
+            Console.SetOut(stdout);
+            Console.SetError(stderr);
+            return (Program.Main(args), stdout.ToString(), stderr.ToString());
+        }
+        finally
+        {
+            Console.SetOut(previousOut);
+            Console.SetError(previousError);
+        }
+    }
+}
