@@ -2782,7 +2782,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `SC-1` | For Class T runs the space-charge approximation parameters are validated against the direct method on a reference population. | **Met** | Both methods are `ISelfField` peers and are validated against each other **at matched smoothing**, which is what the requirement needs and what an unmatched comparison cannot give: the sum taken to its own point limit (softening/100, worth 3.5%) against a grid cell of 0.92 mean macroparticle spacings agrees to **0.08%**. Both approximation parameters are declared (`spaceChargeGrid`) and both are reported. The direct sum itself is validated by third law to 1e-14 and the uniform-sphere closed form to 5%. Either method may add the charge the packet draws onto the electrodes of a volume solve (`"imageCharges": true`, schema 0.32), held to the method of images: the series between two grounded planes to 0.5% at 8 cells, the inversion in a spherical cavity to under 0.1% (`ImageChargeTests`). |
+| `SC-1` | For Class T runs the space-charge approximation parameters are validated against the direct method on a reference population. | **Met** | Both methods are `ISelfField` peers and are validated against each other **at matched smoothing**, which is what the requirement needs and what an unmatched comparison cannot give: the sum taken to its own point limit (softening/100, worth 3.5%) against a grid cell of 0.92 mean macroparticle spacings agrees to **0.08%**. Both approximation parameters are declared (`spaceChargeGrid`) and both are reported. The direct sum itself is validated by third law to 1e-14 and the uniform-sphere closed form to 5%. Either method may add the charge the packet draws onto the electrodes of a volume solve (`"imageCharges": true`, schema 0.32), held to the method of images: the series between two grounded planes to 0.5% at 8 cells, the inversion in a spherical cavity to under 0.1% (`ImageChargeTests`). The direct method takes members of different mass, charge and weight since 2026-12-19, so several species push on each other; particle-in-cell and the image charges are still for one mass and refuse them. |
 
 ### Sequencer (§9)
 
@@ -4578,7 +4578,16 @@ the UI and render threads.
     instrument's densest ordinary load, shifts by 0.011 u and does not broaden. The reason
     is the generalized Kohn theorem: a dipole excitation drives the center of mass, which in
     a near-harmonic field does not feel the mutual force (checked to 1.8e-14 m in an ideal
-    RF quadrupole against members scattered by 18 mm). What is left of the capacity question
+    RF quadrupole against members scattered by 18 mm). **That theorem is about one mass, and the
+    2002 paper's measurement is not** (2026-12-19): its Figure 6a follows the 524.3 peak with
+    the heavier isotopes still in the trap. Several `species` now fly as one packet that pushes
+    on itself (schema 0.34), and two isotopes do move each other's peaks, 524.3 to lower mass
+    in proportion to the load as published (-0.162 +/- 0.009 u at 4,800 ions per mm) - **with no
+    gas**. In the paper's helium no shift is resolved up to 3,000 per mm, where the gas takes
+    an ion's momentum in half a millisecond, and at 10,000 per mm the peak moves the other way
+    (+0.089 +/- 0.015). So the published
+    shift is not reproduced at the published pressure; ions per count, the axial potentials and
+    the third isotope are what is not matched. What is left of the capacity question
     is the ejection across the slot and the cloud's axial extent, which the volume trap holds
     and the cross-section cannot. **The Stellar's own trap** is in hand
     (Remes 2024) and shipped as `stellar-ion-trap`; its scan at the paper's four rates gives

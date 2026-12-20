@@ -455,7 +455,7 @@ scan's 0.5 mm cell against the cross-section's 0.8223, 0.19 % lower and convergi
 with the mesh (0.8109 at 1 mm). The offset is the mesh; the three sections scan as the
 cross-section does.
 
-### Space charge in the volume trap: the capacity claim, answered no
+### Space charge in the volume trap: the capacity claim for one mass, answered no
 
 Thirteen runs against the 2002 paper's capacity argument, now with the axial well holding
 the cloud and the slot in front of it. Every pushed width lies inside the *no-push*
@@ -472,6 +472,21 @@ no axial motion, so a broadening below that could hide there; the cross-section'
 converged and its null is correspondingly tighter. And the **error bar is realization spread,
 not a bootstrap** - a bootstrap over one draw called two no-push runs differing only in seed
 significantly different. `docs/device-templates.md` carries the full table.
+
+### Peak position against load, with the isotopes in the trap (the paper's Figure 6a)
+
+| | published | this model |
+| --- | --- | --- |
+| What is in the trap | m/z 519.3 to 529.3 isolated; the 524.3 peak of MRFA followed as the load rises | 524.3 and 525.3, half each, pushing on each other as one packet |
+| Direction | to lower mass | to lower mass with no gas; in 3 mTorr helium none resolved at 1,000 and 3,000 ions per mm, and to **higher** mass at 10,000 (+0.089 ± 0.015 u) |
+| Form | linear in the load, about -0.2 u at 6e9 counts (read off the figure) | with no gas linear, -0.027 / -0.089 / -0.162 u at 800 / 2,400 / 4,800 ions per mm |
+| Against a 3-D trap | 20 times less steep per count | not attempted |
+| Axial potentials raised from 8 to 88 V | 1.7 times steeper | not attempted |
+
+**Direction and form without the gas, and not with it.** Ions per count is not given, so the two load axes cannot
+be compared. `docs/device-templates.md`, "Two masses in the trap, which is what the paper
+measured", has the table and why the gas removes it. The sections either side of this one are
+about one mass, which this measurement is not.
 
 ### Space charge, with the cloud cooled
 

@@ -345,9 +345,8 @@ covering everything.
   (schema 0.20): it holds its potential and stops nothing. The fraction a real mesh
   stops and the lens at each opening are not modeled, and a mesh cannot be modeled
   as its wires, because the wires run along the invariant axis of a 2D solve.
-- **Space charge is modeled by direct summation and by nothing else.** The
-  pairwise sum SC-1 names as the reference exists and is checked; the *approximate*
-  method it is meant to validate — particle-in-cell — does not.
+- **Ions of several masses push on each other by direct summation only.** Particle-in-cell
+  and the image charges are written for a packet of one mass and refuse more.
 - **A gas flow reaches the diffusive mode only.** An imported velocity field
   (GAS-1) is read, sampled and conserved at the face, but `CollisionSampler`
   schedules and draws a neutral velocity without a position, so the event-driven

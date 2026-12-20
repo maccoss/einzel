@@ -9710,3 +9710,52 @@ Two findings from Stage 1 that bear on the spec:
   **Not bounded**: a model with an analytic field, where only a reading inside metal is corrected.
   The TIMS templates' RF grows to 1,379 V and more between the rings, outside the bore, and their
   lines are still spread over that.
+
+- **Ions of several masses push on each other in one packet (schema 0.34), and the published peak
+  shift it was built to ask about is there without the gas and not with it.** Thirteen runs had
+  found no effect of charge on where the 2002 linear ion trap's peaks appear. All of them held one
+  mass, which is the case the Kohn theorem protects: a drive uniform over a packet of one
+  charge-to-mass moves its center as if its ions did not push on each other. The paper's own
+  measurement (Figure 6a) follows m/z 524.3 with the heavier isotopes still in the trap, and the
+  model could not be asked that: `species` with space charge was refused.
+
+  **Built.** `PacketIntegrator` and `CoulombInteraction` take a mass, a charge and a weight a
+  member; the sum for one species is untouched, the one for several written beside it, scalar and
+  vectorized. `"spaceCharge": "direct"` with several `species` flies them as one packet, each
+  trajectory standing for its species' `population` over its trajectories. Species that share the
+  model's source get a draw of their own, since with one draw an ion of each would start at the
+  same point, and every ion a gas stream of its own. `pic`, `imageCharges` and two point species at
+  one point are refused. The estimate bills the pairs of the whole packet.
+
+  Two unlike macroparticles from rest fly apart in the inverse ratio of their masses to 1e-13 with
+  the energy of the potential they released; three masses keep their own orbits in half a tesla to
+  8e-11; a packet of one species listed member by member is the old packet to the bit; and two ions
+  side by side through `einzel run` are 25.6 times their starting gap apart at 9.10572 us against
+  9.10568 in closed form. `PacketOfSpeciesTests` (12 cases), `PushedSpeciesTests` (9). Sixteen
+  deliberate breaks, **two of which passed at first**: a weight of the whole population on every
+  trajectory, since the only test of weights had one trajectory a species, and image charges
+  allowed, since the test's field-free model was refused at the same key for another reason.
+
+  | released trap, 524.3 and 525.3 half each | 524.3 moves | 525.3 moves |
+  | --- | --- | --- |
+  | no gas, 800 / 2,400 / 4,800 ions per mm | -0.027 / -0.089 / -0.162 u | +0.042 / +0.117 / +0.208 |
+  | the same with 524.3 alone, 4,800 | +0.031 | |
+  | 3 mTorr helium, 1,000 / 3,000 / 10,000, endless lines | +0.001 / +0.023 / +0.089 | -0.015 / -0.004 / +0.006 |
+
+  Standard errors are 0.006 to 0.018 u. **With no gas it is the paper's direction and straight
+  line; in the paper's helium nothing is resolved at an LTQ's loads, and at several times them the
+  peak moves the other way.** The damping decides it: changing nothing else in a small separate
+  model gives -0.186, -0.102 and +0.012 u at none, a quarter and all of it, and at all of it
+  +0.146 at 10,000 per mm where 524.3 alone moves +0.011. Why the sign turns is not established.
+  So the
+  published shift is not reproduced at the published pressure. The paper does not say how many ions
+  a count is, so the loads cannot be laid over each other.
+
+  **Got wrong on the way.** The small model came first and gave -0.10 u at 1,000 ions per mm in
+  "helium", which read as the answer; its helium slowed ions at a quarter of the rate the trap
+  model's does. And a slice of cloud held at 1 mm is as short as an ejected ion's swing is wide, so
+  the push fell off too soon; endless lines of charge were the check. The trap runs are hand
+  studies, in no test. **Not done**: the paper's axial potentials, the third isotope, a volume run,
+  and pictures, previews or figures of merit of a packet of several species, refused as before.
+  `docs/device-templates.md`, "Two masses in the trap"; `docs/numerics.md`, "A packet of several
+  masses".
