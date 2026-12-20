@@ -285,6 +285,7 @@ public sealed class PacketOfSpeciesTests(ITestOutputHelper output)
         var nothing = Fly(0.0);
         Assert.Equal(launch[1].Position, nothing.Members[1].FinalState.Position);
         Assert.Equal(0.0, nothing.MaximumInteractionImbalance);
+        Assert.Equal(0.0, new CoulombInteraction([one, one], [0.0, 0.0], 1e-12).ForcePerAcceleration(1));
     }
 
     /// <summary>A list that does not say what every member is, is refused.</summary>

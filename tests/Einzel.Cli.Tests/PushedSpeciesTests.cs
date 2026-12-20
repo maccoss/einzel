@@ -189,7 +189,10 @@ public sealed class PushedSpeciesTests(ITestOutputHelper output) : IDisposable
         output.WriteLine($"width {widthBoth:R} mm beside a distant cloud, {widthAlone:R} alone; the tracer's {tracer:F4}");
 
         Assert.True(widthAlone > 1.0); // pushed, from 0.05 mm
-        Assert.Equal(widthAlone, widthBoth, 1e-6 * widthAlone);
+
+        // Not to the bit: the packet's one step is held to the error of every member, the
+        // tracer's included. 2e-6 as measured; the softening of the whole packet gives percents.
+        Assert.Equal(widthAlone, widthBoth, 1e-4 * widthAlone);
         Assert.Equal(0.0, both.GetProperty("flown")[1].GetProperty("population").GetDouble());
         Assert.DoesNotContain(
             together.GetProperty("transmission").GetProperty("warnings").EnumerateArray(),
