@@ -127,10 +127,12 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `--plane xy\|xz\|yz`, `--offset-mm d`, `--box-mm a0,b0,a1,b1` | `render surface` only: the plane, its offset along the normal, and the rectangle sampled in the plane's own axis order |
 | `--height potential\|energy` | `render surface` only: volts, or q·phi for the model's ion in electronvolts |
 | `--view iso\|side\|top\|front` | `render still` only: the named view, the same names as the window's buttons |
+| `--camera az,el,x,y,z,hw,hh` | `render still` only, in place of `--view`: the azimuth and elevation in degrees, the point at the middle of the picture and the half-width and half-height of the region shown, in millimeters. The window's **Save picture...** writes it for the view on the screen, turned and zoomed by hand; a picture of another shape shows the least more that holds the whole region. A first number below zero reads either way, `--camera -32,...` or `--camera=-32,...` |
 | `--width-px N`, `--height-px N` | `render still` only: the picture's size, 16 to 8192 pixels; the unit is in the name, as `--width-mm` does it |
 | `--see-through` | `render still` only: draw the conductors translucent, as the window's toggle does |
 | `--cut xy\|xz\|yz` | `render still` only: take away the metal in front of a plane and color the plane by the potential on it, on the electrodes' scale |
 | `--offset-mm <d>` | With `--cut`: where along the plane's normal it is; without it, through zero where the instrument is built round zero, else its middle |
+| `--cut-keeps positive\|negative` | With `--cut`: which side of the plane keeps its metal - the side the plane's normal points to, or the other. Without it, the side away from the viewer, so the plane faces them; the window's **Other side** is the other |
 | `--hide <electrode>` | `render still` only, repeatable: leave an electrode out of the picture, by name or by the stem a repeated one's copies share (`--hide ring`). The field, the flights and the other electrodes' colors are unchanged |
 | `--no-scale` | `render still` only: leave out the ruler, which is drawn by default in the corner the instrument covers least (and left out anyway when the picture is too small to hold it) |
 | `--progress [<seconds>]` | `run` and both render verbs: how often to say where the transport has got to, on stderr. Thirty seconds by default and when given bare, `0` for silence |
@@ -1218,7 +1220,7 @@ command line and a sample.
 | `ext test` | - | `--input`, `--project` | 2 |
 | `ext register` | `--dry-run` | `--kind`, `--project` | 2 |
 | `render section` | `--dry-run`, `--no-trajectory` | `--at-us`, `--caption`, `--equipotentials`, `--format`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
-| `render still` | `--dry-run`, `--no-scale`, `--see-through` | `--cut`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
+| `render still` | `--dry-run`, `--no-scale`, `--see-through` | `--camera`, `--cut`, `--cut-keeps`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
 | `render surface` | `--cycle-mean`, `--dry-run`, `--no-scale` | `--at-us`, `--box-mm`, `--csv`, `--height`, `--height-mm-per-ev`, `--height-mm-per-v`, `--height-px`, `--mesh-lines`, `--offset-mm`, `--out`, `--plane`, `--project`, `--relief`, `--samples`, `--view`, `--width-px` | 2 |
 | `render animation` | `--dry-run` | `--caption`, `--format`, `--fps`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 

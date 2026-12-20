@@ -3237,7 +3237,11 @@ public static class Program
                 return (int)ExitCode.ValidationFailure;
             }
 
-            if (!StillCamera.TryParse(spelled, out camera, out var problem))
+            // Each number by the command line's own reader, as every number it is given is read.
+            var words = spelled.Split(',');
+            var numbers = words.Select(w => CommandNumber.Parses(w.Trim(), out var n) ? n : double.NaN).ToList();
+
+            if (!StillCamera.TryFrom(numbers, out camera, out var problem, words))
             {
                 Refuse(options, "camera", problem!, "for example --camera -32,24,0,0,0,40,25, which the window's Save picture writes for you");
 

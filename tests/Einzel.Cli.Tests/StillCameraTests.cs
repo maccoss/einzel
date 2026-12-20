@@ -118,16 +118,22 @@ public sealed class StillCameraTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
-    /// Turned half round one end of a long rod, the still's frame is deep enough for every corner of
-    /// it, though its center has been carried a whole length from the rod's middle.
+    /// Turned a quarter round one end of a long rod, so the rod runs away from the viewer, and zoomed
+    /// in on that end, the still's frame is deep enough for every corner of it - though the region
+    /// shown is a tenth of the rod's length across and its center is half a length off the rod.
     /// </summary>
+    /// <remarks>
+    /// Zoomed, because a frame takes its depth from the region it shows at the least: a whole rod in
+    /// view is deep enough by that alone, and the test would hold with no depth measured at all.
+    /// </remarks>
     [Fact]
     public void TheStillIsDeepEnoughForTheWholeScene()
     {
         var scene = Scene(Box("rod", 0, -50.0, -1.0, -1.0, 50.0, 1.0, 1.0));
         var camera = new ViewportCamera(scene, ViewportPicture.Views["side"]);
 
-        camera.Orbit(180.0, 0.0, (50.0, 0.0, 0.0));
+        camera.Orbit(90.0, 0.0, (50.0, 0.0, 0.0));
+        camera.ZoomAbout(10.0, 0.0, 0.0);
 
         var still = Framing.Showing(camera.Still(1.5), scene).Matrix(1.5);
 

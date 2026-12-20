@@ -56,30 +56,62 @@ public sealed record StillCamera(
     /// <param name="problem">What is wrong with it, where it does not.</param>
     /// <returns>Whether it reads.</returns>
     /// <remarks>
-    /// Refused: not seven numbers, a number that is not finite, an elevation past straight up or
-    /// down, and a region with no width or height. An azimuth is any angle, as a turn is.
+    /// Seven numbers separated by commas, each in the invariant culture, then <see cref="TryFrom"/>.
+    /// The command line reads the numbers with its own reader, as it reads every number it is given,
+    /// and hands them to <see cref="TryFrom"/>; this is the same for anything else holding a spelling.
     /// </remarks>
     public static bool TryParse(string? text, out StillCamera? camera, out string? problem)
     {
         camera = null;
 
         var parts = (text ?? string.Empty).Split(',');
+        var numbers = new double[parts.Length];
 
-        if (parts.Length != Count)
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out numbers[i]))
+            {
+                numbers[i] = double.NaN;
+            }
+        }
+
+        return TryFrom(numbers, out camera, out problem, parts);
+    }
+
+    /// <summary>Makes a camera from its seven numbers, in the order a spelling gives them.</summary>
+    /// <param name="numbers">Azimuth, elevation, the center's x, y and z, the half-width and the half-height.</param>
+    /// <param name="camera">The camera, where they describe one.</param>
+    /// <param name="problem">What is wrong with them, where they do not.</param>
+    /// <param name="words">The words the numbers were read from, to quote in a refusal; null to quote the numbers.</param>
+    /// <returns>Whether they describe a camera.</returns>
+    /// <remarks>
+    /// Refused: not seven numbers, a number that is not finite (a word that did not read is not a
+    /// number), an elevation past straight up or down, and a region with no width or height. An
+    /// azimuth is any angle, as a turn is.
+    /// </remarks>
+    public static bool TryFrom(
+        IReadOnlyList<double> numbers, out StillCamera? camera, out string? problem, IReadOnlyList<string>? words = null)
+    {
+        ArgumentNullException.ThrowIfNull(numbers);
+
+        camera = null;
+
+        if (numbers.Count != Count)
         {
             problem = $"a camera is {Count} numbers separated by commas - azimuth and elevation in degrees, "
-                + $"the center's x, y and z, and the half-width and half-height, in millimeters - and '{text}' is {parts.Length}";
+                + $"the center's x, y and z, and the half-width and half-height, in millimeters - and this is {numbers.Count}";
             return false;
         }
 
-        var numbers = new double[Count];
-
         for (var i = 0; i < Count; i++)
         {
-            if (!double.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out numbers[i])
-                || !double.IsFinite(numbers[i]))
+            if (!double.IsFinite(numbers[i]))
             {
-                problem = $"the camera's {Names[i]} is '{parts[i].Trim()}', which is not a finite number";
+                var said = words is not null && i < words.Count
+                    ? words[i].Trim()
+                    : numbers[i].ToString(CultureInfo.InvariantCulture);
+
+                problem = $"the camera's {Names[i]} is '{said}', which is not a finite number";
                 return false;
             }
         }

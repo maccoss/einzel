@@ -1561,8 +1561,45 @@ what was left out, a name that is no electrode's is refused before anything is s
 `--json` lists under `holdings` what every electrode holds.
 
 **Checked in a live window** on the einzel lens and the traveling-wave guide: the click, both
-Hide buttons, Show all, and a turn with tubes hidden. **Not done**: marking the selected
-electrode in the picture, and hiding one of two elements' electrodes that share a name.
+Hide buttons, Show all, and a turn with tubes hidden. **Not done**: hiding one of two
+elements' electrodes that share a name. Marking the selected electrode in the picture is done;
+see the next section.
+
+### The electrode clicked is marked, the stop marks have a key, and the picture can be saved
+
+**The others fade, and the one clicked keeps its color.** An electrode's color stands for its
+potential, so tinting the selected one would draw a voltage it does not hold beside a legend
+saying what the colors mean. Every other electrode is drawn 0.85 of the way to the background
+instead (`ViewportPicture.Faded`), and a magenta box goes round the one clicked
+(`ViewportPicture.Highlight`, a color on neither ramp and none of the stop marks), drawn before the metal as the rims are, so an electrode found by clicking through a cut
+or between rings can be found again once the cursor moves. A printed board's pieces lie end to
+end and get one box; a mirror image across the instrument gets a box of its own. Selection is by
+element and name together, since a name need be unique only within one solve. A click on the
+background clears it.
+
+**The crosses where flights stopped have a key under the picture**: green arrived, red lost,
+amber unfinished, each with how many drawn flights ended that way, and only those that occur
+(`ViewportPicture.StopKey`). Three categories, not a ramp, so a swatch and a word each. Green,
+red and amber read as good, bad and a warning, and to nobody as "the integrator stopped first".
+
+**Save picture...** writes the picture on the screen to a PNG at the viewport's size in device
+pixels, by `einzel render still` with the camera spelled out (`--camera`), the electrodes hidden,
+the cut with its side (`--cut-keeps`) and the see-through toggle, and the journal keeps that line.
+A view turned and zoomed by hand had no command spelling until a still could take a camera
+(Amendment 25), and running the line again writes the same file, byte for byte
+(`SavePictureTests`). The PNG is solved afresh rather than from the fields the session holds for
+its redraws: a field added up from held ones is within the solve's tolerance of a fresh one and
+says so on the picture, so a save from held fields would not be the picture its own line draws.
+It does not carry the box round a selected electrode, which marks a question asked of the window
+and not anything about the instrument.
+
+**Looked at in a live window**, on the rectilinear trap: the key read "arrived 1016, lost 984",
+and a click on a side plate put its card up and faded the rest. That is what changed two choices.
+At two thirds of the way to the background the gray plates went from 67 to 105 of 255 and the
+plate clicked could not be told from them, so the others go 0.85 of the way; and the box was drawn
+in the picture's ink, on the plate's own edges beside the darkened rims, where it could not be
+seen at all, so it is magenta. The Save picture dialog was not clicked live; the save itself is
+tested without a window.
 
 ### Cutting the instrument open
 

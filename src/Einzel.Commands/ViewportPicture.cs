@@ -285,8 +285,8 @@ public static class ViewportPicture
             new PictureLayer("paths", [], paths, 1.0, WritesDepth: true),
             new PictureLayer("ends", [], ends, 1.0, WritesDepth: true),
             new PictureLayer("stops", [], stops, 1.0, WritesDepth: true),
-            new PictureLayer("rims", [], cut is null ? rims : CuttingPlane.Clip(cut, rims), 1.0, WritesDepth: true),
             new PictureLayer("selection", [], Selection(outcome, hidden, selected), 1.0, WritesDepth: true),
+            new PictureLayer("rims", [], cut is null ? rims : CuttingPlane.Clip(cut, rims), 1.0, WritesDepth: true),
             new PictureLayer("cut", cut is null ? [] : CuttingPlane.Meshes(cut, hidden, span, knee), [], 1.0, WritesDepth: true),
             new PictureLayer("conductors", Conductors(outcome, hidden, cut, selected), [], opacity, WritesDepth: opacity >= 1.0),
             new PictureLayer("density", Density(outcome), [], DensityOpacity, WritesDepth: false),
@@ -867,11 +867,22 @@ public static class ViewportPicture
     /// drawn on says "not this one" without saying anything about volts.
     /// </para>
     /// <para>
-    /// Two thirds of the way, so a faded electrode is still there to see the selected one against
-    /// and is plainly not the one that was clicked.
+    /// Most of the way, because the light takes half of a face's color however it is drawn: in the
+    /// window at two thirds, the trap's gray plates went from 67 to 105 of 255 and the plate clicked
+    /// could not be told from the rest. At 0.85 a faded electrode is still there to see the selected
+    /// one against, and is plainly not the one that was clicked.
     /// </para>
     /// </remarks>
-    public const double Faded = 2.0 / 3.0;
+    public const double Faded = 0.85;
+
+    /// <summary>The color of the box round the electrode clicked.</summary>
+    /// <remarks>
+    /// <b>A color nothing else in the picture is drawn in.</b> The box lies on the edges of the
+    /// electrode it marks, and in the picture's ink it could not be told from the darkened rims along
+    /// the same edges. Magenta is on neither ramp - the diverging one runs blue to white to red, and
+    /// viridis purple to yellow through blue and green - and is none of the three stop marks.
+    /// </remarks>
+    public static readonly (double R, double G, double B) Highlight = (0.85, 0.0, 0.80);
 
     /// <summary>Whether a conductor is part of the electrode selected.</summary>
     /// <param name="conductor">The surface.</param>
@@ -892,7 +903,7 @@ public static class ViewportPicture
             && string.Equals(holding.Name, selected.Name, StringComparison.Ordinal);
     }
 
-    /// <summary>A box round each part of the selected electrode, in the picture's ink.</summary>
+    /// <summary>A box round each part of the selected electrode, in <see cref="Highlight"/>.</summary>
     /// <param name="outcome">What the command layer measured.</param>
     /// <param name="hidden">Names of electrodes left out, or null for none.</param>
     /// <param name="selected">The electrode clicked, or null.</param>
@@ -904,8 +915,9 @@ public static class ViewportPicture
     /// <para>
     /// <b>A box as well as the fading</b>, because an electrode drawn inside others - a rod behind
     /// a housing, a ring of a stack seen end on - can be clicked through a cut and then not be found
-    /// again once the cursor moves. The box is drawn with depth, before the metal as the rims are,
-    /// so its edges in free space are seen and those inside other metal are not.
+    /// again once the cursor moves. The box is drawn with depth, before the metal and before the
+    /// rims, and stood off the metal by <see cref="BoxStandoff"/> so it is not drawn on the
+    /// electrode's own edges.
     /// </para>
     /// <para>
     /// <b>One box for each part that touches no other</b>: a printed board's pieces lie end to end
@@ -968,11 +980,18 @@ public static class ViewportPicture
             }
         }
 
-        var (r, g, b2) = ScaleIndicator.Ink;
+        var (r, g, b2) = Highlight;
         var lines = new List<PictureLine>(4 * boxes.Count);
 
-        foreach (var (low, high) in boxes)
+        foreach (var (tight, wide) in boxes)
         {
+            // Stood off the metal by a share of the box's longest side, so its edges are in free
+            // space and not on the electrode's own edges, where which of the two is drawn depends
+            // on the last bit of each one's depth.
+            var standoff = BoxStandoff * Math.Max(Math.Max(wide[0] - tight[0], wide[1] - tight[1]), wide[2] - tight[2]);
+            double[] low = [tight[0] - standoff, tight[1] - standoff, tight[2] - standoff];
+            double[] high = [wide[0] + standoff, wide[1] + standoff, wide[2] + standoff];
+
             // A box with no thickness along an axis - a sheet - is still drawn, as its outline.
             double X(int i) => i == 0 ? low[0] : high[0];
             double Y(int i) => i == 0 ? low[1] : high[1];
@@ -990,6 +1009,15 @@ public static class ViewportPicture
 
         return lines;
     }
+
+    /// <summary>How far the box stands off the electrode it marks, as a share of the box's longest side.</summary>
+    /// <remarks>
+    /// <b>Off the metal, because on it the box was drawn dashed.</b> Drawn on the electrode's own
+    /// edges, a line and the faces meeting there have the same depth to a rounding, and which is
+    /// drawn changes from pixel to pixel: in the window the box came out as a dashed line along a
+    /// plate. Three percent is clear of that at any size and still reads as the electrode's own box.
+    /// </remarks>
+    public const double BoxStandoff = 0.03;
 
     /// <summary>Whether two boxes meet, allowing a millionth of the larger one's size for rounding.</summary>
     private static bool Meet((double[] Low, double[] High) a, (double[] Low, double[] High) b)

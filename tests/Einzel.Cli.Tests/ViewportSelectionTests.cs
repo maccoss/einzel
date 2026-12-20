@@ -47,7 +47,7 @@ public sealed class ViewportSelectionTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A box goes round the selected electrode, holding every vertex of it, and none goes round
+    /// A box goes round the selected electrode, stood off it on every side, and none goes round
     /// anything when nothing is selected or the selected one is hidden.
     /// </summary>
     [Fact]
@@ -66,8 +66,11 @@ public sealed class ViewportSelectionTests(ITestOutputHelper output)
 
         var points = lines.SelectMany(Points).ToList();
 
-        Assert.Equal((5.0, -1.0, 2.0), (points.Min(p => p.X), points.Min(p => p.Y), points.Min(p => p.Z)));
-        Assert.Equal((6.0, 1.0, 4.0), (points.Max(p => p.X), points.Max(p => p.Y), points.Max(p => p.Z)));
+        // Stood off the metal by three percent of its longest side, which is 2 mm here.
+        var off = ViewportPicture.BoxStandoff * 2.0;
+
+        Assert.Equal((5.0 - off, -1.0 - off, 2.0 - off), (points.Min(p => p.X), points.Min(p => p.Y), points.Min(p => p.Z)));
+        Assert.Equal((6.0 + off, 1.0 + off, 4.0 + off), (points.Max(p => p.X), points.Max(p => p.Y), points.Max(p => p.Z)));
 
         // All twelve edges, and no others: each corner pair along one axis.
         var edges = new HashSet<string>(StringComparer.Ordinal);
@@ -111,7 +114,7 @@ public sealed class ViewportSelectionTests(ITestOutputHelper output)
 
         var reach = lines.SelectMany(Points).Max(p => p.X);
 
-        Assert.Equal(2.0, reach);
+        Assert.Equal(2.0 + (ViewportPicture.BoxStandoff * 2.0), reach);
         Assert.True(ViewportPicture.IsSelected(scene.Conductors[2], scene.Conductors[0].Holding));
         Assert.False(ViewportPicture.IsSelected(scene.Conductors[3], scene.Conductors[0].Holding));
     }
