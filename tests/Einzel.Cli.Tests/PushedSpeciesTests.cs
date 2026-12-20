@@ -110,19 +110,32 @@ public sealed class PushedSpeciesTests(ITestOutputHelper output) : IDisposable
               { "name": "few", "massToCharge": { "value": 520, "unit": "Da" }, "population": {{few:R}} } ]
             """;
 
-        List<double> Widths(JsonElement run) =>
-            [.. run.GetProperty("flown").EnumerateArray().Select(f =>
-            {
-                var y = f.GetProperty("ensemble").GetProperty("events").EnumerateArray().Select(e => e.GetProperty("yMm").GetDouble()).ToList();
-                Assert.Equal(60, y.Count);
-                var mean = y.Average();
-                return Math.Sqrt(y.Average(v => (v - mean) * (v - mean)));
-            })];
+        static double Width(JsonElement flown)
+        {
+            var y = flown.GetProperty("ensemble").GetProperty("events").EnumerateArray().Select(e => e.GetProperty("yMm").GetDouble()).ToList();
+            Assert.Equal(60, y.Count);
+            var mean = y.Average();
+            return Math.Sqrt(y.Average(v => (v - mean) * (v - mean)));
+        }
+
+        static List<double> Widths(JsonElement run) => [.. run.GetProperty("flown").EnumerateArray().Select(Width)];
 
         var pushed = Widths(Run(Write(Model(Two(60000, 1e-6), "direct", Cloud))));
         var quiet = Widths(Run(Write(Model(Two(1e-6, 1e-6), "direct", Cloud))));
 
         output.WriteLine($"many {quiet[0]:F4} to {pushed[0]:F4} mm, few {quiet[1]:F4} to {pushed[1]:F4} mm");
+
+        // The many ones alone, as the packet of one ion a model has always been able to fly.
+        var model = Model(Two(1.0, 1.0), "direct", Cloud.Replace("\"ions\": 60", "\"ions\": 60, \"population\": 60000", StringComparison.Ordinal));
+        var alone = Run(Write(System.Text.RegularExpressions.Regex.Replace(
+            model, "\"species\": \\[.*?\\],", """ "ion": { "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 1 },""",
+            System.Text.RegularExpressions.RegexOptions.Singleline)));
+        var width = Width(alone);
+        output.WriteLine($"many, as a packet of one ion: {width:F4} mm");
+
+        // Not exactly: twice the trajectories are closer together, so the force is softened
+        // at a shorter distance.
+        Assert.Equal(width, pushed[0], 0.05 * width);
 
         Assert.InRange(quiet[0], 0.03, 0.07);
         Assert.True(pushed[0] > 1.5 * quiet[0]);
@@ -166,7 +179,7 @@ public sealed class PushedSpeciesTests(ITestOutputHelper output) : IDisposable
     {
         var species = $"[ {Own("light", 100, 1, 10.0, -5.0)}, {Own("heavy", 400, 3, 40.0, 5.0)} ]";
 
-        Assert.Contains(Errors(Model(species, method, extra: extra)), e => e.Path == path);
+        Assert.Contains(Errors(Model(species, method, extra: extra)), e => e.Path == path && e.Constraint.Contains("one mass", StringComparison.Ordinal));
         Assert.Empty(Errors(Model(species, "direct")));
     }
 

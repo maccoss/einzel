@@ -203,7 +203,7 @@ public static class ModelSchema
     /// <remarks>
     /// 0.3 adds the source cloud, 0.5 the mutual Coulomb force, 0.6 the model-level
     /// sequence, 0.8 a tilt on a cross-section's extrusion axis, 0.9 the polygon
-    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence, 0.19 electrodes that collect, 0.20 a transparent electrode, 0.21 a shape cut out of a volume electrode, 0.22 an electrode read from an STL file, 0.23 that part's scale and turns, 0.24 further detector planes, 0.29 an electrode read from a STEP file, 0.30 a magnetic field read from a file, 0.31 a source on a species, 0.32 image charges in a packet's self-field, 0.33 American spelling of the keys (<c>centerX</c> and its kin), the earlier spelling still read in a document that declares an earlier version. All additive, so every
+    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence, 0.19 electrodes that collect, 0.20 a transparent electrode, 0.21 a shape cut out of a volume electrode, 0.22 an electrode read from an STL file, 0.23 that part's scale and turns, 0.24 further detector planes, 0.29 an electrode read from a STEP file, 0.30 a magnetic field read from a file, 0.31 a source on a species, 0.32 image charges in a packet's self-field, 0.33 American spelling of the keys (<c>centerX</c> and its kin), the earlier spelling still read in a document that declares an earlier version, 0.34 several species pushing on each other as trajectories. All additive, so every
     /// earlier document still reads - but a document whose ions push on each other
     /// genuinely is not a 0.4 document, and saying so is cheaper than an older build
     /// reading it, ignoring the field it does not know, and reporting a different flight
@@ -211,7 +211,7 @@ public static class ModelSchema
     /// case in a sharper form: an older build would solve the untilted cross-section and
     /// report a converging analyzer as a parallel one.
     /// </remarks>
-    public const string CurrentVersion = "0.33";
+    public const string CurrentVersion = "0.34";
 
     /// <summary>Versions this build can read.</summary>
     /// <remarks>
@@ -221,7 +221,7 @@ public static class ModelSchema
     /// </remarks>
     public static IReadOnlyList<string> SupportedVersions { get; } =
         ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12",
-         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28", "0.29", "0.30", "0.31", "0.32", "0.33"];
+         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28", "0.29", "0.30", "0.31", "0.32", "0.33", "0.34"];
 }
 
 /// <summary>The ion being tracked.</summary>
