@@ -47,32 +47,84 @@ public class TimsSlowRampTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The instrument's measured resolving powers at 2.9 mbar, with nothing fitted: five ions over
-    /// fifteenfold of scan rate. The formula is a fifth to two fifths above them.
+    /// The instrument's measured resolving powers with nothing fitted, five ions over fifteenfold
+    /// of scan rate. The model is above them by a twelfth at 2.9 mbar and a sixth at 3.1, and it
+    /// takes away two thirds and rather over half of what the authors' formula is above them by.
     /// </summary>
-    [Fact]
-    public void TheMeasuredResolvingPowersAreReproduced()
+    [Theory]
+    [InlineData(0, 0.05, 0.10, 0.095, 0.6)]
+    [InlineData(1, 0.12, 0.17, 0.17, 0.5)]
+    public void MostOfTheFormulasExcessIsTheRoundedPlateau(int condition, double least, double most, double rms, double share)
     {
         int[] scans = [1, 3, 5, 7];
         double model = 0, square = 0, formula = 0;
         var n = 0;
+        var (mbar, speed) = PublishedTims.Conditions[condition];
         foreach (var (i, ion) in PublishedTims.Ions.Index())
         {
-            foreach (var (r, s) in Scan(ion, 0, scans).Zip(scans))
+            foreach (var (r, s) in Scan(ion, condition, scans).Zip(scans))
             {
-                var measured = PublishedTims.Measured[0][i][s];
+                var measured = PublishedTims.Measured[condition][i][s];
                 output.WriteLine($"K0 {ion}, scan {s}: {r:F1} against {measured:F1}");
                 model += (r / measured) - 1;
                 square += Math.Pow((r / measured) - 1, 2);
-                formula += (PublishedTims.TheirFormula(ion, 2.9, 160, Math.Pow(PublishedTims.Scans[s], -4), 0.0085) / measured) - 1;
+                formula += (PublishedTims.TheirFormula(ion, mbar, speed, Math.Pow(PublishedTims.Scans[s], -4), 0.0085) / measured) - 1;
                 n++;
             }
         }
 
         output.WriteLine($"mean {model / n:P1}, rms {Math.Sqrt(square / n):P1}, the formula's mean {formula / n:P1}");
-        Assert.InRange(model / n, -0.03, 0.04);
-        Assert.True(Math.Sqrt(square / n) < 0.05);
-        Assert.InRange(formula / n, 0.2, 0.4);
+        Assert.InRange(model / n, least, most);
+        Assert.True(Math.Sqrt(square / n) < rms);
+        Assert.InRange(1 - (model / formula), share, 0.8);
+    }
+
+    /// <summary>
+    /// The authors' gas speed is the release field they measured times the mobility at the
+    /// entrance's pressure, so the modeled gas must balance an ion at that field on the plateau.
+    /// With the authors' speed and the mobility inside the tunnel it balanced 5 percent lower.
+    /// </summary>
+    [Fact]
+    public void TheModeledGasReleasesAnIonAtTheFieldThatWasMeasured()
+    {
+        foreach (var (mbar, speed) in PublishedTims.Conditions)
+        {
+            var tunnel = PublishedTims.Instrument(0.713, mbar, speed).Tunnel;
+            var middle = (PublishedTims.PlateauStart + PublishedTims.PlateauEnd) / 2 / 1e3;
+            var at = Array.FindIndex(tunnel.X, x => x >= middle);
+            var field = tunnel.Gas[at] / tunnel.Mobility[at];
+            var measured = speed / PublishedTims.Mobility(0.713, mbar, 300);
+            output.WriteLine($"{mbar} mbar: {field:F1} against {measured:F1} V/m, gas {tunnel.Gas[at]:F1} m/s");
+            Assert.InRange(field / measured, 0.999, 1.001);
+        }
+    }
+
+    /// <summary>
+    /// The analyzer template's ramps on the engine's own mesh, against the nine runs of the full
+    /// engine, which took up to 17 hours each; and what the published gas does to the plateau.
+    /// </summary>
+    [Fact]
+    public void TheModelGivesTheFullEnginesRamps()
+    {
+        foreach (var (name, plateau, straight, engine) in PublishedTims.TemplateRuns)
+        {
+            var tunnel = PublishedTims.Template(plateau, straight, 256);
+            var r = PublishedTims.TemplateRamps.AsParallel().AsOrdered()
+                .Select(ms => AxialTims.Elute(tunnel, ms / 1e3, ms / 1e3 / 20000, 0.025, 0.001).SpreadPower).ToArray();
+            output.WriteLine($"{name}: {string.Join(" / ", r.Zip(engine, (a, b) => $"{a:F2} ({b:F2})"))}");
+            foreach (var (i, value) in engine.Index())
+            {
+                if (value > 0)
+                {
+                    Assert.InRange(r[i] / value, 1.0, i == 0 ? 1.06 : 1.025);
+                }
+            }
+
+            if (plateau)
+            {
+                Assert.InRange(r[3], straight ? 74 : 99, straight ? 78 : 104);
+            }
+        }
     }
 
     /// <summary>

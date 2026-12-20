@@ -4305,11 +4305,14 @@ the UI and render threads.
     with the field constant over the second half of the tunnel R rises 12 percent at 128 and at
     512 ms (57.03 and 74.65) and the exponent between them is the same 0.194. **That test used
     the wrong gas, and the cause is found (2026-12-19).** The gas file was a straight line
-    between the published end values; with the published curve the plateau's R goes from 75 to
-    103 at 512 ms. What is left is the bore rounding a short plateau, and a one-dimensional
-    model with both (`tools/tims-axial`) gives the published instrument's forty measured
-    resolving powers at 2.9 mbar to 2.3 percent on average with nothing fitted (10.5 high at
-    3.1). Held by `TimsSlowRampTests`. A position, a transit or a transmission from these runs stands; a width or a
+    between the published end values; with the published curve the plateau's R goes from 76 to
+    102 at 512 ms. The other part is the bore rounding a short plateau. A one-dimensional
+    model with both (`tools/tims-axial`), put at the published instrument's conditions with
+    nothing fitted, is 8 percent above its forty measured resolving powers on average at
+    2.9 mbar and 17 percent at 3.1, where the published formula is 25 and 38; what the rest
+    is has not been established. `TimsSlowRampTests` holds those comparisons, the model
+    against the engine's eight runs with the old gas and its one with the new, and the
+    76 to 102. A position, a transit or a transmission from these runs stands; a width or a
     resolving power carries the caveat. The gap to Hernandez's 100-250 is now arithmetic: his ramps
     (×1.3-1.8), his flow (×1.3), and an accumulation plateau this tunnel lacks, leaving
     ~1.5 unresolved in the width. `mobilityResolvingPower` is a Class B figure of merit.

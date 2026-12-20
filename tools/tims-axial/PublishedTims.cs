@@ -84,7 +84,8 @@ internal static class PublishedTims
     /// <summary>
     /// The published instrument holding one ion: the field rises from the entrance to a plateau and
     /// falls over 4 mm after it, rounded as the bore rounds it, and the gas has the published
-    /// shape scaled to the speed the authors derive.
+    /// shape scaled so that the middle of the plateau releases the ion at the field the authors
+    /// measured.
     /// </summary>
     /// <param name="sharp">The wall's field taken as the axis's, unrounded: the theory's plateau.</param>
     /// <param name="steady">One gas speed, pressure and temperature along the tunnel.</param>
@@ -101,12 +102,54 @@ internal static class PublishedTims
             return field * (z <= 0 ? 0 : z < start ? z / start : z <= PlateauEnd ? 1 : Math.Max(0, 1 - ((z - PlateauEnd) / fall)));
         }).ToArray();
         var h = x[1] - x[0];
-        var middle = Gas(32).Speed;
+        // The authors got their speed from the field that releases an ion, as if its mobility were the
+        // one at the entrance's pressure. What was measured is that field, so it is what is kept: the
+        // gas is as much faster than their speed on the plateau as the ion is more mobile there.
+        var plateau = Gas((PlateauStart + PlateauEnd) / 2);
+        var faster = Pressure[0] / plateau.Mbar * plateau.Kelvin / 300;
         var gas = x.Select(q => Gas(q * 1e3)).ToArray();
-        var v = gas.Select(g => steady ? speed : speed * g.Speed / middle).ToArray();
+        var v = gas.Select(g => steady ? speed : speed * faster * g.Speed / plateau.Speed).ToArray();
         var kelvin = gas.Select(g => steady ? 300 : g.Kelvin).ToArray();
         var k = gas.Select(g => steady ? entrance : entrance * Pressure[0] / g.Mbar * g.Kelvin / 300).ToArray();
         var d = k.Zip(kelvin, AxialTims.Diffusion).ToArray();
         return (new Tunnel(x, AxialTims.Potential(sharp ? wall : AxialTims.OnAxis(wall, h, Bore), h), v, k, d), field);
     }
+    /// <summary>
+    /// The analyzer template as the full engine ran it on a ramp of 100 V: m/z 622, one
+    /// temperature, the field rising to the tunnel's end or to a plateau over its second half.
+    /// </summary>
+    /// <param name="plateau">A plateau over the second half, rather than one slope throughout.</param>
+    /// <param name="straight">The gas as a straight line between the published end values, which
+    /// is what the first runs used, rather than the published curve.</param>
+    public static Tunnel Template(bool plateau, bool straight, int intervals)
+    {
+        const double Length = 0.046575, Volts = 100, OffAxis = 1 - (0.116 / 16); // the cloud's mean r^2 in a parabolic flow
+        var x = Nodes(intervals);
+        var rise = plateau ? Length / 2 : Length;
+        var slope = Volts / (rise * (Length - (rise / 2)));
+        var wall = x.Select(q => q <= 0 || q >= Length ? 0 : slope * Math.Min(q, rise)).ToArray();
+        var gas = x.Select(q =>
+        {
+            var z = Math.Clamp(q * 1e3, 0, 45);
+            var g = Gas(z);
+            return straight ? (Speed: 75 + (55 * z / 45), Mbar: 2.61 - (0.31 * z / 45)) : (g.Speed, g.Mbar);
+        }).ToArray();
+        var k = gas.Select(g => 0.042802 * 2.6 / g.Mbar).ToArray();
+        return new Tunnel(
+            x, AxialTims.Potential(AxialTims.OnAxis(wall, x[1] - x[0], Bore), x[1] - x[0]),
+            [.. gas.Select(g => g.Speed * OffAxis)], k, [.. k.Select(m => AxialTims.Diffusion(m, 300))]);
+    }
+
+    /// <summary>The template's ramps, ms.</summary>
+    public static readonly double[] TemplateRamps = [8, 32, 128, 512];
+
+    /// <summary>What the full engine gave for them on 256 intervals, at up to 17 hours a run; zero
+    /// where it was not run.</summary>
+    public static readonly (string Name, bool Plateau, bool Straight, double[] Engine)[] TemplateRuns =
+    [
+        ("one slope, straight-line gas", false, true, [21.906, 37.306, 51.124, 66.926]),
+        ("one slope, published gas", false, false, [0, 0, 0, 0]),
+        ("plateau, straight-line gas", true, true, [20.174, 39.169, 57.028, 74.651]),
+        ("plateau, published gas", true, false, [23.208, 0, 0, 0]),
+    ];
 }

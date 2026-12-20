@@ -9723,25 +9723,27 @@ Two findings from Stage 1 that bear on the spec:
   over temperature, the papers say it is nearly constant along the plateau, and on the published
   curve it is (0.97 at 23 mm of its value at 41); on the straight line it was 0.87, so the ions left
   through one point however flat the field was. With the published gas the plateau model's R at
-  512 ms goes from 75 to 103. The one-slope runs barely move (under 1.5 percent) and stand. The full
+  512 ms goes from 76 to 102. The one-slope runs move by under 4 percent and stand. The full
   engine, run again at 8 ms with that gas, reads 23.21 against 20.17.
 
   **At the published instrument's conditions, nothing fitted**: five ions over fifteenfold of scan
-  rate, the gas speeds the authors derive, and the plateau length their own theory lines imply
-  (7.9 to 9.5 mm over eight readings; 8.5 used). At 2.9 mbar the model is 2.3 percent above the
-  forty measured points on average, 4.4 rms; at 3.1 mbar 10.5 percent above, mostly at the fastest
-  scans. The authors' formula is about a quarter above the same points at 2.9 mbar, and the
+  rate, the field the authors measured releasing each ion, and the plateau length their own theory
+  lines imply (7.9 to 9.5 mm over eight readings; 8.5 used). The model is 8 percent above the forty
+  measured points on average at 2.9 mbar and 17 at 3.1, where the authors' formula is 25 and 38. The
   difference is the bore rounding a plateau that short: with the rounding and the gas's variation
-  taken out, the model gives the formula to within 4 percent. A very slow ramp is ions leaking over
+  taken out, the model gives the formula to within 4 percent. **So rounding is two thirds of the
+  gap at 2.9 mbar and rather over half at 3.1, and the rest is not established.** A very slow ramp is ions leaking over
   a barrier, and the escape time from a well with no time stepping gives the stepped model's
   answer (113.1 against 114.3).
 
   **Corrected**: "the missing plateau is not why R flattens" was drawn from runs with that gas; and
   "the measured instruments do not flatten" was too strong, the 2.9 mbar points bending from 0.24 to
-  0.27 over their fast half to 0.19 to 0.22 over their slow one. `TimsSlowRampTests`, five cases;
-  three deliberate breaks each fail one. No engine code and no template changed. **Got wrong on the
+  0.27 over their fast half to 0.19 to 0.22 over their slow one. `TimsSlowRampTests`, eight cases,
+  with the model held to the engine's nine runs; six deliberate breaks each fail one. No engine code and no template changed. **Got wrong on the
   way**: the escape calculation took the far end of the tunnel for the bottom of the well, then in
   its second writing released everything at one voltage; and the escape test first compared a
-  half-height width with a standard deviation. **Not done**: space charge on a slow ramp, a mobility
-  that depends on the field, and where the fixed broadening of 0.3 to 0.6 ms that would account for
-  the fast scans comes from. `docs/device-templates.md`, "What flattens a slow ramp".
+  half-height width with a standard deviation. **And a review found the agreement was too good**: the
+  first version had the model 2.3 and 10.5 percent high, because it used the authors' gas speed, which
+  they derive from the entrance's mobility, with the larger mobility inside the tunnel, releasing
+  every ion 5 percent below the field they measured. **Not done**: space charge on a slow ramp, a
+  mobility that depends on the field, and what the rest of the gap is. `docs/device-templates.md`, "What flattens a slow ramp".

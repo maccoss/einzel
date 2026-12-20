@@ -6,7 +6,8 @@ switch (args.FirstOrDefault())
 {
     case "instrument": Instrument(); return 0;
     case "law": Law(); return 0;
-    default: Console.Error.WriteLine("usage: tims-axial instrument | law   (see README.md)"); return 64;
+    case "template": Template(); return 0;
+    default: Console.Error.WriteLine("usage: tims-axial instrument | law | template   (see README.md)"); return 64;
 }
 
 // The model at the published instrument's conditions against what it measured.
@@ -55,6 +56,23 @@ static void Law()
         Console.WriteLine($"{name,-42}{Row(r, "F1")}");
         Console.WriteLine($"{"  exponent",-42}         {Row([.. r.Skip(1).Zip(r, (b, a) => Math.Log(b / a) / Math.Log(4))], "F3")}");
         Console.WriteLine($"{"  escape over the barrier alone",-42}{Row([.. ms.AsParallel().AsOrdered().Select(m => AxialTims.EscapeLimit(t, m / 1e3))], "F1")}");
+    }
+}
+
+// The analyzer template's ramps, against the full engine's runs of them.
+static void Template()
+{
+    Console.WriteLine($"{"ramp, ms",-42}{Row(PublishedTims.TemplateRamps, "F0")}   exponent, last step");
+    foreach (var (name, plateau, straight, engine) in PublishedTims.TemplateRuns)
+    {
+        Console.WriteLine($"{name + ": the full engine, 256",-42}{string.Join(" ", engine.Select(e => (e == 0 ? "-" : e.ToString("F2")).PadLeft(8)))}");
+        foreach (var intervals in new[] { 256, 1024 })
+        {
+            var t = PublishedTims.Template(plateau, straight, intervals);
+            var r = PublishedTims.TemplateRamps.AsParallel().AsOrdered()
+                .Select(m => AxialTims.Elute(t, m / 1e3, m / 1e3 / 40000, 0.025, 0.001).SpreadPower).ToArray();
+            Console.WriteLine($"{$"  this model, {intervals}",-42}{Row(r, "F2")}   {Math.Log(r[3] / r[2]) / Math.Log(4):F3}");
+        }
     }
 }
 

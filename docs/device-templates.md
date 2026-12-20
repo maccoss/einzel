@@ -1129,7 +1129,7 @@ hold against the faster gas:
 
 > **The gas file was a straight line between the published end values, and the published curve is
 > not one**: it climbs 26 m/s in the first 10 mm and levels off. For this one-slope tunnel it
-> makes almost no difference (R moves by under 1.5 percent at every ramp in the one-dimensional
+> makes little difference (R moves by under 4 percent at every ramp in the one-dimensional
 > model), so the numbers here stand. For a field plateau it matters a great deal; see "What
 > flattens a slow ramp".
 
@@ -1307,44 +1307,59 @@ field met a gas that pushed harder all the way along. With the gas read off the 
 
 | ramp | 8 ms | 32 ms | 128 ms | 512 ms | exponent, last step |
 | --- | --- | --- | --- | --- | --- |
-| one slope, straight-line gas | 28.0 | 39.6 | 52.1 | 67.6 | 0.189 |
-| one slope, published gas | 28.3 | 39.4 | 51.9 | 67.2 | 0.187 |
-| plateau over half the tunnel, straight-line gas | 27.5 | 43.2 | 58.6 | 75.5 | 0.183 |
-| plateau over half the tunnel, published gas | 33.0 | 53.4 | 76.3 | 103.1 | 0.218 |
+| one slope, straight-line gas | 27.9 | 39.5 | 52.0 | 67.5 | 0.189 |
+| one slope, published gas | 27.4 | 38.3 | 50.3 | 65.2 | 0.187 |
+| plateau over half the tunnel, straight-line gas | 27.4 | 43.3 | 58.8 | 75.9 | 0.184 |
+| plateau over half the tunnel, published gas | 32.0 | 52.2 | 74.9 | 101.6 | 0.220 |
 
-(One-dimensional, 1,024 intervals, so above the 256-interval engine runs at 8 ms.) The
+(`tims-axial template`: one-dimensional, 1,024 intervals, so above the 256-interval engine runs at
+8 ms; on 256 intervals it is 4 to 6 percent above the engine at 8 ms and 1 to 2 from 32 ms up.) The
 full engine confirms the direction and the size at 8 ms: **R = 23.21, released at 70.75 V, all
-100,000 ions collected, against 20.17 with the straight-line gas**. This model had said 24.54 at
-70.70 V beforehand, high by the same 5.7 percent it was high by with the old gas.
+100,000 ions collected, against 20.17 with the straight-line gas**. This model gives 24.48 on
+that mesh, 5.5 percent high, as it was 5.4 percent high with the old gas.
 
 **And a plateau no longer than the bore is wide is not flat on the axis.** A wall field reaches the
 axis of a bore of radius a as `1 / I0(k a)`, which rounds the ends of a plateau over about the bore.
 Michelmann's paper does not give its plateau's length; equation 19 lies on that paper's own theory
 lines for 7.9 to 9.5 mm, in an 8 mm bore. Put at those conditions - five ions, two pressures,
-the gas speeds the authors derive, the published gas shape, an 8.5 mm plateau ending at 41 mm -
-with nothing fitted to the measurements:
+the published gas shape, an 8.5 mm plateau ending at 41 mm - with nothing fitted to the
+measurements. The authors' gas speeds, 160 and 180 m/s, are derived from the field that releases an
+ion and the mobility at the entrance's pressure, so it is that field which is kept: the gas in the
+model is 9 percent faster than their speed on the plateau, where the ion is 9 percent more mobile.
 
 | 2.9 mbar, 160 m/s; R at the fastest, fifth and slowest scan | K0 1.01 | K0 0.573 |
 | --- | --- | --- |
 | the authors' equation 19 | 65.8 / 101.1 / 133.9 | 101.8 / 155.4 / 205.5 |
 | the model, plateau sharp and gas steady | 67.4 / 103.0 / 134.4 | 103.6 / 158.1 / 206.8 |
-| the model, plateau rounded by the bore, published gas | 60.1 / 83.8 / 104.1 | 89.4 / 123.4 / 152.8 |
+| the model, plateau rounded by the bore, published gas | 63.8 / 88.6 / 110.1 | 94.7 / 130.5 / 161.5 |
 | **measured** | **55 / 82 / 103** | **78 / 121.5 / 149** |
 
-Over all forty points at 2.9 mbar the model is 2.3 percent high, 4.4 percent rms; at 3.1 mbar
-10.5 percent high. **So the 15 to 30 percent the authors found between formula and instrument is
-the rounding of a short plateau**, the first of the three causes they list; the gas is worth two or
-three percent of it. The rounded plateau also takes the exponent from 0.245 to 0.197 over the slow
+| above the forty measured points, on average | 2.9 mbar | 3.1 mbar |
+| --- | --- | --- |
+| the authors' equation 19 | 25 % | 38 % |
+| the model | 8 % (9 rms) | 17 % (18 rms) |
+
+**So the rounding of a short plateau is most of what stands between the formula and the instrument**,
+about two thirds of it at 2.9 mbar and rather over half at 3.1. It is the first of the three causes
+the authors list. Two things qualify that: the plateau's length is inferred from the formula's own
+curves, and the rest of the gap is not established. The rounded plateau also takes the exponent from 0.245 to 0.196 over the slow
 half of their range, where the instrument reads 0.19 to 0.22 at 2.9 mbar and 0.23 to 0.26 at 3.1.
 
-**What is left over is mostly at the fast end**, where the model is 6 to 15 percent high at
-2.9 mbar and 22 to 28 at 3.1, and a fixed broadening between tunnel and detector would do that: 0.3 ms
-fitted at 2.9 mbar brings the set to 2.4 percent rms and 0.6 ms at 3.1 to 4.0 (fitted on an 8 mm
-plateau). That is a fit, one number a pressure, and not a measurement of where it comes from.
+**What is left over is largest at the fast end**, where the model is 13 to 21 percent high at
+2.9 mbar and 30 to 35 at 3.1, against 4 to 8 and 7 to 12 at the slowest scan. A fixed broadening
+between tunnel and detector would take that shape, and it is not enough: the best one, 0.5 ms at
+2.9 mbar and 0.8 at 3.1, still leaves 5 and 9 percent rms. That was a fit done by hand, one number
+a pressure, and says nothing about where a broadening would come from. The other two causes the
+authors list, gas that is not symmetric about the axis and that broadening, are not in the model.
 
 **For a design**: an 18 mm plateau in the same bore gives 16 to 24 percent more resolving power
-than 8.5 mm across those scans, and stays closer to the law for longer ramps. `TimsSlowRampTests`
-holds the formula, the measurements, the rounding, the gas and the escape limit.
+than 8.5 mm across those scans. `TimsSlowRampTests` holds the formula, both sets of measurements,
+the engine's runs, the rounding, the gas and the escape limit.
+
+**A first version of this section had the model 2.3 percent high at 2.9 mbar and 10.5 at 3.1**, and
+put the whole gap down to the rounding. It had used the authors' speed with the mobility at the
+lower pressure inside the tunnel, which releases the ions 5 percent below the field they measured
+and lowers R by as much: an error that made the agreement better.
 
 **And a declared ramp is not a simulated window.** The rate sets β and so the physics; how
 much of the sequence is computed is separate, and these runs declared both at full length -
