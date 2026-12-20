@@ -9938,3 +9938,23 @@ Two findings from Stage 1 that bear on the spec:
 
   `StillCameraTests` (17 cases), `ViewportSelectionTests` (4), `SavePictureTests` (2). Not looked
   at in a live window yet.
+
+- **The cut can be colored by the field's strength.** The cutting plane was colored by the
+  potential only, and where ions are pushed hard - or not at all - had to be read off how close the
+  equipotentials crowded. **Field strength** on the cut bar, and `render still --cut-color field`,
+  color it by |E| instead: the whole field read at every node (`FieldProbe.Sample`), not a gradient
+  of the sampled potential, which would leave out the part along the plane's normal; zero inside
+  metal. A ramp of its own, pale yellow to dark brown (`ColorRamp.Strength`), since viridis is the
+  flights' energy and blue-gray-red the potential the electrodes keep. **Logarithmic over three
+  decades, topped at the 99th percentile** of the plane's field: on the einzel lens's axis plane the
+  largest strength is 7.5e5 V/m at a tube's sharp end and the 99th percentile 1.3e5, and a linear
+  scale to the largest would paint everything else pale. The legend's row gives the ends in V/m and
+  says the scale stops there.
+
+  Checked against a uniform 2 kV/m field - 2000 V/m at every node, on a plane the field lies in and
+  on one it crosses, which a gradient taken in the plane would get wrong on the second - and on the
+  lens's axis plane, where the field has no part along the normal, against the gradient of the
+  sampled potential at 412 nodes clear of metal, to 1.5 percent. Nine deliberate breaks, each
+  caught. One was written wrong first: dropping the field's z part, which a uniform field along x
+  does not have, changed nothing and passed; the bug it stood for - leaving out the part along the
+  plane's normal - is caught on the plane the field crosses.

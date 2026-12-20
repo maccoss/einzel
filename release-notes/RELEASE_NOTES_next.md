@@ -19,6 +19,9 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - **Save picture...** in the window writes the picture on the screen to a PNG, turned and zoomed as
   it is. The journal keeps the command that draws it again: `einzel render still` takes the view as
   `--camera`, and which side of a cut keeps its metal as `--cut-keeps`.
+- The cut can be colored by how strong the electric field is, instead of by the potential: **Field
+  strength** on the cut bar, or `--cut-color field` on `einzel render still`. The scale is
+  logarithmic, so the strong edges of an electrode do not wash out the rest of the plane.
 - Clicking an electrode marks it in the picture: the others fade and a box goes round it. Under the
   picture, a key says what the colors of the crosses where flights stopped mean, with how many of
   each.

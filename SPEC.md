@@ -3868,8 +3868,11 @@ map of the field in the window~~ - **done, 2026-12-19**: **Cut** in the window a
 spread over readings inside metal, so that many were drawn nowhere or inside a rod~~ - **fixed,
 2026-12-19**: they are spread over what the field reaches on the plane drawn, held to what the
 electrodes hold, in the window, stills, sections, animations and cuts (`EquipotentialRangeTests`);
-a model with an analytic field has no such bound and is corrected only inside metal. **Still open**: the
-surface view in the window, and the field strength as a color map. ~~Picking an electrode
+a model with an analytic field has no such bound and is corrected only inside metal. ~~The field strength as a
+color map~~ - **done, 2026-12-20**: **Field strength** on the cut bar and `render still --cut-color
+field`, logarithmic over three decades topped at the plane's 99th percentile, checked against a
+uniform field and against the gradient of the sampled potential (`ViewportCutTests`). **Still
+open**: the surface view in the window. ~~Picking an electrode
 for its name and potential~~ - **done, 2026-12-19**: a click gives the name and everything it
 holds (every supply, every phase of a sequence), electrodes can be hidden singly or by the
 stack, and `render still --hide` and its `holdings` are the same two on the command line
