@@ -3731,22 +3731,25 @@ mutual force; the center of one isotope does not.
 Several `species` can now be flown as one packet (`"spaceCharge": "direct"`), so it was asked.
 Half the ions at 524.3 and half at 525.3, 70 trajectories of each, the released trap's
 cross-section at its shipped mesh, 5,555 u/s, 13.5 V of excitation, fourteen or sixteen phases
-of the excitation; each shift is against the same ions with no push, with its standard error
+of the excitation (64 for the packet in helium); each shift is against the same ions with no push, with its standard error
 over the phases.
 
 | how the push is summed | gas | ions per mm | 524.3 moves | 525.3 moves |
 | --- | --- | --- | --- | --- |
-| the packet, 5 mm slice, ends free | none | 800 | -0.027 ± 0.010 u | +0.042 ± 0.008 u |
-| | none | 2,400 | -0.089 ± 0.012 | +0.117 ± 0.011 |
-| | none | 4,800 | **-0.162 ± 0.009** | **+0.208 ± 0.008** |
-| | 3 mTorr helium | 2,400 | -0.004 ± 0.018 | +0.023 ± 0.016 |
+| the packet, 5 mm slice, ends free | none | 800 | -0.031 ± 0.011 u | +0.043 ± 0.009 u |
+| | none | 2,400 | -0.090 ± 0.011 | +0.125 ± 0.009 |
+| | none | 4,800 | **-0.175 ± 0.013** | **+0.214 ± 0.008** |
+| | 3 mTorr helium | 2,400 | -0.011 ± 0.008 | +0.009 ± 0.006 |
 | endless lines of charge | none | 1,000 | -0.032 ± 0.009 | +0.105 ± 0.012 |
+| | none | 3,000 | -0.092 ± 0.012 | +0.327 ± 0.024 |
+| | none | 5,000 | -0.179 ± 0.016 | +0.477 ± 0.024 |
 | | 3 mTorr helium | 1,000 | +0.001 ± 0.014 | -0.015 ± 0.015 |
 | | | 3,000 | +0.023 ± 0.012 | -0.004 ± 0.006 |
 | | | 10,000 | **+0.089 ± 0.015** | +0.006 ± 0.011 |
 
-The densities are at the middle of the slice as launched. With no gas and 60,000 ions of 524.3
-**alone**, the packet's peak moves +0.031 ± 0.006 u where the mixture's moves -0.162.
+The densities are at the middle of the slice as launched, the cloud is 0.03 mm wide, and the push
+is softened at 0.012 mm in every row. With no gas and 60,000 ions of 524.3 **alone**, the packet's
+peak moves +0.036 ± 0.009 u where the mixture's moves -0.175.
 
 **With no gas the two isotopes push each other's peaks apart, in proportion to the load**: the
 paper's direction and the paper's straight line. **In the paper's helium they do not.** At the
@@ -3772,7 +3775,16 @@ during the scan - a few millivolts of its own potential is tens of meters a seco
 packet rows' densities are upper bounds. A 1 mm slice held by an axial well gave only -0.019 ±
 0.006 at 1,000 per mm, since an ion being ejected swings a millimeter, as far as that slice is
 long, and the push falls off too soon; the endless lines are the check on both. And the push has
-to be softened inside the cloud's width: 4 and 12 um agree (-0.043 and -0.032).
+to be softened inside the cloud's width. The packet rows were first run at the spacing of 140
+trajectories, 0.071 mm or more than twice the width, and written down as they came; run again at
+0.012 mm they moved by one standard error or less (-0.027, -0.089 and -0.162 u before). `einzel
+run` would have flagged it, and these runs were made through a harness that did not. Lines
+softened at 4 and 12 um agree too (-0.043 and -0.032).
+
+**In a gas sixteen phases are too few.** The helium packet's row first came back as -0.052 ± 0.016
+u on sixteen, three standard errors from nothing, while two runs of its no-push control, the same
+but for a push of a billionth of an ion, lay 0.037 u apart. On 64 it is -0.011 ± 0.008, an eighth of
+the shift with no gas. The rows for lines in helium have fourteen.
 
 ### What the well is for, and it is diffusion
 

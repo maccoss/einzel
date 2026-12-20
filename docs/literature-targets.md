@@ -479,7 +479,7 @@ significantly different. `docs/device-templates.md` carries the full table.
 | --- | --- | --- |
 | What is in the trap | m/z 519.3 to 529.3 isolated; the 524.3 peak of MRFA followed as the load rises | 524.3 and 525.3, half each, pushing on each other as one packet |
 | Direction | to lower mass | to lower mass with no gas; in 3 mTorr helium none resolved at 1,000 and 3,000 ions per mm, and to **higher** mass at 10,000 (+0.089 ± 0.015 u) |
-| Form | linear in the load, about -0.2 u at 6e9 counts (read off the figure) | with no gas linear, -0.027 / -0.089 / -0.162 u at 800 / 2,400 / 4,800 ions per mm |
+| Form | linear in the load, about -0.2 u at 6e9 counts (read off the figure) | with no gas linear, -0.031 / -0.090 / -0.175 u at 800 / 2,400 / 4,800 ions per mm |
 | Against a 3-D trap | 20 times less steep per count | not attempted |
 | Axial potentials raised from 8 to 88 V | 1.7 times steeper | not attempted |
 

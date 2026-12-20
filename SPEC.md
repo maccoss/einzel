@@ -4590,7 +4590,7 @@ the UI and render threads.
     2002 paper's measurement is not** (2026-12-19): its Figure 6a follows the 524.3 peak with
     the heavier isotopes still in the trap. Several `species` now fly as one packet that pushes
     on itself (schema 0.34), and two isotopes do move each other's peaks, 524.3 to lower mass
-    in proportion to the load as published (-0.162 +/- 0.009 u at 4,800 ions per mm) - **with no
+    in proportion to the load as published (-0.175 +/- 0.013 u at 4,800 ions per mm) - **with no
     gas**. In the paper's helium no shift is resolved up to 3,000 per mm, where the gas takes
     an ion's momentum in half a millisecond, and at 10,000 per mm the peak moves the other way
     (+0.089 +/- 0.015). So the published

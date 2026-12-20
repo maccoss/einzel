@@ -10,6 +10,10 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 
 ## Bug Fixes
 
+- A cloud flown with space charge now counts the ions still flying at the end as confined. It
+  reported 0 percent, so a trap holding every ion read as empty. Stored results of such runs read
+  as out of date in `einzel verify`.
+
 ## Performance
 
 ## Breaking Changes
