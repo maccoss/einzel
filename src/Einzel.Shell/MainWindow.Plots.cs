@@ -245,6 +245,54 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>Asks where to put the picture on the screen and writes it there as a PNG.</summary>
+    /// <remarks>
+    /// At the viewport's own size in device pixels, so the PNG is the picture on the screen and
+    /// not a smaller copy of it, held to the still's range of 16 to 8192 pixels a side.
+    /// </remarks>
+    private async Task SavePictureAsync()
+    {
+        if (_session is not { } session || _view is not { } view || view.StillCamera() is not { } camera)
+        {
+            _status.Text = "There is no picture to save yet.";
+            return;
+        }
+
+        var scaling = RenderScaling;
+        var width = (int)Math.Clamp(Math.Round(view.Bounds.Width * scaling), 16, 8192);
+        var height = (int)Math.Clamp(Math.Round(view.Bounds.Height * scaling), 16, 8192);
+
+        // Taken now, before the dialog: what is saved is what was on the screen when it was asked for.
+        var picture = new PictureOnScreen(camera, width, height, _electrodes.Hidden, _cut.Cut, _opacity < 1.0);
+
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Save the picture",
+            SuggestedFileName = Path.GetFileNameWithoutExtension(session.Journal.ModelPath) + ".png",
+            DefaultExtension = "png",
+            FileTypeChoices = [new FilePickerFileType("PNG image") { Patterns = ["*.png"] }],
+        }).ConfigureAwait(true);
+
+        if (file?.TryGetLocalPath() is not { } path)
+        {
+            return;
+        }
+
+        _status.Text = "saving the picture...";
+
+        try
+        {
+            var written = await session.SavePictureAsync(picture, path).ConfigureAwait(true);
+            _status.Text = "saved " + written;
+        }
+        catch (Exception refused)
+        {
+            _status.Text = "Could not save the picture: " + Reason(refused);
+        }
+
+        _tree?.RefreshHistory();
+    }
+
     /// <summary>Asks where to put a plot and writes it there.</summary>
     /// <param name="plot">The plot, or null where there is none to save.</param>
     /// <param name="status">The panel's status line, which says what became of it.</param>

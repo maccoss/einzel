@@ -29,8 +29,14 @@ public sealed record StillOutcome
     /// <summary>Height in pixels.</summary>
     public required int Height { get; init; }
 
-    /// <summary>The named view it was drawn from.</summary>
+    /// <summary>The named view it was drawn from, or <c>camera</c> where a camera was given.</summary>
     public required string View { get; init; }
+
+    /// <summary>The camera it was drawn from, as <c>--camera</c> spells it; absent for a named view.</summary>
+    public string? Camera { get; init; }
+
+    /// <summary>Which side of the cut the metal kept is on, <c>positive</c> or <c>negative</c>; absent with no cut.</summary>
+    public string? CutKeeps { get; init; }
 
     /// <summary>Whether the conductors were drawn translucent.</summary>
     public required bool SeeThrough { get; init; }
@@ -123,6 +129,14 @@ public static class StillCommand
     /// Electrodes to leave out, each by its name or by the stem several share
     /// (<see cref="ViewportElectrodes.Covers"/>).
     /// </param>
+    /// <param name="camera">
+    /// A camera to draw from in place of the named view - one turned and zoomed by hand in the
+    /// window, as <see cref="ViewportCamera.Still"/> spells it; null for the named view.
+    /// </param>
+    /// <param name="cutKeepsPositive">
+    /// Which side of the cut keeps its metal: true the side the plane's normal points to, false the
+    /// other; null for the side away from the viewer, which opens the plane toward them.
+    /// </param>
     /// <returns>What was drawn and where it went.</returns>
     /// <exception cref="ArgumentException">The model path is blank, or the view has no such name.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A size is outside 16 to 8192 pixels.</exception>
@@ -139,7 +153,9 @@ public static class StillCommand
         bool scale = true,
         IReadOnlyList<string>? hide = null,
         string? cut = null,
-        double? cutOffsetMm = null)
+        double? cutOffsetMm = null,
+        StillCamera? camera = null,
+        bool? cutKeepsPositive = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(project);
@@ -154,6 +170,12 @@ public static class StillCommand
                 $"no view named '{view}'; the named views are "
                 + string.Join(", ", ViewportPicture.Views.Keys),
                 nameof(view));
+        }
+
+        if (camera is not null)
+        {
+            view = "camera";
+            angles = (camera.Azimuth, camera.Elevation);
         }
 
         var absolute = Path.GetFullPath(modelPath);
@@ -171,11 +193,19 @@ public static class StillCommand
         var hidden = Hidden(text, absolute, hide ?? []);
 
         var outcome = ViewportCommand.Execute(absolute);
-        var framing = Framing.Measure(outcome, angles.Azimuth, angles.Elevation);
+        var framing = camera is null
+            ? Framing.Measure(outcome, angles.Azimuth, angles.Elevation)
+            : Framing.Showing(camera, outcome);
         var matrix = framing.Matrix((double)width / height);
 
-        // Opened toward the viewer, whichever view it is drawn from.
+        // Opened toward the viewer, whichever view it is drawn from, unless a side is named: the
+        // window keeps the side it first opened toward, and may have been turned round since.
         var opened = cut is null ? null : CuttingPlane.Make(outcome, cut, cutOffsetMm).Facing(matrix);
+
+        if (opened is not null && cutKeepsPositive is { } keeps)
+        {
+            opened = opened with { KeepsPositive = keeps };
+        }
         var layers = ViewportPicture.Compose(
             outcome, seeThrough ? ViewportPicture.SeeThroughOpacity : 1.0, hidden, opened);
 
@@ -215,7 +245,7 @@ public static class StillCommand
         if (!dryRun)
         {
             ArtifactFiles.Write(outFlag, path, PngWriter.Write(rgb, width, height, Provenance(
-                absolute, hash, view, angles, width, height, seeThrough, outcome, ruler, hidden, opened)), absolute);
+                absolute, hash, view, angles, width, height, seeThrough, outcome, ruler, hidden, opened, camera)), absolute);
         }
 
         return new StillOutcome
@@ -227,6 +257,8 @@ public static class StillCommand
             Width = width,
             Height = height,
             View = view,
+            Camera = camera?.Spelling,
+            CutKeeps = opened is null ? null : opened.KeepsPositive ? "positive" : "negative",
             SeeThrough = seeThrough,
             Electrodes = ViewportPicture.Shown(outcome, hidden).Select(c => c.Name).Distinct(StringComparer.Ordinal).Count(),
             Holdings = ViewportElectrodes.Of(outcome),
@@ -307,17 +339,24 @@ public static class StillCommand
         ViewportOutcome outcome,
         ScaleIndicator? ruler,
         IReadOnlySet<string> hidden,
-        ViewportCut? cut)
+        ViewportCut? cut,
+        StillCamera? camera)
     {
         var text = new List<(string, string)>
         {
-            ("Title", $"{Path.GetFileName(model)}, {view} view"),
+            ("Title", camera is null ? $"{Path.GetFileName(model)}, {view} view" : $"{Path.GetFileName(model)}, from a camera"),
             ("Software", $"einzel {EngineBuild.Version}, solver behavior {EngineBuild.SolverBehaviorVersion}"),
             ("Source", $"{Path.GetFileName(model)} {hash}"),
             ("Description", string.Create(
                 CultureInfo.InvariantCulture,
                 $"einzel render still, view {view} (azimuth {angles.Azimuth:G}, elevation {angles.Elevation:G}), {width} by {height} px, orthographic; {outcome.ElectrodeCount()} electrodes{(seeThrough ? " drawn translucent" : string.Empty)}, {outcome.Equipotentials.Count} equipotential levels, {outcome.Trajectories.Count} trajectories, {outcome.Density.Count} density contours")),
         };
+
+        // The camera in the words that draw it again.
+        if (camera is not null)
+        {
+            text.Add(("Camera", $"--camera {camera.Spelling}: azimuth and elevation in degrees, the center's x, y and z and the half-width and half-height of the region shown, in millimeters"));
+        }
 
         // A picture with metal missing says so: somebody handed the file cannot see what is not there.
         if (hidden.Count > 0)
@@ -330,7 +369,7 @@ public static class StillCommand
         {
             text.Add(("Cut", string.Create(
                 CultureInfo.InvariantCulture,
-                $"opened on the {cut.Plane} plane at {cut.NormalAxis} = {cut.OffsetMm:G6} mm, the metal nearer the viewer left out; the plane is colored by the potential there, on the electrodes' scale, and metal it passes through is drawn dark")));
+                $"opened on the {cut.Plane} plane at {cut.NormalAxis} = {cut.OffsetMm:G6} mm, the metal where {cut.NormalAxis} is {(cut.KeepsPositive ? "less" : "more")} than that left out; the plane is colored by the potential there, on the electrodes' scale, and metal it passes through is drawn dark")));
         }
 
         // The scale in words as well as in lines, because the lines are only as good as the

@@ -124,6 +124,37 @@ public sealed class LegendRow
         return brush;
     }
 
-    private static byte Byte(double channel) =>
+    internal static byte Byte(double channel) =>
         (byte)Math.Clamp(Math.Round(channel * 255.0), 0.0, 255.0);
+}
+
+/// <summary>One entry of the key to the marks where flights stopped, ready to bind.</summary>
+/// <remarks>
+/// A binding adapter, as <see cref="LegendRow"/> is: what the entries are, their colors and their
+/// counts are <see cref="ViewportPicture.StopKey"/>'s, which colors the marks too.
+/// </remarks>
+public sealed class StopKeyRow
+{
+    /// <summary>Builds an entry.</summary>
+    /// <param name="entry">One of <see cref="ViewportPicture.StopKey"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="entry"/> is null.</exception>
+    public StopKeyRow(ViewportPicture.StopKeyEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        Text = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{entry.Label} {entry.Count}");
+        Swatch = new SolidColorBrush(Color.FromRgb(LegendRow.Byte(entry.R), LegendRow.Byte(entry.G), LegendRow.Byte(entry.B)));
+    }
+
+    /// <summary>The entries for a picture, and none for no picture.</summary>
+    /// <param name="outcome">What is on screen, or null.</param>
+    /// <returns>One entry per way a drawn flight ended.</returns>
+    public static IReadOnlyList<StopKeyRow> RowsFor(ViewportOutcome? outcome) =>
+        ViewportPicture.StopKey(outcome).Select(e => new StopKeyRow(e)).ToList();
+
+    /// <summary>What the color means and how many flights ended so.</summary>
+    public string Text { get; }
+
+    /// <summary>The mark's color.</summary>
+    public IBrush Swatch { get; }
 }

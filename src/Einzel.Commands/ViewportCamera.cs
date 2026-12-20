@@ -162,6 +162,22 @@ public sealed class ViewportCamera
         }
     }
 
+    /// <summary>What this camera shows on a screen of a shape, as a still can be told it.</summary>
+    /// <param name="aspect">Viewport width over height.</param>
+    /// <returns>The camera; a still of the same shape drawn from it is this picture.</returns>
+    /// <remarks>
+    /// How a view turned and zoomed by hand is written down: <c>einzel render still --camera</c>
+    /// takes the spelling, so saving the picture from the window and drawing it from the command
+    /// line are one picture.
+    /// </remarks>
+    public StillCamera Still(double aspect)
+    {
+        lock (_gate)
+        {
+            return _framing.Shown(aspect, _zoom, _pan.X, _pan.Y);
+        }
+    }
+
     /// <summary>The same matrix in single precision, as the GPU wants it.</summary>
     /// <param name="aspect">Viewport width over height.</param>
     /// <returns>A column-major 4x4.</returns>

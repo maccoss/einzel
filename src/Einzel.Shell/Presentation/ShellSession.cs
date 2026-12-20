@@ -25,6 +25,21 @@ namespace Einzel.Shell.Presentation;
 /// </remarks>
 public sealed record ShellAction(string Command, JournalEntry? Entry);
 
+/// <summary>What the viewport shows, as a still needs it to draw the same picture.</summary>
+/// <param name="Camera">Where it looks from and what fills it.</param>
+/// <param name="WidthPx">The picture's width, in pixels.</param>
+/// <param name="HeightPx">Its height.</param>
+/// <param name="Hidden">The electrodes left out of it.</param>
+/// <param name="Cut">The plane it is cut open on, or null.</param>
+/// <param name="SeeThrough">Whether the metal is drawn translucent.</param>
+public sealed record PictureOnScreen(
+    StillCamera Camera,
+    int WidthPx,
+    int HeightPx,
+    IReadOnlySet<string> Hidden,
+    ViewportCut? Cut,
+    bool SeeThrough);
+
 /// <summary>
 /// What the window is looking at: one model, one journal, one set of commands.
 /// </summary>
@@ -713,6 +728,71 @@ public sealed class ShellSession
         Record($"einzel render plot {Quoted(plot.SourcePath)} --of {plot.Of} --out {Quoted(destination)}", entry: null);
 
         return written;
+    }
+
+    /// <summary>Writes the picture on the screen to a PNG, as <c>einzel render still</c> does.</summary>
+    /// <param name="picture">What is on the screen: the camera, the size, and what is hidden, cut and seen through.</param>
+    /// <param name="destination">Where, ending in <c>.png</c>.</param>
+    /// <returns>Where it was written.</returns>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <remarks>
+    /// <para>
+    /// <b>Recorded as the command that draws it again</b>, with the camera spelled out: a view turned
+    /// and zoomed by hand had no command line until a still could take a camera, so this is the
+    /// first time looking at the instrument from where a person put it is something an agent can do
+    /// too (Amendment 25).
+    /// </para>
+    /// <para>
+    /// The still is drawn by the command layer from the model on disk, as the window's picture is,
+    /// so it is the same picture. What it does not carry is the box round an electrode clicked:
+    /// that marks a question asked of the window, not something about the instrument.
+    /// </para>
+    /// <para>
+    /// In the background, as a redraw is, with the journal reconciled and the command recorded on the
+    /// caller's thread. Not from the fields this session holds for its redraws: the PNG is to be the
+    /// one its journal line draws, to the byte, and a reused field is not.
+    /// </para>
+    /// </remarks>
+    public Task<string> SavePictureAsync(PictureOnScreen picture, string destination)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destination);
+
+        Journal.Reconcile();
+
+        var hidden = picture.Hidden.Order(StringComparer.Ordinal).ToList();
+        var keeps = picture.Cut is { } kept ? (kept.KeepsPositive ? "positive" : "negative") : null;
+        var path = Journal.ModelPath;
+
+        Record(string.Create(
+            CultureInfo.InvariantCulture,
+            $"einzel render still {Quoted(Journal.ModelPath)} --camera {picture.Camera.Spelling} --width-px {picture.WidthPx} --height-px {picture.HeightPx}")
+            + (picture.SeeThrough ? " --see-through" : string.Empty)
+            + string.Concat(hidden.Select(name => " --hide " + Quoted(name)))
+            + (picture.Cut is { } cut
+                ? string.Create(CultureInfo.InvariantCulture, $" --cut {cut.Plane} --offset-mm {cut.OffsetMm:R} --cut-keeps {keeps}")
+                : string.Empty)
+            + " --out " + Quoted(destination),
+            entry: null);
+
+        // Solved afresh rather than from the fields this session holds: a field added up from held
+        // ones is within the solve's tolerance of a fresh one and not the same bits, and says so on
+        // the picture, so a saved PNG would then differ from the one its own journal line draws.
+        return Task.Run(() =>
+        {
+            return StillCommand.Execute(
+                path,
+                PlotCommand.ProjectOf(path),
+                width: picture.WidthPx,
+                height: picture.HeightPx,
+                seeThrough: picture.SeeThrough,
+                outputPath: destination,
+                hide: hidden,
+                cut: picture.Cut?.Plane,
+                cutOffsetMm: picture.Cut?.OffsetMm,
+                camera: picture.Camera,
+                cutKeepsPositive: picture.Cut?.KeepsPositive).Artifact;
+        });
     }
 
     /// <summary>Reads REG-2's dimensionless numbers along the model's own path.</summary>

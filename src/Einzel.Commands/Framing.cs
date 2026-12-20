@@ -252,6 +252,62 @@ public sealed record Framing(
         ];
     }
 
+    /// <summary>What this frame shows on a screen of a shape, after a zoom and a pan.</summary>
+    /// <param name="aspect">Screen width over height.</param>
+    /// <param name="zoom">The zoom laid over the frame; one is none.</param>
+    /// <param name="panX">The pan across, in clip coordinates.</param>
+    /// <param name="panY">The pan up, in clip coordinates.</param>
+    /// <returns>The camera, as a still can be told it.</returns>
+    /// <remarks>
+    /// The arithmetic of <see cref="ViewportCamera.Matrix"/> undone: a zoom <c>z</c> and pan
+    /// <c>p</c> take clip <c>x</c> to <c>z x + p</c>, so what reaches the screen's edges is
+    /// <c>x = (±1 - p) / z</c> of the frame - its middle at <c>-p / z</c> and its half-width
+    /// <c>1 / z</c> of the frame's own, margin included.
+    /// </remarks>
+    internal StillCamera Shown(double aspect, double zoom, double panX, double panY)
+    {
+        var floor = 1e-3;
+        var halfY = Margin * Math.Max(Math.Max(HalfHeightMm, HalfWidthMm / aspect), floor);
+        var halfX = halfY * aspect;
+
+        var r = Rotation(Azimuth, Elevation);
+        var (u, v) = (-panX / zoom * halfX, -panY / zoom * halfY);
+
+        return new StillCamera(
+            Azimuth,
+            Elevation,
+            (CenterMm.X + (r[0] * u) + (r[3] * v),
+             CenterMm.Y + (r[1] * u) + (r[4] * v),
+             CenterMm.Z + (r[2] * u) + (r[5] * v)),
+            halfX / zoom,
+            halfY / zoom);
+    }
+
+    /// <summary>The frame that draws what a camera shows, deep enough to hold a scene.</summary>
+    /// <param name="camera">What is to be shown.</param>
+    /// <param name="scene">Everything drawn, for the depth: nothing in it may fall past the near or far plane.</param>
+    /// <returns>
+    /// A frame whose <see cref="Matrix"/>, at the aspect the camera was spelled at, shows exactly
+    /// the camera's region; at another aspect, the least more of the scene that holds all of it.
+    /// </returns>
+    public static Framing Showing(StillCamera camera, ViewportOutcome scene)
+    {
+        ArgumentNullException.ThrowIfNull(camera);
+        ArgumentNullException.ThrowIfNull(scene);
+
+        var frame = new Framing(
+            camera.CenterMm,
+            camera.HalfWidthMm / Margin,
+            camera.HalfHeightMm / Margin,
+            1.0,
+            camera.Azimuth,
+            camera.Elevation);
+
+        var reach = Measure(scene, camera.Azimuth, camera.Elevation);
+
+        return frame with { HalfDepthMm = Math.Abs(frame.DepthOf(reach.CenterMm)) + reach.HalfDepthMm };
+    }
+
     /// <summary>Everything in a scene that says where the instrument reaches.</summary>
     internal static IEnumerable<(double X, double Y, double Z)> Points(ViewportOutcome scene)
     {

@@ -208,6 +208,8 @@ public sealed partial class MainWindow : Window, IDisposable
         var pictureOnly = this.FindControl<ToggleButton>("PictureOnly")!;
         pictureOnly.IsCheckedChanged += (_, _) => GiveThePictureTheWindow(pictureOnly.IsChecked == true);
 
+        this.FindControl<Button>("SavePicture")!.Click += (_, _) => _ = SavePictureAsync();
+
         var transparent = this.FindControl<ToggleButton>("Transparent")!;
 
         transparent.IsCheckedChanged += (_, _) =>
@@ -741,6 +743,11 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _legend.ItemsSource = rows;
         _legend.IsVisible = rows.Count > 0;
+
+        var stops = StopKeyRow.RowsFor(outcome);
+
+        this.FindControl<ItemsControl>("StopKey")!.ItemsSource = stops;
+        this.FindControl<DockPanel>("StopKeyBar")!.IsVisible = stops.Count > 0;
     }
 
     /// <summary>Runs the model's transport, filling the viewport as it goes.</summary>
@@ -1497,12 +1504,18 @@ public sealed partial class MainWindow : Window, IDisposable
     /// <remarks>What they say is <see cref="ElectrodeSelection"/>'s; this only puts it on the screen.</remarks>
     private void ShowElectrode()
     {
+        var selected = _electrodes.Selected;
+
         if (_view is { } view && !ReferenceEquals(view.HiddenElectrodes, _electrodes.Hidden))
         {
             view.HiddenElectrodes = _electrodes.Hidden;
         }
 
-        var selected = _electrodes.Selected;
+        // Marked in the picture as well as named on the card: the others fade and a box goes round it.
+        if (_view is { } shown && !Equals(shown.SelectedElectrode, selected))
+        {
+            shown.SelectedElectrode = selected;
+        }
 
         this.FindControl<Border>("ElectrodeCard")!.IsVisible = selected is not null || _electrodes.HiddenText is not null;
         this.FindControl<StackPanel>("ElectrodeDetails")!.IsVisible = selected is not null;
