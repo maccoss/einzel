@@ -6268,3 +6268,22 @@ The rules: **before explaining a difference, repeat it on a second seed**, which
 where the explanation costs a page that others will cite. **Read a summary sentence against its
 own table**, row by row. And where a figure is quoted from a run that carried a warning, quote
 the warning or fix what it names first.
+
+## Two end values are not a profile
+
+The gas in a TIMS tunnel was entered in this project's register as "75 m/s at the entrance rising to
+about 130 at 45 mm", and the gas file made from that row was a straight line. The figure the row
+cites is a curve that does most of its climbing in the first 10 mm. The straight line put a steady
+acceleration exactly where the real gas has almost none, and a study of why the model's resolving
+power flattens on slow ramps ran for days on it, tried a field plateau, found no cure, and recorded
+"the missing plateau is not why". It was half of why; the plateau had been given the wrong gas.
+
+The same paper's text says the drag on the ions is nearly constant along the plateau. One
+multiplication - speed times pressure at the two ends - would have shown that the file
+disagreed with the paper it came from by half.
+
+The rules: **when a figure is turned into an input, record its shape and not only its ends**, or say
+in the row that only the ends are there. **Check an input against what its source says about it**
+in words; here that was a conserved quantity, which is the cheapest check there is. And **when a run
+costs a day, ask whether the question has fewer dimensions than the model**: this one had one, and
+asked that way it took seconds a run, which is what let the wrong input be found by trying others.

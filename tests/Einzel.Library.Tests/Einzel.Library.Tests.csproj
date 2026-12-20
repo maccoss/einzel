@@ -30,4 +30,10 @@
     <Compile Include="..\Shared\QuietMachine.cs" Link="Shared\QuietMachine.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The one-dimensional TIMS model, a tool outside the solution; its physics is held here. -->
+    <Compile Include="..\..\tools\tims-axial\AxialTims.cs" Link="TimsAxial\AxialTims.cs" />
+    <Compile Include="..\..\tools\tims-axial\PublishedTims.cs" Link="TimsAxial\PublishedTims.cs" />
+  </ItemGroup>
+
 </Project>
