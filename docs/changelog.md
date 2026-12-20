@@ -9845,3 +9845,62 @@ Two findings from Stage 1 that bear on the spec:
   since the flat ones all start at zero. 400 more stand anywhere, and each is also held to the best
   saving a hair past a halving point gives. Each fault put back fails a test; with the next size
   asked about, the second no longer breaks a promise and only offers a size coarser than need be.
+
+- **The window draws a run's peak and scans a parameter, and so does the command line.** A run ended
+  in a number and an interval, and nothing here could show its shape: the histograms in the
+  documentation came from scripts. Trying a range of a setting meant writing a study file. Chosen as
+  the next work over more physics, as the two things that most often sent a person away from the
+  window.
+
+  **`einzel render plot`** draws what is stored: a cloud's arrival times as a histogram, an outline for
+  each surface that counts ions and for each species; where the ions landed; a density's arrivals as
+  a rate; a scan's curve, broken at a point that gave no value. It flies nothing and solves nothing.
+  **`einzel scan <model> --parameter ... --from ... --to ... --figure ...`** writes the study file and
+  runs it, so a described scan is a study like any other; it replaces a file it wrote and refuses one
+  somebody has edited. In the window, the Results tab opens on the plots of the stored run and a
+  **Scan** tab fills its curve in as points finish, with Stop. `PlotDrawing` in the command layer lays
+  a plot out once and the window and the SVG and PDF writers both draw that.
+
+  | check | result |
+  | --- | --- |
+  | the slit example's 1,363 arrivals in 37 bins, counted again from the stored times | every bin |
+  | a density's curve against the run | its ions to 3 parts in 10,000; its mean early by half the 0.911 us time step, to 5 ns |
+  | the lens's crossing at 500 and 600 V against the tutorial's other route | 129.11588 and 96.844462 mm against 129.115873 and 96.844457 |
+  | the journal's line for a scan, run from the command line | the same points |
+
+  **Found on the way**: a run stepping a density with no sequence computed its whole arrival spectrum
+  and kept two numbers of it. It is written now, as a sequenced run's has been.
+
+  **Got wrong on the way.** The spectrum test first failed by 0.46 us and the bound it broke was mine:
+  I had allowed half a point of the curve where the offset is half a step of the run. The exact offset
+  is asserted now. And the reading under the pointer showed nothing in the live window; logging the
+  events showed Windows following each posted move with a leave, so the control was right and the
+  way of looking at it was not.
+
+  **And a scan of nine thousand points stopped the window answering**, which nothing but the live window
+  showed. Each point that finished queued a drawing of every point so far, with a row of text laid out
+  for each. A scan now says where it is at most twenty times a second, one drawing waits at a time and
+  takes the newest, and only the rows in sight are laid out: a redraw is 0 to 5 ms, and Stop is heard.
+
+  `PlotTests` (21 cases), `DescribedScanTests` (15), `ScanPanelTests` (15). Twenty-three deliberate
+  breaks, each failing a test, **four of them not at first**. The histogram test passed with every bin
+  shifted by one, because all the ions of the slit example arrive at one instant; its beam is given a
+  length now. The others were a range offered past a bound, points spaced by ratio, and a report that
+  arrives after the scan has ended.
+
+  **A review found ten more, all fixed.** Choosing a parameter or a stored scan put the points, the
+  figure and the range back to what the panel last knew. A stopped scan had already replaced the last
+  one's study, so a good result read as out of date; the study is written with the result now. A dry
+  run did not ask whether the study was somebody's own. A dynode drawn as eleven electrodes had a
+  peak for each piece - twenty ions of the three-section trap on two dynodes were six outlines.
+  Reasons for points with no value were searched for one by one, the square of their number. A range
+  below zero spaced by ratio was drawn off the page. A density run made on Windows could not be
+  plotted on Linux, its file being stored with a backslash. A scan stopped before its first point
+  showed the last one's curve as its own. Each move of the pointer drew every ion again. **The tenth
+  was mostly wrong**: that a landing pattern on a dynode would be seen from the side. Run, the ions
+  land on a flat floor and the view is straight at it; what was missing was the plot saying which
+  way it looks. Twelve more breaks, each caught, one of them not at first. The backslash has a test
+  that cannot fail on Windows, and breaking it was not tried on Linux.
+
+  **Not done**: two parameters at once, and the other studies from the window. `docs/rendering.md`,
+  "`render plot`"; `docs/shell.md`, "Plots of the stored run, and a tab that scans".

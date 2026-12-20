@@ -121,6 +121,17 @@ public sealed record EnsembleOutcome
     public IReadOnlyList<LossChannel>? ArrivedAt { get; init; }
 
     /// <summary>
+    /// For each surface in <see cref="ArrivedAt"/> that is a piece of a collector, the name the
+    /// model declares the collector by: <c>dynodeLeft</c> for <c>dynodeLeft-1a</c>. Absent where
+    /// no collector that took an ion is written as pieces.
+    /// </summary>
+    /// <remarks>
+    /// A dynode drawn as eleven electrodes is one detector, and its peak is the ions on all of
+    /// them. The counts stay by piece, which is where each ion landed; this is what adds them up.
+    /// </remarks>
+    public IReadOnlyDictionary<string, string>? CollectorOf { get; init; }
+
+    /// <summary>
     /// Every launched ion's outcome and end time, in launch order - the raw ledger
     /// the counts above are computed from. A mass scan is read off this list: each
     /// ion's ejection instant is its position on the scan's mass axis.
@@ -880,6 +891,7 @@ public static class RunCommand
 
             Losses = flight.Losses,
             ArrivedAt = flight.ArrivedAt.Count > 0 ? flight.ArrivedAt : null,
+            CollectorOf = CollectorOf(model, flight.ArrivedAt),
             Events = [.. flight.Events.Select(e => new IonEventJson(e.Ion, e.Outcome, e.Surface, e.TimeSeconds * 1e6, e.Position.X * 1e3, e.Position.Y * 1e3, e.Position.Z * 1e3))],
 
             // Absent rather than zero where there is no peak to measure. Zero is a
@@ -1663,12 +1675,7 @@ public static class RunCommand
             meanArrivalUs = weighted * 1e6;
             arrivalSpreadUs = Math.Sqrt(Math.Max(0.0, variance)) * 1e6;
 
-            var arrivalsPath = Path.Combine(project.Results, $"{stem}.arrivals.csv");
-            var lines = new List<string>(outcome.Arrivals.Count + 1) { "time_us,ions" };
-            lines.AddRange(outcome.Arrivals.Select(a => string.Create(
-                System.Globalization.CultureInfo.InvariantCulture, $"{a.TimeSeconds * 1e6:R},{a.Ions:R}")));
-            File.WriteAllLines(arrivalsPath, lines);
-            artifacts.Add(Path.GetRelativePath(project.Root, arrivalsPath));
+            artifacts.Add(WriteArrivals(project, stem, outcome.Arrivals.Select(a => (a.TimeSeconds, a.Ions))));
         }
 
         // EVERY CAVEAT THIS RUN EARNED, in one list, built before anything reads it.
@@ -1709,13 +1716,10 @@ public static class RunCommand
                     mean = weighted * 1e6;
                     spread = Math.Sqrt(Math.Max(0.0, variance)) * 1e6;
 
-                    var path = Path.Combine(
-                        project.Results, $"{stem}.{SpeciesFileName(member.Name, perSpecies.Count)}.arrivals.csv");
-                    var rows = new List<string>(member.Arrivals.Count + 1) { "time_us,ions" };
-                    rows.AddRange(member.Arrivals.Select(a => string.Create(
-                        System.Globalization.CultureInfo.InvariantCulture, $"{a.TimeSeconds * 1e6:R},{a.Ions:R}")));
-                    File.WriteAllLines(path, rows);
-                    artifacts.Add(Path.GetRelativePath(project.Root, path));
+                    artifacts.Add(WriteArrivals(
+                        project,
+                        $"{stem}.{SpeciesFileName(member.Name, perSpecies.Count)}",
+                        member.Arrivals.Select(a => (a.TimeSeconds, a.Ions))));
                 }
 
                 perSpecies.Add(new SequenceSpeciesJson(
@@ -1969,6 +1973,17 @@ public static class RunCommand
 
         var artifacts = new List<string> { Path.GetRelativePath(project.Root, manifestPath) };
 
+        for (var s = 0; s < result.Species.Count; s++)
+        {
+            var member = result.Species[s];
+
+            if (member.Arrivals.Count > 0 && Eluted(member.Collected, outcome.Launched[s] + member.Injected))
+            {
+                artifacts.Add(WriteArrivals(
+                    project, $"{stem}.{SpeciesFileName(member.Name, s)}", member.Arrivals.Select(a => (a.AtSeconds, a.Ions))));
+            }
+        }
+
         // One volume per population, named by it. A mixture has no single density, so a single
         // file called the density would be a picture of whichever species happened to be first
         // - and writing nothing at all, which is what this did before the flag was threaded
@@ -2117,6 +2132,52 @@ public static class RunCommand
                 EngineBuild.SolverBehaviorVersion,
                 Environment.MachineName,
                 DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    /// <summary>The declared collector each struck piece belongs to, or null where none is a piece.</summary>
+    private static SortedDictionary<string, string>? CollectorOf(CompiledModel model, IReadOnlyList<LossChannel> arrivedAt)
+    {
+        var declared = model.Source?.Detector?.Collectors ?? [];
+        var pieces = new SortedDictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var surface in arrivedAt.Select(a => a.Surface).Where(model.IsCollector))
+        {
+            // As the validator matches them: the name itself, or the name and a hyphen. Where two
+            // declared names cover a piece, the nearer one.
+            var whole = declared
+                .Where(name => name is not null && surface.StartsWith(name + "-", StringComparison.Ordinal))
+                .MaxBy(name => name!.Length);
+
+            if (whole is not null && !declared.Contains(surface, StringComparer.Ordinal))
+            {
+                pieces[surface] = whole;
+            }
+        }
+
+        return pieces.Count > 0 ? pieces : null;
+    }
+
+    /// <summary>Writes when a density's ions arrived: one row a step, the time and how many.</summary>
+    /// <param name="project">The project.</param>
+    /// <param name="name">What the file is named for: the model, and the population where there are several.</param>
+    /// <param name="arrivals">Each step's end and what it handed over.</param>
+    /// <returns>The file, relative to the project.</returns>
+    /// <remarks>
+    /// What <c>einzel render plot</c> draws a spectrum from. The result document carries the mean
+    /// and the spread, and neither says whether the peak has a shoulder.
+    /// </remarks>
+    private static string WriteArrivals(
+        ProjectLayout project, string name, IEnumerable<(double TimeSeconds, double Ions)> arrivals)
+    {
+        Directory.CreateDirectory(project.Results);
+
+        var path = Path.Combine(project.Results, name + ".arrivals.csv");
+
+        File.WriteAllLines(path, arrivals
+            .Select(a => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{a.TimeSeconds * 1e6:R},{a.Ions:R}"))
+            .Prepend("time_us,ions"));
+
+        return Path.GetRelativePath(project.Root, path);
     }
 
     private static RunOutcome Diffusive(
@@ -2291,6 +2352,14 @@ public static class RunCommand
         };
 
         var artifacts = new List<string> { Path.GetRelativePath(project.Root, manifestPath) };
+
+        // Not for a beam, whose arrivals are timed from the start of the run and so say how long
+        // it was, nor for a tail: a density hands its collecting face something from its first
+        // step, and a peak drawn from a trillionth of an ion is of nothing.
+        if (result.Arrivals.Count > 0 && Eluted(result.Collected, result.Collected + result.Lost.Values.Sum() + result.Density.Population()))
+        {
+            artifacts.Add(WriteArrivals(project, stem, result.Arrivals.Select(a => (a.TimeSeconds, a.Ions))));
+        }
 
         // What --vtu means for this mode. A diffusive run has no trajectory to write
         // and RND-8 forbids inventing one, so the file it writes is the thing it

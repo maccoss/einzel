@@ -2509,6 +2509,13 @@ Every view §16 requires:
 | Journal with agent and human attribution | **Built** | `SessionJournal` in `Einzel.Commands`, rendered by the window beside the model tree, with the same entries an MCP client writes. A person sees what an agent did to their model, by name, and can undo it - which is MCP-1 and GRD-9 arriving where they were always aimed. Beneath it the same actions as `einzel` command lines (Amendment 25) |
 | Update notice with UPD-3's deferral options | **Built** | `UpdateNoticeBar` over `Einzel.Update`'s `UpdateWorkflow`: non-modal, offered once at launch, with download, restart, skip-this-version and not-now. Its decisions are tested against a stub feed (`Einzel.Update.Tests`); it has never met a published release, and the `UPD-*` register rows have not been re-statused. |
 
+**Two things in the window are in no list of views r06 has (2026-12-20)**: the plots of a stored run
+on the Results tab, and a **Scan** tab that varies one parameter and draws the curve as it fills in.
+§16 asks for results with their uncertainty and never for a graph of one, and for no way to run a
+study from the window. Both are commands first: `einzel render plot`, and `einzel scan` given a model
+and a range in place of a study file (`PlotTests`, `DescribedScanTests`, `ScanPanelTests`; looked at
+in a live window).
+
 **One view now exists on the CLI and not in the window**: `einzel render surface`, the
 potential-energy surface (2026-11-14). That is the direction AGT-2 allows - nothing exists *only*
 in the shell - and it is the order the project prefers, the command first and the view over it.
@@ -3880,6 +3887,15 @@ end caps, and an uncapped wall seen end-on has no area) and fixed the next day: 
 outline at both ends of its drawn depth is drawn as a line in the conductor's own color,
 darkened, so end-on an electrode is its outline (`ViewportRimTests`; not looked at in a live
 window).
+
+**Plots and scans, 2026-12-20.** A run's arrival times and landing pattern and a scan's curve are
+drawn, in the window and by `einzel render plot`, from what is stored, with the codes that qualify
+the run written on the plot. Nothing here drew a peak before: the figures in the documentation came
+from scripts. A one-parameter scan can be described in the window or on one command line.
+**Still open**: a scan of two parameters, and tolerance sweeps, optimizations and boundary searches
+from the window; drawing those studies' answers (`einzel report` still shows a study as a stub);
+and changing which electrodes a model has from the window, which is the next thing a person there
+cannot do.
 
 **R5. Interactive speed.** Every edit re-validates, re-solves, re-extracts and re-flies, where
 basis superposition makes a voltage change a re-weighting; the smoother is single-threaded

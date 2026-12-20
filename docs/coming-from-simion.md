@@ -363,7 +363,10 @@ Every Einzel verb runs from the command line, so batch mode is the normal mode.
 Studies are JSON files naming a model, a figure of merit and what to vary
 (`einzel schema --study` prints the format):
 
-- `einzel scan`: one parameter across a range.
+- `einzel scan`: one parameter across a range, described on the command line or in the window's
+  **Scan** tab, with no file to write first.
+- `einzel render plot`: arrival times, where the ions landed, or a scan's curve, as a figure. The
+  window shows the same ones.
 - `einzel sweep`: tolerance Monte Carlo over declared parameters, with
   one-at-a-time attribution of which parameter binds first.
 - `einzel boundary`: bisection onto a stability or transmission boundary.

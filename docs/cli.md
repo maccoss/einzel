@@ -98,6 +98,7 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `einzel run <model.json>` | Run; writes a manifest and a result. Reports the ensemble too when the model declares a source cloud, and says where it has got to every 30 s (`--progress`) |
 | `einzel sweep <study.json>` | Tolerance Monte Carlo, and which parameter binds first |
 | `einzel scan <study.json>` | One parameter across a range: one row per point, and a curve |
+| `einzel scan <model.json> --parameter <name> --from <a> --to <b> --figure <figure>` | The same scan with no study file to write first: it writes one into `studies/` and runs it. `--points` (11), `--log` for points spaced by ratio, `--ions` for a cloud figure |
 | `einzel boundary <study.json>` | Bisect onto a stability boundary, to ACC-6 (Class B) |
 | `einzel optimize <study.json>` | Search the declared parameters for a better design |
 | `einzel preview <model.json>` | A fast, deliberately inexact look, marked as such (GRD-5) |
@@ -109,6 +110,7 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `einzel render section <model.json \| spec.json>` | Draw a plane through the instrument as line work |
 | `einzel render still <model.json>` | Draw the viewport's shaded 3D picture to a PNG, headlessly - the same composition and camera the window uses |
 | `einzel render surface <model.json>` | Draw the potential on a plane as height above it - SIMION's potential-energy view - to a PNG, with conductors as flat plateaus at their own potential and the height scale on the picture |
+| `einzel render plot <model.json \| stored.json>` | Draw what a run or a scan stored as a graph: when the ions arrived, where they landed, or a scan's curve |
 | `einzel render animation <spec.json>` | Draw a flight as numbered vector frames on the spec's declared time mapping (RND-7) |
 | `einzel ext list \| test \| register` | The extension authoring loop: list what is installed with each license and what the sandbox does not enforce, run an extension's tests, or scaffold a new one that runs immediately |
 | `einzel agents-md [dir]` | Regenerate the platform layer of `AGENTS.md` (PRJ-6) |
@@ -132,12 +134,15 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `--hide <electrode>` | `render still` only, repeatable: leave an electrode out of the picture, by name or by the stem a repeated one's copies share (`--hide ring`). The field, the flights and the other electrodes' colors are unchanged |
 | `--no-scale` | `render still` only: leave out the ruler, which is drawn by default in the corner the instrument covers least (and left out anyway when the picture is too small to hold it) |
 | `--progress [<seconds>]` | `run` and both render verbs: how often to say where the transport has got to, on stderr. Thirty seconds by default and when given bare, `0` for silence |
+| `--of arrivals\|landing\|scan` | `render plot` only: which plot of the stored result; the first it has when not said |
+| `--bins N` | `render plot` only: how many bins for arrival times, 2 to 2000, in place of the number worked out from their spread |
+| `--csv <path>` | `render plot`, `render surface` and `probe`: the values as a table beside the picture |
 | `--project <dir>` | Project root; otherwise inferred by walking up from the model |
 
 Not built: a `self-update` verb. `Einzel.Update` exists and the installed window uses it
 for its one check at launch ([Installing Einzel](install.md)); nothing on the command line
-drives it, because the command line never touches the network. All four render verbs -
-`section`, `still`, `surface` and `animation` - exist.
+drives it, because the command line never touches the network. All five render verbs -
+`section`, `still`, `surface`, `plot` and `animation` - exist.
 
 **`render animation` takes a spec and never a bare model, and there is no `--rate`
 flag.** RND-7 makes the time mapping non-optional, so the interface is arranged such
@@ -1080,6 +1085,10 @@ anywhere, and `TryParse` in the two readers alone.
 | `--width-px`, `--height-px` | 16 to 8192 |
 | `--samples` (`probe`) | 2 to 1,000,000 |
 | `--samples` (`render surface`) | 3 to 1001, or `NxM` with M from 2 |
+| `--points` (`scan`) | 2 to 100,000 |
+| `--from`, `--to` (`scan`) | a number in the parameter's own unit |
+| `--bins` | 2 to 2000 |
+| `--of` | `arrivals`, `landing`, `scan` |
 | `--mesh-lines` | 1 or more (`SurfaceCommand.MinimumMeshLines`) |
 | `--equipotentials` | 0 to 1000 |
 | `--fps` | 1 to 1000 |

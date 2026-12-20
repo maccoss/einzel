@@ -246,6 +246,10 @@ public sealed partial class MainWindow : Window, IDisposable
                     case HeavyRun.Regime:
                         Text("RegimeStatus", stopping);
                         break;
+
+                    case HeavyRun.Scan:
+                        Text("ScanStatus", stopping);
+                        break;
                 }
             }
         };
@@ -262,7 +266,16 @@ public sealed partial class MainWindow : Window, IDisposable
         this.FindControl<Button>("ProjectRead")!.Click += (_, _) => Read("Project");
         this.FindControl<Button>("ExtensionsRead")!.Click += (_, _) => Read("Extensions");
 
-        this.FindControl<TabControl>("Panels")!.SelectionChanged += (_, _) => ReadIfUnread();
+        WirePlots();
+
+        // A list's choice changing bubbles up as the same event, so only the tabs' own counts.
+        this.FindControl<TabControl>("Panels")!.SelectionChanged += (_, e) =>
+        {
+            if (ReferenceEquals(e.Source, this.FindControl<TabControl>("Panels")))
+            {
+                ReadIfUnread();
+            }
+        };
 
         // The viewport's gestures, on the panel that holds it. The panel is given its
         // background here, beside the handlers that depend on it, because a panel with none
@@ -528,6 +541,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _sequence = new SequenceViewModel(_session);
         _project = new ProjectViewModel(_session);
         _extensions = new ExtensionsViewModel(_session);
+        AdoptPlots(_session);
 
         Items("ResultsList", _results.Rows);
         Items("ResultsWarnings", _results.Warnings);
@@ -865,6 +879,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _stop.IsEnabled = _gate.CanStop;
 
         _resultsRun.IsEnabled = _resultsPreview.IsEnabled = _regimeInspect.IsEnabled =
+            this.FindControl<Button>("ScanRun")!.IsEnabled =
             _session is not null && idle;
 
         // A different model may not be opened under a run of this one: its panels would be
@@ -966,6 +981,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 if (_results.RunStoredBeforeStop)
                 {
                     _read.Remove("Project");
+                    RefreshRunPlot();
                 }
 
                 return;
@@ -977,6 +993,7 @@ public sealed partial class MainWindow : Window, IDisposable
             if (!preview)
             {
                 _read.Remove("Project");
+                RefreshRunPlot();
             }
         }
         catch (Exception refused)
@@ -1109,6 +1126,15 @@ public sealed partial class MainWindow : Window, IDisposable
                     Text("ProjectStatus", _project.Status);
                     break;
 
+                case "Results" when _runPlot is not null:
+                    RefreshRunPlot();
+                    break;
+
+                case "Scan" when _scan is not null:
+                    TakeScanBoxes();
+                    _scan.Refresh();
+                    break;
+
                 case "Extensions" when _extensions is not null:
                     _extensions.Refresh();
                     Text("ExtensionStatus", _extensions.Status);
@@ -1127,6 +1153,8 @@ public sealed partial class MainWindow : Window, IDisposable
             {
                 "Sequence" => "SequenceStatus",
                 "Project" => "ProjectStatus",
+                "Results" => "ResultsStatus",
+                "Scan" => "ScanStatus",
                 _ => "ExtensionStatus",
             }, "Could not read this: " + Reason(refused));
         }
@@ -1159,6 +1187,8 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         _read.Remove("Sequence");
         _read.Remove("Project");
+        _read.Remove("Results");
+        _read.Remove("Scan");
         ReadIfUnread();
 
         if (_resultsShown && _results is not null)

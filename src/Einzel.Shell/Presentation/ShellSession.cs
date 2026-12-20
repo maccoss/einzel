@@ -638,6 +638,83 @@ public sealed class ShellSession
         return Journal.ModelPath;
     }
 
+    /// <summary>What the model as it stands can be scanned over.</summary>
+    /// <returns>The choices, each parameter with a range to start from.</returns>
+    /// <remarks>Recorded as <c>einzel outline</c>, whose listing the choices are made from.</remarks>
+    public ScanChoices ScanChoices()
+    {
+        Journal.Reconcile();
+
+        Record($"einzel outline {Quoted(Journal.ModelPath)}", entry: null);
+
+        return StudyCommand.Choices(Journal.ModelPath);
+    }
+
+    /// <summary>Varies one parameter over a range, without holding the caller's thread.</summary>
+    /// <param name="request">What to vary, over what, and what to read.</param>
+    /// <param name="reached">Told how far it has got as each point finishes, on a background thread.</param>
+    /// <param name="stopping">Watched between points for a request to give up.</param>
+    /// <returns>The scan.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    /// <remarks>
+    /// The command written down has every number in it, so the scan can be made again from the
+    /// line alone. The study file it writes goes in the project, as the command's does.
+    /// </remarks>
+    public Task<ScanOutcome> ScanAsync(
+        ScanRequest request, Action<ScanProgress>? reached = null, CancellationToken stopping = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        Journal.Reconcile();
+
+        Record(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"einzel scan {Quoted(Journal.ModelPath)} --parameter {Quoted(request.Parameter)} --from {request.From:R} --to {request.To:R} --points {request.Points} --figure {request.FigureOfMerit}")
+                + (request.Logarithmic ? " --log" : string.Empty)
+                + (request.Ions is { } ions ? string.Create(CultureInfo.InvariantCulture, $" --ions {ions}") : string.Empty),
+            entry: null);
+
+        var path = Journal.ModelPath;
+
+        return Task.Run(() => StudyCommand.Scan(
+            path, request, PlotCommand.ProjectOf(path), dryRun: false, reached, stopping));
+    }
+
+    /// <summary>The scans of this model the project has stored, newest first.</summary>
+    /// <returns>Their paths.</returns>
+    public IReadOnlyList<string> StoredScans() =>
+        PlotCommand.ScansOf(Journal.ModelPath, PlotCommand.ProjectOf(Journal.ModelPath));
+
+    /// <summary>The stored result of this model's last run, or null where there is none.</summary>
+    /// <returns>Its path, or null.</returns>
+    public string? StoredResult()
+    {
+        var path = PlotCommand.ResultOf(Journal.ModelPath, PlotCommand.ProjectOf(Journal.ModelPath));
+
+        return System.IO.File.Exists(path) ? path : null;
+    }
+
+    /// <summary>Writes a plot to a file, as <c>einzel render plot</c> does.</summary>
+    /// <param name="plot">The plot.</param>
+    /// <param name="destination">Where, ending in <c>.svg</c> or <c>.pdf</c>.</param>
+    /// <returns>What was written.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="plot"/> is null.</exception>
+    /// <remarks>
+    /// Looking at a plot is not written down: it reads a file the window already lists and leaves
+    /// nothing behind, and a line for each one glanced at would bury those that did something.
+    /// </remarks>
+    public PlotOutcome SavePlot(PlotOutcome plot, string destination)
+    {
+        ArgumentNullException.ThrowIfNull(plot);
+
+        var written = PlotCommand.Save(plot, PlotCommand.ProjectOf(Journal.ModelPath), destination);
+
+        Record($"einzel render plot {Quoted(plot.SourcePath)} --of {plot.Of} --out {Quoted(destination)}", entry: null);
+
+        return written;
+    }
+
     /// <summary>Reads REG-2's dimensionless numbers along the model's own path.</summary>
     /// <returns>The profile, and where the selected description does not hold.</returns>
     /// <remarks>

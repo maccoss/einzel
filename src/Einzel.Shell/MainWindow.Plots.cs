@@ -1,0 +1,287 @@
+using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+
+using Einzel.Commands;
+using Einzel.Shell.Presentation;
+
+namespace Einzel.Shell;
+
+/// <content>The plots of a stored run, and the scan panel.</content>
+public sealed partial class MainWindow
+{
+    private RunPlotViewModel? _runPlot;
+    private ScanViewModel? _scan;
+
+    // Set while the panel's own values are being put in its controls, so that a list being
+    // filled is not taken for somebody choosing from it.
+    private bool _filling;
+
+    /// <summary>Connects the plot and scan controls, once.</summary>
+    private void WirePlots()
+    {
+        var kind = Combo("RunPlotKind");
+
+        kind.SelectionChanged += (_, _) =>
+        {
+            if (!_filling && kind.SelectedItem is string of && _runPlot is not null && of != _runPlot.Plot?.Of)
+            {
+                _runPlot.Refresh(of);
+                ShowRunPlot();
+            }
+        };
+
+        this.FindControl<Button>("RunPlotSave")!.Click += (_, _) => _ = SaveAsync(_runPlot?.Plot, "ResultsStatus");
+        this.FindControl<Button>("ScanSave")!.Click += (_, _) => _ = SaveAsync(_scan?.Plot, "ScanStatus");
+        this.FindControl<Button>("ScanRun")!.Click += (_, _) => _ = ScanAsync();
+
+        Combo("ScanParameterBox").SelectionChanged += (_, _) =>
+        {
+            if (!_filling && Combo("ScanParameterBox").SelectedItem is ScanParameter chosen)
+            {
+                // What has been typed and chosen so far is taken first, or the other boxes would
+                // go back to what the panel last knew.
+                TakeScanBoxes();
+                _scan?.Choose(chosen);
+            }
+        };
+
+        Combo("ScanStored").SelectionChanged += (_, _) =>
+        {
+            if (!_filling)
+            {
+                _scan?.Show(Combo("ScanStored").SelectedItem as StoredScan);
+            }
+        };
+    }
+
+    private ComboBox Combo(string name) => this.FindControl<ComboBox>(name)!;
+
+    private TextBox Box(string name) => this.FindControl<TextBox>(name)!;
+
+    /// <summary>Puts a newly opened model's plots and scan panel in place of the last one's.</summary>
+    private void AdoptPlots(ShellSession session)
+    {
+        _runPlot = new RunPlotViewModel(session);
+        _scan = new ScanViewModel(session);
+        _scan.Changed += (_, _) => ShowScan();
+        _scan.Offered += (_, _) => FillScanBoxes();
+
+        ShowRunPlot();
+        FillScanBoxes();
+        ShowScan();
+    }
+
+    /// <summary>Reads the stored run's plot again, and shows it or takes it down.</summary>
+    private void RefreshRunPlot()
+    {
+        _runPlot?.Refresh();
+        ShowRunPlot();
+    }
+
+    private void ShowRunPlot()
+    {
+        var plot = _runPlot?.Plot;
+
+        this.FindControl<DockPanel>("RunPlotArea")!.IsVisible = plot is not null;
+        this.FindControl<PlotView>("RunPlot")!.Plot = plot;
+
+        Filling(() =>
+        {
+            var kind = Combo("RunPlotKind");
+            kind.ItemsSource = _runPlot?.Kinds;
+            kind.SelectedItem = plot?.Of;
+        });
+    }
+
+    /// <summary>Puts what the panel offers in its boxes.</summary>
+    private void FillScanBoxes()
+    {
+        if (_scan is not { } scan)
+        {
+            return;
+        }
+
+        Filling(() =>
+        {
+            Choices("ScanParameterBox", scan.Parameters, scan.Parameter);
+            Choices("ScanFigure", scan.Figures, scan.Figure);
+
+            Box("ScanFrom").Text = scan.From;
+            Box("ScanTo").Text = scan.To;
+            Box("ScanPoints").Text = scan.Points;
+            this.FindControl<CheckBox>("ScanLog")!.IsChecked = scan.Logarithmic;
+        });
+
+        this.FindControl<TextBlock>("ScanUnit")!.Text = scan.Parameter?.Unit is { } unit and not "1" ? unit : string.Empty;
+    }
+
+    // The lists are the panel's own and are refilled in place, so what is selected in each is put
+    // back after.
+    private void Choices(string name, System.Collections.IEnumerable items, object? chosen)
+    {
+        var combo = Combo(name);
+
+        if (!ReferenceEquals(combo.ItemsSource, items))
+        {
+            combo.ItemsSource = items;
+        }
+
+        if (!Equals(combo.SelectedItem, chosen))
+        {
+            combo.SelectedItem = chosen;
+        }
+    }
+
+    /// <summary>Shows the curve, its points and what the panel says, and leaves the boxes alone.</summary>
+    private void ShowScan()
+    {
+        if (_scan is not { } scan)
+        {
+            return;
+        }
+
+        Filling(() => Choices("ScanStored", scan.Stored, scan.Stored.FirstOrDefault(s => s.Path == scan.Plot?.SourcePath)));
+
+        Combo("ScanStored").IsVisible = scan.Stored.Count > 0;
+        this.FindControl<Button>("ScanSave")!.IsEnabled = scan.Stored.Any(s => s.Path == scan.Plot?.SourcePath);
+
+        var view = this.FindControl<PlotView>("ScanPlot")!;
+        view.Plot = scan.Plot;
+        view.IsVisible = scan.Plot is not null;
+
+        Items("ScanRows", scan.Rows);
+
+        Text("ScanStatus", scan.Status);
+    }
+
+    private void Filling(Action fill)
+    {
+        _filling = true;
+
+        try
+        {
+            fill();
+        }
+        finally
+        {
+            _filling = false;
+        }
+    }
+
+    /// <summary>Takes what is in the boxes into the panel, as it stands when it is asked for.</summary>
+    private void TakeScanBoxes()
+    {
+        if (_scan is null)
+        {
+            return;
+        }
+
+        _scan.From = Box("ScanFrom").Text ?? string.Empty;
+        _scan.To = Box("ScanTo").Text ?? string.Empty;
+        _scan.Points = Box("ScanPoints").Text ?? string.Empty;
+        _scan.Logarithmic = this.FindControl<CheckBox>("ScanLog")!.IsChecked == true;
+        _scan.Figure = Combo("ScanFigure").SelectedItem as FigureOfMeritInfo ?? _scan.Figure;
+    }
+
+    /// <summary>Runs the scan the panel describes, as a long run like any other.</summary>
+    private async Task ScanAsync()
+    {
+        if (_scan is not { } scan || _session is null)
+        {
+            return;
+        }
+
+        TakeScanBoxes();
+
+        if (scan.Request() is null)
+        {
+            return;
+        }
+
+        using var lease = _gate.TryBegin(HeavyRun.Scan);
+
+        if (lease is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var running = scan.RunAsync(
+                change => Dispatcher.UIThread.Post(() =>
+                {
+                    // A line queued behind a stop would say how much is left of a scan that is
+                    // ending.
+                    if (!lease.Ended && !_gate.StopRequested)
+                    {
+                        change();
+                    }
+                }),
+                lease.Stopping);
+
+            _tree?.RefreshHistory();
+
+            if (await running.ConfigureAwait(true))
+            {
+                _read.Remove("Project");
+            }
+        }
+        catch (Exception refused)
+        {
+            Text("ScanStatus", "Could not scan this model: " + Reason(refused));
+        }
+        finally
+        {
+            HeardTooLate(scan.Stopped);
+
+            if (scan.Stopped)
+            {
+                _status.Text = scan.Status;
+            }
+
+            lease.Dispose();
+            ReadIfUnread();
+        }
+    }
+
+    /// <summary>Asks where to put a plot and writes it there.</summary>
+    /// <param name="plot">The plot, or null where there is none to save.</param>
+    /// <param name="status">The panel's status line, which says what became of it.</param>
+    private async Task SaveAsync(PlotOutcome? plot, string status)
+    {
+        if (plot is null || _session is not { } session)
+        {
+            return;
+        }
+
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Save this plot",
+            SuggestedFileName = Path.GetFileName(plot.SourcePath).Split('.')[0] + "." + plot.Of + ".svg",
+            DefaultExtension = "svg",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("SVG drawing") { Patterns = ["*.svg"] },
+                new FilePickerFileType("PDF") { Patterns = ["*.pdf"] },
+            ],
+        }).ConfigureAwait(true);
+
+        if (file?.TryGetLocalPath() is not { } path)
+        {
+            return;
+        }
+
+        try
+        {
+            session.SavePlot(plot, path);
+            Text(status, "saved " + path);
+        }
+        catch (Exception refused)
+        {
+            Text(status, "Could not save it: " + Reason(refused));
+        }
+
+        _tree?.RefreshHistory();
+    }
+}

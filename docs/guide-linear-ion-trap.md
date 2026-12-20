@@ -55,7 +55,7 @@ What you are looking at, left to right:
   and shown with their formula; you change the ones above it. Hover over a name for what it
   means.
 - **The viewport.** The instrument in 3-D, its field, and the ions.
-- **The panels**: Journal, Results, Regime, Sequence, Project and Extensions.
+- **The panels**: Journal, Results, Scan, Regime, Sequence, Project and Extensions.
 
 ## 3. Look at it
 
@@ -213,7 +213,9 @@ At the working point, 918.3 V and 13.5 V of excitation, with **holdTime** back a
 The excitation pumps the ions' x motion in step, and they leave through both slits - the dipole pushes
 them across the trap one way and then the other - onto both dynodes, the green crosses. **Results >
 Run** reports the packet as a whole, and for this one: 13 of the 24 arrive, 9 on the right dynode
-and 4 on the left, and the other 11 strike the x rods at the slits, the red crosses.
+and 4 on the left, and the other 11 strike the x rods at the slits, the red crosses. Above the
+figures the panel draws the run: when each ion arrived, an outline for each dynode, and, with
+**landing** chosen, where. **Save figure...** keeps it.
 
 **Read that 54 % as a property of the mesh, not of the trap.** This volume model is solved on
 0.5 mm cells, twice the slit's 0.25 mm width, so the slit is barely resolved and the losses in it are
@@ -222,6 +224,11 @@ not converged. In the cross-section template, where a fine mesh is cheap, the sa
 "greater than 80 %" of the trap's patent; [the device templates page](device-templates.md) has the
 measurement. A finer `cellSize` here costs
 roughly eightfold in memory and time for each halving.
+
+**To see what a setting does over a range**, open **Scan**: choose the parameter, the range and what
+to read, and the curve fills in as the points finish. Each point here is a whole solve and flight of
+this volume model, so start with few points; in the cross-section template
+(`linear-ion-trap`) the same question is quick.
 
 ## 7. Undo, and the journal
 

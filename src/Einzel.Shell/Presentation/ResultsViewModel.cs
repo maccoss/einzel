@@ -96,7 +96,7 @@ public sealed class FigureRow
 public sealed class ResultsViewModel : INotifyPropertyChanged
 {
     private readonly ShellSession _session;
-    private string _status = "not yet run";
+    private string _status = "no figures yet - Run computes them and stores the run, Preview is quicker and stores nothing";
     private bool _tainted;
     private bool _stopped;
     private bool _runStored;
