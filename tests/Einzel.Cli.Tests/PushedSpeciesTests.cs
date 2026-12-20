@@ -171,6 +171,113 @@ public sealed class PushedSpeciesTests(ITestOutputHelper output) : IDisposable
         Assert.True(Apart("direct") > 1e-2);
     }
 
+    /// <summary>
+    /// A species of population zero, starting a centimeter away, changes nothing about the other:
+    /// it carries no charge, and the distance between the two clouds does not soften the push
+    /// inside either. The other flies as the packet of one ion it would be alone.
+    /// </summary>
+    [Fact]
+    public void ADistantSpeciesOfNoIonsLeavesTheOtherAsItWas()
+    {
+        var both = Run(Write(Model($"[ {Cloud("many", 60000, 0.0, 3)}, {Cloud("tracer", 0, 10.0, 4)} ]", "direct")));
+        var alone = Run(Write(Alone(Cloud("many", 60000, 0.0, 3), 60000)));
+
+        var together = both.GetProperty("flown")[0].GetProperty("ensemble");
+        var (widthBoth, widthAlone) = (Width(together), Width(alone.GetProperty("ensemble")));
+        var tracer = Width(both.GetProperty("flown")[1].GetProperty("ensemble"));
+
+        output.WriteLine($"width {widthBoth:R} mm beside a distant cloud, {widthAlone:R} alone; the tracer's {tracer:F4}");
+
+        Assert.True(widthAlone > 1.0); // pushed, from 0.05 mm
+        Assert.Equal(widthAlone, widthBoth, 1e-6 * widthAlone);
+        Assert.Equal(0.0, both.GetProperty("flown")[1].GetProperty("population").GetDouble());
+        Assert.DoesNotContain(
+            together.GetProperty("transmission").GetProperty("warnings").EnumerateArray(),
+            w => w.GetProperty("code").GetString() == "spacecharge.softening" && w.GetProperty("severity").GetString() == "ValidityViolation");
+    }
+
+    /// <summary>
+    /// A species with a source of its own starts where it starts with no space charge. Only one
+    /// whose seed an earlier species has used is drawn again, and the run names it.
+    /// </summary>
+    [Fact]
+    public void ASpeciesKeepsTheSeedItDeclares()
+    {
+        CompiledModel Compiled(int second) => ModelValidator.Validate(JsonSerializer.Deserialize<ModelDocument>(
+            Model($"[ {Cloud("a", 10, 0.0, 11)}, {Cloud("b", 10, 1.0, second)}, {Cloud("c", 10, 2.0, 13)} ]", "direct"),
+            Io.ModelJson.Options)!).Model!;
+
+        int Seed(CompiledModel model, int index) => Commands.FiguresOfMerit.InPacket(model, index).Cloud.Seed;
+
+        var apart = Compiled(12);
+        Assert.Equal([11, 12, 13], Enumerable.Range(0, 3).Select(i => Seed(apart, i)));
+
+        var shared = Compiled(11);
+        Assert.Equal((11, 13), (Seed(shared, 0), Seed(shared, 2)));
+        Assert.NotEqual(11, Seed(shared, 1));
+
+        string Together(int second) => Run(Write(Model($"[ {Cloud("a", 10, 0.0, 11)}, {Cloud("b", 10, 1.0, second)} ]", "direct")))
+            .GetProperty("flightTime").GetProperty("warnings").EnumerateArray()
+            .Single(w => w.GetProperty("code").GetString() == "mixture.flown-together").GetProperty("message").GetString()!;
+
+        Assert.Contains("'b' would have started on top of an earlier species", Together(11), StringComparison.Ordinal);
+        Assert.DoesNotContain("started on top", Together(12), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Ions still flying at the end are confined, pushed or not, one species or several; and a
+    /// species of a packet reports no space-charge figure made from its own ions alone.
+    /// </summary>
+    [Fact]
+    public void AHeldPacketSaysItIsHeld()
+    {
+        static string Short(string model) => model.Replace("\"value\": 500.0, \"unit\": \"us\"", "\"value\": 2.0, \"unit\": \"us\"", StringComparison.Ordinal);
+
+        var run = Run(Write(Short(Model($"[ {Cloud("a", 1000, 0.0, 1)}, {Cloud("b", 1000, 1.0, 2)} ]", "direct"))));
+        var alone = Run(Write(Short(Alone(Cloud("a", 1000, 0.0, 1), 1000)))).GetProperty("ensemble");
+
+        foreach (var ensemble in run.GetProperty("flown").EnumerateArray().Select(f => f.GetProperty("ensemble")))
+        {
+            Assert.Equal(1.0, ensemble.GetProperty("confined").GetProperty("value").GetDouble());
+            Assert.Equal(1000, ensemble.GetProperty("population").GetInt32());
+            Assert.False(ensemble.TryGetProperty("spaceChargeTimingFraction", out _));
+            Assert.False(ensemble.TryGetProperty("spaceChargePopulationLimit", out _));
+        }
+
+        Assert.Equal(1.0, alone.GetProperty("confined").GetProperty("value").GetDouble());
+        Assert.True(alone.TryGetProperty("spaceChargePopulationLimit", out _));
+    }
+
+    private static double Width(JsonElement ensemble)
+    {
+        var y = ensemble.GetProperty("events").EnumerateArray().Select(e => e.GetProperty("yMm").GetDouble()).ToList();
+        var mean = y.Average();
+        return Math.Sqrt(y.Average(v => (v - mean) * (v - mean)));
+    }
+
+    /// <summary>m/z 500, a ball of 60 trajectories with a source of its own.</summary>
+    private static string Cloud(string name, double population, double yMm, int seed) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $$"""
+        { "name": "{{name}}", "massToCharge": { "value": 500, "unit": "Da" }, "population": {{population}},
+          "source": { "position": { "value": [0.0, {{yMm}}, 0.0], "unit": "mm" }, "direction": { "value": [1, 0, 0] },
+                      "accelerationPotential": { "value": 10.0, "unit": "V" },
+                      "cloud": { "ions": 60, "seed": {{seed}}, "transverseSpread": { "value": 0.05, "unit": "mm" }, "longitudinalSpread": { "value": 0.05, "unit": "mm" } } } }
+        """);
+
+    /// <summary>The same cloud as a model of one ion.</summary>
+    private static string Alone(string species, int population)
+    {
+        var source = JsonDocument.Parse(species).RootElement.GetProperty("source").GetRawText()
+            .Replace("\"ions\": 60", $"\"ions\": 60, \"population\": {population}", StringComparison.Ordinal);
+
+        return Model($"[ {species} ]", "direct").Replace(
+            $"\"species\": [ {species} ],",
+            $$"""
+            "ion": { "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 1 }, "source": {{source}},
+            """,
+            StringComparison.Ordinal);
+    }
+
     /// <summary>What the packet of several species does not do is refused where it is asked for.</summary>
     [Theory]
     [InlineData("pic", "", "/transport/spaceCharge")]

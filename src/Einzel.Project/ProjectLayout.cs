@@ -203,8 +203,12 @@ public static class EngineBuild
     /// hole's walls and the electrode's faces both lie on planes of mesh nodes; they were left free,
     /// so such a model's mesh, and every flight through its field, moves.
     /// </para>
+    /// <para>
+    /// 16: a packet under space charge counts its members still in flight at the end as confined.
+    /// They were reported as none, so a packet held in a trap read 0 percent.
+    /// </para>
     /// </remarks>
-    public const int SolverBehaviorVersion = 15;
+    public const int SolverBehaviorVersion = 16;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

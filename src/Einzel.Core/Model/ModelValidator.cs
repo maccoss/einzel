@@ -7138,14 +7138,14 @@ public static class ModelValidator
                     continue;
                 }
 
-                if (member.Population < 0.0)
+                if (member.Population is < 0.0)
                 {
                     errors.Add(new EinzelError
                     {
                         Code = ErrorCodes.ValueOutOfBounds,
                         Path = $"{at}/population",
                         Constraint = "a population cannot be negative",
-                        Observed = new ObservedValue(member.Population, "1"),
+                        Observed = new ObservedValue(member.Population.Value, "1"),
                         Suggestion = "omit it, or say how many ions of this species there are",
                     });
                     continue;
@@ -7157,9 +7157,10 @@ public static class ModelValidator
                     massToCharge.Value.SiValue * Math.Abs(member.ChargeNumber),
                     Quantity.From(member.ChargeNumber, "e").SiValue,
                     ValidateMobility(member.Mobility, $"{at}/mobility", gas, p, errors),
-                    member.Population,
+                    member.Population ?? 0.0,
                     0.0)
                 {
+                    DeclaredPopulation = member.Population,
                     Source = sources[i] is { } own
                         ? new CompiledSource(own.Position, own.Direction, own.Potential, own.EnergyFraction, own.Cloud)
                         : null,
@@ -7169,7 +7170,9 @@ public static class ModelValidator
 
             // A species fed by a beam may begin empty; one with neither a packet nor a beam is
             // not there at all.
-            if (member.Population < 0.0 || (member.Population == 0.0 && !(rate.Value > 0.0)))
+            var population = member.Population ?? 0.0;
+
+            if (population < 0.0 || (population == 0.0 && !(rate.Value > 0.0)))
             {
                 errors.Add(new EinzelError
                 {
@@ -7177,7 +7180,7 @@ public static class ModelValidator
                     Path = $"{at}/population",
                     Constraint = "every species in a mixture needs a population, because the "
                         + "populations are what act on one another",
-                    Observed = new ObservedValue(member.Population, "1"),
+                    Observed = new ObservedValue(population, "1"),
                     Suggestion = "add {\"population\": 1e6}",
                 });
                 continue;
@@ -7199,8 +7202,8 @@ public static class ModelValidator
                 massToCharge.Value.SiValue * Math.Abs(member.ChargeNumber),
                 Quantity.From(member.ChargeNumber, "e").SiValue,
                 mobility,
-                member.Population,
-                rate.Value));
+                population,
+                rate.Value) { DeclaredPopulation = member.Population });
         }
 
         return compiled;

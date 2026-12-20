@@ -4376,14 +4376,14 @@ public static class Program
 
             // Reported whether or not it crosses a threshold: a number that only
             // appears when it is bad teaches nobody where the edge is.
-            if (ensemble.SpaceChargePopulationLimit > 0.0
+            if (ensemble.SpaceChargePopulationLimit is > 0.0 and var held
                 && ensemble.SpaceChargeTimingFraction is { } timingFraction)
             {
                 Console.Out.WriteLine(string.Create(
                     invariant,
                     $"space charge  {timingFraction / 1e-6:F2} ppm from "
                     + $"{ensemble.Population:N0} ions; this packet holds "
-                    + $"{Capacity(ensemble.SpaceChargePopulationLimit)} within the 1 ppm budget"));
+                    + $"{Capacity(held)} within the 1 ppm budget"));
             }
 
             foreach (var warning in (ensemble.ResolvingPower?.Warnings ?? [])

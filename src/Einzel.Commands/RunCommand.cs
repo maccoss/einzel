@@ -186,15 +186,16 @@ public sealed record EnsembleOutcome
     /// </remarks>
     /// <remarks>
     /// Null when the packet has no beam energy for it to be a fraction of, which a
-    /// packet still sitting in its trap does not.
+    /// packet still sitting in its trap does not; and for one species of a packet of several,
+    /// where an estimate from its own charge alone would leave out the ions that push it.
     /// </remarks>
     public required double? SpaceChargeTimingFraction { get; init; }
 
     /// <summary>
     /// How many ions this packet could hold before space charge reaches the 1 ppm
-    /// flight-time budget.
+    /// flight-time budget. Null for one species of a packet of several, whose others count too.
     /// </summary>
-    public required double SpaceChargePopulationLimit { get; init; }
+    public required double? SpaceChargePopulationLimit { get; init; }
 
     /// <summary>
     /// Geometric emittance of the arriving packet in its wider transverse plane,
@@ -891,9 +892,10 @@ public static class RunCommand
             ResolvingPower = peak is null
                 ? null
                 : MeasuredJson.From(Carry(peak.ResolvingPower(), warnings), "1"),
-            Population = charge.Population,
-            SpaceChargeTimingFraction = charge.TimingFraction,
-            SpaceChargePopulationLimit = limit,
+            // The estimate is of a packet's own charge, and one species is not the packet.
+            Population = inPacket is null ? charge.Population : model.Cloud.Population ?? launched,
+            SpaceChargeTimingFraction = inPacket is null ? charge.TimingFraction : null,
+            SpaceChargePopulationLimit = inPacket is null ? limit : null,
 
             // A micrometer is a millimeter-milliradian, since a radian is
             // dimensionless. The engine carries meters and the report carries the
@@ -1283,7 +1285,12 @@ public static class RunCommand
 
         var standing = string.Join(", ", parts.Select((part, i) => string.Create(
             System.Globalization.CultureInfo.InvariantCulture,
-            $"{part.Cloud.Ions} of '{model.Species[i].Name}' for {(model.Species[i].Population > 0.0 ? model.Species[i].Population : part.Cloud.Ions):G6} ions")));
+            $"{part.Cloud.Ions} of '{model.Species[i].Name}' for {model.Species[i].IonsFor(part.Cloud.Ions):G6} ions")));
+
+        var redrawn = Enumerable.Range(0, model.Species.Count)
+            .Where(i => FiguresOfMerit.IsRedrawn(model, i))
+            .Select(i => $"'{model.Species[i].Name}'")
+            .ToList();
 
         var extents = parts
             .SelectMany(part => new[] { part.Cloud.TransverseSpreadM, part.Cloud.LongitudinalSpreadM })
@@ -1301,13 +1308,17 @@ public static class RunCommand
                 + $"direct summation over every pair: {standing}. Each trajectory carries the charge and the mass "
                 + "of the ions it stands for, and the force between two of them closer than the mean spacing is "
                 + "softened rather than Coulombic. Each species' flight time is of one ion flown alone, with no "
-                + "push on it; its ensemble is its part of the packet",
+                + "push on it; its ensemble is its part of the packet"
+                + (redrawn.Count > 0
+                    ? $". {string.Join(", ", redrawn)} would have started on top of an earlier species, from the same "
+                      + "seed, and was launched from another: its starting places are not those of a run with no space charge"
+                    : string.Empty),
                 WarningSeverity.Provenance),
             new(
                 "spacecharge.softening",
                 string.Create(
                     System.Globalization.CultureInfo.InvariantCulture,
-                    $"the mutual force is softened below {softening * 1e3:F3} mm, the mean spacing of the packet's {trajectories} macroparticles as they were launched")
+                    $"the mutual force is softened below {softening * 1e3:F3} mm, the mean spacing of the {trajectories} macroparticles as they were launched, inside whichever of their clouds is closest packed")
                 + (smallest > 0.0
                     ? string.Create(
                         System.Globalization.CultureInfo.InvariantCulture,
@@ -1316,7 +1327,7 @@ public static class RunCommand
                 + (ratio > 1.0
                     ? string.Create(
                         System.Globalization.CultureInfo.InvariantCulture,
-                        $". The softening exceeds the packet's thin dimension {ratio:F1}-fold, so the force across it is suppressed and the packet's own charge is largely not being felt; about {Math.Ceiling(trajectories * Math.Pow(ratio, 3)):F0} macroparticles would bring the spacing below that dimension")
+                        $". The softening exceeds the packet's thin dimension {ratio:F1}-fold, so the force across it is suppressed and the packet's own charge is largely not being felt; about {Math.Pow(ratio, 3):F1} times as many would bring the spacing below that dimension")
                     : string.Empty),
                 ratio > 1.0 ? WarningSeverity.ValidityViolation : WarningSeverity.Provenance),
         };
@@ -2689,7 +2700,7 @@ public static class RunCommand
                 Name = member.Name,
                 MassToChargeDa = Quantity.Si(member.MassSi, Dimension.MassDimension).In("u") / Math.Abs(charges),
                 ChargeNumber = charges,
-                Population = member.Population > 0.0 ? member.Population : null,
+                Population = member.DeclaredPopulation,
                 SourcePositionMm = member.Source is { } own
                     ? [own.Position.X * 1e3, own.Position.Y * 1e3, own.Position.Z * 1e3]
                     : null,

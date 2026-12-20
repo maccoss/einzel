@@ -280,10 +280,13 @@ public sealed record SpeciesDocument
     public MobilityDocument? Mobility { get; init; }
 
     /// <summary>
-    /// How many real ions of this population there are. Required, because what a mixture is
-    /// for is that the populations push on one another, and a population with no size cannot.
+    /// How many real ions of this population there are. Required where a density is stepped,
+    /// because the populations push on one another there and one with no size cannot. Optional
+    /// where species fly as trajectories: with <c>"spaceCharge": "direct"</c> it is how many ions
+    /// the species' trajectories stand for between them, one each where it is left out, and zero
+    /// is a species that is pushed and does not push.
     /// </summary>
-    public double Population { get; init; }
+    public double? Population { get; init; }
 
     /// <summary>
     /// Ions of this population arriving per second as a continuous beam, with the cloud's

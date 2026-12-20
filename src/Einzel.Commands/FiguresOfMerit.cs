@@ -1423,26 +1423,38 @@ public static class FiguresOfMerit
     /// <b>The draw has to be its own.</b> Species that share the model's source share its seed,
     /// so flown alone they start from the same places, which does no harm and makes them
     /// comparable. In one packet it would put an ion of each species at every starting point,
-    /// held apart by nothing but the softening. The first species keeps the declared draw, so it
-    /// starts where a packet of it alone would.
+    /// held apart by nothing but the softening. So a species whose seed an earlier one has already
+    /// used is redrawn, and every other keeps the seed it declares and starts where it would
+    /// flown alone. The run names the ones that were redrawn.
     /// </remarks>
     internal static CompiledModel InPacket(CompiledModel model, int index)
     {
         var one = model.ForSpecies(index);
-        var ions = model.Species[index].Population;
+        var ions = model.Species[index].DeclaredPopulation;
 
         return one with
         {
             Cloud = one.Cloud with
             {
-                Seed = index == 0
-                    ? one.Cloud.Seed
-                    : unchecked((int)(Transport.Collisions.MemberRandom.Key(one.Cloud.Seed, index, 0) >> 33)),
-                Population = ions > 0.0
-                    ? (int)Math.Clamp(Math.Round(ions), 1.0, int.MaxValue)
+                Seed = IsRedrawn(model, index)
+                    ? unchecked((int)(Transport.Collisions.MemberRandom.Key(one.Cloud.Seed, index, 0) >> 33))
+                    : one.Cloud.Seed,
+                Population = ions is { } declared
+                    ? (int)Math.Min(Math.Round(declared), int.MaxValue)
                     : one.Cloud.Population,
             },
         };
+    }
+
+    /// <summary>Whether a species of one packet is launched from a seed other than the one it declares.</summary>
+    /// <param name="model">A model that flies several species.</param>
+    /// <param name="index">Which of them.</param>
+    /// <returns>True where an earlier species of the packet starts from the same seed.</returns>
+    internal static bool IsRedrawn(CompiledModel model, int index)
+    {
+        var seed = model.ForSpecies(index).Cloud.Seed;
+
+        return Enumerable.Range(0, index).Any(earlier => model.ForSpecies(earlier).Cloud.Seed == seed);
     }
 
     /// <summary>Flies every species of a model as one packet, its ions pushing on each other.</summary>
@@ -1478,7 +1490,7 @@ public static class FiguresOfMerit
             var species = IonSpecies.FromModel(one);
             var nominal = LaunchAt(one, 0.0);
             var cloud = IonCloud.Draw(in nominal, species, one.Cloud, one.SourceDirection);
-            var population = model.Species[i].Population;
+            var weight = model.Species[i].IonsFor(cloud.Length) / cloud.Length;
 
             parts.Add((one, launch.Count, cloud.Length));
             launch.AddRange(cloud);
@@ -1486,7 +1498,7 @@ public static class FiguresOfMerit
             for (var k = 0; k < cloud.Length; k++)
             {
                 ions.Add(species);
-                weights.Add(population > 0.0 ? population / cloud.Length : 1.0);
+                weights.Add(weight);
             }
         }
 
@@ -1498,7 +1510,17 @@ public static class FiguresOfMerit
                 .ToList()
             : null;
 
-        var softening = RealizedSoftening([.. launch]);
+        // The spacing of the whole packet where the species share a place, and of the closest of
+        // their clouds where they do not: two clouds a centimeter apart are no less dense inside
+        // for the distance between them. A cloud of no charge has no push to soften.
+        PhaseState[] together = [.. launch];
+        var softening = parts
+            .Where(part => part.Count > 1 && weights[part.From] > 0.0)
+            .Select(part => RealizedSoftening(together[part.From..(part.From + part.Count)]))
+            .Where(own => own > double.Epsilon)
+            .Append(RealizedSoftening(together))
+            .Min();
+
         Transport.Interaction.ISelfField interaction =
             new Transport.Interaction.CoulombInteraction(ions, weights, softening);
 
@@ -1548,6 +1570,7 @@ public static class FiguresOfMerit
         var arrived = new List<PhaseState>(launched);
         var atPlane = new List<PhaseState>(launched);
         var losses = new Dictionary<string, int>(StringComparer.Ordinal);
+        var remaining = new List<PhaseState>();
         var events = new List<IonEvent>(launched);
         var collisions = 0;
         var scattered = 0;
@@ -1606,6 +1629,12 @@ public static class FiguresOfMerit
             };
 
             losses[channel] = losses.GetValueOrDefault(channel) + 1;
+
+            // Held, as the independent path counts it: what `confined` is the fraction of.
+            if (member.Outcome == TrajectoryOutcome.MaximumFlightTimeReached && member.StruckSurface is null)
+            {
+                remaining.Add(member.FinalState);
+            }
         }
 
         // Guarded exactly as the independent-ion path guards it: a packet that pushed
@@ -1625,6 +1654,7 @@ public static class FiguresOfMerit
             Collisions: collisions,
             ScatteredIons: scattered)
         {
+            Remaining = [.. remaining],
             PlaneArrivals = atPlane.Count == arrived.Count ? null : [.. atPlane],
             Events = events,
             ArrivedAt = tally.ArrivedAt(),

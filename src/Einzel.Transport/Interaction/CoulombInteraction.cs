@@ -92,12 +92,13 @@ public sealed class CoulombInteraction : ISelfField
     /// <param name="softeningLengthSi">Plummer softening, as for a packet of one species.</param>
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
     /// <exception cref="ArgumentException">The lists are empty or not the same length.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A weight, a mass or the softening is not positive.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A weight is negative, or a mass or the softening is not positive.</exception>
     /// <remarks>
     /// Two macroparticles may stand for different numbers of ions as well as for different
     /// ions: a rare species is followed by as many trajectories as a common one if the model
     /// says so. The force between two of them is the product of the charges they carry, and
-    /// each answers it with its own mass, so their accelerations are opposite and unequal.
+    /// each answers it with its own mass, so their accelerations are opposite and unequal. A
+    /// weight of zero is a member that the others push and that pushes none of them.
     /// </remarks>
     public CoulombInteraction(IReadOnlyList<IonSpecies> species, IReadOnlyList<double> weights, double softeningLengthSi)
     {
@@ -120,7 +121,7 @@ public sealed class CoulombInteraction : ISelfField
 
         for (var k = 0; k < species.Count; k++)
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(weights[k], nameof(weights));
+            ArgumentOutOfRangeException.ThrowIfNegative(weights[k], nameof(weights));
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(species[k].MassSi, nameof(species));
 
             _charges[k] = species[k].ChargeSi * weights[k];
@@ -130,7 +131,8 @@ public sealed class CoulombInteraction : ISelfField
             heaviest = Math.Max(heaviest, _relativeMass[k]);
         }
 
-        for (var k = 0; k < _relativeMass.Length; k++)
+        // Where nothing has a weight there is no force to compare, and nothing to divide by.
+        for (var k = 0; k < _relativeMass.Length && heaviest > 0.0; k++)
         {
             _relativeMass[k] /= heaviest;
         }

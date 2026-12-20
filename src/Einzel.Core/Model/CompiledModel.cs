@@ -946,6 +946,17 @@ public sealed record CompiledSpecies(
     /// </summary>
     public CompiledSource? Source { get; init; }
 
+    /// <summary>
+    /// The population as the document declares it, or null where it declares none. Zero is a
+    /// declaration: a species that the others push and that does not push them.
+    /// </summary>
+    public double? DeclaredPopulation { get; init; }
+
+    /// <summary>How many real ions a number of this species' trajectories stand for between them.</summary>
+    /// <param name="trajectories">How many of it are flown.</param>
+    /// <returns>The declared population, or one ion a trajectory where none is declared.</returns>
+    public double IonsFor(int trajectories) => DeclaredPopulation ?? trajectories;
+
     /// <summary>The mobility of a species whose run steps a density, which validation requires.</summary>
     /// <exception cref="InvalidOperationException">
     /// The species has none: it belongs to a model flown as trajectories, which no density

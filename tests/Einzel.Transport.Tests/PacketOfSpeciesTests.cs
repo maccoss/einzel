@@ -260,6 +260,33 @@ public sealed class PacketOfSpeciesTests(ITestOutputHelper output)
         Assert.True(Math.Abs(mixed.Whole) < 1e-13 && Math.Abs(alike.Whole) < 1e-13);
     }
 
+    /// <summary>
+    /// A member of no weight is pushed and pushes nothing: the other is left at rest, and it
+    /// leaves with the energy of one ion in the other's field. With no weight anywhere nothing
+    /// moves, and nothing is not a number.
+    /// </summary>
+    [Fact]
+    public void AMemberOfNoWeightIsPushedAndDoesNotPush()
+    {
+        var one = IonSpecies.FromMassToCharge(500.0, 1);
+        PhaseState[] launch = [new(Vec3.Zero, Vec3.Zero), new(new Vec3(1e-6, 0.0, 0.0), Vec3.Zero)];
+        var settings = new IntegrationSettings { MaximumFlightTime = 2e-6, RelativeTolerance = 1e-12 };
+
+        PacketResult Fly(double heavy) => PacketIntegrator.Fly(
+            launch, [one, one], FieldFreeSpace.Instance, new CoulombInteraction([one, one], [heavy, 0.0], 1e-12), settings, Never);
+
+        var (pusher, pushed) = (Fly(5.0).Members[0].FinalState, Fly(5.0).Members[1].FinalState);
+        var released = CoulombInteraction.CoulombConstantSi * 5.0 * one.ChargeSi * one.ChargeSi
+            * ((1.0 / 1e-6) - (1.0 / pushed.Position.X));
+
+        Assert.Equal(Vec3.Zero, pusher.Position);
+        Assert.Equal(released, 0.5 * one.MassSi * pushed.Velocity.LengthSquared, released * 1e-6);
+
+        var nothing = Fly(0.0);
+        Assert.Equal(launch[1].Position, nothing.Members[1].FinalState.Position);
+        Assert.Equal(0.0, nothing.MaximumInteractionImbalance);
+    }
+
     /// <summary>A list that does not say what every member is, is refused.</summary>
     [Fact]
     public void AMemberWithNoSpeciesIsRefused()
@@ -272,6 +299,6 @@ public sealed class PacketOfSpeciesTests(ITestOutputHelper output)
         Assert.Throws<ArgumentException>(() => new CoulombInteraction([one, one], [1.0], 1e-6));
         Assert.Throws<ArgumentException>(() => new CoulombInteraction([one, one], [1.0, 1.0], 1e-6)
             .Accumulate([Vec3.Zero], [true], new Vec3[1]));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new CoulombInteraction([one, one], [1.0, 0.0], 1e-6));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CoulombInteraction([one, one], [1.0, -1.0], 1e-6));
     }
 }
