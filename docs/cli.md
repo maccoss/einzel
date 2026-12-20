@@ -1704,7 +1704,7 @@ everything they retain, can set a run's peak that no evaluation reaches.
 
 Each axis rounds its own interval count up to a power of two, so the cost of a solve is a
 **step function of the cell size** — and the node count is the product of three such
-roundings. `estimate` now reports what the mesh will actually be, and where the next step
+roundings, or two for a cross-section. `estimate` now reports what the mesh will actually be, and where the next step
 down is:
 
 ```
@@ -1726,6 +1726,12 @@ wrong side of it: 1.24 mm against a 1 mm request produced the **identical** mesh
 advice was a no-op that looked authoritative. The candidate now goes through the same
 arithmetic the grid uses, and a test asks for the suggested size and checks the node count
 really falls by the promised factor — promised 7.9x, delivered 7.9x.
+
+It is also evaluated **as it is printed**, rounded up to three figures. Rounded to the
+nearest, 1.501 mm was printed as 1.5, which is below the step: the advice promised 7.9x and
+the size it named gave 3.9x. And a cross-section asks the rule its own mesh is built by, where
+no axis takes fewer than four intervals; counted with fewer, a 100 x 1 mm one was promised
+3.3x for 2.0x.
 
 ### A mesh too large to solve is refused, by `estimate` as by everything else
 

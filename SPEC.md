@@ -3173,7 +3173,10 @@ published numbers.
   `PlaneMeshLimitTests` (`validate` and `estimate` at 1e5 and 1e9 cells, density grids of
   20,000^2 and int.MaxValue intervals, the builder backstop, and the shipped lens and tube as
   controls). All 65 shipped templates and examples still validate; every ordinary mesh rounds
-  as before, so no field moves. Mutation-checked (changelog).
+  as before, so no field moves. Mutation-checked (changelog). **`estimate`'s advice on a coarser
+  cell asks that rule too (2026-12-20)**; its own copy let a plane axis fall to one interval and
+  promised 3.3x where 2.0x was delivered, and three printed figures could fall below the step they
+  named (7.9x promised, 3.9x delivered, volumes included). `MeshCliffTests`, 381 boxes among them.
 - ~~**Why a NaN potential made `einzel run` hang**~~ - **found and fixed, 2026-12-07.** The
   step controller refused a step on `error > 1.0`, which is false for NaN, so a step through a
   field that is not a number was *accepted*: the clock became NaN, no stop condition can be met

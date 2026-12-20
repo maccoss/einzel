@@ -9809,3 +9809,29 @@ Two findings from Stage 1 that bear on the spec:
   and pictures, previews or figures of merit of a packet of several species, refused as before.
   `docs/device-templates.md`, "Two masses in the trap"; `docs/numerics.md`, "A packet of several
   masses".
+
+- **The coarser cell size `einzel estimate` suggests delivers the saving it promises.** The mesh
+  rounds each axis up to a power of two, so the estimate says which slightly coarser request costs
+  much less, and by how much. Two things made that wrong, and neither touched a solve.
+
+  | | promised | delivered | now |
+  | --- | --- | --- | --- |
+  | cross-section, 100 x 1 mm at 0.26 mm | 3.3x | 2.0x | 2.0x |
+  | cross-section, 100.1 x 40 mm at 0.26 mm | 4.0x | 1.99x | 3.98x |
+  | volume, 635 x 48 x 384.3 mm at 1 mm | 7.9x | 3.94x | 7.86x |
+
+  **The first was a copy of the mesh's rule.** The estimate counted a cross-section's nodes with
+  its own rounding, which let an axis fall to one interval where the mesh takes no fewer than
+  four. It was known: the copy's remarks said it waited on the plane having one shared rule, which
+  it has had since 2026-12-07 (`PlaneMesh`), and nothing went back to it. The fix was on a
+  September branch that was never merged, found when old branches were being cleared out.
+
+  **The second was in the printing, and volumes had it too.** The size was worked out to the last
+  digit, checked, and then printed to three figures: 1.501172 mm, where an axis halves, as 1.5,
+  where it does not. The size is now rounded up to what is printed and the saving worked out at
+  that. The existing test could not see it, since its boundary is 1.5 exactly. The note also said
+  "three such roundings" of a mesh with two axes.
+
+  `MeshCliffTests`: the rows above, and 400 boxes flat and deep in round and awkward sizes, 381 of
+  which are offered a coarser mesh and all of which get what they were told. Four faults put back,
+  each failing a test. No mesh and no number from a run moves.

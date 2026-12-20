@@ -2312,8 +2312,8 @@ public static class EstimateCommand
     /// <para>
     /// <b>The cost of a mesh is a step function of the cell size.</b> Each axis rounds its
     /// own interval count up to a power of two, so a request landing just over a power of
-    /// two pays double on that axis - and the node count is the product of three such
-    /// roundings. A 635 x 48 x 350 mm analyzer at a requested 1 mm gets 1025 x 65 x 513
+    /// two pays double on that axis - and the node count is the product of one such
+    /// rounding an axis. A 635 x 48 x 350 mm analyzer at a requested 1 mm gets 1025 x 65 x 513
     /// nodes at 0.62 x 0.75 x 0.68 mm: <b>34.2 M where the request implies 10.7 M</b>.
     /// </para>
     /// <para>
@@ -2358,29 +2358,26 @@ public static class EstimateCommand
 
         // Every request at which some axis drops a power of two, evaluated exactly rather
         // than reasoned about: the boundary is where extent / h is a power of two, and a
-        // candidate sitting on it lands the wrong side by a rounding. The margin is what a
-        // first version left out, which made the suggestion a no-op - 1.24 mm was offered
-        // against a 1 mm request and produced the identical mesh.
+        // candidate sitting on it can land the wrong side by a rounding. A first version did
+        // not ask, which made the suggestion a no-op - 1.24 mm was offered against a 1 mm
+        // request and produced the identical mesh.
         //
         // The cheapest candidate wins rather than the nearest, and it is bounded: spacings
         // differ by at most 2:1 by construction, so the coarsest candidate is at most twice
         // the largest spacing and no axis can drop more than a couple of powers. The
         // resulting node count and ratio are both reported, so the trade is on the page
         // rather than implied.
+        //
+        // And each is the size as it will be printed, rounded up: the reader asks for the three
+        // figures on the page, and rounding to the nearest put 1.501 mm on it as 1.5, which is
+        // below the boundary and left that axis as it was under a promise of half.
         var best = worst.NodeCount;
         var at = 0.0;
 
         foreach (var spacing in worst.Spacing)
         {
-            var candidate = 2.0 * spacing * (1.0 + 1e-9);
-
-            // A volume asks the rule its grid is built by, rather than this file's own copy of
-            // it: that copy allowed one interval an axis where the grid allows no fewer than
-            // two, so a thin axis was costed at two nodes where the grid builds three, and the
-            // promised saving came out half again too large.
-            var nodes = extents.Length == 3
-                ? Core.Numerics.VolumeMesh.Nodes(extents[0], extents[1], extents[2], candidate)
-                : NodesAt(extents, candidate);
+            var candidate = AsPrinted(2.0 * spacing);
+            var nodes = NodesAt(extents, candidate);
 
             if (nodes < best)
             {
@@ -2392,12 +2389,14 @@ public static class EstimateCommand
         var achieved = string.Join(
             " x ", worst.Spacing.Select(m => (m * 1e3).ToString("G3", Inv)));
 
+        var roundings = extents.Length == 2 ? "two" : "three";
+
         var note = string.Create(
             Inv,
             $"The mesh is {achieved} mm against a requested {worst.RequestedCell * 1e3:G3} mm, "
             + $"because each axis rounds its interval count up to a power of two - finer than "
             + $"asked for on every axis, never coarser, with the node count the product of "
-            + $"three such roundings.");
+            + $"{roundings} such roundings.");
 
         if (at <= 0.0 || best >= worst.NodeCount)
         {
@@ -2520,33 +2519,39 @@ public static class EstimateCommand
             + (share >= 1.0 ? ", so it will not fit here." : ", which leaves little room.");
     }
 
-    /// <summary>How many nodes a requested cell size produces over a plane's extents.</summary>
+    /// <summary>How many nodes a requested cell size produces over a solve's extents.</summary>
     /// <remarks>
-    /// <para>
-    /// The grid's rule, restated: each axis takes the interval count that covers its extent at
-    /// the requested size, rounded up to a power of two, and the node count is one more than
-    /// that per axis.
-    /// </para>
-    /// <para>
-    /// <b>Planes only.</b> A volume asks <c>VolumeMesh</c>, which is the rule its grid is built
-    /// by. This restatement still allows one interval an axis where the plane grid allows no
-    /// fewer than four, so it too can be wrong on a thin axis; bringing the plane under one
-    /// shared rule belongs with the plane's own node limit, which does not exist yet.
-    /// </para>
+    /// The rule the grid is built by, called rather than restated. This file had a copy of it
+    /// that allowed one interval an axis, where a plane grid takes no fewer than four and a
+    /// volume no fewer than two, so an axis already at its minimum was counted as halving and
+    /// the saving came out too large: 3.3x promised and 2.0x delivered on a 100 by 1 mm plane.
     /// </remarks>
-    private static long NodesAt(IReadOnlyList<double> extents, double cell)
+    private static long NodesAt(double[] extents, double cell)
     {
-        var nodes = 1L;
-
-        foreach (var extent in extents)
+        if (extents.Length == 3)
         {
-            var needed = Math.Max(1.0, Math.Ceiling(extent / cell));
-            var intervals = (long)Math.Pow(2.0, Math.Ceiling(Math.Log2(needed)));
-
-            nodes *= intervals + 1;
+            return Core.Numerics.VolumeMesh.Nodes(extents[0], extents[1], extents[2], cell);
         }
 
-        return nodes;
+        var (x, y) = Core.Numerics.PlaneMesh.Counts(extents[0], extents[1], cell);
+
+        return Core.Numerics.PlaneMesh.Product(x, y);
+    }
+
+    /// <summary>A cell size rounded up to the three figures of millimeters it is printed in.</summary>
+    /// <param name="cell">A cell size, in meters.</param>
+    /// <returns>The size the printed text reads back as, in meters, no smaller than asked.</returns>
+    /// <remarks>
+    /// A size three figures already hold is left alone: the comparison allows a billionth, since
+    /// 1.5 mm worked out from a spacing is 1.5 to a rounding.
+    /// </remarks>
+    private static double AsPrinted(double cell)
+    {
+        var millimeters = cell * 1e3;
+        var unit = Math.Pow(10.0, Math.Floor(Math.Log10(millimeters)) - 2.0);
+        var rounded = Math.Ceiling(millimeters / unit * (1.0 - 1e-9)) * unit;
+
+        return double.Parse(rounded.ToString("G3", Inv), Inv) / 1e3;
     }
 
     /// <summary>Invariant formatting, because a basis line travels.</summary>
