@@ -160,6 +160,10 @@ public static class SectionRenderer
         /// </remarks>
         public (double Low, double High)? PotentialRange { get; init; }
 
+        /// <summary>What a reading of the field may count for in that range; null takes each as it is.</summary>
+        /// <remarks>Supplied with <see cref="Field"/> by a caller that knows what the electrodes hold.</remarks>
+        public FieldReading? Reading { get; init; }
+
         /// <summary>
         /// The density peak the contour decades are measured from, or null to take it
         /// from this frame.
@@ -370,6 +374,7 @@ public static class SectionRenderer
                 field,
                 at,
                 plan?.PotentialRange,
+                plan?.Reading,
                 plane,
                 spec,
                 minU,
@@ -680,6 +685,7 @@ public static class SectionRenderer
         IElectrostaticField field,
         double atSeconds,
         (double Low, double High)? range,
+        FieldReading? reading,
         SectionPlane plane,
         RenderSpec spec,
         double minU,
@@ -708,16 +714,7 @@ public static class SectionRenderer
         }
         else
         {
-            foreach (var value in values)
-            {
-                if (!double.IsFinite(value))
-                {
-                    continue;
-                }
-
-                low = Math.Min(low, value);
-                high = Math.Max(high, value);
-            }
+            Widen(values, plane, minU, minV, stepU, stepV, atSeconds, reading, ref low, ref high);
         }
 
         if (!double.IsFinite(low) || high - low <= 0.0)
@@ -1099,6 +1096,7 @@ public static class SectionRenderer
     /// <param name="spec">What would be drawn.</param>
     /// <param name="field">The field, already built.</param>
     /// <param name="instants">The instants to cover, in seconds.</param>
+    /// <param name="reading">What a reading may count for, or null to take each as it is.</param>
     /// <returns>The lowest and highest potential over all of them, or null if none.</returns>
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
     /// <remarks>
@@ -1118,7 +1116,8 @@ public static class SectionRenderer
         CompiledModel model,
         RenderSpec spec,
         IElectrostaticField field,
-        IReadOnlyList<double> instants)
+        IReadOnlyList<double> instants,
+        FieldReading? reading = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(spec);
@@ -1152,20 +1151,47 @@ public static class SectionRenderer
 
         foreach (var instant in instants)
         {
-            foreach (var value in Contours.Sample(
-                plane, minU, minV, stepU, stepV, Columns, rows, Sampler(field, instant)))
+            var values = Contours.Sample(
+                plane, minU, minV, stepU, stepV, Columns, rows, Sampler(field, instant));
+
+            Widen(values, plane, minU, minV, stepU, stepV, instant, reading, ref low, ref high);
+        }
+
+        return double.IsFinite(low) && high > low ? (low, high) : null;
+    }
+
+    /// <summary>Widens a range of potentials over a sampled plane.</summary>
+    private static void Widen(
+        double[,] values, SectionPlane plane,
+        double minU, double minV, double stepU, double stepV,
+        double atSeconds, FieldReading? reading, ref double low, ref double high)
+    {
+        for (var i = 0; i < values.GetLength(0); i++)
+        {
+            for (var j = 0; j < values.GetLength(1); j++)
             {
-                if (!double.IsFinite(value))
+                var value = values[i, j];
+
+                // Asked only of a reading that would widen the range, which is few of them.
+                if (!double.IsFinite(value) || (low <= value && value <= high))
                 {
                     continue;
+                }
+
+                if (reading is not null)
+                {
+                    value = reading(plane.At(minU + (i * stepU), minV + (j * stepV)), atSeconds, value);
+
+                    if (!double.IsFinite(value))
+                    {
+                        continue;
+                    }
                 }
 
                 low = Math.Min(low, value);
                 high = Math.Max(high, value);
             }
         }
-
-        return double.IsFinite(low) && high > low ? (low, high) : null;
     }
 
     /// <summary>The samples up to an instant, with the last one landing exactly on it.</summary>

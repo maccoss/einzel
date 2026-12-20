@@ -272,6 +272,28 @@ and answers at t = 0 through it without failing — which is how a section, a so
 summed field and a diffusive run have each ended up describing an arbitrary moment of an RF
 cycle. Zero is still the instant drawn; what differs is that it is chosen.
 
+**The lines are spread over what the field reaches on that plane**, in twelve even steps. Two
+things had put lines where there is no field. The range was taken from the readings as they came,
+and a cell or so inside metal the interpolant carries the outside field on past what anything
+holds: 778 V at the top of the C-trap, whose rods hold 500, and 1,401 V in the TIMS tunnel, whose
+rings hold 60 and whose RF is an analytic element. And it ran out to every electrode's potential,
+where the C-trap's negative rods are above and below the plane. So the C-trap drew seven lines of
+twelve, two of them fragments inside its rods. A reading now counts only for what the electrodes
+can give at that point (`FieldProbe.HeldToApplied`, the bound `einzel render surface` uses), and
+the levels run over the plane's own range. Every shipped template with electrodes draws all
+twelve. `render section`, `render animation` and a cutting plane take their ranges the same way.
+
+**Never closer together than a thirteenth of the highest potential in the picture**, or of the whole
+range where that is less, as it is for an instrument floated to a kilovolt with no ground in it. Across the
+middle of the einzel lens the plane is inside the 500 V tube and varies by under a volt; twelve
+lines over that would draw a field where there is next to none. There the levels are whole steps from
+ground, and that plane has no line.
+
+**Not bounded: a model with an analytic field.** Nothing says how high one can go, so only a
+reading inside metal is corrected. Between the TIMS tunnel's rings, outside its bore, the analytic RF
+goes on growing to 1,379 V, and the lines are spread over that, few of them in the bore. That is the
+field the model declares there.
+
 ### A potential scale that bends where the electrodes do
 
 **Twelve levels spaced evenly across the potential range draw nothing of a low-voltage
@@ -1234,14 +1256,12 @@ WPF window kept exactly that rule in a comment in its code-behind. The swatch is
 ends and that is the whole reason it is used.
 
 **One row per span actually drawn**, which is a wrinkle the legend exposed rather than
-created: the equipotentials anchor on the solved field's extremes and the metal on the peak
-each electrode reaches, and contour levels are chosen inside the domain so they generally do
-not reach the electrodes. Where the two agree to a rounding there is one row saying
-`potential`; where they differ there are two, `field` and `electrodes`, because one number
-for both would describe a ramp neither layer uses. **Whether the two layers should share a
-span is a separate question about the picture** - "anchored once across everything shown" is
-the rule this viewport states elsewhere - and changing it would move every still, so it is
-recorded here rather than done under a legend fix.
+created. Where the field's range and the peak each electrode reaches agree to a rounding
+there is one row saying `potential`; where they differ there are two, `field` and
+`electrodes`, because one number for both would describe a ramp neither layer uses. They
+differed on most templates while the field's range included readings inside metal (above). Held
+to what the electrodes hold they are the same number, and two rows are left for a model with an
+analytic field, or a sequence whose first phase holds more than was declared.
 
 ### The five panels, and the two that run the model
 
@@ -1508,8 +1528,7 @@ the bar's decisions are `CutControl`, tested without a window.
 
 **The colors are the legend's.** The plane is on the scale the electrodes are painted on, and it
 is lit evenly, so a color on it can be read off the bar below. The legend then has one potential
-row. The scene's own range is wider where the interpolant was read beside metal (778 V on the
-C-trap, whose rods hold 500), and colors run out to that would leave the plane pale. Metal the
+row. The equipotentials on it are spread over what this plane has. Metal the
 plane passes through is drawn dark, a shade that still leans to its potential's hue. A click on it
 names the electrode, as a click on its surface does.
 

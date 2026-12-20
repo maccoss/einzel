@@ -285,31 +285,47 @@ public static class CuttingPlane
         return meshes;
     }
 
-    /// <summary>The equipotentials on the plane, at the levels the scene's are drawn at.</summary>
-    internal static List<PictureLine> Equipotentials(ViewportCut cut, ViewportOutcome scene, double span, double? knee)
+    /// <summary>The equipotentials on the plane, spaced over what the field reaches on it.</summary>
+    /// <remarks>
+    /// Over this plane's own range and not the scene's, whose lines are on z = 0: what the
+    /// electrodes reach somewhere else is nothing a line here can show.
+    /// </remarks>
+    /// <param name="cut">The plane.</param>
+    /// <param name="span">The volts the ends of its colors stand for.</param>
+    /// <param name="reach">The volts a full set of lines is spread over (<see cref="ViewportCommand.LineReach"/>).</param>
+    /// <param name="knee">The scale's knee, or null.</param>
+    internal static List<PictureLine> Equipotentials(ViewportCut cut, double span, double reach, double? knee)
     {
         var lines = new List<PictureLine>();
-
-        if (scene.LowestPotentialVolts is not { } low || scene.HighestPotentialVolts is not { } high || !(high > low))
-        {
-            return lines;
-        }
 
         var surface = cut.Surface;
         int nu = surface.Across.Count, nv = surface.Deep.Count;
         var values = new double[nu, nv];
+        double low = double.PositiveInfinity, high = double.NegativeInfinity;
 
         for (var i = 0; i < nu; i++)
         {
             for (var j = 0; j < nv; j++)
             {
                 values[i, j] = Hole(surface, (i * nv) + j) ? double.NaN : surface.Drawn(i, j);
+
+                if (double.IsFinite(values[i, j]))
+                {
+                    low = Math.Min(low, values[i, j]);
+                    high = Math.Max(high, values[i, j]);
+                }
             }
+        }
+
+        // Not the solve's rounding, on a plane midway between opposite potentials.
+        if (!(high - low > SurfaceCommand.NoiseFloor * surface.ReferenceScale))
+        {
+            return lines;
         }
 
         var lifted = cut.OffsetMm + Forward(cut, Hair(surface));
 
-        foreach (var level in ViewportCommand.LevelValues(Math.Max(low, -span), Math.Min(high, span), knee))
+        foreach (var level in ViewportCommand.LevelValues(Math.Max(low, -span), Math.Min(high, span), reach, knee))
         {
             // Darker than the color it lies on, which is the same color.
             var (r, g, b) = ColorRamp.Diverging(Shading.Fraction(level, span, knee));
@@ -349,9 +365,7 @@ public static class CuttingPlane
     /// <summary>The potential either way of ground that the ends of the plane's colors stand for, in volts.</summary>
     /// <remarks>
     /// What the electrodes reach, where the field is only theirs: a field with no charge in it is
-    /// nowhere outside what its boundary holds, and the plane is held to that. The scene's own
-    /// range is wider where the interpolant was read beside or inside metal - on the C-trap 778 V
-    /// for rods that hold 500 - and colors run out to it would leave the plane pale. With an
+    /// nowhere outside what its boundary holds, and the plane is held to that. With an
     /// analytic element in the model there is no such bound, and it is the wider of the two.
     /// <para>
     /// The electrodes are painted by their declared potentials and the plane is the field at the

@@ -403,6 +403,11 @@ on a coarse grid — coarse is enough, because the extremes of a Laplace solutio
 its boundaries, and this is a range rather than a contour. Fixed once, the contours move
 because the field moves.
 
+A reading counts toward that range, and a single section's, only for what the electrodes can give
+where it was read: inside metal the interpolant is past anything applied, and levels spread over
+that are levels the field never reaches (`docs/shell.md`, "The field is drawn as equipotentials on a
+slice").
+
 ### A diffusive model is animated as a moving density
 
 RND-8 forbids drawing lines through a diffusive region, so an animation of one was

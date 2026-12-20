@@ -9667,3 +9667,46 @@ Two findings from Stage 1 that bear on the spec:
   size. A host made to read 12 s late reproduces it exactly (13 s, 20 lines, none measured). A
   line now comes every quarter of a second, and the wait is for two, since the first may have been
   composed before the measurement began. With the same late host it passes. No engine code changed.
+
+- **Equipotentials are spread over the potentials the field has, so a picture gets all its lines.**
+  Found while building the cutting plane and left for its own change: the C-trap drew seven of
+  twelve lines, some of them fragments inside its rods. Two causes. The range was the raw readings
+  on the plane, and since the field beside a conductor was fixed the interpolant carries the outside
+  field on inside metal, past what anything holds. And it ran out to every electrode's potential,
+  where the C-trap's negative rods are above and below the plane the lines are on.
+
+  | | electrodes reach | range before | lines before | after |
+  | --- | --- | --- | --- | --- |
+  | `c-trap` | 500 V | 778 | 7 | 12 |
+  | `paul-trap` | 400 | 425 | 7 | 12 |
+  | `quadrupole-rf` | 500 | 588 | 12 | 12 |
+  | `multipole-guide` | 300 | 346 | 12 | 12 |
+  | `linear-ion-trap` | 257 | 280 | 12 | 12 |
+  | `ion-funnel` | 120 | 186 | 12 | 12 |
+  | `linear-ion-trap-3d` | 15,000 | 16,856 | 18 | 18 |
+
+  **A reading counts for what the electrodes can give where it was read**
+  (`FieldProbe.HeldToApplied`), the bound `einzel render surface` has used since it was written, and
+  the levels run over what the plane reaches. The window, stills, `render section`, `render
+  animation` and a cutting plane are all on it; sections and animations are handed the field with the
+  bound, which also saves a section of a density its second solve. The legend has one potential row
+  on every model whose field is its electrodes' alone.
+
+  **All twelve on every plane was the first version, and an existing test of the cut said why not.**
+  Across the middle of the einzel lens the plane is inside the 500 V tube and the bore varies by 0.9 V;
+  twelve lines over that draw a field where there is next to none. Lines are never closer than a
+  thirteenth of the highest potential in the picture, which is where a field of one sign has them, and
+  on such a plane they are whole steps from ground, so they hold still as the plane is moved. **A review
+  found what that did to a floated instrument**: plates at 950 and 1000 V with no ground in the picture
+  had no line at all, the steps being 77 V. The step is taken from the whole range where that is less.
+
+  `EquipotentialRangeTests` (14 cases): five templates to their declared volts exactly, a plane at
+  ground midway between opposite plates, cuts, the lens's middle, the level rule by arithmetic, and
+  section and animation figures against ones drawn with the bound written out by hand. **Thirteen
+  deliberate breaks, each failing a test, one not at first**: the cut's guard against drawing the
+  solve's rounding, which no real cut reached, has a case made for it. The tutorial's lens section and
+  the linear ion trap guide's pictures are redrawn; the lens stills are the same pixels.
+
+  **Not bounded**: a model with an analytic field, where only a reading inside metal is corrected.
+  The TIMS templates' RF grows to 1,379 V and more between the rings, outside the bore, and their
+  lines are still spread over that.

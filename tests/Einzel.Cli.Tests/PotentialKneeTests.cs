@@ -143,9 +143,9 @@ public sealed class PotentialKneeTests(ITestOutputHelper output) : IDisposable
     {
         var even = Enumerable.Range(1, 12).Select(n => -15000.0 + (15280.0 * n / 13.0)).ToList();
 
-        Assert.Equal(even, ViewportCommand.LevelValues(-15000.0, 280.0, null));
+        Assert.Equal(even, ViewportCommand.LevelValues(-15000.0, 280.0, 15000.0, null));
 
-        var bent = ViewportCommand.LevelValues(-15000.0, 280.0, 26.0);
+        var bent = ViewportCommand.LevelValues(-15000.0, 280.0, 15000.0, 26.0);
 
         output.WriteLine(string.Join(", ", bent.Select(v => v.ToString("F1"))));
 
@@ -153,7 +153,7 @@ public sealed class PotentialKneeTests(ITestOutputHelper output) : IDisposable
         Assert.Equal([-195.0, -130.0, -65.0, 65.0, 130.0, 195.0], bent.Except(even).ToList());
 
         // A lower group past the picture's range adds nothing outside it.
-        Assert.DoesNotContain(ViewportCommand.LevelValues(-15000.0, 100.0, 26.0), v => v > 100.0);
+        Assert.DoesNotContain(ViewportCommand.LevelValues(-15000.0, 100.0, 15000.0, 26.0), v => v > 100.0);
     }
 
     /// <summary>
@@ -212,7 +212,7 @@ public sealed class PotentialKneeTests(ITestOutputHelper output) : IDisposable
         // And the bent picture still draws every evenly spaced level it can trace: nothing the
         // linear picture showed is taken away.
         var drawn = bent.Equipotentials.Select(e => e.PotentialVolts).ToList();
-        var walledEvenly = ViewportCommand.LevelValues(walledFloor, walledCeiling, null);
+        var walledEvenly = ViewportCommand.LevelValues(walledFloor, walledCeiling, 15000.0, null);
 
         Assert.True(walledEvenly.Count(v => drawn.Contains(v)) >= 10, "the evenly spaced levels are still drawn");
     }
