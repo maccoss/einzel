@@ -2151,13 +2151,21 @@ every other whatever their masses: isotopes ejected from a trap through the ones
 or a light ion overtaking a heavy one. What changes:
 
 - A species' `population` is how many ions its trajectories stand for, so it sets how hard
-  they push. Absent, each trajectory is one ion.
-- Species that share the model's source each get a draw of their own, the first keeping the
-  declared seed: with one draw an ion of every species would start at the same point.
+  they push. Absent, each trajectory is one ion. Zero is a species that is pushed and does
+  not push: a tracer, or with every species at zero the same packet with no push at all.
+- A species keeps the seed it declares, so it starts where it would with no space charge,
+  unless an earlier species has already used that seed, as species sharing the model's source
+  do. Then it gets a draw of its own, since with one draw an ion of each would start at the
+  same point, and the run names the species that were redrawn.
+- The push is softened at the mean spacing of the trajectories: of the whole packet, or of the
+  closest packed of the species' own clouds where that is less, so that two clouds launched
+  apart are not softened for the distance between them.
 - Two species of one point each, at one point, are refused: the force between them has no
   bound.
 - A species' flight time is still of one ion flown alone. Its cloud is what was flown in the
-  packet, and the run says so (`mixture.flown-together`), with the softening it used.
+  packet, and the run says so (`mixture.flown-together`), with the softening it used. The
+  estimate of a packet's own timing error and capacity is left out: one species is not the
+  packet.
 - `einzel estimate` bills the pairs of all the species' trajectories together.
 
 `pic` and `imageCharges` are written for a packet of one mass and are refused.
