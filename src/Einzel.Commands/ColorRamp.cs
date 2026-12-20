@@ -111,6 +111,47 @@ public static class ColorRamp
         (0.647, 0.075, 0.110),
     ];
 
+    /// <summary>The field-strength scale at eight points, evenly spaced from zero to one.</summary>
+    /// <remarks>
+    /// Pale yellow through orange to dark brown (ColorBrewer's YlOrBr), with lightness falling all the
+    /// way. A third ramp because the other two are taken: viridis by the flights' energy, which are
+    /// drawn over the plane, and blue-gray-red by potential, which the electrodes on the same plane
+    /// are painted in. And light at the weak end, because a filled plane where there is no field
+    /// should read as nothing there, against the white the picture is drawn on.
+    /// </remarks>
+    private static readonly (double R, double G, double B)[] Strong =
+    [
+        (1.000, 0.969, 0.737),
+        (0.996, 0.890, 0.569),
+        (0.996, 0.769, 0.310),
+        (0.996, 0.600, 0.161),
+        (0.925, 0.439, 0.078),
+        (0.800, 0.298, 0.008),
+        (0.600, 0.204, 0.016),
+        (0.400, 0.145, 0.024),
+    ];
+
+    /// <summary>The field-strength scale: pale where the field is weak, dark brown where it is strong.</summary>
+    /// <param name="fraction">Where on the scale, from zero to one.</param>
+    /// <returns>Red, green and blue, each from zero to one.</returns>
+    /// <remarks>Clamped, and NaN is the weak end, as <see cref="At"/> does it.</remarks>
+    public static (double R, double G, double B) Strength(double fraction)
+    {
+        if (double.IsNaN(fraction))
+        {
+            fraction = 0.0;
+        }
+
+        var scaled = Math.Clamp(fraction, 0.0, 1.0) * (Strong.Length - 1);
+        var lower = Math.Min((int)scaled, Strong.Length - 2);
+        var t = scaled - lower;
+
+        var a = Strong[lower];
+        var b = Strong[lower + 1];
+
+        return (a.R + ((b.R - a.R) * t), a.G + ((b.G - a.G) * t), a.B + ((b.B - a.B) * t));
+    }
+
     /// <summary>A diverging scale, blue through gray to red.</summary>
     /// <param name="fraction">Where on the scale, from zero to one.</param>
     /// <returns>Red, green and blue, each from zero to one.</returns>

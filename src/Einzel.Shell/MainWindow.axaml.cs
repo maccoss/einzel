@@ -1414,6 +1414,17 @@ public sealed partial class MainWindow : Window, IDisposable
             _cut.TurnRound();
             _ = _cutting.RequestAsync();
         };
+
+        var strength = this.FindControl<ToggleButton>("CutStrength")!;
+
+        strength.IsCheckedChanged += (_, _) =>
+        {
+            if (!_fillingCut)
+            {
+                _cut.ColorByStrength(strength.IsChecked == true);
+                _ = _cutting.RequestAsync();
+            }
+        };
     }
 
     /// <summary>Makes the cut now asked for and draws it.</summary>
@@ -1487,6 +1498,7 @@ public sealed partial class MainWindow : Window, IDisposable
             }
 
             this.FindControl<ComboBox>("CutPlane")!.SelectedItem = cut.Plane;
+            this.FindControl<ToggleButton>("CutStrength")!.IsChecked = _cut.ByStrength;
             this.FindControl<TextBlock>("CutText")!.Text = _cut.Text;
 
             var warned = this.FindControl<TextBlock>("CutWarned")!;

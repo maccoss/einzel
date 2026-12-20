@@ -286,6 +286,10 @@
         <Button x:Name="CutOtherSide" DockPanel.Dock="Right" Content="Other side" Margin="8,0,0,0"
                 Background="#E4E8EC" Foreground="#202830"
                 ToolTip.Tip="Keep the metal on the other side of the plane" />
+        <!-- The plane colored by how strong the field is, rather than by the potential. -->
+        <ToggleButton x:Name="CutStrength" DockPanel.Dock="Right" Content="Field strength" Margin="8,0,0,0"
+                      Background="#E4E8EC" Foreground="#202830"
+                      ToolTip.Tip="Color the plane by the strength of the electric field, on a logarithmic scale, instead of by the potential" />
         <TextBlock x:Name="CutText" DockPanel.Dock="Right" Width="104" FontSize="12" Foreground="#303840"
                    TextAlignment="Right" VerticalAlignment="Center" />
         <Slider x:Name="CutOffset" Margin="10,0" VerticalAlignment="Center"

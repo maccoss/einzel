@@ -3189,7 +3189,7 @@ public static class Program
             Console.Error.WriteLine(
                 "       [--width-px N] [--height-px N] [--see-through] [--hide <electrode>]...");
             Console.Error.WriteLine(
-                "       [--cut xy|xz|yz [--offset-mm d] [--cut-keeps positive|negative]]");
+                "       [--cut xy|xz|yz [--offset-mm d] [--cut-keeps positive|negative] [--cut-color potential|field]]");
             Console.Error.WriteLine(
                 "       [--no-scale] [--dry-run] [--json]");
 
@@ -3207,7 +3207,8 @@ public static class Program
         if (!TryPictureSize(options, "a still", out var width, out var height)
             || !TryChoiceFlag(options, "cut", ["xy", "xz", "yz"], out var cut, exact: true)
             || !TryNumberFlag(options, "offset-mm", "a number of millimeters", out var cutOffset)
-            || !TryChoiceFlag(options, "cut-keeps", ["positive", "negative"], out var keeps, exact: true))
+            || !TryChoiceFlag(options, "cut-keeps", ["positive", "negative"], out var keeps, exact: true)
+            || !TryChoiceFlag(options, "cut-color", ["potential", "field"], out var colored, exact: true))
         {
             return (int)ExitCode.ValidationFailure;
         }
@@ -3215,6 +3216,13 @@ public static class Program
         if (cut is null && cutOffset is not null)
         {
             Refuse(options, "offset-mm", "--offset-mm says where along its normal the cutting plane is, and there is no plane: give --cut xy, xz or yz with it");
+
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        if (cut is null && colored is not null)
+        {
+            Refuse(options, "cut-color", "--cut-color says what the cutting plane is colored by, and there is no plane: give --cut xy, xz or yz with it");
 
             return (int)ExitCode.ValidationFailure;
         }
@@ -3265,7 +3273,8 @@ public static class Program
             cut: cut,
             cutOffsetMm: cutOffset,
             camera: camera,
-            cutKeepsPositive: keeps is null ? null : keeps == "positive");
+            cutKeepsPositive: keeps is null ? null : keeps == "positive",
+            cutByStrength: colored == "field");
 
         if (options.Has("json"))
         {

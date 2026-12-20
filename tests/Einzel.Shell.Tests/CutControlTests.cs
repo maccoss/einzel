@@ -258,4 +258,46 @@ public sealed class CutControlTests : IDisposable
         Assert.Contains("657 V", bar.WarnedInFull, StringComparison.Ordinal);
         Assert.Contains("3 points", bar.WarnedInFull, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Coloring by strength is asked for like any other change, is kept when the plane is moved or
+    /// changed, and is what the cut made says.
+    /// </summary>
+    [Fact]
+    public void ColoringByStrengthIsAskedForAndKept()
+    {
+        var bar = new CutControl();
+        bar.Open(true);
+        Take(bar, Iso);
+
+        Assert.False(bar.Cut!.ByStrength);
+
+        var asked = bar.Asked;
+        bar.ColorByStrength(true);
+
+        Assert.Equal(asked + 1, bar.Asked);
+        Assert.True(bar.Owed);
+
+        Take(bar, Iso);
+
+        Assert.True(bar.Cut!.ByStrength);
+        Assert.NotNull(bar.Cut.StrengthScale);
+
+        bar.Move(10.0);
+        Take(bar, Iso);
+        Assert.True(bar.Cut!.ByStrength);
+
+        bar.Choose("xz");
+        Take(bar, Iso);
+        Assert.True(bar.Cut!.ByStrength);
+
+        // Asking for what is already so asks for nothing.
+        asked = bar.Asked;
+        bar.ColorByStrength(true);
+        Assert.Equal(asked, bar.Asked);
+
+        bar.ColorByStrength(false);
+        Take(bar, Iso);
+        Assert.False(bar.Cut!.ByStrength);
+    }
 }

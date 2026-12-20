@@ -42,7 +42,9 @@ public sealed class LegendRow
         // A bent scale is a different statement from a straight one with the same ends: the
         // middle of the swatch is no longer the middle of the range. Said on the row, with
         // the knee, rather than left to be inferred from contours bunched near ground.
-        Note = scale.Knee is { } knee
+        Note = scale.Strength
+            ? $"logarithmic, {ViewportCut.StrengthDecades:G} decades; a field stronger than {ScaleText.One(scale.High)} {scale.Unit} is drawn at the dark end"
+            : scale.Knee is { } knee
             ? $"arcsinh scale: linear within about ±{ScaleText.One(knee)} {scale.Unit}, logarithmic beyond"
             : string.Empty;
 
@@ -52,15 +54,19 @@ public sealed class LegendRow
             // would state a range nothing in the picture is drawn over.
             Low = string.Empty;
             High = ScaleText.One(scale.Low) + " " + scale.Unit;
-            Swatch = Solid(scale.Diverging);
+            Swatch = Solid(Ramp(scale));
         }
         else
         {
-            var (low, high) = ScaleText.Ends(scale.Low, scale.High);
+            // A logarithmic scale's ends are each written at their own size: the low end of a strength
+            // scale is a thousandth of the high one and would read as nothing on the high end's terms.
+            var (low, high) = scale.Strength
+                ? (ScaleText.One(scale.Low), ScaleText.One(scale.High))
+                : ScaleText.Ends(scale.Low, scale.High);
 
             Low = low;
             High = high + " " + scale.Unit;
-            Swatch = Gradient(scale.Diverging);
+            Swatch = Gradient(Ramp(scale));
         }
     }
 
@@ -96,14 +102,18 @@ public sealed class LegendRow
     /// <summary>The ramp itself, left to right.</summary>
     public IBrush Swatch { get; }
 
-    private static SolidColorBrush Solid(bool diverging)
+    /// <summary>The ramp a scale is painted on, as a function of the fraction along it.</summary>
+    private static Func<double, (double R, double G, double B)> Ramp(ColorScale scale) =>
+        scale.Strength ? ColorRamp.Strength : scale.Diverging ? ColorRamp.Diverging : ColorRamp.At;
+
+    private static SolidColorBrush Solid(Func<double, (double R, double G, double B)> ramp)
     {
-        var (r, g, b) = diverging ? ColorRamp.Diverging(0.5) : ColorRamp.At(0.5);
+        var (r, g, b) = ramp(0.5);
 
         return new SolidColorBrush(Color.FromRgb(Byte(r), Byte(g), Byte(b)));
     }
 
-    private static LinearGradientBrush Gradient(bool diverging)
+    private static LinearGradientBrush Gradient(Func<double, (double R, double G, double B)> ramp)
     {
         var brush = new LinearGradientBrush
         {
@@ -115,7 +125,7 @@ public sealed class LegendRow
         {
             var at = s / (double)(Stops - 1);
 
-            var (r, g, b) = diverging ? ColorRamp.Diverging(at) : ColorRamp.At(at);
+            var (r, g, b) = ramp(at);
 
             brush.GradientStops.Add(new GradientStop(
                 Color.FromRgb(Byte(r), Byte(g), Byte(b)), at));

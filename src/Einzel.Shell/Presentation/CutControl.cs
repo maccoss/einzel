@@ -40,6 +40,9 @@ public sealed class CutControl
     /// <summary>Where along its normal, in millimeters, or null for where the command layer puts it.</summary>
     public double? OffsetMm { get; private set; }
 
+    /// <summary>Whether the plane is to be colored by the field's strength rather than by the potential.</summary>
+    public bool ByStrength { get; private set; }
+
     /// <summary>The cut last made, or null when there is none to show.</summary>
     public ViewportCut? Cut { get; private set; }
 
@@ -111,6 +114,20 @@ public sealed class CutControl
         Asked++;
     }
 
+    /// <summary>Colors the plane by the field's strength, or by the potential again.</summary>
+    /// <param name="strength">Whether to color by the strength.</param>
+    /// <remarks>Kept across a change of plane or offset, as the side is: it is how the person wants to look.</remarks>
+    public void ColorByStrength(bool strength)
+    {
+        if (strength == ByStrength)
+        {
+            return;
+        }
+
+        ByStrength = strength;
+        Asked++;
+    }
+
     /// <summary>Keeps the other side's metal.</summary>
     public void TurnRound()
     {
@@ -141,7 +158,7 @@ public sealed class CutControl
             return () => null;
         }
 
-        var (plane, asked, kept, flip) = (Plane, OffsetMm, _keepsPositive, _flip);
+        var (plane, asked, kept, flip, strength) = (Plane, OffsetMm, _keepsPositive, _flip, ByStrength);
 
         return () =>
         {
@@ -153,7 +170,7 @@ public sealed class CutControl
                 offset = Math.Clamp(at, low, high);
             }
 
-            var cut = CuttingPlane.Make(scene, plane, offset);
+            var cut = CuttingPlane.Make(scene, plane, offset, strength);
 
             cut = kept is { } side
                 ? cut with { KeepsPositive = side, LinesOnPositive = !side }
