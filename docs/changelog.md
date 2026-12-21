@@ -9997,3 +9997,11 @@ Two findings from Stage 1 that bear on the spec:
   refuses. The tab now offers the command line's own words and reads them with its parser. And
   `SurfaceOutcome` gained `WarningCodes`, because the window may not reach the record a warning is
   serialized as and still has to say what qualifies the picture it shows.
+
+  **A review found the tab showing pictures of a model other than the one in the window, in two
+  ways, both fixed.** A surface drawn while the model was edited came up as current: the tree stays
+  open during a draw, and the mark that dates a picture was only put on one already shown. The tab
+  now counts edits and a draw asks when it ends whether any came since it started
+  (`AnEditDuringADrawDatesIt`). And opening another model left the last model's surface and status
+  in the tab; it is cleared now, and a draw of the last model that ends after the switch is not
+  shown. The second is window code with no test; neither was looked at in a live window.

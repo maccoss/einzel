@@ -1703,7 +1703,10 @@ byte for byte (`SurfaceTabTests`). What a person types is checked in `SurfaceVie
 a number of millimeters or nothing, and a refusal says what was typed. The height's two words are
 the command line's own (`SurfaceHeight.Spellings`). The line under the picture gives the plane, the
 height's range, and the codes of what qualifies it (`SurfaceOutcome.WarningCodes`). An edit marks a
-picture shown as of the model before it.
+picture shown as of the model before it - and so does an edit made while the picture is being drawn,
+since the tree stays open during a draw: the tab counts edits and a draw asks, when it ends, whether
+any came since it started (`SurfaceViewModel.EditedSince`). Opening another model clears the tab,
+and a draw of the last model that ends after that is not shown.
 
 **A drawing, not a turning view.** The view is chosen from the four the command names and drawn,
 at twice the tab's width in device pixels so it stays sharp when the panel is widened. A surface

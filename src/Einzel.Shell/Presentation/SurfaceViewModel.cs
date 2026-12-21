@@ -44,6 +44,23 @@ public sealed class SurfaceViewModel
     /// <summary>The view, one of <see cref="Views"/>.</summary>
     public string View { get; set; } = "iso";
 
+    /// <summary>How many edits the model has had while the tab has known it.</summary>
+    /// <remarks>
+    /// <b>Counted rather than flagged, because a draw runs in the background.</b> The tree stays
+    /// open while a surface is drawn, and an edit made then dates the picture the draw is about to
+    /// show, which a flag on the picture already shown cannot say: there is none yet. A draw notes
+    /// the count when it starts and asks <see cref="EditedSince"/> when it ends.
+    /// </remarks>
+    public int Edits { get; private set; }
+
+    /// <summary>Notes that the model has been edited.</summary>
+    public void NoteEdit() => Edits++;
+
+    /// <summary>Whether the model has been edited since a count was taken.</summary>
+    /// <param name="count"><see cref="Edits"/> when the draw started.</param>
+    /// <returns>True where the picture the draw gives is of an earlier model.</returns>
+    public bool EditedSince(int count) => Edits != count;
+
     /// <summary>What was asked for, or why it cannot be.</summary>
     /// <returns>The request, or null and a sentence saying what is wrong with what was typed.</returns>
     public (SurfaceRequest? Request, string? Problem) Request()

@@ -69,6 +69,8 @@ public sealed partial class MainWindow
         var width = (int)Math.Clamp(Math.Round(2.0 * Math.Max(room.Width, 200.0) * RenderScaling), 16, 8192);
         var height = (int)Math.Clamp(Math.Round(0.62 * width), 16, 8192);
 
+        var edits = _surface.Edits;
+
         _surfaceDrawing = true;
         this.FindControl<Button>("SurfaceDraw")!.IsEnabled = false;
         Text("SurfaceStatus", "drawing... the field is solved first, which on a volume model takes a while");
@@ -78,18 +80,30 @@ public sealed partial class MainWindow
             var drawn = await session.SurfaceAsync(request, _surface.View, width, height).ConfigureAwait(true);
             var bytes = await File.ReadAllBytesAsync(drawn.Artifact).ConfigureAwait(true);
 
+            // Another model was opened while this one was drawn: its tab is not this picture's.
+            if (!ReferenceEquals(session, _session))
+            {
+                return;
+            }
+
             using (var stream = new MemoryStream(bytes))
             {
                 (image.Source as IDisposable)?.Dispose();
                 image.Source = new Bitmap(stream);
             }
 
-            _surfaceShown = true;
-            Text("SurfaceStatus", SurfaceViewModel.Said(drawn) + " · " + drawn.Artifact);
+            // An edit made while it was drawn dates it at once; the next edit has nothing left to date.
+            var dated = _surface.EditedSince(edits);
+
+            _surfaceShown = !dated;
+            Text("SurfaceStatus", SurfaceViewModel.Said(drawn) + " · " + drawn.Artifact + (dated ? Dated : string.Empty));
         }
         catch (Exception refused)
         {
-            Text("SurfaceStatus", "Could not draw the surface: " + Reason(refused));
+            if (ReferenceEquals(session, _session))
+            {
+                Text("SurfaceStatus", "Could not draw the surface: " + Reason(refused));
+            }
         }
         finally
         {
@@ -99,13 +113,29 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>Says the picture shown is of the model before an edit.</summary>
+    /// <summary>Says the picture shown is of the model before an edit, and counts the edit for a draw under way.</summary>
     private void DateSurface()
     {
+        _surface.NoteEdit();
+
         if (_surfaceShown)
         {
             _surfaceShown = false;
             Text("SurfaceStatus", this.FindControl<SelectableTextBlock>("SurfaceStatus")!.Text + Dated);
         }
+    }
+
+    /// <summary>Clears the tab when another model is opened: its picture and status were of the last one.</summary>
+    /// <remarks>The plane, height and view chosen are kept, as how a person likes to look.</remarks>
+    private void ForgetSurface()
+    {
+        var image = this.FindControl<Image>("SurfacePicture")!;
+        var shown = image.Source as IDisposable;
+
+        image.Source = null;
+        shown?.Dispose();
+
+        _surfaceShown = false;
+        Text("SurfaceStatus", string.Empty);
     }
 }

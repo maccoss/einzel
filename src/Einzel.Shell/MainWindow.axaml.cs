@@ -553,6 +553,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _project = new ProjectViewModel(_session);
         _extensions = new ExtensionsViewModel(_session);
         AdoptPlots(_session);
+        ForgetSurface();
 
         Items("ResultsList", _results.Rows);
         Items("ResultsWarnings", _results.Warnings);

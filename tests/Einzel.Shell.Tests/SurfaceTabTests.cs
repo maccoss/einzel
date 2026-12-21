@@ -50,6 +50,27 @@ public sealed class SurfaceTabTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    /// <summary>
+    /// An edit made while a surface is drawn is known when the draw ends, so the picture is shown as
+    /// of an earlier model; one made before the draw started is not held against it.
+    /// </summary>
+    [Fact]
+    public void AnEditDuringADrawDatesIt()
+    {
+        var tab = new SurfaceViewModel();
+
+        tab.NoteEdit();
+
+        var started = tab.Edits;
+
+        Assert.False(tab.EditedSince(started));
+
+        tab.NoteEdit();
+
+        Assert.True(tab.EditedSince(started));
+        Assert.False(tab.EditedSince(tab.Edits));
+    }
+
     /// <summary>The choices reach the request as the command spells them.</summary>
     [Fact]
     public void TheChoicesReachTheRequest()
