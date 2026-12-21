@@ -3185,7 +3185,11 @@ public static class Program
                 "usage: einzel render still <model.json> [--out <file.png>] "
                 + "[--view " + string.Join("|", ViewportPicture.Views.Keys) + "]");
             Console.Error.WriteLine(
-                "       [--width-px N] [--height-px N] [--see-through] [--hide <electrode>]... [--cut xy|xz|yz [--offset-mm d]]");
+                "       [--camera az,el,x,y,z,half-width,half-height]");
+            Console.Error.WriteLine(
+                "       [--width-px N] [--height-px N] [--see-through] [--hide <electrode>]...");
+            Console.Error.WriteLine(
+                "       [--cut xy|xz|yz [--offset-mm d] [--cut-keeps positive|negative] [--cut-lines positive|negative]]");
             Console.Error.WriteLine(
                 "       [--no-scale] [--dry-run] [--json]");
 
@@ -3202,7 +3206,9 @@ public static class Program
 
         if (!TryPictureSize(options, "a still", out var width, out var height)
             || !TryChoiceFlag(options, "cut", ["xy", "xz", "yz"], out var cut, exact: true)
-            || !TryNumberFlag(options, "offset-mm", "a number of millimeters", out var cutOffset))
+            || !TryNumberFlag(options, "offset-mm", "a number of millimeters", out var cutOffset)
+            || !TryChoiceFlag(options, "cut-keeps", ["positive", "negative"], out var keeps, exact: true)
+            || !TryChoiceFlag(options, "cut-lines", ["positive", "negative"], out var lines, exact: true))
         {
             return (int)ExitCode.ValidationFailure;
         }
@@ -3212,6 +3218,43 @@ public static class Program
             Refuse(options, "offset-mm", "--offset-mm says where along its normal the cutting plane is, and there is no plane: give --cut xy, xz or yz with it");
 
             return (int)ExitCode.ValidationFailure;
+        }
+
+        if (cut is null && keeps is not null)
+        {
+            Refuse(options, "cut-keeps", "--cut-keeps says which side of the cutting plane keeps its metal, and there is no plane: give --cut xy, xz or yz with it");
+
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        if (cut is null && lines is not null)
+        {
+            Refuse(options, "cut-lines", "--cut-lines says which face of the cutting plane the equipotentials are drawn on, and there is no plane: give --cut xy, xz or yz with it");
+
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        StillCamera? camera = null;
+
+        if (options.Value("camera") is { } spelled)
+        {
+            if (named is not null)
+            {
+                Refuse(options, "camera", "--camera and --view both say where to look from: give one", "leave --view out; a camera names its own angles");
+
+                return (int)ExitCode.ValidationFailure;
+            }
+
+            // Each number by the command line's own reader, as every number it is given is read.
+            var words = spelled.Split(',');
+            var numbers = words.Select(w => CommandNumber.Parses(w.Trim(), out var n) ? n : double.NaN).ToList();
+
+            if (!StillCamera.TryFrom(numbers, out camera, out var problem, words))
+            {
+                Refuse(options, "camera", problem!, "for example --camera -32,24,0,0,0,40,25, which the window's Save picture writes for you");
+
+                return (int)ExitCode.ValidationFailure;
+            }
         }
 
         var root = options.PathValue(PathOption.Project) ?? InferProjectRoot(modelPath);
@@ -3228,7 +3271,10 @@ public static class Program
             scale: !options.Has("no-scale"),
             hide: [.. options.Values("hide").OfType<string>()],
             cut: cut,
-            cutOffsetMm: cutOffset);
+            cutOffsetMm: cutOffset,
+            camera: camera,
+            cutKeepsPositive: keeps is null ? null : keeps == "positive",
+            cutLinesPositive: lines is null ? null : lines == "positive");
 
         if (options.Has("json"))
         {
@@ -3238,7 +3284,8 @@ public static class Program
         Console.Out.WriteLine(outcome.Written ? $"wrote {outcome.Artifact}" : $"would write {outcome.Artifact}");
 
         Console.Out.WriteLine(
-            $"{outcome.Width} by {outcome.Height} px, {outcome.View} view"
+            $"{outcome.Width} by {outcome.Height} px, "
+            + (outcome.Camera is null ? $"{outcome.View} view" : "from the camera given")
             + (outcome.SeeThrough ? ", conductors translucent" : string.Empty)
             + $"; {outcome.Electrodes} electrodes, {outcome.FieldLevels} equipotential levels, "
             + $"{outcome.Trajectories} trajectories, {outcome.DensityShells} density contours"

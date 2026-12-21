@@ -686,7 +686,8 @@ correctly empty of metal. The plane is moved with a render spec's `plane` block.
 ## `render still` - the viewport's picture, as a PNG
 
 ```bash
-einzel render still models/mirror.json --view iso --width-px 1600 --height-px 1000 [--see-through] [--hide <electrode>]... [--cut xy|xz|yz [--offset-mm d]] [--no-scale] [--out f.png] [--json]
+einzel render still models/mirror.json --view iso --width-px 1600 --height-px 1000 [--see-through] [--hide <electrode>]... [--cut xy|xz|yz [--offset-mm d] [--cut-keeps positive|negative] [--cut-lines positive|negative]] [--no-scale] [--out f.png] [--json]
+einzel render still models/mirror.json --camera -32,24,48,0,0,30,20 [...]
 ```
 
 A shaded three-dimensional raster, headless, and **the picture the interactive viewport
@@ -694,6 +695,22 @@ shows** rather than one like it. That is the whole reason it exists: an agent co
 every analysis the window runs and could not see what the window shows, so a person
 looking at a viewport and an agent reasoning about the same model were looking at
 different things (AGT-2's missing half).
+
+**A camera as well as a named view.** `--camera` takes where the camera looks from, in degrees
+of azimuth and elevation, the point at the middle of the picture, and the half-width and
+half-height of the region shown, in millimeters (`StillCamera`). It is what the window's
+**Save picture...** writes for the view on the screen, turned and zoomed by hand, and the
+journal keeps the line: a view a person turned to by hand had no command spelling before, which
+is the gap Amendment 25 names. The region, not a zoom and a pan, because a zoom and a pan are
+laid over a frame fitted to one scene and mean another picture after an edit, where a region in
+millimeters means the same one. At the window's shape the still's matrix is the window's to a
+rounding across and up the screen; at another shape it shows the least more that holds the
+whole region. The depth is the still's own, measured from the scene, so nothing falls past the
+near or far plane after a turn about one end (`StillCameraTests`). `--cut-keeps` names the side
+of a cut that keeps its metal, which the window's **Other side** turns round; without it the
+side away from the viewer is kept, as before. `--cut-lines` names the face the equipotentials are
+drawn on: the window keeps the face it first opened toward however the camera turns afterwards, so
+seen from the other side the face is not the one a still would choose, and a saved picture names it.
 
 **The drawn bundle is the flown bundle.** Each drawn ion goes through the gas the model
 declares, on the collision stream `einzel run` gives the ion of that index, so it ends where

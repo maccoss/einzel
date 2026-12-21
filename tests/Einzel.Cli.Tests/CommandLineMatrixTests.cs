@@ -119,6 +119,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["height-px"] = ("64", "1000px"),
         ["hide"] = ("center", "middle"),
         ["cut"] = ("xy", "zz"),
+        ["cut-keeps"] = ("negative", "inward"),
+        ["cut-lines"] = ("positive", "outward"),
+        ["camera"] = ("30,20,0,0,0,40,25", "30,20,0,0,0,40"),
         ["width-px"] = ("64", "+64"),
         ["view"] = ("top", "upward"),
         ["height"] = ("energy", "tall"),
@@ -167,6 +170,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         // The scaffolded reflectron is a formula and has no electrode to hide.
         [("render still", "hide")] = ["{root}/models/lens.json", "--dry-run"],
         [("render still", "offset-mm")] = ["{root}/models/lens.json", "--dry-run", "--cut", "xy"],
+        [("render still", "cut-keeps")] = ["{root}/models/lens.json", "--dry-run", "--cut", "xy"],
+        [("render still", "cut-lines")] = ["{root}/models/lens.json", "--dry-run", "--cut", "xy"],
         [("render surface", "height-mm-per-ev")] = [Model, "--dry-run", "--box-mm", "0,0,10,10", "--height", "energy"],
     };
 

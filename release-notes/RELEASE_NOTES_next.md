@@ -16,6 +16,14 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   axisCrossing` does the same with no study file to write first.
 - A run that steps a density with no sequence now writes its arrival spectrum beside its result, as
   a sequenced one did.
+- **Save picture...** in the window writes the picture on the screen to a PNG, turned and zoomed as
+  it is. The journal keeps the command that draws it again: `einzel render still` takes the view as
+  `--camera`, which side of a cut keeps its metal as `--cut-keeps`, and which face its lines are on as
+  `--cut-lines`. A hidden electrode's own name hides it alone, so `--hide lens` leaves
+  `lens-ground` drawn.
+- Clicking an electrode marks it in the picture: the others fade and a box goes round it. Under the
+  picture, a key says what the colors of the crosses where flights stopped mean, with how many of
+  each.
 
 ## Bug Fixes
 

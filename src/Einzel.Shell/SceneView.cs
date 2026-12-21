@@ -174,7 +174,7 @@ public sealed class SceneView : OpenGlControlBase
 
             if (Scene is { } scene)
             {
-                var recomposed = ViewportPicture.Compose(scene, value, _hidden, _cut);
+                var recomposed = ViewportPicture.Compose(scene, value, _hidden, _cut, _selected);
 
                 // The density may have moved on since the scene was measured, and it is the
                 // one layer a watch replaces - so it is carried over rather than reset.
@@ -208,6 +208,31 @@ public sealed class SceneView : OpenGlControlBase
             RequestNextFrameRendering();
         }
     }
+
+    private volatile ElectrodeHolding? _selected;
+
+    /// <summary>The electrode clicked, which the picture marks; null for none.</summary>
+    /// <remarks>
+    /// The others are drawn faded and a box is drawn round it (<see cref="ViewportPicture.Compose"/>),
+    /// so only the metal and the box are composed and uploaded again, as for hiding one.
+    /// </remarks>
+    public ElectrodeHolding? SelectedElectrode
+    {
+        get => _selected;
+        set
+        {
+            _selected = value;
+            _metalChanged = true;
+            RequestNextFrameRendering();
+        }
+    }
+
+    /// <summary>What the camera shows, as a still can be told it; null before anything is drawn.</summary>
+    /// <returns>The camera at the viewport's own shape.</returns>
+    public StillCamera? StillCamera() =>
+        _camera is { } camera && Bounds is { Width: > 0.0, Height: > 0.0 } bounds
+            ? camera.Still(bounds.Width / bounds.Height)
+            : null;
 
     private volatile ViewportCut? _cut;
 
@@ -405,7 +430,7 @@ public sealed class SceneView : OpenGlControlBase
             return;
         }
 
-        _picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden, _cut);
+        _picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden, _cut, _selected);
         _drawnHidden = _hidden;
         _drawnCut = _cut;
         _metalChanged = false;
@@ -612,7 +637,7 @@ public sealed class SceneView : OpenGlControlBase
 
         _scene = scene;
 
-        var picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden, _cut);
+        var picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden, _cut, _selected);
 
         foreach (var layer in picture)
         {
@@ -659,12 +684,12 @@ public sealed class SceneView : OpenGlControlBase
 
         var hidden = _hidden;
         var cut = _cut;
-        var composed = ViewportPicture.Compose(scene, ConductorOpacity, hidden, cut);
+        var composed = ViewportPicture.Compose(scene, ConductorOpacity, hidden, cut, _selected);
         var picture = _picture.ToArray();
 
         for (var i = 0; i < picture.Length && i < _uploaded.Count; i++)
         {
-            if (picture[i].Name is "field" or "paths" or "ends" or "stops" or "rims" or "cut" or "conductors" && Find(composed, picture[i].Name) is { } layer)
+            if (picture[i].Name is "field" or "paths" or "ends" or "stops" or "rims" or "selection" or "cut" or "conductors" && Find(composed, picture[i].Name) is { } layer)
             {
                 Release(api, _uploaded[i]);
                 _uploaded[i] = Upload(api, layer);

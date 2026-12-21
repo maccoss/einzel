@@ -36,7 +36,7 @@ public sealed record PictureLine(
     IReadOnlyList<double> PointsMm, double R, double G, double B, IReadOnlyList<double>? SegmentColors = null);
 
 /// <summary>One layer of a composed picture, drawn whole before the next.</summary>
-/// <param name="Name">What the layer is: field, paths, ends, stops, rims, cut, conductors or density.</param>
+/// <param name="Name">What the layer is: field, paths, ends, stops, rims, selection, cut, conductors or density.</param>
 /// <param name="Meshes">Its surfaces.</param>
 /// <param name="Lines">Its polylines.</param>
 /// <param name="Alpha">How opaque it is, from zero to one.</param>
@@ -222,9 +222,13 @@ public static class ViewportPicture
     /// side of it goes, the potential on it is drawn in color, and the equipotentials are drawn
     /// on it where they were drawn on the plane z = 0.
     /// </param>
+    /// <param name="selected">
+    /// The electrode a person clicked, or null. The others are drawn faded toward the background and
+    /// a box is drawn round it, so its own colors - which stand for its potential - are not changed.
+    /// </param>
     /// <returns>
-    /// The field, the paths, the marks, the rims of open ends, the cutting plane, the conductors
-    /// and the density, as layers.
+    /// The field, the paths, the marks, the rims of open ends, the box round the selected electrode,
+    /// the cutting plane, the conductors and the density, as layers.
     /// </returns>
     /// <remarks>
     /// <para>
@@ -246,14 +250,18 @@ public static class ViewportPicture
     /// </para>
     /// </remarks>
     public static IReadOnlyList<PictureLayer> Compose(
-        ViewportOutcome outcome, double conductorOpacity = 1.0, IReadOnlySet<string>? hidden = null, ViewportCut? cut = null)
+        ViewportOutcome outcome,
+        double conductorOpacity = 1.0,
+        IReadOnlySet<string>? hidden = null,
+        ViewportCut? cut = null,
+        ElectrodeHolding? selected = null)
     {
         ArgumentNullException.ThrowIfNull(outcome);
 
         var opacity = Math.Clamp(conductorOpacity, 0.0, 1.0);
         var knee = outcome.PotentialKneeVolts;
         var span = cut is null ? 0.0 : CutSpan(outcome, cut);
-        var rims = Rims(outcome, hidden);
+        var rims = Rims(outcome, hidden, selected);
         IReadOnlyList<PictureLine> paths = Paths(outcome);
         var ends = EndMarks(outcome);
         var stops = StopMarks(outcome);
@@ -277,9 +285,10 @@ public static class ViewportPicture
             new PictureLayer("paths", [], paths, 1.0, WritesDepth: true),
             new PictureLayer("ends", [], ends, 1.0, WritesDepth: true),
             new PictureLayer("stops", [], stops, 1.0, WritesDepth: true),
+            new PictureLayer("selection", [], Selection(outcome, hidden, selected), 1.0, WritesDepth: true),
             new PictureLayer("rims", [], cut is null ? rims : CuttingPlane.Clip(cut, rims), 1.0, WritesDepth: true),
             new PictureLayer("cut", cut is null ? [] : CuttingPlane.Meshes(cut, hidden, span, knee), [], 1.0, WritesDepth: true),
-            new PictureLayer("conductors", Conductors(outcome, hidden, cut), [], opacity, WritesDepth: opacity >= 1.0),
+            new PictureLayer("conductors", Conductors(outcome, hidden, cut, selected), [], opacity, WritesDepth: opacity >= 1.0),
             new PictureLayer("density", Density(outcome), [], DensityOpacity, WritesDepth: false),
         ]);
     }
@@ -766,6 +775,11 @@ public static class ViewportPicture
     /// </summary>
     /// <param name="outcome">What the command layer produced.</param>
     /// <param name="hidden">Names of electrodes left out, or null for none.</param>
+    /// <param name="selected">
+    /// The electrode clicked, or null: the others' outlines are faded as their faces are
+    /// (<see cref="Faded"/>), since seen along a cross-section's length the outlines are all of them
+    /// there is.
+    /// </param>
     /// <returns>
     /// One line for each rim of each drawn conductor (<see cref="ConductorSurface.RimsMm"/>);
     /// none for a picture of closed surfaces.
@@ -801,7 +815,8 @@ public static class ViewportPicture
     /// edges are what is left to read its shape by.
     /// </para>
     /// </remarks>
-    public static IReadOnlyList<PictureLine> Rims(ViewportOutcome outcome, IReadOnlySet<string>? hidden = null)
+    public static IReadOnlyList<PictureLine> Rims(
+        ViewportOutcome outcome, IReadOnlySet<string>? hidden = null, ElectrodeHolding? selected = null)
     {
         ArgumentNullException.ThrowIfNull(outcome);
 
@@ -817,7 +832,7 @@ public static class ViewportPicture
                 continue;
             }
 
-            var (r, g, b) = ColorRamp.Diverging(Shading.Fraction(conductor, span, knee));
+            var (r, g, b) = Unselected(ColorRamp.Diverging(Shading.Fraction(conductor, span, knee)), conductor, selected);
 
             foreach (var rim in conductor.RimsMm)
             {
@@ -849,7 +864,272 @@ public static class ViewportPicture
         return hidden is null || hidden.Count == 0 ? drawn : [.. drawn.Where(c => !hidden.Contains(c.Name))];
     }
 
-    private static List<PictureMesh> Conductors(ViewportOutcome outcome, IReadOnlySet<string>? hidden, ViewportCut? cut)
+    /// <summary>How far toward the background the electrodes not selected are drawn, from zero to one.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The others fade, and the one clicked keeps its color.</b> An electrode's color stands for
+    /// its potential, so tinting the selected one to mark it would draw a voltage it does not hold,
+    /// beside a legend that says what the colors mean. Fading the rest toward the white they are
+    /// drawn on says "not this one" without saying anything about volts.
+    /// </para>
+    /// <para>
+    /// Most of the way, because the light takes half of a face's color however it is drawn: in the
+    /// window at two thirds, the trap's gray plates went from 67 to 105 of 255 and the plate clicked
+    /// could not be told from the rest. At 0.85 a faded electrode is still there to see the selected
+    /// one against, and is plainly not the one that was clicked.
+    /// </para>
+    /// </remarks>
+    public const double Faded = 0.85;
+
+    /// <summary>A conductor's color, faded toward the background where another electrode is selected.</summary>
+    /// <remarks>
+    /// One rule for its faces and its outlines: a cross-section seen along its length is drawn as
+    /// outlines alone, and there the outlines are all the fading has to work on.
+    /// </remarks>
+    private static (double R, double G, double B) Unselected(
+        (double R, double G, double B) color, ConductorSurface conductor, ElectrodeHolding? selected)
+    {
+        if (selected is null || IsSelected(conductor, selected))
+        {
+            return color;
+        }
+
+        var (gr, gg, gb) = ColorRamp.Ground;
+
+        return (color.R + (Faded * (gr - color.R)), color.G + (Faded * (gg - color.G)), color.B + (Faded * (gb - color.B)));
+    }
+
+    /// <summary>The color of the box round the electrode clicked.</summary>
+    /// <remarks>
+    /// <b>A color nothing else in the picture is drawn in.</b> The box lies on the edges of the
+    /// electrode it marks, and in the picture's ink it could not be told from the darkened rims along
+    /// the same edges. Magenta is on neither ramp - the diverging one runs blue to white to red, and
+    /// viridis purple to yellow through blue and green - and is none of the three stop marks.
+    /// </remarks>
+    public static readonly (double R, double G, double B) Highlight = (0.85, 0.0, 0.80);
+
+    /// <summary>Whether a conductor is part of the electrode selected.</summary>
+    /// <param name="conductor">The surface.</param>
+    /// <param name="selected">The electrode, or null for none.</param>
+    /// <returns>True where it is; false where nothing is selected.</returns>
+    /// <remarks>
+    /// By element and name together: a name need be unique only within one solve, and two elements
+    /// may each have a <c>plate</c>. A board's pieces and a mirror image are one electrode and are
+    /// all selected.
+    /// </remarks>
+    public static bool IsSelected(ConductorSurface conductor, ElectrodeHolding? selected)
+    {
+        ArgumentNullException.ThrowIfNull(conductor);
+
+        return selected is not null
+            && conductor.Holding is { } holding
+            && holding.Element == selected.Element
+            && string.Equals(holding.Name, selected.Name, StringComparison.Ordinal);
+    }
+
+    /// <summary>A box round each part of the selected electrode, in <see cref="Highlight"/>.</summary>
+    /// <param name="outcome">What the command layer measured.</param>
+    /// <param name="hidden">Names of electrodes left out, or null for none.</param>
+    /// <param name="selected">The electrode clicked, or null.</param>
+    /// <returns>
+    /// The twelve edges of each box, as four lines a box; none where nothing is selected or the
+    /// selected electrode is not drawn.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// <b>A box as well as the fading</b>, because an electrode drawn inside others - a rod behind
+    /// a housing, a ring of a stack seen end on - can be clicked through a cut and then not be found
+    /// again once the cursor moves. The box is drawn with depth, before the metal and before the
+    /// rims, and stood off the metal by <see cref="BoxStandoff"/> so it is not drawn on the
+    /// electrode's own edges.
+    /// </para>
+    /// <para>
+    /// <b>One box for each part that touches no other</b>: a printed board's pieces lie end to end
+    /// and are one box, and a mirror image across the instrument is a second box rather than one
+    /// spanning everything between the two.
+    /// </para>
+    /// </remarks>
+    public static IReadOnlyList<PictureLine> Selection(
+        ViewportOutcome outcome, IReadOnlySet<string>? hidden, ElectrodeHolding? selected)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        if (selected is null)
+        {
+            return [];
+        }
+
+        var boxes = new List<(double[] Low, double[] High)>();
+
+        foreach (var conductor in Shown(outcome, hidden))
+        {
+            if (!IsSelected(conductor, selected) || conductor.VerticesMm.Count < 3)
+            {
+                continue;
+            }
+
+            double[] low = [double.MaxValue, double.MaxValue, double.MaxValue];
+            double[] high = [double.MinValue, double.MinValue, double.MinValue];
+
+            for (var i = 0; i + 2 < conductor.VerticesMm.Count; i += 3)
+            {
+                for (var axis = 0; axis < 3; axis++)
+                {
+                    low[axis] = Math.Min(low[axis], conductor.VerticesMm[i + axis]);
+                    high[axis] = Math.Max(high[axis], conductor.VerticesMm[i + axis]);
+                }
+            }
+
+            boxes.Add((low, high));
+        }
+
+        // Parts whose boxes meet are one part: merged until no two meet.
+        for (var merged = true; merged;)
+        {
+            merged = false;
+
+            for (var a = 0; a < boxes.Count && !merged; a++)
+            {
+                for (var b = a + 1; b < boxes.Count && !merged; b++)
+                {
+                    if (Meet(boxes[a], boxes[b]))
+                    {
+                        boxes[a] = (
+                            [.. Enumerable.Range(0, 3).Select(i => Math.Min(boxes[a].Low[i], boxes[b].Low[i]))],
+                            [.. Enumerable.Range(0, 3).Select(i => Math.Max(boxes[a].High[i], boxes[b].High[i]))]);
+                        boxes.RemoveAt(b);
+                        merged = true;
+                    }
+                }
+            }
+        }
+
+        var (r, g, b2) = Highlight;
+        var lines = new List<PictureLine>(4 * boxes.Count);
+
+        foreach (var (tight, wide) in boxes)
+        {
+            // Stood off the metal by a share of the box's longest side, so its edges are in free
+            // space and not on the electrode's own edges, where which of the two is drawn depends
+            // on the last bit of each one's depth.
+            var standoff = BoxStandoff * Math.Max(Math.Max(wide[0] - tight[0], wide[1] - tight[1]), wide[2] - tight[2]);
+            double[] low = [tight[0] - standoff, tight[1] - standoff, tight[2] - standoff];
+            double[] high = [wide[0] + standoff, wide[1] + standoff, wide[2] + standoff];
+
+            // A box with no thickness along an axis - a sheet - is still drawn, as its outline.
+            double X(int i) => i == 0 ? low[0] : high[0];
+            double Y(int i) => i == 0 ? low[1] : high[1];
+            double Z(int i) => i == 0 ? low[2] : high[2];
+
+            // The bottom and top rings, and two of the uprights as part of a third line; the other two uprights.
+            lines.Add(new PictureLine(
+                [X(0), Y(0), Z(0), X(1), Y(0), Z(0), X(1), Y(1), Z(0), X(0), Y(1), Z(0), X(0), Y(0), Z(0),
+                 X(0), Y(0), Z(1), X(1), Y(0), Z(1), X(1), Y(1), Z(1), X(0), Y(1), Z(1), X(0), Y(0), Z(1)],
+                r, g, b2));
+            lines.Add(new PictureLine([X(1), Y(0), Z(0), X(1), Y(0), Z(1)], r, g, b2));
+            lines.Add(new PictureLine([X(1), Y(1), Z(0), X(1), Y(1), Z(1)], r, g, b2));
+            lines.Add(new PictureLine([X(0), Y(1), Z(0), X(0), Y(1), Z(1)], r, g, b2));
+        }
+
+        return lines;
+    }
+
+    /// <summary>How far the box stands off the electrode it marks, as a share of the box's longest side.</summary>
+    /// <remarks>
+    /// <b>Off the metal, because on it the box was drawn dashed.</b> Drawn on the electrode's own
+    /// edges, a line and the faces meeting there have the same depth to a rounding, and which is
+    /// drawn changes from pixel to pixel: in the window the box came out as a dashed line along a
+    /// plate. Three percent is clear of that at any size and still reads as the electrode's own box.
+    /// </remarks>
+    public const double BoxStandoff = 0.03;
+
+    /// <summary>Whether two boxes meet, allowing a millionth of the larger one's size for rounding.</summary>
+    private static bool Meet((double[] Low, double[] High) a, (double[] Low, double[] High) b)
+    {
+        var size = 0.0;
+
+        for (var i = 0; i < 3; i++)
+        {
+            size = Math.Max(size, Math.Max(a.High[i] - a.Low[i], b.High[i] - b.Low[i]));
+        }
+
+        var slack = 1e-6 * size;
+
+        for (var i = 0; i < 3; i++)
+        {
+            if (a.Low[i] > b.High[i] + slack || b.Low[i] > a.High[i] + slack)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>One entry of the key to the marks where flights stopped.</summary>
+    /// <param name="Label">What the color means, in a word or two.</param>
+    /// <param name="R">Red, zero to one.</param>
+    /// <param name="G">Green, zero to one.</param>
+    /// <param name="B">Blue, zero to one.</param>
+    /// <param name="Count">How many drawn flights ended that way.</param>
+    public sealed record StopKeyEntry(string Label, double R, double G, double B, int Count);
+
+    /// <summary>What the colors of the marks where flights stopped mean, for those the picture has.</summary>
+    /// <param name="outcome">What is on screen, or null when nothing is.</param>
+    /// <returns>
+    /// Arrived, lost and unfinished, in that order, each only where a drawn flight ended that way;
+    /// empty where no flight is drawn.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// <b>The colors of the stop marks are three categories, and a category with no key is a
+    /// guess.</b> Green, red and amber read as good, bad and a warning to most people and to nobody
+    /// as "the integrator stopped first". The legend's other rows are ramps standing for numbers; this
+    /// one is the meaning of each mark's color, with how many flights it is on.
+    /// </para>
+    /// <para>
+    /// Counted over the flights drawn, which is what the marks are on, and decided here from the same
+    /// <see cref="PathEnd"/> the marks are colored by, so the key and the marks cannot disagree.
+    /// </para>
+    /// </remarks>
+    public static IReadOnlyList<StopKeyEntry> StopKey(ViewportOutcome? outcome)
+    {
+        if (outcome?.Ends is null)
+        {
+            return [];
+        }
+
+        var counts = new int[3];
+
+        foreach (var path in outcome.Trajectories)
+        {
+            if (path.PointsMm.Count == 0 || path.PointsMm[^1].Count < 3)
+            {
+                continue;
+            }
+
+            counts[path.End switch { PathEnd.Arrived => 0, PathEnd.Lost => 1, _ => 2 }]++;
+        }
+
+        var key = new List<StopKeyEntry>(3);
+
+        void Add(int i, string label, (double R, double G, double B) color)
+        {
+            if (counts[i] > 0)
+            {
+                key.Add(new StopKeyEntry(label, color.R, color.G, color.B, counts[i]));
+            }
+        }
+
+        Add(0, "arrived", Arrived);
+        Add(1, "lost", Lost);
+        Add(2, "unfinished", Unfinished);
+
+        return key;
+    }
+
+    private static List<PictureMesh> Conductors(
+        ViewportOutcome outcome, IReadOnlySet<string>? hidden, ViewportCut? cut, ElectrodeHolding? selected)
     {
         var drawn = Drawn(outcome);
         var span = Shading.Span(drawn);
@@ -860,7 +1140,7 @@ public static class ViewportPicture
         // the highest potential does not repaint the rest.
         foreach (var conductor in Shown(outcome, hidden))
         {
-            var (r, g, b) = ColorRamp.Diverging(Shading.Fraction(conductor, span, knee));
+            var (r, g, b) = Unselected(ColorRamp.Diverging(Shading.Fraction(conductor, span, knee)), conductor, selected);
 
             var mesh = new PictureMesh(conductor.VerticesMm, conductor.Normals, conductor.Triangles, r, g, b);
 

@@ -129,6 +129,12 @@
                       ToolTip.Tip="Drag a rectangle over the picture to enlarge that part. Holding Ctrl while dragging does the same." />
         <ToggleButton x:Name="PictureOnly" Content="Picture only" MinWidth="104"
                       ToolTip.Tip="Hide the panels either side and give the picture the whole window" />
+        <!--
+          The picture as it is on the screen, written to a PNG by `einzel render still` with the
+          camera spelled out - so the view turned and zoomed by hand is a command line too.
+        -->
+        <Button x:Name="SavePicture" Content="Save picture..." MinWidth="110"
+                ToolTip.Tip="Write the picture as it is on the screen to a PNG (einzel render still --camera). The journal records the command that draws it again." />
         <Border Width="1" Background="#3A3A3A" />
         <ToggleButton x:Name="Transparent" Content="See through metal" MinWidth="150" />
         <ToggleButton x:Name="CutOpen" Content="Cut" MinWidth="52"
@@ -284,6 +290,32 @@
                    TextAlignment="Right" VerticalAlignment="Center" />
         <Slider x:Name="CutOffset" Margin="10,0" VerticalAlignment="Center"
                 AutomationProperties.Name="Cutting plane position" />
+      </DockPanel>
+
+      <!--
+        What the colors of the crosses where flights stopped mean. Three categories rather than a
+        ramp, so a swatch and a word each, with how many drawn flights ended that way; the
+        entries and colors are ViewportPicture.StopKey's, which colors the crosses too.
+      -->
+      <DockPanel x:Name="StopKeyBar" DockPanel.Dock="Bottom" Margin="10,0,10,4" IsVisible="False">
+        <TextBlock DockPanel.Dock="Left" Width="78" Text="flights end" FontSize="11"
+                   Foreground="#707880" VerticalAlignment="Center" />
+        <ItemsControl x:Name="StopKey">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="shell:StopKeyRow">
+              <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,14,0">
+                <TextBlock Text="+" FontSize="14" FontWeight="Bold" Foreground="{Binding Swatch}"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Text}" FontSize="11" Foreground="#303840" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </DockPanel>
 
       <ItemsControl x:Name="Legend" DockPanel.Dock="Bottom" Margin="10,6" IsVisible="False">

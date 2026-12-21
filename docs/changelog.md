@@ -9904,3 +9904,51 @@ Two findings from Stage 1 that bear on the spec:
 
   **Not done**: two parameters at once, and the other studies from the window. `docs/rendering.md`,
   "`render plot`"; `docs/shell.md`, "Plots of the stored run, and a tab that scans".
+
+- **The window's picture can be saved as it is on the screen, the electrode clicked is marked,
+  and the stop marks have a key.** Three things a person in the window could not do.
+
+  **A still takes a camera.** A still took a named view only, so a view turned and zoomed by hand
+  had no command spelling - the gap Amendment 25 names, recorded as not built since the turn about
+  the cursor landed. `einzel render still --camera az,el,x,y,z,hw,hh` takes the angles and the
+  region shown: the point at the middle of the picture and its half-width and half-height in
+  millimeters (`StillCamera`), read off the window's camera by `ViewportCamera.Still`. The region
+  and not a zoom and a pan, because those are laid over a frame fitted to one scene and mean
+  another picture after an edit. At the window's shape the still's matrix is the window's to
+  1e-12 across and up the screen, for a camera turned about a point, zoomed and moved; at another
+  shape every corner of the window's region is inside the still and one touches its edge; turned
+  half round one end of a 100 mm rod, every corner of the rod is between the near and far planes.
+  `--cut-keeps positive|negative` names the side of a cut that keeps its metal, which the window's
+  **Other side** turns round; without it a still keeps the side away from the viewer, as before.
+
+  **Save picture...** writes the viewport at its own size in device pixels through that command,
+  with what is hidden, cut and seen through, and journals the line. Run again, the line writes the
+  same PNG byte for byte (`SavePictureTests`). **The first version did not**: it drew inside the
+  fields the session holds for its redraws, and a field added up from held ones is within the
+  solve's tolerance of a fresh one and says so on the picture, so the two files differed. A save
+  is solved afresh now.
+
+  **The electrode clicked is marked without changing its color**: an electrode's color stands for
+  its potential, so the others are drawn 0.85 of the way to the background
+  (`ViewportPicture.Faded`) and a magenta box goes round the one clicked, one box for parts that meet - a
+  board's pieces - and one each for parts apart, a mirror image. By element and name together.
+  **The crosses where flights stopped have a key** under the picture, the three colors with how
+  many drawn flights ended each way (`ViewportPicture.StopKey`), from the same `PathEnd` the
+  crosses are colored by.
+
+  `StillCameraTests` (17 cases), `ViewportSelectionTests` (4), `SavePictureTests` (2). Not looked
+  at in a live window yet.
+
+  **A review found four ways the saved picture or the mark could differ from the window, all
+  fixed.** The window keeps the face of a cut its lines are drawn on from when the cut was opened,
+  and a still chose it afresh from its own camera, so a view turned past the plane saved its lines
+  on the other face: `--cut-lines positive|negative` names the face, and the journal writes it.
+  Outlines were not faded with the faces, and a cross-section seen along its length is drawn as its
+  outlines alone, so there selecting an electrode faded nothing; one rule colors both now. `--hide`
+  read a name as a stem as well, so the line the window journals for hiding `lens` also hid
+  `lens-ground` from the saved file: an electrode's own name hides it alone, and a name no electrode
+  has is still a stem. And a picture saved after a watch is the model's own instant, not the
+  watched frame, since a still has no spelling for an instant of somebody's run; the status line
+  now says so. Each has a test, and five deliberate breaks each fail one: the face not set, the
+  session dropping it, outlines unfaded, a name read only as a stem, and the refusal of
+  `--cut-lines` without `--cut` removed.

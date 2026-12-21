@@ -3878,9 +3878,14 @@ stack, and `render still --hide` and its `holdings` are the same two on the comm
 layer and mesh it is on, which is the first half of picking an electrode; a drag turns about that
 point, a dragged box or a double click enlarges a part, and the picture can take the whole
 window. Checked by closed forms and the rasterizer's own picture in tests and by simulated mouse
-in a live window (`docs/shell.md`, "A turn is about what the cursor is on"). Not built: free
-rotation with roll, a continuous spin, and a still from the window's own camera (a still takes a
-named view only, so a view turned by hand has no command spelling, the gap Amendment 25 names).
+in a live window (`docs/shell.md`, "A turn is about what the cursor is on"). ~~A still from the
+window's own camera (a still took a named view only, so a view turned by hand had no command
+spelling, the gap Amendment 25 names)~~ - **done, 2026-12-20**: `render still --camera` takes
+the region shown and the angles, the window's **Save picture...** writes it, and the journaled
+line draws the same PNG byte for byte (`StillCameraTests`, `SavePictureTests`). The electrode
+clicked is marked in the picture - the others fade, a box goes round it - and the crosses where
+flights stopped have a key under the picture (`ViewportSelectionTests`); neither yet looked at in
+a live window. Not built: free rotation with roll and a continuous spin.
 ~~A cross-section looked at straight along z showed no metal at all~~ - found
 2026-12-11 (`render still --view side` on `rectilinear-trap`: its conductors are prisms with no
 end caps, and an uncapped wall seen end-on has no area) and fixed the next day: each prism's
