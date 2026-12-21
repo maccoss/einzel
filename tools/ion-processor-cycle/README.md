@@ -146,6 +146,35 @@ quenches at the RF's zero crossing, so either its zero is not the model's - the 
 waveform it refers to is not stated - or the model is missing something that makes a zero
 better in the instrument. Recorded as open. The staggered order helps either way.
 
+**The series again, with the RF switched off at its peak** (`settle=9250.0`) and the entrance
+closed after injection:
+
+| m/z | RF, V peak to peak | at the detector | 6σ along the axis | model FWHM | paper, deconvolved |
+| --- | --- | --- | --- | --- | --- |
+| 195 | 250 | 65 | 2.16 mm | 2.64 ns | 1.75 ns |
+| 195 | 500 | 92 | 2.23 mm | 2.20 ns | 1.42 ns |
+| 195 | 750 | 93 | 2.13 mm | 1.83 ns | 1.28 ns (its simulation 1.2) |
+| 195 | 1000 | 92 | 1.68 mm | 1.96 ns | 1.22 ns |
+| 524 | 500 | 77 | 1.02 mm | 3.80 ns | 3.0 ns |
+| 524 | 1000 | 95 | 1.88 mm | 2.81 ns | 2.58 ns |
+| 524 | 1500 | 95 | 2.04 mm | 3.42 ns | 2.38 ns |
+| 524 | 1750 | 93 | 2.88 mm | 2.06 ns | 2.3 ns (its simulation 2.5 at 1250) |
+| 1522 | 750 | 48 | 25.5 mm | 16.2 ns | 5.65 ns |
+| 1522 | 1000 | 61 | 28.7 mm | 22.5 ns | 5.27 ns |
+| 1522 | 1500 | 70 | 28.6 mm | 34.9 ns | 5.1 ns |
+| 1522 | 2000 | 69 | 25.9 mm | 11.9 ns | 4.9 ns |
+
+**For m/z 195 and 524 the model now narrows with RF amplitude as the paper does and lands within
+0.9 to 1.6 times its widths**, the ratio largest for m/z 195. At 96 ions a point's FWHM carries a
+scatter of roughly 15 to 20 percent, which is the size of the zigzag in the m/z 524 series.
+
+**m/z 1522 is not gathered at the slot** in either batch: the extracted ions are spread over
+25 to 29 mm. The heavy ions enter the low-pressure region late, mostly 2 to 4 ms into the cycle,
+and an ion of m/z 1522 loses only about 4 percent of its energy a collision with nitrogen,
+against about 30 percent for m/z 195, so in the 2 ms left at 2×10⁻³ mbar its axial swing falls
+only to about a third. The paper mentions a second capillary for admitting more gas to the
+low-pressure region "if required"; runs with more settling time and with more gas test this.
+
 **m/z 1522 fails**, and the reason is the cycle, not the device: 44 to 48 of 96 ions left
 backward through the entrance. During transfer the high-pressure region sits 1.5 V above the
 entrance aperture, which was left at ground, and heavy ions, held weakly by the RF, find that
