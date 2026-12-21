@@ -101,6 +101,13 @@ public sealed record ColorScale(
     /// is one value on one color and not a gradient across a range nothing is drawn over.
     /// </remarks>
     public bool IsSingleValue => Low == High;
+
+    /// <summary>
+    /// Whether the row is the field-strength scale (<see cref="ColorRamp.Strength"/>), which is
+    /// sequential and logarithmic: a value <c>E</c> sits at <c>log(E / Low) / log(High / Low)</c> of
+    /// the bar, and one stronger than <see cref="High"/> at its end.
+    /// </summary>
+    public bool Strength { get; init; }
 }
 
 /// <summary>
@@ -388,6 +395,23 @@ public static class ViewportPicture
         // reader to go looking for the difference between them. The WIDER is reported, so
         // nothing drawn falls outside the scale that is stated.
         var wider = Math.Max(field, metal);
+
+        // Cut open and colored by the field's strength: the electrodes keep their potential scale,
+        // and the plane has its own.
+        if (cut is { ByStrength: true })
+        {
+            if (metal > 0.0)
+            {
+                scales.Add(new ColorScale("electrodes", "V", -metal, metal, Diverging: true, knee));
+            }
+
+            if (cut.StrengthScale is { } strength)
+            {
+                scales.Add(new ColorScale("field strength", "V/m", strength.Low, strength.High, Diverging: false) { Strength = true });
+            }
+
+            return scales;
+        }
 
         // Cut open, the plane is most of what is colored, and it and the lines on it have one span.
         if (cut is not null)

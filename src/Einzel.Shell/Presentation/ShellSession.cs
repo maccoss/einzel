@@ -772,6 +772,7 @@ public sealed class ShellSession
             + string.Concat(hidden.Select(name => " --hide " + Quoted(name)))
             + (picture.Cut is { } cut
                 ? string.Create(CultureInfo.InvariantCulture, $" --cut {cut.Plane} --offset-mm {cut.OffsetMm:R} --cut-keeps {keeps} --cut-lines {lines}")
+                    + (cut.ByStrength ? " --cut-color field" : string.Empty)
                 : string.Empty)
             + " --out " + Quoted(destination),
             entry: null);
@@ -793,8 +794,36 @@ public sealed class ShellSession
                 cutOffsetMm: picture.Cut?.OffsetMm,
                 camera: picture.Camera,
                 cutKeepsPositive: picture.Cut?.KeepsPositive,
+                cutByStrength: picture.Cut?.ByStrength ?? false,
                 cutLinesPositive: picture.Cut?.LinesOnPositive).Artifact;
         });
+    }
+
+    /// <summary>Draws the potential on a plane as height above it, as <c>einzel render surface</c> does.</summary>
+    /// <param name="request">The plane, the offset, what the height is and whether it is a cycle mean.</param>
+    /// <param name="view">One of <see cref="SurfaceCommand.Views"/>.</param>
+    /// <param name="width">The picture's width, in pixels, 16 to 8192.</param>
+    /// <param name="height">Its height.</param>
+    /// <returns>What was drawn; its PNG is where the command writes one by default, the project's figures.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    /// <remarks>
+    /// Recorded as the command line that draws it, with no <c>--out</c>, because the picture is
+    /// written where that line writes it: running the line again writes the same file. The journal
+    /// is reconciled and the line recorded on the caller's thread, and the field is solved in the
+    /// background and afresh, as for a saved picture.
+    /// </remarks>
+    public Task<SurfaceOutcome> SurfaceAsync(SurfaceRequest request, string view, int width, int height)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        Journal.Reconcile();
+
+        Record(SurfaceViewModel.Command(Quoted(Journal.ModelPath), request, view, width, height), entry: null);
+
+        var path = Journal.ModelPath;
+
+        return Task.Run(() => SurfaceCommand.Execute(
+            path, PlotCommand.ProjectOf(path), request, view, width, height));
     }
 
     /// <summary>What the status line says once a picture is saved.</summary>

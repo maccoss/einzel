@@ -286,6 +286,10 @@
         <Button x:Name="CutOtherSide" DockPanel.Dock="Right" Content="Other side" Margin="8,0,0,0"
                 Background="#E4E8EC" Foreground="#202830"
                 ToolTip.Tip="Keep the metal on the other side of the plane" />
+        <!-- The plane colored by how strong the field is, rather than by the potential. -->
+        <ToggleButton x:Name="CutStrength" DockPanel.Dock="Right" Content="Field strength" Margin="8,0,0,0"
+                      Background="#E4E8EC" Foreground="#202830"
+                      ToolTip.Tip="Color the plane by the strength of the electric field, on a logarithmic scale, instead of by the potential" />
         <TextBlock x:Name="CutText" DockPanel.Dock="Right" Width="104" FontSize="12" Foreground="#303840"
                    TextAlignment="Right" VerticalAlignment="Center" />
         <Slider x:Name="CutOffset" Margin="10,0" VerticalAlignment="Center"
@@ -603,6 +607,51 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </ScrollViewer>
+          </DockPanel>
+        </TabItem>
+
+        <!--
+          The potential on a plane drawn as height above it, SIMION's potential-energy view. The
+          picture is `einzel render surface`'s, written where that command writes it and shown
+          here; the line the journal keeps draws it again. A drawing, not a turning view: a view
+          is chosen from the list and drawn.
+        -->
+        <TabItem Header="Surface">
+          <DockPanel Margin="8,6">
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="54,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,0,0,6">
+              <TextBlock Grid.Row="0" Text="Plane" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                <ComboBox x:Name="SurfacePlane" MinWidth="110" MinHeight="28" FontSize="12" Padding="8,2"
+                          AutomationProperties.Name="Plane to draw the potential on" />
+                <TextBlock Text="at" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                <TextBox x:Name="SurfaceOffset" Width="76" MinHeight="26" Padding="6,2" FontSize="12"
+                         VerticalAlignment="Center" VerticalContentAlignment="Center" Watermark="middle"
+                         AutomationProperties.Name="Offset of the plane along its normal, in millimeters" />
+                <TextBlock Text="mm" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              </StackPanel>
+
+              <TextBlock Grid.Row="1" Text="Height" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                <ComboBox x:Name="SurfaceHeightBox" MinWidth="110" MinHeight="28" FontSize="12" Padding="8,2"
+                          AutomationProperties.Name="What the height stands for"
+                          ToolTip.Tip="potential: volts; energy: the potential energy of the model's ion, in eV" />
+                <CheckBox x:Name="SurfaceCycleMean" Content="cycle mean" FontSize="12"
+                          ToolTip.Tip="The potential averaged over one drive cycle - for a sinusoidal drive, the DC part. Refused for a field with no drive." />
+              </StackPanel>
+
+              <TextBlock Grid.Row="2" Text="View" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                <ComboBox x:Name="SurfaceView" MinWidth="110" MinHeight="28" FontSize="12" Padding="8,2"
+                          AutomationProperties.Name="View to draw the surface from" />
+                <Button x:Name="SurfaceDraw" Content="Draw" FontSize="12"
+                        ToolTip.Tip="einzel render surface - writes the picture to the project's figures" />
+              </StackPanel>
+            </Grid>
+
+            <SelectableTextBlock DockPanel.Dock="Top" x:Name="SurfaceStatus" FontSize="11"
+                                 Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
+
+            <Image x:Name="SurfacePicture" Stretch="Uniform" VerticalAlignment="Top" />
           </DockPanel>
         </TabItem>
 

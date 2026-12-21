@@ -9952,3 +9952,56 @@ Two findings from Stage 1 that bear on the spec:
   now says so. Each has a test, and five deliberate breaks each fail one: the face not set, the
   session dropping it, outlines unfaded, a name read only as a stem, and the refusal of
   `--cut-lines` without `--cut` removed.
+
+- **The cut can be colored by the field's strength.** The cutting plane was colored by the
+  potential only, and where ions are pushed hard - or not at all - had to be read off how close the
+  equipotentials crowded. **Field strength** on the cut bar, and `render still --cut-color field`,
+  color it by |E| instead: the whole field read at every node (`FieldProbe.Sample`), not a gradient
+  of the sampled potential, which would leave out the part along the plane's normal; zero inside
+  metal. A ramp of its own, pale yellow to dark brown (`ColorRamp.Strength`), since viridis is the
+  flights' energy and blue-gray-red the potential the electrodes keep. **Logarithmic over three
+  decades, topped at the 99th percentile** of the plane's field: on the einzel lens's axis plane the
+  largest strength is 7.5e5 V/m at a tube's sharp end and the 99th percentile 1.3e5, and a linear
+  scale to the largest would paint everything else pale. The legend's row gives the ends in V/m and
+  says the scale stops there.
+
+  Checked against a uniform 2 kV/m field - 2000 V/m at every node, on a plane the field lies in and
+  on one it crosses, which a gradient taken in the plane would get wrong on the second - and on the
+  lens's axis plane, where the field has no part along the normal, against the gradient of the
+  sampled potential at 412 nodes clear of metal, to 1.5 percent. Nine deliberate breaks, each
+  caught. One was written wrong first: dropping the field's z part, which a uniform field along x
+  does not have, changed nothing and passed; the bug it stood for - leaving out the part along the
+  plane's normal - is caught on the plane the field crosses.
+
+  **A review found a pale band round every electrode on the strength plane, and it is gone.** The
+  strength stored in metal is zero, which is the field there, and a cell is drawn as metal only
+  where all four corners are in one conductor - so every cell along a conductor's edge was a field
+  cell with metal corners at the weak end of the ramp, a pale band exactly where the field is
+  strongest. A metal node beside the field is now painted as the mean of the free nodes round it
+  (`CuttingPlane.StrengthDrawn`), and the strength stored for it stays zero. On the lens's axis
+  plane 216 of 868 edge nodes are now painted past half the scale, where every one was the palest;
+  painting them at the stored zero again fails `AnElectrodesEdgeIsPaintedAsTheFieldBesideIt`.
+
+- **The potential surface is a tab in the window.** `einzel render surface` - the potential on a
+  plane drawn as height above it - existed on the command line only, and was the last view in
+  SPEC's R4 the window did not have. A **Surface** tab chooses the plane, the offset in millimeters
+  (empty for the middle), potential or the ion's potential energy, the cycle mean of a driven field
+  and the view, and **Draw** runs `SurfaceCommand.Execute` in the background and shows the PNG it
+  writes where the command line writes one by default. The journal keeps that line without
+  `--out`, and run again it writes the same file byte for byte (`SurfaceTabTests`). A drawing and
+  not a turning view: the window's viewport draws instruments, and a surface turning under the mouse
+  would need it to draw something that is not one.
+
+  **Found on the way**: the surface's internal name for the energy height is `potential-energy`, and
+  the word `--height` takes is `energy`, so the first journaled line wrote a word the command line
+  refuses. The tab now offers the command line's own words and reads them with its parser. And
+  `SurfaceOutcome` gained `WarningCodes`, because the window may not reach the record a warning is
+  serialized as and still has to say what qualifies the picture it shows.
+
+  **A review found the tab showing pictures of a model other than the one in the window, in two
+  ways, both fixed.** A surface drawn while the model was edited came up as current: the tree stays
+  open during a draw, and the mark that dates a picture was only put on one already shown. The tab
+  now counts edits and a draw asks when it ends whether any came since it started
+  (`AnEditDuringADrawDatesIt`). And opening another model left the last model's surface and status
+  in the tab; it is cleared now, and a draw of the last model that ends after the switch is not
+  shown. The second is window code with no test; neither was looked at in a live window.

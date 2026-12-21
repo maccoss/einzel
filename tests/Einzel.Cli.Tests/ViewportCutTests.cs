@@ -500,6 +500,228 @@ public sealed class ViewportCutTests(ITestOutputHelper output) : IDisposable
         return total;
     }
 
+    /// <summary>In a uniform field of 2 kV/m the strength is 2000 V/m at every point of the plane.</summary>
+    /// <remarks>
+    /// A closed form the cut has no part in, on two planes, one of which the field lies in and one
+    /// across it. The scale's top is then that strength and its foot three decades below.
+    /// </remarks>
+    [Theory]
+    [InlineData("xy")]
+    [InlineData("yz")]
+    public void InAUniformFieldTheStrengthIsTheFieldEverywhere(string plane)
+    {
+        var scene = ViewportCommand.Execute(Write("uniform", Uniform));
+        var cut = CuttingPlane.Make(scene, plane, strength: true);
+        var strengths = cut.StrengthVPerM!.Where(double.IsFinite).ToList();
+
+        Assert.True(cut.ByStrength);
+        Assert.True(strengths.Count > 30_000);
+        Assert.All(strengths, e => Assert.Equal(2000.0, e, 9));
+        Assert.Equal((2.0, 2000.0), (Math.Round(cut.StrengthScale!.Value.Low, 9), Math.Round(cut.StrengthScale!.Value.High, 9)));
+        Assert.Equal(1.0, cut.StrengthFraction(2000.0), 12);
+        Assert.Equal(0.0, cut.StrengthFraction(2.0), 12);
+        Assert.Equal(0.5, cut.StrengthFraction(Math.Sqrt(2.0 * 2000.0)), 12);
+
+        // Colored at the strong end of its own ramp, and not by the potential.
+        var mesh = ViewportPicture.Compose(scene, 1.0, null, cut).Single(l => l.Name == "cut").Meshes[0];
+        var (r, g, b) = ColorRamp.Strength(1.0);
+
+        Assert.Equal(r, mesh.Colors![0], 12);
+        Assert.Equal(g, mesh.Colors[1], 12);
+        Assert.Equal(b, mesh.Colors[2], 12);
+    }
+
+    /// <summary>
+    /// Across the lens on its own axis, where the field has no part along the plane's normal, the
+    /// strength read at a node is the gradient of the potential sampled round it - two readings of
+    /// the field that share only the solve - and inside metal it is nothing.
+    /// </summary>
+    [Fact]
+    public void OnTheLensAxisPlaneTheStrengthIsTheGradientOfThePotential()
+    {
+        var scene = ViewportCommand.Execute(Template("einzel-lens"));
+        var cut = CuttingPlane.Make(scene, "xy", 0.0, strength: true);
+        var surface = cut.Surface;
+        int nu = surface.Across.Count, nv = surface.Deep.Count;
+        var strengths = cut.StrengthVPerM!;
+        var compared = 0;
+        var worst = 0.0;
+
+        for (var i = 2; i + 2 < nu; i += 3)
+        {
+            for (var j = 2; j + 2 < nv; j += 3)
+            {
+                var k = (i * nv) + j;
+
+                if (surface.Inside[k] is not null)
+                {
+                    Assert.Equal(0.0, strengths[k]);
+                    continue;
+                }
+
+                // Clear of metal two nodes each way, so the difference is all field.
+                var clear = true;
+
+                for (var di = -2; di <= 2 && clear; di++)
+                {
+                    for (var dj = -2; dj <= 2 && clear; dj++)
+                    {
+                        clear = surface.Inside[((i + di) * nv) + j + dj] is null && double.IsFinite(surface.Values[((i + di) * nv) + j + dj]);
+                    }
+                }
+
+                if (!clear || !(strengths[k] > 1e-3 * cut.StrengthScale!.Value.High))
+                {
+                    continue;
+                }
+
+                var du = (surface.Values[((i + 1) * nv) + j] - surface.Values[((i - 1) * nv) + j]) / ((surface.Across[i + 1] - surface.Across[i - 1]) * 1e-3);
+                var dv = (surface.Values[(i * nv) + j + 1] - surface.Values[(i * nv) + j - 1]) / ((surface.Deep[j + 1] - surface.Deep[j - 1]) * 1e-3);
+                var gradient = Math.Sqrt((du * du) + (dv * dv));
+
+                worst = Math.Max(worst, Math.Abs(gradient - strengths[k]) / strengths[k]);
+                compared++;
+            }
+        }
+
+        output.WriteLine($"{compared} nodes compared; worst difference {worst:P3}");
+
+        Assert.True(compared > 200, $"{compared} nodes compared");
+        Assert.True(worst < 0.02, $"worst {worst:P3}");
+    }
+
+    /// <summary>
+    /// The cells along a conductor's edge are not painted pale. A metal corner of a field cell takes
+    /// the field beside it, so the edge of every electrode on the plane is colored by the strong field
+    /// there and not by the zero inside the metal.
+    /// </summary>
+    [Fact]
+    public void AnElectrodesEdgeIsPaintedAsTheFieldBesideIt()
+    {
+        var scene = ViewportCommand.Execute(Template("einzel-lens"));
+        var cut = CuttingPlane.Make(scene, "xy", 0.0, strength: true);
+        var surface = cut.Surface;
+        int nu = surface.Across.Count, nv = surface.Deep.Count;
+        var strengths = cut.StrengthVPerM!;
+        var field = CuttingPlane.Meshes(cut, null, 1.0, null)[0];
+        var edge = new List<double>();
+        var free = new List<double>();
+
+        for (var i = 1; i + 1 < nu; i++)
+        {
+            for (var j = 1; j + 1 < nv; j++)
+            {
+                var k = (i * nv) + j;
+
+                if (surface.Inside[k] is null)
+                {
+                    if (double.IsFinite(strengths[k]))
+                    {
+                        free.Add(cut.StrengthFraction(strengths[k]));
+                    }
+
+                    continue;
+                }
+
+                var beside = new List<double>();
+
+                for (var di = -1; di <= 1; di++)
+                {
+                    for (var dj = -1; dj <= 1; dj++)
+                    {
+                        var n = ((i + di) * nv) + j + dj;
+
+                        if (n != k && surface.Inside[n] is null && double.IsFinite(strengths[n]))
+                        {
+                            beside.Add(strengths[n]);
+                        }
+                    }
+                }
+
+                if (beside.Count == 0)
+                {
+                    continue;
+                }
+
+                // Stored as the field in the metal, painted as the field beside it.
+                Assert.Equal(0.0, strengths[k]);
+                Assert.Equal(beside.Average(), CuttingPlane.StrengthDrawn(cut, strengths, i, j), 9);
+
+                var (r, g, b) = ColorRamp.Strength(cut.StrengthFraction(beside.Average()));
+                Assert.Equal((r, g, b), (field.Colors![3 * k], field.Colors[(3 * k) + 1], field.Colors[(3 * k) + 2]));
+
+                edge.Add(cut.StrengthFraction(beside.Average()));
+            }
+        }
+
+        var dark = edge.Count(f => f > 0.5);
+
+        output.WriteLine($"{edge.Count} edge nodes, {dark} painted past half the scale; the edges average {edge.Average():F3} of the scale and the free plane {free.Average():F3}");
+
+        // Most of a lens's plane is the field-free inside of its tubes, and so are most of its edges;
+        // but where the tubes face across a gap the field is strongest at the metal, and those edges
+        // are painted dark - where, painted at the zero inside the metal, every one was the palest.
+        Assert.True(edge.Count > 100, $"{edge.Count} edge nodes");
+        Assert.True(dark > 20, $"{dark} edge nodes past half the scale");
+    }
+
+    /// <summary>
+    /// A plane colored by strength is stated in the legend as such: the electrodes keep their
+    /// potential row, and the plane has a field-strength row with the scale's two ends.
+    /// </summary>
+    [Fact]
+    public void TheLegendStatesTheStrengthScale()
+    {
+        var scene = ViewportCommand.Execute(Template("einzel-lens"));
+        var cut = CuttingPlane.Make(scene, "xy", 0.0, strength: true);
+        var scales = ViewportPicture.Scales(scene, cut);
+
+        // The flight's energy first, as on any picture with a flight in it.
+        Assert.Equal(["energy", "electrodes", "field strength"], scales.Select(s => s.Quantity));
+        Assert.True(scales[2].Strength);
+        Assert.Equal("V/m", scales[2].Unit);
+        Assert.Equal(cut.StrengthScale!.Value, (scales[2].Low, scales[2].High));
+
+        Assert.DoesNotContain(ViewportPicture.Scales(scene, CuttingPlane.Make(scene, "xy", 0.0)), s => s.Strength);
+
+        // Topped at the 99th percentile of the field where there is field, not at the largest value,
+        // which on a lens is at a tube's sharp end and is many times the rest.
+        var free = cut.StrengthVPerM!.Where(e => double.IsFinite(e) && e > 0.0).Order().ToArray();
+
+        output.WriteLine($"99th percentile {free[(int)Math.Floor(0.99 * (free.Length - 1))]:G4} V/m, largest {free[^1]:G4} V/m");
+
+        Assert.Equal(free[(int)Math.Floor(0.99 * (free.Length - 1))], cut.StrengthScale!.Value.High);
+        Assert.True(free[^1] > 1.2 * cut.StrengthScale.Value.High);
+    }
+
+    /// <summary>
+    /// <c>render still --cut-color field</c> draws another picture from <c>--cut-color potential</c>,
+    /// says so, and is refused with no plane to color.
+    /// </summary>
+    [Fact]
+    public void AStillCanColorTheCutByStrength()
+    {
+        var lens = Template("einzel-lens");
+        var pictures = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+
+        foreach (var color in new[] { "potential", "field" })
+        {
+            var file = Path.Combine(_root, $"lens-{color}.png");
+            var (code, json, _) = Cli("render", "still", lens, "--cut", "xy", "--cut-color", color, "--view", "side", "--width-px", "200", "--height-px", "120", "--out", file, "--json");
+
+            Assert.Equal(0, code);
+            Assert.Equal(color, JsonDocument.Parse(json).RootElement.GetProperty("cutColor").GetString());
+            pictures[color] = File.ReadAllBytes(file);
+        }
+
+        Assert.NotEqual(pictures["potential"], pictures["field"]);
+
+        var (refused, said, _) = Cli("render", "still", lens, "--cut-color", "field", "--dry-run", "--json");
+
+        Assert.Equal(1, refused);
+        Assert.Contains("/args/--cut-color", said, StringComparison.Ordinal);
+    }
+
     private const string Halves = """
         {
           "schemaVersion": "0.33",

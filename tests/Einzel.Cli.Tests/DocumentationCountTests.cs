@@ -632,7 +632,7 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
 
         output.WriteLine($"views: stated {stated}; {tabs.Count} tabs ({string.Join(", ", tabs)}) and {notTabs} others");
 
-        foreach (var added in new[] { "Scan" })
+        foreach (var added in new[] { "Scan", "Surface" })
         {
             Assert.True(tabs.Remove(added), $"the window has no {added} tab");
             Assert.Contains($"**{added}** tab, which §16 does not ask for", Read("docs/shell.md"), StringComparison.Ordinal);

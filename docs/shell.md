@@ -1659,6 +1659,60 @@ sliding, changing planes, turning round, and clicking metal. **Not done**: a pla
 the field strength in place of the potential, an instant other than the first, and a sharper edge
 to the metal, which is drawn by 401 samples along the plane and is a stair at that step.
 
+### The cut colored by the field's strength
+
+**Field strength** on the cut bar colors the plane by how strong the electric field is there
+instead of by the potential: where the ions are pushed hard, and where nothing pushes them. The
+whole field and not its part in the plane, read at every node where the potential is read: a
+gradient of the sampled potential would leave out the field along the normal, which on a plane laid
+across a beam is most of it. Zero inside metal, which is the field there.
+
+**A ramp of its own**, pale yellow through orange to dark brown (`ColorRamp.Strength`), because the
+other two are taken: viridis by the flights' energy, drawn over the plane, and blue-gray-red by
+potential, which the electrodes on the plane keep. Pale at the weak end, so a plane where there is
+no field reads as nothing against the white it is drawn on. The equipotentials stay on the plane,
+in gray.
+
+**Logarithmic over three decades, topped at the 99th percentile of the plane's field.** A field is
+singular at a sharp edge and nothing at a saddle: on the einzel lens's axis plane the largest
+strength is 7.5e5 V/m and the 99th percentile 1.3e5, so a linear scale topped at the largest would
+paint the tube ends dark and the rest of the plane pale. A node past the top is drawn at the dark
+end, and the legend's row says so with the two ends in V/m. `render still --cut-color field` draws
+the same, and **Save picture...** writes that flag.
+
+Checked against closed forms the cut has no part in: in a uniform 2 kV/m field the strength is
+2000 V/m at every node of a plane the field lies in and of one it crosses, and on the lens's axis
+plane, where the field has no part along the normal, the strength read at 412 nodes clear of metal
+is the gradient of the sampled potential to 1.5 percent (`ViewportCutTests`). Like the potential,
+a driven field is shown at the start of its first phase. Looked at in a live window on the einzel
+lens, side view: the toggle, the plane, and the legend's row reading 130 to 130088 V/m.
+
+### The Surface tab: the potential as height
+
+The window has a **Surface** tab, which §16 does not ask for: it draws the potential on a plane as height above it - SIMION's potential-energy
+view, which `einzel render surface` has drawn from the command line since it was built. The plane
+(the one the model suggests, or `xy`, `xz` or `yz`), its offset in millimeters (empty for the
+middle), whether the height is the potential or the potential energy of the model's ion, the cycle
+mean of a driven field, and the view are chosen in the tab; **Draw** asks for it.
+
+**The picture is the command's.** `ShellSession.SurfaceAsync` runs `SurfaceCommand.Execute`, which
+composes, rasterizes and writes the PNG where the command line writes one by default - the
+project's `figures/<model>.surface.png` - and the tab shows that file, read into memory so it holds
+no lock on it. The journal keeps the line with no `--out`, and running it again writes the same file
+byte for byte (`SurfaceTabTests`). What a person types is checked in `SurfaceViewModel`: an offset is
+a number of millimeters or nothing, and a refusal says what was typed. The height's two words are
+the command line's own (`SurfaceHeight.Spellings`). The line under the picture gives the plane, the
+height's range, and the codes of what qualifies it (`SurfaceOutcome.WarningCodes`). An edit marks a
+picture shown as of the model before it - and so does an edit made while the picture is being drawn,
+since the tree stays open during a draw: the tab counts edits and a draw asks, when it ends, whether
+any came since it started (`SurfaceViewModel.EditedSince`). Opening another model clears the tab,
+and a draw of the last model that ends after that is not shown.
+
+**A drawing, not a turning view.** The view is chosen from the four the command names and drawn,
+at twice the tab's width in device pixels so it stays sharp when the panel is widened. A surface
+that turns under the mouse would need the window's own viewport to draw a picture that is not an
+instrument, which it does not do. Looked at in a live window on the einzel lens.
+
 ### The session moved, and the window stopped going around it
 
 The first Avalonia window called `ViewportCommand` and `OutlineCommand` itself. That drew the

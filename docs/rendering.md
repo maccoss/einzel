@@ -686,7 +686,7 @@ correctly empty of metal. The plane is moved with a render spec's `plane` block.
 ## `render still` - the viewport's picture, as a PNG
 
 ```bash
-einzel render still models/mirror.json --view iso --width-px 1600 --height-px 1000 [--see-through] [--hide <electrode>]... [--cut xy|xz|yz [--offset-mm d] [--cut-keeps positive|negative] [--cut-lines positive|negative]] [--no-scale] [--out f.png] [--json]
+einzel render still models/mirror.json --view iso --width-px 1600 --height-px 1000 [--see-through] [--hide <electrode>]... [--cut xy|xz|yz [--offset-mm d] [--cut-keeps positive|negative] [--cut-lines positive|negative] [--cut-color potential|field]] [--no-scale] [--out f.png] [--json]
 einzel render still models/mirror.json --camera -32,24,48,0,0,30,20 [...]
 ```
 
@@ -710,7 +710,8 @@ near or far plane after a turn about one end (`StillCameraTests`). `--cut-keeps`
 of a cut that keeps its metal, which the window's **Other side** turns round; without it the
 side away from the viewer is kept, as before. `--cut-lines` names the face the equipotentials are
 drawn on: the window keeps the face it first opened toward however the camera turns afterwards, so
-seen from the other side the face is not the one a still would choose, and a saved picture names it.
+seen from the other side the face is not the one a still would choose, and a saved picture names it. `--cut-color field` colors the plane by the
+strength of the electric field instead of the potential (below, and `docs/shell.md`).
 
 **The drawn bundle is the flown bundle.** Each drawn ion goes through the gas the model
 declares, on the collision stream `einzel run` gives the ion of that index, so it ends where

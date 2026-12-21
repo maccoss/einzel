@@ -277,6 +277,7 @@ public sealed partial class MainWindow : Window, IDisposable
         this.FindControl<Button>("ExtensionsRead")!.Click += (_, _) => Read("Extensions");
 
         WirePlots();
+        WireSurface();
 
         // A list's choice changing bubbles up as the same event, so only the tabs' own counts.
         this.FindControl<TabControl>("Panels")!.SelectionChanged += (_, e) =>
@@ -552,6 +553,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _project = new ProjectViewModel(_session);
         _extensions = new ExtensionsViewModel(_session);
         AdoptPlots(_session);
+        ForgetSurface();
 
         Items("ResultsList", _results.Rows);
         Items("ResultsWarnings", _results.Warnings);
@@ -1221,6 +1223,8 @@ public sealed partial class MainWindow : Window, IDisposable
             _regimeShown = false;
             Text("RegimeStatus", _regime.Status + Dated);
         }
+
+        DateSurface();
     }
 
     private void OnViewportPressed(object? sender, PointerPressedEventArgs e)
@@ -1426,6 +1430,17 @@ public sealed partial class MainWindow : Window, IDisposable
             _cut.TurnRound();
             _ = _cutting.RequestAsync();
         };
+
+        var strength = this.FindControl<ToggleButton>("CutStrength")!;
+
+        strength.IsCheckedChanged += (_, _) =>
+        {
+            if (!_fillingCut)
+            {
+                _cut.ColorByStrength(strength.IsChecked == true);
+                _ = _cutting.RequestAsync();
+            }
+        };
     }
 
     /// <summary>Makes the cut now asked for and draws it.</summary>
@@ -1499,6 +1514,7 @@ public sealed partial class MainWindow : Window, IDisposable
             }
 
             this.FindControl<ComboBox>("CutPlane")!.SelectedItem = cut.Plane;
+            this.FindControl<ToggleButton>("CutStrength")!.IsChecked = _cut.ByStrength;
             this.FindControl<TextBlock>("CutText")!.Text = _cut.Text;
 
             var warned = this.FindControl<TextBlock>("CutWarned")!;

@@ -121,6 +121,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["cut"] = ("xy", "zz"),
         ["cut-keeps"] = ("negative", "inward"),
         ["cut-lines"] = ("positive", "outward"),
+        ["cut-color"] = ("field", "heat"),
         ["camera"] = ("30,20,0,0,0,40,25", "30,20,0,0,0,40"),
         ["width-px"] = ("64", "+64"),
         ["view"] = ("top", "upward"),
@@ -172,6 +173,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("render still", "offset-mm")] = ["{root}/models/lens.json", "--dry-run", "--cut", "xy"],
         [("render still", "cut-keeps")] = ["{root}/models/lens.json", "--dry-run", "--cut", "xy"],
         [("render still", "cut-lines")] = ["{root}/models/lens.json", "--dry-run", "--cut", "xy"],
+        [("render still", "cut-color")] = ["{root}/models/lens.json", "--dry-run", "--cut", "xy"],
         [("render surface", "height-mm-per-ev")] = [Model, "--dry-run", "--box-mm", "0,0,10,10", "--height", "energy"],
     };
 

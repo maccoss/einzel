@@ -25,8 +25,8 @@ public sealed class SavePictureTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
-    /// A picture turned about a point, zoomed, cut open and turned round, with an electrode hidden, is
-    /// written; and the journaled command, run, writes the same bytes.
+    /// A picture turned about a point, zoomed, cut open, turned round and colored by the field's
+    /// strength, with an electrode hidden, is written; and the journaled command, run, writes the same bytes.
     /// </summary>
     [Fact]
     public async Task TheJournaledLineDrawsTheSamePicture()
@@ -45,6 +45,7 @@ public sealed class SavePictureTests(ITestOutputHelper output) : IDisposable
 
         var bar = new CutControl();
         bar.Open(true);
+        bar.ColorByStrength(true);
         bar.Show(bar.Making(scene, camera.Matrix(1.5))(), bar.Asked);
         bar.TurnRound();
         bar.Show(bar.Making(scene, camera.Matrix(1.5))(), bar.Asked);
@@ -63,6 +64,7 @@ public sealed class SavePictureTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("--cut-keeps " + (bar.Cut!.KeepsPositive ? "positive" : "negative"), line, StringComparison.Ordinal);
         Assert.Contains("--hide entrance", line, StringComparison.Ordinal);
         Assert.Contains("--see-through", line, StringComparison.Ordinal);
+        Assert.Contains("--cut-color field", line, StringComparison.Ordinal);
 
         var again = Path.Combine(_root, "figures", "again.png");
         var words = Words(line["einzel ".Length..]).Select(w => w == saved ? again : w).ToArray();

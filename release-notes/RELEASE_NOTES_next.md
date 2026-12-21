@@ -21,6 +21,11 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   `--camera`, which side of a cut keeps its metal as `--cut-keeps`, and which face its lines are on as
   `--cut-lines`. A hidden electrode's own name hides it alone, so `--hide lens` leaves
   `lens-ground` drawn.
+- The cut can be colored by how strong the electric field is, instead of by the potential: **Field
+  strength** on the cut bar, or `--cut-color field` on `einzel render still`. The scale is
+  logarithmic, so the strong edges of an electrode do not wash out the rest of the plane.
+- A **Surface** tab in the window draws the potential on a plane as height above it, the picture
+  `einzel render surface` makes, with the plane, offset, height and view chosen in the tab.
 - Clicking an electrode marks it in the picture: the others fade and a box goes round it. Under the
   picture, a key says what the colors of the crosses where flights stopped mean, with how many of
   each.

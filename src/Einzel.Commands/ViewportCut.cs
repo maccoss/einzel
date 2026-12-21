@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using Einzel.Core.Errors;
+using Einzel.Core.Geometry;
 using Einzel.Core.Model;
 using Einzel.Core.Results;
 using Einzel.Render;
@@ -53,6 +54,40 @@ public sealed record ViewportCut
     /// went with the metal would then be on the back of the plane.
     /// </remarks>
     public bool LinesOnPositive { get; init; } = true;
+
+    /// <summary>Whether the plane is colored by the field's strength rather than by the potential.</summary>
+    public bool ByStrength => StrengthVPerM is not null;
+
+    /// <summary>
+    /// The strength of the electric field at each node of the plane, in volts per meter, in the
+    /// order of <see cref="PotentialSurface.Values"/>; zero inside metal and NaN where the plane is
+    /// outside what was solved. Null where the plane is colored by the potential.
+    /// </summary>
+    public IReadOnlyList<double>? StrengthVPerM { get; init; }
+
+    /// <summary>The field strengths the ends of the plane's colors stand for, in volts per meter; null with no strength.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>On a logarithmic scale, three decades down from a top that is the 99th percentile of the
+    /// plane's strengths.</b> A field strength is not one size across an instrument: it is
+    /// singular at a sharp corner and falls toward nothing at a saddle, so a linear scale topped
+    /// at the largest value paints one corner dark and the rest of the plane the palest color.
+    /// The percentile tops it at what most of the plane has; a node past it is drawn at the dark
+    /// end, and the legend says the scale stops there.
+    /// </para>
+    /// </remarks>
+    public (double Low, double High)? StrengthScale { get; init; }
+
+    /// <summary>How many decades below its top the strength scale reaches.</summary>
+    public const double StrengthDecades = 3.0;
+
+    /// <summary>Where a strength falls on the plane's scale, from zero at its weak end to one at its strong end.</summary>
+    /// <param name="vPerM">The strength, in volts per meter.</param>
+    /// <returns>The fraction, clamped; zero where there is no scale.</returns>
+    public double StrengthFraction(double vPerM) =>
+        StrengthScale is { } scale && scale.High > scale.Low && vPerM > 0.0
+            ? Math.Clamp(Math.Log(vPerM / scale.Low) / Math.Log(scale.High / scale.Low), 0.0, 1.0)
+            : 0.0;
 
     /// <summary>What sampling the plane found that the scene's own warnings do not say.</summary>
     public IReadOnlyList<ValidityWarning> Warnings { get; init; } = [];
@@ -128,7 +163,11 @@ public static class CuttingPlane
     /// <c>--offset-mm</c>.
     /// </exception>
     /// <exception cref="ArgumentException">The scene is a frame of a run, which carries no field.</exception>
-    public static ViewportCut Make(ViewportOutcome scene, string? plane = null, double? offsetMm = null)
+    /// <param name="strength">
+    /// Whether to color the plane by the strength of the electric field rather than by the potential.
+    /// The field is read at every node as well as the potential, so it takes about twice as long.
+    /// </param>
+    public static ViewportCut Make(ViewportOutcome scene, string? plane = null, double? offsetMm = null, bool strength = false)
     {
         ArgumentNullException.ThrowIfNull(scene);
 
@@ -165,7 +204,7 @@ public static class CuttingPlane
             probe,
             new SurfaceRequest(Plane: chosen, OffsetMm: read, BoxMm: [min[a], min[b], max[a], max[b]], Samples: Samples));
 
-        return new ViewportCut
+        var cut = new ViewportCut
         {
             Plane = chosen,
             OffsetMm = offset,
@@ -175,6 +214,70 @@ public static class CuttingPlane
             Warnings = Own(surface, warnings),
             WidestHeldVolts = probe.WidestHeld(0.0),
         };
+
+        return strength ? Strengths(cut, probe, read) : cut;
+    }
+
+    /// <summary>The same cut, with the field's strength read at every node of its plane.</summary>
+    /// <remarks>
+    /// <para>
+    /// The whole field and not its part in the plane: a gradient taken across the sampled potential
+    /// would leave out the field along the normal, which is most of it on a plane laid across a
+    /// beam's axis. Read where the potential was read, a hair off the asked-for plane, at the instant
+    /// the potential was, which for a driven field is the start of its first phase.
+    /// </para>
+    /// <para>
+    /// <b>Zero inside metal</b>, which is the field there, and not what the interpolant would give
+    /// beside a conductor carried on into it. A metal node at a conductor's edge is painted as the
+    /// field beside it all the same (<see cref="StrengthDrawn"/>). NaN where the plane is outside what was solved.
+    /// </para>
+    /// </remarks>
+    private static ViewportCut Strengths(ViewportCut cut, FieldProbe probe, double read)
+    {
+        var surface = cut.Surface;
+        int nu = surface.Across.Count, nv = surface.Deep.Count;
+        var strength = new double[nu * nv];
+
+        Parallel.For(0, nu, i =>
+        {
+            for (var j = 0; j < nv; j++)
+            {
+                var k = (i * nv) + j;
+
+                if (Hole(surface, k))
+                {
+                    strength[k] = double.NaN;
+                    continue;
+                }
+
+                if (surface.Inside[k] is not null)
+                {
+                    strength[k] = 0.0;
+                    continue;
+                }
+
+                var (x, y, z) = Point(cut, surface.Across[i], surface.Deep[j], read);
+                var point = FieldProbe.MillimetersToMeters(new Vec3(x, y, z));
+
+                probe.Sample(in point, 0.0, out _, out var field);
+
+                var magnitude = Math.Sqrt((field.X * field.X) + (field.Y * field.Y) + (field.Z * field.Z));
+                strength[k] = double.IsFinite(magnitude) ? magnitude : double.NaN;
+            }
+        });
+
+        // The top at the 99th percentile of the field where there is field, so one corner's
+        // singularity does not set the scale for the whole plane.
+        var free = strength.Where(v => double.IsFinite(v) && v > 0.0).Order().ToArray();
+        (double, double)? scale = null;
+
+        if (free.Length > 0)
+        {
+            var high = free[(int)Math.Floor(0.99 * (free.Length - 1))];
+            scale = (high * Math.Pow(10.0, -ViewportCut.StrengthDecades), high);
+        }
+
+        return cut with { StrengthVPerM = strength, StrengthScale = scale };
     }
 
     /// <summary>How far along its normal a plane can be and still meet the instrument.</summary>
@@ -242,8 +345,9 @@ public static class CuttingPlane
 
                 (vertices[k], vertices[k + 1], vertices[k + 2]) = Point(cut, surface.Across[i], surface.Deep[j], cut.OffsetMm);
                 (normals[k], normals[k + 1], normals[k + 2]) = (lx, ly, lz);
-                (colors[k], colors[k + 1], colors[k + 2]) =
-                    ColorRamp.Diverging(Shading.Fraction(surface.Drawn(i, j), span, knee));
+                (colors[k], colors[k + 1], colors[k + 2]) = cut.StrengthVPerM is { } strengths
+                    ? ColorRamp.Strength(cut.StrengthFraction(StrengthDrawn(cut, strengths, i, j)))
+                    : ColorRamp.Diverging(Shading.Fraction(surface.Drawn(i, j), span, knee));
             }
         }
 
@@ -283,6 +387,55 @@ public static class CuttingPlane
         }
 
         return meshes;
+    }
+
+    /// <summary>The strength a node of the plane is painted with.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>A node in metal beside the field is painted as the field beside it.</b> A cell is drawn
+    /// as metal only where all four corners are in one conductor, so the cells along a conductor's
+    /// edge are field cells with metal at some corners - and the field there is zero, the weak end
+    /// of the ramp. Painted so, every electrode had a pale band round it exactly where the field is
+    /// strongest. Such a node takes the mean of the free nodes round it, which is the field at the
+    /// surface; the strength stored for it stays zero, because that is the field in the metal.
+    /// </para>
+    /// <para>A node in metal with no free node round it is inside a metal section and is never painted.</para>
+    /// </remarks>
+    internal static double StrengthDrawn(ViewportCut cut, IReadOnlyList<double> strengths, int i, int j)
+    {
+        var surface = cut.Surface;
+        int nu = surface.Across.Count, nv = surface.Deep.Count;
+        var k = (i * nv) + j;
+
+        if (surface.Inside[k] is null)
+        {
+            return strengths[k];
+        }
+
+        var (sum, count) = (0.0, 0);
+
+        for (var di = -1; di <= 1; di++)
+        {
+            for (var dj = -1; dj <= 1; dj++)
+            {
+                int a = i + di, b = j + dj;
+
+                if ((di == 0 && dj == 0) || a < 0 || b < 0 || a >= nu || b >= nv)
+                {
+                    continue;
+                }
+
+                var n = (a * nv) + b;
+
+                if (surface.Inside[n] is null && double.IsFinite(strengths[n]))
+                {
+                    sum += strengths[n];
+                    count++;
+                }
+            }
+        }
+
+        return count > 0 ? sum / count : strengths[k];
     }
 
     /// <summary>The equipotentials on the plane, spaced over what the field reaches on it.</summary>
@@ -327,8 +480,11 @@ public static class CuttingPlane
 
         foreach (var level in ViewportCommand.LevelValues(Math.Max(low, -span), Math.Min(high, span), reach, knee))
         {
-            // Darker than the color it lies on, which is the same color.
-            var (r, g, b) = ColorRamp.Diverging(Shading.Fraction(level, span, knee));
+            // Darker than the color it lies on, which is the same color. On a plane colored by the
+            // field's strength the lines are not on their own ramp, so they are drawn in ink.
+            var (r, g, b) = cut.ByStrength
+                ? (0.45, 0.45, 0.45)
+                : ColorRamp.Diverging(Shading.Fraction(level, span, knee));
 
             foreach (var run in Contours.Trace(
                 values, surface.Across[0], surface.Deep[0],

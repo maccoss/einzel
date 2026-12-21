@@ -132,6 +132,7 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `--see-through` | `render still` only: draw the conductors translucent, as the window's toggle does |
 | `--cut xy\|xz\|yz` | `render still` only: take away the metal in front of a plane and color the plane by the potential on it, on the electrodes' scale |
 | `--offset-mm <d>` | With `--cut`: where along the plane's normal it is; without it, through zero where the instrument is built round zero, else its middle |
+| `--cut-color potential\|field` | With `--cut`: color the plane by the potential (the default) or by the strength of the electric field, on a logarithmic scale of three decades topped at the 99th percentile of the plane's field, so the spike at a sharp edge does not wash out the rest |
 | `--cut-keeps positive\|negative` | With `--cut`: which side of the plane keeps its metal - the side the plane's normal points to, or the other. Without it, the side away from the viewer, so the plane faces them; the window's **Other side** is the other |
 | `--cut-lines positive\|negative` | With `--cut`: which face of the plane the equipotentials are drawn on - the face the normal points out of, or the other. Without it, the face toward the viewer. The window keeps the face it first opened toward however the camera turns afterwards, so its **Save picture...** names it |
 | `--hide <electrode>` | `render still` only, repeatable: leave an electrode out of the picture, by name or by the stem a repeated one's copies share (`--hide ring`). An electrode's own name hides that electrode alone: in a model with `lens` and `lens-ground`, `--hide lens` leaves `lens-ground` drawn, as the window's **Hide** does. The field, the flights and the other electrodes' colors are unchanged |
@@ -1221,7 +1222,7 @@ command line and a sample.
 | `ext test` | - | `--input`, `--project` | 2 |
 | `ext register` | `--dry-run` | `--kind`, `--project` | 2 |
 | `render section` | `--dry-run`, `--no-trajectory` | `--at-us`, `--caption`, `--equipotentials`, `--format`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
-| `render still` | `--dry-run`, `--no-scale`, `--see-through` | `--camera`, `--cut`, `--cut-keeps`, `--cut-lines`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
+| `render still` | `--dry-run`, `--no-scale`, `--see-through` | `--camera`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
 | `render surface` | `--cycle-mean`, `--dry-run`, `--no-scale` | `--at-us`, `--box-mm`, `--csv`, `--height`, `--height-mm-per-ev`, `--height-mm-per-v`, `--height-px`, `--mesh-lines`, `--offset-mm`, `--out`, `--plane`, `--project`, `--relief`, `--samples`, `--view`, `--width-px` | 2 |
 | `render animation` | `--dry-run` | `--caption`, `--format`, `--fps`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 
