@@ -9972,3 +9972,12 @@ Two findings from Stage 1 that bear on the spec:
   caught. One was written wrong first: dropping the field's z part, which a uniform field along x
   does not have, changed nothing and passed; the bug it stood for - leaving out the part along the
   plane's normal - is caught on the plane the field crosses.
+
+  **A review found a pale band round every electrode on the strength plane, and it is gone.** The
+  strength stored in metal is zero, which is the field there, and a cell is drawn as metal only
+  where all four corners are in one conductor - so every cell along a conductor's edge was a field
+  cell with metal corners at the weak end of the ramp, a pale band exactly where the field is
+  strongest. A metal node beside the field is now painted as the mean of the free nodes round it
+  (`CuttingPlane.StrengthDrawn`), and the strength stored for it stays zero. On the lens's axis
+  plane 216 of 868 edge nodes are now painted past half the scale, where every one was the palest;
+  painting them at the stored zero again fails `AnElectrodesEdgeIsPaintedAsTheFieldBesideIt`.

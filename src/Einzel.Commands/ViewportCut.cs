@@ -228,7 +228,8 @@ public static class CuttingPlane
     /// </para>
     /// <para>
     /// <b>Zero inside metal</b>, which is the field there, and not what the interpolant would give
-    /// beside a conductor carried on into it. NaN where the plane is outside what was solved.
+    /// beside a conductor carried on into it. A metal node at a conductor's edge is painted as the
+    /// field beside it all the same (<see cref="StrengthDrawn"/>). NaN where the plane is outside what was solved.
     /// </para>
     /// </remarks>
     private static ViewportCut Strengths(ViewportCut cut, FieldProbe probe, double read)
@@ -345,7 +346,7 @@ public static class CuttingPlane
                 (vertices[k], vertices[k + 1], vertices[k + 2]) = Point(cut, surface.Across[i], surface.Deep[j], cut.OffsetMm);
                 (normals[k], normals[k + 1], normals[k + 2]) = (lx, ly, lz);
                 (colors[k], colors[k + 1], colors[k + 2]) = cut.StrengthVPerM is { } strengths
-                    ? ColorRamp.Strength(cut.StrengthFraction(strengths[(i * nv) + j]))
+                    ? ColorRamp.Strength(cut.StrengthFraction(StrengthDrawn(cut, strengths, i, j)))
                     : ColorRamp.Diverging(Shading.Fraction(surface.Drawn(i, j), span, knee));
             }
         }
@@ -386,6 +387,55 @@ public static class CuttingPlane
         }
 
         return meshes;
+    }
+
+    /// <summary>The strength a node of the plane is painted with.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>A node in metal beside the field is painted as the field beside it.</b> A cell is drawn
+    /// as metal only where all four corners are in one conductor, so the cells along a conductor's
+    /// edge are field cells with metal at some corners - and the field there is zero, the weak end
+    /// of the ramp. Painted so, every electrode had a pale band round it exactly where the field is
+    /// strongest. Such a node takes the mean of the free nodes round it, which is the field at the
+    /// surface; the strength stored for it stays zero, because that is the field in the metal.
+    /// </para>
+    /// <para>A node in metal with no free node round it is inside a metal section and is never painted.</para>
+    /// </remarks>
+    internal static double StrengthDrawn(ViewportCut cut, IReadOnlyList<double> strengths, int i, int j)
+    {
+        var surface = cut.Surface;
+        int nu = surface.Across.Count, nv = surface.Deep.Count;
+        var k = (i * nv) + j;
+
+        if (surface.Inside[k] is null)
+        {
+            return strengths[k];
+        }
+
+        var (sum, count) = (0.0, 0);
+
+        for (var di = -1; di <= 1; di++)
+        {
+            for (var dj = -1; dj <= 1; dj++)
+            {
+                int a = i + di, b = j + dj;
+
+                if ((di == 0 && dj == 0) || a < 0 || b < 0 || a >= nu || b >= nv)
+                {
+                    continue;
+                }
+
+                var n = (a * nv) + b;
+
+                if (surface.Inside[n] is null && double.IsFinite(strengths[n]))
+                {
+                    sum += strengths[n];
+                    count++;
+                }
+            }
+        }
+
+        return count > 0 ? sum / count : strengths[k];
     }
 
     /// <summary>The equipotentials on the plane, spaced over what the field reaches on it.</summary>

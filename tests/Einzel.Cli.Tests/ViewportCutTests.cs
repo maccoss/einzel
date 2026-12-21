@@ -591,6 +591,81 @@ public sealed class ViewportCutTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
+    /// The cells along a conductor's edge are not painted pale. A metal corner of a field cell takes
+    /// the field beside it, so the edge of every electrode on the plane is colored by the strong field
+    /// there and not by the zero inside the metal.
+    /// </summary>
+    [Fact]
+    public void AnElectrodesEdgeIsPaintedAsTheFieldBesideIt()
+    {
+        var scene = ViewportCommand.Execute(Template("einzel-lens"));
+        var cut = CuttingPlane.Make(scene, "xy", 0.0, strength: true);
+        var surface = cut.Surface;
+        int nu = surface.Across.Count, nv = surface.Deep.Count;
+        var strengths = cut.StrengthVPerM!;
+        var field = CuttingPlane.Meshes(cut, null, 1.0, null)[0];
+        var edge = new List<double>();
+        var free = new List<double>();
+
+        for (var i = 1; i + 1 < nu; i++)
+        {
+            for (var j = 1; j + 1 < nv; j++)
+            {
+                var k = (i * nv) + j;
+
+                if (surface.Inside[k] is null)
+                {
+                    if (double.IsFinite(strengths[k]))
+                    {
+                        free.Add(cut.StrengthFraction(strengths[k]));
+                    }
+
+                    continue;
+                }
+
+                var beside = new List<double>();
+
+                for (var di = -1; di <= 1; di++)
+                {
+                    for (var dj = -1; dj <= 1; dj++)
+                    {
+                        var n = ((i + di) * nv) + j + dj;
+
+                        if (n != k && surface.Inside[n] is null && double.IsFinite(strengths[n]))
+                        {
+                            beside.Add(strengths[n]);
+                        }
+                    }
+                }
+
+                if (beside.Count == 0)
+                {
+                    continue;
+                }
+
+                // Stored as the field in the metal, painted as the field beside it.
+                Assert.Equal(0.0, strengths[k]);
+                Assert.Equal(beside.Average(), CuttingPlane.StrengthDrawn(cut, strengths, i, j), 9);
+
+                var (r, g, b) = ColorRamp.Strength(cut.StrengthFraction(beside.Average()));
+                Assert.Equal((r, g, b), (field.Colors![3 * k], field.Colors[(3 * k) + 1], field.Colors[(3 * k) + 2]));
+
+                edge.Add(cut.StrengthFraction(beside.Average()));
+            }
+        }
+
+        var dark = edge.Count(f => f > 0.5);
+
+        output.WriteLine($"{edge.Count} edge nodes, {dark} painted past half the scale; the edges average {edge.Average():F3} of the scale and the free plane {free.Average():F3}");
+
+        // Most of a lens's plane is the field-free inside of its tubes, and so are most of its edges;
+        // but where the tubes face across a gap the field is strongest at the metal, and those edges
+        // are painted dark - where, painted at the zero inside the metal, every one was the palest.
+        Assert.True(edge.Count > 100, $"{edge.Count} edge nodes");
+        Assert.True(dark > 20, $"{dark} edge nodes past half the scale");
+    }
+
+    /// <summary>
     /// A plane colored by strength is stated in the legend as such: the electrodes keep their
     /// potential row, and the plane has a field-strength row with the scale's two ends.
     /// </summary>
