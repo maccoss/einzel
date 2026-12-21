@@ -1584,14 +1584,17 @@ red and amber read as good, bad and a warning, and to nobody as "the integrator 
 
 **Save picture...** writes the picture on the screen to a PNG at the viewport's size in device
 pixels, by `einzel render still` with the camera spelled out (`--camera`), the electrodes hidden,
-the cut with its side (`--cut-keeps`) and the see-through toggle, and the journal keeps that line.
+the cut with its side (`--cut-keeps`) and the face its lines are on (`--cut-lines`) and the
+see-through toggle, and the journal keeps that line.
 A view turned and zoomed by hand had no command spelling until a still could take a camera
 (Amendment 25), and running the line again writes the same file, byte for byte
 (`SavePictureTests`). The PNG is solved afresh rather than from the fields the session holds for
 its redraws: a field added up from held ones is within the solve's tolerance of a fresh one and
 says so on the picture, so a save from held fields would not be the picture its own line draws.
 It does not carry the box round a selected electrode, which marks a question asked of the window
-and not anything about the instrument.
+and not anything about the instrument. **Nor a watched run's packet**: a still draws the model's own
+instant and has no spelling for a frame of somebody's run part way along, so after a watch the
+status line says the file shows the model's instant and not the frame on the screen.
 
 **Looked at in a live window**, on the rectilinear trap: the key read "arrived 1016, lost 984",
 and a click on a side plate put its card up and faded the rest. That is what changed two choices.

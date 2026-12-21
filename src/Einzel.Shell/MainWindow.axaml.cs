@@ -95,6 +95,14 @@ public sealed partial class MainWindow : Window, IDisposable
     /// <summary>The scene last handed to the view.</summary>
     private ViewportOutcome? _drawn;
 
+    /// <summary>Whether the viewport shows a frame of a watched run rather than the model's own picture.</summary>
+    /// <remarks>
+    /// Set by a watch and cleared by the next redraw. A saved picture is drawn from the model by
+    /// <c>einzel render still</c>, which has no spelling for an instant of somebody's run, so the
+    /// status says when the file is not the packet on the screen.
+    /// </remarks>
+    private bool _showingWatchedFrame;
+
     /// <summary>Set while the cut bar is being filled in, so that filling it in asks for nothing.</summary>
     private bool _fillingCut;
 
@@ -697,6 +705,7 @@ public sealed partial class MainWindow : Window, IDisposable
         var cut = _cut.Cut;
 
         _drawn = outcome;
+        _showingWatchedFrame = false;
 
         if (_view is null)
         {
@@ -801,6 +810,7 @@ public sealed partial class MainWindow : Window, IDisposable
             {
                 view.Show(frame);
                 ShowLegend(frame);
+                _showingWatchedFrame = true;
             }),
             TimeSpan.FromMilliseconds(400));
 
@@ -820,6 +830,7 @@ public sealed partial class MainWindow : Window, IDisposable
             {
                 view.Show(held);
                 ShowLegend(held);
+                _showingWatchedFrame = true;
             }
 
             // Counted off the frame ACTUALLY SHOWN rather than off the final bundle. A run
@@ -843,6 +854,7 @@ public sealed partial class MainWindow : Window, IDisposable
             {
                 view.Show(held);
                 ShowLegend(held);
+                _showingWatchedFrame = true;
             }
 
             _status.Text = "stopped - the packet drawn is where the run had got to, not where it ends";

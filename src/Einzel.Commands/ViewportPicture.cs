@@ -268,7 +268,7 @@ public static class ViewportPicture
         var opacity = Math.Clamp(conductorOpacity, 0.0, 1.0);
         var knee = outcome.PotentialKneeVolts;
         var span = cut is null ? 0.0 : CutSpan(outcome, cut);
-        var rims = Rims(outcome, hidden);
+        var rims = Rims(outcome, hidden, selected);
         IReadOnlyList<PictureLine> paths = Paths(outcome);
         var ends = EndMarks(outcome);
         var stops = StopMarks(outcome);
@@ -799,6 +799,11 @@ public static class ViewportPicture
     /// </summary>
     /// <param name="outcome">What the command layer produced.</param>
     /// <param name="hidden">Names of electrodes left out, or null for none.</param>
+    /// <param name="selected">
+    /// The electrode clicked, or null: the others' outlines are faded as their faces are
+    /// (<see cref="Faded"/>), since seen along a cross-section's length the outlines are all of them
+    /// there is.
+    /// </param>
     /// <returns>
     /// One line for each rim of each drawn conductor (<see cref="ConductorSurface.RimsMm"/>);
     /// none for a picture of closed surfaces.
@@ -834,7 +839,8 @@ public static class ViewportPicture
     /// edges are what is left to read its shape by.
     /// </para>
     /// </remarks>
-    public static IReadOnlyList<PictureLine> Rims(ViewportOutcome outcome, IReadOnlySet<string>? hidden = null)
+    public static IReadOnlyList<PictureLine> Rims(
+        ViewportOutcome outcome, IReadOnlySet<string>? hidden = null, ElectrodeHolding? selected = null)
     {
         ArgumentNullException.ThrowIfNull(outcome);
 
@@ -850,7 +856,7 @@ public static class ViewportPicture
                 continue;
             }
 
-            var (r, g, b) = ColorRamp.Diverging(Shading.Fraction(conductor, span, knee));
+            var (r, g, b) = Unselected(ColorRamp.Diverging(Shading.Fraction(conductor, span, knee)), conductor, selected);
 
             foreach (var rim in conductor.RimsMm)
             {
@@ -898,6 +904,24 @@ public static class ViewportPicture
     /// </para>
     /// </remarks>
     public const double Faded = 0.85;
+
+    /// <summary>A conductor's color, faded toward the background where another electrode is selected.</summary>
+    /// <remarks>
+    /// One rule for its faces and its outlines: a cross-section seen along its length is drawn as
+    /// outlines alone, and there the outlines are all the fading has to work on.
+    /// </remarks>
+    private static (double R, double G, double B) Unselected(
+        (double R, double G, double B) color, ConductorSurface conductor, ElectrodeHolding? selected)
+    {
+        if (selected is null || IsSelected(conductor, selected))
+        {
+            return color;
+        }
+
+        var (gr, gg, gb) = ColorRamp.Ground;
+
+        return (color.R + (Faded * (gr - color.R)), color.G + (Faded * (gg - color.G)), color.B + (Faded * (gb - color.B)));
+    }
 
     /// <summary>The color of the box round the electrode clicked.</summary>
     /// <remarks>
@@ -1135,18 +1159,12 @@ public static class ViewportPicture
         var span = Shading.Span(drawn);
         var knee = outcome.PotentialKneeVolts;
         var meshes = new List<PictureMesh>();
-        var (gr, gg, gb) = ColorRamp.Ground;
 
         // The span over every conductor and the meshes over those shown, so hiding the one at
         // the highest potential does not repaint the rest.
         foreach (var conductor in Shown(outcome, hidden))
         {
-            var (r, g, b) = ColorRamp.Diverging(Shading.Fraction(conductor, span, knee));
-
-            if (selected is not null && !IsSelected(conductor, selected))
-            {
-                (r, g, b) = (r + (Faded * (gr - r)), g + (Faded * (gg - g)), b + (Faded * (gb - b)));
-            }
+            var (r, g, b) = Unselected(ColorRamp.Diverging(Shading.Fraction(conductor, span, knee)), conductor, selected);
 
             var mesh = new PictureMesh(conductor.VerticesMm, conductor.Normals, conductor.Triangles, r, g, b);
 

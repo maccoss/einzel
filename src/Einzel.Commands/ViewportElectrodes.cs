@@ -268,6 +268,12 @@ public static class ViewportElectrodes
     /// <param name="model">The model.</param>
     /// <param name="names">The names, each an electrode's or a stem several share.</param>
     /// <returns>Every electrode name covered.</returns>
+    /// <remarks>
+    /// <b>An electrode's own name hides that electrode alone</b>, and a name that is no
+    /// electrode's is a stem (<see cref="Covers"/>). The window hides by exact name and journals
+    /// each one as <c>--hide</c>, so in a model with <c>lens</c> and <c>lens-ground</c>, hiding
+    /// <c>lens</c> must not take <c>lens-ground</c> from the saved picture as well.
+    /// </remarks>
     /// <exception cref="EinzelException">A name covers no electrode of the model, located at <c>--hide</c>.</exception>
     public static IReadOnlySet<string> Hidden(CompiledModel model, IReadOnlyList<string> names)
     {
@@ -284,7 +290,9 @@ public static class ViewportElectrodes
 
         foreach (var name in names)
         {
-            var covered = all.Where(e => Covers(name, e)).ToList();
+            var covered = all.Contains(name, StringComparer.Ordinal)
+                ? [name]
+                : all.Where(e => Covers(name, e)).ToList();
 
             if (covered.Count == 0)
             {

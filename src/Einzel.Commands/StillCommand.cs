@@ -40,6 +40,8 @@ public sealed record StillOutcome
 
     /// <summary>What the cutting plane is colored by, <c>potential</c> or <c>field</c>; absent with no cut.</summary>
     public string? CutColor { get; init; }
+    /// <summary>Which face of the cut the equipotentials are drawn on, <c>positive</c> or <c>negative</c>; absent with no cut.</summary>
+    public string? CutLines { get; init; }
 
     /// <summary>Whether the conductors were drawn translucent.</summary>
     public required bool SeeThrough { get; init; }
@@ -141,6 +143,12 @@ public static class StillCommand
     /// other; null for the side away from the viewer, which opens the plane toward them.
     /// </param>
     /// <param name="cutByStrength">Whether to color the cutting plane by the field's strength rather than by the potential.</param>
+    /// <param name="cutLinesPositive">
+    /// Which face of the cut the equipotentials are drawn on: true the face the plane's normal
+    /// points out of, false the other; null for the face toward the viewer. The window keeps the
+    /// face it first opened toward however the camera turns afterwards, so a picture saved from it
+    /// names the face rather than leaving it to this camera.
+    /// </param>
     /// <returns>What was drawn and where it went.</returns>
     /// <exception cref="ArgumentException">The model path is blank, or the view has no such name.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A size is outside 16 to 8192 pixels.</exception>
@@ -160,7 +168,8 @@ public static class StillCommand
         double? cutOffsetMm = null,
         StillCamera? camera = null,
         bool? cutKeepsPositive = null,
-        bool cutByStrength = false)
+        bool cutByStrength = false,
+        bool? cutLinesPositive = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(project);
@@ -210,6 +219,11 @@ public static class StillCommand
         if (opened is not null && cutKeepsPositive is { } keeps)
         {
             opened = opened with { KeepsPositive = keeps };
+        }
+
+        if (opened is not null && cutLinesPositive is { } lines)
+        {
+            opened = opened with { LinesOnPositive = lines };
         }
         var layers = ViewportPicture.Compose(
             outcome, seeThrough ? ViewportPicture.SeeThroughOpacity : 1.0, hidden, opened);
@@ -265,6 +279,7 @@ public static class StillCommand
             Camera = camera?.Spelling,
             CutKeeps = opened is null ? null : opened.KeepsPositive ? "positive" : "negative",
             CutColor = opened is null ? null : opened.ByStrength ? "field" : "potential",
+            CutLines = opened is null ? null : opened.LinesOnPositive ? "positive" : "negative",
             SeeThrough = seeThrough,
             Electrodes = ViewportPicture.Shown(outcome, hidden).Select(c => c.Name).Distinct(StringComparer.Ordinal).Count(),
             Holdings = ViewportElectrodes.Of(outcome),

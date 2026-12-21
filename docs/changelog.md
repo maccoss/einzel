@@ -9939,6 +9939,20 @@ Two findings from Stage 1 that bear on the spec:
   `StillCameraTests` (17 cases), `ViewportSelectionTests` (4), `SavePictureTests` (2). Not looked
   at in a live window yet.
 
+  **A review found four ways the saved picture or the mark could differ from the window, all
+  fixed.** The window keeps the face of a cut its lines are drawn on from when the cut was opened,
+  and a still chose it afresh from its own camera, so a view turned past the plane saved its lines
+  on the other face: `--cut-lines positive|negative` names the face, and the journal writes it.
+  Outlines were not faded with the faces, and a cross-section seen along its length is drawn as its
+  outlines alone, so there selecting an electrode faded nothing; one rule colors both now. `--hide`
+  read a name as a stem as well, so the line the window journals for hiding `lens` also hid
+  `lens-ground` from the saved file: an electrode's own name hides it alone, and a name no electrode
+  has is still a stem. And a picture saved after a watch is the model's own instant, not the
+  watched frame, since a still has no spelling for an instant of somebody's run; the status line
+  now says so. Each has a test, and five deliberate breaks each fail one: the face not set, the
+  session dropping it, outlines unfaded, a name read only as a stem, and the refusal of
+  `--cut-lines` without `--cut` removed.
+
 - **The cut can be colored by the field's strength.** The cutting plane was colored by the
   potential only, and where ions are pushed hard - or not at all - had to be read off how close the
   equipotentials crowded. **Field strength** on the cut bar, and `render still --cut-color field`,
