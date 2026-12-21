@@ -14,9 +14,9 @@ Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81.
   the upper halves of the side electrodes go negative, the Push and the lower halves positive.
 - **Phases**, timed in whole RF cycles so the quench lands on a zero crossing of
   cos(2πft):
-  1. inject and cool, 1.5 ms: the high-pressure region 3 V below the low-pressure one, wedges +3 V;
-  2. transfer, 2.5 ms: the high-pressure region 1.5 V above, wedges +12 V, and the entrance raised
-     to `gate` (10 V) from here on, as the instrument's injection lens closes after injection;
+  1. inject, 350 µs, then cool, 1.15 ms: the high-pressure region 3 V below the low-pressure one,
+     wedges +3 V, the entrance raised to `gate` (10 V) once injection ends;
+  2. transfer, 2.5 ms: the high-pressure region 1.5 V above, wedges +12 V;
   3. settle, `settle` RF cycles: ions gather at the slot;
   4. switch off the top and bottom RF for half a cycle;
   5. switch off the side RF, with -500 V on the Pull and +500 V on the Push.
@@ -130,8 +130,28 @@ not in the trap. Candidates under test: the RF is switched off at a zero of its 
 the ions' fast RF motion is quickest, and for half a cycle the side RF is on while the top and
 bottom are off.
 
+**When the RF is switched off decides most of the width.** At m/z 195 and 1000 V peak to peak,
+the same cycle three ways:
+
+| quench | FWHM |
+| --- | --- |
+| top and bottom at a zero of the RF voltage, the sides half a cycle later (the batch above) | 3.41 ns |
+| all four at once, at a zero | 4.22 ns |
+| top and bottom at a peak of the RF voltage, the sides half a cycle later | **1.77 ns** |
+
+The paper gives 1.22 ns with its detector taken out and 1.75 ns as measured. At a zero of the
+voltage the RF field is zero but each ion's fast RF motion is at its quickest, and it carries
+that velocity into the extraction; at a peak that motion momentarily stops. The paper says it
+quenches at the RF's zero crossing, so either its zero is not the model's - the phase of the
+waveform it refers to is not stated - or the model is missing something that makes a zero
+better in the instrument. Recorded as open. The staggered order helps either way.
+
 **m/z 1522 fails**, and the reason is the cycle, not the device: 44 to 48 of 96 ions left
 backward through the entrance. During transfer the high-pressure region sits 1.5 V above the
 entrance aperture, which was left at ground, and heavy ions, held weakly by the RF, find that
-open door. The instrument's injection lens closes after injection (its Figure 6c), so the
-generator now raises the entrance to `gate` (10 V) from the transfer on.
+open door. The instrument's injection lens closes after injection (its Figure 6c). Raising the entrance from
+the transfer on changed nothing (48 of 96 still left), because they leave 0.4 to 1.1 ms in,
+during injection: a heavy ion entering at 10 eV loses about 4 percent of its energy a collision,
+makes some 13 collisions crossing the region, and comes back from its far end with about 6 eV.
+So the generator now closes the entrance as soon as injection ends: 350 µs of injection with it
+open, then 1.15 ms of cooling with it at `gate` (10 V).

@@ -217,7 +217,7 @@ m["detector"] = {
 }
 
 # Phases in whole RF cycles: cos(2 pi f t) crosses zero at f t = 1/4 + k/2.
-cycles = {"inject": 5550, "transfer": 9250, "settle": settle_cycles, "quenchTop": 0.5, "extract": 18.5}
+cycles = {"inject": 1295, "cool": 4255, "transfer": 9250, "settle": settle_cycles, "quenchTop": 0.5, "extract": 18.5}
 
 
 def us(n):
@@ -228,6 +228,11 @@ m["sequence"] = [
     {"name": "inject", "duration": us(cycles["inject"]),
      "set": {"hpOffset": {"value": -3.0, "unit": "V"}, "wedgeOffset": {"value": 3.0, "unit": "V"},
              "diaphragmPotential": {"value": 1.0, "unit": "V"}}},
+    # The injection lens closes once the ions are in: a heavy ion is not stopped in one pass of
+    # the high-pressure region, and with the entrance open it leaves on its way back.
+    {"name": "cool", "duration": us(cycles["cool"]),
+     "set": {"hpOffset": {"value": -3.0, "unit": "V"}, "wedgeOffset": {"value": 3.0, "unit": "V"},
+             "diaphragmPotential": {"value": 1.0, "unit": "V"}, "entrancePotential": {"value": gate, "unit": "V"}}},
     {"name": "transfer", "duration": us(cycles["transfer"]),
      "set": {"hpOffset": {"value": 1.5, "unit": "V"}, "wedgeOffset": {"value": 12.0, "unit": "V"},
              "diaphragmPotential": {"value": 0.5, "unit": "V"},
