@@ -1042,8 +1042,8 @@ of the three**, and neither did `einzel render still`: `ViewportCommand` went on
 deletion lost after the Stop button and the color legend, missed for the same reason - none
 is a required view and none had a test - and found only on going to draw a detector's planes.
 
-They are made in the command layer now (`ViewportPicture.EndMarks` and `StopMarks`), as
-lines in the composed picture, so the window and a still draw the same ones:
+They are made in the command layer now (`ViewportPicture.EndMarks` and, for the stops,
+`StopCrosses`), so the window and a still draw the same ones:
 
 - **The source**: a cross along the three axes, a span each way, and an arrow four spans
   long the way the nominal ion leaves.
@@ -1056,7 +1056,8 @@ lines in the composed picture, so the window and a still draw the same ones:
   detector counted it, red where it ended on something that does not (an electrode, a plane
   outside its radius), amber where the integrator stopped it first. Which of the three is
   decided from the flight's own outcome (`PathEnd` on each path), not read back out of the
-  fate's name, since a surface may be called anything.
+  fate's name, since a surface may be called anything. **These are a few pixels across on
+  the screen, not lines in the model** (`ViewportPicture.StopCrosses`, below).
 
 The camera's frame is fitted to the source and detector marks with everything else drawn,
 because a detector's disk can be the widest thing in the picture; the stop marks sit on
@@ -1069,6 +1070,21 @@ straight along z - `--view side` on the rectilinear trap - showed no metal at al
 build and on the one before it. A cross-section's conductors are drawn as prisms with no end
 caps, since the model has no ends, and seen exactly end-on a wall with no cap has no area.
 The stop marks outlined the plates the ions struck, which is how it was noticed.
+
+### The stop marks are a size on the screen
+
+They were three arms along the model's axes, each four tenths of a span, a span being a
+fortieth of the instrument's extent. On the whole Ion Processor, 190 mm long, that is a cross
+about 4 mm across - as wide as the trap's whole bore - and the twelve that land at its detector
+buried the last few millimeters of every flight. Zooming in made them grow with the picture.
+`ViewportPicture.StopCrosses` now draws each as two strokes over the finished picture, in its
+pixels, the way the ruler is drawn: an arm of six tenths of a percent of the picture's smaller
+side and never under four pixels, two pixels wide, at every zoom and on any instrument. The
+window draws them in its ruler overlay and a still in its rasterizer's overlay, from the same
+numbers. Over the picture means a flight that ended behind metal is still marked, which is what
+someone asking where the ions went wants. Two pixels wide because a line that wide always
+covers one row or column of pixels wholly, so the mark's own color is in the picture however
+it falls - which is also what lets `AStillDrawsTheStopMarks` find it.
 
 ### A cross-section seen end-on has its electrodes' outlines
 

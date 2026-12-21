@@ -10005,3 +10005,21 @@ Two findings from Stage 1 that bear on the spec:
   (`AnEditDuringADrawDatesIt`). And opening another model left the last model's surface and status
   in the tab; it is cleared now, and a draw of the last model that ends after the switch is not
   shown. The second is window code with no test; neither was looked at in a live window.
+
+- **The crosses where flights stopped are a few pixels across, at every zoom.** They were three
+  arms along the model's axes, each a fraction of the whole instrument's extent. On the Ion
+  Processor, 190 mm long, that made each cross about 4 mm across, as wide as the bore, and the
+  twelve at the detector covered the last few millimeters of every flight; zooming in made them
+  bigger with the picture. Asked about by looking at the pictures. `ViewportPicture.StopCrosses`
+  now draws two strokes per flight over the finished picture, in pixels, as the ruler is drawn:
+  an arm of 0.6 percent of the smaller side (never under four pixels), two pixels wide. The
+  window draws them in its ruler overlay, a still in its rasterizer's overlay, and the composed
+  picture no longer carries a "stops" layer. Two pixels because a line that wide always covers
+  one row or column of pixels wholly, which the first version of the still test found the hard
+  way: at 1.5 px a mark landing between two rows blended with the line under it, and the test
+  could not find its color. Tests: the arm is the same length on the screen at zooms of 1, 8
+  and 64, on two instruments and two picture sizes; each mark sits where the picture's own
+  matrix puts the flight's last point; and a still has each arrived flight's color along its
+  mark's arms. Three deliberate breaks each fail a test (the arm following the zoom, the still
+  dropping the marks, a wrong color). The window's overlay has no test; it was not looked at in
+  a live window.

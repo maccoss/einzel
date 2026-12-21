@@ -271,16 +271,14 @@ public static class ViewportPicture
         var rims = Rims(outcome, hidden, selected);
         IReadOnlyList<PictureLine> paths = Paths(outcome);
         var ends = EndMarks(outcome);
-        var stops = StopMarks(outcome);
 
-        // The flights, and the marks at their ends with them, in front of the plane they run along.
+        // The flights, and the source and plane marks with them, in front of the plane they run along.
         if (cut is not null)
         {
             var lift = CuttingPlane.Lift(cut, paths);
 
             paths = CuttingPlane.Lifted(cut, paths, lift);
             ends = CuttingPlane.Lifted(cut, ends, lift);
-            stops = CuttingPlane.Lifted(cut, stops, lift);
         }
 
         // In the rasterizer's pass order, so the window - which draws its layers in list order -
@@ -291,7 +289,6 @@ public static class ViewportPicture
                 "field", [], cut is null ? Field(outcome) : CuttingPlane.Equipotentials(cut, span, LineReach(outcome, span), knee), 1.0, WritesDepth: true),
             new PictureLayer("paths", [], paths, 1.0, WritesDepth: true),
             new PictureLayer("ends", [], ends, 1.0, WritesDepth: true),
-            new PictureLayer("stops", [], stops, 1.0, WritesDepth: true),
             new PictureLayer("selection", [], Selection(outcome, hidden, selected), 1.0, WritesDepth: true),
             new PictureLayer("rims", [], cut is null ? rims : CuttingPlane.Clip(cut, rims), 1.0, WritesDepth: true),
             new PictureLayer("cut", cut is null ? [] : CuttingPlane.Meshes(cut, hidden, span, knee), [], 1.0, WritesDepth: true),
@@ -658,12 +655,28 @@ public static class ViewportPicture
     /// <summary>The color of the mark where the integrator stopped a flight first.</summary>
     public static readonly (double R, double G, double B) Unfinished = (0.84, 0.52, 0.02);
 
-    /// <summary>Half the length of a stop mark's arms, in units of <see cref="FlightEnds.SpanMm"/>.</summary>
-    public const double StopSpans = 0.4;
+    /// <summary>A stop mark's arm, in pixels, for a picture of this size.</summary>
+    /// <param name="widthPx">The picture's width, in pixels.</param>
+    /// <param name="heightPx">The picture's height, in pixels.</param>
+    /// <returns>Six tenths of a percent of the smaller side, and never under four pixels.</returns>
+    /// <remarks>
+    /// One rule for the window and the still, as the ruler's text height is, so a still of a
+    /// window-sized picture carries the marks the window does.
+    /// </remarks>
+    public static double StopArmPxFor(double widthPx, double heightPx) =>
+        Math.Max(4.0, Math.Round(0.006 * Math.Min(widthPx, heightPx)));
 
-    /// <summary>Where each drawn flight stopped, as a small cross colored by how it ended.</summary>
+    /// <summary>The width of a stop mark's lines, in pixels: two, so one row or column of pixels is always wholly the mark's color.</summary>
+    public const double StopLineWidthPx = 2.0;
+
+    /// <summary>Where each drawn flight stopped, as a small cross on the screen colored by how it ended.</summary>
     /// <param name="outcome">What the command layer produced.</param>
-    /// <returns>Three short lines for each path that has a point, at its last one.</returns>
+    /// <param name="matrix">Column-major 4x4 from millimeters to clip space, as the picture is drawn with.</param>
+    /// <param name="widthPx">The picture's width, in pixels.</param>
+    /// <param name="heightPx">The picture's height, in pixels.</param>
+    /// <returns>Two strokes for each path that has a point, crossing at its last one on the screen.</returns>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <exception cref="ArgumentException">The matrix is not 4x4.</exception>
     /// <remarks>
     /// <para>
     /// A count reading "12 arrived" is true and does not answer what a viewer is asking,
@@ -672,22 +685,34 @@ public static class ViewportPicture
     /// the integrator stopped first (<see cref="PathEnd"/>).
     /// </para>
     /// <para>
-    /// The size is a convention, a fraction of the same span the source's cross uses, and
-    /// the marks are not part of what the camera frames: each sits on a path's own last
-    /// point, which is framed already.
+    /// <b>A size on the screen, not in the model.</b> The marks were three arms along the model's
+    /// axes, each a fraction of the whole instrument's extent. On a device 190 mm long that is a
+    /// cross 4 mm across, as wide as its whole bore, and twelve of them at the detector buried the
+    /// last few millimeters of every flight - and zooming in made them larger with the picture.
+    /// Drawn over the finished picture at a few pixels, with the ruler, they mark the end of a
+    /// flight at every size and every zoom and cover nothing but that end. Over the picture means
+    /// a flight that ended behind metal is still marked, which is what a reader looking for where
+    /// the ions went wants.
     /// </para>
     /// </remarks>
-    public static IReadOnlyList<PictureLine> StopMarks(ViewportOutcome outcome)
+    public static IReadOnlyList<StopCross> StopCrosses(
+        ViewportOutcome outcome, IReadOnlyList<double> matrix, double widthPx, double heightPx)
     {
         ArgumentNullException.ThrowIfNull(outcome);
+        ArgumentNullException.ThrowIfNull(matrix);
 
-        if (outcome.Ends is not { } ends)
+        if (matrix.Count != 16)
+        {
+            throw new ArgumentException("a projection is a 4x4 matrix", nameof(matrix));
+        }
+
+        if (outcome.Ends is null || !(widthPx > 0.0) || !(heightPx > 0.0))
         {
             return [];
         }
 
-        var arm = StopSpans * ends.SpanMm;
-        var lines = new List<PictureLine>(3 * outcome.Trajectories.Count);
+        var arm = StopArmPxFor(widthPx, heightPx);
+        var crosses = new List<StopCross>(2 * outcome.Trajectories.Count);
 
         foreach (var path in outcome.Trajectories)
         {
@@ -705,12 +730,23 @@ public static class ViewportPicture
 
             var (x, y, z) = (path.PointsMm[^1][0], path.PointsMm[^1][1], path.PointsMm[^1][2]);
 
-            lines.Add(new PictureLine([x - arm, y, z, x + arm, y, z], r, g, b));
-            lines.Add(new PictureLine([x, y - arm, z, x, y + arm, z], r, g, b));
-            lines.Add(new PictureLine([x, y, z - arm, x, y, z + arm], r, g, b));
+            // Orthographic, so clip space is the matrix applied with w = 1; clip y runs up where
+            // a picture's rows run down.
+            var clipX = (matrix[0] * x) + (matrix[4] * y) + (matrix[8] * z) + matrix[12];
+            var clipY = (matrix[1] * x) + (matrix[5] * y) + (matrix[9] * z) + matrix[13];
+            var px = (clipX + 1.0) * widthPx / 2.0;
+            var py = (1.0 - clipY) * heightPx / 2.0;
+
+            if (!double.IsFinite(px) || !double.IsFinite(py))
+            {
+                continue;
+            }
+
+            crosses.Add(new StopCross([px - arm, py, px + arm, py], r, g, b));
+            crosses.Add(new StopCross([px, py - arm, px, py + arm], r, g, b));
         }
 
-        return lines;
+        return crosses;
     }
 
     /// <summary>Two unit vectors across a unit vector, the three at right angles.</summary>
@@ -1201,3 +1237,10 @@ public static class ViewportPicture
         return meshes;
     }
 }
+
+/// <summary>One stroke of a stop mark, in the picture's pixels.</summary>
+/// <param name="PointsPx">The stroke's two ends, x and y, in pixels from the top left.</param>
+/// <param name="R">Red, zero to one.</param>
+/// <param name="G">Green, zero to one.</param>
+/// <param name="B">Blue, zero to one.</param>
+public sealed record StopCross(IReadOnlyList<double> PointsPx, double R, double G, double B);

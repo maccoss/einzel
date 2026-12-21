@@ -689,7 +689,7 @@ public sealed class SceneView : OpenGlControlBase
 
         for (var i = 0; i < picture.Length && i < _uploaded.Count; i++)
         {
-            if (picture[i].Name is "field" or "paths" or "ends" or "stops" or "rims" or "selection" or "cut" or "conductors" && Find(composed, picture[i].Name) is { } layer)
+            if (picture[i].Name is "field" or "paths" or "ends" or "rims" or "selection" or "cut" or "conductors" && Find(composed, picture[i].Name) is { } layer)
             {
                 Release(api, _uploaded[i]);
                 _uploaded[i] = Upload(api, layer);
