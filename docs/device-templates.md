@@ -298,7 +298,7 @@ whole device from its paper (Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass 
   taper, so each wedge is a staircase of ten short prisms;
 - a diaphragm;
 - the 80 mm low-pressure region. The Pull on top has the 8 by 0.8 mm extraction slot through
-  its tooth, and the Push is below. The side RF electrodes slant in from above and below the
+  its tooth, opening upward in a V as Figure 2d draws it, and the Push is below. The side RF electrodes slant in from above and below the
   middle plane, split by the auxiliary DC sheets that lie in it;
 - an end electrode.
 
@@ -319,12 +319,23 @@ high-pressure region, settled in that pocket, and struck the Pull beside it at e
 96. The sheets now begin half a millimeter inside the region (`auxEntranceGap`, a guess), and
 the same run put 91 of 96 through the slot.
 
+**The Pull's depth and the V at its slot are fitted, not drawn.** Read off Figure 2, the tooth
+reached 6 mm from the axis and the slot ran straight up through it. The cycle study
+(`tools/ion-processor-cycle`) put the paper's accelerating stack and detector in front of it and
+found no setting of the stack giving a first-order time focus, which the paper's measurements are
+made at: ions that start deeper gain more energy and arrive first, and the straight field-free
+channel kept them in weak field too long to undo that. With the slot opening upward in a V and the
+tooth's top 4.5 mm from the axis, a 0.1 mm packet arrives within 0.2 ns rms with the stack's first
+plate near -9 kV at the paper's 10 keV. `toothTop` and `slotFlare` are marked fitted to that
+focus; nothing published fixes either.
+
 ### What is published, and what is read off the drawings
 
 Published, each parameter citing its page: the two lengths, the inscribed radius, the entrance
 aperture, the wedge tips' 4 and 7 mm, the sheets' 4 and 3.7 mm, Figure 3's three lengths, the
-slot and the RF frequency. **Guessed**, and marked so parameter by parameter: every plate's
-thickness, the teeth's width and taper, the height of the wedge plates and of the slanted side
+slot and the RF frequency. **Fitted** to the time focus: the teeth's depth and the V at the slot.
+**Guessed**, and marked so parameter by parameter: every plate's thickness, the teeth's width and
+taper, the height of the wedge plates and of the slanted side
 electrodes, the gaps between the sections, the diaphragm's thickness, and the window and cut
 around each inner auxiliary electrode. The insulators are not drawn: the quartz spacers, the
 alumina rods and the gas restrictor rods. Nor are the openings cut in the auxiliary sheets or
@@ -337,12 +348,12 @@ down, and 800 V peak to peak of RF. The ions are flown in vacuum.
 
 ### The mesh
 
-`cellSize` is 0.37 mm as asked, which each axis rounds to 0.25 by 0.23 by 0.37 mm: 2.2 million
+`cellSize` is 0.37 mm as asked, which each axis rounds to 0.25 by 0.19 by 0.37 mm: 2.2 million
 nodes, about 100 s for its two basis solves in a Debug build. Below 0.365 mm the long axis
 doubles to 1024 intervals and the node count with it. **At 0.5 mm the device is denser with
 metal surface than anything else shipped**: 0.284 cut arms a node against the 0.25 that
 `einzel estimate` bills a volume for. It is the first template that `CutArmAllowanceTests` would
-have caught under-billed. At 0.37 mm it is 0.171.
+have caught under-billed. At 0.37 mm it is 0.175.
 
 The outer sheets' slanted edges cross planes of mesh nodes along lines. Where such a crossing
 sits within a thousandth of a cell of a node, the solve warns that a face lies beside a node

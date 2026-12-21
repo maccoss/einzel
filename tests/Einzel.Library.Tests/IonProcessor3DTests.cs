@@ -126,16 +126,54 @@ public sealed class IonProcessor3DTests
         }
     }
 
-    /// <summary>The slot goes through the Pull's tooth, and only over its stated length.</summary>
+    /// <summary>
+    /// The slot goes through the Pull's tooth over its stated length and opens upward in a V, as
+    /// Figure 2d draws the Pull at the point of extraction.
+    /// </summary>
     [Fact]
-    public void TheSlotIsThroughThePull()
+    public void TheSlotIsAVThroughThePull()
     {
         var slot = Mms("slotZ");
         var half = Mms("slotLength") / 2;
+        var r0 = Mms("inscribedRadius");
+        var toothTop = Mms("toothTop");
+        var slotHalf = Mms("slotWidth") / 2;
+        var flare = Mms("slotFlare");
+        var tip = Mms("toothTip");
+        var baseHalf = Mms("toothBase");
+        string[] pieces = ["lpPull", "lpPullSlotRight", "lpPullSlotLeft", "lpPullAfter"];
 
-        Assert.True(Distance("lpPull", 0, 3, slot) > 0, "the Pull's tooth is solid across the slot");
-        Assert.True(Distance("lpPull", 0, 3, slot + half + 0.5) < 0, "the slot runs past its stated length");
-        Assert.True(Distance("lpPull", Mms("slotWidth") / 2 + 0.05, 2.5, slot) < 0, "the slot is wider than stated");
-        Assert.True(Distance("lpPush", 0, -3, slot) < 0, "the Push has a slot it should not");
+        // Open across the slot on the axis, solid on the axis either side of it.
+        var y = (r0 + toothTop) / 2;
+        Assert.All(pieces, n => Assert.True(Distance(n, 0, y, slot) > 0, $"{n} fills the slot"));
+        Assert.True(Distance("lpPull", 0, y, slot - half - 0.5) < 0, "the Pull is open before the slot");
+        Assert.True(Distance("lpPullAfter", 0, y, slot + half + 0.5) < 0, "the Pull is open after the slot");
+
+        // Across the slot, half a millimeter above the tip: open inside the V's wall, metal between
+        // the wall and the tooth's flank, on both sides.
+        var at = r0 + 0.5;
+        var wall = slotHalf + ((flare - slotHalf) * (at - r0) / (toothTop - r0));
+        var flank = tip + ((baseHalf - tip) * (at - r0) / (toothTop - r0));
+
+        Assert.True(wall + 0.1 < flank, "the test's points are not either side of the wall");
+        Assert.True(Distance("lpPullSlotRight", (wall + flank) / 2, at, slot) < 0, "the tooth is not there beside the V");
+
+        // And in the plate, where the V is widest and a wrong angle moves its wall furthest.
+        var plate = toothTop + (Mms("plateThickness") / 2);
+        var plateWall = slotHalf + ((flare - slotHalf) * (plate - r0) / (toothTop - r0));
+
+        foreach (var (side, sx) in new[] { ("Right", 1.0), ("Left", -1.0) })
+        {
+            Assert.True(Distance($"lpPullSlot{side}", sx * (plateWall - 0.05), plate, slot) > 0, "the V is narrower than drawn in the plate");
+            Assert.True(Distance($"lpPullSlot{side}", sx * (plateWall + 0.05), plate, slot) < 0, "the V is wider than drawn in the plate");
+        }
+
+        foreach (var (side, sx) in new[] { ("Right", 1.0), ("Left", -1.0) })
+        {
+            Assert.True(Distance($"lpPullSlot{side}", sx * (wall - 0.05), at, slot) > 0, "the V is narrower than drawn");
+            Assert.True(Distance($"lpPullSlot{side}", sx * (wall + 0.05), at, slot) < 0, "the V is wider than drawn");
+        }
+
+        Assert.True(Distance("lpPush", 0, -y, slot) < 0, "the Push has a slot it should not");
     }
 }
