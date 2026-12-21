@@ -1,0 +1,2692 @@
+{
+  "schemaVersion": "0.34",
+  "name": "ion-processor-3d",
+  "description": "The whole Ion Processor of the Orbitrap Astral (Stewart, Grinfeld, Wagner et al., JASMS 2024, PMC10767742) as a volume: the 100 mm high-pressure region, the diaphragm and the 80 mm low-pressure region, each a rectilinear quadrupole at a 2 mm inscribed radius on one 3.7 MHz RF, between a 2 mm entrance aperture and an end electrode. The electrodes are the paper's Figure 2: wire-cut plates stacked on rods. In each region the top and bottom RF electrodes are plates with a tapered tooth running in to the inscribed radius - in the low-pressure region the Pull, with the 8 by 0.8 mm extraction slot through its tooth opening upward in a V, and the Push. The high-pressure region's other RF pair is a sheet each side in the horizontal plane, and its four DC wedges are plates above and below that bend diagonally in toward the axis, their tips running from 4 mm apart at the entrance to 7 mm at the far end (drawn as a staircase). The low-pressure region's side RF electrodes slant in from above and below the horizontal plane, split by the auxiliary DC sheet that lies in it, whose inner edge is a V gathering ions across the slot, and in a window of each sheet an inner DC electrode biased the other way, its stem reaching in across the slot (the paper's Figure 3, which puts the slot past the region's middle). The rectilinear-trap template is a much simpler cross-section of the same device at the slot. The voltages are one moment of the paper's cycle - ions moving from the high-pressure region into the low-pressure one - flown in vacuum. Not modeled: the gas, the insulators, the openings cut in the sheets, the Push electrode's pumping window, the extraction pulse, and every size marked as a guess, which is read off the figure's proportions.",
+  "ion": {
+    "massToCharge": {
+      "value": 524.3,
+      "unit": "Da"
+    },
+    "chargeNumber": 1
+  },
+  "source": {
+    "position": {
+      "expression": [
+        "launchOffset",
+        "launchOffset",
+        "-lensGap / 2"
+      ],
+      "unit": "mm"
+    },
+    "direction": {
+      "value": [
+        0,
+        0,
+        1
+      ]
+    },
+    "accelerationPotential": {
+      "expression": "ionEnergy",
+      "unit": "V"
+    },
+    "cloud": {
+      "ions": 12,
+      "temperature": {
+        "value": 300,
+        "unit": "K"
+      },
+      "seed": 20261220
+    }
+  },
+  "detector": {
+    "planePoint": {
+      "expression": [
+        "0",
+        "0",
+        "lpEnd"
+      ],
+      "unit": "mm"
+    },
+    "normal": {
+      "value": [
+        0,
+        0,
+        -1
+      ]
+    }
+  },
+  "transport": {
+    "mode": "trajectory",
+    "relativeTolerance": 1e-08,
+    "maximumFlightTime": {
+      "expression": "flightTime",
+      "unit": "us"
+    }
+  },
+  "parameters": {
+    "inscribedRadius": {
+      "value": 2.0,
+      "unit": "mm",
+      "minimum": 1.0,
+      "maximum": 3.5,
+      "description": "Axis to the tip of every RF electrode, r0, the same in both regions.",
+      "provenance": "published",
+      "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, p. 75"
+    },
+    "hpLength": {
+      "value": 100.0,
+      "unit": "mm",
+      "minimum": 10.0,
+      "maximum": 300.0,
+      "description": "Length of the high-pressure region's electrodes.",
+      "provenance": "published",
+      "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, p. 75"
+    },
+    "lpLength": {
+      "value": 80.0,
+      "unit": "mm",
+      "minimum": 10.0,
+      "maximum": 300.0,
+      "description": "Length of the low-pressure region's electrodes.",
+      "provenance": "published",
+      "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, p. 75"
+    },
+    "plateThickness": {
+      "value": 1.0,
+      "unit": "mm",
+      "minimum": 0.3,
+      "maximum": 2.0,
+      "description": "Thickness of the wire-cut plates.",
+      "provenance": "guess"
+    },
+    "plateHalfWidth": {
+      "value": 7.5,
+      "unit": "mm",
+      "minimum": 5.0,
+      "maximum": 15.0,
+      "description": "Axis to the outer edge of every plate.",
+      "provenance": "guess"
+    },
+    "toothTop": {
+      "value": 4.5,
+      "unit": "mm",
+      "minimum": 4.0,
+      "maximum": 7.0,
+      "description": "Axis to the underside of the top plate, where its tooth starts; the bottom plate likewise below. 6 mm, read off Figure 2, gave no time focus: an ion spends too long in the weak field of a deep slot.",
+      "provenance": "fitted",
+      "source": "tools/ion-processor-cycle: fitted so the extraction reaches a first-order time focus at the paper's detector, 50 mm away at 10 keV (its Figure 7a), which the model cannot with a straight, deeper slot"
+    },
+    "toothBase": {
+      "value": 2.5,
+      "unit": "mm",
+      "minimum": 1.0,
+      "maximum": 4.0,
+      "description": "Half the width of each tooth where it leaves its plate.",
+      "provenance": "guess"
+    },
+    "toothTip": {
+      "value": 0.8,
+      "unit": "mm",
+      "minimum": 0.3,
+      "maximum": 1.5,
+      "description": "Half the width of each tooth at its tip, at the inscribed radius.",
+      "provenance": "guess"
+    },
+    "wedgeLevel": {
+      "value": 3.5,
+      "unit": "mm",
+      "minimum": 2.5,
+      "maximum": 5.0,
+      "description": "Axis to the middle of the plates the high-pressure wedges are cut from, above and below.",
+      "provenance": "guess"
+    },
+    "wedgeInnerEntrance": {
+      "value": 2.0,
+      "unit": "mm",
+      "minimum": 1.5,
+      "maximum": 3.0,
+      "description": "Axis to each wedge's tip at the entrance end: half the 4 mm the paper gives between opposite wedges.",
+      "provenance": "published",
+      "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, p. 75"
+    },
+    "wedgeInnerExit": {
+      "value": 3.5,
+      "unit": "mm",
+      "minimum": 1.5,
+      "maximum": 4.0,
+      "description": "The same at the far end of the high-pressure region: half of 7 mm.",
+      "provenance": "published",
+      "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, p. 75"
+    },
+    "wedgeHalfThickness": {
+      "value": 0.35,
+      "unit": "mm",
+      "minimum": 0.1,
+      "maximum": 0.8,
+      "description": "Half the thickness of each wedge's diagonal arm.",
+      "provenance": "guess"
+    },
+    "wedgeSteps": {
+      "value": 10,
+      "unit": "1",
+      "minimum": 1,
+      "maximum": 50,
+      "description": "How many straight segments each tapered wedge is drawn in: a prism cannot taper, so the taper is a staircase of this many steps."
+    },
+    "sideLevel": {
+      "value": 3.0,
+      "unit": "mm",
+      "minimum": 2.0,
+      "maximum": 4.5,
+      "description": "Axis to the middle of the plates the low-pressure side electrodes are cut from, above and below.",
+      "provenance": "guess"
+    },
+    "sideFace": {
+      "value": 0.8,
+      "unit": "mm",
+      "minimum": 0.3,
+      "maximum": 1.5,
+      "description": "Height of each low-pressure side electrode's face at the inscribed radius.",
+      "provenance": "guess"
+    },
+    "splitGap": {
+      "value": 0.6,
+      "unit": "mm",
+      "minimum": 0.3,
+      "maximum": 1.5,
+      "description": "Gap between the upper and lower low-pressure side electrodes at their tips, where the auxiliary DC sheet lies.",
+      "provenance": "guess"
+    },
+    "regionGap": {
+      "value": 1.0,
+      "unit": "mm",
+      "minimum": 0.3,
+      "maximum": 5.0,
+      "description": "Gap between the end of each region's electrodes and the diaphragm.",
+      "provenance": "guess"
+    },
+    "diaphragmThickness": {
+      "value": 0.5,
+      "unit": "mm",
+      "minimum": 0.2,
+      "maximum": 3.0,
+      "description": "Thickness of the diaphragm.",
+      "provenance": "guess"
+    },
+    "diaphragmRadius": {
+      "value": 2.4,
+      "unit": "mm",
+      "minimum": 2.05,
+      "maximum": 4.0,
+      "description": "Radius of the diaphragm's opening: the paper says only that it slightly exceeds the inscribed diameter.",
+      "provenance": "guess"
+    },
+    "entranceRadius": {
+      "value": 1.0,
+      "unit": "mm",
+      "minimum": 0.2,
+      "maximum": 3.0,
+      "description": "Radius of the entrance aperture: a 2 mm steel aperture.",
+      "provenance": "published",
+      "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, p. 75"
+    },
+    "lensGap": {
+      "value": 1.0,
+      "unit": "mm",
+      "minimum": 0.3,
+      "maximum": 5.0,
+      "description": "Gap between the entrance aperture, or the end electrode, and the electrodes it faces.",
+      "provenance": "guess"
+    },
+    "lensThickness": {
+      "value": 0.5,
+      "unit": "mm",
+      "minimum": 0.2,
+      "maximum": 3.0,
+      "description": "Thickness of the entrance aperture and the end electrode.",
+      "provenance": "guess"
+    },
+    "slotLength": {
+      "value": 8.0,
+      "unit": "mm",
+      "minimum": 1.0,
+      "maximum": 40.0,
+      "description": "Length of the extraction slot through the Pull electrode's tooth, along the axis.",
+      "provenance": "published",
+      "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, p. 75"
+    },
+    "slotWidth": {
+      "value": 0.8,
+      "unit": "mm",
+      "minimum": 0.2,
+      "maximum": 1.4,
+      "description": "Width of the extraction slot.",
+      "provenance": "published",
+      "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, p. 75"
+    },
+    "slotFlare": {
+      "value": 2.2,
+      "unit": "mm",
+      "minimum": 0.5,
+      "maximum": 2.4,
+      "description": "Half-width of the V that opens upward from the slot, where the Pull's tooth meets its plate. Figure 2d draws the Pull at the point of extraction as a V; its angle is not stated.",
+      "provenance": "fitted",
+      "source": "tools/ion-processor-cycle: fitted so the extraction reaches a first-order time focus at the paper's detector, 50 mm away at 10 keV (its Figure 7a), which the model cannot with a straight, deeper slot"
+    },
+    "auxOuterLength": {
+      "value": 48.0,
+      "unit": "mm",
+      "minimum": 5.0,
+      "maximum": 70.0,
+      "description": "Figure 3's 48: the length of each outer auxiliary DC sheet upstream of the inner electrode's stem, read as such from the drawing.",
+      "provenance": "published",
+      "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, Figure 3"
+    },
+    "auxStemWidth": {
+      "value": 4.5,
+      "unit": "mm",
+      "minimum": 1.0,
+      "maximum": 10.0,
+      "description": "Figure 3's 4.5: read as the width, along the axis, of the stem by which the inner auxiliary DC electrode reaches the sheet's inner edge, across the slot.",
+      "provenance": "published",
+      "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, Figure 3"
+    },
+    "auxInnerLength": {
+      "value": 25.0,
+      "unit": "mm",
+      "minimum": 5.0,
+      "maximum": 40.0,
+      "description": "Figure 3's 25: read as the length of the sheet downstream of that stem, where the inner electrode lies in a window of the outer one.",
+      "provenance": "published",
+      "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, Figure 3"
+    },
+    "auxInnerMiddle": {
+      "value": 2.0,
+      "unit": "mm",
+      "minimum": 1.5,
+      "maximum": 3.0,
+      "description": "Axis to the inner edge of each outer auxiliary DC sheet at its widest, across the slot: half of 4 mm, flush with the split electrodes.",
+      "provenance": "published",
+      "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, p. 76"
+    },
+    "auxInnerEnds": {
+      "value": 1.85,
+      "unit": "mm",
+      "minimum": 1.0,
+      "maximum": 3.0,
+      "description": "The same at both ends: half of 3.7 mm, 0.15 mm into the quadrupole's volume.",
+      "provenance": "published",
+      "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, p. 76"
+    },
+    "auxThickness": {
+      "value": 0.2,
+      "unit": "mm",
+      "minimum": 0.05,
+      "maximum": 0.5,
+      "description": "Thickness of the auxiliary DC sheets: laser-cut sheet steel.",
+      "provenance": "guess"
+    },
+    "auxGap": {
+      "value": 0.3,
+      "unit": "mm",
+      "minimum": 0.1,
+      "maximum": 1.0,
+      "description": "Cut between the inner auxiliary DC electrode and the outer sheet round it.",
+      "provenance": "guess"
+    },
+    "auxWindowInner": {
+      "value": 3.0,
+      "unit": "mm",
+      "minimum": 2.2,
+      "maximum": 5.0,
+      "description": "Axis to the inner side of the window in the outer sheet that holds the inner electrode.",
+      "provenance": "guess"
+    },
+    "auxWindowOuter": {
+      "value": 5.5,
+      "unit": "mm",
+      "minimum": 3.5,
+      "maximum": 7.0,
+      "description": "Axis to the outer side of that window.",
+      "provenance": "guess"
+    },
+    "auxEntranceGap": {
+      "value": 0.5,
+      "unit": "mm",
+      "minimum": 0.1,
+      "maximum": 3.0,
+      "description": "How far into the low-pressure region the auxiliary sheets begin. Centered in the region, they left 1.25 mm before them in which the potential dips between the diaphragm and the sheets, and the cycle study (tools/ion-processor-cycle) found ions settling there instead of at the slot.",
+      "provenance": "guess"
+    },
+    "auxEndCap": {
+      "value": 2.5,
+      "unit": "mm",
+      "minimum": 0.5,
+      "maximum": 6.0,
+      "description": "Length of outer sheet left beyond the window at the downstream end, where Figure 3 shows a mounting hole.",
+      "provenance": "guess"
+    },
+    "rfAmplitude": {
+      "value": 400.0,
+      "unit": "V",
+      "minimum": 0.0,
+      "maximum": 1000.0,
+      "description": "RF, zero to peak, the same on both regions: 800 V peak to peak, inside the paper's 250-2000 V. The top and bottom electrodes take one phase, the side ones the other."
+    },
+    "driveFrequency": {
+      "value": 3.7,
+      "unit": "MHz",
+      "minimum": 0.5,
+      "maximum": 10.0,
+      "description": "RF frequency.",
+      "provenance": "published",
+      "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, p. 75"
+    },
+    "hpOffset": {
+      "value": 1.5,
+      "unit": "V",
+      "minimum": -50.0,
+      "maximum": 50.0,
+      "description": "The high-pressure region's DC, 1 to 2 V above the low-pressure region's so ions drift into it (p. 76)."
+    },
+    "wedgeOffset": {
+      "value": 3.0,
+      "unit": "V",
+      "minimum": -30.0,
+      "maximum": 30.0,
+      "description": "The wedges above the high-pressure RF electrodes, which pushes ions on toward the low-pressure region (p. 76: +3 V)."
+    },
+    "lpOffset": {
+      "value": 0.0,
+      "unit": "V",
+      "minimum": -50.0,
+      "maximum": 50.0,
+      "description": "The low-pressure region's DC."
+    },
+    "auxOffset": {
+      "value": 5.0,
+      "unit": "V",
+      "minimum": -30.0,
+      "maximum": 30.0,
+      "description": "The outer auxiliary DC sheets above the low-pressure RF electrodes: a positive offset gathers ions where they are widest apart, across the slot (p. 76)."
+    },
+    "auxInnerOffset": {
+      "value": -5.0,
+      "unit": "V",
+      "minimum": -30.0,
+      "maximum": 30.0,
+      "description": "The inner auxiliary DC electrodes, biased negative to squeeze the ions along the axis at the slot (p. 76; Figure 1 marks -5 V)."
+    },
+    "entrancePotential": {
+      "value": 0.0,
+      "unit": "V",
+      "minimum": -100.0,
+      "maximum": 100.0,
+      "description": "The entrance aperture."
+    },
+    "diaphragmPotential": {
+      "value": 1.0,
+      "unit": "V",
+      "minimum": -100.0,
+      "maximum": 100.0,
+      "description": "The diaphragm between the regions."
+    },
+    "endPotential": {
+      "value": 10.0,
+      "unit": "V",
+      "minimum": -100.0,
+      "maximum": 100.0,
+      "description": "The end electrode, which turns ions back."
+    },
+    "ionEnergy": {
+      "value": 10.0,
+      "unit": "V",
+      "minimum": 0.1,
+      "maximum": 200.0,
+      "description": "Injection energy: the paper injects at 5 to 200 eV. At 5 eV most ions turn back at the entrance, against the wedges' offset."
+    },
+    "launchOffset": {
+      "value": 0.2,
+      "unit": "mm",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "description": "How far off the axis the ions start, in x and in y."
+    },
+    "flightTime": {
+      "value": 400.0,
+      "unit": "us",
+      "minimum": 1.0,
+      "maximum": 10000.0,
+      "description": "How long ions are flown."
+    },
+    "cellSize": {
+      "value": 0.37,
+      "unit": "mm",
+      "minimum": 0.2,
+      "maximum": 2.0,
+      "description": "Grid cell, asked for: each axis rounds its interval count up to a power of two, so this is 0.25 by 0.19 by 0.37 mm, about 2.2 million nodes. Under 0.365 mm the axis doubles to 1024 intervals and twice the nodes; at 0.5 mm the plates crowd so close against the mesh that the solve holds more cut links than einzel estimate bills a volume for. The slot is three cells across and the auxiliary sheets are thinner than one, which the cut cells carry."
+    },
+    "margin": {
+      "value": 0.5,
+      "unit": "mm",
+      "minimum": 0.1,
+      "maximum": 2.0,
+      "description": "Room between the plates and the solve's walls, and how far a cut runs past what it cuts through."
+    },
+    "sideRun": {
+      "value": 2.0,
+      "unit": "mm",
+      "minimum": 1.0,
+      "maximum": 4.0,
+      "description": "How far out from the inscribed radius each low-pressure side electrode's slanted arm meets its plate.",
+      "provenance": "guess"
+    },
+    "pullSlotTip": {
+      "expression": "max(toothTip, slotWidth / 2 + margin / 10)",
+      "unit": "mm"
+    },
+    "pullSlotFlare": {
+      "expression": "min(slotFlare, toothBase - margin / 10)",
+      "unit": "mm"
+    },
+    "meshShift": {
+      "expression": "cellSize / 10",
+      "unit": "mm"
+    },
+    "meshShiftX": {
+      "expression": "cellSize / 8",
+      "unit": "mm"
+    },
+    "meshShiftZ": {
+      "expression": "cellSize * 2 / 5",
+      "unit": "mm"
+    },
+    "domainHalfWidth": {
+      "expression": "plateHalfWidth + margin",
+      "unit": "mm"
+    },
+    "lpStart": {
+      "expression": "hpLength + 2 * regionGap + diaphragmThickness",
+      "unit": "mm"
+    },
+    "lpEnd": {
+      "expression": "lpStart + lpLength",
+      "unit": "mm"
+    },
+    "lpMiddle": {
+      "expression": "lpStart + lpLength / 2",
+      "unit": "mm"
+    },
+    "auxLength": {
+      "expression": "auxOuterLength + auxStemWidth + auxInnerLength",
+      "unit": "mm"
+    },
+    "auxStart": {
+      "expression": "lpStart + auxEntranceGap",
+      "unit": "mm"
+    },
+    "auxEnd": {
+      "expression": "auxStart + auxLength",
+      "unit": "mm"
+    },
+    "stemStart": {
+      "expression": "auxStart + auxOuterLength",
+      "unit": "mm"
+    },
+    "stemEnd": {
+      "expression": "stemStart + auxStemWidth",
+      "unit": "mm"
+    },
+    "slotZ": {
+      "expression": "stemStart + auxStemWidth / 2",
+      "unit": "mm"
+    },
+    "domainMinZ": {
+      "expression": "-(lensGap + lensThickness + 2 * margin)",
+      "unit": "mm"
+    },
+    "domainMaxZ": {
+      "expression": "lpEnd + lensGap + lensThickness + 2 * margin",
+      "unit": "mm"
+    }
+  },
+  "fields": [
+    {
+      "type": "solved3d",
+      "solve3d": {
+        "drives": [
+          {
+            "name": "rf",
+            "frequency": {
+              "expression": "driveFrequency",
+              "unit": "MHz"
+            },
+            "waveform": "sinusoid"
+          }
+        ],
+        "minX": {
+          "expression": "-domainHalfWidth + meshShiftX",
+          "unit": "mm"
+        },
+        "maxX": {
+          "expression": "domainHalfWidth + meshShiftX",
+          "unit": "mm"
+        },
+        "minY": {
+          "expression": "-(toothTop + plateThickness + margin) + meshShift",
+          "unit": "mm"
+        },
+        "maxY": {
+          "expression": "toothTop + plateThickness + margin + meshShift",
+          "unit": "mm"
+        },
+        "minZ": {
+          "expression": "domainMinZ + meshShiftZ",
+          "unit": "mm"
+        },
+        "maxZ": {
+          "expression": "domainMaxZ + meshShiftZ",
+          "unit": "mm"
+        },
+        "cellSize": {
+          "expression": "cellSize",
+          "unit": "mm"
+        },
+        "electrodes": [
+          {
+            "name": "hpTop",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "0",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "hpLength",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "-plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-toothBase",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-toothTip",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "toothTip",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "toothBase",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "hpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "hpBottom",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "0",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "hpLength",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(toothTop + plateThickness)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(toothTop)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "toothBase",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(toothTop)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "toothTip",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(inscribedRadius)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-toothTip",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(inscribedRadius)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-toothBase",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(toothTop)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(toothTop)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(toothTop + plateThickness)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "hpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "hpRight",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "0",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "hpLength",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "plateThickness / 2",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "hpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "-rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "hpLeft",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "0",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "hpLength",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "-1*(inscribedRadius)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(inscribedRadius)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-plateThickness / 2",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "hpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "-rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "wedgeUpperRight",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "hpLength * k / wedgeSteps",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "hpLength * (k + 1) / wedgeSteps",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "wedgeLevel + plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "wedgeLevel + plateThickness / 2 - sqrt(2) * wedgeHalfThickness",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "wedgeLevel + plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) - (wedgeHalfThickness / sqrt(2))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) + (wedgeHalfThickness / sqrt(2))",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) + (wedgeHalfThickness / sqrt(2))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) - (wedgeHalfThickness / sqrt(2))",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "wedgeLevel - plateThickness / 2 + sqrt(2) * wedgeHalfThickness",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "wedgeLevel - plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "wedgeLevel - plateThickness / 2",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "hpOffset + wedgeOffset",
+              "unit": "V"
+            },
+            "repeat": {
+              "count": {
+                "expression": "wedgeSteps",
+                "unit": "1"
+              },
+              "index": "k"
+            }
+          },
+          {
+            "name": "wedgeUpperLeft",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "hpLength * k / wedgeSteps",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "hpLength * (k + 1) / wedgeSteps",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "-1*(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "wedgeLevel - plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(wedgeLevel - plateThickness / 2 + sqrt(2) * wedgeHalfThickness)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "wedgeLevel - plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) + (wedgeHalfThickness / sqrt(2)))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) - (wedgeHalfThickness / sqrt(2))",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) - (wedgeHalfThickness / sqrt(2)))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) + (wedgeHalfThickness / sqrt(2))",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(wedgeLevel + plateThickness / 2 - sqrt(2) * wedgeHalfThickness)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "wedgeLevel + plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "wedgeLevel + plateThickness / 2",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "hpOffset + wedgeOffset",
+              "unit": "V"
+            },
+            "repeat": {
+              "count": {
+                "expression": "wedgeSteps",
+                "unit": "1"
+              },
+              "index": "k"
+            }
+          },
+          {
+            "name": "wedgeLowerLeft",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "hpLength * k / wedgeSteps",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "hpLength * (k + 1) / wedgeSteps",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "-1*(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(wedgeLevel + plateThickness / 2)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(wedgeLevel + plateThickness / 2 - sqrt(2) * wedgeHalfThickness)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(wedgeLevel + plateThickness / 2)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) - (wedgeHalfThickness / sqrt(2)))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) + (wedgeHalfThickness / sqrt(2)))",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) + (wedgeHalfThickness / sqrt(2)))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) - (wedgeHalfThickness / sqrt(2)))",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(wedgeLevel - plateThickness / 2 + sqrt(2) * wedgeHalfThickness)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(wedgeLevel - plateThickness / 2)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(wedgeLevel - plateThickness / 2)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "hpOffset + wedgeOffset",
+              "unit": "V"
+            },
+            "repeat": {
+              "count": {
+                "expression": "wedgeSteps",
+                "unit": "1"
+              },
+              "index": "k"
+            }
+          },
+          {
+            "name": "wedgeLowerRight",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "hpLength * k / wedgeSteps",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "hpLength * (k + 1) / wedgeSteps",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(wedgeLevel - plateThickness / 2)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "wedgeLevel - plateThickness / 2 + sqrt(2) * wedgeHalfThickness",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(wedgeLevel - plateThickness / 2)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) + (wedgeHalfThickness / sqrt(2))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) - (wedgeHalfThickness / sqrt(2)))",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) - (wedgeHalfThickness / sqrt(2))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(((wedgeInnerEntrance + (wedgeInnerExit - wedgeInnerEntrance) * (k + 0.5) / wedgeSteps) / sqrt(2)) + (wedgeHalfThickness / sqrt(2)))",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "wedgeLevel + plateThickness / 2 - sqrt(2) * wedgeHalfThickness",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(wedgeLevel + plateThickness / 2)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(wedgeLevel + plateThickness / 2)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "hpOffset + wedgeOffset",
+              "unit": "V"
+            },
+            "repeat": {
+              "count": {
+                "expression": "wedgeSteps",
+                "unit": "1"
+              },
+              "index": "k"
+            }
+          },
+          {
+            "name": "lpPull",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "lpStart",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "slotZ - slotLength / 2",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "-plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-toothBase",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-toothTip",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "toothTip",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "toothBase",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "lpPush",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "lpStart",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "lpEnd",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(toothTop + plateThickness)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(toothTop)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "toothBase",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(toothTop)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "toothTip",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(inscribedRadius)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-toothTip",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(inscribedRadius)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-toothBase",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(toothTop)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(toothTop)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(toothTop + plateThickness)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "lpPullSlotRight",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "slotZ - slotLength / 2",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "slotZ + slotLength / 2",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "slotWidth / 2",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "pullSlotTip",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "toothBase",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "min(plateHalfWidth - margin / 10, slotWidth / 2 + (pullSlotFlare - slotWidth / 2) * (toothTop + plateThickness - inscribedRadius) / (toothTop - inscribedRadius))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "lpPullSlotLeft",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "slotZ - slotLength / 2",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "slotZ + slotLength / 2",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "-1*(min(plateHalfWidth - margin / 10, slotWidth / 2 + (pullSlotFlare - slotWidth / 2) * (toothTop + plateThickness - inscribedRadius) / (toothTop - inscribedRadius)))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(toothBase)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(pullSlotTip)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(slotWidth / 2)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "lpPullAfter",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "slotZ + slotLength / 2",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "lpEnd",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "-plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-toothBase",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-toothTip",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "toothTip",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "toothBase",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "lpRightUpper",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "lpStart",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "lpEnd",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "sideLevel - plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "sideLevel + plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "inscribedRadius + sideRun",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "sideLevel + plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "splitGap / 2 + sideFace",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "splitGap / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "inscribedRadius + sideRun + plateThickness",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "sideLevel - plateThickness / 2",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "-rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "lpLeftUpper",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "lpStart",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "lpEnd",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "-1*(inscribedRadius + sideRun + plateThickness)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "sideLevel - plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(inscribedRadius)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "splitGap / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(inscribedRadius)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "splitGap / 2 + sideFace",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(inscribedRadius + sideRun)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "sideLevel + plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "sideLevel + plateThickness / 2",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "sideLevel - plateThickness / 2",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "-rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "lpLeftLower",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "lpStart",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "lpEnd",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "-1*(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(sideLevel - plateThickness / 2)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(sideLevel + plateThickness / 2)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(inscribedRadius + sideRun)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(sideLevel + plateThickness / 2)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(inscribedRadius)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(splitGap / 2 + sideFace)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(inscribedRadius)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(splitGap / 2)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(inscribedRadius + sideRun + plateThickness)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(sideLevel - plateThickness / 2)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "-rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "lpRightLower",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "lpStart",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "lpEnd",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "inscribedRadius + sideRun + plateThickness",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(sideLevel - plateThickness / 2)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(splitGap / 2)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(splitGap / 2 + sideFace)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "inscribedRadius + sideRun",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(sideLevel + plateThickness / 2)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(sideLevel + plateThickness / 2)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "-1*(sideLevel - plateThickness / 2)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "-rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "auxRight",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "-auxThickness / 2",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "auxThickness / 2",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "(auxInnerEnds)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxStart",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "(auxInnerEnds + (auxInnerMiddle - auxInnerEnds) * ((stemStart - auxGap) - auxStart) / (slotZ - auxStart))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemStart - auxGap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "(auxWindowOuter)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemStart - auxGap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "(auxWindowOuter)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxEnd - auxEndCap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "(auxWindowInner)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxEnd - auxEndCap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "(auxWindowInner)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemEnd + auxGap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "(auxInnerEnds + (auxInnerMiddle - auxInnerEnds) * (auxEnd - (stemEnd + auxGap)) / (auxEnd - slotZ))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemEnd + auxGap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "(auxInnerEnds)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxEnd",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxEnd",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxStart",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset + auxOffset",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "auxInnerRight",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "-auxThickness / 2",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "auxThickness / 2",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "(auxInnerMiddle)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemStart",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "(auxWindowOuter - auxGap)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemStart",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "(auxWindowOuter - auxGap)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxEnd - auxEndCap - auxGap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "(auxWindowInner + auxGap)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxEnd - auxEndCap - auxGap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "(auxWindowInner + auxGap)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemEnd",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "(auxInnerMiddle)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemEnd",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset + auxInnerOffset",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "auxLeft",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "-auxThickness / 2",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "auxThickness / 2",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "-(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxStart",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxEnd",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(auxInnerEnds)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxEnd",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(auxInnerEnds + (auxInnerMiddle - auxInnerEnds) * (auxEnd - (stemEnd + auxGap)) / (auxEnd - slotZ))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemEnd + auxGap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(auxWindowInner)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemEnd + auxGap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(auxWindowInner)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxEnd - auxEndCap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(auxWindowOuter)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxEnd - auxEndCap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(auxWindowOuter)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemStart - auxGap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(auxInnerEnds + (auxInnerMiddle - auxInnerEnds) * ((stemStart - auxGap) - auxStart) / (slotZ - auxStart))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemStart - auxGap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(auxInnerEnds)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxStart",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset + auxOffset",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "auxInnerLeft",
+            "shape": "prism",
+            "axis": "y",
+            "lower": {
+              "expression": "-auxThickness / 2",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "auxThickness / 2",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "-(auxInnerMiddle)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemEnd",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(auxWindowInner + auxGap)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemEnd",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(auxWindowInner + auxGap)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxEnd - auxEndCap - auxGap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(auxWindowOuter - auxGap)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "auxEnd - auxEndCap - auxGap",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(auxWindowOuter - auxGap)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemStart",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(auxInnerMiddle)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "stemStart",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset + auxInnerOffset",
+              "unit": "V"
+            }
+          },
+          {
+            "name": "entrance",
+            "shape": "box",
+            "minX": {
+              "expression": "-plateHalfWidth",
+              "unit": "mm"
+            },
+            "maxX": {
+              "expression": "plateHalfWidth",
+              "unit": "mm"
+            },
+            "minY": {
+              "expression": "-(toothTop + plateThickness)",
+              "unit": "mm"
+            },
+            "maxY": {
+              "expression": "toothTop + plateThickness",
+              "unit": "mm"
+            },
+            "minZ": {
+              "expression": "-(lensGap + lensThickness)",
+              "unit": "mm"
+            },
+            "maxZ": {
+              "expression": "-lensGap",
+              "unit": "mm"
+            },
+            "potential": {
+              "expression": "entrancePotential",
+              "unit": "V"
+            },
+            "subtract": [
+              {
+                "shape": "cylinder",
+                "axis": "z",
+                "centerX": {
+                  "expression": "0",
+                  "unit": "mm"
+                },
+                "centerY": {
+                  "expression": "0",
+                  "unit": "mm"
+                },
+                "radius": {
+                  "expression": "entranceRadius",
+                  "unit": "mm"
+                },
+                "lower": {
+                  "expression": "(-(lensGap + lensThickness)) - margin",
+                  "unit": "mm"
+                },
+                "upper": {
+                  "expression": "(-lensGap) + margin",
+                  "unit": "mm"
+                }
+              }
+            ]
+          },
+          {
+            "name": "diaphragm",
+            "shape": "box",
+            "minX": {
+              "expression": "-plateHalfWidth",
+              "unit": "mm"
+            },
+            "maxX": {
+              "expression": "plateHalfWidth",
+              "unit": "mm"
+            },
+            "minY": {
+              "expression": "-(toothTop + plateThickness)",
+              "unit": "mm"
+            },
+            "maxY": {
+              "expression": "toothTop + plateThickness",
+              "unit": "mm"
+            },
+            "minZ": {
+              "expression": "hpLength + regionGap",
+              "unit": "mm"
+            },
+            "maxZ": {
+              "expression": "hpLength + regionGap + diaphragmThickness",
+              "unit": "mm"
+            },
+            "potential": {
+              "expression": "diaphragmPotential",
+              "unit": "V"
+            },
+            "subtract": [
+              {
+                "shape": "cylinder",
+                "axis": "z",
+                "centerX": {
+                  "expression": "0",
+                  "unit": "mm"
+                },
+                "centerY": {
+                  "expression": "0",
+                  "unit": "mm"
+                },
+                "radius": {
+                  "expression": "diaphragmRadius",
+                  "unit": "mm"
+                },
+                "lower": {
+                  "expression": "(hpLength + regionGap) - margin",
+                  "unit": "mm"
+                },
+                "upper": {
+                  "expression": "(hpLength + regionGap + diaphragmThickness) + margin",
+                  "unit": "mm"
+                }
+              }
+            ]
+          },
+          {
+            "name": "end",
+            "shape": "box",
+            "minX": {
+              "expression": "-plateHalfWidth",
+              "unit": "mm"
+            },
+            "maxX": {
+              "expression": "plateHalfWidth",
+              "unit": "mm"
+            },
+            "minY": {
+              "expression": "-(toothTop + plateThickness)",
+              "unit": "mm"
+            },
+            "maxY": {
+              "expression": "toothTop + plateThickness",
+              "unit": "mm"
+            },
+            "minZ": {
+              "expression": "lpEnd + lensGap",
+              "unit": "mm"
+            },
+            "maxZ": {
+              "expression": "lpEnd + lensGap + lensThickness",
+              "unit": "mm"
+            },
+            "potential": {
+              "expression": "endPotential",
+              "unit": "V"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
