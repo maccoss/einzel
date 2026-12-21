@@ -340,6 +340,14 @@
       "description": "Axis to the outer side of that window.",
       "provenance": "guess"
     },
+    "auxEntranceGap": {
+      "value": 0.5,
+      "unit": "mm",
+      "minimum": 0.1,
+      "maximum": 3.0,
+      "description": "How far into the low-pressure region the auxiliary sheets begin. Centered in the region, they left 1.25 mm before them in which the potential dips between the diaphragm and the sheets, and the cycle study (tools/ion-processor-cycle) found ions settling there instead of at the slot.",
+      "provenance": "guess"
+    },
     "auxEndCap": {
       "value": 2.5,
       "unit": "mm",
@@ -496,7 +504,7 @@
       "unit": "mm"
     },
     "auxStart": {
-      "expression": "lpMiddle - auxLength / 2",
+      "expression": "lpStart + auxEntranceGap",
       "unit": "mm"
     },
     "auxEnd": {

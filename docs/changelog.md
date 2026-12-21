@@ -10022,8 +10022,10 @@ Two findings from Stage 1 that bear on the spec:
   Figure 3 marks 48, 4.5 and 25 mm along a sheet, and the first version took the 48 as the whole
   sheet and left out the inner pair. Read as the sheet before the inner electrode's stem, the
   stem and the sheet after it, they make a 77.5 mm sheet with the inner pair in a window at the
-  downstream end. That puts the slot 64 percent of the way along the region, which Figure 1's
-  axial profile also shows.
+  downstream end. Where the sheets begin is not in the paper: centered in the region they left
+  a pocket in the potential before them that the cycle study found ions settling in, so they
+  begin half a millimeter inside it. That puts the slot 63 percent of the way along the
+  region, which Figure 1's axial profile also shows.
 
   **The first mesh billed short.** At 0.5 mm cells the plates crowd so close against the mesh
   that the solve held 0.284 cut arms a node against the 0.25 `einzel estimate` bills a volume
