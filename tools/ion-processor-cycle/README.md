@@ -15,7 +15,8 @@ Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81.
 - **Phases**, timed in whole RF cycles so the quench lands on a zero crossing of
   cos(2πft):
   1. inject and cool, 1.5 ms: the high-pressure region 3 V below the low-pressure one, wedges +3 V;
-  2. transfer, 2.5 ms: the high-pressure region 1.5 V above, wedges +12 V;
+  2. transfer, 2.5 ms: the high-pressure region 1.5 V above, wedges +12 V, and the entrance raised
+     to `gate` (10 V) from here on, as the instrument's injection lens closes after injection;
   3. settle, `settle` RF cycles: ions gather at the slot;
   4. switch off the top and bottom RF for half a cycle;
   5. switch off the side RF, with -500 V on the Pull and +500 V on the Push.
@@ -101,5 +102,36 @@ shallower than the template draws it. How deep the real Pull is at the slot is n
 ## Against the paper's Figure 7
 
 Full cycles with the stack at the focus (`flare=2.2 set.toothTop=4.5 plate=-9000
-stackField=24510`, with run c's gas, settle and sheet voltage) for m/z 195, 524 and 1522 over
-the paper's RF amplitudes: results to follow.
+stackField=24510`, with run c's gas, settle and sheet voltage, 96 ions each, before the entrance
+gate was added). The model's figure is the arrival peak's FWHM from a smoothed histogram, with no
+detector response; the paper's is its Figure 7b with the detector's 1.25 ns taken out, read off
+the figure.
+
+| m/z | RF, V peak to peak | at the detector | 6σ along the axis | model FWHM | paper, deconvolved |
+| --- | --- | --- | --- | --- | --- |
+| 195 | 250 | 65 | 2.50 mm | 2.17 ns | 1.75 ns |
+| 195 | 500 | 92 | 2.48 mm | 2.99 ns | 1.42 ns |
+| 195 | 750 | 93 | 1.14 mm | 2.57 ns | 1.28 ns (its simulation 1.2) |
+| 195 | 1000 | 92 | 0.49 mm | 3.41 ns | 1.22 ns |
+| 524 | 500 | 74 | 1.67 mm | 4.51 ns | 3.0 ns |
+| 524 | 1000 | 91 | 2.42 mm | 4.17 ns | 2.58 ns |
+| 524 | 1500 | 90 | 1.34 mm | 4.84 ns | 2.38 ns |
+| 524 | 1750 | 88 | 1.25 mm | 3.59 ns | 2.3 ns |
+| 1522 | 750 | 23 | 16.9 mm | - | 5.65 ns (its simulation 5.3) |
+| 1522 | 1000 | 27 | 16.8 mm | - | 5.27 ns |
+| 1522 | 1500 | 26 | 23.1 mm | - | 5.1 ns |
+| 1522 | 2000 | 31 | 17.0 mm | - | 4.9 ns |
+
+**The light and middle masses land within a factor of 1.2 to 2.8 of the paper, and the model's
+peaks do not narrow with RF amplitude as the paper's do.** At m/z 195 the model widens with RF
+(2.2 to 3.4 ns) where the paper narrows (1.75 to 1.2 ns), and the packet's own size along the
+axis does shrink with RF (2.5 to 0.5 mm), so the width is added in the quench or the extraction,
+not in the trap. Candidates under test: the RF is switched off at a zero of its voltage, where
+the ions' fast RF motion is quickest, and for half a cycle the side RF is on while the top and
+bottom are off.
+
+**m/z 1522 fails**, and the reason is the cycle, not the device: 44 to 48 of 96 ions left
+backward through the entrance. During transfer the high-pressure region sits 1.5 V above the
+entrance aperture, which was left at ground, and heavy ions, held weakly by the RF, find that
+open door. The instrument's injection lens closes after injection (its Figure 6c), so the
+generator now raises the entrance to `gate` (10 V) from the transfer on.

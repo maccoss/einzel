@@ -12,9 +12,33 @@ the rms and from the middle half of the arrivals.
 
 import collections
 import json
+import math
 import pathlib
 import statistics
 import sys
+
+
+
+def kernel_fwhm(values):
+    """The full width at half maximum of a Gaussian kernel density estimate, as a peak is read off a
+    detector trace: a few late ions do not widen it, where they inflate a standard deviation."""
+    ordered = sorted(values)
+    n = len(ordered)
+    spread = min(statistics.stdev(ordered), (ordered[(3 * n) // 4] - ordered[n // 4]) / 1.349)
+    h = 0.9 * spread * n ** -0.2
+    lo, hi = ordered[0] - 3 * h, ordered[-1] + 3 * h
+    grid = [lo + (hi - lo) * k / 4000 for k in range(4001)]
+    density = [sum(math.exp(-0.5 * ((g - v) / h) ** 2) for v in ordered) for g in grid]
+    top = max(range(len(grid)), key=lambda k: density[k])
+    half = density[top] / 2
+    left = top
+    while left > 0 and density[left] > half:
+        left -= 1
+    right = top
+    while right < len(grid) - 1 and density[right] > half:
+        right += 1
+    return grid[right] - grid[left]
+
 
 model_path = pathlib.Path(sys.argv[1]).resolve()
 model = json.loads(model_path.read_text(encoding="utf-8"))
@@ -46,6 +70,7 @@ if len(out) > 1:
     print(f"  {statistics.mean(ts):.2f} ns after the pulse, {statistics.stdev(ts):.3f} ns rms "
           f"(FWHM {2.3548 * statistics.stdev(ts):.2f} ns if Gaussian; from the middle half {2.3548 * (q3 - q1) / 1.349:.2f} ns), "
           f"range {min(ts):.2f} to {max(ts):.2f} ns")
+    print(f"  peak FWHM from a smoothed histogram: {kernel_fwhm(ts):.2f} ns")
 
 struck = sorted(round(e["zMm"], 1) for e in events if e.get("surface") == "lpPull")
 if struck:

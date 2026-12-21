@@ -47,6 +47,8 @@ stack = opts.get("stack", "1") == "1"
 stack_field = float(opts.get("stackField", 2.2e5))
 plate_potential = float(opts.get("plate", -1000.0))
 extract_only = opts.get("extractOnly", "0") == "1"
+gate = float(opts.get("gate", 10.0))
+together = opts.get("together", "0") == "1"
 flare = float(opts["flare"]) if "flare" in opts else None
 
 m = template
@@ -228,21 +230,28 @@ m["sequence"] = [
              "diaphragmPotential": {"value": 1.0, "unit": "V"}}},
     {"name": "transfer", "duration": us(cycles["transfer"]),
      "set": {"hpOffset": {"value": 1.5, "unit": "V"}, "wedgeOffset": {"value": 12.0, "unit": "V"},
-             "diaphragmPotential": {"value": 0.5, "unit": "V"}}},
+             "diaphragmPotential": {"value": 0.5, "unit": "V"},
+             "entrancePotential": {"value": gate, "unit": "V"}}},
     {"name": "settle", "duration": us(cycles["settle"]),
      "set": {"hpOffset": {"value": 1.5, "unit": "V"}, "wedgeOffset": {"value": 12.0, "unit": "V"},
-             "diaphragmPotential": {"value": 3.0, "unit": "V"}}},
+             "diaphragmPotential": {"value": 3.0, "unit": "V"}, "entrancePotential": {"value": gate, "unit": "V"}}},
     {"name": "quenchTop", "duration": us(cycles["quenchTop"]),
      "set": {"hpOffset": {"value": 1.5, "unit": "V"}, "wedgeOffset": {"value": 12.0, "unit": "V"},
-             "diaphragmPotential": {"value": 3.0, "unit": "V"},
+             "diaphragmPotential": {"value": 3.0, "unit": "V"}, "entrancePotential": {"value": gate, "unit": "V"},
              "lpTopAmplitude": {"value": 0.0, "unit": "V"}}},
     {"name": "extract", "duration": us(cycles["extract"]),
      "set": {"hpOffset": {"value": 1.5, "unit": "V"}, "wedgeOffset": {"value": 12.0, "unit": "V"},
-             "diaphragmPotential": {"value": 3.0, "unit": "V"},
+             "diaphragmPotential": {"value": 3.0, "unit": "V"}, "entrancePotential": {"value": gate, "unit": "V"},
              "lpTopAmplitude": {"value": 0.0, "unit": "V"}, "lpSideAmplitude": {"value": 0.0, "unit": "V"},
              "pullPulse": {"value": -500.0, "unit": "V"}, "pushPulse": {"value": 500.0, "unit": "V"},
              **({"stackPlatePotential": {"value": plate_potential, "unit": "V"}} if stack else {})}},
 ]
+# All four low-pressure RF electrodes switched off at once, instead of the top and bottom half
+# a cycle before the sides: the quench half-cycle is dropped and the extraction lasts that much longer.
+if together:
+    m["sequence"] = [ph for ph in m["sequence"] if ph["name"] != "quenchTop"]
+    cycles["extract"] += cycles.pop("quenchTop")
+    m["sequence"][-1]["duration"] = us(cycles["extract"])
 total = sum(cycles.values()) / f * 1e6
 
 m["transport"] = {
