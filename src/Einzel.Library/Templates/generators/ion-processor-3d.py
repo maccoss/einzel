@@ -66,7 +66,7 @@ def chosen(value, unit, low, high, text):
 
 
 parameters = {
-    "inscribedRadius": published(2.0, "mm", 1.0, 4.0, "Axis to the tip of every RF electrode, r0, the same in both regions.", "p. 75"),
+    "inscribedRadius": published(2.0, "mm", 1.0, 3.5, "Axis to the tip of every RF electrode, r0, the same in both regions.", "p. 75"),
     "hpLength": published(100.0, "mm", 10.0, 300.0, "Length of the high-pressure region's electrodes.", "p. 75"),
     "lpLength": published(80.0, "mm", 10.0, 300.0, "Length of the low-pressure region's electrodes.", "p. 75"),
     "plateThickness": guess(1.0, "mm", 0.3, 2.0, "Thickness of the wire-cut plates."),
@@ -118,6 +118,8 @@ parameters = {
     "cellSize": chosen(0.37, "mm", 0.2, 2.0, "Grid cell, asked for: each axis rounds its interval count up to a power of two, so this is 0.25 by 0.19 by 0.37 mm, about 2.2 million nodes. Under 0.365 mm the axis doubles to 1024 intervals and twice the nodes; at 0.5 mm the plates crowd so close against the mesh that the solve holds more cut links than einzel estimate bills a volume for. The slot is three cells across and the auxiliary sheets are thinner than one, which the cut cells carry."),
     "margin": chosen(0.5, "mm", 0.1, 2.0, "Room between the plates and the solve's walls, and how far a cut runs past what it cuts through."),
     "sideRun": guess(2.0, "mm", 1.0, 4.0, "How far out from the inscribed radius each low-pressure side electrode's slanted arm meets its plate."),
+    "pullSlotTip": {"expression": "max(toothTip, slotWidth / 2 + margin / 10)", "unit": "mm"},
+    "pullSlotFlare": {"expression": "min(slotFlare, toothBase - margin / 10)", "unit": "mm"},
     "meshShift": {"expression": "cellSize / 10", "unit": "mm"},
     "meshShiftX": {"expression": "cellSize / 8", "unit": "mm"},
     "meshShiftZ": {"expression": "cellSize * 2 / 5", "unit": "mm"},
@@ -225,9 +227,17 @@ after = json.loads(json.dumps(pull))
 after["name"] = "lpPullAfter"
 pull["upper"] = q("slotZ - slotLength / 2")
 after["lower"] = q("slotZ + slotLength / 2")
+#
+# Every corner of the parameters' bounds must give a simple outline, so the V is held inside the
+# tooth rather than trusted to be: the tooth's tip is kept outside the slot (pullSlotTip), the
+# V's width at the plate inside the tooth's base (pullSlotFlare), and the wall where it leaves the
+# plate's top inside the plate. Holding the wall's top end in only turns the wall further inside
+# the tooth. At the template's own values none of these binds, and the outline is the one the
+# fit was made with.
 TOP = "toothTop + plateThickness"
-WALL_TOP = "slotWidth / 2 + (slotFlare - slotWidth / 2) * (toothTop + plateThickness - inscribedRadius) / (toothTop - inscribedRadius)"
-V_HALF = [("slotWidth / 2", "inscribedRadius"), ("toothTip", "inscribedRadius"), ("toothBase", "toothTop"),
+WALL_TOP = ("min(plateHalfWidth - margin / 10, slotWidth / 2 + (pullSlotFlare - slotWidth / 2)"
+            " * (toothTop + plateThickness - inscribedRadius) / (toothTop - inscribedRadius))")
+V_HALF = [("slotWidth / 2", "inscribedRadius"), ("pullSlotTip", "inscribedRadius"), ("toothBase", "toothTop"),
           ("plateHalfWidth", "toothTop"), ("plateHalfWidth", TOP), (WALL_TOP, TOP)]
 for label, sx in (("Right", 1), ("Left", -1)):
     piece = json.loads(json.dumps(pull))

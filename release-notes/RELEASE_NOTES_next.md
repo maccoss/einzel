@@ -33,7 +33,10 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - A new device template, `ion-processor-3d`: the whole Ion Processor of the Orbitrap Astral as a
   volume, from its paper - the 100 mm high-pressure region with its bent DC wedges, the diaphragm,
   and the 80 mm low-pressure region with the slotted Pull and the auxiliary DC sheets of the
-  paper's Figure 3. Sizes the paper does not state are read off its drawings and marked as guesses.
+  paper's Figure 3. Sizes the paper does not state are read off its drawings and marked as guesses;
+  the depth of the teeth and the V at the extraction slot are fitted so the extraction reaches the
+  time focus the paper measures at, by a study of the whole operating cycle that ships beside it in
+  `tools/ion-processor-cycle`.
 
 ## Bug Fixes
 

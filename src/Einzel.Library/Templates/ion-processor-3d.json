@@ -68,7 +68,7 @@
       "value": 2.0,
       "unit": "mm",
       "minimum": 1.0,
-      "maximum": 4.0,
+      "maximum": 3.5,
       "description": "Axis to the tip of every RF electrode, r0, the same in both regions.",
       "provenance": "published",
       "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, p. 75"
@@ -480,6 +480,14 @@
       "maximum": 4.0,
       "description": "How far out from the inscribed radius each low-pressure side electrode's slanted arm meets its plate.",
       "provenance": "guess"
+    },
+    "pullSlotTip": {
+      "expression": "max(toothTip, slotWidth / 2 + margin / 10)",
+      "unit": "mm"
+    },
+    "pullSlotFlare": {
+      "expression": "min(slotFlare, toothBase - margin / 10)",
+      "unit": "mm"
     },
     "meshShift": {
       "expression": "cellSize / 10",
@@ -1522,7 +1530,7 @@
               },
               {
                 "x": {
-                  "expression": "toothTip",
+                  "expression": "pullSlotTip",
                   "unit": "mm"
                 },
                 "y": {
@@ -1562,7 +1570,7 @@
               },
               {
                 "x": {
-                  "expression": "slotWidth / 2 + (slotFlare - slotWidth / 2) * (toothTop + plateThickness - inscribedRadius) / (toothTop - inscribedRadius)",
+                  "expression": "min(plateHalfWidth - margin / 10, slotWidth / 2 + (pullSlotFlare - slotWidth / 2) * (toothTop + plateThickness - inscribedRadius) / (toothTop - inscribedRadius))",
                   "unit": "mm"
                 },
                 "y": {
@@ -1600,7 +1608,7 @@
             "vertices": [
               {
                 "x": {
-                  "expression": "-1*(slotWidth / 2 + (slotFlare - slotWidth / 2) * (toothTop + plateThickness - inscribedRadius) / (toothTop - inscribedRadius))",
+                  "expression": "-1*(min(plateHalfWidth - margin / 10, slotWidth / 2 + (pullSlotFlare - slotWidth / 2) * (toothTop + plateThickness - inscribedRadius) / (toothTop - inscribedRadius)))",
                   "unit": "mm"
                 },
                 "y": {
@@ -1640,7 +1648,7 @@
               },
               {
                 "x": {
-                  "expression": "-1*(toothTip)",
+                  "expression": "-1*(pullSlotTip)",
                   "unit": "mm"
                 },
                 "y": {

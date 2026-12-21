@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 using Einzel.Core.Model;
 using Einzel.Io;
 using Einzel.Library;
@@ -175,5 +177,60 @@ public sealed class IonProcessor3DTests
         }
 
         Assert.True(Distance("lpPush", 0, -y, slot) < 0, "the Push has a slot it should not");
+    }
+
+    /// <summary>
+    /// The V through the Pull is a simple outline at every corner of the bounds of the sizes it
+    /// is drawn from, so a scan or an edit inside those bounds is never refused for a slot that
+    /// crosses itself.
+    /// </summary>
+    /// <remarks>
+    /// Before the V was held inside the tooth, a base of 1.5 mm or a tip of 0.3 mm - both inside
+    /// their bounds - put the V's wall across the plate or behind the tip, and the template was
+    /// refused at those values.
+    /// </remarks>
+    [Fact]
+    public void TheVIsASimpleOutlineAtEveryCornerOfItsBounds()
+    {
+        string[] names = ["toothTip", "toothBase", "slotFlare", "slotWidth", "inscribedRadius", "toothTop", "plateThickness", "plateHalfWidth"];
+        var template = JsonNode.Parse(DeviceTemplates.Read("ion-processor-3d"))!;
+        var refused = new List<string>();
+
+        // Where in the document the V's two halves are, so an error about either is caught
+        // whether or not its message names the electrode.
+        var slotPaths = template["fields"]!.AsArray()
+            .Select((field, f) => (field, f))
+            .Where(x => x.field!["solve3d"] is not null)
+            .SelectMany(x => x.field!["solve3d"]!["electrodes"]!.AsArray()
+                .Select((electrode, e) => (electrode, path: $"/fields/{x.f}/solve3d/electrodes/{e}")))
+            .Where(x => ((string)x.electrode!["name"]!).StartsWith("lpPullSlot", StringComparison.Ordinal))
+            .Select(x => x.path)
+            .ToList();
+
+        Assert.Equal(2, slotPaths.Count);
+
+        for (var corner = 0; corner < 1 << names.Length; corner++)
+        {
+            var model = template.DeepClone();
+            var parameters = model["parameters"]!.AsObject();
+            var values = new List<string>();
+
+            for (var k = 0; k < names.Length; k++)
+            {
+                var parameter = parameters[names[k]]!.AsObject();
+                var value = (double)parameter[(corner >> k & 1) == 0 ? "minimum" : "maximum"]!;
+                parameter["value"] = value;
+                values.Add($"{names[k]}={value}");
+            }
+
+            var validation = ModelValidator.Validate(ModelJson.Parse(model.ToJsonString()));
+
+            refused.AddRange(validation.Errors
+                .Where(e => e.Constraint.Contains("lpPullSlot", StringComparison.Ordinal)
+                    || slotPaths.Any(path => e.Path == path || e.Path.StartsWith(path + "/", StringComparison.Ordinal)))
+                .Select(e => $"{string.Join(", ", values)}: {e.Constraint}"));
+        }
+
+        Assert.True(refused.Count == 0, string.Join("\n", refused.Take(5)));
     }
 }

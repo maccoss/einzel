@@ -329,6 +329,15 @@ tooth's top 4.5 mm from the axis, a 0.1 mm packet arrives within 0.2 ns rms with
 plate near -9 kV at the paper's 10 keV. `toothTop` and `slotFlare` are marked fitted to that
 focus; nothing published fixes either.
 
+The V is held inside the tooth for every value the parameters' bounds allow: a review found a
+tooth base of 1.5 mm or a tip of 0.3 mm, both inside their bounds, made the V's wall cross the
+plate or the tip, and the template was refused. The outline now takes the tip at least just
+outside the slot (`pullSlotTip`), the V's width at the plate at most just inside the tooth's base
+(`pullSlotFlare`), and the wall's top end at most just inside the plate; the inscribed radius's
+upper bound is 3.5 mm, so the tooth always has height. At the template's own values none of these
+binds. `TheVIsASimpleOutlineAtEveryCornerOfItsBounds` validates all 256 corners of the eight
+sizes the outline is drawn from.
+
 ### What is published, and what is read off the drawings
 
 Published, each parameter citing its page: the two lengths, the inscribed radius, the entrance

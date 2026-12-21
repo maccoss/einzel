@@ -10047,3 +10047,16 @@ Two findings from Stage 1 that bear on the spec:
   V, as Figure 2d draws the Pull, and bringing the tooth's top in to 4.5 mm from the axis gives a
   focus near -9 kV on the stack's first plate. The Pull is now four prisms (before, the V's two
   halves, after); `toothTop` and `slotFlare` are marked fitted, with the study as their source.
+
+  **The study ships with the template**, in `tools/ion-processor-cycle` (a generator of the
+  cycle's models from the template, an analysis script, and a README of every run and what it
+  found), so the source the two fitted values cite is in the repository.
+
+  **A review found in-range sizes the V could not take.** A tooth base of 1.5 mm or a tip of
+  0.3 mm, both inside their bounds, put the V's wall across the plate or behind the tip, and the
+  template was refused for an outline that crossed itself. The tip is now held just outside the
+  slot, the V's width at the plate just inside the tooth's base, the wall's top end just inside
+  the plate, and the inscribed radius's upper bound is 3.5 mm where 4 let the tooth have no
+  height (a division by zero). At the template's own values none binds, so its geometry is what
+  it was. `TheVIsASimpleOutlineAtEveryCornerOfItsBounds` validates all 256 corners of the eight
+  sizes; each guard removed, and the old bound put back, fails it.
