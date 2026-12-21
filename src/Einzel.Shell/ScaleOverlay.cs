@@ -47,6 +47,10 @@ public sealed class ScaleOverlay : Control
         _view = view;
         IsHitTestVisible = false;
 
+        // A stop mark at the picture's edge is drawn whole by the command layer; what lies past
+        // the edge must not land on the panels beside the viewport.
+        ClipToBounds = true;
+
         // The framing can change on the render thread - a watched packet grows the frame - and
         // a control may only be invalidated on the UI thread.
         _view.FramingChanged += (_, _) => Dispatcher.UIThread.Post(InvalidateVisual);

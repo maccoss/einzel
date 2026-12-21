@@ -674,7 +674,10 @@ public static class ViewportPicture
     /// <param name="matrix">Column-major 4x4 from millimeters to clip space, as the picture is drawn with.</param>
     /// <param name="widthPx">The picture's width, in pixels.</param>
     /// <param name="heightPx">The picture's height, in pixels.</param>
-    /// <returns>Two strokes for each path that has a point, crossing at its last one on the screen.</returns>
+    /// <returns>
+    /// Two strokes for each path whose last point lands within an arm of the picture, crossing at
+    /// that point on the screen.
+    /// </returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <exception cref="ArgumentException">The matrix is not 4x4.</exception>
     /// <remarks>
@@ -693,6 +696,12 @@ public static class ViewportPicture
     /// flight at every size and every zoom and cover nothing but that end. Over the picture means
     /// a flight that ended behind metal is still marked, which is what a reader looking for where
     /// the ions went wants.
+    /// </para>
+    /// <para>
+    /// <b>A cross with no part on the picture is not handed out.</b> Zoomed in, most flights end
+    /// off the screen, and a window draws an overlay wherever it is told: a cross out there would
+    /// be drawn over the panels beside the picture. One that reaches into the picture is kept
+    /// whole, and its drawer clips the rest.
     /// </para>
     /// </remarks>
     public static IReadOnlyList<StopCross> StopCrosses(
@@ -737,7 +746,8 @@ public static class ViewportPicture
             var px = (clipX + 1.0) * widthPx / 2.0;
             var py = (1.0 - clipY) * heightPx / 2.0;
 
-            if (!double.IsFinite(px) || !double.IsFinite(py))
+            if (!double.IsFinite(px) || !double.IsFinite(py)
+                || px + arm < 0.0 || px - arm > widthPx || py + arm < 0.0 || py - arm > heightPx)
             {
                 continue;
             }

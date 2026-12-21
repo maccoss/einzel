@@ -10023,3 +10023,10 @@ Two findings from Stage 1 that bear on the spec:
   mark's arms. Three deliberate breaks each fail a test (the arm following the zoom, the still
   dropping the marks, a wrong color). The window's overlay has no test; it was not looked at in
   a live window.
+
+  **A review found the window drawing crosses off the picture.** Zoomed in, flights that end off
+  the screen were still handed out, and the overlay, which does not clip, drew their crosses
+  over the panels beside the viewport. A cross with no part on the picture is now left out where
+  the crosses are made, and the overlay clips to its bounds. `ACrossWithNoPartOnThePictureIsLeftOut`
+  zooms 400 times about a corner no flight ends at; with the check removed all 3,000 crosses
+  are kept and it fails.

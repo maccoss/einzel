@@ -247,7 +247,11 @@ public sealed partial class DetectorPlanesTests
                     var arm = ViewportPicture.StopArmPxFor(width, height);
                     var crosses = ViewportPicture.StopCrosses(scene, camera.Matrix(width / height), width, height);
 
-                    Assert.NotEmpty(crosses);
+                    if (zoom == 1.0)
+                    {
+                        Assert.NotEmpty(crosses);
+                    }
+
                     Assert.All(crosses, c =>
                         Assert.Equal(2.0 * arm, Math.Abs(c.PointsPx[2] - c.PointsPx[0]) + Math.Abs(c.PointsPx[3] - c.PointsPx[1]), 9));
                 }
@@ -255,6 +259,32 @@ public sealed partial class DetectorPlanesTests
         }
 
         Assert.InRange(ViewportPicture.StopArmPxFor(800.0, 600.0), 4.0, 6.0);
+    }
+
+    /// <summary>Zoomed in away from where the flights ended, no cross is handed out to be drawn over the window's other panels.</summary>
+    [Fact]
+    public void ACrossWithNoPartOnThePictureIsLeftOut()
+    {
+        var scene = ViewportCommand.Execute(Write(Beam(planes: null), "off-screen-stops"));
+        var camera = new ViewportCamera(scene, ViewportPicture.Views["iso"]);
+        const double width = 800.0;
+        const double height = 600.0;
+        var arm = ViewportPicture.StopArmPxFor(width, height);
+
+        var all = ViewportPicture.StopCrosses(scene, camera.Matrix(width / height), width, height);
+        Assert.NotEmpty(all);
+
+        // Zoomed far in about a corner of the frame, which no flight ends at.
+        camera.ZoomAbout(400.0, 0.99, 0.99);
+        var zoomed = ViewportPicture.StopCrosses(scene, camera.Matrix(width / height), width, height);
+
+        Assert.True(zoomed.Count < all.Count, $"{zoomed.Count} of {all.Count} crosses kept zoomed in");
+        Assert.All(zoomed, c =>
+        {
+            var (cx, cy) = ((c.PointsPx[0] + c.PointsPx[2]) / 2.0, (c.PointsPx[1] + c.PointsPx[3]) / 2.0);
+            Assert.InRange(cx, -arm, width + arm);
+            Assert.InRange(cy, -arm, height + arm);
+        });
     }
 
     /// <summary>A still draws the stop marks, in their colors, over the picture where each flight ended.</summary>

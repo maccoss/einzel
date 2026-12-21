@@ -1086,6 +1086,12 @@ someone asking where the ions went wants. Two pixels wide because a line that wi
 covers one row or column of pixels wholly, so the mark's own color is in the picture however
 it falls - which is also what lets `AStillDrawsTheStopMarks` find it.
 
+Zoomed in, most flights end off the screen, and the overlay draws wherever it is told: a review
+found the crosses of those flights landing on the panels beside the picture. A cross with no
+part on the picture is now left out where the crosses are made, and the overlay clips to its
+own bounds, so one that straddles the edge is cut there (`ACrossWithNoPartOnThePictureIsLeftOut`:
+zoomed 400 times about a corner, 3,000 of 3,000 were handed out before and fewer now).
+
 ### A cross-section seen end-on has its electrodes' outlines
 
 Each conductor of a cross-section now carries the outline of its two open ends
