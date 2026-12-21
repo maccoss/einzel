@@ -208,6 +208,44 @@ public sealed class StillCameraTests(ITestOutputHelper output) : IDisposable
 
         Assert.Equal(1, sideless);
         Assert.Equal("/args/--cut-keeps", alone.GetProperty("errors")[0].GetProperty("path").GetString());
+
+        var (faceless, lone) = Run(["render", "still", model, "--cut-lines", "positive", "--dry-run", "--json"]);
+
+        Assert.Equal(1, faceless);
+        Assert.Equal("/args/--cut-lines", lone.GetProperty("errors")[0].GetProperty("path").GetString());
+    }
+
+    /// <summary>
+    /// <c>--cut-lines</c> puts the equipotentials on the face named whichever side the camera is on,
+    /// which is what the window does once a cut is open: it keeps the face it first opened toward.
+    /// </summary>
+    /// <remarks>
+    /// Drawn from both sides of the plane with the same face named: the face is the one named each
+    /// time, and on one of the two it is the face away from the camera, which the still left to
+    /// itself would not choose.
+    /// </remarks>
+    [Fact]
+    public void TheFaceACutsLinesAreDrawnOnCanBeNamed()
+    {
+        var model = Lens();
+        var defaults = new List<string>();
+
+        foreach (var azimuth in new[] { -32.0, 148.0 })
+        {
+            var camera = new StillCamera(azimuth, 24.0, (48.0, 0.0, 0.0), 40.0, 25.0);
+            var (left, chose) = Run(["render", "still", model, "--camera=" + camera.Spelling, "--cut", "xy", "--dry-run", "--json"]);
+            var (named, json) = Run(["render", "still", model, "--camera=" + camera.Spelling, "--cut", "xy", "--cut-lines", "positive", "--dry-run", "--json"]);
+
+            Assert.Equal(0, left);
+            Assert.Equal(0, named);
+            Assert.Equal("positive", json.GetProperty("cutLines").GetString());
+
+            defaults.Add(chose.GetProperty("cutLines").GetString()!);
+            output.WriteLine($"azimuth {azimuth}: left to itself, lines on the {defaults[^1]} face");
+        }
+
+        // From opposite sides the still chooses opposite faces, so naming one overrode it once.
+        Assert.NotEqual(defaults[0], defaults[1]);
     }
 
     /// <summary>

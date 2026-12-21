@@ -264,6 +264,7 @@ public sealed partial class MainWindow
 
         // Taken now, before the dialog: what is saved is what was on the screen when it was asked for.
         var picture = new PictureOnScreen(camera, width, height, _electrodes.Hidden, _cut.Cut, _opacity < 1.0);
+        var watched = _showingWatchedFrame;
 
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
@@ -283,7 +284,7 @@ public sealed partial class MainWindow
         try
         {
             var written = await session.SavePictureAsync(picture, path).ConfigureAwait(true);
-            _status.Text = "saved " + written;
+            _status.Text = ShellSession.SavedPictureSaid(written, watched);
         }
         catch (Exception refused)
         {

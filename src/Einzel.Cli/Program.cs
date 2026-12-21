@@ -3189,7 +3189,7 @@ public static class Program
             Console.Error.WriteLine(
                 "       [--width-px N] [--height-px N] [--see-through] [--hide <electrode>]...");
             Console.Error.WriteLine(
-                "       [--cut xy|xz|yz [--offset-mm d] [--cut-keeps positive|negative]]");
+                "       [--cut xy|xz|yz [--offset-mm d] [--cut-keeps positive|negative] [--cut-lines positive|negative]]");
             Console.Error.WriteLine(
                 "       [--no-scale] [--dry-run] [--json]");
 
@@ -3207,7 +3207,8 @@ public static class Program
         if (!TryPictureSize(options, "a still", out var width, out var height)
             || !TryChoiceFlag(options, "cut", ["xy", "xz", "yz"], out var cut, exact: true)
             || !TryNumberFlag(options, "offset-mm", "a number of millimeters", out var cutOffset)
-            || !TryChoiceFlag(options, "cut-keeps", ["positive", "negative"], out var keeps, exact: true))
+            || !TryChoiceFlag(options, "cut-keeps", ["positive", "negative"], out var keeps, exact: true)
+            || !TryChoiceFlag(options, "cut-lines", ["positive", "negative"], out var lines, exact: true))
         {
             return (int)ExitCode.ValidationFailure;
         }
@@ -3222,6 +3223,13 @@ public static class Program
         if (cut is null && keeps is not null)
         {
             Refuse(options, "cut-keeps", "--cut-keeps says which side of the cutting plane keeps its metal, and there is no plane: give --cut xy, xz or yz with it");
+
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        if (cut is null && lines is not null)
+        {
+            Refuse(options, "cut-lines", "--cut-lines says which face of the cutting plane the equipotentials are drawn on, and there is no plane: give --cut xy, xz or yz with it");
 
             return (int)ExitCode.ValidationFailure;
         }
@@ -3265,7 +3273,8 @@ public static class Program
             cut: cut,
             cutOffsetMm: cutOffset,
             camera: camera,
-            cutKeepsPositive: keeps is null ? null : keeps == "positive");
+            cutKeepsPositive: keeps is null ? null : keeps == "positive",
+            cutLinesPositive: lines is null ? null : lines == "positive");
 
         if (options.Has("json"))
         {

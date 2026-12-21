@@ -762,6 +762,7 @@ public sealed class ShellSession
 
         var hidden = picture.Hidden.Order(StringComparer.Ordinal).ToList();
         var keeps = picture.Cut is { } kept ? (kept.KeepsPositive ? "positive" : "negative") : null;
+        var lines = picture.Cut is { } faced ? (faced.LinesOnPositive ? "positive" : "negative") : null;
         var path = Journal.ModelPath;
 
         Record(string.Create(
@@ -770,7 +771,7 @@ public sealed class ShellSession
             + (picture.SeeThrough ? " --see-through" : string.Empty)
             + string.Concat(hidden.Select(name => " --hide " + Quoted(name)))
             + (picture.Cut is { } cut
-                ? string.Create(CultureInfo.InvariantCulture, $" --cut {cut.Plane} --offset-mm {cut.OffsetMm:R} --cut-keeps {keeps}")
+                ? string.Create(CultureInfo.InvariantCulture, $" --cut {cut.Plane} --offset-mm {cut.OffsetMm:R} --cut-keeps {keeps} --cut-lines {lines}")
                 : string.Empty)
             + " --out " + Quoted(destination),
             entry: null);
@@ -791,9 +792,25 @@ public sealed class ShellSession
                 cut: picture.Cut?.Plane,
                 cutOffsetMm: picture.Cut?.OffsetMm,
                 camera: picture.Camera,
-                cutKeepsPositive: picture.Cut?.KeepsPositive).Artifact;
+                cutKeepsPositive: picture.Cut?.KeepsPositive,
+                cutLinesPositive: picture.Cut?.LinesOnPositive).Artifact;
         });
     }
+
+    /// <summary>What the status line says once a picture is saved.</summary>
+    /// <param name="written">Where it went.</param>
+    /// <param name="watchedFrame">Whether the viewport was showing a frame of a watched run.</param>
+    /// <returns>The line.</returns>
+    /// <remarks>
+    /// <b>A watched frame is not what was saved, and the line says so.</b> The still is drawn from
+    /// the model by the command its journal line names, which draws the model's own instant; the
+    /// packet of somebody's run part way along has no spelling there. Saying it beats a file that
+    /// quietly shows another packet from the one on the screen.
+    /// </remarks>
+    public static string SavedPictureSaid(string written, bool watchedFrame) =>
+        watchedFrame
+            ? "saved " + written + " - drawn from the model as a still draws it: the packet is the model's own instant, not the watched frame on the screen"
+            : "saved " + written;
 
     /// <summary>Reads REG-2's dimensionless numbers along the model's own path.</summary>
     /// <returns>The profile, and where the selected description does not hold.</returns>

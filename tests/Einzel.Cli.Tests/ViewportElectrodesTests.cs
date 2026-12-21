@@ -356,6 +356,35 @@ public sealed class ViewportElectrodesTests(ITestOutputHelper output) : IDisposa
         Assert.DoesNotContain("left out of this picture", System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(whole)), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// An electrode's own name hides that electrode and no other, and a name that is no electrode's
+    /// still hides every one it is the stem of.
+    /// </summary>
+    /// <remarks>
+    /// The window hides by exact name and journals each as <c>--hide</c>, so a still drawn from its
+    /// line has to read a name the same way: hiding <c>lens</c> must leave <c>lens-ground</c> there.
+    /// </remarks>
+    [Theory]
+    [InlineData("lens", "lens-ground", "lens", new[] { "lens" })]
+    [InlineData("lens-a", "lens-ground", "lens", new[] { "lens-a", "lens-far", "lens-ground" })]
+    public void AnElectrodesOwnNameHidesItAlone(string entrance, string center, string hide, string[] hidden)
+    {
+        var path = Path.Combine(_root, $"names-{entrance}.json");
+        var text = File.ReadAllText(Template("einzel-lens"))
+            .Replace("\"name\": \"entrance\"", $"\"name\": \"{entrance}\"", StringComparison.Ordinal)
+            .Replace("\"name\": \"center\"", $"\"name\": \"{center}\"", StringComparison.Ordinal)
+            .Replace("\"name\": \"exit\"", "\"name\": \"lens-far\"", StringComparison.Ordinal);
+
+        File.WriteAllText(path, text);
+
+        var (code, stdout, stderr) = Cli("render", "still", path, "--hide", hide, "--dry-run", "--json");
+
+        output.WriteLine(stderr);
+
+        Assert.Equal(0, code);
+        Assert.Equal(hidden, JsonDocument.Parse(stdout).RootElement.GetProperty("hidden").EnumerateArray().Select(e => e.GetString()).Order(StringComparer.Ordinal));
+    }
+
     /// <summary>A name no electrode has is refused at the flag, naming the ones there are, before anything is solved.</summary>
     [Fact]
     public void HidingSomethingThatIsNotThereIsRefused()

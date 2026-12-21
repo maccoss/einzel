@@ -71,6 +71,75 @@ public sealed class SavePictureTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(File.ReadAllBytes(saved), File.ReadAllBytes(again));
     }
 
+    /// <summary>
+    /// A cut opened from one side and then looked at from the other is saved with its lines on the
+    /// face the window draws them on, which is not the face a still would choose from there.
+    /// </summary>
+    [Fact]
+    public async Task ACutTurnedPastKeepsTheWindowsFace()
+    {
+        Assert.Equal(0, Einzel.Cli.Program.Main(["init", _root]));
+
+        var model = Path.Combine(_root, "models", "lens.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", model, "--from-template", "einzel-lens"]));
+
+        var session = new ShellSession(model, new JournalAuthor("tester", AuthorKind.Human));
+        var scene = await session.ViewportAsync();
+
+        var camera = new ViewportCamera(scene, ViewportPicture.Views["iso"]);
+        var bar = new CutControl();
+        bar.Open(true);
+        bar.Show(bar.Making(scene, camera.Matrix(1.5))(), bar.Asked);
+
+        // Half round, past the plane, and the window draws the cut again as it does after a turn.
+        camera.Orbit(180.0, 0.0, (48.0, 0.0, 0.0));
+        bar.Show(bar.Making(scene, camera.Matrix(1.5))(), bar.Asked);
+
+        var window = bar.Cut!;
+        var still = window.Facing(camera.Matrix(1.5));
+
+        // The precondition: left to itself a still from here would put the lines on the other face.
+        Assert.NotEqual(window.LinesOnPositive, still.LinesOnPositive);
+
+        var picture = new PictureOnScreen(camera.Still(1.5), 240, 160, new HashSet<string>(StringComparer.Ordinal), window, SeeThrough: false);
+        var saved = Path.Combine(_root, "figures", "turned.png");
+        await session.SavePictureAsync(picture, saved);
+
+        var line = session.Actions[^1].Command;
+        output.WriteLine(line);
+
+        var face = window.LinesOnPositive ? "positive" : "negative";
+        Assert.Contains("--cut-lines " + face, line, StringComparison.Ordinal);
+
+        // The file saved is the one its line draws.
+        var again = Path.Combine(_root, "figures", "turned-again.png");
+        Assert.Equal(0, Einzel.Cli.Program.Main([.. Words(line["einzel ".Length..]).Select(w => w == saved ? again : w)]));
+        Assert.Equal(File.ReadAllBytes(saved), File.ReadAllBytes(again));
+
+        var drawn = StillCommand.Execute(
+            model,
+            PlotCommand.ProjectOf(model),
+            width: 240,
+            height: 160,
+            dryRun: true,
+            cut: window.Plane,
+            cutOffsetMm: window.OffsetMm,
+            camera: picture.Camera,
+            cutKeepsPositive: window.KeepsPositive,
+            cutLinesPositive: window.LinesOnPositive);
+
+        Assert.Equal(face, drawn.CutLines);
+        Assert.Equal(window.KeepsPositive ? "positive" : "negative", drawn.CutKeeps);
+    }
+
+    /// <summary>A saved picture of a watched frame says it is not that frame.</summary>
+    [Fact]
+    public void ASavedPictureOfAWatchedFrameSaysSo()
+    {
+        Assert.Equal("saved a.png", ShellSession.SavedPictureSaid("a.png", watchedFrame: false));
+        Assert.Contains("not the watched frame", ShellSession.SavedPictureSaid("a.png", watchedFrame: true), StringComparison.Ordinal);
+    }
+
     /// <summary>A key entry says what the mark means and how many flights it is on.</summary>
     [Fact]
     public void AKeyEntryReadsAsAWordAndACount()
