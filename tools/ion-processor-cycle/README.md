@@ -59,9 +59,47 @@ makes a pocket in the potential between the diaphragm and the sheets, and ions s
 Where the sheets start is not in the paper. Runs c and d, with the sheets starting just inside
 the region (`anchor=upstream`), test that.
 
-## Not yet comparable with the paper
+**Runs c and d** start the sheets just inside the region (`anchor=upstream`, now the
+template's layout). The pocket at the entrance is gone: with the 4.5 mm stem 91 of 96 ions
+went out through the slot, the one lost striking the Pull at the slot's edge. With the 2.5 mm
+stem the sheet is shorter and 10 ions settled in the gap it leaves at the far end instead.
+**The width is the cooled core, and a few hot ions inflate a plain standard deviation**:
+taken from the middle half of the packet, 6σ is 2.7 mm with the 4.5 mm stem in both runs,
+and 1.7 to 2.0 mm with the 2.5 mm stem, against the paper's 2.4 mm measured at a detector.
 
-The arrival spread at the slot plane is not the paper's Figure 7. That was measured 50 mm
-away, after an accelerating stack set for a first-order time focus, which removes the part of
-the spread that comes from where each ion started. Comparing needs that stack and detector in
-the model.
+## The accelerating stack and the time focus
+
+The paper measures arrival spreads 50 mm away, after a stack of apertured plates on a
+resistive divider that takes the ions to 10 keV, with its first voltage (HV1) and the
+detector's (HV2) set for a first-order time focus. The generator now has a stack: a plate a
+millimeter above the Pull with an opening over the slot (`plate`, its potential at
+extraction), the volume's top face a mirror, and a uniform field above it to a detector at
+50 mm (`stackField`). `extractOnly=1` writes the extraction alone - no gas, no RF, the pulse
+on, a packet at rest across the slot spread along the extraction direction by `spread` - so
+the stack can be tuned in about 40 seconds a point. Holding the ions' energy at the detector
+to 10 keV leaves the plate as the one knob, as in the paper.
+
+**With the template's Pull, no plate potential gives a time focus.** Ions that start deeper
+gain more energy and arrive first: 130 ns per mm of starting depth with the plate at -1 kV,
+28 with it at -10 kV, never changing sign. The slot as the template draws it is a straight
+channel 0.8 mm wide and 5 mm deep through the tooth, field-free, and the ions spend too long
+in weak field between the trap's center and the Pull's top. Two changes take the model to a
+focus, both guesses:
+
+- **The slot as a V** (`flare`, the V's half-width where the tooth meets its plate), as the
+  paper's Figure 2d draws the Pull at the point of extraction. With the plate at -8 kV it
+  takes the spread of a 0.1 mm packet from 5.2 to 1.75 ns rms; with the plate at -1 kV it
+  does nothing, because then the field outside is too weak to reach in.
+- **A shorter tooth** (`set.toothTop`). With the V and the plate at the full -10 kV the
+  spread is 2.48 / 0.66 / 0.26 / 0.70 ns rms at a tooth top of 6 / 5 / 4.5 / 4.25 mm: the
+  first-order term changes sign between 4.5 and 4.25 mm. At 4.5 mm, scanning the plate at
+  10 keV gives 0.94 / 0.30 / 0.20 / 0.33 ns at -6 / -8 / -9 / -11 kV: a focus near -9 kV.
+
+So the model reaches the paper's operating condition only if the extraction electrode is
+shallower than the template draws it. How deep the real Pull is at the slot is not published.
+
+## Against the paper's Figure 7
+
+Full cycles with the stack at the focus (`flare=2.2 set.toothTop=4.5 plate=-9000
+stackField=24510`, with run c's gas, settle and sheet voltage) for m/z 195, 524 and 1522 over
+the paper's RF amplitudes: results to follow.

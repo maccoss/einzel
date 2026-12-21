@@ -5,8 +5,9 @@ Usage, from the folder the model was run in:
     python analyze.py <model.json>
 
 Reads results/<name>.result.json beside the model's project and prints where the ions ended,
-the axial width of the packet that went out through the slot (6 sigma, the paper's measure),
-and when it crossed the plane in the slot, counted from the extraction pulse.
+the axial width of the packet that reached the detector (6 sigma, the paper's measure), and when
+it arrived, counted from the extraction pulse, with the full width at half maximum both from
+the rms and from the middle half of the arrivals.
 """
 
 import collections
@@ -33,13 +34,17 @@ for (outcome, surface), count in collections.Counter((e["outcome"], e.get("surfa
     print(f"  {count:4d}  {outcome} {surface or ''}")
 
 out = [e for e in events if e["outcome"] == "StopConditionMet" and e.get("surface") is None]
+where = "the detector" if model.get("fields", [{}])[-1].get("type") == "uniform" else "the slot plane"
 if len(out) > 1:
     zs = [e["zMm"] for e in out]
     ts = [(e["timeUs"] - pulse) * 1000.0 for e in out]
     sd = statistics.stdev(zs)
-    print(f"out through the slot: {len(out)}; axial mean {statistics.mean(zs):.3f} mm, sigma {sd:.3f} mm, "
+    print(f"at {where}: {len(out)}; axial mean {statistics.mean(zs):.3f} mm, sigma {sd:.3f} mm, "
           f"6 sigma {6 * sd:.2f} mm (+/- {6 * sd / (2 * (len(zs) - 1)) ** 0.5:.2f} from the count)")
-    print(f"  at the slot plane {statistics.mean(ts):.2f} ns after the pulse, {statistics.stdev(ts):.3f} ns rms, "
+    ordered = sorted(ts)
+    q1, q3 = ordered[len(ordered) // 4], ordered[(3 * len(ordered)) // 4]
+    print(f"  {statistics.mean(ts):.2f} ns after the pulse, {statistics.stdev(ts):.3f} ns rms "
+          f"(FWHM {2.3548 * statistics.stdev(ts):.2f} ns if Gaussian; from the middle half {2.3548 * (q3 - q1) / 1.349:.2f} ns), "
           f"range {min(ts):.2f} to {max(ts):.2f} ns")
 
 struck = sorted(round(e["zMm"], 1) for e in events if e.get("surface") == "lpPull")
