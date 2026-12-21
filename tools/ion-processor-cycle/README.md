@@ -30,9 +30,13 @@ Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81.
 the slot as 6σ (the paper's measure), and its arrival time at the slot plane after the pulse.
 
 ```
-python tools/ion-processor-cycle/gen_cycle.py runs/models ipc-b stem=2.5 lpScale=2.2 settle=9250.25 aux=10
-cd runs && einzel run models/ipc-b.json && python ../tools/ion-processor-cycle/analyze.py models/ipc-b.json
+python tools/ion-processor-cycle/gen_cycle.py runs/models c524 mass=524.3 rfVpp=1000 lpScale=2.2 settle=9250.0 aux=10 plate=-9000 stackField=24510
+cd runs && einzel run models/c524.json && python ../tools/ion-processor-cycle/analyze.py models/c524.json
 ```
+
+That is the cycle the Figure 7 comparison below settled on: the RF switched off at a peak of its
+voltage (`settle=9250.0`), the stack at its focus, the entrance closed after injection (the
+default). For m/z 1522 add 5 ms of settling: `settle=27750.0`.
 
 ## Runs so far (2026-12-20)
 
@@ -97,7 +101,9 @@ focus, both guesses:
   10 keV gives 0.94 / 0.30 / 0.20 / 0.33 ns at -6 / -8 / -9 / -11 kV: a focus near -9 kV.
 
 So the model reaches the paper's operating condition only if the extraction electrode is
-shallower than the template draws it. How deep the real Pull is at the slot is not published.
+shallower than Figure 2 seemed to show. How deep the real Pull is at the slot is not published.
+**The template now carries both** (`toothTop` 4.5 mm and `slotFlare` 2.2 mm, marked fitted to
+this focus), so `flare` and `set.toothTop` are only needed to try other values.
 
 ## Against the paper's Figure 7
 

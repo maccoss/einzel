@@ -81,7 +81,7 @@ for e in m["fields"][0]["solve3d"]["electrodes"]:
         e["potential"] = {"expression": "lpOffset + pullPulse", "unit": "V"}
     if n in ("lpPush", "lpRightLower", "lpLeftLower"):
         e["potential"] = {"expression": "lpOffset + pushPulse", "unit": "V"}
-    if n in ("lpPull", "lpPush"):
+    if n.startswith("lpPull") or n == "lpPush":
         e["taps"][0]["amplitude"]["expression"] = "lpTopAmplitude"
     if n in ("lpRightUpper", "lpLeftUpper", "lpRightLower", "lpLeftLower"):
         e["taps"][0]["amplitude"]["expression"] = "-lpSideAmplitude"
@@ -91,7 +91,10 @@ for e in m["fields"][0]["solve3d"]["electrodes"]:
 # The Pull becomes the stretch before the slot, the stretch after it, and the two halves of a
 # tooth with a V between them over the slot's length. `flare` is the V's half-width where the
 # tooth meets the plate, a guess.
-if flare is not None:
+# The template builds the Pull this way itself now (slotFlare, fitted); this only sets the V.
+if flare is not None and any(e["name"] == "lpPullSlotRight" for e in m["fields"][0]["solve3d"]["electrodes"]):
+    p["slotFlare"]["value"] = flare
+elif flare is not None:
     p["slotFlare"] = {"value": flare, "unit": "mm", "provenance": "guess",
                       "description": "Half-width of the V above the slot where the Pull's tooth meets its plate. Figure 2d draws a V; its angle is not stated."}
     solve = m["fields"][0]["solve3d"]
@@ -135,7 +138,7 @@ if stack:
         "minZ": {"expression": "lpStart", "unit": "mm"}, "maxZ": {"expression": "lpEnd", "unit": "mm"},
         "potential": {"expression": "stackPlatePotential", "unit": "V"},
         "subtract": [{"shape": "box",
-                      "minX": {"expression": "-(slotFlare + margin)" if flare is not None else "-(slotWidth + margin)", "unit": "mm"}, "maxX": {"expression": "slotFlare + margin" if flare is not None else "slotWidth + margin", "unit": "mm"},
+                      "minX": {"expression": "-(slotFlare + margin)" if "slotFlare" in p else "-(slotWidth + margin)", "unit": "mm"}, "maxX": {"expression": "slotFlare + margin" if "slotFlare" in p else "slotWidth + margin", "unit": "mm"},
                       "minY": {"expression": "toothTop + plateThickness", "unit": "mm"},
                       "maxY": {"expression": "toothTop + plateThickness + stackGap + stackPlateThickness + margin", "unit": "mm"},
                       "minZ": {"expression": "slotZ - slotLength / 2 - 2 * margin", "unit": "mm"},
