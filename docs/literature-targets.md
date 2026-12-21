@@ -342,6 +342,13 @@ So the 84% extraction efficiency and the ion-capacity figure are Phase 3 targets
    mass dependence of turn-around time is a sharp signature
 5. Defer efficiency, capacity, and the pressure gradient to Phase 3
 
+**The whole device is now a template** (`ion-processor-3d`, `docs/device-templates.md`): both
+regions in three dimensions, the wedges, the slotted Pull and Figure 3's auxiliary sheets, inner
+pair included. Its electrode *shapes* are read off Figures 2 and 3, because the paper gives
+only the lengths, the inscribed radius, the distances across the wedges and sheets, the slot
+and the entrance aperture. What it does not yet carry is the gas and the operating cycle: those
+are the next study, and every guessed size in it is a parameter such a study can vary.
+
 ---
 
 ---

@@ -30,6 +30,11 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   picture, a key says what the colors of the crosses where flights stopped mean, with how many of
   each.
 
+- A new device template, `ion-processor-3d`: the whole Ion Processor of the Orbitrap Astral as a
+  volume, from its paper - the 100 mm high-pressure region with its bent DC wedges, the diaphragm,
+  and the 80 mm low-pressure region with the slotted Pull and the auxiliary DC sheets of the
+  paper's Figure 3. Sizes the paper does not state are read off its drawings and marked as guesses.
+
 ## Bug Fixes
 
 - A cloud flown with space charge now counts the ions still flying at the end as confined. It

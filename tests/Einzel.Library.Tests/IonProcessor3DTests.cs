@@ -1,0 +1,141 @@
+using Einzel.Core.Model;
+using Einzel.Io;
+using Einzel.Library;
+
+namespace Einzel.Library.Tests;
+
+/// <summary>
+/// The whole Ion Processor as a volume (<c>ion-processor-3d</c>): that it carries the paper's
+/// stated sizes, and that its metal is where those sizes put it.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81. The paper gives
+/// the two lengths, the inscribed radius, the distances across the wedges and across the
+/// auxiliary sheets, the slot and the entrance aperture; everything else in the template is
+/// marked a guess. These tests ask the compiled electrodes about points either side of each
+/// stated surface, so a parameter that no longer reaches the geometry fails here and not only
+/// in a picture.
+/// </para>
+/// </remarks>
+public sealed class IonProcessor3DTests
+{
+    private const double Mm = 1e-3;
+
+    private static readonly CompiledModel Model = Compile();
+
+    private static CompiledModel Compile()
+    {
+        var validation = ModelValidator.Validate(ModelJson.Parse(DeviceTemplates.Read("ion-processor-3d")));
+
+        Assert.True(validation.IsValid, validation.IsValid ? string.Empty : validation.Errors[0].Constraint);
+
+        return validation.Model!;
+    }
+
+    private static double Mms(string name) => Model.Parameters[name].SiValue / Mm;
+
+    private static CompiledElectrode3D Electrode(string name) =>
+        Model.Fields.Select(f => f.Solve3D).OfType<CompiledSolvedField3D>().Single()
+            .Electrodes.Single(e => e.Name == name);
+
+    private static double Distance(string name, double xMm, double yMm, double zMm) =>
+        Electrode(name).SignedDistance(xMm * Mm, yMm * Mm, zMm * Mm);
+
+    /// <summary>The sizes the paper states are the template's.</summary>
+    [Fact]
+    public void ThePublishedSizesAreThePapers()
+    {
+        Assert.Equal(100.0, Mms("hpLength"), 12);
+        Assert.Equal(80.0, Mms("lpLength"), 12);
+        Assert.Equal(2.0, Mms("inscribedRadius"), 12);
+        Assert.Equal(1.0, Mms("entranceRadius"), 12);
+        Assert.Equal(8.0, Mms("slotLength"), 12);
+        Assert.Equal(0.8, Mms("slotWidth"), 12);
+        Assert.Equal(4.0, 2 * Mms("wedgeInnerEntrance"), 12);
+        Assert.Equal(7.0, 2 * Mms("wedgeInnerExit"), 12);
+        Assert.Equal(4.0, 2 * Mms("auxInnerMiddle"), 12);
+        Assert.Equal(3.7, 2 * Mms("auxInnerEnds"), 12);
+        Assert.Equal(77.5, Mms("auxLength"), 12);
+        Assert.Equal(3.7e6, Model.Parameters["driveFrequency"].SiValue, 6);
+    }
+
+    /// <summary>The auxiliary sheets fit inside the low-pressure region, and the slot is across the inner pair's stems.</summary>
+    [Fact]
+    public void TheSheetsFitTheRegionAndTheSlotIsAtTheStems()
+    {
+        Assert.InRange(Mms("auxStart"), Mms("lpStart"), Mms("lpEnd"));
+        Assert.InRange(Mms("auxEnd"), Mms("lpStart"), Mms("lpEnd"));
+        Assert.Equal((Mms("stemStart") + Mms("stemEnd")) / 2, Mms("slotZ"), 12);
+
+        // Past the middle of the region, as Figure 1's profile has its lowest point.
+        var along = (Mms("slotZ") - Mms("lpStart")) / Mms("lpLength");
+        Assert.InRange(along, 0.6, 0.7);
+    }
+
+    /// <summary>Each high-pressure wedge's tip is where the 4 to 7 mm across the axis puts it, step by step.</summary>
+    /// <param name="step">The step of the staircase.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(9)]
+    public void TheWedgeTipsStepFromFourToSevenMillimetersApart(int step)
+    {
+        var tip = Mms("wedgeInnerEntrance") + ((Mms("wedgeInnerExit") - Mms("wedgeInnerEntrance")) * (step + 0.5) / 10.0);
+        var z = Mms("hpLength") * (step + 0.5) / 10.0;
+
+        Assert.Equal(10.0, Model.Parameters["wedgeSteps"].SiValue, 12);
+
+        foreach (var (name, sx, sy) in new[] { ("UpperRight", 1, 1), ("UpperLeft", -1, 1), ("LowerLeft", -1, -1), ("LowerRight", 1, -1) })
+        {
+            var electrode = $"wedge{name}-{step}";
+
+            double At(double r) => Distance(electrode, sx * r / Math.Sqrt(2), sy * r / Math.Sqrt(2), z);
+
+            Assert.True(At(tip - 0.02) > 0, $"{electrode} reaches inside {tip - 0.02:F3} mm of the axis");
+            Assert.True(At(tip + 0.02) < 0, $"{electrode} does not reach {tip + 0.02:F3} mm from the axis");
+        }
+    }
+
+    /// <summary>The outer sheets are 3.7 mm apart at their ends and widen toward the slot; the inner pair reaches 2 mm at the slot.</summary>
+    [Fact]
+    public void TheSheetsAreWhereFigureThreePutsThem()
+    {
+        var start = Mms("auxStart");
+        var end = Mms("auxEnd");
+        var slot = Mms("slotZ");
+
+        foreach (var (side, sx) in new[] { ("Right", 1.0), ("Left", -1.0) })
+        {
+            // One millimeter in from each end, the V's edge is a hair past 1.85 mm.
+            var nearStart = 1.85 + (0.15 * 1.0 / (slot - start));
+            var nearEnd = 1.85 + (0.15 * 1.0 / (end - slot));
+
+            Assert.True(Distance($"aux{side}", sx * (nearStart - 0.01), 0, start + 1) > 0);
+            Assert.True(Distance($"aux{side}", sx * (nearStart + 0.01), 0, start + 1) < 0);
+            Assert.True(Distance($"aux{side}", sx * (nearEnd - 0.01), 0, end - 1) > 0);
+            Assert.True(Distance($"aux{side}", sx * (nearEnd + 0.01), 0, end - 1) < 0);
+
+            // Across the slot the outer sheet is cut away and the inner electrode's stem is there.
+            Assert.True(Distance($"aux{side}", sx * 2.1, 0, slot) > 0);
+            Assert.True(Distance($"auxInner{side}", sx * 1.99, 0, slot) > 0);
+            Assert.True(Distance($"auxInner{side}", sx * 2.01, 0, slot) < 0);
+
+            // And the inner electrode does not reach the inner edge away from its stem.
+            Assert.True(Distance($"auxInner{side}", sx * 2.01, 0, slot + 6) > 0);
+        }
+    }
+
+    /// <summary>The slot goes through the Pull's tooth, and only over its stated length.</summary>
+    [Fact]
+    public void TheSlotIsThroughThePull()
+    {
+        var slot = Mms("slotZ");
+        var half = Mms("slotLength") / 2;
+
+        Assert.True(Distance("lpPull", 0, 3, slot) > 0, "the Pull's tooth is solid across the slot");
+        Assert.True(Distance("lpPull", 0, 3, slot + half + 0.5) < 0, "the slot runs past its stated length");
+        Assert.True(Distance("lpPull", Mms("slotWidth") / 2 + 0.05, 2.5, slot) < 0, "the slot is wider than stated");
+        Assert.True(Distance("lpPush", 0, -3, slot) < 0, "the Push has a slot it should not");
+    }
+}
