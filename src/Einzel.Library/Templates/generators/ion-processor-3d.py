@@ -20,7 +20,7 @@ wire EDM, each a prism along z with its own outline in (x, y).
   flush with the split electrodes across the slot and 0.15 mm further in at both ends. In a
   window of it lies the inner electrode, whose stem reaches the inner edge across the slot.
   Figure 3's 48, 4.5 and 25 mm are read as the sheet before the stem, the stem and the sheet
-  after it, which puts the slot 64 percent of the way along the region.
+  after it, which puts the slot 63 percent of the way along the region.
 
 The paper gives the lengths, the inscribed radius, the wedge and sheet distances, the slot and
 the entrance aperture; every other size is read off the figure's proportions and marked a guess.
@@ -89,6 +89,7 @@ parameters = {
     "auxGap": guess(0.3, "mm", 0.1, 1.0, "Cut between the inner auxiliary DC electrode and the outer sheet round it."),
     "auxWindowInner": guess(3.0, "mm", 2.2, 5.0, "Axis to the inner side of the window in the outer sheet that holds the inner electrode."),
     "auxWindowOuter": guess(5.5, "mm", 3.5, 7.0, "Axis to the outer side of that window."),
+    "auxEntranceGap": guess(0.5, "mm", 0.1, 3.0, "How far into the low-pressure region the auxiliary sheets begin. Centered in the region, they left 1.25 mm before them in which the potential dips between the diaphragm and the sheets, and the cycle study (tools/ion-processor-cycle) found ions settling there instead of at the slot."),
     "auxEndCap": guess(2.5, "mm", 0.5, 6.0, "Length of outer sheet left beyond the window at the downstream end, where Figure 3 shows a mounting hole."),
     "rfAmplitude": chosen(400.0, "V", 0.0, 1000.0, "RF, zero to peak, the same on both regions: 800 V peak to peak, inside the paper's 250-2000 V. The top and bottom electrodes take one phase, the side ones the other."),
     "driveFrequency": published(3.7, "MHz", 0.5, 10.0, "RF frequency.", "p. 75"),
@@ -114,7 +115,7 @@ parameters = {
     "lpEnd": {"expression": "lpStart + lpLength", "unit": "mm"},
     "lpMiddle": {"expression": "lpStart + lpLength / 2", "unit": "mm"},
     "auxLength": {"expression": "auxOuterLength + auxStemWidth + auxInnerLength", "unit": "mm"},
-    "auxStart": {"expression": "lpMiddle - auxLength / 2", "unit": "mm"},
+    "auxStart": {"expression": "lpStart + auxEntranceGap", "unit": "mm"},
     "auxEnd": {"expression": "auxStart + auxLength", "unit": "mm"},
     "stemStart": {"expression": "auxStart + auxOuterLength", "unit": "mm"},
     "stemEnd": {"expression": "stemStart + auxStemWidth", "unit": "mm"},

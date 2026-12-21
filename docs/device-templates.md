@@ -308,9 +308,16 @@ the slot, which the paper states. **In a window of each outer sheet lies an inne
 biased the other way, whose stem reaches the inner edge across the slot. Figure 3 marks three
 lengths along a sheet, 48, 4.5 and 25 mm. They are read as the sheet before the stem, the stem,
 and the sheet after it. That makes a sheet 77.5 mm long, nearly the whole 80 mm region, and
-puts the slot 64 percent of the way along the region, not in its middle. The paper's Figure 1
+puts the slot 63 percent of the way along the region, not in its middle. The paper's Figure 1
 also draws the lowest point of the axial profile past the middle, which agrees with that
 reading without proving it.
+
+**Where the sheets begin is not in the paper, and it matters.** Centered in the region they
+leave 1.25 mm before them, and the cycle study (`tools/ion-processor-cycle`) found the potential
+dipping there, between the diaphragm and the sheets' plateau: ions came over from the
+high-pressure region, settled in that pocket, and struck the Pull beside it at extraction, 14 of
+96. The sheets now begin half a millimeter inside the region (`auxEntranceGap`, a guess), and
+the same run put 91 of 96 through the slot.
 
 ### What is published, and what is read off the drawings
 
