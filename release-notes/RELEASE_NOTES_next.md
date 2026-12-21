@@ -18,7 +18,9 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   a sequenced one did.
 - **Save picture...** in the window writes the picture on the screen to a PNG, turned and zoomed as
   it is. The journal keeps the command that draws it again: `einzel render still` takes the view as
-  `--camera`, and which side of a cut keeps its metal as `--cut-keeps`.
+  `--camera`, which side of a cut keeps its metal as `--cut-keeps`, and which face its lines are on as
+  `--cut-lines`. A hidden electrode's own name hides it alone, so `--hide lens` leaves
+  `lens-ground` drawn.
 - The cut can be colored by how strong the electric field is, instead of by the potential: **Field
   strength** on the cut bar, or `--cut-color field` on `einzel render still`. The scale is
   logarithmic, so the strong edges of an electrode do not wash out the rest of the plane.

@@ -47,6 +47,37 @@ public sealed class ViewportSelectionTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The outlines fade with the faces: a cross-section seen along its length is drawn as its
+    /// outlines alone, and there they are all the fading has to work on.
+    /// </summary>
+    [Fact]
+    public void TheOthersOutlinesFadeToo()
+    {
+        static ConductorSurface Rimmed(ConductorSurface conductor) =>
+            conductor with { RimsMm = [[conductor.VerticesMm[0], conductor.VerticesMm[1], 0.0, conductor.VerticesMm[0] + 1.0, conductor.VerticesMm[1], 0.0]] };
+
+        var scene = StillCameraTests.Scene(
+            Rimmed(Holding(StillCameraTests.Box("high", 0, 0, 0, 0, 1, 1, 1), 500.0)),
+            Rimmed(Holding(StillCameraTests.Box("low", 0, 3, 0, 0, 4, 1, 1), -200.0)));
+
+        var plain = Layer(ViewportPicture.Compose(scene), "rims").Lines.Select(l => (l.R, l.G, l.B)).ToList();
+        var marked = Layer(ViewportPicture.Compose(scene, selected: scene.Conductors[1].Holding!), "rims").Lines.Select(l => (l.R, l.G, l.B)).ToList();
+        var (gr, gg, gb) = ColorRamp.Ground;
+        var shade = ViewportPicture.RimShade;
+
+        Assert.Equal(2, plain.Count);
+
+        // The rim's own color before its shade is the face's: plain / shade, faded, then shaded again.
+        var (r, g, b) = (plain[0].R / shade, plain[0].G / shade, plain[0].B / shade);
+        var faded = (shade * (r + (ViewportPicture.Faded * (gr - r))), shade * (g + (ViewportPicture.Faded * (gg - g))), shade * (b + (ViewportPicture.Faded * (gb - b))));
+
+        Assert.Equal(faded.Item1, marked[0].R, 12);
+        Assert.Equal(faded.Item2, marked[0].G, 12);
+        Assert.Equal(faded.Item3, marked[0].B, 12);
+        Assert.Equal(plain[1], marked[1]);
+    }
+
+    /// <summary>
     /// A box goes round the selected electrode, stood off it on every side, and none goes round
     /// anything when nothing is selected or the selected one is hidden.
     /// </summary>
