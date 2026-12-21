@@ -251,8 +251,14 @@ public sealed class ViewportRimTests(ITestOutputHelper output) : IDisposable
             new RasterLighting(ViewportPicture.Brightness, ViewportPicture.LineBrightness),
             ColorRamp.Ground,
             width,
-            height);
+            height,
+            overlay: new RasterOverlay(
+                [.. ViewportPicture.StopCrosses(scene, matrix, width, height)
+                    .Select(c => new OverlayStroke(c.PointsPx, c.R, c.G, c.B, ViewportPicture.StopLineWidthPx))],
+                [],
+                ScaleIndicator.LineWidthPx));
 
+        // The stop marks are drawn over the finished picture, as the still draws them.
         Assert.Equal(still, Draw(layers));
 
         var bare = Draw(layers.Where(layer => layer.Name != "rims"));

@@ -162,27 +162,30 @@ public sealed partial class DetectorPlanesTests
             (away, _ => ViewportPicture.Unfinished),
         })
         {
-            var marks = ViewportPicture.StopMarks(scene);
-            var arm = ViewportPicture.StopSpans * scene.Ends!.SpanMm;
+            var camera = new ViewportCamera(scene, ViewportPicture.Views["iso"]);
+            var matrix = camera.Matrix(800.0 / 600.0);
+            var marks = ViewportPicture.StopCrosses(scene, matrix, 800.0, 600.0);
+            var arm = ViewportPicture.StopArmPxFor(800.0, 600.0);
 
-            Assert.Equal(3 * scene.Trajectories.Count, marks.Count);
+            Assert.Equal(2 * scene.Trajectories.Count, marks.Count);
 
             for (var k = 0; k < scene.Trajectories.Count; k++)
             {
                 var path = scene.Trajectories[k];
-                var last = (path.PointsMm[^1][0], path.PointsMm[^1][1], path.PointsMm[^1][2]);
+                var (x, y, z) = (path.PointsMm[^1][0], path.PointsMm[^1][1], path.PointsMm[^1][2]);
                 var expected = colorOf(path);
 
-                // Three arms through the last point, one along each axis, all one color.
-                for (var axis = 0; axis < 3; axis++)
-                {
-                    var mark = marks[(3 * k) + axis];
-                    var (a, b) = (Point(mark, 0), Point(mark, 1));
+                // Where the picture's own matrix puts the last point, worked out here.
+                var px = ((matrix[0] * x) + (matrix[4] * y) + (matrix[8] * z) + matrix[12] + 1.0) * 400.0;
+                var py = (1.0 - ((matrix[1] * x) + (matrix[5] * y) + (matrix[9] * z) + matrix[13])) * 300.0;
 
-                    Assert.Equal(expected, (mark.R, mark.G, mark.B));
-                    Assert.True(Near(((a.X + b.X) / 2.0, (a.Y + b.Y) / 2.0, (a.Z + b.Z) / 2.0), last));
-                    Assert.Equal(2.0 * arm, Math.Abs(axis == 0 ? b.X - a.X : axis == 1 ? b.Y - a.Y : b.Z - a.Z), 12);
-                }
+                var across = marks[2 * k];
+                var down = marks[(2 * k) + 1];
+
+                Assert.Equal(expected, (across.R, across.G, across.B));
+                Assert.Equal(expected, (down.R, down.G, down.B));
+                Assert.Equal([px - arm, py, px + arm, py], across.PointsPx.ToArray(), new Tolerance());
+                Assert.Equal([px, py - arm, px, py + arm], down.PointsPx.ToArray(), new Tolerance());
             }
         }
 
@@ -193,27 +196,161 @@ public sealed partial class DetectorPlanesTests
     }
 
     /// <summary>
-    /// The composed picture, which the window and a still both draw, has the marks in it:
-    /// one layer for the source and the planes and one for the stops, each exactly the lines
-    /// made for it.
+    /// The composed picture, which the window and a still both draw, has the source and plane
+    /// marks in it as their own layer; the stop marks are drawn over the finished picture
+    /// instead, so they are not a layer of it.
     /// </summary>
     [Fact]
-    public void ThePictureCarriesBothLayersOfMarks()
+    public void ThePictureCarriesTheSourceAndPlaneMarks()
     {
         var scene = ViewportCommand.Execute(Write(Beam(planes: Side(radius: SideDiskMm))));
         var picture = ViewportPicture.Compose(scene);
 
         var ends = Assert.Single(picture, layer => layer.Name == "ends");
-        var stops = Assert.Single(picture, layer => layer.Name == "stops");
 
         Assert.Equal(ViewportPicture.EndMarks(scene).Select(Flat), ends.Lines.Select(Flat));
-        Assert.Equal(ViewportPicture.StopMarks(scene).Select(Flat), stops.Lines.Select(Flat));
         Assert.NotEmpty(ends.Lines);
-        Assert.NotEmpty(stops.Lines);
+        Assert.DoesNotContain(picture, layer => layer.Name == "stops");
 
         static string Flat(PictureLine line) =>
-            string.Join(' ', line.PointsMm.Select(v => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)))
-            + FormattableString.Invariant($" | {line.R} {line.G} {line.B}");
+            string.Join(' ', line.PointsMm.Select(v => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    /// <summary>
+    /// A stop mark is a few pixels across at every zoom and on an instrument of any size: it is
+    /// drawn on the screen, not in the model.
+    /// </summary>
+    /// <remarks>
+    /// The marks were arms a fraction of the whole instrument's extent, so on a device 190 mm
+    /// long each was as wide as a 4 mm bore, buried the last millimeters of every flight that
+    /// reached the detector, and grew with the picture when it was zoomed.
+    /// </remarks>
+    [Fact]
+    public void AStopMarkIsTheSameSizeOnTheScreenAtEveryZoom()
+    {
+        var narrow = ViewportCommand.Execute(Write(Beam(planes: null), "narrow-stops"));
+        var wide = ViewportCommand.Execute(Write(WithDisk(Beam(planes: null), 200.0), "wide-stops"));
+
+        foreach (var scene in new[] { narrow, wide })
+        {
+            var camera = new ViewportCamera(scene, ViewportPicture.Views["iso"]);
+
+            foreach (var zoom in new[] { 1.0, 8.0, 64.0 })
+            {
+                if (zoom > 1.0)
+                {
+                    camera.ZoomAbout(zoom / camera.Zoom, 0.0, 0.0);
+                }
+
+                foreach (var (width, height) in new[] { (800.0, 600.0), (1600.0, 1200.0) })
+                {
+                    var arm = ViewportPicture.StopArmPxFor(width, height);
+                    var crosses = ViewportPicture.StopCrosses(scene, camera.Matrix(width / height), width, height);
+
+                    if (zoom == 1.0)
+                    {
+                        Assert.NotEmpty(crosses);
+                    }
+
+                    Assert.All(crosses, c =>
+                        Assert.Equal(2.0 * arm, Math.Abs(c.PointsPx[2] - c.PointsPx[0]) + Math.Abs(c.PointsPx[3] - c.PointsPx[1]), 9));
+                }
+            }
+        }
+
+        Assert.InRange(ViewportPicture.StopArmPxFor(800.0, 600.0), 4.0, 6.0);
+    }
+
+    /// <summary>Zoomed in away from where the flights ended, no cross is handed out to be drawn over the window's other panels.</summary>
+    [Fact]
+    public void ACrossWithNoPartOnThePictureIsLeftOut()
+    {
+        var scene = ViewportCommand.Execute(Write(Beam(planes: null), "off-screen-stops"));
+        var camera = new ViewportCamera(scene, ViewportPicture.Views["iso"]);
+        const double width = 800.0;
+        const double height = 600.0;
+        var arm = ViewportPicture.StopArmPxFor(width, height);
+
+        var all = ViewportPicture.StopCrosses(scene, camera.Matrix(width / height), width, height);
+        Assert.NotEmpty(all);
+
+        // Zoomed far in about a corner of the frame, which no flight ends at.
+        camera.ZoomAbout(400.0, 0.99, 0.99);
+        var zoomed = ViewportPicture.StopCrosses(scene, camera.Matrix(width / height), width, height);
+
+        Assert.True(zoomed.Count < all.Count, $"{zoomed.Count} of {all.Count} crosses kept zoomed in");
+        Assert.All(zoomed, c =>
+        {
+            var (cx, cy) = ((c.PointsPx[0] + c.PointsPx[2]) / 2.0, (c.PointsPx[1] + c.PointsPx[3]) / 2.0);
+            Assert.InRange(cx, -arm, width + arm);
+            Assert.InRange(cy, -arm, height + arm);
+        });
+    }
+
+    /// <summary>A still draws the stop marks, in their colors, over the picture where each flight ended.</summary>
+    [Fact]
+    public void AStillDrawsTheStopMarks()
+    {
+        var model = Write(Beam(planes: null), "still-stops");
+        var png = Path.Combine(_root, "figures", "stops.png");
+
+        var (code, stdout, stderr) = Cli("render", "still", model, "--out", png, "--width-px", "1200", "--height-px", "800", "--no-scale", "--project", _root);
+
+        Assert.True(code == 0, stdout + stderr);
+
+        var (width, height, rgb) = RenderStillTests.Decode(File.ReadAllBytes(png));
+        var scene = ViewportCommand.Execute(model);
+        var matrix = Framing.Measure(scene, -32.0, 24.0).Matrix((double)width / height);
+        var crosses = ViewportPicture.StopCrosses(scene, matrix, width, height);
+        var (gr, gg, gb) = ViewportPicture.Arrived;
+        var green = (R: (int)Math.Round(gr * 255), G: (int)Math.Round(gg * 255), B: (int)Math.Round(gb * 255));
+
+        Assert.Contains(scene.Trajectories, t => t.End == PathEnd.Arrived);
+
+        // Every arrived flight's mark has pixels of the mark's own color along its arms.
+        for (var k = 0; k + 1 < crosses.Count; k += 2)
+        {
+            if ((crosses[k].R, crosses[k].G, crosses[k].B) != ViewportPicture.Arrived)
+            {
+                continue;
+            }
+
+            var cx = (int)Math.Round((crosses[k].PointsPx[0] + crosses[k].PointsPx[2]) / 2.0);
+            var cy = (int)Math.Round(crosses[k].PointsPx[1]);
+            var arm = (int)ViewportPicture.StopArmPxFor(width, height);
+            var hits = 0;
+
+            for (var d = -arm; d <= arm; d++)
+            {
+                // A two-pixel line covers one row (or column) of pixels wholly wherever it falls, so
+                // one of the three nearest is the mark's own color, unblended.
+                foreach (var (x, y, across) in new[] { (cx + d, cy, false), (cx, cy + d, true) })
+                {
+                    var found = false;
+
+                    for (var n = -1; n <= 1 && !found; n++)
+                    {
+                        var (sx, sy) = across ? (x + n, y) : (x, y + n);
+
+                        if (sx < 0 || sy < 0 || sx >= width || sy >= height)
+                        {
+                            continue;
+                        }
+
+                        var (r, g, b) = RenderStillTests.At(rgb, width, sx, sy);
+
+                        found = Math.Abs(r - green.R) <= 12 && Math.Abs(g - green.G) <= 12 && Math.Abs(b - green.B) <= 12;
+                    }
+
+                    if (found)
+                    {
+                        hits++;
+                    }
+                }
+            }
+
+            Assert.True(hits >= 2 * arm, $"the stop mark at ({cx}, {cy}) has {hits} of {(4 * arm) + 2} pixels of its color");
+        }
     }
 
     /// <summary>The camera's frame holds a detector's disk, which can be the widest thing drawn.</summary>
@@ -336,5 +473,12 @@ public sealed partial class DetectorPlanesTests
         Assert.Equal(2.0 * Math.PI, turned, 9);
         Assert.Equal(2.0 * radiusMm * Math.Sin(Math.PI / ViewportPicture.RadiusSides), low, 12);
         Assert.Equal(low, high, 12);
+    }
+
+    private sealed class Tolerance : IEqualityComparer<double>
+    {
+        public bool Equals(double a, double b) => Math.Abs(a - b) < 1e-9;
+
+        public int GetHashCode(double value) => 0;
     }
 }

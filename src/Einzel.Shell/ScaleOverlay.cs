@@ -8,7 +8,7 @@ using Einzel.Commands;
 namespace Einzel.Shell;
 
 /// <summary>
-/// The scale indicator, drawn over the viewport as ordinary lines.
+/// The scale indicator and the marks where flights stopped, drawn over the viewport as ordinary lines.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -28,7 +28,9 @@ namespace Einzel.Shell;
 /// </para>
 /// <para>
 /// <b>Over the GL control rather than inside it</b>, because an annotation is not part of the
-/// scene: nothing in the instrument may hide it. It takes no pointer input, so it never stands
+/// scene: nothing in the instrument may hide it. The marks where flights stopped are drawn here
+/// too, a few pixels across at every zoom, from <see cref="ViewportPicture.StopCrosses"/>, which
+/// a still draws with the same numbers. It takes no pointer input, so it never stands
 /// between a reader and the picture.
 /// </para>
 /// </remarks>
@@ -44,6 +46,10 @@ public sealed class ScaleOverlay : Control
 
         _view = view;
         IsHitTestVisible = false;
+
+        // A stop mark at the picture's edge is drawn whole by the command layer; what lies past
+        // the edge must not land on the panels beside the viewport.
+        ClipToBounds = true;
 
         // The framing can change on the render thread - a watched packet grows the frame - and
         // a control may only be invalidated on the UI thread.
@@ -72,6 +78,20 @@ public sealed class ScaleOverlay : Control
         if (!(width > 0.0) || !(height > 0.0) || _view.CurrentMatrix(width / height) is not { } matrix)
         {
             return;
+        }
+
+        // Where each flight stopped, first, so the ruler is drawn over a mark that lands under it.
+        if (_view.Scene is { } scene)
+        {
+            foreach (var cross in ViewportPicture.StopCrosses(scene, matrix, width, height))
+            {
+                var stopPen = new Pen(
+                    new SolidColorBrush(Color.FromRgb(Byte(cross.R), Byte(cross.G), Byte(cross.B))),
+                    ViewportPicture.StopLineWidthPx,
+                    lineCap: PenLineCap.Round);
+
+                context.DrawLine(stopPen, new Point(cross.PointsPx[0], cross.PointsPx[1]), new Point(cross.PointsPx[2], cross.PointsPx[3]));
+            }
         }
 
         if (ScaleIndicator.For(matrix, width, height, ScaleIndicator.TextHeightFor(width, height), picture: _view.Picture) is not { } ruler)

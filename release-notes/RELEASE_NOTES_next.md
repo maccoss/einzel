@@ -32,6 +32,10 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 
 ## Bug Fixes
 
+- The crosses that mark where each flight stopped are a few pixels across at every zoom. They were
+  sized from the whole instrument, so on a long device they were wider than its bore and hid the
+  ends of the flights.
+
 - A cloud flown with space charge now counts the ions still flying at the end as confined. It
   reported 0 percent, so a trap holding every ion read as empty. Stored results of such runs read
   as out of date in `einzel verify`.

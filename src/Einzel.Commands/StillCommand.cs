@@ -254,7 +254,7 @@ public static class StillCommand
             ColorRamp.Ground,
             width,
             height,
-            overlay: ruler is null ? null : Overlay(ruler));
+            overlay: Overlay(ruler, ViewportPicture.StopCrosses(outcome, matrix, width, height)));
 
         if (tainted)
         {
@@ -333,20 +333,31 @@ public static class StillCommand
             layer.DepthBias,
             layer.Name);
 
-    /// <summary>A scale indicator, as the rasterizer draws it: strokes in pixels.</summary>
+    /// <summary>The marks where flights stopped and the scale indicator, as the rasterizer draws them: strokes in pixels.</summary>
     /// <remarks>
-    /// Every stroke, text included, comes from <see cref="ScaleIndicator.Strokes"/>, which the
-    /// window draws too; this only changes the records' shape, for the reason
-    /// <see cref="Raster"/> gives.
+    /// Every stroke comes from <see cref="ViewportPicture.StopCrosses"/> and
+    /// <see cref="ScaleIndicator.Strokes"/>, which the window draws too; this only changes the
+    /// records' shape, for the reason <see cref="Raster"/> gives. The stop marks go first, so the
+    /// ruler is drawn over one that lands under it.
     /// </remarks>
-    private static RasterOverlay Overlay(ScaleIndicator ruler)
+    private static RasterOverlay? Overlay(ScaleIndicator? ruler, IReadOnlyList<StopCross> stops)
     {
-        var (r, g, b) = ScaleIndicator.Ink;
+        if (ruler is null && stops.Count == 0)
+        {
+            return null;
+        }
 
-        return new RasterOverlay(
-            [.. ruler.Strokes().Select(s => new OverlayStroke(s.PointsPx, r, g, b, s.WidthPx))],
-            [],
-            ScaleIndicator.LineWidthPx);
+        var (r, g, b) = ScaleIndicator.Ink;
+        var strokes = new List<OverlayStroke>(stops.Count);
+
+        strokes.AddRange(stops.Select(s => new OverlayStroke(s.PointsPx, s.R, s.G, s.B, ViewportPicture.StopLineWidthPx)));
+
+        if (ruler is not null)
+        {
+            strokes.AddRange(ruler.Strokes().Select(s => new OverlayStroke(s.PointsPx, r, g, b, s.WidthPx)));
+        }
+
+        return new RasterOverlay(strokes, [], ScaleIndicator.LineWidthPx);
     }
 
     private static List<(string Keyword, string Text)> Provenance(

@@ -173,11 +173,11 @@ public sealed class ViewportSelectionTests(ITestOutputHelper output)
         Assert.Equal(["arrived", "lost", "unfinished"], key.Select(k => k.Label));
         Assert.Equal([3, 2, 1], key.Select(k => k.Count));
 
-        var marks = ViewportPicture.StopMarks(scene);
+        var marks = ViewportPicture.StopCrosses(scene, new ViewportCamera(scene, ViewportPicture.Views["iso"]).Matrix(1.0), 600.0, 600.0);
 
         foreach (var entry in key)
         {
-            Assert.Equal(3 * entry.Count, marks.Count(m => (m.R, m.G, m.B) == (entry.R, entry.G, entry.B)));
+            Assert.Equal(2 * entry.Count, marks.Count(m => (m.R, m.G, m.B) == (entry.R, entry.G, entry.B)));
         }
 
         var arrivedOnly = scene with { Trajectories = [Path(PathEnd.Arrived)] };
