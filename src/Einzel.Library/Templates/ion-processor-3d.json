@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.34",
   "name": "ion-processor-3d",
-  "description": "The whole Ion Processor of the Orbitrap Astral (Stewart, Grinfeld, Wagner et al., JASMS 2024, PMC10767742) as a volume: the 100 mm high-pressure region, the diaphragm and the 80 mm low-pressure region, each a rectilinear quadrupole at a 2 mm inscribed radius on one 3.7 MHz RF, between a 2 mm entrance aperture and an end electrode. The electrodes are the paper's Figure 2: wire-cut plates stacked on rods. In each region the top and bottom RF electrodes are plates with a tapered tooth running in to the inscribed radius - in the low-pressure region the Pull, with the 8 by 0.8 mm extraction slot through its tooth, and the Push. The high-pressure region's other RF pair is a sheet each side in the horizontal plane, and its four DC wedges are plates above and below that bend diagonally in toward the axis, their tips running from 4 mm apart at the entrance to 7 mm at the far end (drawn as a staircase). The low-pressure region's side RF electrodes slant in from above and below the horizontal plane, split by the auxiliary DC sheet that lies in it, whose inner edge is a V gathering ions across the slot, and in a window of each sheet an inner DC electrode biased the other way, its stem reaching in across the slot (the paper's Figure 3, which puts the slot past the region's middle). The rectilinear-trap template is a much simpler cross-section of the same device at the slot. The voltages are one moment of the paper's cycle - ions moving from the high-pressure region into the low-pressure one - flown in vacuum. Not modeled: the gas, the insulators, the openings cut in the sheets, the Push electrode's pumping window, the extraction pulse, and every size marked as a guess, which is read off the figure's proportions.",
+  "description": "The whole Ion Processor of the Orbitrap Astral (Stewart, Grinfeld, Wagner et al., JASMS 2024, PMC10767742) as a volume: the 100 mm high-pressure region, the diaphragm and the 80 mm low-pressure region, each a rectilinear quadrupole at a 2 mm inscribed radius on one 3.7 MHz RF, between a 2 mm entrance aperture and an end electrode. The electrodes are the paper's Figure 2: wire-cut plates stacked on rods. In each region the top and bottom RF electrodes are plates with a tapered tooth running in to the inscribed radius - in the low-pressure region the Pull, with the 8 by 0.8 mm extraction slot through its tooth opening upward in a V, and the Push. The high-pressure region's other RF pair is a sheet each side in the horizontal plane, and its four DC wedges are plates above and below that bend diagonally in toward the axis, their tips running from 4 mm apart at the entrance to 7 mm at the far end (drawn as a staircase). The low-pressure region's side RF electrodes slant in from above and below the horizontal plane, split by the auxiliary DC sheet that lies in it, whose inner edge is a V gathering ions across the slot, and in a window of each sheet an inner DC electrode biased the other way, its stem reaching in across the slot (the paper's Figure 3, which puts the slot past the region's middle). The rectilinear-trap template is a much simpler cross-section of the same device at the slot. The voltages are one moment of the paper's cycle - ions moving from the high-pressure region into the low-pressure one - flown in vacuum. Not modeled: the gas, the insulators, the openings cut in the sheets, the Push electrode's pumping window, the extraction pulse, and every size marked as a guess, which is read off the figure's proportions.",
   "ion": {
     "massToCharge": {
       "value": 524.3,
@@ -108,12 +108,13 @@
       "provenance": "guess"
     },
     "toothTop": {
-      "value": 6.0,
+      "value": 4.5,
       "unit": "mm",
       "minimum": 4.0,
       "maximum": 7.0,
-      "description": "Axis to the underside of the top plate, where its tooth starts; the bottom plate likewise below.",
-      "provenance": "guess"
+      "description": "Axis to the underside of the top plate, where its tooth starts; the bottom plate likewise below. 6 mm, read off Figure 2, gave no time focus: an ion spends too long in the weak field of a deep slot.",
+      "provenance": "fitted",
+      "source": "tools/ion-processor-cycle: fitted so the extraction reaches a first-order time focus at the paper's detector, 50 mm away at 10 keV (its Figure 7a), which the model cannot with a straight, deeper slot"
     },
     "toothBase": {
       "value": 2.5,
@@ -262,6 +263,15 @@
       "description": "Width of the extraction slot.",
       "provenance": "published",
       "source": "Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81, p. 75"
+    },
+    "slotFlare": {
+      "value": 2.2,
+      "unit": "mm",
+      "minimum": 0.5,
+      "maximum": 2.4,
+      "description": "Half-width of the V that opens upward from the slot, where the Pull's tooth meets its plate. Figure 2d draws the Pull at the point of extraction as a V; its angle is not stated.",
+      "provenance": "fitted",
+      "source": "tools/ion-processor-cycle: fitted so the extraction reaches a first-order time focus at the paper's detector, 50 mm away at 10 keV (its Figure 7a), which the model cannot with a straight, deeper slot"
     },
     "auxOuterLength": {
       "value": 48.0,
@@ -454,7 +464,7 @@
       "unit": "mm",
       "minimum": 0.2,
       "maximum": 2.0,
-      "description": "Grid cell, asked for: each axis rounds its interval count up to a power of two, so this is 0.25 by 0.23 by 0.36 mm, about 2.2 million nodes. Under 0.365 mm the axis doubles to 1024 intervals and twice the nodes; at 0.5 mm the plates crowd so close against the mesh that the solve holds more cut links than einzel estimate bills a volume for. The slot is three cells across and the auxiliary sheets are thinner than one, which the cut cells carry."
+      "description": "Grid cell, asked for: each axis rounds its interval count up to a power of two, so this is 0.25 by 0.19 by 0.37 mm, about 2.2 million nodes. Under 0.365 mm the axis doubles to 1024 intervals and twice the nodes; at 0.5 mm the plates crowd so close against the mesh that the solve holds more cut links than einzel estimate bills a volume for. The slot is three cells across and the auxiliary sheets are thinner than one, which the cut cells carry."
     },
     "margin": {
       "value": 0.5,
@@ -1280,7 +1290,7 @@
               "unit": "mm"
             },
             "upper": {
-              "expression": "lpEnd",
+              "expression": "slotZ - slotLength / 2",
               "unit": "mm"
             },
             "vertices": [
@@ -1377,35 +1387,6 @@
                   "unit": "V"
                 }
               }
-            ],
-            "subtract": [
-              {
-                "shape": "box",
-                "minX": {
-                  "expression": "-slotWidth / 2",
-                  "unit": "mm"
-                },
-                "maxX": {
-                  "expression": "slotWidth / 2",
-                  "unit": "mm"
-                },
-                "minY": {
-                  "expression": "inscribedRadius - margin",
-                  "unit": "mm"
-                },
-                "maxY": {
-                  "expression": "toothTop + plateThickness + margin",
-                  "unit": "mm"
-                },
-                "minZ": {
-                  "expression": "slotZ - slotLength / 2",
-                  "unit": "mm"
-                },
-                "maxZ": {
-                  "expression": "slotZ + slotLength / 2",
-                  "unit": "mm"
-                }
-              }
             ]
           },
           {
@@ -1498,6 +1479,290 @@
                 },
                 "y": {
                   "expression": "-1*(toothTop + plateThickness)",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "lpPullSlotRight",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "slotZ - slotLength / 2",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "slotZ + slotLength / 2",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "slotWidth / 2",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "toothTip",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "toothBase",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "slotWidth / 2 + (slotFlare - slotWidth / 2) * (toothTop + plateThickness - inscribedRadius) / (toothTop - inscribedRadius)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "lpPullSlotLeft",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "slotZ - slotLength / 2",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "slotZ + slotLength / 2",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "-1*(slotWidth / 2 + (slotFlare - slotWidth / 2) * (toothTop + plateThickness - inscribedRadius) / (toothTop - inscribedRadius))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(plateHalfWidth)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(toothBase)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(toothTip)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-1*(slotWidth / 2)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "lpPullAfter",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "slotZ + slotLength / 2",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "lpEnd",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "-plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-toothBase",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-toothTip",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "toothTip",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "toothBase",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "plateHalfWidth",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "toothTop + plateThickness",
                   "unit": "mm"
                 }
               }

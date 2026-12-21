@@ -10030,8 +10030,8 @@ Two findings from Stage 1 that bear on the spec:
   **The first mesh billed short.** At 0.5 mm cells the plates crowd so close against the mesh
   that the solve held 0.284 cut arms a node against the 0.25 `einzel estimate` bills a volume
   for, and its continuation 9.22 bytes a node against 8.71: `CutArmAllowanceTests`, which walks
-  every volume template, failed on it, as it exists to. The shipped 0.37 mm (0.25 by 0.23 by
-  0.37 as rounded, 2.2 million nodes) is 0.171 and 7.18. And at that mesh the sheets' slanted
+  every volume template, failed on it, as it exists to. The shipped 0.37 mm (0.25 by 0.19 by
+  0.37 as rounded, 2.2 million nodes) is 0.175 and 7.27. And at that mesh the sheets' slanted
   edges crossed a plane of nodes within a thousandth of a cell of a node, so the solve warned;
   `meshShiftX` and `meshShiftZ` were computed to keep every crossing a tenth of a cell clear,
   and it solves with no warning.
@@ -10039,3 +10039,11 @@ Two findings from Stage 1 that bear on the spec:
   `IonProcessor3DTests` (seven cases) holds the published sizes and asks the compiled electrodes
   about points either side of each stated surface. Not carried: the gas, the operating cycle, the
   insulators, the sheets' openings and the Push's pumping window.
+
+  **Then the cycle study fitted two of its guesses.** With the paper's accelerating stack and
+  detector added (`tools/ion-processor-cycle`), no stack setting gave the first-order time focus
+  the paper measures at: the slot ran straight up 4 mm of tooth, field-free, and ions that started
+  deeper arrived first by 28 to 130 ns per mm whatever the stack did. Opening the slot upward in a
+  V, as Figure 2d draws the Pull, and bringing the tooth's top in to 4.5 mm from the axis gives a
+  focus near -9 kV on the stack's first plate. The Pull is now four prisms (before, the V's two
+  halves, after); `toothTop` and `slotFlare` are marked fitted, with the study as their source.
