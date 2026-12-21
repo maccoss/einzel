@@ -542,8 +542,9 @@ features: **a list drawn up from a requirements document does not cover what a w
 that no requirement asked for.** **And it was wrong a third time**, found a month later on going
 to draw a detector's planes: the WPF viewport marked the source, the detector and where each ion
 stopped, colored by its fate, and the window that replaced it drew none of them while the command
-layer went on computing all three. They are lines in the composed picture now
-(`ViewportPicture.EndMarks`, `StopMarks`), drawn by the window and by `render still` alike.
+layer went on computing all three. They are made in the command layer now
+(`ViewportPicture.EndMarks`, and `StopCrosses` for the stops, which are a few pixels across on the
+screen at any zoom), drawn by the window and by `render still` alike.
 
 **The deletion is 3,575 lines**, 2,819 of them the window and 756 its tests. What it leaves:
 one shell, no `net10.0-windows` target anywhere in the solution, no skipped test project, and
