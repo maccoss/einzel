@@ -173,7 +173,39 @@ scatter of roughly 15 to 20 percent, which is the size of the zigzag in the m/z 
 and an ion of m/z 1522 loses only about 4 percent of its energy a collision with nitrogen,
 against about 30 percent for m/z 195, so in the 2 ms left at 2×10⁻³ mbar its axial swing falls
 only to about a third. The paper mentions a second capillary for admitting more gas to the
-low-pressure region "if required"; runs with more settling time and with more gas test this.
+low-pressure region "if required". Both remedies were tried at 1000 V:
+
+| m/z 1522, 1000 V | at the detector | 6σ along the axis | FWHM |
+| --- | --- | --- | --- |
+| as above | 61 | 28.7 mm | 22.5 ns |
+| 5 ms more settling (`settle=27750.0`) | 87 | 1.21 mm | **5.04 ns** |
+| the low-pressure region at 1×10⁻² mbar (`lpScale=10`) | 96 | 1.04 mm | 7.26 ns |
+
+More gas gathers every ion but widens the peak, because at that pressure the ions collide during
+the extraction itself. More time at the paper's pressure matches it. The heavy series with the
+longer settling:
+
+| m/z 1522, settle 7.5 ms | at the detector | 6σ along the axis | model FWHM | paper, deconvolved |
+| --- | --- | --- | --- | --- |
+| 750 V | 59 | 2.21 mm | 5.74 ns | 5.65 ns (its simulation 5.3) |
+| 1000 V | 87 | 1.21 mm | 5.04 ns | 5.27 ns |
+| 1500 V | 92 | 1.49 mm | 4.77 ns | 5.1 ns |
+| 2000 V | 91 | 1.74 mm | 5.82 ns | 4.9 ns |
+
+So the model reproduces Figure 7 for all three masses, m/z 195 within 1.2 to 1.6 times the paper's
+deconvolved widths and m/z 524 and 1522 within 0.9 to 1.4 times, **given four things the paper does
+not state**: a Pull that is V-shaped and shallow at the slot, the RF switched off at a peak of its
+voltage, the entrance closed as soon as injection ends, and, for the heaviest ions, about twice the
+paper's 5 ms cycle in the low-pressure region. The last is the one most worth questioning: the
+paper runs at 200 Hz with these masses, so either its ions reach the low-pressure region sooner,
+its pressure there is higher than Figure 2's label, or the model cools heavy ions too slowly. At
+750 V, 25 of the 96 heavy ions are lost on the diaphragm during settling, where the RF holds them
+weakly against its +3 V.
+
+**What these numbers rest on.** 96 ions a point, so a FWHM carries roughly 15 to 20 percent of
+scatter; one mesh (the template's 0.37 mm request); trajectories with Langevin collisions, which
+at 1×10⁻² mbar is at the top of the range they hold for, and einzel says so on every run; no space
+charge; no detector response, which the paper's deconvolution removes from its side.
 
 **m/z 1522 fails**, and the reason is the cycle, not the device: 44 to 48 of 96 ions left
 backward through the entrance. During transfer the high-pressure region sits 1.5 V above the
