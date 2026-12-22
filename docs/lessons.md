@@ -6287,3 +6287,22 @@ in the row that only the ends are there. **Check an input against what its sourc
 in words; here that was a conserved quantity, which is the cheapest check there is. And **when a run
 costs a day, ask whether the question has fewer dimensions than the model**: this one had one, and
 asked that way it took seconds a run, which is what let the wrong input be found by trying others.
+
+## A claim made of a solve is not a claim about what shipped
+
+The Astral template's mirrors were tuned by a script on a layout of its own, the answer was typed
+into the template, and the pages quoted the script: period level to a few parts per million,
+resolving power 120,000. In the template it was level to 280. The script had timed one mirror, that
+mirror was missing two features the template gives both, and nobody asked the template. Every
+check that came after flew one ion at the one energy where it makes no difference.
+
+The same night's second case: the Ion Processor study set the potential of an accelerating plate,
+added up the drops, and wrote that its ions reached the detector with 10 keV. The plate had an
+opening wider than the gap above it, the field in the opening was half the plate's, and they had
+5.6. The energy was in no output; it was in the arithmetic of the script that wrote the model.
+
+The rules: **a number that a document quotes about a shipped model is asked of the shipped model**,
+in a test where it can be. **A quantity that was set is still measured**: record the energy, the
+pressure or the field where it matters, and print it beside what was meant. And **an aberration
+needs something spread to show it**: a model checked only with one ion has not been checked for
+anything a peak width depends on.

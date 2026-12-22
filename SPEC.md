@@ -4501,10 +4501,10 @@ the UI and render threads.
 
     | | model | published |
     | --- | --- | --- |
-    | resolving power, mirror alone, over ±2.5 percent | 120,000 to 220,000 | ~180,000 |
-    | drift reversal | 336.06 mm | 310-360, mean 335 |
-    | flight time | 784.90 µs on the shipped foil mesh, about 775 mesh-converged | 783.2 by arithmetic at 24 reflections |
-    | on-axis potential, 16 points | 0.159 kV rms | read off the figure |
+    | resolving power, mirror alone, over ±2.5 percent | 300,000 at the shipped cells, 57,000 at half their size | ~180,000 |
+    | drift reversal | 336.05 mm | 310-360, mean 335 |
+    | flight time | 782.98 µs on the shipped foil mesh, about a percent less mesh-converged | 783.2 by arithmetic at 24 reflections |
+    | on-axis potential, 16 points | 0.135 kV rms | read off the figure |
 
     Three numbers are solved rather than published - the board gap, and `U3` and `U4`, which
     move 6 and 2 percent from a table that already has one sign printed wrong - and they are
@@ -4520,8 +4520,8 @@ the UI and render threads.
       from conversation with the vendor.
     - **The geometry had to be measured out of a figure**, and the platform had no way to
       say so. That is now Amendment 40 and it is built: a parameter declares a `provenance`
-      and a `source`, and the shipped template carries them — **3 published, 13 drawn,
-      18 fitted, 29 chosen**, so which results would move if a better source turned up is a
+      and a `source`, and the shipped template carries them — **5 published, 13 drawn,
+      20 fitted and the rest chosen**, so which results would move if a better source turned up is a
       question the document answers rather than one its prose does.
     - **A grounded domain edge is a third electrode**, met again here: the edge behind a flat
       electrode moved `c3` by 0.17 on its own.
