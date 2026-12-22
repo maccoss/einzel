@@ -10110,6 +10110,27 @@ Two findings from Stage 1 that bear on the spec:
   mixed into the second run's streams.
   Twelve deliberate breaks, each failing a test.
 
+- **The Astral templates' mirrors were not focused in energy, and had been said to be since
+  September.** The board gap and two electrode voltages came from timing one reflection off the far
+  mirror of a layout in which that mirror lacked the back wall and the gap beside its first
+  electrode. With both mirrors as shipped the period fell 1.39 parts per million for each
+  electronvolt. One ion at 4 keV flies the same either way, and every check since had flown one ion;
+  the first packet, at room temperature, arrived 28.8 ns wide where 3.8 was left once its ions'
+  energies were taken out. Solved again on both mirrors: 42.0 mm, 0.9696 and 1.4673, level to 1.7
+  parts per million from 3900 to 4100 eV (8.8 on a mesh twice as fine), and the packet arrives 4.3
+  ns wide. The turning point stays at 336.05 mm, the flight time goes from 784.90 to 782.98 us
+  against 783.2 by the published arithmetic, and the potential on the axis comes closer to the
+  published figure. `AstralMirrorFocusTests` times each mirror by itself, with the old voltages as its
+  control (278 parts per million against 2.9). `docs/astral-log.md` section 81.
+
+  **A review asked whether the foil's voltages still fit, and they never had to what was claimed.** The
+  template said its sixteen fit the published law to 0.24 percent. As shipped they are 3.2 percent off it, the
+  right shape at 1.11 times the size, and 2.8 percent off with the old board gap, so the wider gap is not
+  the reason. The averaging was checked by flying the template with the foil and without, which agree
+  with it to 1.4 percent; the script behind the first claim was not kept, and its successor is
+  (`tools/astral-stripe`). The claim is corrected and the voltages are not changed: fitted afresh they give 25 oscillations in 806 to 826 us where the shipped ones give 24 in 783.
+  `docs/astral-log.md` section 82.
+
 - **The Ion Processor cycle's peak widths are the turn-around time, and nothing guessed about the
   slot changes them.** The study in `tools/ion-processor-cycle` had m/z 195 about half as wide
   again as the paper's deconvolved peak, with the mesh, the gas and several guessed sizes all
