@@ -356,6 +356,64 @@ public sealed record CompiledModel
             : one;
     }
 
+    /// <summary>The electrode a point is inside, by name, or null where it is in the open.</summary>
+    /// <param name="point">The point, in meters.</param>
+    /// <returns>The first solid electrode, in the order declared, that holds the point.</returns>
+    /// <remarks>
+    /// Of the shapes as they are declared: arithmetic on the document, with nothing solved. In
+    /// an axisymmetric solve an electrode is a ring, so it is asked at the point's radius. An
+    /// ideal grid stops nothing and is passed over.
+    /// </remarks>
+    public string? ConductorAt(Vec3 point)
+    {
+        foreach (var element in Fields)
+        {
+            if (element.Solve is { } plane)
+            {
+                var y = plane.Symmetry == SolveSymmetry.Cylindrical
+                    ? Math.Sqrt((point.Y * point.Y) + (point.Z * point.Z))
+                    : point.Y;
+
+                foreach (var electrode in plane.Electrodes)
+                {
+                    if (!electrode.Transparent && electrode.Contains(point.X, y))
+                    {
+                        return electrode.Name;
+                    }
+                }
+            }
+
+            foreach (var electrode in element.Solve3D?.Electrodes ?? [])
+            {
+                if (!electrode.Transparent && electrode.Contains(point.X, point.Y, point.Z))
+                {
+                    return electrode.Name;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>How many of the ions this model starts from a recording begin inside an electrode.</summary>
+    /// <returns>The count, and the electrode the first of them is in; zero and null with no recording.</returns>
+    public (int Count, string? First) RecordedInMetal()
+    {
+        var count = 0;
+        string? first = null;
+
+        for (var ion = 0; ion < (Cloud.Recorded?.Count ?? 0); ion++)
+        {
+            if (ConductorAt(Cloud.Recorded!.PositionOf(ion)) is { } name)
+            {
+                count++;
+                first ??= name;
+            }
+        }
+
+        return (count, first);
+    }
+
     /// <summary>The density grid, for the diffusive mode. Null when none applies.</summary>
     public CompiledDensityGrid? DensityGrid { get; init; }
 

@@ -4056,7 +4056,7 @@ one combined spectrum file; the mesh companion is solved once a species.
 names a crossings table, a plane in it, and how it is moved and turned; each ion starts in its
 recorded state at its recorded time, so two instruments are two models flown one after the
 other. Read where the model is compiled and hashed into the manifest, as a mesh part is.
-Evidence, `RecordedSourceTests` (32 cases): forty ions flown down a driven quadrupole and the
+Evidence, `RecordedSourceTests` (40 cases): forty ions flown down a driven quadrupole and the
 same flight cut in two at a plane agree to 1.8e-13 us and 3.2e-13 mm, the second half written
 along another axis included, against 2.6 mm where the drive's phase is not carried over; the
 arrivals of a table written by hand are its distances over its speeds after its times. The ion's

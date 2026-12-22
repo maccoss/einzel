@@ -650,15 +650,24 @@ are the fast ones, and when those left. A time focus is nothing else.
 - **The ion has to be the one recorded.** The table gives each ion's speed, energy and charge,
   which between them are a mass, and a model whose ion is another is refused.
 - **The recording is an input.** Its hash goes into the manifest, and `einzel verify` reports
-  the result as out of date once the first model has been run again with another outcome.
+  the result as out of date once the first model has been run again with another outcome. A
+  table checked out with other line endings is the same table.
 - **The one ion a flight time is reported for** has the packet's mean position and velocity,
-  and starts at zero.
-- **A species may have one of its own**, under its `source`.
+  and starts at zero. Where that mean is inside an electrode the ions surround, that ion does
+  not fly and the run says so (`source.recorded-mean-in-conductor`); the ensemble does.
+- **Ions that start inside an electrode** are counted as lost on it, and the run says how many
+  (`source.recorded-in-conductor`). A recording with every ion in metal is refused.
+- **Collisions in this run are its own.** Both models usually leave the gas's `seed` alone, and
+  ion 5 here would then meet the random draws ion 5 met there. The recording is mixed into
+  them, so the two halves of a flight are independent and each is still repeatable.
+- **A species may have one of its own**, under its `source`. How many ions it stands for is then
+  the species' `population` and not the recording's.
 
 Refused, each at its key: any of `position`, `direction`, `accelerationPotential`,
 `energyFraction` or `cloud` beside `recorded`, which would say one thing twice; and, as for a
 birth window, a run that steps a density, space charge, a magnetic field, a last ion that
-starts after `maximumFlightTime`, and `einzel compare`. A run that would write its own
+starts after `maximumFlightTime`, and `einzel compare`. Space charge and a magnet are refused
+even where every ion was recorded at one instant. A run that would write its own
 crossings over the recording it starts from is refused before it solves anything.
 
 ## Driving a geometry

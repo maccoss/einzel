@@ -1,4 +1,6 @@
+using System.Buffers.Binary;
 using System.Globalization;
+using System.Security.Cryptography;
 
 using Einzel.Core.Errors;
 using Einzel.Core.Geometry;
@@ -29,9 +31,10 @@ public sealed class RecordedIons
     private readonly List<double> _births;
 
     private RecordedIons(
-        string file, string plane, double zeroSeconds, double? massSi, int? chargeNumber,
+        string file, string plane, double zeroSeconds, double? massSi, int? chargeNumber, int streamKey,
         List<Vec3> positions, List<Vec3> velocities, List<double> births)
     {
+        StreamKey = streamKey;
         File = file;
         Plane = plane;
         ZeroSeconds = zeroSeconds;
@@ -107,6 +110,20 @@ public sealed class RecordedIons
 
     /// <summary>The charge number the file states, or null where it states none.</summary>
     public int? ChargeNumber { get; }
+
+    /// <summary>
+    /// A number made from the recorded states, which a run in gas mixes into its ions' random
+    /// streams.
+    /// </summary>
+    /// <remarks>
+    /// An ion's collisions are drawn from the gas's seed and the ion's index, and both are
+    /// ordinarily the same in the model that recorded the ions and the one they start here. Each
+    /// ion would then meet the draws it met before, and the two halves of a flight cut at a plane
+    /// would be late together. The states themselves differ at every plane, so a third model
+    /// started from the second is told apart as well. Taken as recorded, before the ions are
+    /// moved: where a model puts its origin does not change its collisions.
+    /// </remarks>
+    public int StreamKey { get; }
 
     /// <summary>How many ions.</summary>
     public int Count => _positions.Count;
@@ -323,6 +340,7 @@ public sealed class RecordedIons
                     + "time each ion crosses");
         }
 
+        var streamKey = KeyOf(positions, velocities, times);
         var zero = wanted.ZeroSeconds ?? times.Min();
         var early = times.Count(at => at < zero);
 
@@ -350,7 +368,7 @@ public sealed class RecordedIons
         }
 
         var ions = new RecordedIons(
-            file, wanted.Plane, zero, weights > 0.0 ? weighed / weights : null, charged, positions, velocities, times);
+            file, wanted.Plane, zero, weights > 0.0 ? weighed / weights : null, charged, streamKey, positions, velocities, times);
 
         // A packet has a direction of travel only if its ions agree on one: everything that
         // is said of it along and across, and the one ion a flight time is reported for,
@@ -360,6 +378,30 @@ public sealed class RecordedIons
             : throw Refusal("direction", ErrorCodes.SchemaInvalid,
                 $"{file}: the ions at '{wanted.Plane}' have no mean velocity, so the packet is going nowhere",
                 "choose the crossings of one direction with \"direction\"");
+    }
+
+    private static int KeyOf(List<Vec3> positions, List<Vec3> velocities, List<double> times)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        Span<byte> bytes = stackalloc byte[7 * sizeof(double)];
+
+        for (var i = 0; i < positions.Count; i++)
+        {
+            ReadOnlySpan<double> state =
+            [
+                positions[i].X, positions[i].Y, positions[i].Z,
+                velocities[i].X, velocities[i].Y, velocities[i].Z, times[i],
+            ];
+
+            for (var k = 0; k < state.Length; k++)
+            {
+                BinaryPrimitives.WriteDoubleLittleEndian(bytes[(k * sizeof(double))..], state[k]);
+            }
+
+            hash.AppendData(bytes);
+        }
+
+        return BinaryPrimitives.ReadInt32LittleEndian(hash.GetHashAndReset());
     }
 
     private const double ElementaryChargeSi = 1.602176634e-19;

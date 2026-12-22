@@ -86,7 +86,7 @@ internal static class RunInputs
 
             try
             {
-                hashes[relative] = ContentHash.OfFile(path);
+                hashes[relative] = ContentHash.OfInputFile(path);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -112,7 +112,7 @@ internal static class RunInputs
         foreach (var (relative, expected) in hashes)
         {
             var path = Path.GetFullPath(RunManifest.Local(relative), root);
-            if (!File.Exists(path) || ContentHash.OfFile(path) != expected)
+            if (!File.Exists(path) || !ContentHash.MatchesInput(path, expected))
                 throw new EinzelException(new EinzelError
                 {
                     Code = ErrorCodes.SchemaInvalid,

@@ -1135,6 +1135,28 @@ public static class RunCommand
 
         if (model.Cloud.Recorded is { } recorded)
         {
+            var (inMetal, first) = model.RecordedInMetal();
+
+            if (inMetal > 0)
+            {
+                warnings.Add(new ValidityWarning(
+                    "source.recorded-in-conductor",
+                    $"{inMetal} of the {recorded.Count} recorded ions start inside an electrode, the first in "
+                    + $"'{first}', and are lost there before they move. That is a beam wider than its opening, or "
+                    + "a recording put in the wrong place",
+                    WarningSeverity.Qualified));
+            }
+
+            if (model.ConductorAt(model.SourcePosition) is { } around)
+            {
+                warnings.Add(new ValidityWarning(
+                    "source.recorded-mean-in-conductor",
+                    $"the recorded ions' mean position is inside '{around}', where none of them need be, so the "
+                    + "single ion started there does not fly and its flight time is not the packet's; the "
+                    + "ensemble is",
+                    WarningSeverity.Qualified));
+            }
+
             warnings.Add(new ValidityWarning(
                 "source.recorded",
                 string.Create(

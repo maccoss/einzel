@@ -224,6 +224,39 @@ public static class ContentHash
     /// <returns>The hash, as <see cref="OfArtifact"/> gives it.</returns>
     public static string OfArtifactFile(string path) => OfArtifact(File.ReadAllBytes(path));
 
+    /// <summary>Hashes a file a run reads, ignoring line-ending style where the file is text.</summary>
+    /// <param name="path">The input file.</param>
+    /// <returns>The hash <see cref="OfArtifactFile"/> gives a text file, and <see cref="OfFile"/> any other.</returns>
+    /// <remarks>
+    /// One file can be a run's output and the next run's input - a crossings table is - and git
+    /// checks text out with other line endings on another platform, so both have to look past
+    /// them. A binary file is hashed as it is, since there a carriage return is data. Told apart
+    /// as git does it: a file with a zero byte near its beginning is not text.
+    /// </remarks>
+    public static string OfInputFile(string path)
+    {
+        Span<byte> beginning = stackalloc byte[8000];
+        int read;
+
+        using (var stream = File.OpenRead(path))
+        {
+            read = stream.ReadAtLeast(beginning, beginning.Length, throwOnEndOfStream: false);
+        }
+
+        return beginning[..read].Contains((byte)0) ? OfFile(path) : OfArtifactFile(path);
+    }
+
+    /// <summary>Whether a file is the one a manifest recorded as an input.</summary>
+    /// <param name="path">The input file.</param>
+    /// <param name="recorded">The hash the manifest holds.</param>
+    /// <returns>
+    /// True for the hash <see cref="OfInputFile"/> gives now, and for that of the bytes as they
+    /// are, which manifests held before line endings were looked past.
+    /// </returns>
+    public static bool MatchesInput(string path, string recorded) =>
+        string.Equals(OfInputFile(path), recorded, StringComparison.Ordinal)
+        || string.Equals(OfFile(path), recorded, StringComparison.Ordinal);
+
     /// <summary>Hashes file bytes without loading the whole file into memory.</summary>
     /// <param name="path">The input file.</param>
     /// <returns>A SHA-256 content hash.</returns>

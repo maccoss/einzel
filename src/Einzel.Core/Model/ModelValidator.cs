@@ -550,7 +550,10 @@ public static class ModelValidator
             return;
         }
 
-        if (!(window > 0.0))
+        // Recorded ions are refused whether or not their times differ. A table whose ions all
+        // cross at one instant is no exception: whether a model runs would otherwise hang on
+        // what its table happens to hold.
+        if (!recorded && !(window > 0.0))
         {
             return;
         }
@@ -583,7 +586,9 @@ public static class ModelValidator
             Refuse(
                 ErrorCodes.SchemaInvalid,
                 $"spaceCharge '{model.SpaceChargeMode}' flies the packet together on one clock, and "
-                + "ions born at different times are not all there to push on each other",
+                + (recorded
+                    ? "recorded ions each start at the time they were recorded"
+                    : "ions born at different times are not all there to push on each other"),
                 $"set \"spaceCharge\": \"none\", or {without}");
         }
 
@@ -7252,6 +7257,21 @@ public static class ModelValidator
             return [];
         }
 
+        // The same said on a recording every species starts from.
+        if (document.Source?.Recorded?.Population is { } held)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/source/recorded/population",
+                Constraint = "a mixture's populations are declared per species, so the recording cannot "
+                    + "also declare one",
+                Observed = new ObservedValue(held, "1"),
+                Suggestion = "remove it, and say how many ions there are with each species' \"population\"",
+            });
+            return [];
+        }
+
         // A mixture in a timeline is stepped as densities through every phase: there is no
         // conversion of several populations to trajectories and back, so a phase that flies
         // trajectories is refused by name rather than run as the first population.
@@ -7323,15 +7343,18 @@ public static class ModelValidator
             }
 
             // The same statement as a population on the model's cloud beside species, made on
-            // this species' own cloud: how many ions there are is the species' \"population\".
-            if (member.Source?.Cloud?.Population is { } packet)
+            // this species' own cloud or recording: how many ions there are is the species'
+            // \"population\".
+            if ((member.Source?.Cloud?.Population ?? member.Source?.Recorded?.Population) is { } packet)
             {
+                var where = member.Source?.Cloud?.Population is not null ? "cloud" : "recorded";
+
                 errors.Add(new EinzelError
                 {
                     Code = ErrorCodes.SchemaInvalid,
-                    Path = $"{at}/source/cloud/population",
+                    Path = $"{at}/source/{where}/population",
                     Constraint = $"species '{member.Name}': a mixture's populations are declared per species, "
-                        + "so the species' cloud cannot also declare one",
+                        + "so the species' " + (where == "cloud" ? "cloud" : "recording") + " cannot also declare one",
                     Observed = new ObservedValue(packet, "1"),
                     Suggestion = $"remove it, and say how many ions there are with {at}/population",
                 });
@@ -7833,55 +7856,50 @@ public static class ModelValidator
     /// </remarks>
     private static void ValidateSourceIsNotInsideMetal(CompiledModel model, List<EinzelError> errors)
     {
-        var source = model.SourcePosition;
-
-        foreach (var element in model.Fields)
+        // A recorded packet's position is the mean of its ions, where there need be no ion at
+        // all: ions recorded round a central electrode have their mean inside it. So its ions
+        // are asked. Only some of them in metal is a beam wider than its opening, which flies
+        // and says so on the run; all of them is a recording put in the wrong place.
+        if (model.Cloud.Recorded is { } recorded)
         {
-            foreach (var electrode in element.Solve?.Electrodes ?? [])
-            {
-                if (electrode.Transparent || !electrode.Contains(source.X, source.Y))
-                {
-                    continue;
-                }
+            var (inMetal, first) = model.RecordedInMetal();
 
+            if (inMetal == recorded.Count)
+            {
                 errors.Add(new EinzelError
                 {
                     Code = ErrorCodes.ValueOutOfBounds,
-                    Path = "/source/position",
+                    Path = "/source/recorded",
                     Constraint =
-                        $"the source starts inside electrode '{electrode.Name}', so the ion is "
-                        + "absorbed before it moves",
-                    Observed = new ObservedValue(source.X, "m"),
-                    Suggestion = "move the source into the space the ions fly through. If this "
-                        + "model came from a template, check whether a placement is written as a "
-                        + "bare length while the geometry around it is parametric - changing the "
-                        + "geometry then moves the metal and leaves the source behind",
+                        $"every one of the {recorded.Count} recorded ions starts inside an electrode, the first in "
+                        + $"'{first}', so all are absorbed before they move",
+                    Observed = new ObservedValue(inMetal, "1"),
+                    Suggestion = "move the recording into the space the ions fly through with its \"pivot\", "
+                        + "\"position\" and \"rotate\"",
                 });
-
-                return;
             }
 
-            foreach (var electrode in element.Solve3D?.Electrodes ?? [])
-            {
-                if (electrode.Transparent || !electrode.Contains(source.X, source.Y, source.Z))
-                {
-                    continue;
-                }
-
-                errors.Add(new EinzelError
-                {
-                    Code = ErrorCodes.ValueOutOfBounds,
-                    Path = "/source/position",
-                    Constraint =
-                        $"the source starts inside electrode '{electrode.Name}', so the ion is "
-                        + "absorbed before it moves",
-                    Observed = new ObservedValue(source.X, "m"),
-                    Suggestion = "move the source into the space the ions fly through",
-                });
-
-                return;
-            }
+            return;
         }
+
+        if (model.ConductorAt(model.SourcePosition) is not { } name)
+        {
+            return;
+        }
+
+        errors.Add(new EinzelError
+        {
+            Code = ErrorCodes.ValueOutOfBounds,
+            Path = "/source/position",
+            Constraint =
+                $"the source starts inside electrode '{name}', so the ion is "
+                + "absorbed before it moves",
+            Observed = new ObservedValue(model.SourcePosition.X, "m"),
+            Suggestion = "move the source into the space the ions fly through. If this "
+                + "model came from a template, check whether a placement is written as a "
+                + "bare length while the geometry around it is parametric - changing the "
+                + "geometry then moves the metal and leaves the source behind",
+        });
     }
 
     private static void ValidateGeometryConsistency(CompiledModel model, List<EinzelError> errors)

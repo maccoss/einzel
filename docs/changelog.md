@@ -10099,3 +10099,12 @@ Two findings from Stage 1 that bear on the spec:
   deliberate breaks, each failing a test, **three not at first** (a species' recording left out of the
   manifest, a species' speed worked out from the first one's mass, and a density allowed: that test's
   table was refused for another reason).
+
+  **A review found five more, all fixed.** A species could be given its population twice, on itself and
+  on its recording, and the two were believed in different places. Space charge and a magnet were let
+  through where every ion had the same recorded time. **A packet was refused for starting in metal by
+  where its mean was**, so ions recorded round a central electrode could not start round one: the ions
+  are asked now, some of them in metal is said on the run and all of them is refused. A table checked out
+  with other line endings made its results read as out of date. **And ion k of the second run met the
+  random draws ion k of the first had met**, both models leaving the gas's seed alone; the recording is
+  mixed into the second run's streams. MUTATIONS

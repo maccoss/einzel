@@ -286,6 +286,9 @@ public sealed class RecordedSourceTests(ITestOutputHelper output) : IDisposable
     [InlineData("notANumber", "/source/recorded/file")]
     [InlineData("spaceCharge", "/source/recorded")]
     [InlineData("magnet", "/source/recorded")]
+    [InlineData("spaceChargeAtOnce", "/source/recorded")]
+    [InlineData("magnetAtOnce", "/source/recorded")]
+    [InlineData("allInMetal", "/source/recorded")]
     [InlineData("tooLate", "/source/recorded")]
     [InlineData("diffusion", "/source/recorded")]
     public void WhatItCannotDoIsRefusedAtItsKey(string what, string path)
@@ -323,6 +326,10 @@ public sealed class RecordedSourceTests(ITestOutputHelper output) : IDisposable
             "spaceCharge" => Free("hand").Replace("\"mode\": \"trajectory\"", "\"mode\": \"trajectory\", \"spaceCharge\": \"direct\"", StringComparison.Ordinal),
             "magnet" => Free("hand").Replace(
                 "{ \"type\": \"fieldFree\" }", "{ \"type\": \"uniformMagnetic\", \"fluxDensity\": { \"value\": [0, 0, 1], \"unit\": \"mT\" } }", StringComparison.Ordinal),
+            "spaceChargeAtOnce" => Free("once").Replace("\"mode\": \"trajectory\"", "\"mode\": \"trajectory\", \"spaceCharge\": \"direct\"", StringComparison.Ordinal),
+            "magnetAtOnce" => Free("once").Replace(
+                "{ \"type\": \"fieldFree\" }", "{ \"type\": \"uniformMagnetic\", \"fluxDensity\": { \"value\": [0, 0, 1], \"unit\": \"mT\" } }", StringComparison.Ordinal),
+            "allInMetal" => Round("hand", radius: 2.0),
             "tooLate" => Free("hand", "\"timeZero\": { \"value\": -600, \"unit\": \"us\" }"),
             _ => Free("once").Replace(
                 "\"mode\": \"trajectory\"",
@@ -343,6 +350,159 @@ public sealed class RecordedSourceTests(ITestOutputHelper output) : IDisposable
 
         // The same model with nothing wrong with it is accepted.
         Assert.Empty(Errors(Free("hand")));
+    }
+
+    /// <summary>
+    /// How many ions a species stands for is the species' to say. A recording that says it too, the
+    /// model's or the species' own, is refused where it does.
+    /// </summary>
+    [Fact]
+    public void APopulationIsSaidOnceForASpecies()
+    {
+        Record("light", Row(0, 1.0, 1.0, 20000.0, mass: 200.0), Row(1, 1.4, 1.0, 21000.0, mass: 200.0));
+        Record("heavy", Row(0, 3.0, 1.0, 10000.0), Row(1, 3.1, 1.0, 11000.0));
+
+        Assert.Empty(Errors(Both(null)));
+        Assert.Equal("/species/0/source/recorded/population", Assert.Single(Errors(Both("\"population\": 100000"))).Path);
+
+        var shared = Both(null).Replace("\"species\": [", Source("heavy", "\"population\": 100000") + "\"species\": [", StringComparison.Ordinal)
+            .Replace(", " + Bare("heavy", null), "", StringComparison.Ordinal);
+
+        Assert.Equal("/source/recorded/population", Assert.Single(Errors(shared)).Path);
+        Assert.Empty(Errors(shared.Replace(", \"population\": 100000", "", StringComparison.Ordinal)));
+
+        string Both(string? more) => Free("light").Replace(Ion(500.0), "", StringComparison.Ordinal).Replace(
+            Source("light", null),
+            $$"""
+            "species": [
+              { "name": "light", "population": 1000, "massToCharge": { "value": 200, "unit": "Da" }, {{Bare("light", more)}} },
+              { "name": "heavy", "massToCharge": { "value": 500, "unit": "Da" }, {{Bare("heavy", null)}} }
+            ],
+            """,
+            StringComparison.Ordinal);
+
+        static string Bare(string from, string? more) => Source(from, more).TrimEnd().TrimEnd(',');
+    }
+
+    /// <summary>
+    /// Ions recorded round a central electrode start round one: their mean is inside it and none
+    /// of them is, so they fly, every one, and the run says what became of the ion at the mean.
+    /// With one of them in the metal the run counts it.
+    /// </summary>
+    [Fact]
+    public void IonsRoundAnElectrodeAreNotInIt()
+    {
+        // A ring of eight at 3 mm, about a rod of 2 mm on the axis.
+        Record("ring", [.. Enumerable.Range(0, 8).Select(k => Row(
+            k, 0.0, 1.0, 20000.0, y: 3.0 * Math.Cos(Math.PI * k / 4), z: 3.0 * Math.Sin(Math.PI * k / 4)))]);
+
+        var run = Run(Write(Round("ring", radius: 2.0)));
+        var codes = Codes(run);
+
+        Assert.Equal(8, run.GetProperty("ensemble").GetProperty("arrived").GetInt32());
+        Assert.Contains("source.recorded-mean-in-conductor", codes);
+        Assert.DoesNotContain("source.recorded-in-conductor", codes);
+
+        Record("one", Row(0, 0.0, 1.0, 20000.0, y: 1.0), Row(1, 0.0, 1.0, 20000.0, y: 3.0), Row(2, 0.0, 1.0, 20000.0, y: 4.0));
+
+        var partly = Run(Write(Round("one", radius: 2.0)));
+
+        Assert.Equal(2, partly.GetProperty("ensemble").GetProperty("arrived").GetInt32());
+        Assert.StartsWith("1 of the 3 recorded ions", Said(partly, "source.recorded-in-conductor"), StringComparison.Ordinal);
+        Assert.DoesNotContain("source.recorded-mean-in-conductor", Codes(partly));
+    }
+
+    /// <summary>
+    /// A run in gas gives the ions of a recording collisions of their own: not those an ion of the
+    /// same number meets from an ordinary source under the same seed, and not those it meets from
+    /// another recording. The same recording gives the same ones again.
+    /// </summary>
+    /// <remarks>
+    /// Every run here starts the same two ions in the same state in the same gas, so with the
+    /// streams made from the seed and the ion's number alone all of them would end alike. The
+    /// recordings differ in when the ions crossed, which this run's own zero takes out again.
+    /// </remarks>
+    [Fact]
+    public void TheIonsOfARecordingHaveCollisionsOfTheirOwn()
+    {
+        const string Gas = """
+            "gas": { "model": "langevin", "polarizability": { "value": 1.74, "unit": "Å^3" }, "pressure": { "value": 0.01, "unit": "mbar" }, "temperature": { "value": 300, "unit": "K" }, "mass": { "value": 28, "unit": "Da" } },
+            """;
+
+        Record("early", Row(0, 1.0, 0.0, 2000.0), Row(1, 1.0, 0.0, 2000.0));
+        Record("late", Row(0, 7.0, 0.0, 2000.0), Row(1, 7.0, 0.0, 2000.0));
+
+        var volts = (0.5 * 500.0 * Dalton * 2000.0 * 2000.0 / Charge).ToString("R", CultureInfo.InvariantCulture);
+        var drawn = InGas(Free("early")).Replace(
+            Source("early", null),
+            $$"""
+            "source": { "position": { "value": [0, 0, 0], "unit": "mm" }, "direction": { "value": [1, 0, 0] },
+                        "accelerationPotential": { "value": {{volts}}, "unit": "V" }, "cloud": { "ions": 2 } },
+            """,
+            StringComparison.Ordinal);
+
+        var ends = new[] { drawn, InGas(Free("early")), InGas(Free("late")), InGas(Free("early")) }
+            .Select((model, k) => Events(Run(Write(model, "gas" + k))).Select(ion => (At(ion, "xMm"), At(ion, "yMm"))).ToList())
+            .ToList();
+
+        output.WriteLine(string.Join("\n", ends.Select(two => string.Join("  ", two))));
+
+        for (var ion = 0; ion < 2; ion++)
+        {
+            Assert.NotEqual(ends[0][ion], ends[1][ion]);
+            Assert.NotEqual(ends[1][ion], ends[2][ion]);
+            Assert.Equal(ends[1][ion], ends[3][ion]);
+        }
+
+        static string InGas(string model) => model
+            .Replace("\"mode\": \"trajectory\",", "\"mode\": \"trajectory\"," + Gas, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A recording checked out with other line endings is the same recording. One number changed in
+    /// it is another, and a manifest that holds the hash of the bytes as they are still stands.
+    /// </summary>
+    [Fact]
+    public void ARecordingWithOtherLineEndingsIsTheSameInput()
+    {
+        Record("hand", Row(0, 10.0, 1.0, 20000.0), Row(1, 10.5, 1.0, 25000.0));
+
+        var table = Path.Combine(_root, "results", "hand.crossings.csv");
+        var unix = File.ReadAllText(table).ReplaceLineEndings("\n");
+
+        File.WriteAllText(table, unix);
+        Run(Write(Free("hand"), "next"));
+
+        File.WriteAllText(table, unix.ReplaceLineEndings("\r\n"));
+        Assert.Equal(0, Cli("verify", "--project", _root).ExitCode);
+
+        // As manifests were written before: the hash of the bytes as they are.
+        var manifest = Path.Combine(_root, "results", "next.manifest.json");
+        var written = File.ReadAllText(manifest);
+
+        File.WriteAllText(manifest, written.Replace(
+            Einzel.Project.ContentHash.OfInputFile(table), Einzel.Project.ContentHash.OfFile(table), StringComparison.Ordinal));
+        Assert.NotEqual(written, File.ReadAllText(manifest));
+        Assert.Equal(0, Cli("verify", "--project", _root).ExitCode);
+
+        File.WriteAllText(table, unix.Replace("20000", "20001", StringComparison.Ordinal));
+        Assert.NotEqual(0, Cli("verify", "--project", _root).ExitCode);
+    }
+
+    /// <summary>In a file that is not text a carriage return is data, and its hash keeps it.</summary>
+    [Fact]
+    public void ABinaryInputIsHashedAsItIs()
+    {
+        Directory.CreateDirectory(_root);
+
+        var path = Path.Combine(_root, "part.stl");
+
+        File.WriteAllBytes(path, [0, 1, 13, 10, 2]);
+        var one = Einzel.Project.ContentHash.OfInputFile(path);
+
+        File.WriteAllBytes(path, [0, 1, 10, 2]);
+        Assert.NotEqual(one, Einzel.Project.ContentHash.OfInputFile(path));
+        Assert.False(Einzel.Project.ContentHash.MatchesInput(path, one));
     }
 
     /// <summary>A comparison of the two modes refuses recorded ions, which a density cannot start from.</summary>
@@ -393,10 +553,10 @@ public sealed class RecordedSourceTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>A row of a recording: an ion crossing the plane 'exit' at x, along x.</summary>
     private static string Row(
-        int ion, double timeUs, double x, double speed, double y = 0.0, int crossing = 1, double mass = 500.0) =>
+        int ion, double timeUs, double x, double speed, double y = 0.0, int crossing = 1, double mass = 500.0, double z = 0.0) =>
         string.Create(
             CultureInfo.InvariantCulture,
-            $"exit,{ion},{crossing},{Math.Sign(speed)},{timeUs:R},{x:R},{y:R},0,{speed:R},0,0,{0.5 * mass * Dalton * speed * speed / Charge:R},1");
+            $"exit,{ion},{crossing},{Math.Sign(speed)},{timeUs:R},{x:R},{y:R},{z:R},{speed:R},0,0,{0.5 * mass * Dalton * speed * speed / Charge:R},1");
 
     private void Record(string name, params string[] rows)
     {
@@ -429,6 +589,27 @@ public sealed class RecordedSourceTests(ITestOutputHelper output) : IDisposable
           "transport": { "mode": "trajectory", "relativeTolerance": 1e-10, "maximumFlightTime": { "value": 500, "unit": "us" } }
         }
         """;
+
+    /// <summary>
+    /// A grounded rod along the axis of a grounded can, from 0 to 10 mm, so no field at all: what
+    /// is left is where the metal is.
+    /// </summary>
+    private static string Round(string from, double radius) => Free(from).Replace(
+        "{ \"type\": \"fieldFree\" }",
+        string.Create(CultureInfo.InvariantCulture, $$"""
+        { "type": "solved2d", "solve": { "symmetry": "cylindrical",
+          "minX": { "value": -5, "unit": "mm" }, "maxX": { "value": 15, "unit": "mm" }, "minY": { "value": 0, "unit": "mm" }, "maxY": { "value": 10, "unit": "mm" },
+          "cellSize": { "value": 0.5, "unit": "mm" }, "bottomEdge": "neumann",
+          "electrodes": [ { "name": "rod", "shape": "rectangle", "potential": { "value": 0, "unit": "V" },
+            "minX": { "value": 0, "unit": "mm" }, "maxX": { "value": 10, "unit": "mm" }, "minY": { "value": 0, "unit": "mm" }, "maxY": { "value": {{radius:R}}, "unit": "mm" } } ] } }
+        """),
+        StringComparison.Ordinal);
+
+    private static List<string> Codes(JsonElement run) =>
+        [.. run.GetProperty("flightTime").GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("code").GetString()!)];
+
+    private static string Said(JsonElement run, string code) => run.GetProperty("flightTime").GetProperty("warnings")
+        .EnumerateArray().Single(w => w.GetProperty("code").GetString() == code).GetProperty("message").GetString()!;
 
     /// <summary>Ions born over a period of an ideal RF quadrupole's drive, recorded 8 mm along it.</summary>
     private static string Guide() => $$"""
