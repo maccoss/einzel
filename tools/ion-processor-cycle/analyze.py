@@ -62,6 +62,11 @@ for (outcome, surface), count in collections.Counter((e["outcome"], e.get("surfa
     print(f"  {count:4d}  {outcome} {surface or ''}")
 
 out = [e for e in events if e["outcome"] == "StopConditionMet" and e.get("surface") is None]
+# An ion that found its way out through the slot before the pulse is a loss and no part of the peak.
+early = [e for e in out if e["timeUs"] < pulse]
+out = [e for e in out if e["timeUs"] >= pulse]
+if early:
+    print(f"  left through the slot before the pulse, and not counted below: {len(early)}")
 where = "the detector" if model.get("fields", [{}])[-1].get("type") == "uniform" else "the slot plane"
 if len(out) > 1:
     zs = [e["zMm"] for e in out]
@@ -76,6 +81,6 @@ if len(out) > 1:
           f"range {min(ts):.2f} to {max(ts):.2f} ns")
     print(f"  peak FWHM from a smoothed histogram: {kernel_fwhm(ts):.2f} ns")
 
-struck = sorted(round(e["zMm"], 1) for e in events if e.get("surface") == "lpPull")
+struck = sorted(round(e["zMm"], 1) for e in events if (e.get("surface") or "").startswith("lpPull"))
 if struck:
     print(f"struck the Pull at z (mm): {struck}")

@@ -7,7 +7,8 @@ toward 300 K: the periodic spread of position and velocity (a covariance, so no 
 then half an RF cycle with the side pair alone driven, as the paper switches off, and then the
 pulse. Printed: the rms speed along the extraction at the pulse over the thermal sqrt(kT/m). At the
 stack's time focus the starting place does not matter, so that ratio is the peak's width over the
-turn-around time of a packet of no size at 300 K. It has no gas in the extraction, no slot and no
+turn-around time of a packet of no size at 300 K. The last column is the cloud's rms size along the
+extraction at the pulse. It has no gas in the extraction, no slot and no
 stack; it is a check on what the full cycles give.
 """
 
@@ -23,8 +24,9 @@ TEMPERATURE = 300.0
 STEPS = 400                 # a cycle
 
 
-def speed_at_pulse(mass, vpp, phase, strength=0.8, damping=2e3):
-    """The ratio, with the top and bottom switched off `phase` of a cycle after a voltage peak.
+def at_pulse(mass, vpp, phase, strength=0.8, damping=2e3):
+    """The speed ratio and the rms size in mm, with the top and bottom switched off `phase` of a cycle
+    after a voltage peak.
     `strength` is the electrodes' quadrupole over an ideal one's, a guess: from 0.6 to 1.0 it does not
     move the ratio at a peak, and moves m/z 195 at 1000 V at a zero from 1.27 to 1.55."""
     k = strength * 2 * (CHARGE / mass) * (vpp / 2) / RADIUS ** 2
@@ -51,10 +53,11 @@ def speed_at_pulse(mass, vpp, phase, strength=0.8, damping=2e3):
         s = step(t, 0.5, 0.0)
         spread = s @ spread @ s.T
         t += h
-    return math.sqrt(spread[1, 1] / (BOLTZMANN * TEMPERATURE / mass))
+    return math.sqrt(spread[1, 1] / (BOLTZMANN * TEMPERATURE / mass)), math.sqrt(spread[0, 0]) * 1000
 
 
 PHASES = (0.0, 0.05, 0.10, 0.15, 0.20, 0.25)
-print("switched off at    " + "".join(f"{phase:7.2f}" for phase in PHASES))
+print("switched off at    " + "".join(f"{phase:7.2f}" for phase in PHASES) + "   size at a peak, mm")
 for mass, vpp in ((195, 250), (195, 1000), (524.3, 1000), (524.3, 1750), (1522, 1000), (1522, 2000)):
-    print(f"m/z {mass:6g}, {vpp:4d} V " + "".join(f"{speed_at_pulse(mass, vpp, phase):7.3f}" for phase in PHASES))
+    print(f"m/z {mass:6g}, {vpp:4d} V " + "".join(f"{at_pulse(mass, vpp, phase)[0]:7.3f}" for phase in PHASES)
+          + f"{at_pulse(mass, vpp, 0.0)[1]:12.3f}")

@@ -19,9 +19,12 @@ Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81.
   2. transfer, 2.5 ms: the high-pressure region 1.5 V above, wedges +12 V;
   3. settle, `settle` RF cycles: ions gather at the slot;
   4. switch off the top and bottom RF for half a cycle;
-  5. switch off the side RF, with -500 V on the Pull and +500 V on the Push.
+  5. switch off the side RF, with the pulse on the Pull (negative) and the Push (positive):
+     `pulse`, 500 V each unless told otherwise. The paper gives 500 V in its Figure 6, "500 to
+     1000 V" and, for the Push and Pull it describes, 900 V in its text.
 
-  The 4 kV lift is left out, since it moves the whole low-pressure region together.
+  The 4 kV lift is left out, since it moves the whole low-pressure region together. `heights`
+  records the packet at planes on its way out, and `energy` is what the stack is to give it.
 - **Ions.** m/z 524 injected at 10 eV through the entrance, born over the first 300 µs.
 - **Detector.** A plane 1 mm into the Pull's slot. A further plane behind the entrance catches
   ions that leave backward.
@@ -30,15 +33,150 @@ Grinfeld, Wagner et al., J. Am. Soc. Mass Spectrom. 35 (2024) 74-81.
 the slot as 6σ (the paper's measure), and its arrival time at the slot plane after the pulse.
 
 ```
-python tools/ion-processor-cycle/gen_cycle.py runs/models c524 mass=524.3 rfVpp=1000 lpScale=2.2 settle=9250.0 aux=10 plate=-9000 stackField=24510
+python tools/ion-processor-cycle/gen_cycle.py runs/models c524 mass=524.3 rfVpp=1000 lpScale=2.2 settle=9250.0 aux=10 plate=-10000 pulse=900
 cd runs && einzel run models/c524.json && python ../tools/ion-processor-cycle/analyze.py models/c524.json
 ```
 
 That is the cycle the Figure 7 comparison below settled on: the RF switched off at a peak of its
 voltage (`settle=9250.0`), the stack at its focus, the entrance closed after injection (the
-default). For m/z 1522 add 5 ms of settling: `settle=27750.0`.
+default). For m/z 1522 add 5 ms of settling: `settle=27750.0`. With `pulse=500` the focus is at
+`plate=-4550`.
 
-## Runs so far (2026-12-20)
+## Corrected on 2026-12-22
+
+Three things in the runs this page first reported were wrong, and every width at the detector in
+them was measured with all three. They are kept below under "Earlier runs" for what still holds;
+the numbers to use are the ones in this section.
+
+- **The ions did not have 10 keV.** The opening in the stack's first plate was wide and the volume
+  ended half a millimeter above it, so the potential on the ions' path was about half the plate's:
+  they reached the detector with **5.6 keV**. The stack is now solved a further 4 mm up, to an ideal
+  grid where the uniform field begins, and the ions arrive with 9,997 eV.
+- **The pulse was the weaker of the two the paper gives.** +/-500 V is Figure 6's; the text gives
+  +/-900 V for the Push and Pull. The thermal width goes inversely as the pulse.
+- **The V in the Pull ended where the slot ends**, a pocket whose end walls squeezed the packet along
+  the trap. The paper draws a long open trench, and the template now has it.
+- And the gas went on outside the trap at the trap's pressure, so ions met it on the way to the
+  detector. It now falls to a hundredth outside the plates.
+
+### Against the paper's Figure 7, at 10 keV
+
+Full cycles, 384 ions each, the RF switched off at a peak of its voltage, the stack at its focus for
+each pulse, 5 ms more settling for m/z 1522. The model has no detector in it; the paper's widths have
+its 1.25 ns taken out. Two readings of each peak are given, the smoothed histogram's full width at
+half maximum and the width of the Gaussian with the same middle half, since they differ by up to 14
+percent and neither is better.
+
+| m/z | RF, V peak to peak | at the detector | +/-900 V: smoothed / middle half | +/-500 V | paper |
+| --- | --- | --- | --- | --- | --- |
+| 195 | 500 | 376 | 1.07 / 1.05 ns | | 1.42 ns |
+| 195 | 1000 | 367 | 1.03 / 1.02 | 1.88 / 1.80 ns | 1.22 |
+| 524 | 500 | 313 | 1.94 / 2.21 | | 3.0 |
+| 524 | 1000 | 371 | 1.77 / 1.81 | 3.29 / 3.27 | 2.58 |
+| 524 | 1750 | 372 | 2.01 / 1.92 | | 2.3 |
+| 1522 | 1000 | 326 (325 at +/-500 V) | 2.75 / 2.93 | 4.76 / 5.14 | 5.27 |
+| 1522 | 2000 | 371 | 3.17 / 3.15 | | 4.9 |
+| **turn-around alone** | | | 1.05 / 1.73 / 2.94 at the three masses | 1.91 / 3.13 / 5.32 | |
+
+**The model's peak is the turn-around time at either pulse**: a packet of no size at 300 K, extracted
+with no gas and no RF (the last row, 1500 ions at +/-900 V and 400 at +/-500 V), has the same width as
+the full cycle.
+
+**The paper's widths lie between the two pulses for m/z 195 and 524, and at the weaker one for 1522.**
+The paper gives "500 to 1000 V" for the extraction and does not say which its Figure 7 was taken at. A
+turn-around time goes inversely as the pulse, so at 1000 V of RF the three would ask for about 780,
+620 and 480 V. No one pulse gives all three. The paper's widths grow by 4.3 from m/z 195 to 1522 where the
+square root of the mass, which a turn-around follows, grows by 2.8.
+
+**Nor do the model's peaks narrow as the RF is raised.** The paper's do, by 14 percent from 500 to
+1000 V at m/z 195 and by 23 from 500 to 1750 V at m/z 524. The model's changes, -4 percent and +4, are
+inside its scatter.
+
+**A deeper cloud widens the peak.** At the focus the packet's depth along the extraction does not
+matter to first order; past a tenth of a millimeter it does. Extractions of a 300 K packet at +/-900 V,
+1500 ions, smoothed width:
+
+| depth, rms | 0 | 0.1 mm | 0.2 | 0.3 | 0.4 | 0.5 |
+| --- | --- | --- | --- | --- | --- | --- |
+| m/z 195 | 1.05 ns | 1.15 | 1.26 | 1.40 | 1.70 | 2.11 |
+| m/z 524 | 1.73 | 1.89 | 2.06 | 2.29 | 2.79 | 3.46 |
+| m/z 1522 | 2.94 | 3.22 | 3.51 | 3.90 | 4.76 | 5.90 |
+
+A 300 K cloud in this RF is 0.040, 0.062 and 0.105 mm deep at 1000 V (`switch_off.py`, its last column),
+where the paper's widths would take 0.16, 0.36 and 0.44.
+
+**The ions' own charge widens it too, by about as much as is missing, and in the wrong pattern.** None of
+the cycles above has space charge. `with_charge.py` holds a cooled cloud at the slot with its members
+pushing on each other, then extracts it. The paper traps up to about 170,000 ions (its Figure 11) and does
+not say how many Figure 7 had. Smoothed width / middle half, +/-900 V, 300 to 600 trajectories:
+
+| m/z | RF | no charge | 50,000 ions | 170,000 ions | paper |
+| --- | --- | --- | --- | --- | --- |
+| 195 | 1000 V | 1.02 / 1.02 ns | 1.52 / 1.51 | 2.03 / 1.93 | 1.22 |
+| 524 | 1000 V | 1.90 / 2.03 | 2.29 / 2.23 | 2.47 / 2.48 | 2.58 |
+| 1522 | 1000 V | 3.71 / 3.79 | 3.95 / 4.30 | 4.66 / 5.17 | 5.27 |
+| 195 | 500 V | 1.14 / 1.15 | 1.27 / 1.27 | | 1.42 |
+| 1522 | 2000 V | 2.82 / 3.22 | 3.91 / 3.92 | | 4.9 |
+
+At 170,000 ions m/z 524 is on the paper's width and 1522 near it, and 195 is two thirds too wide; at 50,000
+m/z 195 is still too wide and the other two are not wide enough. And more RF does not narrow a charged
+peak: at 50,000 ions m/z 195 goes from 1.27 to 1.52 ns where the paper's goes from 1.42 to 1.22. But
+here every ion in the trap has one mass, and the paper says that in a mixture the heavy ions sit outside the
+light ones.
+
+**A mixture moves toward the paper's pattern, as far as two runs can say.** `mixture.py` puts the three masses in the trap
+together, 50,000 ions of each on 200 trajectories, held 200 us. Two runs, from clouds that start at about their
+swollen size and from clouds at their size with no charge, with different random numbers:
+
+| m/z, 1000 V | no charge | mixture, warm start | cold start | paper |
+| --- | --- | --- | --- | --- |
+| 195 | 1.02 / 1.02 ns | 1.26 / 1.29 | 1.51 / 1.43 | 1.22 |
+| 524 | 1.90 / 2.03 | 1.64 / 1.80 | 2.33 / 2.24 | 2.58 |
+| 1522 | 3.71 / 3.79 | 4.96 / 5.34 | 4.40 / 5.06 | 5.27 |
+
+In both the heavy peak gains most, and more than it does among 50,000 of its own kind (3.95). The two runs differ by up to 40 percent, at m/z 524, which is more than the
+counting of 200 ions explains comfortably; whether it is that or a cloud not yet settled is not
+established. So the direction is right for the heavy ions and the numbers are not to be quoted against the paper's. The equal
+thirds are a choice, the paper's mixture is not stated for this figure, and the RF trend was not run.
+
+Four things to know about all of these runs. The gas is at about 1e-2 mbar, five times the cycle's, so that a cloud
+settles in a tenth of a millisecond, and that alone takes m/z 1522 from 2.75 to 3.71 ns: compare a row with
+its own first column and not with the cycles. The widening is the cloud's and not the push on the way out:
+extracted at once after a quarter of a microsecond, 50,000 ions against two gave 1.43 against 1.31 ns at m/z
+195, and no widening at 1522. The charged packets are 4 to 6.6 mm long (6 sigma) where the paper measures
+2.4. And m/z
+195 had settled: 50,000 ions held 300 us and not 100 give 1.44 / 1.43 ns where they gave 1.52 / 1.51.
+
+An earlier version of this page dismissed charge from a sum on paper, which asked how many ions it takes to
+swell a cloud to the depths above and found several times the paper's load. The runs do not bear that out.
+
+**The ions are cool when it matters.** `cooling=1` and `cooling.py` give the temperature along the trap:
+
+| | 2-3 ms | 3-4 | 4-5 | 5-6 | 6-7 | 8-9 | 11-11.5 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| m/z 195 | 2,995 K | 519 | 519 | 383 | 315 | | |
+| m/z 524 | 6,515 K | 4,001 | 2,004 | 1,339 | 729 | 335 | 307 |
+
+At the pulse, 6.5 ms in, m/z 524 is still at about 700 K along the trap, 430 K read from its slower
+half. Given 5 ms more it is at room
+temperature and the packet is shorter, 2.40 mm (6 sigma) against 3.95, where the paper measures 2.4 with a
+shorter trapping electrode. **The peak's width is the same either way**, 1.87 ns against 1.77: motion
+along the trap does not reach the arrival time. That one run says nothing about the other two directions.
+
+**What is open.** Which pulse, and how many ions, Figure 7 was taken at; whether a charged mixture, run with more ions, at the cycle's
+gas and at other RF voltages, makes the paper's peaks grow faster with mass
+than a turn-around and narrow with RF, or something else does; and the field at the ions, which rests on electrode shapes read
+off drawings. The losses at low RF are the diaphragm's: 51 of 384 at m/z 524 and 500 V, 49 at m/z 1522 and
+1000 V, against 5 to 8 at the higher voltages.
+
+## Earlier runs (2026-12-20 and 21)
+
+Measured before the corrections above. What they say about gathering the ions, the losses and the
+packet's length along the trap does not depend on them. Widths at the detector do. So do the plate voltages
+(-9 kV here is -4.55 kV at the true 10 keV) and what is said here about which masses the paper's peaks
+are narrower than the turn-around for.
+
+### Runs so far (2026-12-20)
 
 On the template at 0.37 mm cells, release build, about 10 to 20 minutes for 96 ions.
 
@@ -72,14 +210,14 @@ stem the sheet is shorter and 10 ions settled in the gap it leaves at the far en
 taken from the middle half of the packet, 6σ is 2.7 mm with the 4.5 mm stem in both runs,
 and 1.7 to 2.0 mm with the 2.5 mm stem, against the paper's 2.4 mm measured at a detector.
 
-## The accelerating stack and the time focus
+### The accelerating stack and the time focus
 
 The paper measures arrival spreads 50 mm away, after a stack of apertured plates on a
 resistive divider that takes the ions to 10 keV, with its first voltage (HV1) and the
 detector's (HV2) set for a first-order time focus. The generator now has a stack: a plate a
 millimeter above the Pull with an opening over the slot (`plate`, its potential at
 extraction), the volume's top face a mirror, and a uniform field above it to a detector at
-50 mm (`stackField`). `extractOnly=1` writes the extraction alone - no gas, no RF, the pulse
+50 mm. `extractOnly=1` writes the extraction alone - no gas, no RF, the pulse
 on, a packet at rest across the slot spread along the extraction direction by `spread` - so
 the stack can be tuned in about 40 seconds a point. Holding the ions' energy at the detector
 to 10 keV leaves the plate as the one knob, as in the paper.
@@ -105,10 +243,9 @@ shallower than Figure 2 seemed to show. How deep the real Pull is at the slot is
 **The template now carries both** (`toothTop` 4.5 mm and `slotFlare` 2.2 mm, marked fitted to
 this focus), so `flare` and `set.toothTop` are only needed to try other values.
 
-## Against the paper's Figure 7
+### Against the paper's Figure 7
 
-Full cycles with the stack at the focus (`flare=2.2 set.toothTop=4.5 plate=-9000
-stackField=24510`, with run c's gas, settle and sheet voltage, 96 ions each, before the entrance
+Full cycles with the stack at the focus (`flare=2.2 set.toothTop=4.5 plate=-9000`, with run c's gas, settle and sheet voltage, 96 ions each, before the entrance
 gate was added). The model's figure is the arrival peak's FWHM from a smoothed histogram, with no
 detector response; the paper's is its Figure 7b with the detector's 1.25 ns taken out, read off
 the figure.
@@ -224,7 +361,7 @@ makes some 13 collisions crossing the region, and comes back from its far end wi
 So the generator now closes the entrance as soon as injection ends: 350 µs of injection with it
 open, then 1.15 ms of cooling with it at `gate` (10 V).
 
-## Refining the model (2026-12-21)
+### Refining the model (2026-12-21)
 
 Run with `run_queue.py`, which works through a list of models one after another and logs each (a run
 that fails is logged with the reason and tried again the next time the queue is started), on
@@ -284,7 +421,7 @@ overstates the packet: without them m/z 195 at 1000 V is about 0.5 mm long, not 
 all, at rest on average but at 300 K, extracted with the paper's +/-500 V and the stack at its focus:
 
 ```
-python tools/ion-processor-cycle/gen_cycle.py runs/models turn195 extractOnly=1 mass=195 temperature=300 spread=0.000001 ions=400 plate=-9000 stackField=24510
+python tools/ion-processor-cycle/gen_cycle.py runs/models turn195 extractOnly=1 mass=195 temperature=300 spread=0.000001 ions=400 plate=-9000
 ```
 
 and the same with `mass=524.3` and `mass=1522`. Beside it, full cycles with the RF switched off at a

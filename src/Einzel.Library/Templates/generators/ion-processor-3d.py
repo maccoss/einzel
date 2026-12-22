@@ -91,6 +91,8 @@ parameters = {
     "slotLength": published(8.0, "mm", 1.0, 40.0, "Length of the extraction slot through the Pull electrode's tooth, along the axis.", "p. 75"),
     "slotWidth": published(0.8, "mm", 0.2, 1.4, "Width of the extraction slot.", "p. 75"),
     "slotFlare": fitted(2.2, "mm", 0.5, 2.4, "Half-width of the V that opens upward from the slot, where the Pull's tooth meets its plate. Figure 2d draws the Pull at the point of extraction as a V; its angle is not stated.", FOCUS),
+    "trenchLength": guess(24.0, "mm", 8.0, 40.0, "How far the V runs along the Pull, centered on the slot. Figure 2a draws it as an open trench well past the slot at both ends; how far is not stated. A V that ended with the slot, as this template first had it, is a pocket whose end walls squeeze the packet along the trap as it leaves."),
+    "slotFloor": guess(0.4, "mm", 0.1, 1.5, "Thickness of the trench's floor at the tooth's tip, which only the slot goes through."),
     "auxOuterLength": published(48.0, "mm", 5.0, 70.0, "Figure 3's 48: the length of each outer auxiliary DC sheet upstream of the inner electrode's stem, read as such from the drawing.", "Figure 3"),
     "auxStemWidth": published(4.5, "mm", 1.0, 10.0, "Figure 3's 4.5: read as the width, along the axis, of the stem by which the inner auxiliary DC electrode reaches the sheet's inner edge, across the slot.", "Figure 3"),
     "auxInnerLength": published(25.0, "mm", 5.0, 40.0, "Figure 3's 25: read as the length of the sheet downstream of that stem, where the inner electrode lies in a window of the outer one.", "Figure 3"),
@@ -118,6 +120,7 @@ parameters = {
     "cellSize": chosen(0.37, "mm", 0.2, 2.0, "Grid cell, asked for: each axis rounds its interval count up to a power of two, so this is 0.25 by 0.19 by 0.37 mm, about 2.2 million nodes. Under 0.365 mm the axis doubles to 1024 intervals and twice the nodes; at 0.5 mm the plates crowd so close against the mesh that the solve holds more cut links than einzel estimate bills a volume for. The slot is three cells across and the auxiliary sheets are thinner than one, which the cut cells carry."),
     "margin": chosen(0.5, "mm", 0.1, 2.0, "Room between the plates and the solve's walls, and how far a cut runs past what it cuts through."),
     "sideRun": guess(2.0, "mm", 1.0, 4.0, "How far out from the inscribed radius each low-pressure side electrode's slanted arm meets its plate."),
+    "pullTrench": {"expression": "max(trenchLength, slotLength + 2 * margin)", "unit": "mm"},
     "pullSlotTip": {"expression": "max(toothTip, slotWidth / 2 + margin / 10)", "unit": "mm"},
     "pullSlotFlare": {"expression": "min(slotFlare, toothBase - margin / 10)", "unit": "mm"},
     "meshShift": {"expression": "cellSize / 10", "unit": "mm"},
@@ -225,8 +228,8 @@ top_and_bottom("lp", "lpStart", "lpEnd", "lpOffset", "Pull", "Push")
 pull = next(e for e in electrodes if e["name"] == "lpPull")
 after = json.loads(json.dumps(pull))
 after["name"] = "lpPullAfter"
-pull["upper"] = q("slotZ - slotLength / 2")
-after["lower"] = q("slotZ + slotLength / 2")
+pull["upper"] = q("slotZ - pullTrench / 2")
+after["lower"] = q("slotZ + pullTrench / 2")
 #
 # Every corner of the parameters' bounds must give a simple outline, so the V is held inside the
 # tooth rather than trusted to be: the tooth's tip is kept outside the slot (pullSlotTip), the
@@ -243,8 +246,19 @@ for label, sx in (("Right", 1), ("Left", -1)):
     piece = json.loads(json.dumps(pull))
     piece["name"] = f"lpPullSlot{label}"
     piece["vertices"] = [pt(x, y) for x, y in V_HALF] if sx > 0 else mirrored(V_HALF, -1, 1)
-    piece["lower"] = q("slotZ - slotLength / 2")
-    piece["upper"] = q("slotZ + slotLength / 2")
+    piece["lower"] = q("slotZ - pullTrench / 2")
+    piece["upper"] = q("slotZ + pullTrench / 2")
+    electrodes.append(piece)
+# The trench's floor on either side of the slot, filling the V up to slotFloor above the tip.
+FLOOR_TOP = "slotWidth / 2 + (pullSlotFlare - slotWidth / 2) * slotFloor / (toothTop - inscribedRadius)"
+FLOOR = [("-slotWidth / 2", "inscribedRadius"), ("slotWidth / 2", "inscribedRadius"),
+         (FLOOR_TOP, "inscribedRadius + slotFloor"), (f"-({FLOOR_TOP})", "inscribedRadius + slotFloor")]
+for label, lower, upper in (("Before", "slotZ - pullTrench / 2", "slotZ - slotLength / 2"),
+                            ("After", "slotZ + slotLength / 2", "slotZ + pullTrench / 2")):
+    piece = json.loads(json.dumps(pull))
+    piece["name"] = f"lpPullFloor{label}"
+    piece["vertices"] = [pt(x, y) for x, y in FLOOR]
+    piece["lower"], piece["upper"] = q(lower), q(upper)
     electrodes.append(piece)
 electrodes.append(after)
 

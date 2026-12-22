@@ -129,9 +129,14 @@ public sealed class IonProcessor3DTests
     }
 
     /// <summary>
-    /// The slot goes through the Pull's tooth over its stated length and opens upward in a V, as
-    /// Figure 2d draws the Pull at the point of extraction.
+    /// The slot goes through the Pull's tooth over its stated length, at the bottom of a V that
+    /// runs on past it as an open trench, as Figures 2a and 2d draw the Pull.
     /// </summary>
+    /// <remarks>
+    /// The trench matters to the ions and not only to the drawing: with the V ended where the slot
+    /// ends, its end walls turned an ion 41 mrad for each millimeter it started from the middle,
+    /// where the drawn shape turns it 0.2 and a thermal ion's own angle is 2 mrad.
+    /// </remarks>
     [Fact]
     public void TheSlotIsAVThroughThePull()
     {
@@ -143,13 +148,28 @@ public sealed class IonProcessor3DTests
         var flare = Mms("slotFlare");
         var tip = Mms("toothTip");
         var baseHalf = Mms("toothBase");
-        string[] pieces = ["lpPull", "lpPullSlotRight", "lpPullSlotLeft", "lpPullAfter"];
+        string[] pieces = ["lpPull", "lpPullSlotRight", "lpPullSlotLeft", "lpPullFloorBefore", "lpPullFloorAfter", "lpPullAfter"];
 
         // Open across the slot on the axis, solid on the axis either side of it.
         var y = (r0 + toothTop) / 2;
         Assert.All(pieces, n => Assert.True(Distance(n, 0, y, slot) > 0, $"{n} fills the slot"));
-        Assert.True(Distance("lpPull", 0, y, slot - half - 0.5) < 0, "the Pull is open before the slot");
-        Assert.True(Distance("lpPullAfter", 0, y, slot + half + 0.5) < 0, "the Pull is open after the slot");
+
+        // Past the slot's ends only the trench's thin floor closes it, and above that it is open to
+        // the trench's own ends, where the tooth is whole again.
+        var trench = Mms("trenchLength") / 2;
+        var floor = Mms("slotFloor");
+
+        Assert.True(trench > half + 1.0, "the trench does not run past the slot");
+        Assert.True(Distance("lpPullFloorBefore", 0, r0 + (floor / 2), slot - half - 0.5) < 0, "the trench has no floor before the slot");
+        Assert.True(Distance("lpPullFloorAfter", 0, r0 + (floor / 2), slot + half + 0.5) < 0, "the trench has no floor after the slot");
+
+        foreach (var z in new[] { slot - trench + 0.5, slot - half - 0.5, slot + half + 0.5, slot + trench - 0.5 })
+        {
+            Assert.All(pieces, n => Assert.True(Distance(n, 0, r0 + floor + 0.1, z) > 0, $"{n} fills the trench at z = {z}"));
+        }
+
+        Assert.True(Distance("lpPull", 0, y, slot - trench - 0.5) < 0, "the Pull is open before the trench");
+        Assert.True(Distance("lpPullAfter", 0, y, slot + trench + 0.5) < 0, "the Pull is open after the trench");
 
         // Across the slot, half a millimeter above the tip: open inside the V's wall, metal between
         // the wall and the tooth's flank, on both sides.
@@ -192,22 +212,22 @@ public sealed class IonProcessor3DTests
     [Fact]
     public void TheVIsASimpleOutlineAtEveryCornerOfItsBounds()
     {
-        string[] names = ["toothTip", "toothBase", "slotFlare", "slotWidth", "inscribedRadius", "toothTop", "plateThickness", "plateHalfWidth"];
+        string[] names = ["toothTip", "toothBase", "slotFlare", "slotWidth", "inscribedRadius", "toothTop", "plateThickness", "plateHalfWidth", "slotFloor"];
         var template = JsonNode.Parse(DeviceTemplates.Read("ion-processor-3d"))!;
         var refused = new List<string>();
 
-        // Where in the document the V's two halves are, so an error about either is caught
+        // Where in the document the V and its floor are, so an error about either is caught
         // whether or not its message names the electrode.
         var slotPaths = template["fields"]!.AsArray()
             .Select((field, f) => (field, f))
             .Where(x => x.field!["solve3d"] is not null)
             .SelectMany(x => x.field!["solve3d"]!["electrodes"]!.AsArray()
                 .Select((electrode, e) => (electrode, path: $"/fields/{x.f}/solve3d/electrodes/{e}")))
-            .Where(x => ((string)x.electrode!["name"]!).StartsWith("lpPullSlot", StringComparison.Ordinal))
+            .Where(x => ((string)x.electrode!["name"]!) is "lpPullSlotRight" or "lpPullSlotLeft" or "lpPullFloorBefore" or "lpPullFloorAfter")
             .Select(x => x.path)
             .ToList();
 
-        Assert.Equal(2, slotPaths.Count);
+        Assert.Equal(4, slotPaths.Count);
 
         for (var corner = 0; corner < 1 << names.Length; corner++)
         {
@@ -227,6 +247,7 @@ public sealed class IonProcessor3DTests
 
             refused.AddRange(validation.Errors
                 .Where(e => e.Constraint.Contains("lpPullSlot", StringComparison.Ordinal)
+                    || e.Constraint.Contains("lpPullFloor", StringComparison.Ordinal)
                     || slotPaths.Any(path => e.Path == path || e.Path.StartsWith(path + "/", StringComparison.Ordinal)))
                 .Select(e => $"{string.Join(", ", values)}: {e.Constraint}"));
         }
