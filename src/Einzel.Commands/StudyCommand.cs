@@ -1033,7 +1033,7 @@ public static class StudyCommand
             // The manifest vouches for the study as it does for one read from its file.
             inputHashes = new SortedDictionary<string, string>(inputHashes.ToDictionary(), StringComparer.Ordinal)
             {
-                [RunManifest.Portable(Path.GetRelativePath(project.Root, absolute))] = ContentHash.OfFile(absolute),
+                [RunManifest.Portable(Path.GetRelativePath(project.Root, absolute))] = ContentHash.OfInputFile(absolute),
             };
         }
 

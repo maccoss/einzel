@@ -196,7 +196,7 @@ public sealed class PlaneRecord
 
     /// <summary>The header of the crossings table.</summary>
     internal const string CsvHeader =
-        "plane,ion,crossing,direction,time_us,x_mm,y_mm,z_mm,vx_m_per_s,vy_m_per_s,vz_m_per_s,kinetic_energy_eV";
+        "plane,ion,crossing,direction,time_us,x_mm,y_mm,z_mm,vx_m_per_s,vy_m_per_s,vz_m_per_s,kinetic_energy_eV,charge";
 
     /// <summary>Every crossing as a row, numbers written so that they read back to the same value.</summary>
     internal IEnumerable<string> CsvRows(IonSpecies species)
@@ -209,7 +209,8 @@ public sealed class PlaneRecord
                 CultureInfo.InvariantCulture,
                 $"{Csv.Field(c.Plane)},{c.Ion},{c.Crossing},{c.Direction},{c.TimeSeconds * 1e6:R},"
                 + $"{c.State.Position.X * 1e3:R},{c.State.Position.Y * 1e3:R},{c.State.Position.Z * 1e3:R},"
-                + $"{c.State.Velocity.X:R},{c.State.Velocity.Y:R},{c.State.Velocity.Z:R},{EnergyEv(species, c.State):R}");
+                + $"{c.State.Velocity.X:R},{c.State.Velocity.Y:R},{c.State.Velocity.Z:R},{EnergyEv(species, c.State):R},"
+                + $"{Math.Round(species.ChargeSi / IonSpecies.ElementaryChargeSi):F0}");
         }
     }
 }

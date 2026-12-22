@@ -10086,6 +10086,51 @@ Two findings from Stage 1 that bear on the spec:
   it was. `TheVIsASimpleOutlineAtEveryCornerOfItsBounds` validates all 256 corners of the eight
   sizes; each guard removed, and the old bound put back, fails it.
 
+- **A run can start from the ions another run recorded (schema 0.35).** `source.recorded` names a run's
+  crossings table, a plane in it, and how the ions are moved and turned; each starts in its recorded
+  position and velocity at its recorded time, and `timeZero` says which time is this run's zero. So
+  a table of particles from anywhere is a source, and a flight can be cut in two at a plane. Forty
+  ions down a driven quadrupole and the same flight cut in two agree to 1.8e-13 us and 3.2e-13 mm,
+  the second half written along another axis included; 2.6 mm where the drive's phase is not carried
+  over. The table is an input of the run and is hashed into the manifest; the ion's mass and charge
+  are checked against its speeds and energies. Refused: a density, space charge, a magnetic field,
+  `einzel compare`, an ion that crosses the plane twice unless told which crossing, and a run that
+  would write over its own recording. The crossings table gained a `charge` column. Twenty-three
+  deliberate breaks, each failing a test, **three not at first** (a species' recording left out of the
+  manifest, a species' speed worked out from the first one's mass, and a density allowed: that test's
+  table was refused for another reason).
+
+  **A review found five more, all fixed.** A species could be given its population twice, on itself and
+  on its recording, and the two were believed in different places. Space charge and a magnet were let
+  through where every ion had the same recorded time. **A packet was refused for starting in metal by
+  where its mean was**, so ions recorded round a central electrode could not start round one: the ions
+  are asked now, some of them in metal is said on the run and all of them is refused. A table checked out
+  with other line endings made its results read as out of date. **And ion k of the second run met the
+  random draws ion k of the first had met**, both models leaving the gas's seed alone; the recording is
+  mixed into the second run's streams.
+  Twelve deliberate breaks, each failing a test.
+
+- **The Astral templates' mirrors were not focused in energy, and had been said to be since
+  September.** The board gap and two electrode voltages came from timing one reflection off the far
+  mirror of a layout in which that mirror lacked the back wall and the gap beside its first
+  electrode. With both mirrors as shipped the period fell 1.39 parts per million for each
+  electronvolt. One ion at 4 keV flies the same either way, and every check since had flown one ion;
+  the first packet, at room temperature, arrived 28.8 ns wide where 3.8 was left once its ions'
+  energies were taken out. Solved again on both mirrors: 42.0 mm, 0.9696 and 1.4673, level to 1.7
+  parts per million from 3900 to 4100 eV (8.8 on a mesh twice as fine), and the packet arrives 4.3
+  ns wide. The turning point stays at 336.05 mm, the flight time goes from 784.90 to 782.98 us
+  against 783.2 by the published arithmetic, and the potential on the axis comes closer to the
+  published figure. `AstralMirrorFocusTests` times each mirror by itself, with the old voltages as its
+  control (278 parts per million against 2.9). `docs/astral-log.md` section 81.
+
+  **A review asked whether the foil's voltages still fit, and they never had to what was claimed.** The
+  template said its sixteen fit the published law to 0.24 percent. As shipped they are 3.2 percent off it, the
+  right shape at 1.11 times the size, and 2.8 percent off with the old board gap, so the wider gap is not
+  the reason. The averaging was checked by flying the template with the foil and without, which agree
+  with it to 1.4 percent; the script behind the first claim was not kept, and its successor is
+  (`tools/astral-stripe`). The claim is corrected and the voltages are not changed: fitted afresh they give 25 oscillations in 806 to 826 us where the shipped ones give 24 in 783.
+  `docs/astral-log.md` section 82.
+
 - **An ion that turns round many times is drawn turning where it turned.** Found by Mike looking at a
   picture of the Astral, whose ions seemed to turn at every depth from half way down a mirror to its
   end. A drawn path was 256 points evenly spaced in time, five to a turn, so most turns had their tip

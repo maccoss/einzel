@@ -57,6 +57,13 @@ public static class IonCloud
         ArgumentOutOfRangeException.ThrowIfNegative(settings.EnergyFractionSpread);
         ArgumentOutOfRangeException.ThrowIfNegative(settings.DivergenceRadians);
 
+        // Ions another run recorded are launched as they were recorded: nothing is drawn.
+        if (settings.Recorded is { } recorded)
+        {
+            return [.. Enumerable.Range(0, settings.Ions)
+                .Select(ion => new PhaseState(recorded.PositionOf(ion), recorded.VelocityOf(ion)))];
+        }
+
         var states = new PhaseState[settings.Ions];
         var random = new Random(settings.Seed);
 
@@ -135,7 +142,8 @@ public static class IonCloud
     /// <param name="ion">The ion's index in the cloud.</param>
     /// <returns>
     /// Its time of birth in seconds, drawn evenly over the cloud's birth window; zero where
-    /// the cloud declares no window and every ion is born at once.
+    /// the cloud declares no window and every ion is born at once; and for ions another run
+    /// recorded, the time each was recorded.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="ion"/> is negative.</exception>
@@ -161,6 +169,11 @@ public static class IonCloud
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentOutOfRangeException.ThrowIfNegative(ion);
+
+        if (settings.Recorded is { } recorded)
+        {
+            return recorded.BirthOf(ion);
+        }
 
         return settings.BirthWindowSeconds > 0.0
             ? settings.BirthWindowSeconds * new Collisions.MemberRandom(settings.Seed, ion, BirthLeg).NextDouble()

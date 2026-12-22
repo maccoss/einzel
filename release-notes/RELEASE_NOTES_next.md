@@ -38,7 +38,18 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   time focus the paper measures at, by a study of the whole operating cycle that ships beside it in
   `tools/ion-processor-cycle`.
 
+- **A run can start from the ions another run recorded** (schema 0.35). A source's `recorded` block
+  names a crossings table and a plane, and says where to put them in this model and how to turn them;
+  each ion starts in its own state at its own time. So a trap and the analyzer it feeds can be two
+  models. The crossings table gains a `charge` column at its end.
+
 ## Bug Fixes
+- The `astral-3d` and `compact-astral-3d` templates' mirrors are focused in energy, as their notes
+  said they were. Their third and fourth electrodes' voltages and the board gap had been solved for a
+  layout with one unfinished mirror, and the period fell 1.4 parts per million for each electronvolt:
+  a packet with a real energy spread arrived seven times too wide. One ion's flight time moves by
+  0.2 percent. The mirror voltages are parameters now, `mirrorU1` to `mirrorU4`.
+
 - Pictures of an ion that turns round many times show each turn at its real depth. The path was drawn
   through too few points, which cut the tips off.
 

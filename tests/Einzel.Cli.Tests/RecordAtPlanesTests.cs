@@ -107,7 +107,7 @@ public sealed class RecordAtPlanesTests(ITestOutputHelper output) : IDisposable
         var rows = File.ReadAllLines(Path.Combine(_root, "results", "model.crossings.csv"));
 
         Assert.Equal(
-            "plane,ion,crossing,direction,time_us,x_mm,y_mm,z_mm,vx_m_per_s,vy_m_per_s,vz_m_per_s,kinetic_energy_eV",
+            "plane,ion,crossing,direction,time_us,x_mm,y_mm,z_mm,vx_m_per_s,vy_m_per_s,vz_m_per_s,kinetic_energy_eV,charge",
             rows[0]);
         Assert.Equal(5, rows.Length);
         Assert.StartsWith("mirrorEntrance,0,1,1,", rows[1], StringComparison.Ordinal);
