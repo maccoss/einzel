@@ -507,6 +507,13 @@ public static class FiguresOfMerit
     private static Core.Results.Measured? TurnAroundMeasured(
         CompiledModel model, Action<Core.Results.ValidityWarning>? report)
     {
+        // Recorded ions carry their thermal motion mixed with everything else that happened to
+        // them, so there is no part of their spread to call this.
+        if (model.Cloud.Recorded is not null)
+        {
+            return null;
+        }
+
         if (model.Cloud.TemperatureK <= 0.0)
         {
             var zero = Core.Units.Quantity.From(0.0, "ns");
@@ -2829,6 +2836,11 @@ public static class FiguresOfMerit
     private static double? TurnAround(
         CompiledModel model, Action<Core.Results.ValidityWarning>? report = null)
     {
+        if (model.Cloud.Recorded is not null)
+        {
+            return null;
+        }
+
         if (model.Cloud.TemperatureK <= 0.0)
         {
             // No temperature, no turn-around. Zero rather than null: it is a

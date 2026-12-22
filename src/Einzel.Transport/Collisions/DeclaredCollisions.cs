@@ -33,7 +33,9 @@ public static class DeclaredCollisions
     /// The gas, already resolved - imported fields read from the model's own directory.
     /// </param>
     /// <param name="species">The ion.</param>
-    /// <param name="declared">The gas block as the model declares it, for its seed.</param>
+    /// <param name="model">
+    /// The model, for its gas's seed and for the recording its ions start from, if they do.
+    /// </param>
     /// <param name="member">
     /// The ion's index in the declared cloud. A model with no cloud flies member zero, so
     /// a single-ion run and the first ion of a cloud are the same collisional history.
@@ -61,16 +63,30 @@ public static class DeclaredCollisions
     public static CollisionSampler? ForMember(
         BackgroundGas gas,
         IonSpecies species,
-        Core.Model.CompiledGas declared,
+        Core.Model.CompiledModel model,
         int member = 0,
         int leg = 0)
     {
         ArgumentNullException.ThrowIfNull(gas);
-        ArgumentNullException.ThrowIfNull(declared);
+        ArgumentNullException.ThrowIfNull(model);
 
         return gas.IsPresent
             ? new CollisionSampler(
-                gas, species.MassSi, species.ChargeSi, declared.Seed, member, leg)
+                gas, species.MassSi, species.ChargeSi, SeedOf(model), member, leg)
             : null;
     }
+
+    /// <summary>The seed a model's collision streams are made from.</summary>
+    /// <remarks>
+    /// The gas's own, unless the ions were recorded by another run: that run's gas ordinarily
+    /// has the same seed, and ion k here would meet the draws ion k met there. The recording's
+    /// own number is folded in, so a flight continued in a second model has new collisions, the
+    /// same ones each time it is run.
+    /// </remarks>
+    private static int SeedOf(Core.Model.CompiledModel model) => model.Cloud.Recorded is { } recorded
+        ? unchecked((int)(MemberRandom.Key(model.Gas.Seed, recorded.StreamKey, RecordedLeg) >> 32))
+        : model.Gas.Seed;
+
+    /// <summary>Marks a key made from a recording, which no sequence leg uses.</summary>
+    private const int RecordedLeg = -2;
 }

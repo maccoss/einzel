@@ -139,6 +139,21 @@ public static class ModeComparison
             });
         }
 
+        // Ions another run recorded each have a state and a time of their own, and a density is
+        // seeded from a cloud's widths.
+        if (model.Cloud.Recorded is not null)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.RegimeInvalid,
+                Path = "/source/recorded",
+                Constraint = "einzel compare runs the model in the diffusive mode as well as the "
+                    + "trajectory mode, and a density does not start from recorded ions",
+                Suggestion = "compare a copy of the model whose source is a cloud, or use "
+                    + "'einzel run' for the trajectory answer alone",
+            });
+        }
+
         // An electrode that collects is an arrival to the trajectory side and a named loss to
         // the diffusive side, which does not know of collectors. The two would be counting
         // different ions, and the difference would read as the modes disagreeing.

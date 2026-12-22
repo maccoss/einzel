@@ -10086,6 +10086,30 @@ Two findings from Stage 1 that bear on the spec:
   it was. `TheVIsASimpleOutlineAtEveryCornerOfItsBounds` validates all 256 corners of the eight
   sizes; each guard removed, and the old bound put back, fails it.
 
+- **A run can start from the ions another run recorded (schema 0.35).** `source.recorded` names a run's
+  crossings table, a plane in it, and how the ions are moved and turned; each starts in its recorded
+  position and velocity at its recorded time, and `timeZero` says which time is this run's zero. So
+  a table of particles from anywhere is a source, and a flight can be cut in two at a plane. Forty
+  ions down a driven quadrupole and the same flight cut in two agree to 1.8e-13 us and 3.2e-13 mm,
+  the second half written along another axis included; 2.6 mm where the drive's phase is not carried
+  over. The table is an input of the run and is hashed into the manifest; the ion's mass and charge
+  are checked against its speeds and energies. Refused: a density, space charge, a magnetic field,
+  `einzel compare`, an ion that crosses the plane twice unless told which crossing, and a run that
+  would write over its own recording. The crossings table gained a `charge` column. Twenty-three
+  deliberate breaks, each failing a test, **three not at first** (a species' recording left out of the
+  manifest, a species' speed worked out from the first one's mass, and a density allowed: that test's
+  table was refused for another reason).
+
+  **A review found five more, all fixed.** A species could be given its population twice, on itself and
+  on its recording, and the two were believed in different places. Space charge and a magnet were let
+  through where every ion had the same recorded time. **A packet was refused for starting in metal by
+  where its mean was**, so ions recorded round a central electrode could not start round one: the ions
+  are asked now, some of them in metal is said on the run and all of them is refused. A table checked out
+  with other line endings made its results read as out of date. **And ion k of the second run met the
+  random draws ion k of the first had met**, both models leaving the gas's seed alone; the recording is
+  mixed into the second run's streams.
+  Twelve deliberate breaks, each failing a test.
+
 - **The Ion Processor cycle's peak widths are the turn-around time, and nothing guessed about the
   slot changes them.** The study in `tools/ion-processor-cycle` had m/z 195 about half as wide
   again as the paper's deconvolved peak, with the mesh, the gas and several guessed sizes all

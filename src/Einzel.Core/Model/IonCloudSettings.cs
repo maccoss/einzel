@@ -122,9 +122,24 @@ public sealed record IonCloudSettings
     /// </remarks>
     public double DivergenceRadians { get; init; }
 
+    /// <summary>
+    /// The ions another run recorded, which this cloud is, or null for a cloud drawn from the
+    /// numbers above.
+    /// </summary>
+    /// <remarks>
+    /// Where it is set nothing is drawn: every ion starts in its own recorded state at its own
+    /// recorded time, <see cref="Ions"/> is how many there are, and the spreads above are the
+    /// packet's own, measured, for the diagnostics that ask how large a packet is.
+    /// </remarks>
+    public RecordedIons? Recorded { get; init; }
+
+    /// <summary>When the last ion may be born, in seconds; zero where all are born at once.</summary>
+    public double LastBirthSeconds => Recorded?.LastBirthSeconds ?? BirthWindowSeconds;
+
     /// <summary>Whether this describes more than a single ion on the axis.</summary>
     public bool IsCloud =>
         Ions > 1
+        || Recorded is not null
         || TemperatureK > 0.0
         || TransverseSpreadM > 0.0
         || LongitudinalSpreadM > 0.0
