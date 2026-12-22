@@ -10085,3 +10085,12 @@ Two findings from Stage 1 that bear on the spec:
   height (a division by zero). At the template's own values none binds, so its geometry is what
   it was. `TheVIsASimpleOutlineAtEveryCornerOfItsBounds` validates all 256 corners of the eight
   sizes; each guard removed, and the old bound put back, fails it.
+
+- **An ion that turns round many times is drawn turning where it turned.** Found by Mike looking at a
+  picture of the Astral, whose ions seemed to turn at every depth from half way down a mirror to its
+  end. A drawn path was 256 points evenly spaced in time, five to a turn, so most turns had their tip
+  cut off, each differently. Points that stand off the drawn line by more than a fifth of a percent
+  of the path's size are kept as well now, the farthest first, up to twice the points asked for.
+  Fifty turns between two uniform fields are drawn at 0.988 to 1.000 of their depth, where they
+  were at 0.825 to 1.000. A path the even points already draw is the one it was, and no flight or
+  number changes.
