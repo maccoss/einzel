@@ -2,7 +2,7 @@
 
 Usage, from the repository root:
 
-    python tools/ion-processor-cycle/queue.py <run-folder> <queue-file> <einzel executable>
+    python tools/ion-processor-cycle/run_queue.py <run-folder> <queue-file> <einzel executable>
 
 Each line of the queue file is a name and the options gen_cycle.py takes, separated by spaces:
 

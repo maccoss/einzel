@@ -10085,3 +10085,23 @@ Two findings from Stage 1 that bear on the spec:
   height (a division by zero). At the template's own values none binds, so its geometry is what
   it was. `TheVIsASimpleOutlineAtEveryCornerOfItsBounds` validates all 256 corners of the eight
   sizes; each guard removed, and the old bound put back, fails it.
+
+- **The Ion Processor cycle's peak widths are the turn-around time, and nothing guessed about the
+  slot changes them.** The study in `tools/ion-processor-cycle` had m/z 195 about half as wide
+  again as the paper's deconvolved peak, with the mesh, the gas and several guessed sizes all
+  possible reasons. A day of runs settled those. A mesh twice as fine in every direction leaves the
+  time focus at -9 kV (0.194 against 0.197 ns rms) and the full cycles inside their scatter (m/z 195
+  1.81 against 2.06 ns, m/z 524 3.43 against 3.46). At 384 ions a point, one to six times Figure
+  4's gas, two stem widths, two side gaps and two longer settles give 1.81 to 2.34 ns around a
+  starting 1.87: none narrows it. Switching the RF off later than its voltage peak widens it
+  steadily, to 2.71 ns at the zero crossing the paper says it uses.
+
+  **The floor is thermal.** A packet of no size at 300 K, extracted alone, gives 1.99 / 3.26 /
+  5.55 ns at m/z 195 / 524 / 1522, as the square root of mass, and the full cycles sit on it. The
+  paper's m/z 524 and 1522 agree; its m/z 195 at 1.22 ns is under what 300 K allows in the model's
+  extraction field, and a field strong enough for it would make the other two too narrow. Why is
+  open. The field is this model's, on guessed electrode shapes.
+
+  `run_queue.py` runs a list of cycles in turn and logs each. It was first called `queue.py`,
+  which Python would have imported in place of its own `queue` module for every script in that
+  folder. Hand-run studies, in no test; no engine code and no template changed.

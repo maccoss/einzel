@@ -225,7 +225,7 @@ open, then 1.15 ms of cooling with it at `gate` (10 V).
 
 ## Refining the model (2026-12-21)
 
-Run with `queue.py`, which works through a list of models one after another and logs each, on
+Run with `run_queue.py`, which works through a list of models one after another and logs each, on
 the template as merged (the V and the 4.5 mm tooth built in). Each full cycle takes about 18
 minutes for 384 ions on the template's mesh.
 
@@ -269,6 +269,14 @@ cycle later:
 Monotone, and larger than the scatter. The paper says it switches off at a zero crossing; either its
 phase is counted on another waveform than the model's, or something makes a zero better in the
 instrument that the model does not have.
+
+**A few percent of the ions arrive late, and gas during the extraction is the likely reason.** Counting
+arrivals more than 5 ns after the median: 1.4 / 3.8 / 4.3 / 7.3 percent at 1 / 2.2 / 4 / 6 times
+Figure 4's curve, up to about 150 ns late, and none that early in any of the fifteen scans. They
+rise with the gas, which is what a collision on the way out would do; no run with the gas switched
+off at the pulse was made to prove it. They do not touch the peak's width, but they are why the
+plain standard deviation of the arrivals is 4 to 12 ns and why the plain 6 sigma along the axis
+overstates the packet: without them m/z 195 at 1000 V is about 0.5 mm long, not 2.5.
 
 **What the model's width is: the turn-around time of ions at room temperature.** A packet with no
 size at all, at rest on average but at 300 K, extracted with the paper's +/-500 V and the stack at
