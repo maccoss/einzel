@@ -46,7 +46,8 @@ name = model["name"]
 
 # The pulse is the start of the last phase.
 units = {"us": 1.0, "ms": 1000.0, "ns": 0.001}
-pulse = sum(ph["duration"]["value"] * units[ph["duration"]["unit"]] for ph in model["sequence"][:-1])
+# An extraction alone (extractOnly=1) has no sequence: the pulse is on from the start.
+pulse = sum(ph["duration"]["value"] * units[ph["duration"]["unit"]] for ph in model.get("sequence", [])[:-1])
 
 result = model_path.parent.parent / "results" / f"{name}.result.json"
 if not result.exists():

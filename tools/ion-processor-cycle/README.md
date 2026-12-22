@@ -222,3 +222,72 @@ during injection: a heavy ion entering at 10 eV loses about 4 percent of its ene
 makes some 13 collisions crossing the region, and comes back from its far end with about 6 eV.
 So the generator now closes the entrance as soon as injection ends: 350 µs of injection with it
 open, then 1.15 ms of cooling with it at `gate` (10 V).
+
+## Refining the model (2026-12-21)
+
+Run with `queue.py`, which works through a list of models one after another and logs each, on
+the template as merged (the V and the 4.5 mm tooth built in). Each full cycle takes about 18
+minutes for 384 ions on the template's mesh.
+
+**The mesh is not what the results rest on.** The same runs on a mesh twice as fine in every
+direction (`set.cellSize=0.2`: 0.125 x 0.106 x 0.183 mm, the slot about six cells across instead
+of three; about three times the cost):
+
+| | template's mesh | twice as fine |
+| --- | --- | --- |
+| plate voltage at the time focus, 0.1 mm packet at rest | -9 kV, 0.197 ns rms | -9 kV, 0.194 ns rms |
+| m/z 195, 1000 V, full cycle, 192 ions | 2.06 ns | 1.81 ns |
+| m/z 524, 1000 V, full cycle, 192 ions | 3.46 ns | 3.43 ns |
+
+The arrival time itself moves by about 14 ns of 1.5 us, which no width depends on. The finer
+mesh warns of a face beside a plane of its nodes (`mesh.face-beside-node-plane`); the template's
+mesh does not. **And the scatter between runs is larger than the earlier tables allowed for**:
+m/z 524 at 1000 V gave 2.81 ns with 96 ions and 3.46 ns with 192, so the scans below use 384.
+
+**Nothing about the gas or the guessed sizes near the slot narrows m/z 195.** At 1000 V with the
+RF switched off at its peak, 384 ions a point:
+
+| change | peak FWHM |
+| --- | --- |
+| as set up (`lpScale=2.2`, 4.5 mm stem, 0.6 mm split, 2.5 ms settle) | 1.87 ns |
+| gas 1 / 4 / 6 times Figure 4's curve | 1.98 / 1.92 / 2.25 ns |
+| inner auxiliary stem 2.5 / 3.5 mm | 1.93 / 2.05 ns |
+| gap between the split side electrodes 0.4 / 0.9 mm | 1.81 / 2.28 ns |
+| 2.5 / 5 ms more settling | 1.86 / 2.34 ns |
+
+Differences of 0.1 to 0.2 ns are inside the scatter. More gas and a wider split widen the peak;
+nothing narrows it.
+
+**When the RF is switched off matters, and the zero crossing is the worst place.** Fractions of a
+cycle after a peak of the RF voltage (cos 2 pi f t), the top and bottom first and the sides half a
+cycle later:
+
+| switched off at | 0 (peak) | 0.05 | 0.10 | 0.15 | 0.20 | 0.25 (zero) |
+| --- | --- | --- | --- | --- | --- | --- |
+| m/z 195, 1000 V | 1.87 ns | 2.06 | 2.32 | 2.52 | 2.69 | 2.71 ns |
+
+Monotone, and larger than the scatter. The paper says it switches off at a zero crossing; either its
+phase is counted on another waveform than the model's, or something makes a zero better in the
+instrument that the model does not have.
+
+**What the model's width is: the turn-around time of ions at room temperature.** A packet with no
+size at all, at rest on average but at 300 K, extracted with the paper's +/-500 V and the stack at
+its focus (`extractOnly=1`, 400 ions):
+
+| m/z | turn-around alone | full cycle, RF off at a peak | paper, deconvolved |
+| --- | --- | --- | --- |
+| 195 | 1.99 ns | 1.87 ns (1000 V) | 1.22 to 1.75 ns |
+| 524 | 3.26 ns | 2.81 to 3.46 ns (1000 V) | 2.3 to 3.0 ns |
+| 1522 | 5.55 ns | 4.77 to 5.82 ns (7.5 ms settle) | 4.9 to 5.65 ns |
+
+The three go exactly as the square root of the mass (1 : 1.64 : 2.79), as a turn-around time must,
+and the full cycles sit on them: the packet's size along the extraction is already focused away, and
+what is left is how fast each ion happened to be moving when the pulse came. So the model is at its
+floor. The paper's widths do not scale that way: 1 : 2.1 : 4.3 from its deconvolved values. With the
+extraction field at the ions that the model has (about 2.7 x 10^5 V/m, from the first row), m/z 524
+and 1522 agree with the paper and m/z 195 comes out below what any ion at 300 K can give in that
+field. A stronger field narrows all three together, so no one field fits all three. What would:
+a light ion colder than the gas, which cooling in nitrogen cannot give; a detector response that is
+not removed in quadrature the way the paper's deconvolution assumes, which matters most for the
+narrowest peak; or the light ions' field at extraction being stronger than the heavy ions', which
+nothing in this model distinguishes.
