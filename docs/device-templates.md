@@ -32,7 +32,7 @@ physics or the abstraction is wrong, and almost always the second.
 | `astral-mirror` | A cross-section study of one mirror of the published Thermo Astral analyzer at its published potentials (Stewart 2024): five electrodes, one grounded, one strongly accelerating for spatial focusing, three reflecting. The electrode *lengths* are in no paper and are this model's own reconstruction. The instrument is `astral-3d` |
 | `tims-front-end` | The analyzer with Hernandez's entrance funnel and gate in front of it: a 50 mm funnel tapering 26 to 8 mm with plate-alternating RF delivers a wide packet to the tunnel's own balance point at 99.8 percent, and the fill-trap-ramp sequence runs as phases |
 | `tims-analyzer` | The separating tunnel of a trapped ion mobility spectrometer, which is the Bruker timsTOF analyzer: 27 rings over 46 mm of 8 mm bore, holding ions still against a 50 m/s counterflow while a quadrupolar RF on the ring segments — entering as its pseudopotential, 1.27 of a hyperbolic quadrupole by the solved cross-section — holds them off the bore. Each mobility parks at its own position, which is the elution relation `E_e = v_g / K`, and a ramped phase elutes them in mobility order |
-| `astral-3d` | The whole published analyzer: two elongated mirrors facing each other across a 41.43 mm board gap, ions oscillating between them while drifting along their length, the mirrors **converging** so the drift decelerates and reverses. Modeled entirely from public information |
+| `astral-3d` | The whole published analyzer: two elongated mirrors facing each other across a 42.0 mm board gap, ions oscillating between them while drifting along their length, the mirrors **converging** so the drift decelerates and reverses. Modeled entirely from public information |
 | `compact-astral-3d` | **The compact analyzer this project is designing**: `astral-3d` at a chosen scale, one fifth as shipped, as a complete three-dimensional instrument. Generated from `astral-3d.json`, with every published length kept beside the one scale that multiplies it, so it is exactly similar rather than approximately - the compact solve is the full-size discrete problem node for node, and every flight time is the full-size one times the scale |
 
 They **share no code at all**. They name the same electrode primitives in
@@ -698,7 +698,7 @@ to the published time-of-flight curve. It recovers R ≈ 180,000 from the mirror
 the residual against the published curve turned out to be the board gap and almost nothing
 else.
 
-`astral-3d` is the whole analyzer: two elongated mirrors across a 41.43 mm board gap, ions
+`astral-3d` is the whole analyzer: two elongated mirrors across a 42.0 mm board gap, ions
 oscillating between them while drifting along their length. Two things about it are worth
 knowing before reading its numbers.
 
@@ -723,20 +723,23 @@ published injection angle:
 
 | | model | published |
 | --- | --- | --- |
-| drift reversal | **336.06 mm** | 310-360 mm, mean 335 |
+| drift reversal | **336.05 mm** | 310-360 mm, mean 335 |
 | oscillations | **12 out, 24 in all** (24 reflections out) | 12-13 out, 24-26 in all |
-| half-oscillation | 16.296 us, so `L_eff` 640.3 mm | 641 mm |
-| flight time | **784.90 us** at the shipped foil mesh; about 775 mesh-converged (below) | 783.2 us by `2 K L_eff / v` at K = 24; ~779 reported |
+| half-oscillation | 16.360 us, so `L_eff` 642.8 mm | 641 mm |
+| flight time | **782.98 us** at the shipped foil mesh; about a percent less mesh-converged (below) | 783.2 us by `2 K L_eff / v` at K = 24; ~779 reported |
 | tilt term | 0.8299 | 0.84 |
 
 The tilt on its own reverses at 404 mm; the published stripe shape brings it to 336. Sixteen
 per-slice bases fit the published law to a residual of 0.23 percent. The register test
-expects the K = 24 arithmetic at 2 percent, which the model meets - at 0.2 percent on the
-shipped mesh and about 1 percent mesh-converged - while lying 3.8 percent below the K = 25
+expects the K = 24 arithmetic at 2 percent, which the model meets on the
+shipped mesh and about 1 percent off mesh-converged - while lying 4 percent below the K = 25
 value of 815.8 us, so it pins the oscillation count and not only the period. **The agreement
 is not finer than a percent, whatever the table once said**: the next section is why.
 
 ### Where the foil's mesh sits moves the flight time
+
+*(Measured with the mirror voltages and gap this template carried before 2026-12-22, whose flight
+was 784.90 us. What it says about the foil's mesh does not rest on them.)*
 
 These figures were 786.44 us and 336.15 mm until the compact analyzer was generated from this
 template, and **the first of them was a coin toss**. The sixteen foil slices hold sixteen
@@ -808,14 +811,23 @@ depths, which is what every earlier mirror number here rested on - closes the co
 
 | | model | published |
 | --- | --- | --- |
-| resolving power over +/-2.5 percent | **120,000 to 220,000** | ~180,000, integrated slope |
-| period slope amplitude, 3900-4100 eV | +/-0.034 ppm/eV | +/-0.035 |
-| effective drift `L_eff` | 646.2 mm | 641 mm |
-| on-axis potential, 16 points | 0.159 kV rms | read off the figure |
+| resolving power over +/-2.5 percent | **300,000** at the shipped 0.5 mm cells, 57,000 at 0.25 with the same voltages | ~180,000, integrated slope |
+| period, 3900-4100 eV | level to 1.7 parts per million; 8.8 at 0.25 mm | slope +/-0.035 ppm/eV |
+| effective drift `L_eff` | 642.8 mm | 641 mm |
+| on-axis potential, 16 points | 0.135 kV rms | read off the figure |
 
-The range on R is a first-order residual at the 1e-4 level, which is the floor of this solve,
-this mesh and a five-point quartic fit; the published curve itself carries a first-order term
-of about -1e-4. **The published mirror and this one are the same mirror to within that.**
+What the mesh leaves is a first-order term of 0.05 ppm an eV, which a real packet of 15 eV
+feels as under one part per million.
+
+**Until 2026-12-22 this section claimed that and the template did not do it.** Its gap and
+voltages (41.43 mm, 0.9740, 1.4815) had been solved by timing one reflection off the far mirror
+of a layout in which only the near mirror had been given the back wall and the gap beside
+electrode 0. The template has both in both, and there the period falls 1.39 ppm for every
+electronvolt: level to 280 ppm where the claim was a few. One ion at 4 keV flies the same
+either way, so every single-ion check passed. It was found by flying a packet at room temperature,
+whose 13 eV of energy spread came out as a peak 29 ns wide where 4 is left once the mirrors are
+focused (`docs/astral-log.md` section 81). `AstralMirrorFocusTests` now times each mirror by
+itself, with the old voltages as its control.
 
 ### What is published, what is drawn, and what this model solves for
 
@@ -828,12 +840,12 @@ move if a better source turned up.
 | electrode count, order and positions | published graphically, as blocks in a figure | used as drawn |
 | drift length, tilt, injection angle, acceleration voltage | published | used as published |
 | on-axis potential, period-slope curve | published graphically | used as **checks**, never fitted to |
-| board gap | **not published** | **solved**, 41.43 mm |
-| `U3`, `U4` | published, in the same table | **solved**: 0.9740 against 0.916, 1.4815 against 1.503 |
+| board gap | **not published** | **solved**, 42.0 mm |
+| `U3`, `U4` | published, in the same table | **solved**: 0.9696 against 0.916, 1.4673 against 1.503 (`mirrorU3`, `mirrorU4`) |
 
 **The template declares this rather than only describing it.** Every parameter carries a
-`provenance` and, where that makes a claim, the source it rests on: 3 published, 13 drawn off
-the figure, 18 fitted, and 29 the model's own choices. A run reports the guesses and the
+`provenance` and, where that makes a claim, the source it rests on: 5 published, 13 drawn off
+the figure, 20 fitted, and the rest the model's own choices. A run reports the guesses and the
 fitted values on the result, so a number quoted out of this model arrives with what it rests
 on attached.
 
@@ -841,7 +853,7 @@ Three solved numbers, and the two voltages move by 6 and 2 percent in a table th
 has one sign printed wrong. They are solved against the design paper's own stated condition -
 the drift period stationary at 4000 eV and at 4000 +/- 100 - and not against anything this
 model produced. The on-axis potential is then a check the solve never saw, and it improves
-from 0.400 kV rms to 0.159 at the solution.
+from 0.400 kV rms to 0.135 at the solution.
 
 **A geometric fit was tried for the electrode edges and then removed.** Putting them back
 where the figure draws them changes the voltages by less than a part in a thousand and the
@@ -889,8 +901,8 @@ same device, and would look like one that works worse.
 
 | | full size | compact, 0.2 | compact ÷ (full × 0.2) |
 | --- | --- | --- | --- |
-| flight time | 784.9047 us | 156.9809 us | **0.99999998**, the integrator's tolerance |
-| drift reversal | 336.061 mm | 67.212 mm | 0.999998, the resolution of the trajectory samples |
+| flight time | 782.9782 us | 156.5956 us | **1.00000001**, the integrator's tolerance |
+| drift reversal, at the mid-plane | 336.048 mm | 67.210 mm | 1.0000 |
 | foil mesh, 257 x 17 x 257 | | | **0 nodes and 0 of 244,166 cut links differ** |
 | mirror meshes, 2049 x 129 each | | | **0 nodes and 0 of 7,664 cut links differ** |
 

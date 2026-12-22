@@ -39,6 +39,12 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   `tools/ion-processor-cycle`.
 
 ## Bug Fixes
+- The `astral-3d` and `compact-astral-3d` templates' mirrors are focused in energy, as their notes
+  said they were. Their third and fourth electrodes' voltages and the board gap had been solved for a
+  layout with one unfinished mirror, and the period fell 1.4 parts per million for each electronvolt:
+  a packet with a real energy spread arrived seven times too wide. One ion's flight time moves by
+  0.2 percent. The mirror voltages are parameters now, `mirrorU1` to `mirrorU4`.
+
 
 - The crosses that mark where each flight stopped are a few pixels across at every zoom. They were
   sized from the whole instrument, so on a long device they were wider than its bore and hid the

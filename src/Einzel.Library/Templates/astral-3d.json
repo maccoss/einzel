@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.10",
   "name": "astral-3d",
-  "description": "The Thermo Astral analyzer: an asymmetric-track multi-reflection time-of-flight instrument, modeled entirely from published information. Two elongated mirrors face each other across a 41.43 mm board gap; ions oscillate between them while drifting along their length, and the mirrors converge slightly so the drift decelerates and reverses. Each mirror is a two-dimensional cross-section whose extrusion axis is tilted by half the convergence, which makes the field anisotropy Ez/Ex exactly tan(alpha) instead of a quantity no affordable three-dimensional mesh can resolve - see docs/astral-log.md sections 12 and 13. The two solves carry one mirror at potential with the other grounded, which is the ordinary basis decomposition and therefore exact. The third element is the ion foil: a volume solve carrying the four plates carrying sixteen slice biases fitted to the published drift pseudopotential with every mirror strip grounded, which is the basis field psi_foil. The tilt supplies a0 = 0.84 of the drift pseudopotential and the stripe the remaining 0.16, which Grinfeld et al. give in closed form; an earlier revision of this template said the tilt was only 31 to 38 percent of what was needed, and that was an artifact of a tilt baseline wrong by a factor of two. Measured here at a0 = 0.8504 against the published 0.83999. The mirror electrodes are placed from the design paper's Fig. 1 (five per mirror, with gaps, electrode 0 grounded) and carry the crowd-control paper's Table 1 voltages with the sign of U2 corrected to positive; the board gap, U3 and U4 are solved for the design paper's own three-point condition - the drift period stationary at 4000 eV and at 4000 plus or minus 100 - giving a 41.43 mm gap, U3 0.9740 against the table's 0.916 and U4 1.4815 against 1.503. There the mirror reproduces the published period-slope curve, and the published on-axis potential to 0.159 kV rms at sixteen points, which is a check the solve never saw. See docs/astral-log.md sections 58-65.",
+  "description": "The Thermo Astral analyzer: an asymmetric-track multi-reflection time-of-flight instrument, modeled entirely from published information. Two elongated mirrors face each other across a 41.43 mm board gap; ions oscillate between them while drifting along their length, and the mirrors converge slightly so the drift decelerates and reverses. Each mirror is a two-dimensional cross-section whose extrusion axis is tilted by half the convergence, which makes the field anisotropy Ez/Ex exactly tan(alpha) instead of a quantity no affordable three-dimensional mesh can resolve - see docs/astral-log.md sections 12 and 13. The two solves carry one mirror at potential with the other grounded, which is the ordinary basis decomposition and therefore exact. The third element is the ion foil: a volume solve carrying the four plates carrying sixteen slice biases fitted to the published drift pseudopotential with every mirror strip grounded, which is the basis field psi_foil. The tilt supplies a0 = 0.84 of the drift pseudopotential and the stripe the remaining 0.16, which Grinfeld et al. give in closed form; an earlier revision of this template said the tilt was only 31 to 38 percent of what was needed, and that was an artifact of a tilt baseline wrong by a factor of two. Measured here at a0 = 0.8504 against the published 0.83999. The mirror electrodes are placed from the design paper's Fig. 1 (five per mirror, with gaps, electrode 0 grounded) and carry the crowd-control paper's Table 1 voltages with the sign of U2 corrected to positive; the board gap, U3 and U4 are solved for the design paper's own three-point condition - the drift period stationary at 4000 eV and at 4000 plus or minus 100 - giving a 42.0 mm gap, U3 0.9696 against the table's 0.916 and U4 1.4673 against 1.503. There the period is level to 1.7 parts per million from 3900 to 4100 eV, and the on-axis potential is the published one to 0.135 kV rms at sixteen points, which is a check the solve never saw. See docs/astral-log.md sections 58-65 and 81.",
   "parameters": {
     "ionEnergy": {
       "value": 4000.0,
@@ -54,13 +54,49 @@
       "description": "Cap plate to cap plate. 720 puts the cap 360 mm from the mid-plane, 5 mm past electrode 4. The effective mirror separation the paper quotes (641 mm) is set by the electrode positions and voltages, not by the cap, and measures 656 at this geometry - 2.3 percent long, section 65."
     },
     "boardGap": {
-      "value": 41.43,
+      "value": 42.0,
       "unit": "mm",
       "minimum": 5.0,
       "maximum": 120.0,
-      "description": "Distance between the two mirror boards across the beam. Published in neither paper. One of the three unknowns solved for the published three-point focusing condition (c1 = 0, c3 = 0, c2 = -1.25e-3 c4; handoff sections 70-71) together with U3 and U4, on a layout whose back wall and electrode-0 gap are read off the figure. It is also the gap at which a voltage fit to the published on-axis potential reproduced U1 to 1 percent (section 62). Two routes, one number.",
+      "description": "Distance between the two mirror boards across the beam. Published in neither paper. One of the three unknowns solved, with mirrorU3 and mirrorU4, for the design paper's condition that the drift period is stationary at three energies. It was 41.43 mm until a packet was flown through the analyzer: that solve had timed one reflection off a mirror without the back wall and the gap beside electrode 0 that both mirrors here have, and the period fell 1.4 ppm an eV (docs/astral-log.md section 81). A gap 0.6 mm less at its own best voltages leaves the period uneven over the window by 12 ppm where this one leaves 1.7.",
       "provenance": "fitted",
-      "source": "solved for the design paper's own three-point condition: the drift period stationary at 4000 eV and at 4000 +/- 100"
+      "source": "solved for the design paper's own three-point condition: the drift period stationary at 3900, 4000 and 4100 eV, on both mirrors"
+    },
+    "mirrorU1": {
+      "value": -1.840,
+      "unit": "1",
+      "minimum": -3.0,
+      "maximum": 0.0,
+      "description": "Electrode 1, the accelerating lens, as a fraction of the beam potential.",
+      "provenance": "published",
+      "source": "Stewart et al. 2024 (J. Mass Spectrom. 59(4):e5006), Table 1"
+    },
+    "mirrorU2": {
+      "value": 1.158,
+      "unit": "1",
+      "minimum": 0.0,
+      "maximum": 3.0,
+      "description": "Electrode 2, as a fraction of the beam potential.",
+      "provenance": "published",
+      "source": "Stewart et al. 2024, Table 1, with its sign taken as positive: the published on-axis potential needs it so"
+    },
+    "mirrorU3": {
+      "value": 0.9696,
+      "unit": "1",
+      "minimum": 0.0,
+      "maximum": 3.0,
+      "description": "Electrode 3, as a fraction of the beam potential. The table gives 0.916.",
+      "provenance": "fitted",
+      "source": "solved, with boardGap, for the design paper's condition that the drift period is stationary at 3900, 4000 and 4100 eV: both mirrors, 0.5 mm cells, no tilt and no foil"
+    },
+    "mirrorU4": {
+      "value": 1.4673,
+      "unit": "1",
+      "minimum": 0.0,
+      "maximum": 3.0,
+      "description": "Electrode 4, the reflector, and the back wall it wraps into, as a fraction of the beam potential. The table gives 1.503.",
+      "provenance": "fitted",
+      "source": "solved, with boardGap, for the design paper's condition that the drift period is stationary at 3900, 4000 and 4100 eV: both mirrors, 0.5 mm cells, no tilt and no foil"
     },
     "boardThickness": {
       "value": 4.0,
@@ -619,7 +655,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "-1.840 * ionEnergy",
+              "expression": "mirrorU1 * ionEnergy",
               "unit": "V"
             }
           },
@@ -643,7 +679,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "-1.840 * ionEnergy",
+              "expression": "mirrorU1 * ionEnergy",
               "unit": "V"
             }
           },
@@ -667,7 +703,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "1.158 * ionEnergy",
+              "expression": "mirrorU2 * ionEnergy",
               "unit": "V"
             }
           },
@@ -691,7 +727,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "1.158 * ionEnergy",
+              "expression": "mirrorU2 * ionEnergy",
               "unit": "V"
             }
           },
@@ -715,7 +751,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "0.9740 * ionEnergy",
+              "expression": "mirrorU3 * ionEnergy",
               "unit": "V"
             }
           },
@@ -739,7 +775,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "0.9740 * ionEnergy",
+              "expression": "mirrorU3 * ionEnergy",
               "unit": "V"
             }
           },
@@ -763,7 +799,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "1.4815 * ionEnergy",
+              "expression": "mirrorU4 * ionEnergy",
               "unit": "V"
             }
           },
@@ -787,7 +823,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "1.4815 * ionEnergy",
+              "expression": "mirrorU4 * ionEnergy",
               "unit": "V"
             }
           },
@@ -1051,7 +1087,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "1.4815 * ionEnergy",
+              "expression": "mirrorU4 * ionEnergy",
               "unit": "V"
             }
           },
@@ -1186,7 +1222,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "-1.840 * ionEnergy",
+              "expression": "mirrorU1 * ionEnergy",
               "unit": "V"
             }
           },
@@ -1210,7 +1246,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "-1.840 * ionEnergy",
+              "expression": "mirrorU1 * ionEnergy",
               "unit": "V"
             }
           },
@@ -1234,7 +1270,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "1.158 * ionEnergy",
+              "expression": "mirrorU2 * ionEnergy",
               "unit": "V"
             }
           },
@@ -1258,7 +1294,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "1.158 * ionEnergy",
+              "expression": "mirrorU2 * ionEnergy",
               "unit": "V"
             }
           },
@@ -1282,7 +1318,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "0.9740 * ionEnergy",
+              "expression": "mirrorU3 * ionEnergy",
               "unit": "V"
             }
           },
@@ -1306,7 +1342,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "0.9740 * ionEnergy",
+              "expression": "mirrorU3 * ionEnergy",
               "unit": "V"
             }
           },
@@ -1330,7 +1366,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "1.4815 * ionEnergy",
+              "expression": "mirrorU4 * ionEnergy",
               "unit": "V"
             }
           },
@@ -1354,7 +1390,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "1.4815 * ionEnergy",
+              "expression": "mirrorU4 * ionEnergy",
               "unit": "V"
             }
           },
@@ -1642,7 +1678,7 @@
               "unit": "mm"
             },
             "potential": {
-              "expression": "1.4815 * ionEnergy",
+              "expression": "mirrorU4 * ionEnergy",
               "unit": "V"
             }
           }

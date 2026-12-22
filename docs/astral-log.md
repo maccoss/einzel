@@ -6193,3 +6193,52 @@ equals the upper side with its boundary nodes in the other state.
 **The engine check is built** (`mesh.node-on-shared-face`, SPEC.md Amendment 56) and reports
 this geometry with the shift removed as **180 arms and 0 nodes**. Specified as a check on
 nodes alone, which is how section 79 described the defect, it reported the template clean.
+
+## 81. The first packet, and the mirror that had never been tuned
+
+Every check before this one flew single ions. This is the first of a whole packet, started from a
+table of ions (a `recorded` source, schema 0.35). 100 ions of m/z 524.3 at 300 K, extracted from a point-like
+cloud at 4 keV, made all 50 passes
+of the mid-plane and came back together along the drift at pass 45, 2.3 mm wide, which is the
+foil and the tilt doing what the design paper says they do for a thermal spread of angles. Its
+arrival peak was **28.8 ns wide, a resolving power of 13,000**, and least squares said where that
+came from: 3.8 ns was left with the ions' energy taken out, and taking out the drift angle
+changed nothing.
+
+**The mirrors were not focused in energy.** The period of the shipped template fell 1.39 ppm for
+every electronvolt at 4 keV, level to 282 ppm over 3900 to 4100 eV, where section 73 records
+0.03 ppm an eV and a resolving power of 120,000. Not the mesh (-1.47 at 0.25 mm), not the foil
+(-1.41 without it), not the tilt (-1.38 without it), and not the engine: the build of
+2026-09-05 gives the same period to nine digits.
+
+**What section 73 solved was another mirror.** Its flights left the mid-plane toward the far
+mirror and stopped when they came back to it, so they timed one reflection off the far mirror
+alone; and its layout had put the back wall and the gap between electrodes 0 and 1 on the *near*
+mirror and not on the far one. The far mirror as it was then, without either, is what 41.43 mm,
+0.9740 and 1.4815 focus. The template carries both on both. Checked: with the wall and the gap
+taken off the far mirror again, and the mirror separation of that layout, a whole period falls
+0.75 ppm an eV - about half, as one mirror focused and one not must.
+
+Solved again, both mirrors, whole periods, 0.5 mm cells, no tilt and no foil:
+
+| | gap | U3 | U4 | slope at 3900 / 4000 / 4100 eV | period level to |
+| --- | --- | --- | --- | --- | --- |
+| as shipped until now | 41.43 mm | 0.9740 | 1.4815 | -1.08 / -1.39 / -1.80 ppm/eV | 282 ppm |
+| the gap held, voltages free | 41.43 | 0.9899 | 1.4930 | -0.02 / +0.10 / -0.09 | 12 |
+| **all three free** | **42.0** | **0.9696** | **1.4673** | -0.005 / -0.004 / +0.020 | **1.7** |
+
+The same voltages on 0.25 mm cells leave -0.08 / -0.05 / 0.00, level to 8.8 ppm: a first-order
+term of 0.05 ppm an eV is what the mesh is worth here.
+
+**Nothing was fitted to the other checks, and none got worse.** The on-axis potential comes from
+0.154 to 0.135 kV rms of the sixteen published points; the reversal stays at 336.05 mm; the
+flight time of the register goes from 784.90 to 782.98 us, against 783.2 by the published
+arithmetic; and the same packet now arrives **4.3 ns wide at pass 48, R = 93,000**, and
+between 93,000 and 101,000 from pass 43 on. Every ion is counted there, wherever along the
+drift it crosses; the published detector is 12 mm long. On a 2 mm foil mesh one ion takes
+774.75 us, 1.1 percent less, as section 79 and the old voltages had it.
+
+**Why it stood for three months.** Every later check flew one ion at 4 keV, whose flight time
+does not depend on whether 4.01 keV would have taken as long, and the claim that would have been
+false was quoted from the solve and never asked of the template. `AstralMirrorFocusTests` asks
+the template, one mirror at a time.

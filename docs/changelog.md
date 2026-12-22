@@ -10085,3 +10085,16 @@ Two findings from Stage 1 that bear on the spec:
   height (a division by zero). At the template's own values none binds, so its geometry is what
   it was. `TheVIsASimpleOutlineAtEveryCornerOfItsBounds` validates all 256 corners of the eight
   sizes; each guard removed, and the old bound put back, fails it.
+
+- **The Astral templates' mirrors were not focused in energy, and had been said to be since
+  September.** The board gap and two electrode voltages came from timing one reflection off the far
+  mirror of a layout in which that mirror lacked the back wall and the gap beside its first
+  electrode. With both mirrors as shipped the period fell 1.39 parts per million for each
+  electronvolt. One ion at 4 keV flies the same either way, and every check since had flown one ion;
+  the first packet, at room temperature, arrived 28.8 ns wide where 3.8 was left once its ions'
+  energies were taken out. Solved again on both mirrors: 42.0 mm, 0.9696 and 1.4673, level to 1.7
+  parts per million from 3900 to 4100 eV (8.8 on a mesh twice as fine), and the packet arrives 4.3
+  ns wide. The turning point stays at 336.05 mm, the flight time goes from 784.90 to 782.98 us
+  against 783.2 by the published arithmetic, and the potential on the axis comes closer to the
+  published figure. `AstralMirrorFocusTests` times each mirror by itself, with the old voltages as its
+  control (278 parts per million against 2.9). `docs/astral-log.md` section 81.
