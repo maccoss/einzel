@@ -9,8 +9,19 @@ ions (96), lpScale (how far the low-pressure end of Figure 4's curve is scaled; 
 (RF cycles of the settle phase; 3700.25), aux (V on the outer auxiliary sheets; 5), anchor
 (upstream: the sheets start just inside the low-pressure region instead of centered in it),
 template (the template to start from; the shipped ion-processor-3d), set.<parameter>
-(any template parameter, in its own unit), rfVpp, mass, stack, stackField, plate, flare,
-extractOnly and spread (see below).
+(any template parameter, in its own unit), rfVpp (800), mass (524.3), gate (V on the entrance
+once injection ends; 10), together (1 switches all the low-pressure RF off at once), stack (0
+leaves the accelerating stack out), plate (V, the stack's first plate; -1000), energy (eV, what the
+ions are to have at the detector; 10000), stackGap (mm, from the Pull to that plate; 1), opening (mm, how
+long the plate's opening is along the trap; 26), pulse (V, on the Push, and its negative on the Pull;
+500), heights
+(mm above the axis, separated by commas: the ions are recorded crossing a plane at each, up20 at 20),
+cooling (1 records every crossing of the slot's middle along the trap, atSlot, from which cooling.py reads how
+warm the ions are),
+flare (mm). extractOnly=1 writes
+the extraction alone, and takes two more: spread (mm, the packet's length along the extraction;
+0.1) and temperature (K; 0). An option not listed here, or one that the chosen mode would not
+use, is refused.
 
 Adds, on top of the template's geometry:
 - nitrogen, Langevin collisions, with the pressure read off the paper's Figure 4 as an
@@ -32,7 +43,27 @@ import sys
 
 out = pathlib.Path(sys.argv[1])
 name = sys.argv[2]
-opts = dict(a.split("=", 1) for a in sys.argv[3:])
+KNOWN = {"stem", "ions", "lpScale", "settle", "aux", "anchor", "template", "rfVpp", "mass", "stack",
+         "energy", "stackGap", "opening", "pulse", "heights", "cooling", "plate", "flare", "gate", "together", "extractOnly", "spread", "temperature"}
+opts = {}
+for argument in sys.argv[3:]:
+    option, equals, given = argument.partition("=")
+    if not equals or not given:
+        sys.exit(f"'{argument}' is not key=value")
+    if option not in KNOWN and not option.startswith("set."):
+        sys.exit(f"no option '{option}'; there are {', '.join(sorted(KNOWN))} and set.<parameter>")
+    if option in opts:
+        sys.exit(f"'{option}' is given twice")
+    opts[option] = given
+
+
+def switch(option, default):
+    given = opts.get(option, default)
+    if given not in ("0", "1"):
+        sys.exit(f"{option} is 0 or 1, not '{given}'")
+    return given == "1"
+
+
 here = pathlib.Path(__file__).resolve().parent
 template_path = pathlib.Path(opts.get("template", here.parent.parent / "src" / "Einzel.Library" / "Templates" / "ion-processor-3d.json"))
 template = json.loads(template_path.read_text(encoding="utf-8"))
@@ -43,13 +74,26 @@ settle_cycles = float(opts.get("settle", 3700.25))
 aux = float(opts.get("aux", 5.0))
 rf_vpp = float(opts.get("rfVpp", 800.0))
 mass = float(opts.get("mass", 524.3))
-stack = opts.get("stack", "1") == "1"
-stack_field = float(opts.get("stackField", 2.2e5))
+stack = switch("stack", "1")
+energy = float(opts.get("energy", 10000.0))
+stack_gap = float(opts.get("stackGap", 1.0))
+opening = float(opts.get("opening", 26.0))
+pulse = float(opts.get("pulse", 500.0))
+heights = [float(h) for h in opts["heights"].split(",")] if "heights" in opts else []
 plate_potential = float(opts.get("plate", -1000.0))
-extract_only = opts.get("extractOnly", "0") == "1"
+extract_only = switch("extractOnly", "0")
 gate = float(opts.get("gate", 10.0))
-together = opts.get("together", "0") == "1"
+together = switch("together", "0")
 flare = float(opts["flare"]) if "flare" in opts else None
+
+# An option that would be read by nothing is refused: a run is reported under the options it was given.
+unused = {"spread", "temperature"} if not extract_only else {"lpScale", "settle", "gate", "together"}
+if not stack:
+    unused |= {"plate", "energy", "stackGap", "opening"}
+for option in sorted(unused & opts.keys()):
+    sys.exit(f"'{option}' does nothing with extractOnly={int(extract_only)} stack={int(stack)}")
+if opts.get("anchor", "upstream") != "upstream":
+    sys.exit(f"anchor is upstream or absent, not '{opts['anchor']}'")
 
 m = template
 m["name"] = name
@@ -62,6 +106,8 @@ if stem is not None:
 # Any parameter of the template by name: set.toothTop=4 sets toothTop to 4 in its own unit.
 for key, value in opts.items():
     if key.startswith("set."):
+        if "value" not in p.get(key[4:], {}):
+            sys.exit(f"'{key}': the template has no parameter '{key[4:]}' with a value to set")
         p[key[4:]]["value"] = float(value)
 
 
@@ -72,8 +118,8 @@ def chosen(value, unit, text):
 p["rfAmplitude"]["value"] = rf_vpp / 2
 p["lpTopAmplitude"] = chosen(rf_vpp / 2, "V", "The low-pressure region's top and bottom RF (Pull and Push), zero to peak; quenched first.")
 p["lpSideAmplitude"] = chosen(rf_vpp / 2, "V", "The low-pressure region's side RF, zero to peak; quenched half a cycle after the top and bottom.")
-p["pullPulse"] = chosen(0.0, "V", "Added to the Pull and the upper halves of the side electrodes at extraction (the paper: -500 V).")
-p["pushPulse"] = chosen(0.0, "V", "Added to the Push and the lower halves of the side electrodes at extraction (the paper: +500 V).")
+p["pullPulse"] = chosen(0.0, "V", "Added to the Pull and the upper halves of the side electrodes at extraction (the paper: -500 V in its Figure 6, -900 in its text).")
+p["pushPulse"] = chosen(0.0, "V", "Added to the Push and the lower halves of the side electrodes at extraction (the paper: +500 V in its Figure 6, +900 in its text).")
 
 for e in m["fields"][0]["solve3d"]["electrodes"]:
     n = e["name"]
@@ -119,40 +165,67 @@ elif flare is not None:
     solve["electrodes"].append(after)
 
 # The accelerating stack toward a detector 50 mm away, as in the paper's Figure 7a: a plate
-# with an opening over the slot a millimeter above the Pull, the volume's top face a mirror so
-# it does not pull the ions back, and above that a uniform accelerating field to the detector.
-# The paper's stack is apertured plates on a resistive divider to 10 keV; one plate and one
-# uniform field are the two stages a first-order time focus needs.
+# with an opening over the slot, held at HV1, and above it apertured plates on a resistive divider
+# down to HV2 at the detector. The graded part is a uniform field, which begins a few millimeters
+# above the plate: an ideal grid there holds the potential the divider gives that height, so the
+# field at the plate's opening is solved for and the ions have the whole of `energy` at the detector.
+#
+# The grid is not in the instrument. Without it the volume's top face was a mirror half a millimeter
+# above the plate, the potential in the opening came to about half the plate's, and the ions reached
+# the detector with 5.6 keV where 10 was meant.
 if stack:
-    p["stackGap"] = chosen(1.0, "mm", "From the Pull's top face to the stack's first plate.")
+    grid_gap, grid_thickness = 4.0, 0.5
+    pull_top = p["toothTop"]["value"] + p["plateThickness"]["value"]
+    plate_top = pull_top + stack_gap + 0.5
+    grid_bottom = plate_top + grid_gap
+    detector_height = 50.0
+    # No field inside the grid: the divider's drop is over the rest of the way to the detector.
+    stack_field = (energy - abs(plate_potential)) / (detector_height - plate_top - grid_thickness) * 1e3
+    grid_potential = plate_potential - stack_field * grid_gap * 1e-3
+    p["stackGap"] = chosen(stack_gap, "mm", "From the Pull's top face to the stack's first plate.")
+    p["stackOpening"] = chosen(opening, "mm", "How long the first plate's opening is along the trap. A short one is a lens in that direction.")
     p["stackPlateThickness"] = chosen(0.5, "mm", "The stack's first plate.")
+    p["stackGridGap"] = chosen(grid_gap, "mm", "From the first plate to the ideal grid the uniform field begins at.")
+    p["stackGridThickness"] = chosen(grid_thickness, "mm", "That grid.")
     p["stackPlatePotential"] = chosen(0.0, "V", "The stack's first plate; set at extraction.")
-    p["stackField"] = chosen(stack_field, "V/m", "The uniform accelerating field above the first plate, tuned for a first-order time focus at the detector.")
-    p["detectorHeight"] = chosen(50.0, "mm", "From the axis to the detector, the paper's 50 mm.")
+    p["stackGridPotential"] = chosen(0.0, "V", "What the divider gives the grid's height; set at extraction.")
+    p["stackField"] = chosen(stack_field, "V/m", "The uniform accelerating field from the grid to the detector.")
+    p["detectorHeight"] = chosen(detector_height, "mm", "From the axis to the detector, the paper's 50 mm.")
+    p["stackPlateTop"] = {"expression": "toothTop + plateThickness + stackGap + stackPlateThickness", "unit": "mm"}
+    # 0.17 of a cell more: at the plain height a wedge's slanted face sits beside a row of mesh nodes.
+    p["stackTop"] = {"expression": "stackPlateTop + stackGridGap + stackGridThickness + 0.17 * cellSize", "unit": "mm"}
     solve = m["fields"][0]["solve3d"]
+    half = "slotFlare + margin" if "slotFlare" in p else "slotWidth + margin"
     solve["electrodes"].append({
         "name": "stackPlate", "shape": "box",
         "minX": {"expression": "-plateHalfWidth", "unit": "mm"}, "maxX": {"expression": "plateHalfWidth", "unit": "mm"},
-        "minY": {"expression": "toothTop + plateThickness + stackGap", "unit": "mm"},
-        "maxY": {"expression": "toothTop + plateThickness + stackGap + stackPlateThickness", "unit": "mm"},
+        "minY": {"expression": "stackPlateTop - stackPlateThickness", "unit": "mm"},
+        "maxY": {"expression": "stackPlateTop", "unit": "mm"},
         "minZ": {"expression": "lpStart", "unit": "mm"}, "maxZ": {"expression": "lpEnd", "unit": "mm"},
         "potential": {"expression": "stackPlatePotential", "unit": "V"},
         "subtract": [{"shape": "box",
-                      "minX": {"expression": "-(slotFlare + margin)" if "slotFlare" in p else "-(slotWidth + margin)", "unit": "mm"}, "maxX": {"expression": "slotFlare + margin" if "slotFlare" in p else "slotWidth + margin", "unit": "mm"},
-                      "minY": {"expression": "toothTop + plateThickness", "unit": "mm"},
-                      "maxY": {"expression": "toothTop + plateThickness + stackGap + stackPlateThickness + margin", "unit": "mm"},
-                      "minZ": {"expression": "slotZ - slotLength / 2 - 2 * margin", "unit": "mm"},
-                      "maxZ": {"expression": "slotZ + slotLength / 2 + 2 * margin", "unit": "mm"}}],
+                      "minX": {"expression": f"-({half})", "unit": "mm"}, "maxX": {"expression": half, "unit": "mm"},
+                      "minY": {"expression": "stackPlateTop - stackPlateThickness - margin", "unit": "mm"},
+                      "maxY": {"expression": "stackPlateTop + margin", "unit": "mm"},
+                      "minZ": {"expression": "slotZ - stackOpening / 2", "unit": "mm"},
+                      "maxZ": {"expression": "slotZ + stackOpening / 2", "unit": "mm"}}],
     })
-    # 0.17 of a cell more: at the plain height a wedge's slanted face sits beside a row of mesh nodes.
-    solve["maxY"] = {"expression": "toothTop + plateThickness + stackGap + stackPlateThickness + margin + meshShift + 0.17 * cellSize", "unit": "mm"}
+    solve["electrodes"].append({
+        "name": "stackGrid", "shape": "box", "transparent": True,
+        "minX": {"expression": "-plateHalfWidth", "unit": "mm"}, "maxX": {"expression": "plateHalfWidth", "unit": "mm"},
+        "minY": {"expression": "stackPlateTop + stackGridGap", "unit": "mm"},
+        "maxY": {"expression": "stackTop + margin", "unit": "mm"},
+        "minZ": {"expression": "lpStart", "unit": "mm"}, "maxZ": {"expression": "lpEnd", "unit": "mm"},
+        "potential": {"expression": "stackGridPotential", "unit": "V"},
+    })
+    solve["maxY"] = {"expression": "stackTop", "unit": "mm"}
     solve["upperYEdge"] = "neumann"
     m["fields"].append({
         "type": "uniform",
         "field": {"expression": ["0", "stackField", "0"], "unit": "V/m"},
         "region": {
             "minX": {"value": -20, "unit": "mm"}, "maxX": {"value": 20, "unit": "mm"},
-            "minY": {"expression": "toothTop + plateThickness + stackGap + stackPlateThickness + margin + meshShift + 0.17 * cellSize", "unit": "mm"},
+            "minY": {"expression": "stackTop", "unit": "mm"},
             "maxY": {"expression": "detectorHeight + margin", "unit": "mm"},
             "minZ": {"expression": "lpStart", "unit": "mm"}, "maxZ": {"expression": "lpEnd", "unit": "mm"},
         },
@@ -177,14 +250,20 @@ def pressure_at(z):
 nz = 211
 z0, dz = -10.0, 1.0
 values = [pressure_at(z0 + k * dz) for k in range(nz)]
+# The gas is between the electrodes. Out past the top and bottom plates it is a hundredth of that, a
+# guess: the paper gives no pressure there, and a map that went on up the flight had ions
+# colliding all the way to the detector.
+ny, y0, dy = 25, -12.0, 1.0
+inside = [abs(y0 + j * dy) <= p["toothTop"]["value"] + p["plateThickness"]["value"] + 0.5 for j in range(ny)]
 rows = []
 for k in range(nz):
-    for j in range(2):
-        rows.append(f"{values[k]!r} {values[k]!r}")
+    for j in range(ny):
+        at = values[k] * (1.0 if inside[j] else 0.01)
+        rows.append(f"{at!r} {at!r}")
 vti = f"""<?xml version="1.0"?>
 <VTKFile type="ImageData" version="1.0" byte_order="LittleEndian">
-  <ImageData WholeExtent="0 1 0 1 0 {nz - 1}" Origin="-0.012 -0.012 {z0 / 1000!r}" Spacing="0.024 0.024 {dz / 1000!r}">
-    <Piece Extent="0 1 0 1 0 {nz - 1}">
+  <ImageData WholeExtent="0 1 0 {ny - 1} 0 {nz - 1}" Origin="-0.012 {y0 / 1000!r} {z0 / 1000!r}" Spacing="0.024 {dy / 1000!r} {dz / 1000!r}">
+    <Piece Extent="0 1 0 {ny - 1} 0 {nz - 1}">
       <PointData Scalars="pressure">
         <DataArray type="Float64" Name="pressure" NumberOfComponents="1" format="ascii">
 {chr(10).join(rows)}
@@ -251,8 +330,9 @@ m["sequence"] = [
      "set": {"hpOffset": {"value": 1.5, "unit": "V"}, "wedgeOffset": {"value": 12.0, "unit": "V"},
              "diaphragmPotential": {"value": 3.0, "unit": "V"}, "entrancePotential": {"value": gate, "unit": "V"},
              "lpTopAmplitude": {"value": 0.0, "unit": "V"}, "lpSideAmplitude": {"value": 0.0, "unit": "V"},
-             "pullPulse": {"value": -500.0, "unit": "V"}, "pushPulse": {"value": 500.0, "unit": "V"},
-             **({"stackPlatePotential": {"value": plate_potential, "unit": "V"}} if stack else {})}},
+             "pullPulse": {"value": -pulse, "unit": "V"}, "pushPulse": {"value": pulse, "unit": "V"},
+             **({"stackPlatePotential": {"value": plate_potential, "unit": "V"},
+                 "stackGridPotential": {"value": grid_potential, "unit": "V"}} if stack else {})}},
 ]
 # All four low-pressure RF electrodes switched off at once, instead of the top and bottom half
 # a cycle before the sides: the quench half-cycle is dropped and the extraction lasts that much longer.
@@ -290,8 +370,8 @@ m["description"] = (
     "into nitrogen whose pressure is read off the paper's Figure 4, cooled in the high-pressure region "
     "held 3 V below the low-pressure one, moved across by lifting it 1.5 V above with the wedges at "
     "+12 V, gathered at the slot by the auxiliary electrodes, then the low-pressure RF quenched at a "
-    "zero crossing - top and bottom first, the sides half a cycle later - with -500 V on the Pull and "
-    "the upper side halves and +500 V on the Push and the lower ones. The 4 kV lift is left out: it "
+    "zero crossing - top and bottom first, the sides half a cycle later - with the pulse on the Pull, negative, and "
+    "the upper side halves, and positive on the Push and the lower ones. The 4 kV lift is left out: it "
     "moves the whole low-pressure region together. Detector: a plane in the Pull's slot.")
 
 # The extraction alone, to tune the stack: no gas and no RF, the pulse on from the start, and
@@ -300,19 +380,39 @@ m["description"] = (
 if extract_only:
     del m["sequence"]
     del m["record"]
-    for k, v in (("lpTopAmplitude", 0.0), ("lpSideAmplitude", 0.0), ("pullPulse", -500.0), ("pushPulse", 500.0)):
+    for k, v in (("lpTopAmplitude", 0.0), ("lpSideAmplitude", 0.0), ("pullPulse", -pulse), ("pushPulse", pulse)):
         p[k]["value"] = v
     if stack:
         p["stackPlatePotential"]["value"] = plate_potential
+        p["stackGridPotential"]["value"] = grid_potential
     m["transport"] = {"mode": "trajectory", "relativeTolerance": 1e-9, "maximumFlightTime": {"value": 20, "unit": "us"}}
     m["source"] = {
         "position": {"expression": ["0", "0", "slotZ"], "unit": "mm"},
         "direction": {"value": [0, 1, 0]},
         "accelerationPotential": {"value": 0, "unit": "V"},
-        "cloud": {"ions": ions, "temperature": {"value": 0, "unit": "K"},
+        "cloud": {"ions": ions, "temperature": {"value": float(opts.get("temperature", 0)), "unit": "K"},
                   "longitudinalSpread": {"value": float(opts.get("spread", 0.1)), "unit": "mm"}, "seed": 7},
     }
     m["detector"].pop("planes", None)
+
+# The same for a parameter the cycle gives its own value: rfVpp and aux are how those two are set, and
+# the phases move the regions' offsets.
+for key, value in opts.items():
+    if key.startswith("set."):
+        phases = m.get("sequence", [])
+        if p[key[4:]]["value"] != float(value) or (phases and all(key[4:] in ph["set"] for ph in phases)):
+            sys.exit(f"'{key}' does nothing: the cycle sets {key[4:]} itself")
+
+# The packet on its way to the detector, a plane at each height asked for: where its time focus is.
+if heights:
+    m.setdefault("record", {"planes": []})["planes"] += [
+        {"name": f"up{h:g}", "planePoint": {"value": [0, h, 0], "unit": "mm"}, "normal": {"value": [0, 1, 0]}} for h in heights]
+
+if opts.get("cooling") == "1":
+    if extract_only:
+        sys.exit("cooling is for a full cycle: extractOnly=1 has no gas to cool in")
+    m["record"]["planes"].append(
+        {"name": "atSlot", "planePoint": {"expression": ["0", "0", "slotZ"], "unit": "mm"}, "normal": {"value": [0, 0, 1]}})
 
 (out / f"{name}.json").write_text(json.dumps(m, indent=2) + "\n", encoding="utf-8", newline="\n")
 print(f"wrote {out / (name + '.json')}: {total:.3f} us of cycle, {ions} ions")

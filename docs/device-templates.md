@@ -298,8 +298,9 @@ whole device from its paper (Stewart, Grinfeld, Wagner et al., J. Am. Soc. Mass 
   taper, so each wedge is a staircase of ten short prisms;
 - a diaphragm;
 - the 80 mm low-pressure region. The Pull on top has the 8 by 0.8 mm extraction slot through
-  its tooth, opening upward in a V as Figure 2d draws it, and the Push is below. The side RF electrodes slant in from above and below the
-  middle plane, split by the auxiliary DC sheets that lie in it;
+  the floor of an open V-shaped trench cut along its tooth, as Figures 2a and 2d draw it, and
+  the Push is below. The side RF electrodes slant in from above and below the middle plane,
+  split by the auxiliary DC sheets that lie in it;
 - an end electrode.
 
 The auxiliary DC electrodes of the low-pressure region are drawn from the paper's Figure 3.
@@ -325,9 +326,38 @@ reached 6 mm from the axis and the slot ran straight up through it. The cycle st
 found no setting of the stack giving a first-order time focus, which the paper's measurements are
 made at: ions that start deeper gain more energy and arrive first, and the straight field-free
 channel kept them in weak field too long to undo that. With the slot opening upward in a V and the
-tooth's top 4.5 mm from the axis, a 0.1 mm packet arrives within 0.2 ns rms with the stack's first
-plate near -9 kV at the paper's 10 keV. `toothTop` and `slotFlare` are marked fitted to that
-focus; nothing published fixes either.
+tooth's top 4.5 mm from the axis, a 0.1 mm packet arrives within 0.25 ns rms at the paper's
+10 keV, with the stack's first plate near -4.6 kV for a +/-500 V pulse and near -10 kV for
++/-900 V. `toothTop` and `slotFlare` are marked fitted to that focus; nothing published fixes
+either.
+
+**The focus asks for a shallow, open slot and does not say how shallow.** The two sizes were chosen
+with ions that reached 5.6 keV where 10 was meant. Scanned at 10 keV, each shape with the plate at
+1, 3, 5 and 8 kV and +/-500 V of pulse, where the arrival stops depending on where an ion started:
+
+| tooth's top, from the axis | V 1.2 mm to a side | 1.7 mm | 2.2 mm |
+| --- | --- | --- | --- |
+| 4.0 mm | -4.8 kV | -4.0 | -3.6 |
+| **4.5 mm** | -7.5 | -5.5 | **-4.7** |
+| 5.0 mm | past -8 | -7.2 | -5.8 |
+| 5.5 mm | past -8 | past -8 | about -8 |
+
+So every shape as shallow as 4.5 mm has a focus, at a plate voltage of its own, and the straight slot
+through a 6 mm tooth has none up to -10 kV. The shipped pair is one of a family. The paper gives a
+stack voltage nowhere, which is what would choose between them.
+
+**The V runs on past the slot.** Figure 2a draws an open trench along the Pull, with the slot
+through its thin floor. The template first ended the V where the slot ends, and that pocket is a
+lens: an ion that starts a millimeter from the middle left turned by 41 mrad, against the 2 mrad
+of its thermal motion, and a packet went into the Astral fanned out along the drift. With the
+trench as drawn it is 0.2 mrad. How far the trench runs and how thick its floor is are not
+stated: 24 mm and 0.4 mm are guesses (`trenchLength`, `slotFloor`), and 36 mm or 0.8 mm change
+the turn by under 0.5 mrad for each millimeter.
+
+Along the trap the trench is held inside the region: near either end it stops there, where it
+once ran past it and the template was refused (`auxOuterLength` under about 9 mm did it).
+`TheTrenchStaysInsideTheRegion` validates 186 sets of lengths with the slot inside the region, 97 of
+which cut the trench.
 
 The V is held inside the tooth for every value the parameters' bounds allow: a review found a
 tooth base of 1.5 mm or a tip of 0.3 mm, both inside their bounds, made the V's wall cross the
@@ -335,7 +365,7 @@ plate or the tip, and the template was refused. The outline now takes the tip at
 outside the slot (`pullSlotTip`), the V's width at the plate at most just inside the tooth's base
 (`pullSlotFlare`), and the wall's top end at most just inside the plate; the inscribed radius's
 upper bound is 3.5 mm, so the tooth always has height. At the template's own values none of these
-binds. `TheVIsASimpleOutlineAtEveryCornerOfItsBounds` validates all 256 corners of the eight
+binds. `TheVIsASimpleOutlineAtEveryCornerOfItsBounds` validates every corner of the nine
 sizes the outline is drawn from.
 
 ### What is published, and what is read off the drawings

@@ -114,7 +114,7 @@
       "maximum": 7.0,
       "description": "Axis to the underside of the top plate, where its tooth starts; the bottom plate likewise below. 6 mm, read off Figure 2, gave no time focus: an ion spends too long in the weak field of a deep slot.",
       "provenance": "fitted",
-      "source": "tools/ion-processor-cycle: fitted so the extraction reaches a first-order time focus at the paper's detector, 50 mm away at 10 keV (its Figure 7a), which the model cannot with a straight, deeper slot"
+      "source": "tools/ion-processor-cycle: fitted so the extraction reaches a first-order time focus at the paper's detector, 50 mm away at 10 keV (its Figure 7a), which the model cannot with a straight, deeper slot. Other pairs of depth and V reach one too, each at its own stack voltage"
     },
     "toothBase": {
       "value": 2.5,
@@ -271,7 +271,23 @@
       "maximum": 2.4,
       "description": "Half-width of the V that opens upward from the slot, where the Pull's tooth meets its plate. Figure 2d draws the Pull at the point of extraction as a V; its angle is not stated.",
       "provenance": "fitted",
-      "source": "tools/ion-processor-cycle: fitted so the extraction reaches a first-order time focus at the paper's detector, 50 mm away at 10 keV (its Figure 7a), which the model cannot with a straight, deeper slot"
+      "source": "tools/ion-processor-cycle: fitted so the extraction reaches a first-order time focus at the paper's detector, 50 mm away at 10 keV (its Figure 7a), which the model cannot with a straight, deeper slot. Other pairs of depth and V reach one too, each at its own stack voltage"
+    },
+    "trenchLength": {
+      "value": 24.0,
+      "unit": "mm",
+      "minimum": 8.0,
+      "maximum": 40.0,
+      "description": "How far the V runs along the Pull, centered on the slot. Figure 2a draws it as an open trench well past the slot at both ends; how far is not stated. A V that ended with the slot, as this template first had it, is a pocket whose end walls squeeze the packet along the trap as it leaves.",
+      "provenance": "guess"
+    },
+    "slotFloor": {
+      "value": 0.4,
+      "unit": "mm",
+      "minimum": 0.1,
+      "maximum": 1.5,
+      "description": "Thickness of the trench's floor at the tooth's tip, which only the slot goes through.",
+      "provenance": "guess"
     },
     "auxOuterLength": {
       "value": 48.0,
@@ -481,6 +497,10 @@
       "description": "How far out from the inscribed radius each low-pressure side electrode's slanted arm meets its plate.",
       "provenance": "guess"
     },
+    "pullTrench": {
+      "expression": "max(trenchLength, slotLength + 2 * margin)",
+      "unit": "mm"
+    },
     "pullSlotTip": {
       "expression": "max(toothTip, slotWidth / 2 + margin / 10)",
       "unit": "mm"
@@ -539,6 +559,14 @@
     },
     "slotZ": {
       "expression": "stemStart + auxStemWidth / 2",
+      "unit": "mm"
+    },
+    "trenchStart": {
+      "expression": "max(slotZ - pullTrench / 2, lpStart + margin / 10)",
+      "unit": "mm"
+    },
+    "trenchEnd": {
+      "expression": "min(slotZ + pullTrench / 2, lpEnd - margin / 10)",
       "unit": "mm"
     },
     "domainMinZ": {
@@ -1298,7 +1326,7 @@
               "unit": "mm"
             },
             "upper": {
-              "expression": "slotZ - slotLength / 2",
+              "expression": "trenchStart",
               "unit": "mm"
             },
             "vertices": [
@@ -1510,11 +1538,11 @@
             "shape": "prism",
             "axis": "z",
             "lower": {
-              "expression": "slotZ - slotLength / 2",
+              "expression": "trenchStart",
               "unit": "mm"
             },
             "upper": {
-              "expression": "slotZ + slotLength / 2",
+              "expression": "trenchEnd",
               "unit": "mm"
             },
             "vertices": [
@@ -1598,11 +1626,11 @@
             "shape": "prism",
             "axis": "z",
             "lower": {
-              "expression": "slotZ - slotLength / 2",
+              "expression": "trenchStart",
               "unit": "mm"
             },
             "upper": {
-              "expression": "slotZ + slotLength / 2",
+              "expression": "trenchEnd",
               "unit": "mm"
             },
             "vertices": [
@@ -1682,11 +1710,147 @@
             ]
           },
           {
-            "name": "lpPullAfter",
+            "name": "lpPullFloorBefore",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "trenchStart",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "slotZ - slotLength / 2",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "-slotWidth / 2",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "slotWidth / 2",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "slotWidth / 2 + (pullSlotFlare - slotWidth / 2) * slotFloor / (toothTop - inscribedRadius)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius + slotFloor",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(slotWidth / 2 + (pullSlotFlare - slotWidth / 2) * slotFloor / (toothTop - inscribedRadius))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius + slotFloor",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "lpPullFloorAfter",
             "shape": "prism",
             "axis": "z",
             "lower": {
               "expression": "slotZ + slotLength / 2",
+              "unit": "mm"
+            },
+            "upper": {
+              "expression": "trenchEnd",
+              "unit": "mm"
+            },
+            "vertices": [
+              {
+                "x": {
+                  "expression": "-slotWidth / 2",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "slotWidth / 2",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "slotWidth / 2 + (pullSlotFlare - slotWidth / 2) * slotFloor / (toothTop - inscribedRadius)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius + slotFloor",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-(slotWidth / 2 + (pullSlotFlare - slotWidth / 2) * slotFloor / (toothTop - inscribedRadius))",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "inscribedRadius + slotFloor",
+                  "unit": "mm"
+                }
+              }
+            ],
+            "potential": {
+              "expression": "lpOffset",
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ]
+          },
+          {
+            "name": "lpPullAfter",
+            "shape": "prism",
+            "axis": "z",
+            "lower": {
+              "expression": "trenchEnd",
               "unit": "mm"
             },
             "upper": {

@@ -346,8 +346,13 @@ So the 84% extraction efficiency and the ion-capacity figure are Phase 3 targets
 regions in three dimensions, the wedges, the slotted Pull and Figure 3's auxiliary sheets, inner
 pair included. Its electrode *shapes* are read off Figures 2 and 3, because the paper gives
 only the lengths, the inscribed radius, the distances across the wedges and sheets, the slot
-and the entrance aperture. What it does not yet carry is the gas and the operating cycle: those
-are the next study, and every guessed size in it is a parameter such a study can vary.
+and the entrance aperture. The gas and the operating cycle are not in the template but in a study
+beside it, `tools/ion-processor-cycle`, which compares the arrival peaks with the paper's Figure 7: the
+model's are the turn-around time at either pulse the paper gives, and the paper's lie between them for
+m/z 195 and 524 and at the weaker for 1522. No one pulse gives all three. Space charge at the
+loads the paper reports widens the peaks by about the missing amount and in the wrong pattern of mass, the
+light ion too much. In a charged mixture of the three the light one is widened less than by as many ions of
+its own kind, and the heavy one as much, in two runs that still differ by up to 40 percent.
 
 ---
 

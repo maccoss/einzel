@@ -53,6 +53,9 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - Pictures of an ion that turns round many times show each turn at its real depth. The path was drawn
   through too few points, which cut the tips off.
 
+- The `ion-processor-3d` template's extraction slot opens into a long trench, as the paper draws it.
+  It had been a pocket the length of the slot, whose end walls squeezed the packet as it left.
+
 
 - The crosses that mark where each flight stopped are a few pixels across at every zoom. They were
   sized from the whole instrument, so on a long device they were wider than its bore and hid the

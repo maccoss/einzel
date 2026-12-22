@@ -10147,3 +10147,84 @@ Two findings from Stage 1 that bear on the spec:
   is slow; it is the average over the flight's time. A reflectron at its first-order focus spends half
   its flight drifting and half in the mirror, where the mean is a third, so its average is two thirds
   of the beam energy.
+
+- **The Ion Processor cycle's peak widths are the turn-around time, and nothing guessed about the
+  slot changes them.** The study in `tools/ion-processor-cycle` had m/z 195 about half as wide
+  again as the paper's deconvolved peak, with the mesh, the gas and several guessed sizes all
+  possible reasons. A day of runs settled those. A mesh twice as fine in every direction leaves the
+  time focus at -9 kV (0.194 against 0.197 ns rms) and the full cycles inside their scatter (m/z 195
+  1.81 against 2.06 ns, m/z 524 3.43 against 3.46). At 384 ions a point, one to six times Figure
+  4's gas, two stem widths, two side gaps and two longer settles give 1.81 to 2.34 ns around a
+  starting 1.87: none narrows it. Switching the RF off later than its voltage peak widens it
+  steadily, to 2.71 ns at the zero crossing the paper says it uses.
+
+  **The widths are thermal.** A packet of no size at 300 K, extracted alone, gives 1.99 / 3.26 /
+  5.55 ns at m/z 195 / 524 / 1522, as the square root of mass, and the full cycles sit on it.
+  `switch_off.py` works out the same for an ideal trap: switched off at a voltage peak the ions
+  leave at the thermal speed to 0.3 percent whatever the mass or the RF, and later they leave
+  faster, by 1.39 at the zero crossing for m/z 195 where the full cycles gave 1.45. The paper's
+  m/z 195 and 524 are both narrower than that turn-around (0.61 and 0.79 of it at 1000 V) and its
+  m/z 1522 about at it, so no one extraction field fits the three. Why is open. The field is this
+  model's, on guessed electrode shapes.
+
+  **Got wrong first, and found in review.** The first write-up called the turn-around a floor that only
+  the paper's m/z 195 was under. The study's own table had m/z 524 at 1750 V at 2.06 ns, 37 percent
+  under it, and the paper's m/z 524 is under it too. Run again with 384 ions that point is 3.41 ns;
+  the old run's middle half gives 3.12, and the 2.06 was a spike at the top of a histogram of 93 ions.
+
+  `run_queue.py` runs a list of cycles in turn and logs each. It was first called `queue.py`,
+  which Python would have imported in place of its own `queue` module for every script in that
+  folder. A run einzel refuses exits 2, as one that finished with a regime warning does, so the
+  runner removes the old result first and asks whether a new one exists; a failure is logged
+  with its reason and the queue goes on. `gen_cycle.py` refuses an option it does not know or would
+  not use, where it ran at the default under the name of the option typed. Hand-run studies, in
+  no test; no engine code and no template changed.
+
+- **The Ion Processor template's slot opens into the long trench the paper draws.** The V above the
+  slot had ended where the slot does, a pocket whose end walls turned an ion by 41 mrad for each
+  millimeter it started off the middle, along the trap; a thermal ion's own angle is 2. Run on as
+  Figure 2a draws it, 24 mm long over a 0.4 mm floor that only the slot goes through (both guesses),
+  it is 0.2.
+
+  **A review found the trench could run out of the region**, which refused sizes the template used to
+  take: it reaches 12 mm either side of the slot, and an upstream sheet of 8 mm puts the slot 10.75 mm
+  in. It stops at the region's ends now, held by 186 sets of lengths. **And the page said the slot's
+  depth and V had been fitted again at 10 keV, which they had not.** They have been scanned now: every
+  shape as shallow as 4.5 mm has a time focus, each at a stack voltage of its own, so the two sizes are
+  one pair of many and not what the focus fixes.
+
+- **The Ion Processor study's peak widths were measured on ions with half the energy they were said to
+  have, and are measured again.** The stack that was to give 10 keV gave 5.6: the solved volume ended half a
+  millimeter above a plate with a wide opening, so the ions saw about half its potential. Nothing said
+  so, because nobody had read the energy at the detector. The runs had also used the weaker of the two
+  extraction pulses the paper gives, 500 V and not 900, and had gas at the trap's pressure all the way to
+  the detector. All three are put right, and the cycles flown again, 384 ions each.
+
+  | m/z, 1000 V of RF | +/-900 V | +/-500 V | paper, detector taken out |
+  | --- | --- | --- | --- |
+  | 195 | 1.03 ns | 1.88 | 1.22 |
+  | 524 | 1.77 | 3.29 | 2.58 |
+  | 1522 | 2.75 | 4.76 | 5.27 |
+
+  At either pulse the width is the turn-around time of ions at room temperature. The paper does not say
+  which pulse its figure was taken at, and no one value gives all three masses (about 780, 620 and 480 V):
+  its peaks grow faster with mass than a turn-around does, and narrow with RF where the model's do not. Open.
+
+  **The ions' own charge, which none of those cycles has, widens the peaks by about as much as is missing,
+  in the wrong pattern.** A cloud held at the slot and then extracted, all of one mass: with the 170,000 ions
+  the paper reports trapping, 1.02 becomes 2.03 ns at m/z 195, 1.90 becomes 2.47 at 524 and 3.71 becomes 4.66
+  at 1522 (these at five times the gas, so that the cloud settles). The light mass is then too wide and the
+  heavy one not wide enough, and more RF does not narrow them. With the three masses in the trap
+  together, 50,000 of each, two runs give 1.26 and 1.51 ns at m/z 195, 1.64 and 2.33 at 524, 4.96
+  and 4.40 at 1522. Against about as much charge of one mass (the 170,000 above), the light ion is
+  widened less and the heavy one the same: **the mixture spares the light ions**, which is the
+  paper's direction. The runs differ by up to 40 percent, so it is not yet a comparison. **I had first dismissed charge from a sum on paper, committed it, and the first run of an
+  hour's worth contradicted it**: an estimate that rules something out is worth the run that checks it.
+
+  **And cooling is not the reason.** m/z 524 is at about 700 K along the trap when the pulse comes
+  (430 K from its slower half); given 5
+  ms more it is at 307 K and the packet is 2.4 mm long where it was 4.0, with the peak no narrower.
+
+  **One ion made a width read 2,736 ns**: it had left through the slot 11 ms before the pulse and was
+  counted in the peak. `analyze.py` sets such ions aside and counts them. Hand-run studies, in no test;
+  `tools/ion-processor-cycle/README.md`.
