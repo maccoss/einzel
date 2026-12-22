@@ -164,15 +164,16 @@ closed after injection:
 | 524 | 500 | 77 | 1.02 mm | 3.80 ns | 3.0 ns |
 | 524 | 1000 | 95 | 1.88 mm | 2.81 ns | 2.58 ns |
 | 524 | 1500 | 95 | 2.04 mm | 3.42 ns | 2.38 ns |
-| 524 | 1750 | 93 | 2.88 mm | 2.06 ns | 2.3 ns (its simulation 2.5 at 1250) |
+| 524 | 1750 | 93 | 2.88 mm | 2.06 ns; 3.41 with 384 ions (below) | 2.3 ns (its simulation 2.5 at 1250) |
 | 1522 | 750 | 48 | 25.5 mm | 16.2 ns | 5.65 ns |
 | 1522 | 1000 | 61 | 28.7 mm | 22.5 ns | 5.27 ns |
 | 1522 | 1500 | 70 | 28.6 mm | 34.9 ns | 5.1 ns |
 | 1522 | 2000 | 69 | 25.9 mm | 11.9 ns | 4.9 ns |
 
-**For m/z 195 and 524 the model now narrows with RF amplitude as the paper does and lands within
-0.9 to 1.6 times its widths**, the ratio largest for m/z 195. At 96 ions a point's FWHM carries a
-scatter of roughly 15 to 20 percent, which is the size of the zigzag in the m/z 524 series.
+**For m/z 195 and 524 the model lands within 1.1 to 1.6 times the paper's widths**, the ratio largest
+for m/z 195. At 96 ions a point's FWHM carries a scatter of roughly 15 percent, which is the size
+of the zigzag in the m/z 524 series: whether that mass narrows with RF as the paper's does cannot be
+read from it, and with 384 ions it does not (2.84 ns at 1000 V, 3.41 at 1750).
 
 **m/z 1522 is not gathered at the slot** in either batch: the extracted ions are spread over
 25 to 29 mm. The heavy ions enter the low-pressure region late, mostly 2 to 4 ms into the cycle,
@@ -199,7 +200,7 @@ longer settling:
 | 2000 V | 91 | 1.74 mm | 5.82 ns | 4.9 ns |
 
 So the model reproduces Figure 7 for all three masses, m/z 195 within 1.2 to 1.6 times the paper's
-deconvolved widths and m/z 524 and 1522 within 0.9 to 1.4 times, **given four things the paper does
+deconvolved widths and m/z 524 and 1522 within 0.9 to 1.5 times, **given four things the paper does
 not state**: a Pull that is V-shaped and shallow at the slot, the RF switched off at a peak of its
 voltage, the entrance closed as soon as injection ends, and, for the heaviest ions, about twice the
 paper's 5 ms cycle in the low-pressure region. The last is the one most worth questioning: the
@@ -225,7 +226,8 @@ open, then 1.15 ms of cooling with it at `gate` (10 V).
 
 ## Refining the model (2026-12-21)
 
-Run with `run_queue.py`, which works through a list of models one after another and logs each, on
+Run with `run_queue.py`, which works through a list of models one after another and logs each (a run
+that fails is logged with the reason and tried again the next time the queue is started), on
 the template as merged (the V and the 4.5 mm tooth built in). Each full cycle takes about 18
 minutes for 384 ions on the template's mesh.
 
@@ -278,24 +280,51 @@ off at the pulse was made to prove it. They do not touch the peak's width, but t
 plain standard deviation of the arrivals is 4 to 12 ns and why the plain 6 sigma along the axis
 overstates the packet: without them m/z 195 at 1000 V is about 0.5 mm long, not 2.5.
 
-**What the model's width is: the turn-around time of ions at room temperature.** A packet with no
-size at all, at rest on average but at 300 K, extracted with the paper's +/-500 V and the stack at
-its focus (`extractOnly=1`, 400 ions):
+**The model's width is the turn-around time of ions at room temperature.** A packet with no size at
+all, at rest on average but at 300 K, extracted with the paper's +/-500 V and the stack at its focus:
 
-| m/z | turn-around alone | full cycle, RF off at a peak | paper, deconvolved |
-| --- | --- | --- | --- |
-| 195 | 1.99 ns | 1.87 ns (1000 V) | 1.22 to 1.75 ns |
-| 524 | 3.26 ns | 2.81 to 3.46 ns (1000 V) | 2.3 to 3.0 ns |
-| 1522 | 5.55 ns | 4.77 to 5.82 ns (7.5 ms settle) | 4.9 to 5.65 ns |
+```
+python tools/ion-processor-cycle/gen_cycle.py runs/models turn195 extractOnly=1 mass=195 temperature=300 spread=0.000001 ions=400 plate=-9000 stackField=24510
+```
 
-The three go exactly as the square root of the mass (1 : 1.64 : 2.79), as a turn-around time must,
-and the full cycles sit on them: the packet's size along the extraction is already focused away, and
-what is left is how fast each ion happened to be moving when the pulse came. So the model is at its
-floor. The paper's widths do not scale that way: 1 : 2.1 : 4.3 from its deconvolved values. With the
-extraction field at the ions that the model has (about 2.7 x 10^5 V/m, from the first row), m/z 524
-and 1522 agree with the paper and m/z 195 comes out below what any ion at 300 K can give in that
-field. A stronger field narrows all three together, so no one field fits all three. What would:
-a light ion colder than the gas, which cooling in nitrogen cannot give; a detector response that is
-not removed in quadrature the way the paper's deconvolution assumes, which matters most for the
-narrowest peak; or the light ions' field at extraction being stronger than the heavy ions', which
-nothing in this model distinguishes.
+and the same with `mass=524.3` and `mass=1522`. Beside it, full cycles with the RF switched off at a
+peak of its voltage, and the paper's widths with its detector taken out, at the same voltages:
+
+| m/z | turn-around alone | RF | full cycle | paper | paper over turn-around |
+| --- | --- | --- | --- | --- | --- |
+| 195 | 1.99 ns | 1000 V | 1.87 ns (384 ions) | 1.22 ns | 0.61 |
+| 524 | 3.26 ns | 1000 V | 2.84 ns (384 ions) | 2.58 ns | 0.79 |
+| 524 | 3.26 ns | 1750 V | 3.41 ns (384 ions) | 2.3 ns | 0.71 |
+| 1522 | 5.55 ns | 1000 V, 7.5 ms settle | 5.04 ns (96 ions) | 5.27 ns | 0.95 |
+| 1522 | 5.55 ns | 2000 V, 7.5 ms settle | 5.82 ns (96 ions) | 4.9 ns | 0.88 |
+
+The turn-around goes as the square root of the mass (1 : 1.64 : 2.79), as it must, and the full
+cycles sit on it. A width read off a smoothed histogram still scatters by 9 to 14 percent at 384 ions
+(resampling the runs); 2.3548 times the standard deviation of the arrivals within 5 ns of the median
+is steadier, and gives 1.87 ns in the cycle against 1.92 alone at m/z 195, and 3.32 and 3.30 against
+3.14 at m/z 524. So the packet's size along the extraction is focused away, and what is left is how
+fast each ion happened to be moving when the pulse came.
+
+**The earlier 2.06 ns for m/z 524 at 1750 V was a bad reading, not a narrow packet.** It is 37 percent
+under the turn-around, which nothing in the model should allow. The middle half of that same run's 93
+arrivals gives 3.12 ns; a spike at the top of so sparse a histogram gave the half maximum 2.06. Drawn
+from the 384-ion run, 1 group of 93 in 400 reads as narrow, and it was the narrowest of the twelve
+points of its series.
+
+**An ideal trap says the same, and accounts for the switch-off scan.** `switch_off.py` works out how
+fast ions at 300 K move along the extraction once the RF is off, for an ideal quadrupole of this size
+with the top and bottom switched off half a cycle before the sides. Switched off at a peak, the speed
+is the thermal one to 0.3 percent for every mass and voltage here, so the RF neither narrows the peak
+nor widens it. Switched off later it is faster: at m/z 195 and 1000 V by 1.10 / 1.20 / 1.30 / 1.37 / 1.39
+at 0.05 to 0.25 of a cycle, where the full cycles gave 1.10 / 1.24 / 1.35 / 1.44 / 1.45. The widening at
+the zero crossing is the ions' fast RF motion, carried into the pulse. (The size of it rests on how
+strong a quadrupole the wedges make, a guess of 0.8 of an ideal one; 0.6 to 1.0 gives 1.27 to 1.55.)
+
+**What is open is that the paper's peaks are narrower than this, for two of the three masses.** m/z 195
+and 524 are both under the turn-around time in the model's extraction field (about 2.7 x 10^5 V/m at
+the ions, from the first row), and m/z 1522 is about at it. A stronger field narrows all three by one
+factor, and the last column asks for a different one at each mass and voltage. The paper's widths
+also fall as its RF voltage rises, which a turn-around at one temperature does not do. Not settled:
+whether the real field at the ions is stronger than the one these guessed electrode shapes give; whether
+a detector response is taken out in quadrature correctly for the narrowest peaks; and what makes a
+light ion, or a higher RF voltage, gain more than a heavy one or a lower.

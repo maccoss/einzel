@@ -24,7 +24,10 @@ def kernel_fwhm(values):
     detector trace: a few late ions do not widen it, where they inflate a standard deviation."""
     ordered = sorted(values)
     n = len(ordered)
-    spread = min(statistics.stdev(ordered), (ordered[(3 * n) // 4] - ordered[n // 4]) / 1.349)
+    sd, middle = statistics.stdev(ordered), (ordered[(3 * n) // 4] - ordered[n // 4]) / 1.349
+    if sd == 0:
+        return 0.0  # Every ion arrived at one instant: a packet of no size at rest.
+    spread = min(sd, middle) if middle > 0 else sd
     h = 0.9 * spread * n ** -0.2
     lo, hi = ordered[0] - 3 * h, ordered[-1] + 3 * h
     grid = [lo + (hi - lo) * k / 4000 for k in range(4001)]

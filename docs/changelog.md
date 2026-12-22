@@ -10096,12 +10096,24 @@ Two findings from Stage 1 that bear on the spec:
   starting 1.87: none narrows it. Switching the RF off later than its voltage peak widens it
   steadily, to 2.71 ns at the zero crossing the paper says it uses.
 
-  **The floor is thermal.** A packet of no size at 300 K, extracted alone, gives 1.99 / 3.26 /
-  5.55 ns at m/z 195 / 524 / 1522, as the square root of mass, and the full cycles sit on it. The
-  paper's m/z 524 and 1522 agree; its m/z 195 at 1.22 ns is under what 300 K allows in the model's
-  extraction field, and a field strong enough for it would make the other two too narrow. Why is
-  open. The field is this model's, on guessed electrode shapes.
+  **The widths are thermal.** A packet of no size at 300 K, extracted alone, gives 1.99 / 3.26 /
+  5.55 ns at m/z 195 / 524 / 1522, as the square root of mass, and the full cycles sit on it.
+  `switch_off.py` works out the same for an ideal trap: switched off at a voltage peak the ions
+  leave at the thermal speed to 0.3 percent whatever the mass or the RF, and later they leave
+  faster, by 1.39 at the zero crossing for m/z 195 where the full cycles gave 1.45. The paper's
+  m/z 195 and 524 are both narrower than that turn-around (0.61 and 0.79 of it at 1000 V) and its
+  m/z 1522 about at it, so no one extraction field fits the three. Why is open. The field is this
+  model's, on guessed electrode shapes.
+
+  **Got wrong first, and found in review.** The first write-up called the turn-around a floor that only
+  the paper's m/z 195 was under. The study's own table had m/z 524 at 1750 V at 2.06 ns, 37 percent
+  under it, and the paper's m/z 524 is under it too. Run again with 384 ions that point is 3.41 ns;
+  the old run's middle half gives 3.12, and the 2.06 was a spike at the top of a histogram of 93 ions.
 
   `run_queue.py` runs a list of cycles in turn and logs each. It was first called `queue.py`,
   which Python would have imported in place of its own `queue` module for every script in that
-  folder. Hand-run studies, in no test; no engine code and no template changed.
+  folder. A run einzel refuses exits 2, as one that finished with a regime warning does, so the
+  runner removes the old result first and asks whether a new one exists; a failure is logged
+  with its reason and the queue goes on. `gen_cycle.py` refuses an option it does not know or would
+  not use, where it ran at the default under the name of the option typed. Hand-run studies, in
+  no test; no engine code and no template changed.

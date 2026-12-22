@@ -9,8 +9,12 @@ ions (96), lpScale (how far the low-pressure end of Figure 4's curve is scaled; 
 (RF cycles of the settle phase; 3700.25), aux (V on the outer auxiliary sheets; 5), anchor
 (upstream: the sheets start just inside the low-pressure region instead of centered in it),
 template (the template to start from; the shipped ion-processor-3d), set.<parameter>
-(any template parameter, in its own unit), rfVpp, mass, stack, stackField, plate, flare,
-extractOnly and spread (see below).
+(any template parameter, in its own unit), rfVpp (800), mass (524.3), gate (V on the entrance
+once injection ends; 10), together (1 switches all the low-pressure RF off at once), stack (0
+leaves the accelerating stack out), stackField (V/m), plate (V), flare (mm). extractOnly=1 writes
+the extraction alone, and takes two more: spread (mm, the packet's length along the extraction;
+0.1) and temperature (K; 0). An option not listed here, or one that the chosen mode would not
+use, is refused.
 
 Adds, on top of the template's geometry:
 - nitrogen, Langevin collisions, with the pressure read off the paper's Figure 4 as an
@@ -32,7 +36,27 @@ import sys
 
 out = pathlib.Path(sys.argv[1])
 name = sys.argv[2]
-opts = dict(a.split("=", 1) for a in sys.argv[3:])
+KNOWN = {"stem", "ions", "lpScale", "settle", "aux", "anchor", "template", "rfVpp", "mass", "stack",
+         "stackField", "plate", "flare", "gate", "together", "extractOnly", "spread", "temperature"}
+opts = {}
+for argument in sys.argv[3:]:
+    option, equals, given = argument.partition("=")
+    if not equals or not given:
+        sys.exit(f"'{argument}' is not key=value")
+    if option not in KNOWN and not option.startswith("set."):
+        sys.exit(f"no option '{option}'; there are {', '.join(sorted(KNOWN))} and set.<parameter>")
+    if option in opts:
+        sys.exit(f"'{option}' is given twice")
+    opts[option] = given
+
+
+def switch(option, default):
+    given = opts.get(option, default)
+    if given not in ("0", "1"):
+        sys.exit(f"{option} is 0 or 1, not '{given}'")
+    return given == "1"
+
+
 here = pathlib.Path(__file__).resolve().parent
 template_path = pathlib.Path(opts.get("template", here.parent.parent / "src" / "Einzel.Library" / "Templates" / "ion-processor-3d.json"))
 template = json.loads(template_path.read_text(encoding="utf-8"))
@@ -43,13 +67,22 @@ settle_cycles = float(opts.get("settle", 3700.25))
 aux = float(opts.get("aux", 5.0))
 rf_vpp = float(opts.get("rfVpp", 800.0))
 mass = float(opts.get("mass", 524.3))
-stack = opts.get("stack", "1") == "1"
+stack = switch("stack", "1")
 stack_field = float(opts.get("stackField", 2.2e5))
 plate_potential = float(opts.get("plate", -1000.0))
-extract_only = opts.get("extractOnly", "0") == "1"
+extract_only = switch("extractOnly", "0")
 gate = float(opts.get("gate", 10.0))
-together = opts.get("together", "0") == "1"
+together = switch("together", "0")
 flare = float(opts["flare"]) if "flare" in opts else None
+
+# An option that would be read by nothing is refused: a run is reported under the options it was given.
+unused = {"spread", "temperature"} if not extract_only else {"lpScale", "settle", "gate", "together"}
+if not stack:
+    unused |= {"plate", "stackField"}
+for option in sorted(unused & opts.keys()):
+    sys.exit(f"'{option}' does nothing with extractOnly={int(extract_only)} stack={int(stack)}")
+if opts.get("anchor", "upstream") != "upstream":
+    sys.exit(f"anchor is upstream or absent, not '{opts['anchor']}'")
 
 m = template
 m["name"] = name
@@ -62,6 +95,8 @@ if stem is not None:
 # Any parameter of the template by name: set.toothTop=4 sets toothTop to 4 in its own unit.
 for key, value in opts.items():
     if key.startswith("set."):
+        if "value" not in p.get(key[4:], {}):
+            sys.exit(f"'{key}': the template has no parameter '{key[4:]}' with a value to set")
         p[key[4:]]["value"] = float(value)
 
 
@@ -309,10 +344,18 @@ if extract_only:
         "position": {"expression": ["0", "0", "slotZ"], "unit": "mm"},
         "direction": {"value": [0, 1, 0]},
         "accelerationPotential": {"value": 0, "unit": "V"},
-        "cloud": {"ions": ions, "temperature": {"value": 0, "unit": "K"},
+        "cloud": {"ions": ions, "temperature": {"value": float(opts.get("temperature", 0)), "unit": "K"},
                   "longitudinalSpread": {"value": float(opts.get("spread", 0.1)), "unit": "mm"}, "seed": 7},
     }
     m["detector"].pop("planes", None)
+
+# The same for a parameter the cycle gives its own value: rfVpp and aux are how those two are set, and
+# the phases move the regions' offsets.
+for key, value in opts.items():
+    if key.startswith("set."):
+        phases = m.get("sequence", [])
+        if p[key[4:]]["value"] != float(value) or (phases and all(key[4:] in ph["set"] for ph in phases)):
+            sys.exit(f"'{key}' does nothing: the cycle sets {key[4:]} itself")
 
 (out / f"{name}.json").write_text(json.dumps(m, indent=2) + "\n", encoding="utf-8", newline="\n")
 print(f"wrote {out / (name + '.json')}: {total:.3f} us of cycle, {ions} ions")
