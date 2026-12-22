@@ -10124,6 +10124,13 @@ Two findings from Stage 1 that bear on the spec:
   Figure 2a draws it, 24 mm long over a 0.4 mm floor that only the slot goes through (both guesses),
   it is 0.2.
 
+  **A review found the trench could run out of the region**, which refused sizes the template used to
+  take: it reaches 12 mm either side of the slot, and an upstream sheet of 8 mm puts the slot 10.75 mm
+  in. It stops at the region's ends now, held by 186 sets of lengths. **And the page said the slot's
+  depth and V had been fitted again at 10 keV, which they had not.** They have been scanned now: every
+  shape as shallow as 4.5 mm has a time focus, each at a stack voltage of its own, so the two sizes are
+  one pair of many and not what the focus fixes.
+
 - **The Ion Processor study's peak widths were measured on ions with half the energy they were said to
   have, and are measured again.** The stack that was to give 10 keV gave 5.6: the solved volume ended half a
   millimeter above a plate with a wide opening, so the ions saw about half its potential. Nothing said
@@ -10146,9 +10153,10 @@ Two findings from Stage 1 that bear on the spec:
   the paper reports trapping, 1.02 becomes 2.03 ns at m/z 195, 1.90 becomes 2.47 at 524 and 3.71 becomes 4.66
   at 1522 (these at five times the gas, so that the cloud settles). The light mass is then too wide and the
   heavy one not wide enough, and more RF does not narrow them. With the three masses in the trap
-  together, 50,000 of each, the heavy peak gains most, as the paper's does: 1.26 and 1.51 ns at m/z 195, 1.64 and 2.33 at 524, 4.96
-  and 4.40 at 1522 in two runs. They differ by up to 40 percent, so that is a direction and not yet a
-  comparison. **I had first dismissed charge from a sum on paper, committed it, and the first run of an
+  together, 50,000 of each, two runs give 1.26 and 1.51 ns at m/z 195, 1.64 and 2.33 at 524, 4.96
+  and 4.40 at 1522. Against about as much charge of one mass (the 170,000 above), the light ion is
+  widened less and the heavy one the same: **the mixture spares the light ions**, which is the
+  paper's direction. The runs differ by up to 40 percent, so it is not yet a comparison. **I had first dismissed charge from a sum on paper, committed it, and the first run of an
   hour's worth contradicted it**: an estimate that rules something out is worth the run that checks it.
 
   **And cooling is not the reason.** m/z 524 is at about 700 K along the trap when the pulse comes

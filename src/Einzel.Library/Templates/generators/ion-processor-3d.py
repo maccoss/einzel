@@ -58,7 +58,7 @@ def fitted(value, unit, low, high, text, source):
 
 FOCUS = ("tools/ion-processor-cycle: fitted so the extraction reaches a first-order time focus at the "
          "paper's detector, 50 mm away at 10 keV (its Figure 7a), which the model cannot with a "
-         "straight, deeper slot")
+         "straight, deeper slot. Other pairs of depth and V reach one too, each at its own stack voltage")
 
 
 def chosen(value, unit, low, high, text):
@@ -136,6 +136,8 @@ parameters = {
     "stemStart": {"expression": "auxStart + auxOuterLength", "unit": "mm"},
     "stemEnd": {"expression": "stemStart + auxStemWidth", "unit": "mm"},
     "slotZ": {"expression": "stemStart + auxStemWidth / 2", "unit": "mm"},
+    "trenchStart": {"expression": "max(slotZ - pullTrench / 2, lpStart + margin / 10)", "unit": "mm"},
+    "trenchEnd": {"expression": "min(slotZ + pullTrench / 2, lpEnd - margin / 10)", "unit": "mm"},
     "domainMinZ": {"expression": "-(lensGap + lensThickness + 2 * margin)", "unit": "mm"},
     "domainMaxZ": {"expression": "lpEnd + lensGap + lensThickness + 2 * margin", "unit": "mm"},
 }
@@ -228,14 +230,15 @@ top_and_bottom("lp", "lpStart", "lpEnd", "lpOffset", "Pull", "Push")
 pull = next(e for e in electrodes if e["name"] == "lpPull")
 after = json.loads(json.dumps(pull))
 after["name"] = "lpPullAfter"
-pull["upper"] = q("slotZ - pullTrench / 2")
-after["lower"] = q("slotZ + pullTrench / 2")
+pull["upper"] = q("trenchStart")
+after["lower"] = q("trenchEnd")
 #
 # Every corner of the parameters' bounds must give a simple outline, so the V is held inside the
 # tooth rather than trusted to be: the tooth's tip is kept outside the slot (pullSlotTip), the
 # V's width at the plate inside the tooth's base (pullSlotFlare), and the wall where it leaves the
 # plate's top inside the plate. Holding the wall's top end in only turns the wall further inside
-# the tooth. At the template's own values none of these binds, and the outline is the one the
+# the tooth. Along the trap the trench is held inside the region (trenchStart, trenchEnd), so a slot
+# near either end has a trench that stops there. At the template's own values none of these binds, and the outline is the one the
 # fit was made with.
 TOP = "toothTop + plateThickness"
 WALL_TOP = ("min(plateHalfWidth - margin / 10, slotWidth / 2 + (pullSlotFlare - slotWidth / 2)"
@@ -246,15 +249,15 @@ for label, sx in (("Right", 1), ("Left", -1)):
     piece = json.loads(json.dumps(pull))
     piece["name"] = f"lpPullSlot{label}"
     piece["vertices"] = [pt(x, y) for x, y in V_HALF] if sx > 0 else mirrored(V_HALF, -1, 1)
-    piece["lower"] = q("slotZ - pullTrench / 2")
-    piece["upper"] = q("slotZ + pullTrench / 2")
+    piece["lower"] = q("trenchStart")
+    piece["upper"] = q("trenchEnd")
     electrodes.append(piece)
 # The trench's floor on either side of the slot, filling the V up to slotFloor above the tip.
 FLOOR_TOP = "slotWidth / 2 + (pullSlotFlare - slotWidth / 2) * slotFloor / (toothTop - inscribedRadius)"
 FLOOR = [("-slotWidth / 2", "inscribedRadius"), ("slotWidth / 2", "inscribedRadius"),
          (FLOOR_TOP, "inscribedRadius + slotFloor"), (f"-({FLOOR_TOP})", "inscribedRadius + slotFloor")]
-for label, lower, upper in (("Before", "slotZ - pullTrench / 2", "slotZ - slotLength / 2"),
-                            ("After", "slotZ + slotLength / 2", "slotZ + pullTrench / 2")):
+for label, lower, upper in (("Before", "trenchStart", "slotZ - slotLength / 2"),
+                            ("After", "slotZ + slotLength / 2", "trenchEnd")):
     piece = json.loads(json.dumps(pull))
     piece["name"] = f"lpPullFloor{label}"
     piece["vertices"] = [pt(x, y) for x, y in FLOOR]

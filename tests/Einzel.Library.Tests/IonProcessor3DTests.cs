@@ -4,6 +4,8 @@ using Einzel.Core.Model;
 using Einzel.Io;
 using Einzel.Library;
 
+using Xunit.Abstractions;
+
 namespace Einzel.Library.Tests;
 
 /// <summary>
@@ -20,7 +22,7 @@ namespace Einzel.Library.Tests;
 /// in a picture.
 /// </para>
 /// </remarks>
-public sealed class IonProcessor3DTests
+public sealed class IonProcessor3DTests(ITestOutputHelper output)
 {
     private const double Mm = 1e-3;
 
@@ -253,5 +255,73 @@ public sealed class IonProcessor3DTests
         }
 
         Assert.True(refused.Count == 0, string.Join("\n", refused.Take(5)));
+    }
+
+    /// <summary>
+    /// Wherever the lengths along the trap put the slot, so long as it is inside the region, the
+    /// trench round it is too, and the Pull's pieces lie end to end from one end of the region to the
+    /// other.
+    /// </summary>
+    /// <remarks>
+    /// The trench runs 12 mm either side of the slot's middle where the slot runs 4. Before it was
+    /// held inside the region, an upstream sheet of 8 mm - inside its bounds, and accepted until
+    /// there was a trench - put the end of the Pull's first piece before its beginning.
+    /// </remarks>
+    [Fact]
+    public void TheTrenchStaysInsideTheRegion()
+    {
+        (string Name, double[] Values)[] lengths =
+        [
+            ("auxOuterLength", [5, 8, 48, 70]), ("lpLength", [20, 40, 80]), ("trenchLength", [8, 24, 40]),
+            ("slotLength", [1, 8]), ("auxStemWidth", [1, 10]), ("auxEntranceGap", [0.1, 3]),
+        ];
+
+        var template = JsonNode.Parse(DeviceTemplates.Read("ion-processor-3d"))!;
+        var cases = lengths.Aggregate(1, (product, length) => product * length.Values.Length);
+        var refused = new List<string>();
+        var (inside, cut) = (0, 0);
+
+        for (var number = 0; number < cases; number++)
+        {
+            var model = template.DeepClone();
+            var values = new Dictionary<string, double>(StringComparer.Ordinal);
+            var rest = number;
+
+            foreach (var (name, choices) in lengths)
+            {
+                values[name] = choices[rest % choices.Length];
+                model["parameters"]![name]!["value"] = values[name];
+                rest /= choices.Length;
+            }
+
+            // From the region's beginning.
+            var slot = values["auxEntranceGap"] + values["auxOuterLength"] + (values["auxStemWidth"] / 2);
+            var half = values["slotLength"] / 2;
+
+            if (slot - half < 0.5 || slot + half > values["lpLength"] - 0.5)
+            {
+                continue;
+            }
+
+            inside++;
+
+            var trench = Math.Max(values["trenchLength"], values["slotLength"] + 1.0) / 2;
+
+            if (slot - trench < 0 || slot + trench > values["lpLength"])
+            {
+                cut++;
+            }
+
+            var said = string.Join(", ", values.Select(pair => $"{pair.Key}={pair.Value}"));
+
+            refused.AddRange(ModelValidator.Validate(ModelJson.Parse(model.ToJsonString())).Errors
+                .Where(error => error.Constraint.Contains("lpPull", StringComparison.Ordinal))
+                .Select(error => $"{said}: {error.Constraint}"));
+        }
+
+        output.WriteLine($"{inside} of {cases} have the slot inside the region, {cut} of them near enough an end to cut the trench");
+
+        Assert.True(cut > 20, $"{cut}");
+        Assert.True(refused.Count == 0, $"{refused.Count}: " + string.Join("\n", refused.Take(5)));
     }
 }

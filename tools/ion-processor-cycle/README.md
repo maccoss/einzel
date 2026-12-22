@@ -124,19 +124,23 @@ peak: at 50,000 ions m/z 195 goes from 1.27 to 1.52 ns where the paper's goes fr
 here every ion in the trap has one mass, and the paper says that in a mixture the heavy ions sit outside the
 light ones.
 
-**A mixture moves toward the paper's pattern, as far as two runs can say.** `mixture.py` puts the three masses in the trap
+**A mixture spares the light ions, as far as two runs can say.** `mixture.py` puts the three masses in the trap
 together, 50,000 ions of each on 200 trajectories, held 200 us. Two runs, from clouds that start at about their
-swollen size and from clouds at their size with no charge, with different random numbers:
+swollen size and from clouds at their size with no charge, with different random numbers. Beside them, about as
+much charge of the one mass, from the table above:
 
-| m/z, 1000 V | no charge | mixture, warm start | cold start | paper |
-| --- | --- | --- | --- | --- |
-| 195 | 1.02 / 1.02 ns | 1.26 / 1.29 | 1.51 / 1.43 | 1.22 |
-| 524 | 1.90 / 2.03 | 1.64 / 1.80 | 2.33 / 2.24 | 2.58 |
-| 1522 | 3.71 / 3.79 | 4.96 / 5.34 | 4.40 / 5.06 | 5.27 |
+| m/z, 1000 V | no charge | 170,000 of its own kind | mixture, warm start | cold start | paper |
+| --- | --- | --- | --- | --- | --- |
+| 195 | 1.02 / 1.02 ns | 2.03 / 1.93 | 1.26 / 1.29 | 1.51 / 1.43 | 1.22 |
+| 524 | 1.90 / 2.03 | 2.47 / 2.48 | 1.64 / 1.80 | 2.33 / 2.24 | 2.58 |
+| 1522 | 3.71 / 3.79 | 4.66 / 5.17 | 4.96 / 5.34 | 4.40 / 5.06 | 5.27 |
 
-In both the heavy peak gains most, and more than it does among 50,000 of its own kind (3.95). The two runs differ by up to 40 percent, at m/z 524, which is more than the
+The mixture holds 150,000 ions, so it is that column it has to be read against. **What it changes is the light
+peak**, which is 26 to 38 percent narrower than among its own kind; the heavy one is what the same charge of
+its own kind gives, and gains nothing from the others being there. That moves the three toward the paper's
+pattern. The two runs differ by up to 40 percent, at m/z 524, which is more than the
 counting of 200 ions explains comfortably; whether it is that or a cloud not yet settled is not
-established. So the direction is right for the heavy ions and the numbers are not to be quoted against the paper's. The equal
+established. So it is a direction, and the numbers are not to be quoted against the paper's. The equal
 thirds are a choice, the paper's mixture is not stated for this figure, and the RF trend was not run.
 
 Four things to know about all of these runs. The gas is at about 1e-2 mbar, five times the cycle's, so that a cloud

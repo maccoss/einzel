@@ -350,8 +350,9 @@ and the entrance aperture. The gas and the operating cycle are not in the templa
 beside it, `tools/ion-processor-cycle`, which compares the arrival peaks with the paper's Figure 7: the
 model's are the turn-around time at either pulse the paper gives, and the paper's lie between them for
 m/z 195 and 524 and at the weaker for 1522. No one pulse gives all three. Space charge at the
-loads the paper reports widens the peaks by about the missing amount and in the wrong pattern of mass, where a
-charged mixture of the three widens the heavy one most, in two runs that still differ by up to 40 percent.
+loads the paper reports widens the peaks by about the missing amount and in the wrong pattern of mass, the
+light ion too much. In a charged mixture of the three the light one is widened less than by as many ions of
+its own kind, and the heavy one as much, in two runs that still differ by up to 40 percent.
 
 ---
 

@@ -329,8 +329,22 @@ channel kept them in weak field too long to undo that. With the slot opening upw
 tooth's top 4.5 mm from the axis, a 0.1 mm packet arrives within 0.25 ns rms at the paper's
 10 keV, with the stack's first plate near -4.6 kV for a +/-500 V pulse and near -10 kV for
 +/-900 V. `toothTop` and `slotFlare` are marked fitted to that focus; nothing published fixes
-either. (The first fit of this was made with ions that reached 5.6 keV where 10 was meant;
-redone at 10 it lands on the same two sizes.)
+either.
+
+**The focus asks for a shallow, open slot and does not say how shallow.** The two sizes were chosen
+with ions that reached 5.6 keV where 10 was meant. Scanned at 10 keV, each shape with the plate at
+1, 3, 5 and 8 kV and +/-500 V of pulse, where the arrival stops depending on where an ion started:
+
+| tooth's top, from the axis | V 1.2 mm to a side | 1.7 mm | 2.2 mm |
+| --- | --- | --- | --- |
+| 4.0 mm | -4.8 kV | -4.0 | -3.6 |
+| **4.5 mm** | -7.5 | -5.5 | **-4.7** |
+| 5.0 mm | past -8 | -7.2 | -5.8 |
+| 5.5 mm | past -8 | past -8 | about -8 |
+
+So every shape as shallow as 4.5 mm has a focus, at a plate voltage of its own, and the straight slot
+through a 6 mm tooth has none up to -10 kV. The shipped pair is one of a family. The paper gives a
+stack voltage nowhere, which is what would choose between them.
 
 **The V runs on past the slot.** Figure 2a draws an open trench along the Pull, with the slot
 through its thin floor. The template first ended the V where the slot ends, and that pocket is a
@@ -339,6 +353,11 @@ of its thermal motion, and a packet went into the Astral fanned out along the dr
 trench as drawn it is 0.2 mrad. How far the trench runs and how thick its floor is are not
 stated: 24 mm and 0.4 mm are guesses (`trenchLength`, `slotFloor`), and 36 mm or 0.8 mm change
 the turn by under 0.5 mrad for each millimeter.
+
+Along the trap the trench is held inside the region: near either end it stops there, where it
+once ran past it and the template was refused (`auxOuterLength` under about 9 mm did it).
+`TheTrenchStaysInsideTheRegion` validates 186 sets of lengths with the slot inside the region, 97 of
+which cut the trench.
 
 The V is held inside the tooth for every value the parameters' bounds allow: a review found a
 tooth base of 1.5 mm or a tip of 0.3 mm, both inside their bounds, made the V's wall cross the
