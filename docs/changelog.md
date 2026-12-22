@@ -10098,3 +10098,11 @@ Two findings from Stage 1 that bear on the spec:
   against 783.2 by the published arithmetic, and the potential on the axis comes closer to the
   published figure. `AstralMirrorFocusTests` times each mirror by itself, with the old voltages as its
   control (278 parts per million against 2.9). `docs/astral-log.md` section 81.
+
+  **A review asked whether the foil's voltages still fit, and they never had to what was claimed.** The
+  template said its sixteen fit the published law to 0.24 percent. As shipped they are 3.2 percent off it, the
+  right shape at 1.11 times the size, and 2.8 percent off with the old board gap, so the wider gap is not
+  the reason. The averaging was checked by flying the template with the foil and without, which agree
+  with it to 1.4 percent; the script behind the first claim was not kept, and its successor is
+  (`tools/astral-stripe`). The claim is corrected and the voltages are not changed: fitted afresh they give 25 oscillations in 806 to 826 us where the shipped ones give 24 in 783.
+  `docs/astral-log.md` section 82.

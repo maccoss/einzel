@@ -727,10 +727,21 @@ published injection angle:
 | oscillations | **12 out, 24 in all** (24 reflections out) | 12-13 out, 24-26 in all |
 | half-oscillation | 16.360 us, so `L_eff` 642.8 mm | 641 mm |
 | flight time | **782.98 us** at the shipped foil mesh; about a percent less mesh-converged (below) | 783.2 us by `2 K L_eff / v` at K = 24; ~779 reported |
-| tilt term | 0.8299 | 0.84 |
+| tilt term | 0.827 | 0.84 |
 
-The tilt on its own reverses at 404 mm; the published stripe shape brings it to 336. Sixteen
-per-slice bases fit the published law to a residual of 0.23 percent. The register test
+The tilt on its own reverses at 405 mm; the stripe brings it to 336. **The stripe has the published
+shape and is a tenth too strong.** This page said its sixteen voltages fit the published law to 0.23
+percent. That was asked of an earlier mirror and by a script that was not kept, and widening the
+board gap has since made the foil stand 1.0 mm proud where it was 0.715. Asked again
+(`tools/astral-stripe`), the template as it ships is **3.2 percent rms** from the law, and 0.4 percent
+once every voltage is multiplied by 0.90. The thicker foil is not why: at the old gap the same
+voltages are 2.8 percent off. The averaging behind these numbers was checked against flights with
+the foil and without, which agree with it to 1.4 percent; what the first fit did differently is
+not known.
+
+Voltages fitted afresh come to 0.25 percent and are not in the template, because they make another
+instrument of it: 25 oscillations in 806 to 826 us, reversing at 338 to 345 mm, where the shipped
+ones make 24 in 783. The papers allow both, 24 to 26. The register test
 expects the K = 24 arithmetic at 2 percent, which the model meets on the
 shipped mesh and about 1 percent off mesh-converged - while lying 4 percent below the K = 25
 value of 815.8 us, so it pins the oscillation count and not only the period. **The agreement
@@ -2020,7 +2031,8 @@ the back of the board, fails all five rungs.
 At the shipped 4 mm cell the stripe holds **no node at all** — it is 0.715 mm thick
 and the nodes nearest it sit at 19.20 and 23.04 mm — so what the solve sees is a
 conductor surface at 20 mm reached through a cut link, and the foil's thickness is
-not a resolved quantity there.
+not a resolved quantity there. (That was with a board gap of 41.43 mm. At 42.0 it is 1.0 mm
+thick between nodes at 19.4 and 23.25 mm, and still holds none.)
 
 ### Both checks now ask about every state, not the declared one
 

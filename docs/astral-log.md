@@ -6242,3 +6242,41 @@ drift it crosses; the published detector is 12 mm long. On a 2 mm foil mesh one 
 does not depend on whether 4.01 keV would have taken as long, and the claim that would have been
 false was quoted from the solve and never asked of the template. `AstralMirrorFocusTests` asks
 the template, one mirror at a time.
+
+## 82. The stripe is a tenth too strong, and was before the gap moved
+
+A review asked what the sixteen foil voltages do now. They carry the words "0.24 percent rms on the
+shipped geometry", and section 81 widened the board gap under them, which makes the foil stand 1.0 mm
+proud where it was 0.715. `refit_stripe.py`, which made the claim, was a scratch file and is gone, so
+the question was asked with a new script, kept this time (`tools/astral-stripe/stripe_well.py`): each
+slice solved at 1 V, its potential on the ion plane averaged across the analyzer, and the sum compared
+with what the published law leaves the stripe to do once the tilt is taken off.
+
+| | rms, of the 2.8 V the law spans |
+| --- | --- |
+| the shipped voltages, gap 42.0 mm | **3.2 percent** |
+| the same voltages, the old gap | 2.8 |
+| the shipped voltages times 0.897 | 0.39 |
+| fitted afresh, gap 42.0 | 0.25 |
+| fitted afresh, the old gap | 0.24 |
+
+**The fresh fit at the old gap has the residual that was claimed, and voltages a tenth smaller**, all
+along the middle of the drift: -7.29 V at slice 6 where the template has -8.04. So the first fit was as
+good a fit as it said, to a well averaged some other way, by a factor of about 0.9.
+
+**Which average is right was settled by flying.** The template flown with the foil and with no foil in it
+differ in drift energy, at every pass of the mid-plane, by what the foil took: 22 passes, from 0 to -1.16
+V and back to +0.67. The new average gives that times 1.014. So it is the old one that was off. What it
+did is not recoverable; the notes give the period it used, which accounts for two of the ten percent.
+
+**The voltages are left as they are, and the claim is not.** A fresh fit is another instrument:
+
+| | reversal | flight time | oscillations |
+| --- | --- | --- | --- |
+| shipped | 336 mm | 783.0 us | 24 |
+| fitted, drift measured from the origin as the first fit did | 338 | 805.8 | 25 |
+| fitted, drift measured from where the ion starts, 10 mm on | 345 | 826.3 | 25 |
+
+The papers allow 24 to 26 and call 25 their optimum, and one of them reports about 779 us. The stronger
+stripe gives the published flight time and the weaker one the published law; choosing is a decision about what this template is for.
+A finer foil mesh makes the stripe stronger still, by 3.7 percent at 2 mm.

@@ -196,7 +196,7 @@
       "unit": "mm",
       "minimum": 2.0,
       "maximum": 30.0,
-      "description": "Where the foil's inner face sits, measured from the ion plane in the board-gap direction. The foil runs from here out to the board's inner face at halfGap, so it is a shaped conductive region on the FACE of each board rather than a separate aperture in the flight path - the plausible construction for a printed-circuit analyzer, and what the published schematic projects to. At the shipped 20 mm the foil stands 0.715 mm proud and the well reaches 7.31 V, shallowest at 41% of the drift and deepest at 67%. The 15% comparison against a 2 mm plate floating at an 8 mm half-gap is recorded in docs/astral-log.md and is no longer expressible here, deliberately: that plate IS the separate-aperture construction this template rejects, and the old declaration reached it by extruding the foil outward by a declared thickness - which at the shipped value drove it 1.285 mm into the grounded board behind it."
+      "description": "Where the foil's inner face sits, measured from the ion plane in the board-gap direction. The foil runs from here out to the board's inner face at halfGap, so it is a shaped conductive region on the FACE of each board rather than a separate aperture in the flight path - the plausible construction for a printed-circuit analyzer, and what the published schematic projects to. At the shipped 20 mm the foil stands 1.0 mm proud. The well was measured at 0.715 mm, where the board gap was 41.43 mm: it reached 7.31 V, shallowest at 41% of the drift and deepest at 67%. The 15% comparison against a 2 mm plate floating at an 8 mm half-gap is recorded in docs/astral-log.md and is no longer expressible here, deliberately: that plate IS the separate-aperture construction this template rejects, and the old declaration reached it by extruding the foil outward by a declared thickness - which at the shipped value drove it 1.285 mm into the grounded board behind it."
     },
     "foilSlices": {
       "value": 16.0,
@@ -382,144 +382,144 @@
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 0 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 0 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     },
     "v1": {
       "value": 0.7565,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 1 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 1 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     },
     "v2": {
       "value": -1.87,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 2 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 2 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     },
     "v3": {
       "value": -4.0603,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 3 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 3 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     },
     "v4": {
       "value": -6.2244,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 4 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 4 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     },
     "v5": {
       "value": -7.6135,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 5 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 5 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     },
     "v6": {
       "value": -8.0377,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 6 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 6 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     },
     "v7": {
       "value": -7.3507,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 7 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 7 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     },
     "v8": {
       "value": -5.7957,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 8 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 8 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     },
     "v9": {
       "value": -3.2656,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 9 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 9 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     },
     "v10": {
       "value": -0.1358,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 10 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 10 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     },
     "v11": {
       "value": 3.3439,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 11 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 11 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     },
     "v12": {
       "value": 7.4765,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 12 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 12 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     },
     "v13": {
       "value": 11.2679,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 13 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 13 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     },
     "v14": {
       "value": 14.8609,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 14 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 14 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     },
     "v15": {
       "value": 21.639,
       "unit": "V",
       "minimum": -200.0,
       "maximum": 200.0,
-      "description": "Stripe slice 15 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm on the shipped geometry, 0.24 percent rms. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
+      "description": "Stripe slice 15 of 16, its bias. The sixteen together approximate the published drift pseudopotential psi_s (Grinfeld et al. 2024, Fig. 4 and Eq. 15) as the stripe must supply it on top of what the mirror tilt gives: fitted by least squares over 0 to 400 mm, on a mirror this template no longer has. Asked again of the template as it ships (tools/astral-stripe), the sixteen give that shape to 0.4 percent and 1.11 times its size, which is 3.2 percent rms off it. A shape function would do better; sixteen segments hold the arrival time to R ~ 73,000 over the full acceptance (handoff section 56), which is adequate for the register and not for the instrument.",
       "provenance": "fitted",
-      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s, residual 0.23 percent"
+      "source": "fitted, sixteen per-slice bases against the published drift pseudopotential 0.84*eta + psi_s; 3.2 percent rms from it as shipped"
     }
   },
   "ion": {
