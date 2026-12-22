@@ -70,7 +70,7 @@ internal static class DeclaredFlight
     /// <returns>A fresh sampler at the start of its stream, or null in vacuum.</returns>
     internal static CollisionSampler? Collisions(
         CompiledModel model, BackgroundGas gas, IonSpecies species, int member = 0, int leg = 0) =>
-        DeclaredCollisions.ForMember(gas, species, model.Gas, member, leg);
+        DeclaredCollisions.ForMember(gas, species, model, member, leg);
 
     /// <summary>Flies one member of the model's packet through the gas the model declares.</summary>
     /// <param name="model">The compiled model.</param>

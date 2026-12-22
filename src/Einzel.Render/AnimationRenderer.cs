@@ -276,7 +276,7 @@ public static class AnimationRenderer
         var collisions = gas ?? Transport.Collisions.BackgroundGas.FromModel(model.Gas);
 
         Transport.Collisions.CollisionSampler? Sampler() =>
-            Transport.Collisions.DeclaredCollisions.ForMember(collisions, species, model.Gas);
+            Transport.Collisions.DeclaredCollisions.ForMember(collisions, species, model);
         var launch = new PhaseState(model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
 
         var detector = DetectorSurface.Of(model);

@@ -316,7 +316,7 @@ public static class VerifyCommand
                 try
                 {
                     if (!File.Exists(path)) drift.Add($"input file is missing: '{input}'");
-                    else if (ContentHash.OfFile(path) != expected) drift.Add($"input file has changed: '{input}'");
+                    else if (!ContentHash.MatchesInput(path, expected)) drift.Add($"input file has changed: '{input}'");
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {

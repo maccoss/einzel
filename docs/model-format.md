@@ -1,4 +1,4 @@
-# Model format, schema 0.34
+# Model format, schema 0.35
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -83,7 +83,7 @@ A parameter may declare `provenance`, and where that makes a claim it must say w
   "source": "Grinfeld et al., Nucl. Instrum. Methods Phys. Res. A 1060 (2024) 169017, table 1"
 },
 "boardGap":   {
-  "value": 41.43, "unit": "mm",
+  "value": 42.0, "unit": "mm",
   "provenance": "fitted",
   "source": "solved for the design paper's three-point condition"
 },
@@ -421,7 +421,9 @@ plane 3 mm off the axis end on that plane instead, each at the fraction of its l
 geometry gives, in place and time to a part in 10^15; the other 1,122 fly to the bit as
 they did.
 
-**Ions may be recorded at planes they fly through (schema 0.26).** A detector ends a
+### Recording ions at planes (schema 0.26)
+
+Ions may be recorded at planes they fly through. A detector ends a
 flight, so it says what an ion was doing in one place. `record` is for everywhere else:
 how wide the packet is at an aperture, what energy it has between two stages, when it
 passes a gate.
@@ -456,6 +458,7 @@ A run writes every crossing as a row of `results/<model>.crossings.csv`:
 | `x_mm`, `y_mm`, `z_mm` | where on the plane |
 | `vx_m_per_s`, `vy_m_per_s`, `vz_m_per_s` | its velocity there |
 | `kinetic_energy_eV` | its kinetic energy there |
+| `charge` | its charge number (from 2026-12-22; an older table has no such column and still reads) |
 
 and the result carries `recorded`: for each plane the number of crossings and of ions, and
 for each direction separately the mean and spread of the time, the place and the energy.
@@ -601,6 +604,71 @@ A declared cloud is what makes the emittance figures available. `transverseSprea
 and `temperature` are the two widths whose product the emittance is, so a cloud
 with one and not the other has an emittance of exactly zero — correctly, since
 every ion is then parallel — and a cloud with neither has no packet to measure.
+
+### Starting from ions another run recorded
+
+A source may be the ions a run recorded at a plane (schema 0.35), so two instruments can be
+modeled apart, each on the mesh and in the coordinates that suit it, and flown one after the
+other. The first model declares a [`record`](#recording-ions-at-planes-schema-026) plane; its run writes
+`results/<model>.crossings.csv`; the second starts from that:
+
+```json
+"source": {
+  "recorded": {
+    "file": "../results/trap.crossings.csv",
+    "plane": "exit",
+    "direction": "alongNormal",
+    "pivot":    { "value": [0, 21, 153.2], "unit": "mm" },
+    "position": { "expression": ["midPlane", "0", "10"], "unit": "mm" },
+    "rotate": [ { "about": "z", "halfTurns": { "value": -0.5, "unit": "1" } } ]
+  }
+}
+```
+
+**Each ion starts where it was, moving as it was, when it was.** A cloud drawn from the
+recording's widths would have every width right and lose what ties them together: which ions
+are the fast ones, and when those left. A time focus is nothing else.
+
+| Field | Means |
+| --- | --- |
+| `file` | The crossings table, relative to this model's folder |
+| `plane` | Which recording plane, by its name there |
+| `direction` | `alongNormal` or `againstNormal`; either when absent |
+| `crossing` | Which of an ion's crossings, from 1. Needed only where ions cross more than once, and asked for rather than guessed at |
+| `timeZero` | The recording's instant that is this run's zero. The first chosen crossing when absent |
+| `pivot` | A point in the recording's coordinates; its origin when absent |
+| `rotate` | Turns of the recording about `pivot`, as a [mesh part's](#a-mesh-a-part-read-from-an-stl-or-step-file-schema-022-scaled-and-turned-023-step-029) are written: about `x`, `y` or `z`, in half turns, in order |
+| `position` | Where `pivot` is put in this model; where it was when absent |
+| `population` | How many ions the packet really holds, for the space-charge estimate. As many as were recorded when absent |
+
+- **Nothing between the two is modeled.** This says where the packet is put, not how it got
+  there, and every run says so (`source.recorded`). What is carried is a velocity: if the two
+  models put their zero of potential in different places, that is yours to account for.
+- **Times are kept**, as a [`birthWindow`'s](#the-source-cloud) are: an ion meets a driven field
+  at the phase it has reached, and an arrival time counts from this run's zero. Give
+  `timeZero` where the drive's phase carries over from the first model.
+- **The ion has to be the one recorded.** The table gives each ion's speed, energy and charge,
+  which between them are a mass, and a model whose ion is another is refused.
+- **The recording is an input.** Its hash goes into the manifest, and `einzel verify` reports
+  the result as out of date once the first model has been run again with another outcome. A
+  table checked out with other line endings is the same table.
+- **The one ion a flight time is reported for** has the packet's mean position and velocity,
+  and starts at zero. Where that mean is inside an electrode the ions surround, that ion does
+  not fly and the run says so (`source.recorded-mean-in-conductor`); the ensemble does.
+- **Ions that start inside an electrode** are counted as lost on it, and the run says how many
+  (`source.recorded-in-conductor`). A recording with every ion in metal is refused.
+- **Collisions in this run are its own.** Both models usually leave the gas's `seed` alone, and
+  ion 5 here would then meet the random draws ion 5 met there. The recording is mixed into
+  them, so the two halves of a flight are independent and each is still repeatable.
+- **A species may have one of its own**, under its `source`. How many ions it stands for is then
+  the species' `population` and not the recording's.
+
+Refused, each at its key: any of `position`, `direction`, `accelerationPotential`,
+`energyFraction` or `cloud` beside `recorded`, which would say one thing twice; and, as for a
+birth window, a run that steps a density, space charge, a magnetic field, a last ion that
+starts after `maximumFlightTime`, and `einzel compare`. Space charge and a magnet are refused
+even where every ion was recorded at one instant. A run that would write its own
+crossings over the recording it starts from is refused before it solves anything.
 
 ## Driving a geometry
 
@@ -1820,7 +1888,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.34 all load, and a test reads a document at every version the
+Schema 0.1 through 0.35 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed. That has one exception, made before
@@ -1840,8 +1908,8 @@ cross-section electrode, 0.26 `record` planes, 0.27 a `birthWindow` on the sourc
 cloud, 0.28 `species` in a run that flies trajectories, 0.29 a `mesh` read from a
 STEP file with its `chordTolerance`, 0.30 the `importedMagnetic` field element, 0.31
 a `source` on a species, 0.32 `imageCharges` in a packet's self-field, 0.33 the
-American spelling of the keys, and 0.34 several `species` with `"spaceCharge": "direct"`.
-All but 0.33 are
+American spelling of the keys, 0.34 several `species` with `"spaceCharge": "direct"`,
+and 0.35 a `recorded` source. All but 0.33 are
 purely additive, and 0.33 still reads what came before it, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,

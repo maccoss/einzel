@@ -4512,9 +4512,12 @@ public static class Program
                     $"peak          {central:F3} ns central half, "
                     + $"{gaussian:F3} ns Gaussian FWHM, skew {ensemble.Skewness:+0.00;-0.00;0.00}"));
 
-                Console.Out.WriteLine(string.Create(
-                    invariant,
-                    $"turn-around   {ensemble.TurnAroundFwhmNs:F3} ns of that Gaussian width"));
+                if (ensemble.TurnAroundFwhmNs is { } turnAround)
+                {
+                    Console.Out.WriteLine(string.Create(
+                        invariant,
+                        $"turn-around   {turnAround:F3} ns of that Gaussian width"));
+                }
             }
             else
             {

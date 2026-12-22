@@ -38,6 +38,11 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   time focus the paper measures at, by a study of the whole operating cycle that ships beside it in
   `tools/ion-processor-cycle`.
 
+- **A run can start from the ions another run recorded** (schema 0.35). A source's `recorded` block
+  names a crossings table and a plane, and says where to put them in this model and how to turn them;
+  each ion starts in its own state at its own time. So a trap and the analyzer it feeds can be two
+  models. The crossings table gains a `charge` column at its end.
+
 ## Bug Fixes
 
 - The crosses that mark where each flight stopped are a few pixels across at every zoom. They were

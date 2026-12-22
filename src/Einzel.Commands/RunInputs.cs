@@ -14,6 +14,16 @@ internal static class RunInputs
         if (document.Transport?.Gas?.PressureField?.Path is string pressure && !string.IsNullOrWhiteSpace(pressure))
             yield return (pressure, "/transport/gas/pressureField/path");
 
+        // The ions another run recorded, which the model or one of its species starts from.
+        if (document.Source?.Recorded?.File is string recorded && !string.IsNullOrWhiteSpace(recorded))
+            yield return (recorded, "/source/recorded/file");
+
+        for (var s = 0; s < (document.Species?.Count ?? 0); s++)
+        {
+            if (document.Species![s].Source?.Recorded?.File is string own && !string.IsNullOrWhiteSpace(own))
+                yield return (own, $"/species/{s}/source/recorded/file");
+        }
+
         // Every part an electrode reads from a file. The same file named by several electrodes
         // is one input, recorded once by the first place that names it.
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -76,7 +86,7 @@ internal static class RunInputs
 
             try
             {
-                hashes[relative] = ContentHash.OfFile(path);
+                hashes[relative] = ContentHash.OfInputFile(path);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -102,7 +112,7 @@ internal static class RunInputs
         foreach (var (relative, expected) in hashes)
         {
             var path = Path.GetFullPath(RunManifest.Local(relative), root);
-            if (!File.Exists(path) || ContentHash.OfFile(path) != expected)
+            if (!File.Exists(path) || !ContentHash.MatchesInput(path, expected))
                 throw new EinzelException(new EinzelError
                 {
                     Code = ErrorCodes.SchemaInvalid,

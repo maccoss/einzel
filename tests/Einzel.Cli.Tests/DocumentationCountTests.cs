@@ -579,7 +579,8 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
 
         Assert.True(start >= 0, "docs/model-format.md has no 'The source cloud' section");
 
-        var section = page[start..page.IndexOf("\n## ", start, StringComparison.Ordinal)];
+        // To the next heading of any depth: what follows is about another kind of source.
+        var section = page[start..page.IndexOf("\n##", start, StringComparison.Ordinal)];
         var rows = FigureRow().Matches(section).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
 
         output.WriteLine($"{properties.Count} properties, {rows.Count} rows");
