@@ -177,10 +177,13 @@ What differs:
 - **The distributions are fixed kinds, not a list you write.** Positions and energy
   are Gaussian, thermal velocities are Maxwellian at the declared temperature, and
   `divergence` fills a cone uniformly in solid angle. There is no arithmetic or
-  random sequence per coordinate as a `.FLY2` has, no particle list read from a
-  file and no per-particle color. A time of birth is one kind too: `birthWindow` on the
+  random sequence per coordinate as a `.FLY2` has and no per-particle color. A time of birth is one kind too: `birthWindow` on the
   cloud draws each ion's birth evenly over a window (schema 0.27); there is no list of
   birth times and no Gaussian pulse.
+- **A particle list read from a file is a `recorded` source** (schema 0.35): the table of
+  crossings another run wrote, or one you write with the same columns - plane, ion,
+  crossing, direction, time, position, velocity - each ion starting in its own state at its
+  own time.
 
 ## Fly'm
 

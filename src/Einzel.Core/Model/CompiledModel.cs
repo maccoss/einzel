@@ -337,9 +337,9 @@ public sealed record CompiledModel
         // A species that declares a source of its own starts from it and takes nothing from
         // the model's. Swapped here, so that everything downstream reads the one set of
         // source fields it always read and learns nothing about there being several.
-        return Species[index].Source is not { } own
-            ? one
-            : one with
+        if (Species[index].Source is { } own)
+        {
+            one = one with
             {
                 SourcePosition = own.Position,
                 SourceDirection = own.Direction,
@@ -347,6 +347,13 @@ public sealed record CompiledModel
                 EnergyFraction = own.EnergyFraction,
                 Cloud = own.Cloud,
             };
+        }
+
+        // A recording gives speeds, and the potential that stands for one depends on which
+        // ion has it.
+        return one.Cloud.Recorded is { } recorded
+            ? one with { AccelerationPotentialSi = recorded.MeanPotential(one.MassSi, one.ChargeSi) }
+            : one;
     }
 
     /// <summary>The density grid, for the diffusive mode. Null when none applies.</summary>

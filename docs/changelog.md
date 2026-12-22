@@ -10085,3 +10085,17 @@ Two findings from Stage 1 that bear on the spec:
   height (a division by zero). At the template's own values none binds, so its geometry is what
   it was. `TheVIsASimpleOutlineAtEveryCornerOfItsBounds` validates all 256 corners of the eight
   sizes; each guard removed, and the old bound put back, fails it.
+
+- **A run can start from the ions another run recorded (schema 0.35).** `source.recorded` names a run's
+  crossings table, a plane in it, and how the ions are moved and turned; each starts in its recorded
+  position and velocity at its recorded time, and `timeZero` says which time is this run's zero. So
+  a table of particles from anywhere is a source, and a flight can be cut in two at a plane. Forty
+  ions down a driven quadrupole and the same flight cut in two agree to 1.8e-13 us and 3.2e-13 mm,
+  the second half written along another axis included; 2.6 mm where the drive's phase is not carried
+  over. The table is an input of the run and is hashed into the manifest; the ion's mass and charge
+  are checked against its speeds and energies. Refused: a density, space charge, a magnetic field,
+  `einzel compare`, an ion that crosses the plane twice unless told which crossing, and a run that
+  would write over its own recording. The crossings table gained a `charge` column. Twenty-three
+  deliberate breaks, each failing a test, **three not at first** (a species' recording left out of the
+  manifest, a species' speed worked out from the first one's mass, and a density allowed: that test's
+  table was refused for another reason).

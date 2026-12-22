@@ -177,9 +177,11 @@ public sealed record EnsembleOutcome
     /// <remarks>
     /// In the same convention as <see cref="GaussianFwhmNs"/> so the two are
     /// directly comparable: this is how much of that width the extraction is
-    /// responsible for, and how much room there is to improve anything else.
+    /// responsible for, and how much room there is to improve anything else. Absent for ions
+    /// another run recorded: they were turned round there, and the part of their spread that did
+    /// it is not separable here.
     /// </remarks>
-    public required double TurnAroundFwhmNs { get; init; }
+    public required double? TurnAroundFwhmNs { get; init; }
 
     /// <summary>Arrival-time resolving power, model-free at half maximum.</summary>
     public MeasuredJson? ResolvingPower { get; init; }
@@ -804,7 +806,9 @@ public static class RunCommand
             ? Emittance.FromPacket(flight.AtPlane)
             : ((Emittance Wider, Emittance Narrower)?)null;
 
-        var turnAround = FiguresOfMerit.Evaluator("turnAroundTime")(model) ?? 0.0;
+        double? turnAround = model.Cloud.Recorded is null
+            ? FiguresOfMerit.Evaluator("turnAroundTime")(model) ?? 0.0
+            : null;
 
         var species = IonSpecies.FromModel(model);
 
@@ -1126,6 +1130,19 @@ public static class RunCommand
                 code,
                 $"{named.Count} of {model.Parameters.Parameters.Count} declared parameters "
                 + $"{what}: {string.Join(", ", named)}",
+                WarningSeverity.Provenance));
+        }
+
+        if (model.Cloud.Recorded is { } recorded)
+        {
+            warnings.Add(new ValidityWarning(
+                "source.recorded",
+                string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"the {recorded.Count} ions start as they were recorded at '{recorded.Plane}' in "
+                    + $"{Path.GetFileName(recorded.File)}, whose {recorded.ZeroSeconds * 1e6:G9} us is this run's zero. "
+                    + $"Whatever lies between that plane and where they start here is not modeled. The single ion's "
+                    + $"flight time is of an ion with the packet's mean position and velocity, started at zero"),
                 WarningSeverity.Provenance));
         }
 
@@ -2602,6 +2619,8 @@ public static class RunCommand
             throw new EinzelException(compiled.Errors);
         }
 
+        RefuseItsOwnRecording(model, project, Path.GetFileNameWithoutExtension(validation.ModelPath));
+
         // THE SOLVE IS THE LONGEST SILENT STRETCH OF A LONG RUN, so it is announced
         // before it starts rather than after. On the TIMS front end - a sixteen-plate
         // funnel and a twenty-seven-ring analyzer - it is minutes on its own, and until
@@ -3127,6 +3146,50 @@ public static class RunCommand
         }
 
         return run;
+    }
+
+    /// <summary>Refuses a run that would write its crossings over the recording its ions start from.</summary>
+    /// <remarks>
+    /// Its input would be gone by the time it finished, and the manifest would name the contents
+    /// of a file nobody has. Asked before anything is solved.
+    /// </remarks>
+    private static void RefuseItsOwnRecording(CompiledModel model, ProjectLayout project, string stem)
+    {
+        if (model.RecordingPlanes.Count == 0)
+        {
+            return;
+        }
+
+        var parts = model.IsFlownMixture
+            ? Enumerable.Range(0, model.Species.Count)
+                .Select(i => (Of: model.ForSpecies(i), Stem: $"{stem}.{SpeciesFileName(model.Species[i].Name, i)}"))
+                .ToList()
+            : [(Of: model, Stem: stem)];
+
+        foreach (var written in parts.Select(part => Path.GetFullPath(Path.Combine(project.Results, $"{part.Stem}.crossings.csv"))))
+        {
+            for (var i = 0; i < parts.Count; i++)
+            {
+                if (parts[i].Of.Cloud.Recorded is { } recorded
+                    && string.Equals(
+                        recorded.File, written,
+                        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+                            ? StringComparison.OrdinalIgnoreCase
+                            : StringComparison.Ordinal))
+                {
+                    throw new EinzelException(new EinzelError
+                    {
+                        Code = ErrorCodes.SchemaInvalid,
+                        Path = model.IsFlownMixture && model.Species[i].Source is not null
+                            ? $"/species/{i}/source/recorded/file"
+                            : "/source/recorded/file",
+                        Constraint = $"this run records at planes of its own, and would write {written} over the "
+                            + "recording its ions start from",
+                        Suggestion = "rename the model, or copy the recording to another name and start from the copy",
+                    });
+                }
+            }
+        }
     }
 
     /// <summary>Writes a run's manifest and result as one set: both or neither.</summary>

@@ -302,6 +302,13 @@ public static class ModelValidator
             Parameters = surface,
         };
 
+        // A recording gives speeds, and the potential that stands for one depends on which ion
+        // has it, so it is worked out once the ion is known.
+        if (model.Cloud.Recorded is { } recordedIons)
+        {
+            model = model with { AccelerationPotentialSi = recordedIons.MeanPotential(model.MassSi, model.ChargeSi) };
+        }
+
         // What is checked of the model's source. Where the model declares none, these fields
         // are the first species' and an error about them is that species'.
         var ofSource = new List<EinzelError>();
@@ -309,6 +316,24 @@ public static class ModelValidator
         ValidateGeometryConsistency(model, ofSource);
         ValidateBeam(model, ofSource);
         ValidateBirth(model, modes, ofSource);
+
+        // Of the ion that starts from it: with several species, each that declares no source of
+        // its own, asked below.
+        if (mixture.Count == 0)
+        {
+            ValidateRecordedIon(model, ofSource);
+        }
+
+        for (var i = 0; i < mixture.Count; i++)
+        {
+            var asked = new List<EinzelError>();
+
+            ValidateRecordedIon(model.ForSpecies(i), asked);
+
+            errors.AddRange(asked.Select(error => mixture[i].Source is null
+                ? error with { Constraint = $"species '{mixture[i].Name}': {error.Constraint}" }
+                : AtSpecies(error, i, mixture[i].Name)));
+        }
 
         errors.AddRange(everySpeciesHasASource
             ? ofSource.Select(error => IsAboutTheSource(error) ? AtSpecies(error, 0, mixture[0].Name) : error)
@@ -505,14 +530,33 @@ public static class ModelValidator
     /// </remarks>
     private static void ValidateBirth(CompiledModel model, HashSet<string> modes, List<EinzelError> errors)
     {
-        var window = model.Cloud.BirthWindowSeconds;
+        var recorded = model.Cloud.Recorded is not null;
+        var window = model.Cloud.LastBirthSeconds;
+
+        // A density has no ions to start in the states they were recorded in, whenever they
+        // were born.
+        if (recorded && modes.Contains("diffusion"))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/source/recorded",
+                Constraint = "recorded ions are flown each along its own path, and this run steps a density (as "
+                    + "its transport mode or in a sequence phase)",
+                Suggestion = "fly the model with \"mode\": \"trajectory\" in every phase, or describe the packet "
+                    + "with a \"cloud\"",
+            });
+
+            return;
+        }
 
         if (!(window > 0.0))
         {
             return;
         }
 
-        const string Path = "/source/cloud/birthWindow";
+        var Path = recorded ? "/source/recorded" : "/source/cloud/birthWindow";
+        var without = recorded ? "start from a \"cloud\"" : "remove the birth window";
 
         void Refuse(string code, string constraint, string suggestion) =>
             errors.Add(new EinzelError
@@ -540,7 +584,7 @@ public static class ModelValidator
                 ErrorCodes.SchemaInvalid,
                 $"spaceCharge '{model.SpaceChargeMode}' flies the packet together on one clock, and "
                 + "ions born at different times are not all there to push on each other",
-                "set \"spaceCharge\": \"none\", or remove the birth window");
+                $"set \"spaceCharge\": \"none\", or {without}");
         }
 
         if (model.Fields.Any(field => field.IsMagnetic))
@@ -549,16 +593,19 @@ public static class ModelValidator
                 ErrorCodes.RegimeInvalid,
                 "a time of birth is not applied in a model with a magnetic field: an ion is put on "
                 + "its own clock by a wrapper that carries the electric field alone",
-                "remove the birth window, or the magnetic element");
+                $"{without}, or remove the magnetic element");
         }
 
         if (double.IsFinite(model.MaximumFlightTimeSi) && window >= model.MaximumFlightTimeSi)
         {
             Refuse(
                 ErrorCodes.ValueOutOfBounds,
-                "the birth window must end before the flight-time limit, which is on the same "
+                (recorded ? "the last recorded ion must start" : "the birth window must end")
+                + " before the flight-time limit, which is on the same "
                 + $"clock ({model.MaximumFlightTimeSi * 1e6:G6} us): an ion born at the limit is never flown",
-                "shorten the window or raise \"maximumFlightTime\"");
+                recorded
+                    ? "raise \"maximumFlightTime\", or choose the crossings nearer in time"
+                    : "shorten the window or raise \"maximumFlightTime\"");
         }
     }
 
@@ -883,6 +930,11 @@ public static class ModelValidator
             return null;
         }
 
+        if (source.Recorded is { } recorded)
+        {
+            return ValidateRecordedSource(source, recorded, p, errors);
+        }
+
         var position = TryVector(source.Position, "/source/position", Dimension.LengthDimension, p, errors);
         var direction = TryDirection(source.Direction, "/source/direction", errors, p);
         var potential = TryQuantity(
@@ -934,6 +986,287 @@ public static class ModelValidator
             ? null
             : new SourceValues(
                 position.Value, direction.Value, potential.Value.SiValue, source.EnergyFraction, cloud);
+    }
+
+    /// <summary>Reads the ions a source starts from out of the recording it names.</summary>
+    /// <remarks>
+    /// <para>
+    /// The recording says where each ion was, how it was moving and when, so anything else in
+    /// the source would say one of those a second time, and is refused rather than ignored.
+    /// </para>
+    /// <para>
+    /// The source fields every other part of the engine reads are filled in from the packet:
+    /// its mean position, the direction of its mean velocity and, once the ion is known, the
+    /// potential that gives that speed. They are the one ion a flight time is reported for.
+    /// </para>
+    /// </remarks>
+    private static SourceValues? ValidateRecordedSource(
+        SourceDocument source,
+        RecordedSourceDocument recorded,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors)
+    {
+        const string At = "/source/recorded";
+        var before = errors.Count;
+
+        foreach (var (declared, key) in new[]
+        {
+            (source.Position is not null, "position"),
+            (source.Direction is not null, "direction"),
+            (source.AccelerationPotential is not null, "accelerationPotential"),
+            (source.EnergyFraction != 0.0, "energyFraction"),
+            (source.Cloud is not null, "cloud"),
+        })
+        {
+            if (declared)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"/source/{key}",
+                    Constraint = "the ions start as they were recorded, each with its own place, velocity and "
+                        + $"time, so \"{key}\" beside \"recorded\" would say one of those twice",
+                    Suggestion = key == "position"
+                        ? "remove it; \"pivot\" and \"position\" inside \"recorded\" say where the recording is put"
+                        : $"remove \"{key}\", or remove \"recorded\" and describe the source",
+                });
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(recorded.File))
+        {
+            errors.Add(Missing($"{At}/file", "a recorded source names the table its ions are read from",
+                "add \"file\": \"../results/trap.crossings.csv\", relative to this model: the table a run writes "
+                + "where its model declares \"record\": { \"planes\": [...] }"));
+        }
+
+        if (string.IsNullOrWhiteSpace(recorded.Plane))
+        {
+            errors.Add(Missing($"{At}/plane", "a recorded source names the recording plane its ions are taken at",
+                "add \"plane\": \"exit\", a name from the \"plane\" column of the table"));
+        }
+
+        var direction = recorded.Direction switch
+        {
+            null => 0,
+            "alongNormal" => 1,
+            "againstNormal" => -1,
+            _ => int.MinValue,
+        };
+
+        if (direction == int.MinValue)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"{At}/direction",
+                Constraint = $"ions cross a plane 'alongNormal' or 'againstNormal', and this asks for '{recorded.Direction}'",
+                Suggestion = "use one of those, or leave it out for either",
+            });
+        }
+
+        if (recorded.Crossing is < 1)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = $"{At}/crossing",
+                Constraint = "an ion's crossings of a plane are counted from one",
+                Observed = new ObservedValue(recorded.Crossing.Value, "1"),
+                Suggestion = "use 1 for the first",
+            });
+        }
+
+        if (recorded.Population is < 1)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = $"{At}/population",
+                Constraint = "a packet holds at least one ion",
+                Observed = new ObservedValue(recorded.Population.Value, "1"),
+                Suggestion = "omit it to take the recorded ions as the ions that are there",
+            });
+        }
+
+        Vec3? Placed(VectorValue? value, string key, Vec3 otherwise)
+        {
+            if (value is null)
+            {
+                return otherwise;
+            }
+
+            return TryVector(value, $"{At}/{key}", Dimension.LengthDimension, p, errors);
+        }
+
+        var pivot = Placed(recorded.Pivot, "pivot", Vec3.Zero);
+        var position = Placed(recorded.Position, "position", pivot ?? Vec3.Zero);
+        var turn = Turns(recorded.Rotate, At, "a recording", p, errors);
+        var zero = recorded.TimeZero is null
+            ? null
+            : TryQuantity(recorded.TimeZero, $"{At}/timeZero", Dimension.TimeDimension, p, errors);
+
+        if (errors.Count > before || pivot is null || position is null || turn is null)
+        {
+            return null;
+        }
+
+        if (meshDirectory is null && !Path.IsPathRooted(recorded.File))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"{At}/file",
+                Constraint = "the source names its recording relative to the model's folder, and this model was "
+                    + "not read from a file, so there is no folder to look in",
+                Suggestion = "load the model from its file, or give the recording as a full path",
+            });
+
+            return null;
+        }
+
+        var file = Path.GetFullPath(Path.Combine(meshDirectory ?? string.Empty, recorded.File!));
+
+        try
+        {
+            var ions = RecordedIons.Read(
+                File.ReadAllText(file),
+                file,
+                new RecordedIons.Selection(
+                    recorded.Plane!, direction, recorded.Crossing ?? 0, turn.Value, pivot.Value, position.Value,
+                    zero?.SiValue));
+
+            return new SourceValues(
+                ions.MeanPosition,
+                ions.MeanVelocity.Normalized(),
+                0.0,
+                0.0,
+                new IonCloudSettings
+                {
+                    Ions = ions.Count,
+                    Population = recorded.Population,
+                    TransverseSpreadM = ions.TransverseSpreadM,
+                    LongitudinalSpreadM = ions.LongitudinalSpreadM,
+                    EnergyFractionSpread = ions.EnergyFractionSpread,
+                    Recorded = ions,
+                });
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.IoRefused,
+                Path = $"{At}/file",
+                Constraint = $"the source reads its ions from {file}, which could not be read: {failure.Message}",
+                Suggestion = "run the model that records them first; the path is relative to this model's own "
+                    + "folder and not to the working directory",
+            });
+        }
+        catch (EinzelException refused)
+        {
+            errors.AddRange(refused.Errors);
+        }
+
+        return null;
+    }
+
+    /// <summary>Several turns about the coordinate axes, in the order written, as one rotation.</summary>
+    /// <returns>The rotation, none of them being no rotation at all; null where one is in error.</returns>
+    private static Geometry.Rotation3? Turns(
+        IReadOnlyList<TurnDocument>? turns,
+        string path,
+        string what,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors)
+    {
+        var turn = Geometry.Rotation3.Identity;
+
+        for (var n = 0; n < (turns?.Count ?? 0); n++)
+        {
+            var step = turns![n];
+
+            var about = step.About switch
+            {
+                "x" => 0,
+                "y" => 1,
+                "z" => 2,
+                _ => -1,
+            };
+
+            if (about < 0)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = $"{path}/rotate/{n}/about",
+                    Constraint = $"{what} is turned about a coordinate axis: 'x', 'y' or 'z'",
+                    Observed = new ObservedValue(0.0, step.About ?? "(none)"),
+                    Suggestion = "give \"about\": \"x\", \"y\" or \"z\"; a turn about any other line is two or three of these in a row",
+                });
+                return null;
+            }
+
+            var halfTurns = TryQuantity(step.HalfTurns, $"{path}/rotate/{n}/halfTurns", Dimension.Dimensionless, p, errors);
+
+            if (halfTurns is null)
+            {
+                return null;
+            }
+
+            turn = turn.Then(Geometry.Rotation3.About(about, halfTurns.Value.SiValue));
+        }
+
+        return turn;
+    }
+
+    /// <summary>
+    /// Whether the ion a model flies is the ion its recording is of: the recording gives a
+    /// speed and an energy, which between them are a mass.
+    /// </summary>
+    /// <remarks>
+    /// A recording of one ion flown as another keeps every speed and gets every energy wrong,
+    /// and nothing about the run would look out of place. To a part in ten thousand, which
+    /// tells one isotope from the next and forgives a table written to six figures.
+    /// </remarks>
+    private static void ValidateRecordedIon(CompiledModel model, List<EinzelError> errors)
+    {
+        if (model.Cloud.Recorded is not { } recorded)
+        {
+            return;
+        }
+
+        var charge = (int)Math.Round(model.ChargeSi / Quantity.From(1.0, "e").SiValue);
+
+        if (recorded.ChargeNumber is { } stated && stated != charge)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/source/recorded/file",
+                Constraint = $"the ions recorded in {recorded.File} carry a charge of {stated}, and this model's ion {charge}",
+                Observed = new ObservedValue(stated, "e"),
+                Suggestion = "declare the ion that was recorded: its mass-to-charge and its charge number",
+            });
+
+            return;
+        }
+
+        if (recorded.MassSi is { } mass && Math.Abs((mass / model.MassSi) - 1.0) > 1e-4)
+        {
+            var dalton = Quantity.From(1.0, "Da").SiValue;
+
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/source/recorded/file",
+                Constraint = string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"the ions recorded in {recorded.File} have the speeds and energies of a mass of "
+                    + $"{mass / dalton:G7} Da, and this model's ion is {model.MassSi / dalton:G7} Da"),
+                Observed = new ObservedValue(mass / dalton, "Da"),
+                Suggestion = "declare the ion that was recorded: its mass-to-charge and its charge number",
+            });
+        }
     }
 
     /// <summary>
@@ -3355,41 +3688,9 @@ public static class ModelValidator
             scale = declared.Value.SiValue;
         }
 
-        var turn = Geometry.Rotation3.Identity;
-
-        for (var n = 0; n < (electrode.Rotate?.Count ?? 0); n++)
+        if (Turns(electrode.Rotate, path, $"mesh '{name}'", p, errors) is not { } turn)
         {
-            var step = electrode.Rotate![n];
-
-            var about = step.About switch
-            {
-                "x" => 0,
-                "y" => 1,
-                "z" => 2,
-                _ => -1,
-            };
-
-            if (about < 0)
-            {
-                errors.Add(new EinzelError
-                {
-                    Code = ErrorCodes.SchemaInvalid,
-                    Path = $"{path}/rotate/{n}/about",
-                    Constraint = $"mesh '{name}' is turned about a coordinate axis: 'x', 'y' or 'z'",
-                    Observed = new ObservedValue(0.0, step.About ?? "(none)"),
-                    Suggestion = "give \"about\": \"x\", \"y\" or \"z\"; a turn about any other line is two or three of these in a row",
-                });
-                return null;
-            }
-
-            var halfTurns = TryQuantity(step.HalfTurns, $"{path}/rotate/{n}/halfTurns", Dimension.Dimensionless, p, errors);
-
-            if (halfTurns is null)
-            {
-                return null;
-            }
-
-            turn = turn.Then(Geometry.Rotation3.About(about, halfTurns.Value.SiValue));
+            return null;
         }
 
         if (meshDirectory is null && !Path.IsPathRooted(electrode.File))

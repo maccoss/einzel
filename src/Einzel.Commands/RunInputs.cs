@@ -14,6 +14,16 @@ internal static class RunInputs
         if (document.Transport?.Gas?.PressureField?.Path is string pressure && !string.IsNullOrWhiteSpace(pressure))
             yield return (pressure, "/transport/gas/pressureField/path");
 
+        // The ions another run recorded, which the model or one of its species starts from.
+        if (document.Source?.Recorded?.File is string recorded && !string.IsNullOrWhiteSpace(recorded))
+            yield return (recorded, "/source/recorded/file");
+
+        for (var s = 0; s < (document.Species?.Count ?? 0); s++)
+        {
+            if (document.Species![s].Source?.Recorded?.File is string own && !string.IsNullOrWhiteSpace(own))
+                yield return (own, $"/species/{s}/source/recorded/file");
+        }
+
         // Every part an electrode reads from a file. The same file named by several electrodes
         // is one input, recorded once by the first place that names it.
         var seen = new HashSet<string>(StringComparer.Ordinal);
