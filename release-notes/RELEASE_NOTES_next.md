@@ -50,6 +50,9 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   a packet with a real energy spread arrived seven times too wide. One ion's flight time moves by
   0.2 percent. The mirror voltages are parameters now, `mirrorU1` to `mirrorU4`.
 
+- Pictures of an ion that turns round many times show each turn at its real depth. The path was drawn
+  through too few points, which cut the tips off.
+
 
 - The crosses that mark where each flight stopped are a few pixels across at every zoom. They were
   sized from the whole instrument, so on a long device they were wider than its bore and hid the

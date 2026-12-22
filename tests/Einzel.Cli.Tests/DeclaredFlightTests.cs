@@ -253,10 +253,10 @@ public sealed class DeclaredFlightTests(ITestOutputHelper output) : IDisposable
         for (var index = 0; index < Ions; index++)
         {
             Assert.Equal(flown[index].Position.X * 1e3, drawn[index].PointsMm[^1][0]);
-            Assert.InRange(drawn[index].PointsMm.Count, 2, 4 * samples);
+            Assert.InRange(drawn[index].PointsMm.Count, 2, ViewportCommand.PointsPerSample * samples);
         }
 
-        // Some 290 collisions a path against 64 points it may carry, so every path was
+        // Some 290 collisions a path against 96 points it may carry, so every path was
         // thinned, and the picture says so (GRD-12).
         var thinned = Assert.Single(
             ViewportCommand.Execute(path, samplesPerPath: samples).Warnings,

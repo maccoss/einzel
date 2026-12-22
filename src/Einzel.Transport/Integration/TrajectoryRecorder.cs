@@ -196,9 +196,18 @@ public sealed class TrajectoryRecorder
     /// </summary>
     /// <param name="samples">How many points the flight's length is divided into.</param>
     /// <returns>
-    /// The kept samples at least that far apart in time, with every forced sample among them
-    /// and the last sample kept whatever its spacing.
+    /// The kept samples at least that far apart in time, with every forced sample among them,
+    /// the last sample kept whatever its spacing, and between them the samples the path's
+    /// shape needs (<see cref="ShapeFraction"/>), up to <see cref="ShapePoints"/> times the
+    /// points wanted.
     /// </returns>
+    /// <remarks>
+    /// <b>Even spacing alone cuts corners.</b> 256 points over a flight that turns round fifty
+    /// times are five a turn, and an Astral's ions were drawn turning anywhere from half way
+    /// down a mirror to its full depth, each ion differently, where every one of them turns at
+    /// one depth. So a held sample that stands off the line drawn between its neighbors is
+    /// kept as well. A path the even points already draw gains none.
+    /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="samples"/> is not positive.</exception>
     /// <exception cref="InvalidOperationException">The recorder has a fixed cadence.</exception>
     public IReadOnlyList<TrajectorySample> Spaced(int samples)
@@ -220,43 +229,138 @@ public sealed class TrajectoryRecorder
         if (spacing > _interval)
         {
             _interval = spacing;
-            Respace(spacing, keepLast: true);
+            Respace(spacing, ShapePoints * samples);
         }
 
         return _samples;
     }
 
+    /// <summary>
+    /// How far a held sample may stand off the drawn line, as a fraction of the longest side
+    /// of the box round the path: a fifth of a percent, two pixels of a thousand.
+    /// </summary>
+    public const double ShapeFraction = 0.002;
+
+    /// <summary>How many times the points wanted a path's shape may add to it, at most.</summary>
+    public const int ShapePoints = 2;
+
     /// <summary>Lets go of every unforced sample nearer in time than a spacing to the sample kept before it.</summary>
-    private void Respace(double spacing, bool keepLast = false)
+    private void Respace(double spacing, int? shape = null)
     {
-        var kept = 1;
-        var regular = 0;
-        var next = _samples[0].TimeSeconds + spacing;
         var last = _samples.Count - 1;
+        var keep = new bool[_samples.Count];
+        var next = _samples[0].TimeSeconds + spacing;
 
-        for (var k = 1; k < _samples.Count; k++)
+        keep[0] = true;
+
+        for (var k = 1; k <= last; k++)
         {
-            var forced = _forced![k];
+            if (_forced![k] || _samples[k].TimeSeconds >= next || (shape is not null && k == last))
+            {
+                keep[k] = true;
+                next = _samples[k].TimeSeconds + spacing;
+            }
+        }
 
-            if (!forced && _samples[k].TimeSeconds < next && !(keepLast && k == last))
+        // Only a finished path has a shape to keep: while the flight goes on, the budget rules.
+        if (shape is { } limit)
+        {
+            KeepShape(keep, limit);
+        }
+
+        var kept = 0;
+
+        _regular = 0;
+
+        for (var k = 0; k <= last; k++)
+        {
+            if (!keep[k])
             {
                 continue;
             }
 
             _samples[kept] = _samples[k];
-            _forced[kept] = forced;
-            kept++;
+            _forced![kept] = _forced[k];
 
-            if (!forced)
+            if (k > 0 && !_forced[kept])
             {
-                regular++;
+                _regular++;
             }
 
-            next = _samples[k].TimeSeconds + spacing;
+            kept++;
         }
 
         _samples.RemoveRange(kept, _samples.Count - kept);
         _forced!.RemoveRange(kept, _forced.Count - kept);
-        _regular = regular;
+    }
+
+    /// <summary>Marks the samples that stand off the line between the marked ones on either side, up to a limit.</summary>
+    private void KeepShape(bool[] keep, int limit)
+    {
+        double Side(Func<Vec3, double> axis) => _samples.Max(s => axis(s.Position)) - _samples.Min(s => axis(s.Position));
+
+        var tolerance = ShapeFraction * Math.Max(Side(p => p.X), Math.Max(Side(p => p.Y), Side(p => p.Z)));
+
+        if (!(tolerance > 0.0))
+        {
+            return;
+        }
+
+        // The sample standing farthest off its span's line first, so where there are more than
+        // the limit - a driven ion's every wiggle - what is kept is the largest of it.
+        var spans = new PriorityQueue<(int From, int Farthest, int To), double>();
+
+        void Consider(int from, int to)
+        {
+            var farthest = -1;
+            var distance = tolerance;
+
+            for (var k = from + 1; k < to; k++)
+            {
+                var off = OffSegment(_samples[k].Position, _samples[from].Position, _samples[to].Position);
+
+                if (off > distance)
+                {
+                    distance = off;
+                    farthest = k;
+                }
+            }
+
+            if (farthest > 0)
+            {
+                spans.Enqueue((from, farthest, to), -distance);
+            }
+        }
+
+        var start = 0;
+
+        for (var k = 1; k < keep.Length; k++)
+        {
+            if (keep[k])
+            {
+                Consider(start, k);
+                start = k;
+            }
+        }
+
+        for (var added = 0; added < limit && spans.TryDequeue(out var span, out _); added++)
+        {
+            keep[span.Farthest] = true;
+            Consider(span.From, span.Farthest);
+            Consider(span.Farthest, span.To);
+        }
+    }
+
+    /// <summary>
+    /// The distance to the segment and not to its line: an ion that turns round comes back
+    /// along nearly the line it went out on, and its turning point stands off the segment's end.
+    /// </summary>
+    private static double OffSegment(Vec3 point, Vec3 a, Vec3 b)
+    {
+        var along = b - a;
+        var length = along.LengthSquared;
+        var fraction = length > 0.0 ? Math.Clamp(Vec3.Dot(point - a, along) / length, 0.0, 1.0) : 0.0;
+
+        return (point - (a + (along * fraction))).Length;
     }
 }
