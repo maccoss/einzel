@@ -50,6 +50,9 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   a packet with a real energy spread arrived seven times too wide. One ion's flight time moves by
   0.2 percent. The mirror voltages are parameters now, `mirrorU1` to `mirrorU4`.
 
+- Pictures of an ion that turns round many times show each turn at its real depth. The path was drawn
+  through too few points, which cut the tips off.
+
 - The `ion-processor-3d` template's extraction slot opens into a long trench, as the paper draws it.
   It had been a pocket the length of the slot, whose end walls squeezed the packet as it left.
 

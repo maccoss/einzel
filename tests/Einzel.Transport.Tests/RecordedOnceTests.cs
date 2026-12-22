@@ -166,8 +166,10 @@ public sealed class RecordedOnceTests(ITestOutputHelper output)
                 Assert.True(path.Count > flown.Collisions, $"{path.Count} points for {flown.Collisions} collisions");
             }
 
-            // No more points than the samples, the forced ones and the two ends.
-            Assert.True(path.Count <= samples + 2 + ForcedIn(field, stop, stream), $"{path.Count} points");
+            // No more points than the samples, what the shape may add, the forced ones and the two ends.
+            Assert.True(
+                path.Count <= ((1 + TrajectoryRecorder.ShapePoints) * samples) + 2 + ForcedIn(field, stop, stream),
+                $"{path.Count} points");
         }
     }
 
@@ -194,8 +196,64 @@ public sealed class RecordedOnceTests(ITestOutputHelper output)
         Assert.True(recorder.Samples.Count <= (TrajectoryRecorder.SpacingsHeld * samples) + 2);
         Assert.False(recorder.Truncated);
 
-        // And spaced: about the samples asked for.
-        Assert.InRange(recorder.Spaced(samples).Count, (4 * samples / 5) - 1, samples + 2);
+        // And spaced: about the samples asked for, and what the shape of a wiggling path adds.
+        Assert.InRange(
+            recorder.Spaced(samples).Count, (4 * samples / 5) - 1, ((1 + TrajectoryRecorder.ShapePoints) * samples) + 2);
+    }
+
+    /// <summary>
+    /// An ion that turns round many times is drawn turning where it turned, though the path
+    /// has only a few points a turn.
+    /// </summary>
+    /// <remarks>
+    /// Two uniform fields push the ion back and forth, so every turn is <c>v^2 / 2a</c> past the
+    /// edge it entered by. At even spacing alone the drawn turns fell anywhere short of that,
+    /// which is how an Astral's fifty reflections came to look like fifty different depths.
+    /// </remarks>
+    [Fact]
+    public void ManyTurnsAreDrawnWhereTheIonTurned()
+    {
+        const double edge = 0.1;
+        const double strength = 40e3;
+        const int samples = 256;
+
+        var field = new BetweenTwoMirrors(edge, strength);
+        var launch = new PhaseState(Vec3.Zero, new Vec3(30e3, 0.0, 60.0));
+        var depth = 30e3 * 30e3 / (2.0 * Ion.ChargeSi / Ion.MassSi * strength);
+        var period = 4.0 * ((edge / 30e3) + (30e3 / (Ion.ChargeSi / Ion.MassSi * strength)));
+
+        var path = RecordedFlight.FlyOnce(
+            launch, Ion, field, new IntegrationSettings { MaximumFlightTime = 25.0 * period, RelativeTolerance = 1e-9 },
+            Never, samples, () => null).Fine!;
+
+        // The drawn turns: where the path stops going one way along x and goes the other.
+        var turns = new List<double>();
+
+        for (var k = 1; k < path.Count - 1; k++)
+        {
+            var (before, here, after) = (path[k - 1].Position.X, path[k].Position.X, path[k + 1].Position.X);
+
+            if ((here - before) * (after - here) < 0.0)
+            {
+                turns.Add(Math.Abs(here) - edge);
+            }
+        }
+
+        output.WriteLine($"{path.Count} points, {turns.Count} turns drawn {turns.Min() / depth:F4} to {turns.Max() / depth:F4} of the {depth * 1e3:F1} mm depth");
+
+        Assert.Equal(50, turns.Count);
+        Assert.All(turns, turn => Assert.InRange(turn, depth - (0.005 * 2.0 * (edge + depth)), depth * (1.0 + 1e-6)));
+    }
+
+    /// <summary>No field between two planes, and beyond each a uniform one pointing back.</summary>
+    private sealed class BetweenTwoMirrors(double edge, double strength) : IElectrostaticField
+    {
+        public double PotentialAt(in Vec3 position) => strength * Math.Max(0.0, Math.Abs(position.X) - edge);
+
+        public Vec3 ElectricFieldAt(in Vec3 position) =>
+            Math.Abs(position.X) <= edge ? Vec3.Zero : new Vec3(-Math.Sign(position.X) * strength, 0.0, 0.0);
+
+        public double ResolutionLength => 1e-3;
     }
 
     /// <summary>A recorder with a fixed cadence is not spaced afterwards.</summary>

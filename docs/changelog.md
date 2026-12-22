@@ -10131,6 +10131,23 @@ Two findings from Stage 1 that bear on the spec:
   (`tools/astral-stripe`). The claim is corrected and the voltages are not changed: fitted afresh they give 25 oscillations in 806 to 826 us where the shipped ones give 24 in 783.
   `docs/astral-log.md` section 82.
 
+- **An ion that turns round many times is drawn turning where it turned.** Found by Mike looking at a
+  picture of the Astral, whose ions seemed to turn at every depth from half way down a mirror to its
+  end. A drawn path was 256 points evenly spaced in time, five to a turn, so most turns had their tip
+  cut off, each differently. Points that stand off the drawn line by more than a fifth of a percent
+  of the path's size are kept as well now, the farthest first, up to twice the points asked for.
+  Fifty turns between two uniform fields are drawn at 0.988 to 1.000 of their depth, where they
+  were at 0.825 to 1.000. A path the even points already draw is the one it was, and no flight or
+  number changes.
+
+  **A review found two things the added points did.** They came out of the room a path has for its
+  collisions, so an ion that turns often in a gas could go over it and be thinned evenly, turns and
+  collisions alike: the shape has room of its own now, six points a sample where there were four. And a
+  path's one color was the plain average of the energy at its points, which are now more where the ion
+  is slow; it is the average over the flight's time. A reflectron at its first-order focus spends half
+  its flight drifting and half in the mirror, where the mean is a third, so its average is two thirds
+  of the beam energy.
+
 - **The Ion Processor cycle's peak widths are the turn-around time, and nothing guessed about the
   slot changes them.** The study in `tools/ion-processor-cycle` had m/z 195 about half as wide
   again as the paper's deconvolved peak, with the mesh, the gas and several guessed sizes all

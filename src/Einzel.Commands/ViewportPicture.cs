@@ -801,7 +801,7 @@ public static class ViewportPicture
                 continue;
             }
 
-            var mean = path.EnergyEv.Count > 0 ? path.EnergyEv.Average() : low;
+            var mean = path.MeanEnergyEv ?? (path.EnergyEv.Count > 0 ? path.EnergyEv.Average() : low);
             var fraction = width > 0.0 ? Math.Clamp((mean - low) / width, 0.0, 1.0) : 0.5;
             var (r, g, b) = ColorRamp.At(fraction);
 
