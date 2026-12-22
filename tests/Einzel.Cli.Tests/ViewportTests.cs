@@ -100,6 +100,58 @@ public sealed class ViewportTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("arrived", path.Fate);
     }
 
+    /// <summary>A path's one color is of its energy averaged over the flight's time.</summary>
+    /// <remarks>
+    /// This reflectron is at its first-order focus, so the ion drifts for as long as it spends in
+    /// the mirror; there its speed goes linearly to zero and back, whose square averages a third.
+    /// So the mean is (1 + 1/3) / 2 of the 4 keV. The plain average over the drawn points is far
+    /// from it, since nearly all of them are in the mirror.
+    /// </remarks>
+    [Fact]
+    public void APathIsColoredByItsEnergyOverTime()
+    {
+        var outcome = ViewportCommand.Execute(Example("single-stage-reflectron"));
+        var path = Assert.Single(outcome.Trajectories);
+
+        output.WriteLine($"over time {path.MeanEnergyEv:F1} eV, over the {path.EnergyEv.Count} points {path.EnergyEv.Average():F1}");
+
+        Assert.InRange(path.MeanEnergyEv!.Value, 4000.0 * 2.0 / 3.0 * (1.0 - 1e-6), 4000.0 * 2.0 / 3.0 * (1.0 + 1e-6));
+        Assert.True(Math.Abs(path.EnergyEv.Average() - path.MeanEnergyEv.Value) > 200.0);
+
+        var (low, high) = (outcome.LowestEnergyEv!.Value, outcome.HighestEnergyEv!.Value);
+        var (r, g, b) = ColorRamp.At((path.MeanEnergyEv.Value - low) / (high - low));
+        var line = Assert.Single(ViewportPicture.Compose(outcome).Single(layer => layer.Name == "paths").Lines);
+
+        Assert.Equal((r, g, b), (line.R, line.G, line.B));
+    }
+
+    /// <summary>
+    /// The points that keep a path's turns do not take the place of its collisions: an ion that
+    /// turns often in a thin gas is drawn with every one of both.
+    /// </summary>
+    [Fact]
+    public void TurnsAndCollisionsBothHaveRoom()
+    {
+        const int samples = 64;
+
+        var path = Example("mr-tof-oscillations");
+        var model = File.ReadAllText(path);
+        var inGas = System.Text.Json.Nodes.JsonNode.Parse(model)!;
+
+        inGas["transport"]!["gas"] = System.Text.Json.Nodes.JsonNode.Parse("""
+            { "model": "langevin", "polarizability": { "value": 0.205, "unit": "Å^3" }, "pressure": { "value": 0.05, "unit": "mbar" }, "temperature": { "value": 300, "unit": "K" }, "mass": { "value": 4, "unit": "Da" } }
+            """);
+        File.WriteAllText(path, inGas.ToJsonString());
+
+        var outcome = ViewportCommand.Execute(path, samplesPerPath: samples);
+        var drawn = Assert.Single(outcome.Trajectories);
+
+        output.WriteLine($"{drawn.PointsMm.Count} points for {samples} samples");
+
+        Assert.InRange(drawn.PointsMm.Count, (4 * samples) + 1, ViewportCommand.PointsPerSample * samples);
+        Assert.DoesNotContain(outcome.Warnings, warning => warning.Code == "render.path-thinned");
+    }
+
     /// <summary>
     /// A diffusive model yields no paths, and says why (RND-8, TRN-2).
     /// </summary>

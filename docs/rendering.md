@@ -716,8 +716,10 @@ strength of the electric field instead of the potential (below, and `docs/shell.
 **The drawn bundle is the flown bundle.** Each drawn ion goes through the gas the model
 declares, on the collision stream `einzel run` gives the ion of that index, so it ends where
 the run's ion ends (`DeclaredFlightTests`); it was once flown in vacuum whatever the model
-said. A path with more collisions than a path has points is thinned evenly, its ends kept, and
-`render.path-thinned` says so. A collisional path whose time ran out ends on the flight's
+said. A path may carry six points for each sample asked for, two of them for the turns and bends its
+shape needs; one with more collisions than that leaves room for is thinned evenly, its ends kept, and
+`render.path-thinned` says so. A path is drawn in one color, that of its energy averaged over the
+time of its flight. A collisional path whose time ran out ends on the flight's
 final state, which the integrator does not force a sample at. The bundle carries what the
 run says about the flight - REG-2's warnings from `DeclaredFlight.RegimeWarnings`, and the
 collision stream's own flags, counted over the paths they held on. Two limits: the picture

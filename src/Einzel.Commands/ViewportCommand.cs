@@ -28,6 +28,17 @@ public sealed record TrajectoryPath(
     /// out of the name: a surface may be called anything, "arrived" included.
     /// </remarks>
     public PathEnd End { get; init; } = PathEnd.Unfinished;
+
+    /// <summary>
+    /// The flight's kinetic energy averaged over its time, in electronvolts: what a path drawn in
+    /// one color is colored by. Null where nothing timed the path.
+    /// </summary>
+    /// <remarks>
+    /// Over time and not over <see cref="EnergyEv"/>, whose points are not evenly spaced: a path
+    /// has more of them where it bends, which is where the ion is slow, so their plain average
+    /// falls with every turn and two flights of one energy would be drawn in two colors.
+    /// </remarks>
+    public double? MeanEnergyEv { get; init; }
 }
 
 /// <summary>How a drawn flight ended, as a picture tells them apart.</summary>
@@ -2334,6 +2345,25 @@ public static class ViewportCommand
 
         var recorded = flown.Fine ?? flown.Scout;
 
+        double Energy(in TrajectorySample sample) =>
+            0.5 * species.MassSi * sample.Velocity.LengthSquared / ElementaryCharge;
+
+        // Before thinning, which would leave out some of the time. The velocity is taken as going
+        // evenly from one point's to the next's, whose square averages (a.a + a.b + b.b) / 3: exact
+        // in a uniform field, and right between two points either side of a turn, where the energies
+        // at the points themselves say nothing of the ion having stopped.
+        var overTime = 0.0;
+
+        for (var k = 1; k < recorded.Count; k++)
+        {
+            var (a, b) = (recorded[k - 1].Velocity, recorded[k].Velocity);
+
+            overTime += 0.5 * species.MassSi * (a.LengthSquared + Vec3.Dot(a, b) + b.LengthSquared) / 3.0
+                / ElementaryCharge * (recorded[k].TimeSeconds - recorded[k - 1].TimeSeconds);
+        }
+
+        var lasted = recorded[^1].TimeSeconds - recorded[0].TimeSeconds;
+
         if (recorded.Count > ceiling)
         {
             recorded = RecordedFlight.Thin(recorded, ceiling);
@@ -2351,8 +2381,7 @@ public static class ViewportCommand
                 sample.Position.Z * 1e3,
             ]);
 
-            energies.Add(
-                0.5 * species.MassSi * sample.Velocity.LengthSquared / ElementaryCharge);
+            energies.Add(Energy(sample));
         }
 
         return new TrajectoryPath(
@@ -2364,11 +2393,21 @@ public static class ViewportCommand
                     arrived ? PathEnd.Arrived : PathEnd.Lost,
                 _ => PathEnd.Unfinished,
             },
+            MeanEnergyEv = lasted > 0.0 ? overTime / lasted : null,
         };
     }
 
-    /// <summary>Points a drawn path may carry, per sample asked for.</summary>
-    private const int PointsPerSample = 4;
+    /// <summary>
+    /// Points a drawn path may carry, per sample asked for: one for the sample, three for the
+    /// points an integrator forces (a collision, the end of a straight advance), and what the
+    /// path's shape may add.
+    /// </summary>
+    /// <remarks>
+    /// The shape's share is on top of the rest. Taken out of it, a path with a few hundred
+    /// collisions would go over because its turns had been kept, and thinning drops points evenly
+    /// by index, turns and collisions alike.
+    /// </remarks>
+    internal const int PointsPerSample = 4 + TrajectoryRecorder.ShapePoints;
 
     /// <summary>How an ion ended, by the name the model author wrote where there is one.</summary>
     /// <remarks>
