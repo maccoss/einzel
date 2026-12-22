@@ -10107,4 +10107,5 @@ Two findings from Stage 1 that bear on the spec:
   are asked now, some of them in metal is said on the run and all of them is refused. A table checked out
   with other line endings made its results read as out of date. **And ion k of the second run met the
   random draws ion k of the first had met**, both models leaving the gas's seed alone; the recording is
-  mixed into the second run's streams. MUTATIONS
+  mixed into the second run's streams.
+  Twelve deliberate breaks, each failing a test.

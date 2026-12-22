@@ -1359,7 +1359,7 @@ Some of the recorded ions a run starts from begin inside an electrode.
 - **Raised by:** `run`
 - **When:** At least one ion of a `recorded` source starts in metal and at least one does not. Every one of them in metal is refused.
 - **What to do:** If the beam is wider than the opening it is put in front of, nothing: those ions are counted as lost on that electrode. Otherwise the recording is in the wrong place; check its `pivot`, `position` and `rotate`.
-- **Source:** `Einzel.Commands/RunCommand.cs` (`ProvenanceWarnings`)
+- **Source:** `Einzel.Commands/RunCommand.cs:1143`
 
 ### source.recorded-mean-in-conductor
 
@@ -1369,7 +1369,7 @@ The mean position of the recorded ions is inside an electrode, though the ions n
 - **Raised by:** `run`
 - **When:** The ions of a `recorded` source surround an electrode, or come through two openings, so their mean lies in the metal between them.
 - **What to do:** Read the ensemble and not the flight time: the single ion a flight time is reported for starts at the mean, and does not fly.
-- **Source:** `Einzel.Commands/RunCommand.cs` (`ProvenanceWarnings`)
+- **Source:** `Einzel.Commands/RunCommand.cs:1153`
 
 ### source.recorded
 
@@ -1379,7 +1379,7 @@ The ions start as another run recorded them, or as a table gives them.
 - **Raised by:** `run`
 - **When:** The source declares `recorded`.
 - **What to do:** Nothing to fix. What lies between the plane they were recorded at and where they start here is not in the model, and the single ion's flight time is of an ion with the packet's mean position and velocity.
-- **Source:** `Einzel.Commands/RunCommand.cs:1139`
+- **Source:** `Einzel.Commands/RunCommand.cs:1161`
 
 ### study.dry-run
 
