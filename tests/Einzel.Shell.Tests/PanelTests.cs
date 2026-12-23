@@ -58,17 +58,21 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
 
         var flight = Assert.Single(results.Rows.OfType<FigureRow>(), f => f.Name == "flightTime");
 
-        Assert.True(flight.Present);
         Assert.EndsWith(" us", flight.Value, StringComparison.Ordinal);
         Assert.False(results.Tainted);
         Assert.Contains(results.Rows, r => r is FigureClassHeader);
 
         // Everything measured, then everything that was not, with its reason.
-        var present = results.Rows.OfType<FigureRow>().Select(f => f.Present).ToList();
+        var absent = Assert.IsType<AbsentFigures>(results.Rows[^1]);
 
-        Assert.Contains(false, present);
-        Assert.Equal(present.OrderByDescending(p => p), present);
-        Assert.All(results.Rows.OfType<FigureRow>().Where(f => !f.Present), f => Assert.NotEmpty(f.Uncertainty));
+        Assert.Single(results.Rows.OfType<AbsentFigures>());
+        Assert.Equal("This run did not produce it", absent.Why);
+        Assert.Contains("axis crossing, ", absent.Which, StringComparison.Ordinal);
+
+        // Each figure once, on its row or in the line.
+        Assert.Equal(
+            FiguresOfMerit.All.Select(f => Words.Of(f.Name)).Order(StringComparer.Ordinal),
+            results.Rows.OfType<FigureRow>().Select(f => f.Label).Concat(absent.Which.Split(", ")).Order(StringComparer.Ordinal));
         Assert.Contains(session.Actions, a => a.Command == $"einzel run {session.Journal.ModelPath}");
     }
 
@@ -229,7 +233,7 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.True(await results.RefreshAsync(preview: false));
         Assert.False(results.Stopped);
         Assert.False(results.Tainted);
-        Assert.Contains(results.Rows.OfType<FigureRow>(), f => f.Name == "flightTime" && f.Present);
+        Assert.Contains(results.Rows.OfType<FigureRow>(), f => f.Name == "flightTime");
         Assert.Equal(2, Stored().Length);
     }
 
