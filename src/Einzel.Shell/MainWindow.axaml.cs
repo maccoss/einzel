@@ -1539,6 +1539,38 @@ public sealed partial class MainWindow : Window, IDisposable
             _ = _cutting.RequestAsync();
         };
 
+        var first = this.FindControl<Slider>("CutFirstTilt")!;
+        var second = this.FindControl<Slider>("CutSecondTilt")!;
+
+        foreach (var (tilt, lean) in new (Slider, Action<double>)[] { (first, _cut.LeanFirst), (second, _cut.LeanSecond) })
+        {
+            (tilt.Minimum, tilt.Maximum) = (-CutTilt.Most, CutTilt.Most);
+
+            tilt.ValueChanged += (_, e) =>
+            {
+                if (!_fillingCut)
+                {
+                    lean(e.NewValue);
+                    _ = _cutting.RequestAsync();
+                }
+            };
+        }
+
+        this.FindControl<Button>("CutStraighten")!.Click += (_, _) =>
+        {
+            _cut.Lean(default);
+            _ = _cutting.RequestAsync();
+        };
+
+        this.FindControl<Button>("CutFace")!.Click += (_, _) =>
+        {
+            if (_drawn is { } scene)
+            {
+                _cut.Face(Matrix(scene));
+                _ = _cutting.RequestAsync();
+            }
+        };
+
         var strength = this.FindControl<ToggleButton>("CutStrength")!;
 
         strength.IsCheckedChanged += (_, _) =>
@@ -1621,13 +1653,18 @@ public sealed partial class MainWindow : Window, IDisposable
                 slider.Value = cut.OffsetMm;
             }
 
+            // What is asked for and not what is drawn, or a slider under the hand would jump back.
+            this.FindControl<Slider>("CutFirstTilt")!.Value = _cut.Tilt.First;
+            this.FindControl<Slider>("CutSecondTilt")!.Value = _cut.Tilt.Second;
+            this.FindControl<TextBlock>("CutFirstTiltText")!.Text = _cut.FirstTiltText;
+            this.FindControl<TextBlock>("CutSecondTiltText")!.Text = _cut.SecondTiltText;
+
             this.FindControl<ComboBox>("CutPlane")!.SelectedItem = cut.Plane;
             this.FindControl<ToggleButton>("CutStrength")!.IsChecked = _cut.ByStrength;
             this.FindControl<TextBlock>("CutText")!.Text = _cut.Text;
 
             var warned = this.FindControl<TextBlock>("CutWarned")!;
             warned.Text = _cut.Warned;
-            warned.IsVisible = _cut.Warned is not null;
             ToolTip.SetTip(warned, _cut.WarnedInFull);
         }
         finally

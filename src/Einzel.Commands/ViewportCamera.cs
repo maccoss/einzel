@@ -56,6 +56,10 @@ public sealed class ViewportCamera
     private Framing _framing;
     private ((double X, double Y, double Z) Low, (double X, double Y, double Z) High)? _watched;
     private ((double X, double Y, double Z) Low, (double X, double Y, double Z) High)? _reach;
+    private IReadOnlyList<(double X, double Y, double Z)> _cut = [];
+
+    // The corners the frame was last fitted to with the instrument: a tilted plane's, or none.
+    private IReadOnlyList<(double X, double Y, double Z)> _fittedCut = [];
     private double _zoom = 1.0;
     private (double X, double Y) _pan;
     private bool _turnedByHand;
@@ -125,7 +129,28 @@ public sealed class ViewportCamera
                 ? fitted.Union(Framing.Around(Corners(box), view.Azimuth, view.Elevation))
                 : fitted;
 
+            _fittedCut = _cut;
+            _framing = Taking(_framing, _fittedCut);
+
             return _framing;
+        }
+    }
+
+    /// <summary>A frame with a tilted plane's corners taken in; as it was where there are none.</summary>
+    private static Framing Taking(Framing framing, IReadOnlyList<(double X, double Y, double Z)> corners) =>
+        corners.Count > 0 ? framing.Union(Framing.Around(corners, framing.Azimuth, framing.Elevation)) : framing;
+
+    /// <summary>Says what plane the instrument is cut open on, so that the next fit shows all of it.</summary>
+    /// <param name="cut">The cut, or null for none.</param>
+    /// <remarks>
+    /// The frame does not move now. A plane is tilted by a slider, and a picture that swelled and
+    /// shrank as it was dragged would hide what the slider does.
+    /// </remarks>
+    public void Holding(ViewportCut? cut)
+    {
+        lock (_gate)
+        {
+            _cut = cut?.Corners ?? [];
         }
     }
 
@@ -402,6 +427,11 @@ public sealed class ViewportCamera
     /// was turned to. Zoomed in on a part, the frame is kept whatever the edit did, and Fit
     /// or a named view is how the person asks for the rest.
     /// </para>
+    /// <para>
+    /// <b>A frame fitted to a tilted cutting plane stays fitted to it.</b> The corners the last fit
+    /// took in are taken in again where the edit left the instrument reaching where it did, so the
+    /// picture does not move; where it reaches somewhere else, the plane as it is now is.
+    /// </para>
     /// </remarks>
     public void KeepZoomFrom(ViewportCamera previous)
     {
@@ -411,18 +441,21 @@ public sealed class ViewportCamera
         (double X, double Y) pan;
         Framing? turned;
         Framing? reached = null;
+        IReadOnlyList<(double X, double Y, double Z)> fittedCut;
 
         lock (previous._gate)
         {
             zoom = previous._zoom;
             pan = previous._pan;
             turned = previous._turnedByHand ? previous._framing : null;
+            fittedCut = previous._fittedCut;
 
             // How far the scene before the edit reached at the angles it was turned to, asked
-            // only where it decides something: of a camera looking at the whole instrument.
-            if (turned is not null && !previous.LooksAtAPart)
+            // only where it decides something: of a camera looking at the whole instrument, or one
+            // fitted to a plane.
+            if (turned is not null ? !previous.LooksAtAPart : fittedCut.Count > 0)
             {
-                reached = Framing.Measure(previous._scene, turned.Azimuth, turned.Elevation);
+                reached = Framing.Measure(previous._scene, previous._view.Azimuth, previous._view.Elevation);
             }
         }
 
@@ -430,9 +463,16 @@ public sealed class ViewportCamera
         {
             _zoom = zoom;
             _pan = pan;
+            _fittedCut = fittedCut;
 
             if (turned is null)
             {
+                if (reached is not null)
+                {
+                    _fittedCut = SameReach(reached, _framing) ? fittedCut : _cut;
+                    _framing = Taking(_framing, _fittedCut);
+                }
+
                 return;
             }
 
@@ -444,7 +484,8 @@ public sealed class ViewportCamera
 
                 if (!SameReach(reached, reaches))
                 {
-                    _framing = reaches;
+                    _fittedCut = fittedCut.Count > 0 ? _cut : fittedCut;
+                    _framing = Taking(reaches, _fittedCut);
                     _turnedByHand = false;
 
                     return;

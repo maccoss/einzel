@@ -3872,7 +3872,10 @@ electrodes hold, in the window, stills, sections, animations and cuts (`Equipote
 a model with an analytic field has no such bound and is corrected only inside metal. ~~The field strength as a
 color map~~ - **done, 2026-12-20**: **Field strength** on the cut bar and `render still --cut-color
 field`, logarithmic over three decades topped at the plane's 99th percentile, checked against a
-uniform field and against the gradient of the sampled potential (`ViewportCutTests`). ~~The surface
+uniform field and against the gradient of the sampled potential (`ViewportCutTests`). ~~A cut at
+an angle~~ - **done, 2026-12-22**: tilt sliders and **Face me** on the cut bar, `render still
+--cut-tilt`. ~~A key to the potential surface's colors seen from above, where its height bar is a
+point~~ - **done, 2026-12-22** (`scaleKind: "color"`). ~~The surface
 view in the window~~ - **done, 2026-12-20**: a **Surface** tab draws it by `render surface` and
 shows the file that command writes, so the journaled line draws it again byte for byte
 (`SurfaceTabTests`); a view chosen from a list and drawn, not a turning one. ~~Picking an electrode

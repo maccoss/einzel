@@ -409,12 +409,18 @@ public sealed record SurfaceOutcome
     public string? Csv { get; init; }
 
     /// <summary>
-    /// Whether the vertical scale was drawn on the picture. False when it was not asked for, when
-    /// the view looks straight down the height (the top view, where the bar is a point), and
-    /// when a small picture has no room for the bar and its labels beside the surface; the scale is in
+    /// Whether a scale was drawn on the picture. False when it was not asked for, and when a small
+    /// picture has no room for it and its labels beside the surface; the scale is in
     /// <see cref="HeightMmPerUnit"/> and the PNG's text either way.
     /// </summary>
     public required bool ScaleDrawn { get; init; }
+
+    /// <summary>
+    /// What the scale drawn is: <c>height</c>, a bar standing beside the surface, or <c>color</c>, a
+    /// strip of the surface's colors, where the view looks straight down the height and a bar would be a
+    /// point. Absent where none was drawn.
+    /// </summary>
+    public string? ScaleKind { get; init; }
 
     /// <summary>Everything that qualifies the picture, which the PNG also carries (GRD-2).</summary>
     public required IReadOnlyList<WarningJson> Warnings { get; init; }
@@ -547,6 +553,19 @@ public static class SurfaceCommand
     /// <summary>How far toward white the surface under the mesh is tinted, so the lines read over it.</summary>
     public const double SurfaceTint = 0.62;
 
+    /// <summary>The ramp color a value stands for, on a ramp whose ends are <paramref name="span"/> either way of ground.</summary>
+    private static (double R, double G, double B) Ramp(double value, double span) =>
+        ColorRamp.Diverging(span > 0.0 ? 0.5 + (0.5 * Math.Clamp(value / span, -1.0, 1.0)) : 0.5);
+
+    /// <summary>A ramp color as the surface between the mesh lines is painted.</summary>
+    private static (double R, double G, double B) Tinted((double R, double G, double B) ramp) => (
+        ramp.R + ((1.0 - ramp.R) * SurfaceTint),
+        ramp.G + ((1.0 - ramp.G) * SurfaceTint),
+        ramp.B + ((1.0 - ramp.B) * SurfaceTint));
+
+    /// <summary>The width of the color key's strip and the squares beside it, in heights of its text.</summary>
+    private const double KeyWidthInText = 4.0;
+
     // How many times the frame is refitted round the scale's labels before giving up on it
     // settling; a picture too small for its labels never settles, and the fit check leaves the
     // scale out.
@@ -646,8 +665,13 @@ public static class SurfaceCommand
     /// <returns>The sampled surface and the warnings sampling earned.</returns>
     /// <exception cref="EinzelException">The request is malformed.</exception>
     /// <remarks>For a plane that is moved: the field is solved once and read at each place.</remarks>
+    /// <param name="place">
+    /// Where a point of a plane that lies along no two axes is, in millimeters, from its two
+    /// coordinates in the plane's axis order; null from it for a point to leave as a hole. Null for
+    /// the coordinate plane the request names.
+    /// </param>
     internal static (PotentialSurface Surface, IReadOnlyList<ValidityWarning> Warnings) Sample(
-        FieldProbe probe, SurfaceRequest request, int? maxParallelism = null)
+        FieldProbe probe, SurfaceRequest request, int? maxParallelism = null, Func<double, double, Vec3?>? place = null)
     {
         ArgumentNullException.ThrowIfNull(probe);
         ArgumentNullException.ThrowIfNull(request);
@@ -769,7 +793,18 @@ public static class SurfaceCommand
             for (var j = 0; j < nv; j++)
             {
                 var k = (i * nv) + j;
-                var point = FieldProbe.MillimetersToMeters(PlanePoint(across, deep, n, us[i], vs[j], offset));
+                var at3 = place is null
+                    ? PlanePoint(across, deep, n, us[i], vs[j], offset)
+                    : swap ? place(vs[j], us[i]) : place(us[i], vs[j]);
+
+                if (at3 is not { } where)
+                {
+                    raw[k] = boundLow[k] = boundHigh[k] = double.NaN;
+                    outsideNodes[k] = true;
+                    continue;
+                }
+
+                var point = FieldProbe.MillimetersToMeters(where);
                 var status = probe.SamplePotential(
                     in point, at, cycleMean, out raw[k], out var distance, out var conductor, out var element, out var volts);
 
@@ -995,7 +1030,8 @@ public static class SurfaceCommand
                     : (factor * boundHigh[k], factor * boundLow[k]);
             }
 
-            applied = (nodeLow.Min(), nodeHigh.Max());
+            // A hole left in a tilted plane has no bound, and is not one.
+            applied = (nodeLow.Where(double.IsFinite).DefaultIfEmpty(0.0).Min(), nodeHigh.Where(double.IsFinite).DefaultIfEmpty(0.0).Max());
         }
 
         var (lowest, highest) = Stated(sampledLow, sampledHigh, applied);
@@ -1267,8 +1303,7 @@ public static class SurfaceCommand
         var (low, high) = Range(surface);
         var span = Math.Max(Math.Abs(low), Math.Abs(high));
 
-        (double R, double G, double B) Ramp(double value) =>
-            ColorRamp.Diverging(span > 0.0 ? 0.5 + (0.5 * Math.Clamp(value / span, -1.0, 1.0)) : 0.5);
+        (double R, double G, double B) Ramp(double value) => SurfaceCommand.Ramp(value, span);
 
         double Y(int i, int j) => surface.Drawn(i, j) * mmPerUnit;
 
@@ -1301,10 +1336,7 @@ public static class SurfaceCommand
                 normals[(3 * k) + 1] = 1.0;
                 normals[(3 * k) + 2] = -dydv * surface.DeepSign;
 
-                var (r, g, b) = Ramp(surface.Drawn(i, j));
-                colors[3 * k] = r + ((1.0 - r) * SurfaceTint);
-                colors[(3 * k) + 1] = g + ((1.0 - g) * SurfaceTint);
-                colors[(3 * k) + 2] = b + ((1.0 - b) * SurfaceTint);
+                (colors[3 * k], colors[(3 * k) + 1], colors[(3 * k) + 2]) = Tinted(Ramp(surface.Drawn(i, j)));
             }
         }
 
@@ -1509,6 +1541,13 @@ public static class SurfaceCommand
             : (double?)null;
 
         RasterOverlay? overlay = null;
+        string? scaleKind = null;
+
+        // Looking straight down the height the bar is a point, and what tells one height from
+        // another is the color: the scale is then a strip of the colors themselves, and the surface
+        // is lit evenly. Shaded by its slope, a hillside came out a gray that no height has.
+        var fromAbove = !BarShows(matrix, width, height);
+        var byColor = scale && fromAbove;
 
         if (scale)
         {
@@ -1520,8 +1559,11 @@ public static class SurfaceCommand
             var widest = new[] { low, high, 0.0 }.Concat(surface.Plateaus.Select(p => p.Height))
                 .Where(double.IsFinite)
                 .Max(v => StrokeFont.Width($"{Format(v, LabelScale.OfBar(low, high))} {surface.Unit}", textHeight));
-            var reachPx = Math.Max(StrokeFont.Width("cycle mean", textHeight), widest) + (1.6 * textHeight) + 8.0;
-            var liftPx = 3.0 * textHeight;
+            var reachPx = Math.Max(StrokeFont.Width("cycle mean", textHeight), widest) + (1.6 * textHeight) + 8.0
+                + (byColor ? KeyWidthInText * textHeight : 0.0);
+
+            // The strip is placed in the picture and not on the surface, with its own room above.
+            var liftPx = byColor ? 0.0 : 3.0 * textHeight;
             var fitted = matrix;
 
             for (var pass = 0; pass < LabelFitPasses; pass++)
@@ -1551,21 +1593,24 @@ public static class SurfaceCommand
                 }
             }
 
-            // Left out where it cannot be read, as the still's ruler is: seen from straight above
-            // the bar is a point with every label on top of the last, and in a picture too small
-            // for its labels they would run off the edge or squeeze the surface to a smudge. The
-            // picture is then framed without it.
-            var candidate = Overlay(surface, bar, fitted, width, height, low, high, mmPerUnit, cycleMean, instantUs, periodUs);
+            // Left out where it cannot be read, as the still's ruler is: in a picture too small for
+            // its labels they would run off the edge or squeeze the surface to a smudge. The picture
+            // is then framed without it.
+            var candidate = byColor
+                ? ColorKey(surface, bar, fitted, width, height, low, high, cycleMean, instantUs, periodUs)
+                : Overlay(surface, bar, fitted, width, height, low, high, mmPerUnit, cycleMean, instantUs, periodUs);
 
             var kept = Math.Sqrt((fitted[0] * fitted[0]) + (fitted[4] * fitted[4]) + (fitted[8] * fitted[8]))
                 / Math.Sqrt((matrix[0] * matrix[0]) + (matrix[4] * matrix[4]) + (matrix[8] * matrix[8]));
 
-            if (BarShows(fitted, width, height)
+            if (candidate is not null
+                && (byColor || BarShows(fitted, width, height))
                 && kept >= SmallestLabeledFraction
                 && Fits(candidate, width, height))
             {
                 overlay = candidate;
                 matrix = fitted;
+                scaleKind = byColor ? "color" : "height";
             }
         }
 
@@ -1581,7 +1626,7 @@ public static class SurfaceCommand
             : Rasterizer.Draw(
                 [.. layers.Select(StillCommand.Raster)],
                 matrix,
-                new RasterLighting(Brightness, 1.0),
+                new RasterLighting(fromAbove ? static (_, _, _) => 1.0 : Brightness, 1.0),
                 ColorRamp.Ground,
                 width,
                 height,
@@ -1641,6 +1686,7 @@ public static class SurfaceCommand
             Plateaus = surface.Plateaus,
             Tainted = tainted,
             ScaleDrawn = overlay is not null,
+            ScaleKind = scaleKind,
             Csv = csv,
             Warnings = warningJson,
         };
@@ -2292,9 +2338,7 @@ public static class SurfaceCommand
         }
 
         // What instant the heights are, above the bar: a picture of a driven field is a frame.
-        var caption = cycleMean ? "cycle mean" : instantUs is { } t ? Instant(t, periodUs) : null;
-
-        if (caption is not null)
+        if (Caption(cycleMean, instantUs, periodUs) is { } caption)
         {
             var captionWidth = StrokeFont.Width(caption, textHeight);
             texts.Add(new OverlayText(
@@ -2303,6 +2347,102 @@ public static class SurfaceCommand
 
         return new RasterOverlay(strokes, texts, ScaleIndicator.LineWidthPx);
     }
+
+    /// <summary>The scale as a strip of the surface's colors, for a view straight down the height; null for a surface with no range.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Each color is the one the surface is painted at that height</b>, exactly: from straight above
+    /// the surface is lit evenly. The strip runs over what the bar would, ground included.
+    /// </para>
+    /// <para>
+    /// <b>Metal is painted darker than the field at the same potential</b>, so a strip of the field's
+    /// colors alone would leave the darkest things in the picture off their own key. Every
+    /// conductor the plane meets has a square of its own color beside the strip, at what it holds.
+    /// </para>
+    /// </remarks>
+    private static RasterOverlay? ColorKey(
+        PotentialSurface surface,
+        (double X, double Z, List<(double X, double Y, double Z)> Points) bar,
+        double[] matrix,
+        int width,
+        int height,
+        double low,
+        double high,
+        bool cycleMean,
+        double? instantUs,
+        double? periodUs)
+    {
+        var (bottom, top) = (Math.Min(low, 0.0), Math.Max(high, 0.0));
+
+        if (!(top > bottom))
+        {
+            return null;
+        }
+
+        var span = Math.Max(Math.Abs(low), Math.Abs(high));
+        var textHeight = ScaleIndicator.TextHeightFor(width, height);
+        var (ir, ig, ib) = ScaleIndicator.Ink;
+
+        // Where the bar's foot is, beside the surface, and as tall as reads well in the picture.
+        var foot = ((matrix[0] * bar.X) + (matrix[8] * bar.Z) + matrix[12] + 1.0) * 0.5 * width;
+        var strip = 2.0 * textHeight;
+        var square = 0.8 * textHeight;
+        var (y0, y1) = (0.85 * height, 0.15 * height);
+
+        double Row(double value) => y0 + ((y1 - y0) * (value - bottom) / (top - bottom));
+
+        var strokes = new List<OverlayStroke>();
+        var texts = new List<OverlayText>();
+
+        // A row a pixel, drawn a little over a pixel wide so no ground shows between two.
+        var rows = (int)Math.Round(y0 - y1);
+
+        for (var row = 0; row <= rows; row++)
+        {
+            var y = y0 - row;
+            var (r, g, b) = Tinted(Ramp(bottom + ((top - bottom) * row / rows), span));
+
+            strokes.Add(new OverlayStroke([foot - strip, y, foot, y], r, g, b, 1.5));
+        }
+
+        var beside = foot - strip - (0.5 * textHeight) - square;
+
+        foreach (var plateau in surface.Plateaus.Where(p => double.IsFinite(p.Height)).OrderBy(p => p.Height))
+        {
+            var (r, g, b) = Plateau(Ramp(plateau.Height, span));
+            var y = Row(plateau.Height);
+
+            strokes.Add(new OverlayStroke([beside + (0.5 * square), y - (0.05 * square), beside + (0.5 * square), y + (0.05 * square)], r, g, b, square));
+        }
+
+        var values = ScaleTicks(
+            low, high, surface.Plateaus.OrderByDescending(p => p.Samples).Select(p => p.Height), Row, textHeight);
+
+        foreach (var (value, label) in ScaleMarks(low, high, values, surface.Unit))
+        {
+            var y = Row(value);
+
+            strokes.Add(new OverlayStroke([foot - strip - (0.4 * textHeight), y, foot - strip, y], ir, ig, ib));
+
+            if (label is not null)
+            {
+                texts.Add(new OverlayText(
+                    label, beside - (0.4 * textHeight) - (0.5 * StrokeFont.Width(label, textHeight)), y, textHeight, ir, ig, ib));
+            }
+        }
+
+        if (Caption(cycleMean, instantUs, periodUs) is { } caption)
+        {
+            var wide = StrokeFont.Width(caption, textHeight);
+            texts.Add(new OverlayText(caption, Math.Max(foot - (0.5 * wide), (0.5 * wide) + 2.0), y1 - (2.0 * textHeight), textHeight, ir, ig, ib));
+        }
+
+        return new RasterOverlay(strokes, texts, ScaleIndicator.LineWidthPx);
+    }
+
+    /// <summary>What instant the heights are, for a picture of a driven field, which is a frame; null for a static one.</summary>
+    private static string? Caption(bool cycleMean, double? instantUs, double? periodUs) =>
+        cycleMean ? "cycle mean" : instantUs is { } t ? Instant(t, periodUs) : null;
 
     /// <summary>
     /// The scale's marks and what each is labeled: written with one notation and precision from

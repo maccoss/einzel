@@ -155,6 +155,160 @@ public sealed class CutControlTests : IDisposable
         Assert.Null(bar.OffsetMm);
     }
 
+    /// <summary>A tilt keeps the side and the place, and another plane starts without one.</summary>
+    [Fact]
+    public void ATiltIsKeptUntilAnotherPlaneIsChosen()
+    {
+        var bar = new CutControl();
+        bar.Open(true);
+        bar.Choose("yz");
+        bar.Move(48.0);
+        Take(bar, Iso);
+
+        var keeps = bar.Cut!.KeepsPositive;
+        var asked = bar.Asked;
+
+        bar.Lean(new CutTilt(0.0, 30.0));
+        Assert.Equal(asked + 1, bar.Asked);
+        bar.Lean(new CutTilt(0.0, 30.0));
+        Assert.Equal(asked + 1, bar.Asked);
+        Take(bar, Iso);
+
+        Assert.Equal(new CutTilt(0.0, 30.0), bar.Cut!.Tilt);
+        Assert.Equal(48.0, bar.Cut.OffsetMm);
+        Assert.Equal(keeps, bar.Cut.KeepsPositive);
+        Assert.Equal("about y: 0\u00b0", bar.FirstTiltText);
+        Assert.Equal("about z: 30\u00b0", bar.SecondTiltText);
+
+        // Moved and turned round, it leans as it did.
+        bar.Move(60.0);
+        bar.TurnRound();
+        Take(bar, Iso);
+
+        Assert.Equal(new CutTilt(0.0, 30.0), bar.Cut!.Tilt);
+        Assert.Equal(!keeps, bar.Cut.KeepsPositive);
+
+        bar.Choose("xy");
+        Take(bar, Iso);
+
+        Assert.True(bar.Cut!.Tilt.None);
+        Assert.True(bar.Tilt.None);
+    }
+
+    /// <summary>Facing the viewer turns the plane square to them, open toward them, and leaves it where it was moved to.</summary>
+    [Fact]
+    public void ThePlaneIsTurnedToFaceTheViewer()
+    {
+        var bar = new CutControl();
+        bar.Open(true);
+        bar.Choose("yz");
+        bar.Move(48.0);
+        Take(bar, Iso);
+
+        // From in front and a little to one side: the plane nearest to that is still yz.
+        var matrix = new ViewportCamera(_lens, (110.0, -15.0)).Matrix(1.0);
+        bar.Face(matrix);
+        Take(bar, matrix);
+
+        var cut = bar.Cut!;
+
+        Assert.Equal("yz", cut.Plane);
+        Assert.Equal(48.0, cut.OffsetMm);
+
+        // The viewer is along (cos e sin a, -sin e, cos e cos a) = (0.908, 0.259, -0.330), and x turned by
+        // A about y and then B about z is (cos A cos B, cos A sin B, -sin A).
+        Assert.Equal(new CutTilt(19.3, 15.9), cut.Tilt);
+
+        // It had opened toward the other end, where the first view is from.
+        Assert.Equal(cut.Facing(matrix).KeepsPositive, cut.KeepsPositive);
+        Assert.NotEqual(cut.Facing(Iso).KeepsPositive, cut.KeepsPositive);
+
+        // And turned round since, it is open toward the viewer again.
+        bar.TurnRound();
+        bar.Face(matrix);
+        Take(bar, matrix);
+
+        Assert.Equal(cut.KeepsPositive, bar.Cut!.KeepsPositive);
+
+        // From the side, it is another plane, and goes where that one is put.
+        var side = new ViewportCamera(_lens, (0.0, 0.0)).Matrix(1.0);
+        bar.Face(side);
+        Take(bar, side);
+
+        Assert.Equal("xy", bar.Cut!.Plane);
+        Assert.Equal(0.0, bar.Cut.OffsetMm);
+        Assert.True(bar.Cut.Tilt.None);
+        Assert.Null(bar.OffsetMm);
+    }
+
+    /// <summary>A cut asked for before Face me says nothing about which side to open, though it is of the same plane.</summary>
+    [Fact]
+    public void FacingTheViewerIsNotAnsweredByACutAlreadyBeingMade()
+    {
+        var bar = new CutControl();
+        bar.Open(true);
+        bar.Choose("yz");
+        bar.Move(48.0);
+        Take(bar, new ViewportCamera(_lens, (-70.0, -15.0)).Matrix(1.0));
+
+        var other = new ViewportCamera(_lens, (110.0, -15.0)).Matrix(1.0);
+        bar.Lean(new CutTilt(5.0, 0.0));
+        var (asked, making) = (bar.Asked, bar.Making(_lens, other));
+
+        bar.Face(other);
+        bar.Show(making(), asked);
+        Assert.True(bar.Owed);
+        Assert.NotEqual(bar.Cut!.Facing(other).KeepsPositive, bar.Cut.KeepsPositive);
+
+        Take(bar, other);
+        Assert.Equal(bar.Cut!.Facing(other).KeepsPositive, bar.Cut.KeepsPositive);
+        Assert.Equal(48.0, bar.Cut.OffsetMm);
+    }
+
+    /// <summary>Facing the viewer straight after another plane is chosen does not take the last plane's place for its own.</summary>
+    [Fact]
+    public void FacingTheViewerJustAfterChoosingAPlaneStartsInItsMiddle()
+    {
+        var bar = new CutControl();
+        bar.Open(true);
+        bar.Choose("yz");
+        bar.Move(80.0);
+        Take(bar, Iso);
+
+        var end = new ViewportCamera(_lens, (10.0, -10.0)).Matrix(1.0);
+        bar.Choose("xy");
+        bar.Face(end);
+        Take(bar, end);
+
+        Assert.Equal("xy", bar.Cut!.Plane);
+        Assert.Equal(0.0, bar.Cut.OffsetMm);
+        Assert.False(bar.Cut.Tilt.None);
+    }
+
+    /// <summary>One slider sets one tilt: the other is what was last asked for, drawn or not.</summary>
+    [Fact]
+    public void ATiltTakenOffStaysOff()
+    {
+        var bar = new CutControl();
+        bar.Open(true);
+        bar.Choose("yz");
+        bar.LeanFirst(30.0);
+        bar.LeanSecond(-20.0);
+        Assert.Equal(new CutTilt(30.0, -20.0), bar.Tilt);
+        bar.LeanFirst(25.0);
+        Assert.Equal(new CutTilt(25.0, -20.0), bar.Tilt);
+        Take(bar, Iso);
+
+        // Nothing drawn since, so the sliders still show the tilt that was taken off.
+        bar.Lean(default);
+        bar.LeanSecond(10.0);
+        Assert.Equal(new CutTilt(0.0, 10.0), bar.Tilt);
+
+        bar.Choose("xz");
+        bar.LeanFirst(5.0);
+        Assert.Equal(new CutTilt(5.0, 0.0), bar.Tilt);
+    }
+
     /// <summary>What was asked for when the making began is what is made.</summary>
     [Fact]
     public void AMoveMadeMeanwhileIsNotInTheAnswer()

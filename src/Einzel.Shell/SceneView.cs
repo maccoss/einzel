@@ -471,7 +471,9 @@ public sealed class SceneView : OpenGlControlBase
             _uploaded[layer.Name] = Upload(_gl, layer);
         }
 
-        _camera = new ViewportCamera(scene, _view);
+        var camera = new ViewportCamera(scene, _view);
+        camera.Holding(_drawnCut);
+        _camera = camera;
         FramingChanged?.Invoke(this, EventArgs.Empty);
 
         _gl.Enable(EnableCap.DepthTest);
@@ -684,6 +686,7 @@ public sealed class SceneView : OpenGlControlBase
         _metalChanged = false;
 
         var camera = new ViewportCamera(scene, _view);
+        camera.Holding(_drawnCut);
 
         if (_camera is { } previous)
         {
@@ -736,6 +739,7 @@ public sealed class SceneView : OpenGlControlBase
         _picture = [.. composed.Select(layer => layer.Name == "density" && live is not null ? live : layer)];
         _drawnHidden = hidden;
         _drawnCut = cut;
+        _camera?.Holding(cut);
 
         // The camera has not moved, and the ruler may: it sits where the picture is emptiest.
         FramingChanged?.Invoke(this, EventArgs.Empty);

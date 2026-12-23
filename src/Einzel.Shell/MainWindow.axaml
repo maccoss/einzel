@@ -320,9 +320,31 @@
         them, and only there while the instrument is cut.
       -->
       <DockPanel x:Name="CutBar" DockPanel.Dock="Bottom" Margin="10,2,10,0" IsVisible="False">
-        <!-- What reading the plane found wrong with it, by code; the words are in the tip. -->
+        <!--
+          What reading the plane found wrong with it, by code; the words are in the tip. Its line is
+          kept when there is nothing to say: a slider that brought a warning up moved itself.
+        -->
         <TextBlock x:Name="CutWarned" DockPanel.Dock="Bottom" FontSize="11" Foreground="#9A5B00"
-                   TextWrapping="Wrap" IsVisible="False" />
+                   TextWrapping="Wrap" MinHeight="16" />
+        <!-- How the plane leans, on a line of its own: most cuts are square to the instrument. -->
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto,*,Auto" Margin="0,4,0,0">
+          <TextBlock x:Name="CutFirstTiltText" Width="96" FontSize="12" Foreground="#303840" VerticalAlignment="Center" />
+          <Slider x:Name="CutFirstTilt" Grid.Column="1" Margin="4,0,14,0" VerticalAlignment="Center"
+                  TickFrequency="5" IsSnapToTickEnabled="True"
+                  AutomationProperties.Name="Tilt about the plane's first axis"
+                  ToolTip.Tip="Tilt the plane about this axis" />
+          <TextBlock x:Name="CutSecondTiltText" Grid.Column="2" Width="96" FontSize="12" Foreground="#303840" VerticalAlignment="Center" />
+          <Slider x:Name="CutSecondTilt" Grid.Column="3" Margin="4,0,0,0" VerticalAlignment="Center"
+                  TickFrequency="5" IsSnapToTickEnabled="True"
+                  AutomationProperties.Name="Tilt about the plane's second axis"
+                  ToolTip.Tip="Tilt the plane about this axis" />
+          <StackPanel Grid.Column="4" Orientation="Horizontal">
+            <Button x:Name="CutFace" Content="Face me" Margin="10,0,0,0" Background="#E4E8EC" Foreground="#202830"
+                    ToolTip.Tip="Turn the plane to face you squarely, from where you are looking now" />
+            <Button x:Name="CutStraighten" Content="Straighten" Margin="8,0,0,0" Background="#E4E8EC" Foreground="#202830"
+                    ToolTip.Tip="Take the tilt off again" />
+          </StackPanel>
+        </Grid>
         <ComboBox x:Name="CutPlane" DockPanel.Dock="Left" MinWidth="64" MinHeight="26" Padding="8,2"
                   Background="#E4E8EC" Foreground="#202830"
                   AutomationProperties.Name="Cutting plane" ToolTip.Tip="The plane to cut on" />

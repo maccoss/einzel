@@ -65,6 +65,12 @@ public sealed record StillOutcome
     /// <summary>Where along its normal, in millimeters; absent with no cut.</summary>
     public double? CutOffsetMm { get; init; }
 
+    /// <summary>
+    /// How far the plane is turned out of <see cref="Cut"/>, in degrees about its first axis and then
+    /// about its second; absent where it is not.
+    /// </summary>
+    public IReadOnlyList<double>? CutTilt { get; init; }
+
     /// <summary>Equipotential levels drawn.</summary>
     public required int FieldLevels { get; init; }
 
@@ -146,6 +152,7 @@ public static class StillCommand
     /// other; null for the side away from the viewer, which opens the plane toward them.
     /// </param>
     /// <param name="cutByStrength">Whether to color the cutting plane by the field's strength rather than by the potential.</param>
+    /// <param name="cutTilt">How far the cut is turned out of <paramref name="cut"/>; none by default.</param>
     /// <param name="cutLinesPositive">
     /// Which face of the cut the equipotentials are drawn on: true the face the plane's normal
     /// points out of, false the other; null for the face toward the viewer. The window keeps the
@@ -174,6 +181,7 @@ public static class StillCommand
         bool? cutKeepsPositive = null,
         bool cutByStrength = false,
         bool? cutLinesPositive = null,
+        CutTilt cutTilt = default,
         bool throughMetal = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
@@ -212,14 +220,23 @@ public static class StillCommand
         var hidden = Hidden(text, absolute, hide ?? []);
 
         var outcome = ViewportCommand.Execute(absolute);
-        var framing = camera is null
-            ? Framing.Measure(outcome, angles.Azimuth, angles.Elevation)
-            : Framing.Showing(camera, outcome);
+        var opened = cut is null ? null : CuttingPlane.Make(outcome, cut, cutOffsetMm, cutByStrength, cutTilt);
+        var framing = camera is not null
+            ? Framing.Showing(camera, outcome)
+            : Framing.Measure(outcome, angles.Azimuth, angles.Elevation);
+
+        // A camera says what it shows. A named view shows everything, and a tilted plane may reach
+        // past the instrument it cuts.
+        if (camera is null && opened is { Corners.Count: > 0 })
+        {
+            framing = framing.Union(Framing.Around(opened.Corners, angles.Azimuth, angles.Elevation));
+        }
+
         var matrix = framing.Matrix((double)width / height);
 
         // Opened toward the viewer, whichever view it is drawn from, unless a side is named: the
         // window keeps the side it first opened toward, and may have been turned round since.
-        var opened = cut is null ? null : CuttingPlane.Make(outcome, cut, cutOffsetMm, cutByStrength).Facing(matrix);
+        opened = opened?.Facing(matrix);
 
         if (opened is not null && cutKeepsPositive is { } keeps)
         {
@@ -294,6 +311,7 @@ public static class StillCommand
             Hidden = [.. hidden.Order(StringComparer.Ordinal)],
             Cut = opened?.Plane,
             CutOffsetMm = opened?.OffsetMm,
+            CutTilt = opened is null || opened.Tilt.None ? null : [opened.Tilt.First, opened.Tilt.Second],
             FieldLevels = outcome.Equipotentials.Count,
             Trajectories = outcome.Trajectories.Count,
             DensityShells = outcome.Density.Count,
@@ -417,7 +435,7 @@ public static class StillCommand
         {
             text.Add(("Cut", string.Create(
                 CultureInfo.InvariantCulture,
-                $"opened on the {cut.Plane} plane at {cut.NormalAxis} = {cut.OffsetMm:G6} mm, the metal where {cut.NormalAxis} is {(cut.KeepsPositive ? "less" : "more")} than that left out; the plane is colored by {(cut.StrengthScale is { } strength ? $"the strength of the electric field there, logarithmically from {strength.Low:G3} to {strength.High:G3} V/m (the 99th percentile on the plane, stronger drawn at that end)" : "the potential there, on the electrodes' scale")}, and metal it passes through is drawn dark")));
+                $"opened on the {cut.Plane} plane {cut.Place}, the metal {cut.Removed} left out; the plane is colored by {(cut.StrengthScale is { } strength ? $"the strength of the electric field there, logarithmically from {strength.Low:G3} to {strength.High:G3} V/m (the 99th percentile on the plane, stronger drawn at that end)" : "the potential there, on the electrodes' scale")}, and metal it passes through is drawn dark")));
         }
 
         // The scale in words as well as in lines, because the lines are only as good as the
