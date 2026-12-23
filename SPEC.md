@@ -3875,7 +3875,9 @@ field`, logarithmic over three decades topped at the plane's 99th percentile, ch
 uniform field and against the gradient of the sampled potential (`ViewportCutTests`). ~~A cut at
 an angle~~ - **done, 2026-12-22**: tilt sliders and **Face me** on the cut bar, `render still
 --cut-tilt`. ~~A key to the potential surface's colors seen from above, where its height bar is a
-point~~ - **done, 2026-12-22** (`scaleKind: "color"`). ~~The surface
+point~~ - **done, 2026-12-22** (`scaleKind: "color"`). **The ions are played
+along their paths, 2026-12-23** (section 16's animation timeline, scrubbing and frame export): **Play ions** in the window, `render still
+--ions-at-us`, `render film` to a GIF, the rate always on the screen (`FlightPlaybackTests`, `PlaybackControlTests`). ~~The surface
 view in the window~~ - **done, 2026-12-20**: a **Surface** tab draws it by `render surface` and
 shows the file that command writes, so the journaled line draws it again byte for byte
 (`SurfaceTabTests`); a view chosen from a list and drawn, not a turning one. ~~Picking an electrode

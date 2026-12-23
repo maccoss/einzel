@@ -250,7 +250,9 @@ public sealed partial class MainWindow
     /// At the viewport's own size in device pixels, so the PNG is the picture on the screen and
     /// not a smaller copy of it, held to the still's range of 16 to 8192 pixels a side.
     /// </remarks>
-    private async Task SavePictureAsync()
+    private Task SavePictureAsync() => SavePictureAsync(film: false);
+
+    private async Task SavePictureAsync(bool film)
     {
         if (_session is not { } session || _view is not { } view || view.StillCamera() is not { } camera)
         {
@@ -263,15 +265,18 @@ public sealed partial class MainWindow
         var height = (int)Math.Clamp(Math.Round(view.Bounds.Height * scaling), 16, 8192);
 
         // Taken now, before the dialog: what is saved is what was on the screen when it was asked for.
-        var picture = new PictureOnScreen(camera, width, height, _electrodes.Hidden, _cut.Cut, _opacity < 1.0, _throughMetal);
+        var picture = new PictureOnScreen(camera, width, height, _electrodes.Hidden, _cut.Cut, _opacity < 1.0, _throughMetal, _play.AtUs);
         var watched = _showingWatchedFrame;
+        var speed = _play.Speed;
 
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save the picture",
-            SuggestedFileName = Path.GetFileNameWithoutExtension(session.Journal.ModelPath) + ".png",
-            DefaultExtension = "png",
-            FileTypeChoices = [new FilePickerFileType("PNG image") { Patterns = ["*.png"] }],
+            Title = film ? "Save the film" : "Save the picture",
+            SuggestedFileName = Path.GetFileNameWithoutExtension(session.Journal.ModelPath) + (film ? ".gif" : ".png"),
+            DefaultExtension = film ? "gif" : "png",
+            FileTypeChoices = [film
+                ? new FilePickerFileType("GIF, which slides and web pages play") { Patterns = ["*.gif"] }
+                : new FilePickerFileType("PNG image") { Patterns = ["*.png"] }],
         }).ConfigureAwait(true);
 
         if (file?.TryGetLocalPath() is not { } path)
@@ -279,16 +284,16 @@ public sealed partial class MainWindow
             return;
         }
 
-        _status.Text = "saving the picture...";
+        _status.Text = film ? "filming the ions..." : "saving the picture...";
 
         try
         {
-            var written = await session.SavePictureAsync(picture, path).ConfigureAwait(true);
+            var written = await (film ? session.SaveFilmAsync(picture, speed, path) : session.SavePictureAsync(picture, path)).ConfigureAwait(true);
             _status.Text = ShellSession.SavedPictureSaid(written, watched);
         }
         catch (Exception refused)
         {
-            _status.Text = "Could not save the picture: " + Reason(refused);
+            _status.Text = $"Could not save the {(film ? "film" : "picture")}: " + Reason(refused);
         }
 
         _tree?.RefreshHistory();
