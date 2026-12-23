@@ -10343,3 +10343,26 @@ Two findings from Stage 1 that bear on the spec:
   thing before the last was drawn: **Face me** during a cut could open away from the viewer, straight after
   another plane was chosen it took the last plane's place for its own, and a slider brought back the
   other slider's tilt after it had been taken off. Thirteen deliberate breaks, each failing a test.
+
+- **What the ions' charge does to the Ion Processor's peaks, on enough runs to say.** Two runs of the three masses
+  together had said that the mixture spares the light ions, and differed by up to 40 percent. Thirty more were flown. At 50,000 ions of each
+  mass and five times the cycle's gas, held until the start no longer shows:
+
+  | m/z, 1000 V | no charge | mixture | paper |
+  | --- | --- | --- | --- |
+  | 195 | 1.02 ns | 1.34 +/- 0.04 | 1.22 |
+  | 524 | 1.90 | 1.83 +/- 0.08 | 2.58 |
+  | 1522 | 3.71 | 4.34 +/- 0.13 | 5.27 |
+
+  **Charge accounts for the light peak, part of the heavy one and none of the middle one.** Nor do the peaks narrow as the RF
+  is raised to 1750 V, as the paper's do: with no charge the model's narrow, and with it they are wider again. For m/z 195 that is heat. The
+  cloud held at 1750 V is at 690 K along the extraction where it is at 420 with no charge, and is only 0.04 mm deep. At
+  500 V charge empties the trap of m/z 1522.
+
+  **The first answer was wrong, and looked good.** Held 200 us, six runs gave 1.22 +/- 0.09 at m/z 195, the paper's number,
+  and 2.26 at 524, most of the way there. What said otherwise was splitting the six by how their clouds had started: 1.08 and
+  1.37. Held 500 us the start no longer shows and m/z 524 is back at its width with no charge. **A mean over runs that have not
+  forgotten where they began has a small error bar and is not the answer.** That the widening is not a few trajectories standing for many
+  ions was asked too: 100, 300, 600 and 900 of them give the same width.
+
+  Hand-run studies, in no test. `tools/ion-processor-cycle/README.md`.
