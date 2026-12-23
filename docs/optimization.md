@@ -137,6 +137,28 @@ There is no verb yet for "evaluate this figure of merit at this stated point",
 and there should be; until then, probe by copying the model and changing the
 declared value.
 
+### Looking over the range first, and aiming for a value
+
+Both searches are local. From the model's own value they go down the slope they start on, so a figure with two
+bumps gives the nearer: on two peaks at 1.3 and 7.4, the second twice as high, a search from 1.0 stops at 1.3.
+`"look": 15` in a study tries fifteen places spread over the range before anything else, several at once, and
+searches from the best of them, one place's spacing at a time. A search described on the command line or in the
+window always looks; a study that does not say so searches as it always has.
+
+```powershell
+einzel optimize models/lens.json --parameter centerPotential --from 300 --to 800 --figure axisCrossing --target 100
+```
+
+- **`target`** is a value to come near to, in the figure's unit, in place of a sense: the voltage that
+  focuses at 100 mm, the length that takes 20 us. Where it lies between two neighboring places looked at, the
+  search closes in between those two, in a handful of tries: going downhill on the distance stops where two places are equally
+  far off on either side. `optimizer.target-not-reached` says when nothing tried gives it.
+- **A flat top gives its middle.** Over a range of voltages that all transmit everything, the first of several equal
+  places is the edge of the range that works. Where neighboring places are equally good the middle of the
+  longest run of them is given, its interval is the run, and `optimizer.flat` says so. A stretch worse than what
+  the model does where it stands is no answer, and where every place is alike there is none (`optimizer.no-difference`).
+- **Every place tried is in the result** (`tried`), and `einzel render plot` draws them as a curve with the best marked.
+
 ## Choosing an algorithm
 
 **Nelder–Mead** for a handful of variables. Cheap per iteration, no derivatives,

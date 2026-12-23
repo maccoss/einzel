@@ -3,6 +3,8 @@ using System.Globalization;
 
 using Einzel.Commands;
 using Einzel.Core.Errors;
+using Einzel.Core.Results;
+using Einzel.Core.Units;
 
 namespace Einzel.Shell.Presentation;
 
@@ -11,8 +13,27 @@ namespace Einzel.Shell.Presentation;
 /// <param name="Name">What it is called in the list.</param>
 public sealed record StoredScan(string Path, string Name);
 
+/// <summary>What the best value of a figure is.</summary>
+public enum SearchGoal
+{
+    /// <summary>The largest there is.</summary>
+    Largest,
+
+    /// <summary>The smallest there is.</summary>
+    Smallest,
+
+    /// <summary>The nearest to a value somebody types.</summary>
+    Nearest,
+}
+
+/// <summary>The best value a search found, ready to put in the model.</summary>
+/// <param name="Parameter">Which parameter.</param>
+/// <param name="Value">Its value, in its own unit, to as many figures as are written.</param>
+/// <param name="Text">The value with its unit.</param>
+public sealed record FoundBest(string Parameter, double Value, string Text);
+
 /// <summary>
-/// Varies one parameter over a range and shows how a figure of merit moves.
+/// Varies one parameter over a range and shows how a figure of merit moves, or finds where it is best.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -57,7 +78,57 @@ public sealed class ScanViewModel
     public ScanParameter? Parameter { get; private set; }
 
     /// <summary>What to read at each point.</summary>
-    public FigureOfMeritInfo? Figure { get; set; }
+    /// <remarks>
+    /// Another figure offers another goal: more of a transmission is better, less of a spread, and a
+    /// flight time or a focus is neither and has a value somebody wants.
+    /// </remarks>
+    public FigureOfMeritInfo? Figure
+    {
+        get => _figure;
+        set
+        {
+            if (value is not null && value.Name != _figure?.Name)
+            {
+                Goal = value.ForAValue ? SearchGoal.Nearest
+                    : value.LargerIsBetter ? SearchGoal.Largest : SearchGoal.Smallest;
+            }
+
+            _figure = value;
+        }
+    }
+
+    private FigureOfMeritInfo? _figure;
+
+    /// <summary>The goals as they are offered, in the order of <see cref="SearchGoal"/>.</summary>
+    public static IReadOnlyList<string> Goals { get; } = ["the largest", "the smallest", "the nearest to"];
+
+    /// <summary>What the best value is, for a search.</summary>
+    public SearchGoal Goal { get; set; }
+
+    /// <summary>The value to come near to, as typed, in the figure's unit.</summary>
+    public string Target { get; set; } = string.Empty;
+
+    /// <summary>The best value of the search on show, or null where what is on show is not one that found any.</summary>
+    /// <remarks>
+    /// In the unit the model declares the parameter in, which is what putting it there takes. A
+    /// study somebody wrote may be in another: volts, for a setting in kilovolts.
+    /// </remarks>
+    public FoundBest? Best
+    {
+        get
+        {
+            if (Plot is not { } plot
+                || plot.Series.FirstOrDefault(s => s.Name == "best") is not { X: [var at] }
+                || Parameters.FirstOrDefault(p => p.Name == plot.X.Label) is not { } parameter)
+            {
+                return null;
+            }
+
+            var text = Text(Quantity.From(at, plot.X.Unit).In(parameter.Unit));
+
+            return new FoundBest(parameter.Name, double.Parse(text, CultureInfo.InvariantCulture), Words.WithUnit(text, parameter.Unit));
+        }
+    }
 
     /// <summary>Where to start, as typed, in the parameter's own unit.</summary>
     public string From { get; set; } = string.Empty;
@@ -75,7 +146,7 @@ public sealed class ScanViewModel
     public PlotOutcome? Plot { get; private set; }
 
     /// <summary>What the panel is showing, or why it is not.</summary>
-    public string Status { get; private set; } = "choose what to vary and what to read, then Scan";
+    public string Status { get; private set; } = "Choose what to vary and what to read, then Scan for the curve or Find best for one value.";
 
     /// <summary>Whether the last scan was stopped.</summary>
     public bool Stopped { get; private set; }
@@ -182,23 +253,8 @@ public sealed class ScanViewModel
     /// <returns>The scan; where it is null, <see cref="Status"/> says which box and why.</returns>
     public ScanRequest? Request()
     {
-        if (Parameter is null || Figure is null)
+        if (Range() is not { } range)
         {
-            Say("there is nothing to scan: the model declares no parameter that can be varied");
-            return null;
-        }
-
-        var unit = Parameter.Unit is "1" or "" ? "a number" : $"a number of {Parameter.Unit}";
-
-        if (Number(From) is not { } from)
-        {
-            Say($"the start of the range is {unit}, written with a point, and '{From}' is not one");
-            return null;
-        }
-
-        if (Number(To) is not { } to)
-        {
-            Say($"the end of the range is {unit}, written with a point, and '{To}' is not one");
             return null;
         }
 
@@ -214,7 +270,64 @@ public sealed class ScanViewModel
             return null;
         }
 
-        return new ScanRequest(Parameter.Name, from, to, Figure.Name, points, Logarithmic);
+        return new ScanRequest(Parameter!.Name, range.From, range.To, Figure!.Name, points, Logarithmic);
+    }
+
+    /// <summary>The search the boxes describe, or null where they do not describe one.</summary>
+    /// <returns>The search; where it is null, <see cref="Status"/> says which box and why.</returns>
+    /// <remarks>The number of points is a scan's: a search looks at as many as it usually does and then closes in.</remarks>
+    public OptimizeRequest? SearchRequest()
+    {
+        if (Range() is not { } range)
+        {
+            return null;
+        }
+
+        double? target = null;
+
+        if (Goal == SearchGoal.Nearest)
+        {
+            target = Number(Target);
+
+            if (target is null)
+            {
+                Say($"what {Words.Of(Figure!.Name)} should come near to is {Kind(Figure.Unit)}, written with a point, and '{Target}' is not one");
+                return null;
+            }
+        }
+
+        return new OptimizeRequest(
+            Parameter!.Name,
+            range.From,
+            range.To,
+            Figure!.Name,
+            Goal switch { SearchGoal.Largest => "maximize", SearchGoal.Smallest => "minimize", _ => null },
+            target);
+    }
+
+    private static string Kind(string unit) => unit is "1" or "" ? "a number" : $"a number of {unit}";
+
+    private (double From, double To)? Range()
+    {
+        if (Parameter is null || Figure is null)
+        {
+            Say("there is nothing to vary: the model declares no parameter that can be");
+            return null;
+        }
+
+        if (Number(From) is not { } from)
+        {
+            Say($"the start of the range is {Kind(Parameter.Unit)}, written with a point, and '{From}' is not one");
+            return null;
+        }
+
+        if (Number(To) is not { } to)
+        {
+            Say($"the end of the range is {Kind(Parameter.Unit)}, written with a point, and '{To}' is not one");
+            return null;
+        }
+
+        return (from, to);
     }
 
     /// <summary>Runs the scan the boxes describe, filling in the curve as it goes.</summary>
@@ -225,16 +338,61 @@ public sealed class ScanViewModel
     /// <param name="stopping">Canceled to stop, which is heard between points.</param>
     /// <returns>Whether a scan finished and was stored.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="post"/> is null.</exception>
-    public async Task<bool> RunAsync(Action<Action> post, CancellationToken stopping = default)
+    public Task<bool> RunAsync(Action<Action> post, CancellationToken stopping = default)
     {
         ArgumentNullException.ThrowIfNull(post);
 
+        return Request() is not { } request
+            ? Nothing()
+            : FillAsync(
+                post,
+                "points",
+                async reached =>
+                {
+                    var outcome = await _session.ScanAsync(
+                        request, p => reached(new Going(p.Done, p.Points, () => PlotCommand.OfScan(p.SoFar.StudyPath, p.SoFar))), stopping).ConfigureAwait(true);
+
+                    return (outcome.StudyPath, outcome.Artifacts.Count > 0, () => PlotCommand.OfScan(outcome.StudyPath, outcome));
+                });
+    }
+
+    /// <summary>Looks for the best value over the range in the boxes, filling in the curve as it goes.</summary>
+    /// <param name="post">Runs something on the window's thread.</param>
+    /// <param name="stopping">Canceled to stop, which is heard between one try and the next.</param>
+    /// <returns>Whether a search finished and was stored.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="post"/> is null.</exception>
+    public Task<bool> SearchAsync(Action<Action> post, CancellationToken stopping = default)
+    {
+        ArgumentNullException.ThrowIfNull(post);
+
+        return SearchRequest() is not { } request
+            ? Nothing()
+            : FillAsync(
+                post,
+                "tries at most",
+                async reached =>
+                {
+                    var outcome = await _session.SearchAsync(
+                        request, p => reached(new Going(p.Done, p.AtMost, () => PlotCommand.OfSearch(p.SoFar.StudyPath, p.SoFar))), stopping).ConfigureAwait(true);
+
+                    return (outcome.StudyPath, outcome.Artifacts.Count > 0, () => PlotCommand.OfSearch(outcome.StudyPath, outcome));
+                });
+    }
+
+    private Task<bool> Nothing()
+    {
         Stopped = false;
 
-        if (Request() is not { } request)
-        {
-            return false;
-        }
+        return Task.FromResult(false);
+    }
+
+    /// <summary>How far a scan or a search has got, with the plot of it drawn only if it is shown.</summary>
+    private sealed record Going(int Done, int AtMost, Func<PlotOutcome> Plot);
+
+    private async Task<bool> FillAsync(
+        Action<Action> post, string counted, Func<Action<Going>, Task<(string StudyPath, bool Kept, Func<PlotOutcome> Plot)>> run)
+    {
+        Stopped = false;
 
         // What was on show is another scan's, and left there it would be taken for this one's -
         // by a stop most of all, which says that what is shown is what this one had drawn.
@@ -246,14 +404,14 @@ public sealed class ScanViewModel
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var running = true;
 
-        ScanProgress? newest = null;
+        Going? newest = null;
         var queued = 0;
 
         // One showing waits at a time, and it shows the newest there is when its turn comes. The
         // points of a quick scan finish faster than a window draws them, and a showing queued for
         // each leaves it working through the last minute's while nothing else is heard, Stop
         // included.
-        void Reached(ScanProgress reached)
+        void Reached(Going reached)
         {
             Volatile.Write(ref newest, reached);
 
@@ -276,32 +434,28 @@ public sealed class ScanViewModel
             }
 
             var reached = Volatile.Read(ref newest)!;
-            var left = clock.Elapsed.TotalSeconds / reached.Done * (reached.Points - reached.Done);
+            var left = clock.Elapsed.TotalSeconds / reached.Done * (reached.AtMost - reached.Done);
 
-            Take(PlotCommand.OfScan(reached.SoFar.StudyPath, reached.SoFar), string.Create(
+            Take(reached.Plot(), string.Create(
                 CultureInfo.InvariantCulture,
-                $"{reached.Done} of {reached.Points} points")
-                + (reached.Done < reached.Points ? ", about " + EstimateCommand.Duration(left) + " to go" : string.Empty));
+                $"{reached.Done} of {reached.AtMost} {counted}")
+                + (reached.Done < reached.AtMost ? ", about " + EstimateCommand.Duration(left) + " to go" : string.Empty));
         }
 
         try
         {
-            var outcome = await _session.ScanAsync(request, Reached, stopping).ConfigureAwait(true);
+            var (studyPath, kept, plot) = await run(Reached).ConfigureAwait(true);
             running = false;
 
             ReadStored();
 
-            var stored = outcome.Artifacts.Count > 0
-                ? Stored.FirstOrDefault(s => s.Name == StudyName(outcome))
-                : null;
-
-            if (stored is null)
+            if (kept && Stored.FirstOrDefault(s => s.Name == System.IO.Path.GetFileNameWithoutExtension(studyPath)) is { } stored)
             {
-                Take(PlotCommand.OfScan(outcome.StudyPath, outcome));
+                Show(stored);
             }
             else
             {
-                Show(stored);
+                Take(plot());
             }
 
             return true;
@@ -326,12 +480,10 @@ public sealed class ScanViewModel
         }
     }
 
-    private static string StudyName(ScanOutcome outcome) => System.IO.Path.GetFileNameWithoutExtension(outcome.StudyPath);
-
     private void ReadStored() => Replace(
         Stored,
         _session.StoredScans().Select(path => new StoredScan(
-            path, System.IO.Path.GetFileName(path)[..^".scan.json".Length])));
+            path, System.IO.Path.GetFileNameWithoutExtension(System.IO.Path.GetFileNameWithoutExtension(path)))));
 
     private void Take(PlotOutcome plot, string? status = null)
     {
@@ -356,9 +508,9 @@ public sealed class ScanViewModel
 
         Rows = [.. at.Values];
 
-        Say(status ?? plot.Notes[0] + (plot.ModelChanged
-            ? " - the model has been edited since"
-            : string.Empty));
+        // What qualifies the answer, in words, once there is one.
+        Say(status ?? string.Join(". ", [
+            plot.Notes[0] + (plot.ModelChanged ? " - the model has been edited since" : string.Empty), .. plot.QualifiedBy()]));
     }
 
     private void Say(string status)

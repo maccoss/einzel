@@ -3919,7 +3919,9 @@ what it means and one for what to do (`WarningWords`, `WarningNoteTests`).
 drawn, in the window and by `einzel render plot`, from what is stored, with the codes that qualify
 the run written on the plot. Nothing here drew a peak before: the figures in the documentation came
 from scripts. A one-parameter scan can be described in the window or on one command line.
-**Still open**: a scan of two parameters, and tolerance sweeps, optimizations and boundary searches
+**A search for the best value of one setting is in the window and on one command line, 2026-12-23** (`OptimizerLookTests`,
+`DescribedSearchTests`, `ScanPanelTests`): it looks over the range before closing in, and may aim for a value.
+**Still open**: a scan or a search of two parameters, and tolerance sweeps and boundary searches
 from the window; drawing those studies' answers (`einzel report` still shows a study as a stub);
 and changing which electrodes a model has from the window, which is the next thing a person there
 cannot do.

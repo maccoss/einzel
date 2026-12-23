@@ -328,9 +328,9 @@ public sealed class StudyTests : IDisposable
 
         var best = root.GetProperty("best").GetProperty("capPotential");
 
-        // In volts, and inside the box it was given.
-        Assert.Equal("V", best.GetProperty("unit").GetString());
-        Assert.InRange(best.GetProperty("value").GetDouble(), 3600.0, 4400.0);
+        // In the unit the study gives its range in, and inside that range.
+        Assert.Equal("kV", best.GetProperty("unit").GetString());
+        Assert.InRange(best.GetProperty("value").GetDouble(), 3.6, 4.4);
 
         // GRD-1 all the way to the file: the optimum carries its interval and the
         // evidence behind it.

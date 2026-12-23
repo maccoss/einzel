@@ -106,6 +106,7 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `einzel scan <model.json> --parameter <name> --from <a> --to <b> --figure <figure>` | The same scan with no study file to write first: it writes one into `studies/` and runs it. `--points` (11), `--log` for points spaced by ratio, `--ions` for a cloud figure |
 | `einzel boundary <study.json>` | Bisect onto a stability boundary, to ACC-6 (Class B) |
 | `einzel optimize <study.json>` | Search the declared parameters for a better design |
+| `einzel optimize <model.json> --parameter <name> --from <a> --to <b> --figure <figure>` | Find the best value of one parameter with no study file to write first, as `scan` does: it looks over the whole range, then closes in on the best of what it saw. `--sense minimize\|maximize` where the figure's own is not what is wanted, or `--target <value>` for the parameter that brings the figure to a value, in its own unit; `--look` (15) places first and `--tries` (60) in all |
 | `einzel preview <model.json>` | A fast, deliberately inexact look, marked as such (GRD-5) |
 | `einzel test [dir]` | Run the project's tests |
 | `einzel verify [dir]` | Are the stored results still the answer? (GRD-10) |
@@ -1259,7 +1260,7 @@ command line and a sample.
 | `probe` | `--dry-run` | `--at-mm`, `--line-mm`, `--to-mm`, `--samples`, `--at-us`, `--csv` | 1 |
 | `run` | `--vtu` | `--progress` (value optional), `--project` | 1 |
 | `sweep` | `--dry-run` | `--project` | 1 |
-| `optimize` | `--dry-run` | `--project` | 1 |
+| `optimize` | `--dry-run` | `--figure`, `--from`, `--ions`, `--look`, `--parameter`, `--project`, `--sense`, `--target`, `--to`, `--tries` | 1 |
 | `scan` | `--dry-run` | `--project` | 1 |
 | `boundary` | `--dry-run` | `--project` | 1 |
 | `preview` | - | - | 1 |

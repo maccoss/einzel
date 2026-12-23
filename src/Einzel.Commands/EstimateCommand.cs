@@ -2112,7 +2112,8 @@ public static class EstimateCommand
     /// </remarks>
     private static (int Count, string Why) InFlight(StudyDocument study, string kind)
     {
-        if (kind is not ("scan" or "sweep"))
+        // A search is one at a time but for the look over its range that it may start with.
+        if (kind is not ("scan" or "sweep") && !(kind == "optimization" && study.Look > 0))
         {
             return (1, string.Empty);
         }
@@ -2125,6 +2126,7 @@ public static class EstimateCommand
 
         var count = kind == "scan"
             ? Sweeps.ParameterScan.InFlight(study.Scan!.Points, study.MaxParallelism)
+            : kind == "optimization" ? Sweeps.Parallelism.InFlight(study.Look, study.MaxParallelism)
             : Sweeps.ToleranceStudy.InFlight(
                 study.Draws, study.Channels?.Count ?? 0, study.OneAtATime, study.MaxParallelism);
 
