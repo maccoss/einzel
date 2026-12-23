@@ -686,13 +686,13 @@ public sealed class SceneView : OpenGlControlBase
         _metalChanged = false;
 
         var camera = new ViewportCamera(scene, _view);
+        camera.Holding(_drawnCut);
 
         if (_camera is { } previous)
         {
             camera.KeepZoomFrom(previous);
         }
 
-        camera.Holding(_drawnCut);
         _camera = camera;
         FramingChanged?.Invoke(this, EventArgs.Empty);
     }

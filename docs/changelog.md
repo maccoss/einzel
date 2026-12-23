@@ -10334,3 +10334,12 @@ Two findings from Stage 1 that bear on the spec:
   has, and the first key drawn did not match the picture it stood beside. It is lit evenly there now. Nineteen deliberate breaks, each failing a
   test, one of them not at first: a test of **Face me** turned the cut round and then looked from the other
   end, and the two canceled. **Not done**: a tilted plane for the potential surface itself.
+
+  **A review found five faults, all fixed.** On a plane tilted a little, every ion was drawn well off its
+  path: flights are moved forward by how far behind the plane they come, which is the beam's width
+  when the plane lies along it and the beam's length when the plane crosses it. The lens's were 5.07 mm out at 5
+  degrees, in a bore of 5 mm; they are 0.08 now, as with no tilt. An edit after **Fit** dropped the plane's
+  corners from the frame again and the picture jumped by 18 percent. And three came of asking for one
+  thing before the last was drawn: **Face me** during a cut could open away from the viewer, straight after
+  another plane was chosen it took the last plane's place for its own, and a slider brought back the
+  other slider's tilt after it had been taken off. Thirteen deliberate breaks, each failing a test.

@@ -1542,15 +1542,15 @@ public sealed partial class MainWindow : Window, IDisposable
         var first = this.FindControl<Slider>("CutFirstTilt")!;
         var second = this.FindControl<Slider>("CutSecondTilt")!;
 
-        foreach (var tilt in new[] { first, second })
+        foreach (var (tilt, lean) in new (Slider, Action<double>)[] { (first, _cut.LeanFirst), (second, _cut.LeanSecond) })
         {
             (tilt.Minimum, tilt.Maximum) = (-CutTilt.Most, CutTilt.Most);
 
-            tilt.ValueChanged += (_, _) =>
+            tilt.ValueChanged += (_, e) =>
             {
                 if (!_fillingCut)
                 {
-                    _cut.Lean(new CutTilt(first.Value, second.Value));
+                    lean(e.NewValue);
                     _ = _cutting.RequestAsync();
                 }
             };

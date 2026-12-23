@@ -223,7 +223,8 @@ public static class CuttingPlane
     /// A beam lies along the plane that cuts the instrument open, so half its ions are a hair
     /// behind it and the colors would hide them. The flights are drawn moved forward, along the
     /// normal, by how far behind the plane they come within this reach - the beam's own
-    /// half-width - so looking square on at the plane nothing has moved at all.
+    /// half-width - so looking square on at the plane nothing has moved at all. A tilted plane
+    /// crosses the beam, and there it is the beam's own width alone (<see cref="Across"/>).
     /// </remarks>
     public const double FlightReach = 0.03;
 
@@ -777,6 +778,11 @@ public static class CuttingPlane
     /// <summary>How far the lines on the plane are brought in front of it, along the normal.</summary>
     internal static double Lift(ViewportCut cut, IReadOnlyList<PictureLine> paths)
     {
+        if (!cut.Tilt.None)
+        {
+            return Forward(cut, Across(cut, paths) + Hair(cut.Surface));
+        }
+
         var reach = FlightReach * Longer(cut.Surface);
         var level = cut.Level;
         var behind = 0.0;
@@ -796,6 +802,125 @@ public static class CuttingPlane
         }
 
         return Forward(cut, behind + Hair(cut.Surface));
+    }
+
+    /// <summary>How far the flights are brought forward of a tilted plane, in millimeters: the beam's half-width behind its own line.</summary>
+    /// <remarks>
+    /// <para>
+    /// A beam a tilted plane passes through is behind it along half its length, by up to all of
+    /// that length, and how far behind says nothing about how wide the beam is. Moved forward by that,
+    /// as a beam lying along the plane is, the flights of a lens cut five degrees askew were drawn at
+    /// the wall of its bore.
+    /// </para>
+    /// <para>
+    /// So the beam's line is found first - the direction its points are spread along most, through their middle -
+    /// and what counts is how far they are behind that line. Where the whole of the line is itself
+    /// behind the plane, as when the plane leans about the beam and is moved off it, that is added. Only what
+    /// is over the plane is asked: an ion that escaped is meters off and is no part of a beam.
+    /// </para>
+    /// </remarks>
+    private static double Across(ViewportCut cut, IReadOnlyList<PictureLine> paths)
+    {
+        var surface = cut.Surface;
+        var reach = FlightReach * Longer(surface);
+        var back = cut.LinesOnPositive ? -1.0 : 1.0;
+        var level = cut.Level;
+        var (u, v) = cut.Along;
+        var (us, vs) = surface.AcrossAxis[0] == cut.Plane[0] ? (surface.Across, surface.Deep) : (surface.Deep, surface.Across);
+        var (a, b) = (cut.Plane[0] - 'x', cut.Plane[1] - 'x');
+        double[] pivot = [cut.Through.X, cut.Through.Y, cut.Through.Z];
+        var over = new List<Vec3>();
+
+        foreach (var path in paths)
+        {
+            for (var p = 0; p + 2 < path.PointsMm.Count; p += 3)
+            {
+                var at = new Vec3(path.PointsMm[p], path.PointsMm[p + 1], path.PointsMm[p + 2]);
+                var from = at - cut.Through;
+                double s = pivot[a] + Vec3.Dot(from, u), t = pivot[b] + Vec3.Dot(from, v);
+
+                if (s >= us[0] && s <= us[^1] && t >= vs[0] && t <= vs[^1])
+                {
+                    over.Add(at);
+                }
+            }
+        }
+
+        if (over.Count == 0)
+        {
+            return 0.0;
+        }
+
+        var middle = over.Aggregate((sum, at) => sum + at) * (1.0 / over.Count);
+        var line = Line(over, middle);
+        var lean = back * cut.On(line.X, line.Y, line.Z);
+        var centered = back * (cut.On(middle.X, middle.Y, middle.Z) - level);
+        var (wide, sunk) = (0.0, double.PositiveInfinity);
+
+        foreach (var at in over)
+        {
+            var along = centered + (lean * Vec3.Dot(at - middle, line));
+            var beside = (back * (cut.On(at.X, at.Y, at.Z) - level)) - along;
+
+            sunk = Math.Min(sunk, along);
+
+            if (beside <= reach)
+            {
+                wide = Math.Max(wide, beside);
+            }
+        }
+
+        return sunk > reach ? 0.0 : Math.Min(reach, Math.Max(sunk, 0.0) + wide);
+    }
+
+    /// <summary>The direction points are spread along most; any one where they are not spread at all.</summary>
+    /// <remarks>
+    /// The first axis of their spread, by squaring the matrix of it until only that axis is left: forty
+    /// squarings take a spread a millionth longer one way than another to that way.
+    /// </remarks>
+    private static Vec3 Line(List<Vec3> points, Vec3 middle)
+    {
+        var m = new double[3, 3];
+
+        foreach (var at in points)
+        {
+            double[] d = [at.X - middle.X, at.Y - middle.Y, at.Z - middle.Z];
+
+            for (var i = 0; i < 3; i++)
+            {
+                for (var j = 0; j < 3; j++)
+                {
+                    m[i, j] += d[i] * d[j];
+                }
+            }
+        }
+
+        for (var step = 0; step < 40; step++)
+        {
+            var trace = m[0, 0] + m[1, 1] + m[2, 2];
+
+            if (!(trace > 0.0))
+            {
+                return new Vec3(1.0, 0.0, 0.0);
+            }
+
+            var next = new double[3, 3];
+
+            for (var i = 0; i < 3; i++)
+            {
+                for (var j = 0; j < 3; j++)
+                {
+                    next[i, j] = ((m[i, 0] * m[0, j]) + (m[i, 1] * m[1, j]) + (m[i, 2] * m[2, j])) / (trace * trace);
+                }
+            }
+
+            m = next;
+        }
+
+        var k = m[0, 0] >= m[1, 1] && m[0, 0] >= m[2, 2] ? 0 : m[1, 1] >= m[2, 2] ? 1 : 2;
+        var length = Math.Sqrt((m[0, k] * m[0, k]) + (m[1, k] * m[1, k]) + (m[2, k] * m[2, k]));
+
+        return new Vec3(m[0, k] / length, m[1, k] / length, m[2, k] / length);
     }
 
     /// <summary>Lines moved along the plane's normal.</summary>

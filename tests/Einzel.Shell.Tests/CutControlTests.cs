@@ -241,6 +241,74 @@ public sealed class CutControlTests : IDisposable
         Assert.Null(bar.OffsetMm);
     }
 
+    /// <summary>A cut asked for before Face me says nothing about which side to open, though it is of the same plane.</summary>
+    [Fact]
+    public void FacingTheViewerIsNotAnsweredByACutAlreadyBeingMade()
+    {
+        var bar = new CutControl();
+        bar.Open(true);
+        bar.Choose("yz");
+        bar.Move(48.0);
+        Take(bar, new ViewportCamera(_lens, (-70.0, -15.0)).Matrix(1.0));
+
+        var other = new ViewportCamera(_lens, (110.0, -15.0)).Matrix(1.0);
+        bar.Lean(new CutTilt(5.0, 0.0));
+        var (asked, making) = (bar.Asked, bar.Making(_lens, other));
+
+        bar.Face(other);
+        bar.Show(making(), asked);
+        Assert.True(bar.Owed);
+        Assert.NotEqual(bar.Cut!.Facing(other).KeepsPositive, bar.Cut.KeepsPositive);
+
+        Take(bar, other);
+        Assert.Equal(bar.Cut!.Facing(other).KeepsPositive, bar.Cut.KeepsPositive);
+        Assert.Equal(48.0, bar.Cut.OffsetMm);
+    }
+
+    /// <summary>Facing the viewer straight after another plane is chosen does not take the last plane's place for its own.</summary>
+    [Fact]
+    public void FacingTheViewerJustAfterChoosingAPlaneStartsInItsMiddle()
+    {
+        var bar = new CutControl();
+        bar.Open(true);
+        bar.Choose("yz");
+        bar.Move(80.0);
+        Take(bar, Iso);
+
+        var end = new ViewportCamera(_lens, (10.0, -10.0)).Matrix(1.0);
+        bar.Choose("xy");
+        bar.Face(end);
+        Take(bar, end);
+
+        Assert.Equal("xy", bar.Cut!.Plane);
+        Assert.Equal(0.0, bar.Cut.OffsetMm);
+        Assert.False(bar.Cut.Tilt.None);
+    }
+
+    /// <summary>One slider sets one tilt: the other is what was last asked for, drawn or not.</summary>
+    [Fact]
+    public void ATiltTakenOffStaysOff()
+    {
+        var bar = new CutControl();
+        bar.Open(true);
+        bar.Choose("yz");
+        bar.LeanFirst(30.0);
+        bar.LeanSecond(-20.0);
+        Assert.Equal(new CutTilt(30.0, -20.0), bar.Tilt);
+        bar.LeanFirst(25.0);
+        Assert.Equal(new CutTilt(25.0, -20.0), bar.Tilt);
+        Take(bar, Iso);
+
+        // Nothing drawn since, so the sliders still show the tilt that was taken off.
+        bar.Lean(default);
+        bar.LeanSecond(10.0);
+        Assert.Equal(new CutTilt(0.0, 10.0), bar.Tilt);
+
+        bar.Choose("xz");
+        bar.LeanFirst(5.0);
+        Assert.Equal(new CutTilt(5.0, 0.0), bar.Tilt);
+    }
+
     /// <summary>What was asked for when the making began is what is made.</summary>
     [Fact]
     public void AMoveMadeMeanwhileIsNotInTheAnswer()

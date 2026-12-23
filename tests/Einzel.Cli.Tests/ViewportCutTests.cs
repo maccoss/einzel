@@ -320,7 +320,8 @@ public sealed class ViewportCutTests(ITestOutputHelper output) : IDisposable
         var cut = CuttingPlane.Make(scene, "xy", tilt: new CutTilt(40.0, 0.0));
 
         // The plane is through the axis and leans about it: these are either side of it.
-        PictureLine[] beam = [Line(0.4, -0.4), Line(-0.9, -0.2), Line(0.1, 0.3)];
+        static PictureLine Beam(double from, double to) => new([10, 1, from, 50, 1, 0.5 * (from + to), 90, 1, to], 0, 0, 0);
+        PictureLine[] beam = [Beam(0.4, -0.4), Beam(-0.9, -0.2), Beam(0.1, 0.3)];
         var over = CuttingPlane.Lifted(cut, beam, CuttingPlane.Lift(cut, beam));
         var (s, c) = (Math.Sin(40.0 * Math.PI / 180.0), Math.Cos(40.0 * Math.PI / 180.0));
         var moved = new HashSet<double>();
@@ -342,6 +343,104 @@ public sealed class ViewportCutTests(ITestOutputHelper output) : IDisposable
 
         Assert.Single(moved);
         Assert.True(moved.Single() > 0.0);
+    }
+
+    /// <summary>A beam the plane passes through is drawn where it flew, to within its own width.</summary>
+    /// <remarks>
+    /// The lens's flights are within their half-width of the axis, so that and the hair every line is kept
+    /// clear by is as far as any of them may be moved, however the plane leans. Moved by how far behind
+    /// the plane they come, they were 5 mm out at 5 degrees, on the wall of the bore.
+    /// </remarks>
+    [Theory]
+    [InlineData("xy", 0.0, 1.0)]
+    [InlineData("xy", 0.0, 5.0)]
+    [InlineData("xy", 0.0, -20.0)]
+    [InlineData("xy", 3.0, 45.0)]
+    [InlineData("xz", 0.0, 5.0)]
+    [InlineData("yz", 10.0, 60.0)]
+    public void ABeamATiltedPlaneCrossesStaysWhereItFlew(string plane, double first, double second)
+    {
+        var scene = ViewportCommand.Execute(Template("einzel-lens"));
+        var straight = ViewportPicture.Compose(scene, 1.0, null, null).Single(l => l.Name == "paths").Lines;
+        var width = straight.Max(l => Enumerable.Range(0, l.PointsMm.Count / 3)
+            .Max(p => Math.Sqrt((l.PointsMm[(3 * p) + 1] * l.PointsMm[(3 * p) + 1]) + (l.PointsMm[(3 * p) + 2] * l.PointsMm[(3 * p) + 2]))));
+
+        foreach (var positive in new[] { true, false })
+        {
+            var cut = CuttingPlane.Make(scene, plane, tilt: new CutTilt(first, second)) with { LinesOnPositive = positive };
+            var drawn = ViewportPicture.Compose(scene, 1.0, null, cut).Single(l => l.Name == "paths").Lines;
+            var moved = Math.Sqrt(Enumerable.Range(0, 3).Sum(c => Math.Pow(drawn[0].PointsMm[c] - straight[0].PointsMm[c], 2)));
+            var hair = 1e-3 * Math.Max(cut.Surface.Across[^1] - cut.Surface.Across[0], cut.Surface.Deep[^1] - cut.Surface.Deep[0]);
+
+            output.WriteLine($"{plane} {first}, {second}: moved {moved:F3} mm, the beam's half-width {width:F3}");
+            Assert.InRange(moved, 0.0, width + hair);
+        }
+    }
+
+    /// <summary>An ion that flew off sideways is no part of the beam, and turns nothing.</summary>
+    [Fact]
+    public void AnIonThatEscapedDoesNotMoveTheBeam()
+    {
+        var scene = ViewportCommand.Execute(Template("einzel-lens"));
+        var cut = CuttingPlane.Make(scene, "xy", tilt: new CutTilt(0.0, 10.0));
+        PictureLine[] beam = [new([5, 0, 0.1, 50, 0, 0.0, 90, 0, -0.1], 0, 0, 0), new([5, 0, -0.1, 50, 0, 0.05, 90, 0, 0.1], 0, 0, 0)];
+        PictureLine escaped = new([60, 300, 2000, 70, 500, 4000], 0, 0, 0);
+
+        var alone = CuttingPlane.Lift(cut, beam);
+
+        Assert.InRange(Math.Abs(alone), 0.0, 0.2);
+        Assert.Equal(alone, CuttingPlane.Lift(cut, [.. beam, escaped]));
+        Assert.True(Math.Abs(CuttingPlane.Lift(cut, [])) < 0.1);
+    }
+
+    /// <summary>An edit leaves a frame fitted to a tilted plane fitted to it; one that moves the instrument fits both again.</summary>
+    [Fact]
+    public void AnEditKeepsTheTiltedPlaneInThePicture()
+    {
+        var text = File.ReadAllText(Template("segmented-quadrupole"));
+        var scene = ViewportCommand.Execute(Write("before", text));
+        var cut = CuttingPlane.Make(scene, "xz", tilt: new CutTilt(0.0, 45.0));
+        var camera = new ViewportCamera(scene, ViewportPicture.Views["iso"]);
+
+        ViewportCamera After(ViewportOutcome edited, ViewportCut? now)
+        {
+            var next = new ViewportCamera(edited, ViewportPicture.Views["iso"]);
+            next.Holding(now);
+            next.KeepZoomFrom(camera);
+
+            return next;
+        }
+
+        // Before a fit the frame is the instrument's own, and stays so.
+        camera.Holding(cut);
+        Assert.Equal(camera.Matrix(1.4), After(scene, cut).Matrix(1.4));
+
+        camera.Fit();
+        camera.ZoomAbout(3.0, 0.2, -0.1);
+
+        // The same reach: not moved, whatever has become of the plane since, and the next edit likewise.
+        Assert.Equal(camera.Matrix(1.4), After(scene, cut).Matrix(1.4));
+        Assert.Equal(camera.Matrix(1.4), After(scene, null).Matrix(1.4));
+        camera = After(scene, cut);
+        Assert.Equal(camera.Matrix(1.4), After(scene, cut).Matrix(1.4));
+
+        // Another reach: the new scene and its plane, as a fit there shows them.
+        var larger = ViewportCommand.Execute(Template("einzel-lens"));
+        var leaning = CuttingPlane.Make(larger, "xy", tilt: new CutTilt(30.0, 0.0));
+        camera.Fit();
+        var fitted = new ViewportCamera(larger, ViewportPicture.Views["iso"]);
+        fitted.Holding(leaning);
+        fitted.Fit();
+        Assert.Equal(fitted.Matrix(1.4), After(larger, leaning).Matrix(1.4));
+
+        // And turned by hand since, looking at all of it: at the angles it was turned to.
+        camera.Orbit(10.0, 5.0);
+        fitted.Fit(camera.View);
+        Assert.Equal(fitted.Matrix(1.4), After(larger, leaning).Matrix(1.4));
+
+        // And so after an edit that moved nothing, which had only to be remembered.
+        camera = After(scene, cut);
+        Assert.Equal(fitted.Matrix(1.4), After(larger, leaning).Matrix(1.4));
     }
 
     /// <summary>A still of a named view is framed to a tilted plane that reaches past the instrument.</summary>

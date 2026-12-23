@@ -1731,7 +1731,13 @@ between the rods, which no coordinate plane reaches.
   its middle. It opens toward the viewer.
 - **The picture does not move as the plane tilts.** A plane across a diagonal reaches the corners of
   the box round the instrument, past everything else drawn, so its own corners can leave the window;
-  **Fit** and the named views take them in, as a still of a named view does.
+  **Fit** and the named views take them in, as a still of a named view does, and an edit after that
+  leaves the picture where it was.
+- **A beam the plane passes through is drawn where it flew**, to within its own width. On a coordinate plane
+  the flights are moved forward by how far behind the plane they come, and a beam that a tilted plane
+  crosses is behind it by up to half its length: at 5 degrees the lens's ions were drawn 5 mm out,
+  on the wall of its bore. On a tilted plane the beam's own line is found first, and what counts is
+  how far the ions are behind that. The part of the beam behind the plane is hidden by it.
 
 Checked against arithmetic the cut has no part in (`ViewportCutTests`): the plane is where its turns,
 written out in the test, put it, colored by a uniform field's formula; the middle tube of the lens cut

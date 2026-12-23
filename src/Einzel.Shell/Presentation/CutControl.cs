@@ -28,6 +28,10 @@ public sealed class CutControl
     private bool? _keepsPositive;
     private bool _flip;
 
+    // How many changes had been asked for when the side was last left to be chosen: a cut asked for
+    // before that was opened toward somebody looking from somewhere else.
+    private int _sideFrom;
+
     /// <summary>The planes there are to choose from.</summary>
     public static IReadOnlyList<string> Planes { get; } = ["xy", "xz", "yz"];
 
@@ -115,7 +119,6 @@ public sealed class CutControl
         }
 
         Plane = plane;
-        Asked++;
         Middle();
     }
 
@@ -136,6 +139,15 @@ public sealed class CutControl
         Asked++;
     }
 
+    /// <summary>Turns the plane about its first axis, leaving the other tilt as asked for.</summary>
+    /// <param name="degrees">How far.</param>
+    /// <remarks>The other is what was last asked for and not what its slider shows, which waits for the cut to be drawn.</remarks>
+    public void LeanFirst(double degrees) => Lean(Tilt with { First = degrees });
+
+    /// <summary>Turns the plane about its second axis, likewise.</summary>
+    /// <param name="degrees">How far.</param>
+    public void LeanSecond(double degrees) => Lean(Tilt with { Second = degrees });
+
     /// <summary>Turns the plane to face the viewer squarely, open toward them.</summary>
     /// <param name="matrix">The matrix the picture is drawn with.</param>
     /// <remarks>
@@ -147,13 +159,15 @@ public sealed class CutControl
     {
         var (plane, tilt) = CuttingPlane.SquareTo(matrix);
         var stays = plane == (Plane ?? Cut?.Plane);
-        var offset = stays ? OffsetMm ?? Cut?.OffsetMm : null;
+
+        // Of the cut drawn only where that is on this plane: just after another is chosen it is the
+        // last one's, and a place along x is no place along z.
+        var offset = stays ? OffsetMm ?? (Cut is { } drawn && drawn.Plane == plane ? drawn.OffsetMm : null) : null;
 
         Plane = plane;
         Middle();
         OffsetMm = offset;
         Tilt = tilt;
-        Asked++;
     }
 
     /// <summary>Moves the plane along its normal.</summary>
@@ -240,14 +254,17 @@ public sealed class CutControl
 
         // The side it opened toward, once, and only for the plane still asked for: turning it
         // round is kept apart, and a cut of the plane before this one says nothing about it.
-        if (_keepsPositive is null && !_flip && Cut is { } shown && (Plane is null || Plane == shown.Plane))
+        if (_keepsPositive is null && !_flip && asked >= _sideFrom && Cut is { } shown && (Plane is null || Plane == shown.Plane))
         {
             _keepsPositive = shown.KeepsPositive;
         }
     }
 
+    /// <summary>Asks for the plane where the command layer puts it, untilted and open toward the viewer.</summary>
     private void Middle()
     {
+        Asked++;
+        _sideFrom = Asked;
         OffsetMm = null;
         _keepsPositive = null;
         _flip = false;
