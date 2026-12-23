@@ -46,6 +46,7 @@ public sealed class SavePictureTests(ITestOutputHelper output) : IDisposable
         var bar = new CutControl();
         bar.Open(true);
         bar.ColorByStrength(true);
+        bar.Lean(new CutTilt(-12.3, 25.0));
         bar.Show(bar.Making(scene, camera.Matrix(1.5))(), bar.Asked);
         bar.TurnRound();
         bar.Show(bar.Making(scene, camera.Matrix(1.5))(), bar.Asked);
@@ -65,6 +66,7 @@ public sealed class SavePictureTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("--hide entrance", line, StringComparison.Ordinal);
         Assert.Contains("--see-through", line, StringComparison.Ordinal);
         Assert.Contains("--cut-color field", line, StringComparison.Ordinal);
+        Assert.Contains("--cut-tilt -12.3,25 ", line, StringComparison.Ordinal);
 
         var again = Path.Combine(_root, "figures", "again.png");
         var words = Words(line["einzel ".Length..]).Select(w => w == saved ? again : w).ToArray();

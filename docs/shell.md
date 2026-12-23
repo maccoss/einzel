@@ -1712,9 +1712,31 @@ the redraw ends. What sampling the plane found (a conductor the field disagrees 
 refused) is named under the slider, with the words in its tip.
 
 **Checked in a live window** on the C-trap and the three-section linear ion trap: opening,
-sliding, changing planes, turning round, and clicking metal. **Not done**: a plane at an angle,
-the field strength in place of the potential, an instant other than the first, and a sharper edge
-to the metal, which is drawn by 401 samples along the plane and is a stair at that step.
+sliding, changing planes, turning round, and clicking metal. **Not done**: an instant other than the
+first, and a sharper edge to the metal, which is drawn by 401 samples along the plane and is a stair at that step.
+
+### A cut at an angle
+
+Two sliders under the first tilt the plane about each of its own axes, up to 85 degrees either way in
+steps of 5, and **Face me** turns it to face the viewer squarely from wherever they are looking. **Straighten**
+takes the tilt off. `einzel render still --cut xz --cut-tilt 0,45` is the same: degrees about the plane's
+first axis and then its second, counterclockwise looking back along each. For a quadrupole along z that one is the plane
+between the rods, which no coordinate plane reaches.
+
+- **The plane turns about the middle of what it cuts**, zero where the instrument is built round zero.
+  The first slider still says where it crosses the axis it was named for, so tilting a cut opens the
+  instrument where it was already open.
+- **Face me takes the coordinate plane nearest to the view and tilts it**, so each turn is under 46
+  degrees. Where that is the plane already chosen it stays where it was moved to; another starts in
+  its middle. It opens toward the viewer.
+- **The picture does not move as the plane tilts.** A plane across a diagonal reaches the corners of
+  the box round the instrument, past everything else drawn, so its own corners can leave the window;
+  **Fit** and the named views take them in, as a still of a named view does.
+
+Checked against arithmetic the cut has no part in (`ViewportCutTests`): the plane is where its turns,
+written out in the test, put it, colored by a uniform field's formula; the middle tube of the lens cut
+at 30 degrees shows a ring larger by one over the cosine; the diagonal of the quadrupole is within
+0.05 V of ground with 100 V on the rods; and what the two sides keep adds up to all the metal.
 
 ### The cut colored by the field's strength
 

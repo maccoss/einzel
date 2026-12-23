@@ -56,6 +56,7 @@ public sealed class ViewportCamera
     private Framing _framing;
     private ((double X, double Y, double Z) Low, (double X, double Y, double Z) High)? _watched;
     private ((double X, double Y, double Z) Low, (double X, double Y, double Z) High)? _reach;
+    private IReadOnlyList<(double X, double Y, double Z)> _cut = [];
     private double _zoom = 1.0;
     private (double X, double Y) _pan;
     private bool _turnedByHand;
@@ -125,7 +126,26 @@ public sealed class ViewportCamera
                 ? fitted.Union(Framing.Around(Corners(box), view.Azimuth, view.Elevation))
                 : fitted;
 
+            if (_cut.Count > 0)
+            {
+                _framing = _framing.Union(Framing.Around(_cut, view.Azimuth, view.Elevation));
+            }
+
             return _framing;
+        }
+    }
+
+    /// <summary>Says what plane the instrument is cut open on, so that the next fit shows all of it.</summary>
+    /// <param name="cut">The cut, or null for none.</param>
+    /// <remarks>
+    /// The frame does not move now. A plane is tilted by a slider, and a picture that swelled and
+    /// shrank as it was dragged would hide what the slider does.
+    /// </remarks>
+    public void Holding(ViewportCut? cut)
+    {
+        lock (_gate)
+        {
+            _cut = cut?.Corners ?? [];
         }
     }
 

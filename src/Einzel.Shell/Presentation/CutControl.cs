@@ -40,6 +40,9 @@ public sealed class CutControl
     /// <summary>Where along its normal, in millimeters, or null for where the command layer puts it.</summary>
     public double? OffsetMm { get; private set; }
 
+    /// <summary>How far the plane is to be turned out of <see cref="Plane"/>.</summary>
+    public CutTilt Tilt { get; private set; }
+
     /// <summary>Whether the plane is to be colored by the field's strength rather than by the potential.</summary>
     public bool ByStrength { get; private set; }
 
@@ -68,6 +71,16 @@ public sealed class CutControl
     /// <summary>What the bar says about where the plane is.</summary>
     public string Text => Cut is { } cut
         ? string.Create(CultureInfo.InvariantCulture, $"{cut.NormalAxis} = {cut.OffsetMm:F2} mm")
+        : string.Empty;
+
+    /// <summary>What the first of the two tilts is about and how far it is, for its slider.</summary>
+    public string FirstTiltText => Leaning(0, (Cut?.Tilt ?? default).First);
+
+    /// <summary>The second, likewise.</summary>
+    public string SecondTiltText => Leaning(1, (Cut?.Tilt ?? default).Second);
+
+    private string Leaning(int axis, double degrees) => Cut is { } cut
+        ? string.Create(CultureInfo.InvariantCulture, $"about {cut.Plane[axis]}: {degrees:0.#}\u00b0")
         : string.Empty;
 
     /// <summary>Opens the instrument, or closes it.</summary>
@@ -104,6 +117,43 @@ public sealed class CutControl
         Plane = plane;
         Asked++;
         Middle();
+    }
+
+    /// <summary>Turns the plane out of the one it is named after, about the middle of what it cuts.</summary>
+    /// <param name="tilt">How far.</param>
+    /// <remarks>
+    /// The side kept stays, as it does when the plane is moved: a tilt is under a quarter turn, so the
+    /// plane still faces the way it did.
+    /// </remarks>
+    public void Lean(CutTilt tilt)
+    {
+        if (tilt == Tilt)
+        {
+            return;
+        }
+
+        Tilt = tilt;
+        Asked++;
+    }
+
+    /// <summary>Turns the plane to face the viewer squarely, open toward them.</summary>
+    /// <param name="matrix">The matrix the picture is drawn with.</param>
+    /// <remarks>
+    /// Where that is still the plane it was, tilted, it stays where it was moved to; on another it goes
+    /// where the command layer puts it. The side is chosen afresh, since squarely in front of the
+    /// plane is where there is no doubt about it.
+    /// </remarks>
+    public void Face(IReadOnlyList<double> matrix)
+    {
+        var (plane, tilt) = CuttingPlane.SquareTo(matrix);
+        var stays = plane == (Plane ?? Cut?.Plane);
+        var offset = stays ? OffsetMm ?? Cut?.OffsetMm : null;
+
+        Plane = plane;
+        Middle();
+        OffsetMm = offset;
+        Tilt = tilt;
+        Asked++;
     }
 
     /// <summary>Moves the plane along its normal.</summary>
@@ -158,7 +208,7 @@ public sealed class CutControl
             return () => null;
         }
 
-        var (plane, asked, kept, flip, strength) = (Plane, OffsetMm, _keepsPositive, _flip, ByStrength);
+        var (plane, asked, kept, flip, strength, tilt) = (Plane, OffsetMm, _keepsPositive, _flip, ByStrength, Tilt);
 
         return () =>
         {
@@ -170,7 +220,7 @@ public sealed class CutControl
                 offset = Math.Clamp(at, low, high);
             }
 
-            var cut = CuttingPlane.Make(scene, plane, offset, strength);
+            var cut = CuttingPlane.Make(scene, plane, offset, strength, tilt);
 
             cut = kept is { } side
                 ? cut with { KeepsPositive = side, LinesOnPositive = !side }
@@ -201,5 +251,6 @@ public sealed class CutControl
         OffsetMm = null;
         _keepsPositive = null;
         _flip = false;
+        Tilt = default;
     }
 }

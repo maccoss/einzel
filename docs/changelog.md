@@ -10312,3 +10312,25 @@ Two findings from Stage 1 that bear on the spec:
   found a seventh**: the outline stayed where an electrode had been before the move, since the view takes
   up a new scene only when it next draws. Twelve deliberate breaks, each failing a test; the seventh has
   none, being in the window's own code, and was looked at.
+
+- **A cut can be tilted, and the potential surface has a key to its colors from above.** The two smaller
+  items left on the window's list.
+
+  **The tilt is two turns about the plane's own axes**, about the middle of what it cuts: sliders and
+  **Face me** in the window, `--cut-tilt a,b` on a still. A quadrupole's diagonal is one. A coordinate plane
+  takes the same arithmetic as before, down to which value a cut edge ends on, and none of the
+  existing cut tests changed. A tilted one is where turns written out in the test put it; a tube cut at 30
+  degrees shows a ring larger by one over the cosine; a quadrupole's diagonal is within 0.05 V of ground
+  with 100 V on the rods.
+
+  **Two things it showed.** The code that drops a face lying in the plane judged that by the face's corners being
+  near it, and a sliver that a tilted plane passes through is near it all over: 7 parts in 100,000 of
+  the lens's metal went from both sides. My first repair compared a triangle's lean with its size and
+  still lost 5, long slivers being long along the plane; it asks which way the triangle faces now. And
+  a plane across the diagonal ran off a picture framed to the instrument, so a named view and
+  **Fit** take its corners in.
+
+  **From straight above, the surface was lit by its slope**, so its hillsides were grays that no height
+  has, and the first key drawn did not match the picture it stood beside. It is lit evenly there now. Nineteen deliberate breaks, each failing a
+  test, one of them not at first: a test of **Face me** turned the cut round and then looked from the other
+  end, and the two canceled. **Not done**: a tilted plane for the potential surface itself.

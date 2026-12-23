@@ -29,8 +29,41 @@ public sealed record ViewportCut
     /// <summary>The plane: <c>xy</c>, <c>xz</c> or <c>yz</c>.</summary>
     public required string Plane { get; init; }
 
-    /// <summary>Where it is along its normal, in millimeters.</summary>
+    /// <summary>Where it is along the axis it is normal to, in millimeters; tilted, where it crosses that axis's line through the middle of the instrument.</summary>
     public required double OffsetMm { get; init; }
+
+    /// <summary>How far the plane is turned out of <see cref="Plane"/>, in degrees: about its first axis, then about its second.</summary>
+    /// <remarks>
+    /// Turned about lines through the point of the plane in the middle of the instrument, so that a tilt
+    /// opens it where it was already open.
+    /// </remarks>
+    public CutTilt Tilt { get; init; }
+
+    /// <summary>The way the plane faces: a unit vector, along an axis where the plane is not tilted.</summary>
+    internal Vec3 Facet
+    {
+        get => Tilt.None ? new Vec3(Normal == 0 ? 1.0 : 0.0, Normal == 1 ? 1.0 : 0.0, Normal == 2 ? 1.0 : 0.0) : field;
+        init;
+    }
+
+    /// <summary>
+    /// The corners of what a tilted plane shows, in millimeters; none where it is not tilted. A plane
+    /// across a box's diagonal reaches its corners, where nothing else is drawn, so a picture framed
+    /// to the instrument has to be told of them.
+    /// </summary>
+    internal IReadOnlyList<(double X, double Y, double Z)> Corners { get; init; } = [];
+
+    /// <summary>The directions of the plane's two axes, turned with it.</summary>
+    internal (Vec3 First, Vec3 Second) Along { get; init; }
+
+    /// <summary>The point the plane is turned about, in millimeters, which is on it.</summary>
+    internal Vec3 Through { get; init; }
+
+    /// <summary>How far along <see cref="Facet"/> the plane is from the origin.</summary>
+    internal double Level => Tilt.None ? OffsetMm : On(Through.X, Through.Y, Through.Z);
+
+    /// <summary>How far along <see cref="Facet"/> a point is from the origin.</summary>
+    internal double On(double x, double y, double z) => (Facet.X * x) + (Facet.Y * y) + (Facet.Z * z);
 
     /// <summary>The lowest offset at which there is instrument to cut, in millimeters.</summary>
     public required double LowestOffsetMm { get; init; }
@@ -104,6 +137,15 @@ public sealed record ViewportCut
     /// <summary>The name of that axis.</summary>
     public string NormalAxis => Normal switch { 0 => "x", 1 => "y", _ => "z" };
 
+    /// <summary>Where the plane is, in words: "at z = 0 mm", and how it is tilted where it is.</summary>
+    public string Place => string.Create(CultureInfo.InvariantCulture, $"at {NormalAxis} = {OffsetMm:G6} mm")
+        + (Tilt.None ? string.Empty : ", " + Tilt.Words(Plane));
+
+    /// <summary>Which metal is taken away, in words.</summary>
+    internal string Removed => Tilt.None
+        ? $"where {NormalAxis} is {(KeepsPositive ? "less" : "more")} than that"
+        : $"on the side of the plane toward {(KeepsPositive ? "lower" : "higher")} {NormalAxis}";
+
     /// <summary>The same cut with the metal on the far side kept, so the plane faces a viewer.</summary>
     /// <param name="matrix">The matrix the picture is drawn with: column-major, millimeters to clip space.</param>
     /// <returns>The cut, keeping the side farther from the viewer.</returns>
@@ -116,13 +158,51 @@ public sealed record ViewportCut
     {
         ArgumentNullException.ThrowIfNull(matrix);
 
-        var along = matrix[2 + (4 * Normal)];
+        var along = On(matrix[2], matrix[6], matrix[10]);
         var scale = Math.Abs(matrix[2]) + Math.Abs(matrix[6]) + Math.Abs(matrix[10]);
 
         var farther = along > 1e-9 * scale;
 
         return this with { KeepsPositive = farther, LinesOnPositive = !farther };
     }
+}
+
+/// <summary>How far a cutting plane is turned out of the coordinate plane it is named after.</summary>
+/// <param name="First">Degrees about the plane's first axis (x for xy and xz, y for yz), counterclockwise looking back along it.</param>
+/// <param name="Second">Degrees about its second axis (y for xy, z for xz and yz), likewise, after the first turn.</param>
+public readonly record struct CutTilt(double First, double Second)
+{
+    /// <summary>
+    /// The largest turn either way, in degrees. At a quarter turn a plane is one of the other two,
+    /// and moving it along its own axis no longer moves it.
+    /// </summary>
+    public const double Most = 85.0;
+
+    /// <summary>Whether the plane is not tilted at all.</summary>
+    public bool None => First == 0.0 && Second == 0.0;
+
+    /// <summary>In words: "tilted 30 degrees about x"; empty where it is not.</summary>
+    /// <param name="plane">The coordinate plane it is turned out of.</param>
+    /// <returns>The words.</returns>
+    public string Words(string plane)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(plane);
+
+        var turns = new List<string>();
+
+        foreach (var (degrees, axis) in new[] { (First, plane[0]), (Second, plane[1]) })
+        {
+            if (degrees != 0.0)
+            {
+                turns.Add(string.Create(CultureInfo.InvariantCulture, $"{degrees:G4} degrees about {axis}"));
+            }
+        }
+
+        return turns.Count == 0 ? string.Empty : "tilted " + string.Join(" then ", turns);
+    }
+
+    /// <summary>As the command line writes it.</summary>
+    public string Spelling => string.Create(CultureInfo.InvariantCulture, $"{First:R},{Second:R}");
 }
 
 /// <summary>Makes a <see cref="ViewportCut"/> and takes the metal away from in front of it.</summary>
@@ -159,15 +239,17 @@ public static class CuttingPlane
     /// </param>
     /// <returns>The cut, keeping the negative side until <see cref="ViewportCut.Facing"/> is asked.</returns>
     /// <exception cref="EinzelException">
-    /// The plane is not one, or the offset is past the instrument, located at <c>--cut</c> or
-    /// <c>--offset-mm</c>.
+    /// The plane is not one, the offset is past the instrument or the tilt past
+    /// <see cref="CutTilt.Most"/>, located at <c>--cut</c>, <c>--offset-mm</c> or <c>--cut-tilt</c>.
     /// </exception>
     /// <exception cref="ArgumentException">The scene is a frame of a run, which carries no field.</exception>
     /// <param name="strength">
     /// Whether to color the plane by the strength of the electric field rather than by the potential.
     /// The field is read at every node as well as the potential, so it takes about twice as long.
     /// </param>
-    public static ViewportCut Make(ViewportOutcome scene, string? plane = null, double? offsetMm = null, bool strength = false)
+    /// <param name="tilt">How far the plane is turned out of <paramref name="plane"/>; none by default.</param>
+    public static ViewportCut Make(
+        ViewportOutcome scene, string? plane = null, double? offsetMm = null, bool strength = false, CutTilt tilt = default)
     {
         ArgumentNullException.ThrowIfNull(scene);
 
@@ -200,22 +282,173 @@ public static class CuttingPlane
         var beside = SeamClearance * (max[n] - min[n]);
         var read = offset + beside <= max[n] ? offset + beside : offset - beside;
 
-        var (surface, warnings) = SurfaceCommand.Sample(
-            probe,
-            new SurfaceRequest(Plane: chosen, OffsetMm: read, BoxMm: [min[a], min[b], max[a], max[b]], Samples: Samples));
+        if (!(Math.Abs(tilt.First) <= CutTilt.Most && Math.Abs(tilt.Second) <= CutTilt.Most))
+        {
+            throw Refused(
+                "cut-tilt",
+                string.Create(CultureInfo.InvariantCulture, $"a plane is tilted by up to {CutTilt.Most:G} degrees either way about each of its axes; got {tilt.Spelling}"),
+                "a plane turned further than that is one of the other two, tilted: start from that one with --cut");
+        }
 
-        var cut = new ViewportCut
+        var turn = Turn(a, b, tilt);
+        var through = Placed(a, b, n, Middle(min[a], max[a]), Middle(min[b], max[b]), offset);
+
+        var shape = new ViewportCut
         {
             Plane = chosen,
             OffsetMm = offset,
             LowestOffsetMm = min[n],
             HighestOffsetMm = max[n],
+            Tilt = tilt,
+            Facet = Turned(turn, n),
+            Along = (Turned(turn, a), Turned(turn, b)),
+            Through = through,
+            Surface = Unread,
+        };
+
+        var request = new SurfaceRequest(Plane: chosen, OffsetMm: read, BoxMm: [min[a], min[b], max[a], max[b]], Samples: Samples);
+
+        if (!tilt.None)
+        {
+            shape = shape with { Corners = Section(shape, min, max) };
+        }
+
+        var (surface, warnings) = tilt.None
+            ? SurfaceCommand.Sample(probe, request)
+            : SurfaceCommand.Sample(
+                probe,
+                request with { BoxMm = Reach(shape, a, b) },
+                place: (first, second) => Within(Point(shape, first, second, read - offset), min, max));
+
+        var cut = shape with
+        {
             Surface = surface,
             Warnings = Own(surface, warnings),
             WidestHeldVolts = probe.WidestHeld(0.0),
         };
 
-        return strength ? Strengths(cut, probe, read) : cut;
+        return strength ? Strengths(cut, probe, read - offset) : cut;
+    }
+
+    /// <summary>The plane that squarely faces a viewer, as a coordinate plane and a tilt.</summary>
+    /// <param name="matrix">The matrix the picture is drawn with: column-major, millimeters to clip space.</param>
+    /// <returns>The plane nearest to it, and how far that is turned, to a tenth of a degree; under 46 degrees either way.</returns>
+    /// <remarks>
+    /// Named after the axis nearest the line of sight. A plane has no front, so of its two
+    /// directions the one along that axis is taken.
+    /// </remarks>
+    public static (string Plane, CutTilt Tilt) SquareTo(IReadOnlyList<double> matrix)
+    {
+        ArgumentNullException.ThrowIfNull(matrix);
+
+        double[] sight = [matrix[2], matrix[6], matrix[10]];
+        var n = Math.Abs(sight[2]) >= Math.Abs(sight[0]) && Math.Abs(sight[2]) >= Math.Abs(sight[1]) ? 2
+            : Math.Abs(sight[1]) >= Math.Abs(sight[0]) ? 1 : 0;
+        var (plane, a, b) = n switch { 2 => ("xy", 0, 1), 1 => ("xz", 0, 2), _ => ("yz", 1, 2) };
+        var length = Math.Sqrt(sight.Sum(c => c * c)) * (sight[n] < 0.0 ? -1.0 : 1.0);
+
+        // Turned by the first angle the normal leans along the plane's second axis, and then by the
+        // second along its first; which way each goes is the handedness of the three axes.
+        var hand = n == 1 ? -1.0 : 1.0;
+        var first = Math.Asin(Math.Clamp(-hand * sight[b] / length, -1.0, 1.0));
+        var second = Math.Atan2(hand * sight[a] / length, sight[n] / length);
+
+        static double Degrees(double radians) => Math.Round(radians * 180.0 / Math.PI, 1) + 0.0;
+
+        return (plane, new CutTilt(Degrees(first), Degrees(second)));
+    }
+
+    /// <summary>What a cut holds until its plane has been read.</summary>
+    private static readonly PotentialSurface Unread = new()
+    {
+        Plane = "xy",
+        OffsetMm = 0.0,
+        AcrossAxis = "x",
+        DeepAxis = "y",
+        Across = [],
+        Deep = [],
+        Values = [],
+        Inside = [],
+        Plateaus = [],
+        Height = SurfaceHeight.Potential,
+        Unit = "V",
+        OutsideDomain = 0,
+        Refused = 0,
+    };
+
+    private static Rotation3 Turn(int first, int second, CutTilt tilt) =>
+        Rotation3.About(first, tilt.First / 180.0).Then(Rotation3.About(second, tilt.Second / 180.0));
+
+    /// <summary>An axis's direction, turned.</summary>
+    private static Vec3 Turned(in Rotation3 turn, int axis)
+    {
+        var (x, y, z) = turn.Apply(axis == 0 ? 1.0 : 0.0, axis == 1 ? 1.0 : 0.0, axis == 2 ? 1.0 : 0.0);
+
+        return new Vec3(x, y, z);
+    }
+
+    private static Vec3 Placed(int a, int b, int n, double first, double second, double offset) =>
+        SurfaceCommand.PlanePoint(a, b, n, first, second, offset);
+
+    /// <summary>The rectangle of a tilted plane's own two coordinates that holds all of it inside the box.</summary>
+    private static double[] Reach(ViewportCut cut, int a, int b)
+    {
+        double[] pivot = [cut.Through.X, cut.Through.Y, cut.Through.Z];
+        var (u, v) = cut.Along;
+
+        var places = cut.Corners.Select(c =>
+        {
+            var (dx, dy, dz) = (c.X - pivot[0], c.Y - pivot[1], c.Z - pivot[2]);
+
+            return (First: pivot[a] + (dx * u.X) + (dy * u.Y) + (dz * u.Z), Second: pivot[b] + (dx * v.X) + (dy * v.Y) + (dz * v.Z));
+        }).ToList();
+
+        return [places.Min(p => p.First), places.Min(p => p.Second), places.Max(p => p.First), places.Max(p => p.Second)];
+    }
+
+    /// <summary>Where a tilted plane crosses the box's edges: the corners of what is inside.</summary>
+    private static List<(double X, double Y, double Z)> Section(ViewportCut cut, double[] min, double[] max)
+    {
+        var corners = new List<(double, double, double)>();
+
+        for (var axis = 0; axis < 3; axis++)
+        {
+            var (p, q) = ((axis + 1) % 3, (axis + 2) % 3);
+
+            foreach (var atP in new[] { min[p], max[p] })
+            {
+                foreach (var atQ in new[] { min[q], max[q] })
+                {
+                    double[] from = new double[3], to = new double[3];
+                    (from[axis], from[p], from[q]) = (min[axis], atP, atQ);
+                    (to[axis], to[p], to[q]) = (max[axis], atP, atQ);
+
+                    double before = cut.On(from[0], from[1], from[2]) - cut.Level, after = cut.On(to[0], to[1], to[2]) - cut.Level;
+
+                    if (before == after || (before > 0.0) == (after > 0.0) && before != 0.0 && after != 0.0)
+                    {
+                        continue;
+                    }
+
+                    from[axis] += (max[axis] - min[axis]) * (before / (before - after));
+                    corners.Add((from[0], from[1], from[2]));
+                }
+            }
+        }
+
+        return corners;
+    }
+
+    /// <summary>A point where it is in the box, and null where it is not.</summary>
+    /// <remarks>To a billionth of the box, since a plane's own corners are on its faces.</remarks>
+    private static Vec3? Within((double X, double Y, double Z) at, double[] min, double[] max)
+    {
+        bool In(double v, int axis) =>
+            v >= min[axis] - (1e-9 * (max[axis] - min[axis])) && v <= max[axis] + (1e-9 * (max[axis] - min[axis]));
+
+        return In(at.X, 0) && In(at.Y, 1) && In(at.Z, 2)
+            ? new Vec3(Math.Clamp(at.X, min[0], max[0]), Math.Clamp(at.Y, min[1], max[1]), Math.Clamp(at.Z, min[2], max[2]))
+            : null;
     }
 
     /// <summary>The same cut, with the field's strength read at every node of its plane.</summary>
@@ -232,7 +465,7 @@ public static class CuttingPlane
     /// field beside it all the same (<see cref="StrengthDrawn"/>). NaN where the plane is outside what was solved.
     /// </para>
     /// </remarks>
-    private static ViewportCut Strengths(ViewportCut cut, FieldProbe probe, double read)
+    private static ViewportCut Strengths(ViewportCut cut, FieldProbe probe, double beside)
     {
         var surface = cut.Surface;
         int nu = surface.Across.Count, nv = surface.Deep.Count;
@@ -256,7 +489,7 @@ public static class CuttingPlane
                     continue;
                 }
 
-                var (x, y, z) = Point(cut, surface.Across[i], surface.Deep[j], read);
+                var (x, y, z) = At(cut, surface.Across[i], surface.Deep[j], beside);
                 var point = FieldProbe.MillimetersToMeters(new Vec3(x, y, z));
 
                 probe.Sample(in point, 0.0, out _, out var field);
@@ -343,7 +576,7 @@ public static class CuttingPlane
             {
                 var k = 3 * ((i * nv) + j);
 
-                (vertices[k], vertices[k + 1], vertices[k + 2]) = Point(cut, surface.Across[i], surface.Deep[j], cut.OffsetMm);
+                (vertices[k], vertices[k + 1], vertices[k + 2]) = At(cut, surface.Across[i], surface.Deep[j], 0.0);
                 (normals[k], normals[k + 1], normals[k + 2]) = (lx, ly, lz);
                 (colors[k], colors[k + 1], colors[k + 2]) = cut.StrengthVPerM is { } strengths
                     ? ColorRamp.Strength(cut.StrengthFraction(StrengthDrawn(cut, strengths, i, j)))
@@ -476,7 +709,7 @@ public static class CuttingPlane
             return lines;
         }
 
-        var lifted = cut.OffsetMm + Forward(cut, Hair(surface));
+        var lifted = Forward(cut, Hair(surface));
 
         foreach (var level in ViewportCommand.LevelValues(Math.Max(low, -span), Math.Min(high, span), reach, knee))
         {
@@ -494,7 +727,7 @@ public static class CuttingPlane
 
                 void Add((double U, double V) at)
                 {
-                    var (x, y, z) = Point(cut, at.U, at.V, lifted);
+                    var (x, y, z) = At(cut, at.U, at.V, lifted);
                     points.AddRange([x, y, z]);
                 }
 
@@ -545,14 +778,15 @@ public static class CuttingPlane
     internal static double Lift(ViewportCut cut, IReadOnlyList<PictureLine> paths)
     {
         var reach = FlightReach * Longer(cut.Surface);
-        var n = cut.Normal;
+        var level = cut.Level;
         var behind = 0.0;
 
         foreach (var path in paths)
         {
-            for (var p = n; p < path.PointsMm.Count; p += 3)
+            for (var p = 0; p + 2 < path.PointsMm.Count; p += 3)
             {
-                var depth = cut.LinesOnPositive ? cut.OffsetMm - path.PointsMm[p] : path.PointsMm[p] - cut.OffsetMm;
+                var along = cut.On(path.PointsMm[p], path.PointsMm[p + 1], path.PointsMm[p + 2]);
+                var depth = cut.LinesOnPositive ? level - along : along - level;
 
                 if (depth <= reach)
                 {
@@ -569,7 +803,7 @@ public static class CuttingPlane
     [
         .. lines.Select(line => line with
         {
-            PointsMm = [.. line.PointsMm.Select((v, p) => p % 3 == cut.Normal ? v + shift : v)],
+            PointsMm = [.. line.PointsMm.Select((v, p) => v + (shift * (p % 3 == 0 ? cut.Facet.X : p % 3 == 1 ? cut.Facet.Y : cut.Facet.Z)))],
         }),
     ];
 
@@ -583,14 +817,16 @@ public static class CuttingPlane
     /// </remarks>
     internal static PictureMesh Clip(ViewportCut cut, PictureMesh mesh)
     {
-        var n = cut.Normal;
+        // A coordinate plane is at one value of one coordinate, and the metal ends exactly on it.
+        var n = cut.Tilt.None ? cut.Normal : -1;
+        var level = cut.Level;
         var flat = Hair(cut.Surface);
         var side = new List<double>(mesh.VerticesMm.Count / 3);
         var (kept, removed) = (0, 0);
 
-        for (var v = n; v < mesh.VerticesMm.Count; v += 3)
+        for (var v = 0; v + 2 < mesh.VerticesMm.Count; v += 3)
         {
-            side.Add(Side(cut, mesh.VerticesMm[v]));
+            side.Add(Side(cut, level, mesh.VerticesMm[v], mesh.VerticesMm[v + 1], mesh.VerticesMm[v + 2]));
 
             if (side[^1] >= 0.0)
             {
@@ -602,10 +838,15 @@ public static class CuttingPlane
             }
         }
 
-        bool Lies(int t) =>
-            Math.Abs(side[mesh.Triangles[t]]) < flat
-            && Math.Abs(side[mesh.Triangles[t + 1]]) < flat
-            && Math.Abs(side[mesh.Triangles[t + 2]]) < flat;
+        // Lies in the plane, and does not only come near it: a triangle a hair across that a tilted
+        // plane passes through is near it all over, and dropped from both sides it is metal lost.
+        bool Lies(int t)
+        {
+            double p = side[mesh.Triangles[t]], q = side[mesh.Triangles[t + 1]], r = side[mesh.Triangles[t + 2]];
+
+            return Math.Abs(p) < flat && Math.Abs(q) < flat && Math.Abs(r) < flat
+                && (cut.Tilt.None || Leans(cut, mesh, t) < 0.1);
+        }
 
         if (removed == 0 && !Enumerable.Range(0, mesh.Triangles.Count / 3).Any(t => Lies(3 * t)))
         {
@@ -671,10 +912,25 @@ public static class CuttingPlane
         return mesh with { VerticesMm = vertices, Normals = normals, Triangles = triangles };
     }
 
+    /// <summary>The sine of the angle between a triangle and the plane; zero for one with no area.</summary>
+    private static double Leans(ViewportCut cut, PictureMesh mesh, int t)
+    {
+        var v = mesh.VerticesMm;
+        int i = 3 * mesh.Triangles[t], j = 3 * mesh.Triangles[t + 1], k = 3 * mesh.Triangles[t + 2];
+
+        var (ax, ay, az) = (v[j] - v[i], v[j + 1] - v[i + 1], v[j + 2] - v[i + 2]);
+        var (bx, by, bz) = (v[k] - v[i], v[k + 1] - v[i + 1], v[k + 2] - v[i + 2]);
+        var (nx, ny, nz) = ((ay * bz) - (az * by), (az * bx) - (ax * bz), (ax * by) - (ay * bx));
+        var area = Math.Sqrt((nx * nx) + (ny * ny) + (nz * nz));
+        var along = area > 0.0 ? cut.On(nx, ny, nz) / area : 1.0;
+
+        return Math.Sqrt(Math.Max(0.0, 1.0 - (along * along)));
+    }
+
     /// <summary>Lines with the part in front of the plane taken away.</summary>
     internal static List<PictureLine> Clip(ViewportCut cut, IReadOnlyList<PictureLine> lines)
     {
-        var n = cut.Normal;
+        var level = cut.Level;
         var kept = new List<PictureLine>();
 
         foreach (var line in lines)
@@ -694,8 +950,8 @@ public static class CuttingPlane
 
             for (var p = 0; p + 2 < points.Count; p += 3)
             {
-                var here = Side(cut, points[p + n]);
-                var before = p > 0 ? Side(cut, points[p - 3 + n]) : here;
+                var here = Side(cut, level, points[p], points[p + 1], points[p + 2]);
+                var before = p > 0 ? Side(cut, level, points[p - 3], points[p - 2], points[p - 1]) : here;
 
                 if ((before > 0.0 && here < 0.0) || (before < 0.0 && here > 0.0))
                 {
@@ -730,9 +986,9 @@ public static class CuttingPlane
     private static bool Hole(PotentialSurface surface, int node) =>
         !double.IsFinite(surface.Values[node]) || (surface.Outside is { } outside && outside[node]);
 
-    /// <summary>How far a place along the normal is into the side that is kept.</summary>
-    private static double Side(ViewportCut cut, double along) =>
-        cut.KeepsPositive ? along - cut.OffsetMm : cut.OffsetMm - along;
+    /// <summary>How far a point is into the side that is kept.</summary>
+    private static double Side(ViewportCut cut, double level, double x, double y, double z) =>
+        cut.KeepsPositive ? cut.On(x, y, z) - level : level - cut.On(x, y, z);
 
     /// <summary>A distance out of the face the lines are drawn on, signed along the normal.</summary>
     private static double Forward(ViewportCut cut, double distance) => cut.LinesOnPositive ? distance : -distance;
@@ -744,12 +1000,35 @@ public static class CuttingPlane
     private static double Longer(PotentialSurface surface) =>
         Math.Max(surface.Across[^1] - surface.Across[0], surface.Deep[^1] - surface.Deep[0]);
 
-    private static (double X, double Y, double Z) Point(ViewportCut cut, double across, double deep, double offset)
-    {
-        double On(string axis) =>
-            cut.Surface.AcrossAxis == axis ? across : cut.Surface.DeepAxis == axis ? deep : offset;
+    /// <summary>A node of the sampled plane, moved a distance along the way it faces.</summary>
+    private static (double X, double Y, double Z) At(ViewportCut cut, double across, double deep, double lift) =>
+        cut.Surface.AcrossAxis[0] == cut.Plane[0] ? Point(cut, across, deep, lift) : Point(cut, deep, across, lift);
 
-        return (On("x"), On("y"), On("z"));
+    /// <summary>A point of the plane from its two coordinates, moved a distance along the way it faces.</summary>
+    /// <remarks>
+    /// The coordinates are the model's own where the plane is not tilted. Tilted, they are measured along
+    /// the plane from the point it is turned about, which keeps its own: a tenth of a degree
+    /// moves every number a little and none of them to another origin.
+    /// </remarks>
+    private static (double X, double Y, double Z) Point(ViewportCut cut, double first, double second, double lift)
+    {
+        var (a, b) = cut.Plane switch { "xy" => (0, 1), "xz" => (0, 2), _ => (1, 2) };
+
+        if (cut.Tilt.None)
+        {
+            double On(int axis) => axis == a ? first : axis == b ? second : cut.OffsetMm + lift;
+
+            return (On(0), On(1), On(2));
+        }
+
+        var (p, u, v, f) = (cut.Through, cut.Along.First, cut.Along.Second, cut.Facet);
+        var s = first - (a == 0 ? p.X : p.Y);
+        var t = second - (b == 1 ? p.Y : p.Z);
+
+        return (
+            p.X + (s * u.X) + (t * v.X) + (lift * f.X),
+            p.Y + (s * u.Y) + (t * v.Y) + (lift * f.Y),
+            p.Z + (s * u.Z) + (t * v.Z) + (lift * f.Z));
     }
 
     /// <summary>A mesh over only the vertices its triangles use.</summary>

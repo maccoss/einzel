@@ -112,6 +112,390 @@ public sealed class ViewportCutTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(far, m => Area(m) > 0.0);
     }
 
+    /// <summary>A tilted plane is where its two turns put it, and colored by the potential there.</summary>
+    /// <remarks>
+    /// The uniform field again: the color at a point is that of -2 V times its x, wherever the plane has
+    /// carried that point. Where the plane is comes from the turns written out here, about the
+    /// middle of the box, and not from the command layer.
+    /// </remarks>
+    [Theory]
+    [InlineData("xy", 30.0, 0.0)]
+    [InlineData("xy", 0.0, -40.0)]
+    [InlineData("xz", 25.0, 45.0)]
+    [InlineData("yz", -35.0, 60.0)]
+    public void ATiltedPlaneIsWhereItsTurnsPutIt(string plane, double first, double second)
+    {
+        var scene = ViewportCommand.Execute(Write("uniform", Uniform));
+        var flat = CuttingPlane.Make(scene, plane);
+        var cut = CuttingPlane.Make(scene, plane, tilt: new CutTilt(first, second));
+        var field = ViewportPicture.Compose(scene, 1.0, null, cut).Single(l => l.Name == "cut").Meshes[0];
+        var span = Math.Max(Math.Abs(scene.LowestPotentialVolts!.Value), Math.Abs(scene.HighestPotentialVolts!.Value));
+
+        double[] facing = [plane == "yz" ? 1.0 : 0.0, plane == "xz" ? 1.0 : 0.0, plane == "xy" ? 1.0 : 0.0];
+        facing = About(plane[1], second, About(plane[0], first, facing));
+
+        // Zero along y and z, where the flight is drawn either side of it; the middle along x, which
+        // runs from a mark's length before the start to the detector.
+        var box = CuttingPlane.Range(scene, "yz");
+        double[] pivot = [0.5 * (box.LowMm + box.HighMm), 0.0, 0.0];
+
+        Assert.Equal(flat.OffsetMm, cut.OffsetMm);
+
+        var (y, z) = (CuttingPlane.Range(scene, "xz"), CuttingPlane.Range(scene, "xy"));
+        double[] low = [box.LowMm, y.LowMm, z.LowMm], high = [box.HighMm, y.HighMm, z.HighMm];
+        var reached = 0;
+
+        foreach (var corner in field.Triangles.Where((_, t) => t % 97 == 0))
+        {
+            double[] p = [field.VerticesMm[3 * corner], field.VerticesMm[(3 * corner) + 1], field.VerticesMm[(3 * corner) + 2]];
+
+            Assert.Equal(0.0, Enumerable.Range(0, 3).Sum(c => facing[c] * (p[c] - pivot[c])), 9);
+            Assert.All(Enumerable.Range(0, 3), c => Assert.InRange(p[c], low[c] - 1e-6, high[c] + 1e-6));
+
+            var (r, g, b) = ColorRamp.Diverging(0.5 + (0.5 * Math.Clamp(-2.0 * p[0] / span, -1.0, 1.0)));
+
+            Assert.Equal(r, field.Colors![3 * corner], 1e-5);
+            Assert.Equal(g, field.Colors[(3 * corner) + 1], 1e-5);
+            Assert.Equal(b, field.Colors[(3 * corner) + 2], 1e-5);
+            reached++;
+        }
+
+        Assert.True(reached > 1000, $"{reached} corners");
+
+        // All of the box the plane crosses is covered: its area is the box's section, from the
+        // corners of the drawn part, and no line of samples is wasted outside it.
+        var step = cut.Surface.Across[1] - cut.Surface.Across[0];
+        var drawn = Enumerable.Range(0, field.VerticesMm.Count / 3).Where(v => cut.Surface.Outside![v] == false).ToList();
+
+        for (var c = 0; c < 3; c++)
+        {
+            var least = Section(low, high, pivot, facing).Min(p => p[c]);
+
+            Assert.Equal(least, drawn.Min(v => field.VerticesMm[(3 * v) + c]), 1.5 * step);
+        }
+    }
+
+    /// <summary>A quadrupole's diagonal is midway between its rods, so there is no field on it.</summary>
+    /// <remarks>
+    /// The rods are at equal and opposite potentials, so by symmetry the plane between them is at
+    /// ground all the way along; the untilted plane has rods in it.
+    /// </remarks>
+    [Fact]
+    public void TheDiagonalOfAQuadrupoleIsAtGround()
+    {
+        var scene = ViewportCommand.Execute(Template("quadrupole"));
+        var straight = CuttingPlane.Make(scene, "xz");
+        var diagonal = CuttingPlane.Make(scene, "xz", tilt: new CutTilt(0.0, 45.0));
+
+        Assert.NotEmpty(straight.Surface.Plateaus);
+        Assert.Empty(diagonal.Surface.Plateaus);
+
+        var worst = Enumerable.Range(0, diagonal.Surface.Values.Count)
+            .Where(k => !diagonal.Surface.Outside![k])
+            .Max(k => Math.Abs(diagonal.Surface.Values[k]));
+
+        output.WriteLine($"the diagonal is within {worst:G3} V of ground, of 100 applied");
+        Assert.True(worst < 0.05, $"{worst} V");
+    }
+
+    /// <summary>A round tube cut askew is an ellipse, and the metal on the plane is its section.</summary>
+    /// <remarks>
+    /// Cut square across, the middle tube shows a ring of pi (12^2 - 5^2) mm2. Turned by an angle the
+    /// same ring is longer one way by one over its cosine, and so is its area.
+    /// </remarks>
+    [Theory]
+    [InlineData(0.0, 0.0)]
+    [InlineData(0.0, 30.0)]
+    [InlineData(-25.0, 0.0)]
+    public void ATubeCutAskewIsAnEllipse(double first, double second)
+    {
+        var scene = ViewportCommand.Execute(Template("einzel-lens"));
+        var cut = CuttingPlane.Make(scene, "yz", 48.0, tilt: new CutTilt(first, second));
+        var ring = CuttingPlane.Meshes(cut, null, 500.0, null).Skip(1).Single();
+        var expected = Math.PI * ((12.0 * 12.0) - (5.0 * 5.0)) / Math.Cos((first + second) * Math.PI / 180.0);
+
+        output.WriteLine($"{Area(ring):F2} mm2 against {expected:F2}");
+
+        // A cell is metal where all of it is, so the ring is short by about half a cell all round.
+        var step = cut.Surface.Across[1] - cut.Surface.Across[0];
+        Assert.InRange(expected - Area(ring), 0.0, 2.0 * Math.PI * 17.0 * step / Math.Cos((first + second) * Math.PI / 180.0));
+    }
+
+    /// <summary>What a tilted plane's two sides keep is the whole, and each is on its own side.</summary>
+    [Theory]
+    [InlineData("yz", 48.0, 0.0, 30.0)]
+    [InlineData("xy", 0.0, 20.0, -10.0)]
+    [InlineData("xz", 1.3, 0.0, 85.0)]
+    public void WhatATiltedPlanesSidesKeepIsTheWhole(string plane, double offset, double first, double second)
+    {
+        var scene = ViewportCommand.Execute(Template("einzel-lens"));
+        var cut = CuttingPlane.Make(scene, plane, offset, tilt: new CutTilt(first, second));
+        var whole = Metal(scene, null);
+        var near = Metal(scene, cut);
+        var far = Metal(scene, cut with { KeepsPositive = true });
+
+        for (var m = 0; m < whole.Count; m++)
+        {
+            Assert.Equal(1.0, (Area(near[m]) + Area(far[m])) / Area(whole[m]), 9);
+
+            foreach (var (mesh, sign) in new[] { (near[m], -1.0), (far[m], 1.0) })
+            {
+                Assert.All(mesh.Triangles, c => Assert.True(
+                    sign * (cut.On(mesh.VerticesMm[3 * c], mesh.VerticesMm[(3 * c) + 1], mesh.VerticesMm[(3 * c) + 2]) - cut.Level) >= -1e-9));
+            }
+        }
+
+        Assert.Contains(near, m => Area(m) > 0.0);
+        Assert.Contains(far, m => Area(m) > 0.0);
+    }
+
+    /// <summary>The plane square to a view is one the viewer looks straight at.</summary>
+    [Theory]
+    [InlineData(0.0, 0.0)]
+    [InlineData(-32.0, -24.0)]
+    [InlineData(50.0, -10.0)]
+    [InlineData(135.0, 35.0)]
+    [InlineData(-90.0, 0.0)]
+    [InlineData(200.0, -70.0)]
+    public void ThePlaneSquareToAViewFacesIt(double azimuth, double elevation)
+    {
+        var scene = ViewportCommand.Execute(Template("einzel-lens"));
+        var matrix = Framing.Measure(scene, azimuth, elevation).Matrix(1.5);
+        var (plane, tilt) = CuttingPlane.SquareTo(matrix);
+        var cut = CuttingPlane.Make(scene, plane, tilt: tilt).Facing(matrix);
+
+        output.WriteLine($"{azimuth}, {elevation}: {plane} tilted {tilt.Spelling}");
+
+        // The line of sight, from the picture's own matrix, against the way the plane faces.
+        var length = Math.Sqrt((matrix[2] * matrix[2]) + (matrix[6] * matrix[6]) + (matrix[10] * matrix[10]));
+        var along = cut.On(matrix[2], matrix[6], matrix[10]) / length;
+
+        // A tenth of a degree is 1.5e-6 off one.
+        Assert.InRange(Math.Abs(along), 1.0 - 4e-6, 1.0 + 1e-12);
+        Assert.InRange(Math.Abs(tilt.First), 0.0, 46.0);
+        Assert.InRange(Math.Abs(tilt.Second), 0.0, 46.0);
+
+        // And the metal kept is behind it: depth grows away from the viewer.
+        Assert.Equal(along > 0.0, cut.KeepsPositive);
+    }
+
+    /// <summary>The strength on a tilted plane is the field's where the plane is, and not where it was before it was tilted.</summary>
+    /// <remarks>Against the field read afresh at the places the plane is drawn at, in the lens's gap, where it is far from uniform.</remarks>
+    [Fact]
+    public void TheStrengthOnATiltedPlaneIsReadOnIt()
+    {
+        var scene = ViewportCommand.Execute(Template("einzel-lens"));
+        var cut = CuttingPlane.Make(scene, "yz", 33.0, strength: true, tilt: new CutTilt(0.0, 30.0));
+        var vertices = CuttingPlane.Meshes(cut, null, 500.0, null)[0].VerticesMm;
+        var (checkedNodes, strongest) = (0, 0.0);
+
+        for (var k = 0; k < cut.StrengthVPerM!.Count; k += 53)
+        {
+            var (x, y, z) = (vertices[3 * k], vertices[(3 * k) + 1], vertices[(3 * k) + 2]);
+
+            // Down the bore, clear of the metal's edges.
+            if (cut.Surface.Outside![k] || cut.Surface.Inside[k] is not null || Math.Sqrt((y * y) + (z * z)) > 4.0)
+            {
+                continue;
+            }
+
+            var point = FieldProbe.MillimetersToMeters(new Einzel.Core.Geometry.Vec3(x, y, z));
+            scene.Probe!.Sample(in point, 0.0, out _, out var field);
+            var there = Math.Sqrt((field.X * field.X) + (field.Y * field.Y) + (field.Z * field.Z));
+
+            Assert.Equal(there, cut.StrengthVPerM[k], (1e-3 * there) + 1.0);
+            strongest = Math.Max(strongest, there);
+            checkedNodes++;
+        }
+
+        output.WriteLine($"{checkedNodes} nodes, up to {strongest:G3} V/m");
+        Assert.True(checkedNodes > 50 && strongest > 1e4);
+    }
+
+    /// <summary>Flights along a tilted plane are moved out along the way it faces, all by the same amount.</summary>
+    [Fact]
+    public void ABeamAlongATiltedPlaneIsDrawnInFrontOfIt()
+    {
+        var scene = ViewportCommand.Execute(Template("einzel-lens"));
+        var cut = CuttingPlane.Make(scene, "xy", tilt: new CutTilt(40.0, 0.0));
+
+        // The plane is through the axis and leans about it: these are either side of it.
+        PictureLine[] beam = [Line(0.4, -0.4), Line(-0.9, -0.2), Line(0.1, 0.3)];
+        var over = CuttingPlane.Lifted(cut, beam, CuttingPlane.Lift(cut, beam));
+        var (s, c) = (Math.Sin(40.0 * Math.PI / 180.0), Math.Cos(40.0 * Math.PI / 180.0));
+        var moved = new HashSet<double>();
+
+        foreach (var (before, after) in beam.Zip(over))
+        {
+            for (var p = 0; p < before.PointsMm.Count; p += 3)
+            {
+                var (dy, dz) = (after.PointsMm[p + 1] - before.PointsMm[p + 1], after.PointsMm[p + 2] - before.PointsMm[p + 2]);
+
+                Assert.Equal(before.PointsMm[p], after.PointsMm[p], 9);
+
+                // z turned by 40 degrees about x is (0, -sin, cos): along that and no other way.
+                Assert.Equal(0.0, (dy * c) + (dz * s), 9);
+                Assert.True((-s * after.PointsMm[p + 1]) + (c * after.PointsMm[p + 2]) > 0.0);
+                moved.Add(Math.Round((-s * dy) + (c * dz), 9));
+            }
+        }
+
+        Assert.Single(moved);
+        Assert.True(moved.Single() > 0.0);
+    }
+
+    /// <summary>A still of a named view is framed to a tilted plane that reaches past the instrument.</summary>
+    /// <remarks>It is the picture the window's fitted camera draws, which <see cref="AFitShowsAllOfATiltedPlane"/> holds to the plane.</remarks>
+    [Fact]
+    public void AStillIsFramedToATiltedPlane()
+    {
+        var model = Template("segmented-quadrupole");
+        var project = new Einzel.Project.ProjectLayout(_root);
+        var scene = ViewportCommand.Execute(model);
+        var cut = CuttingPlane.Make(scene, "xz", tilt: new CutTilt(0.0, 45.0));
+        var camera = new ViewportCamera(scene, ViewportPicture.Views["iso"]);
+        camera.Holding(cut);
+        camera.Fit();
+
+        var named = Path.Combine(_root, "named.png");
+        var framed = Path.Combine(_root, "framed.png");
+
+        StillCommand.Execute(model, project, "iso", 300, 200, outputPath: named, scale: false, cut: "xz", cutTilt: cut.Tilt);
+        StillCommand.Execute(model, project, width: 300, height: 200, outputPath: framed, scale: false, cut: "xz", cutTilt: cut.Tilt, camera: camera.Still(1.5));
+
+        Assert.Equal(Pixels(framed), Pixels(named));
+    }
+
+    /// <summary>Fitted, the picture shows all of a tilted plane; tilting it moves nothing.</summary>
+    [Fact]
+    public void AFitShowsAllOfATiltedPlane()
+    {
+        var scene = ViewportCommand.Execute(Template("segmented-quadrupole"));
+        var cut = CuttingPlane.Make(scene, "xz", tilt: new CutTilt(0.0, 45.0));
+        var camera = new ViewportCamera(scene, ViewportPicture.Views["iso"]);
+        var before = camera.Matrix(1.4);
+
+        double Furthest() => Reached(cut, camera.Matrix(1.4));
+
+        Assert.True(Furthest() > 1.05, "the plane has to reach past the instrument here, or this tests nothing");
+
+        camera.Holding(cut);
+        Assert.Equal(before, camera.Matrix(1.4));
+
+        camera.Fit();
+        Assert.InRange(Furthest(), 0.5, 1.0);
+
+        // Untilted again, the fit is the instrument's own.
+        camera.Holding(CuttingPlane.Make(scene, "xz"));
+        camera.Fit();
+        Assert.Equal(before, camera.Matrix(1.4));
+    }
+
+    /// <summary>How far toward the edge of the picture the drawn part of a plane reaches: past one is past the edge.</summary>
+    private static double Reached(ViewportCut cut, double[] m)
+    {
+        var plane = CuttingPlane.Meshes(cut, null, 500.0, null)[0];
+
+        return plane.Triangles.Max(c =>
+        {
+            var (x, y, z) = (plane.VerticesMm[3 * c], plane.VerticesMm[(3 * c) + 1], plane.VerticesMm[(3 * c) + 2]);
+
+            return Math.Max(
+                Math.Abs((m[0] * x) + (m[4] * y) + (m[8] * z) + m[12]), Math.Abs((m[1] * x) + (m[5] * y) + (m[9] * z) + m[13]));
+        });
+    }
+
+    /// <summary>A still takes the tilt, says it, and refuses one it cannot make.</summary>
+    [Fact]
+    public void AStillTakesATilt()
+    {
+        var model = Template("einzel-lens");
+        var file = Path.Combine(_root, "tilted.png");
+        var lens = StillCommand.Execute(
+            model, new Einzel.Project.ProjectLayout(_root), "iso", 300, 200, outputPath: file,
+            cut: "yz", cutOffsetMm: 48.0, cutTilt: new CutTilt(-10.0, 30.0));
+
+        Assert.Equal([-10.0, 30.0], lens.CutTilt!);
+        Assert.Equal("yz", lens.Cut);
+
+        var straight = StillCommand.Execute(
+            model, new Einzel.Project.ProjectLayout(_root), "iso", 300, 200, dryRun: true, cut: "yz", cutOffsetMm: 48.0);
+
+        Assert.Null(straight.CutTilt);
+
+        Assert.Equal(0, Program.Main(["render", "still", model, "--cut", "yz", "--offset-mm", "48", "--cut-tilt", "-10,30", "--width-px", "300", "--height-px", "200", "--out", file + "2.png"]));
+        Assert.Equal(File.ReadAllBytes(file), File.ReadAllBytes(file + "2.png"));
+
+        Refused("/args/--cut-tilt", "render", "still", model, "--cut-tilt", "0,30", "--json");
+        Refused("/args/--cut-tilt", "render", "still", model, "--cut", "xy", "--cut-tilt", "30", "--json");
+        Refused("/args/--cut-tilt", "render", "still", model, "--cut", "xy", "--cut-tilt", "30,nan", "--json");
+        Refused("/args/--cut-tilt", "render", "still", model, "--cut", "xy", "--cut-tilt", "0,86", "--json");
+    }
+
+    /// <summary>A PNG's image data: what its IDAT chunks hold, joined.</summary>
+    private static byte[] Pixels(string path)
+    {
+        var png = File.ReadAllBytes(path);
+        var data = new List<byte>();
+
+        for (var at = 8; at + 8 <= png.Length;)
+        {
+            var length = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(at));
+
+            if (png.AsSpan(at + 4, 4).SequenceEqual("IDAT"u8))
+            {
+                data.AddRange(png.AsSpan(at + 8, length));
+            }
+
+            at += 12 + length;
+        }
+
+        Assert.NotEmpty(data);
+
+        return [.. data];
+    }
+
+    /// <summary>A vector turned about an axis, counterclockwise looking back along it.</summary>
+    private static double[] About(char axis, double degrees, double[] v)
+    {
+        var (c, s) = (Math.Cos(degrees * Math.PI / 180.0), Math.Sin(degrees * Math.PI / 180.0));
+
+        return axis switch
+        {
+            'x' => [v[0], (c * v[1]) - (s * v[2]), (s * v[1]) + (c * v[2])],
+            'y' => [(c * v[0]) + (s * v[2]), v[1], (c * v[2]) - (s * v[0])],
+            _ => [(c * v[0]) - (s * v[1]), (s * v[0]) + (c * v[1]), v[2]],
+        };
+    }
+
+    /// <summary>The corners of what a plane through a point cuts out of a box, by walking its edges.</summary>
+    private static List<double[]> Section(double[] low, double[] high, double[] through, double[] facing)
+    {
+        var corners = new List<double[]>();
+
+        for (var edge = 0; edge < 12; edge++)
+        {
+            var axis = edge / 4;
+            double[] p = [0.0, 0.0, 0.0];
+            (p[(axis + 1) % 3], p[(axis + 2) % 3]) = (
+                (edge & 1) == 0 ? low[(axis + 1) % 3] : high[(axis + 1) % 3], (edge & 2) == 0 ? low[(axis + 2) % 3] : high[(axis + 2) % 3]);
+
+            if (Math.Abs(facing[axis]) < 1e-12)
+            {
+                continue;
+            }
+
+            p[axis] = through[axis] - (Enumerable.Range(0, 3).Where(c => c != axis).Sum(c => facing[c] * (p[c] - through[c])) / facing[axis]);
+
+            if (p[axis] >= low[axis] - 1e-9 && p[axis] <= high[axis] + 1e-9)
+            {
+                corners.Add(p);
+            }
+        }
+
+        return corners;
+    }
+
     /// <summary>A cross-section's outlines are cut at the plane too, by the same identity on length.</summary>
     [Fact]
     public void TheOutlinesAreCutAtThePlane()

@@ -138,6 +138,7 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `--through-metal` | `render still` only: draw the part of a flight that metal hides, as a pale line over the metal, as the window does from the start |
 | `--cut xy\|xz\|yz` | `render still` only: take away the metal in front of a plane and color the plane by the potential on it, on the electrodes' scale |
 | `--offset-mm <d>` | With `--cut`: where along the plane's normal it is; without it, through zero where the instrument is built round zero, else its middle |
+| `--cut-tilt <a>,<b>` | With `--cut`: turn the plane by so many degrees about its first axis (x for `xy` and `xz`, y for `yz`) and then about its second, up to 85 either way, about the middle of what it cuts. `--cut xz --cut-tilt 0,45` is the plane between the rods of a quadrupole along z |
 | `--cut-color potential\|field` | With `--cut`: color the plane by the potential (the default) or by the strength of the electric field, on a logarithmic scale of three decades topped at the 99th percentile of the plane's field, so the spike at a sharp edge does not wash out the rest |
 | `--cut-keeps positive\|negative` | With `--cut`: which side of the plane keeps its metal - the side the plane's normal points to, or the other. Without it, the side away from the viewer, so the plane faces them; the window's **Other side** is the other |
 | `--cut-lines positive\|negative` | With `--cut`: which face of the plane the equipotentials are drawn on - the face the normal points out of, or the other. Without it, the face toward the viewer. The window keeps the face it first opened toward however the camera turns afterwards, so its **Save picture...** names it |
@@ -1036,8 +1037,9 @@ model would start being refused the day a phase was added to it, for the instant
 A non-finite instant is refused everywhere. With no `--offset-mm` the plane passes through
 the middle of the domain along its normal (z = 0 for a 2-D model's own `xy` plane). Two elements
 that each have a conductor of one name are two plateaus, labeled `name (element N)`.
-`scaleDrawn` is false, and the bar absent, in `--view top` (the height points at the viewer) and
-in a picture too small for the bar's labels. The model is read once: `modelHash` is the hash of
+In `--view top` the height points at the viewer, so the scale is a strip of the surface's colors
+beside it (`scaleKind: "color"`, where a bar is `"height"`). `scaleDrawn` is false, and the scale absent, in a
+picture too small for its labels and from above on a plane with no range. The model is read once: `modelHash` is the hash of
 the text the field was built from. The picture is a rotation of the model (from the top, `xy` has
 x right and y up, as `render section` does). A range on the plane below 1e-9 of the model's own
 potentials is rounding and is drawn flat (`render.surface-flat`). `--csv`'s file is reported as
@@ -1273,7 +1275,7 @@ command line and a sample.
 | `ext test` | - | `--input`, `--project` | 2 |
 | `ext register` | `--dry-run` | `--kind`, `--project` | 2 |
 | `render section` | `--dry-run`, `--no-trajectory` | `--at-us`, `--caption`, `--equipotentials`, `--format`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
-| `render still` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
+| `render still` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
 | `render surface` | `--cycle-mean`, `--dry-run`, `--no-scale` | `--at-us`, `--box-mm`, `--csv`, `--height`, `--height-mm-per-ev`, `--height-mm-per-v`, `--height-px`, `--mesh-lines`, `--offset-mm`, `--out`, `--plane`, `--project`, `--relief`, `--samples`, `--view`, `--width-px` | 2 |
 | `render animation` | `--dry-run` | `--caption`, `--format`, `--fps`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 

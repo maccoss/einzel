@@ -789,6 +789,7 @@ public sealed class ShellSession
             + string.Concat(hidden.Select(name => " --hide " + Quoted(name)))
             + (picture.Cut is { } cut
                 ? string.Create(CultureInfo.InvariantCulture, $" --cut {cut.Plane} --offset-mm {cut.OffsetMm:R} --cut-keeps {keeps} --cut-lines {lines}")
+                    + (cut.Tilt.None ? string.Empty : " --cut-tilt " + cut.Tilt.Spelling)
                     + (cut.ByStrength ? " --cut-color field" : string.Empty)
                 : string.Empty)
             + " --out " + Quoted(destination),
@@ -813,6 +814,7 @@ public sealed class ShellSession
                 cutKeepsPositive: picture.Cut?.KeepsPositive,
                 cutByStrength: picture.Cut?.ByStrength ?? false,
                 cutLinesPositive: picture.Cut?.LinesOnPositive,
+                cutTilt: picture.Cut?.Tilt ?? default,
                 throughMetal: picture.ThroughMetal).Artifact;
         });
     }

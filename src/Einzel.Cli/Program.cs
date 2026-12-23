@@ -3190,7 +3190,7 @@ public static class Program
             Console.Error.WriteLine(
                 "       [--width-px N] [--height-px N] [--see-through] [--through-metal] [--hide <electrode>]...");
             Console.Error.WriteLine(
-                "       [--cut xy|xz|yz [--offset-mm d] [--cut-keeps positive|negative] [--cut-lines positive|negative] [--cut-color potential|field]]");
+                "       [--cut xy|xz|yz [--offset-mm d] [--cut-tilt a,b] [--cut-keeps positive|negative] [--cut-lines positive|negative] [--cut-color potential|field]]");
             Console.Error.WriteLine(
                 "       [--no-scale] [--dry-run] [--json]");
 
@@ -3243,6 +3243,33 @@ public static class Program
             return (int)ExitCode.ValidationFailure;
         }
 
+        CutTilt tilt = default;
+
+        if (options.Value("cut-tilt") is { } leaning)
+        {
+            if (cut is null)
+            {
+                Refuse(options, "cut-tilt", "--cut-tilt says how far the cutting plane is turned out of xy, xz or yz, and there is no plane: give --cut with it");
+
+                return (int)ExitCode.ValidationFailure;
+            }
+
+            var turns = leaning.Split(',').Select(w => CommandNumber.Parses(w.Trim(), out var n) ? n : double.NaN).ToList();
+
+            if (turns.Count != 2 || !turns.TrueForAll(double.IsFinite))
+            {
+                Refuse(
+                    options,
+                    "cut-tilt",
+                    $"--cut-tilt is two numbers of degrees, about the plane's first axis and then about its second; got '{leaning}'",
+                    "for example --cut xz --cut-tilt 0,45, the xz plane turned 45 degrees about z");
+
+                return (int)ExitCode.ValidationFailure;
+            }
+
+            tilt = new CutTilt(turns[0], turns[1]);
+        }
+
         StillCamera? camera = null;
 
         if (options.Value("camera") is { } spelled)
@@ -3285,6 +3312,7 @@ public static class Program
             cutKeepsPositive: keeps is null ? null : keeps == "positive",
             cutByStrength: colored == "field",
             cutLinesPositive: lines is null ? null : lines == "positive",
+            cutTilt: tilt,
             throughMetal: options.Has("through-metal"));
 
         if (options.Has("json"))
@@ -3304,7 +3332,7 @@ public static class Program
             + (outcome.ScaleMm is { } arm
                 ? $"; ruler arms {ScaleIndicator.Format(arm)} along {string.Join(", ", outcome.ScaleAxes)}, {outcome.ScaleCorner}"
                 : string.Empty)
-            + (outcome.Cut is { } plane ? string.Create(CultureInfo.InvariantCulture, $"; cut on {plane} at {outcome.CutOffsetMm:G6} mm") : string.Empty)
+            + (outcome.Cut is { } plane ? string.Create(CultureInfo.InvariantCulture, $"; cut on {plane} at {outcome.CutOffsetMm:G6} mm{(outcome.CutTilt is { } turned ? ", " + new CutTilt(turned[0], turned[1]).Words(plane) : string.Empty)}") : string.Empty)
             + (outcome.Hidden.Count > 0 ? $"; hidden: {string.Join(", ", outcome.Hidden)}" : string.Empty)
             + (outcome.Tainted ? "; marked with a hatched band for a validity violation" : string.Empty));
 
@@ -3483,7 +3511,7 @@ public static class Program
         if (!outcome.ScaleDrawn && !options.Has("no-scale"))
         {
             Console.Out.WriteLine(
-                "the vertical scale is not on the picture: it does not show in this view or does not fit at this size; "
+                "the scale is not on the picture: there is nothing to scale or it does not fit at this size; "
                 + "the scale above is in the PNG's text");
         }
 

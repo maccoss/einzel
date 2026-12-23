@@ -551,9 +551,102 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
         Assert.Equal(Einzel.Commands.ModelHash.Of(onDisk), read.ModelHash);
     }
 
-    /// <summary>Seen from straight above, the vertical bar is a point: it is left out and reported absent.</summary>
+    /// <summary>From straight above the scale is the colors, and each means on the surface what it means on the key.</summary>
+    /// <remarks>
+    /// A uniform field of 10 kV/m, so the potential is -10 V a millimeter and falls from 0 to -100 V across
+    /// the box: what color belongs at a place, on the surface and on the key, is arithmetic. The key is
+    /// found in the picture rather than asked for: the first column from the left that is colored
+    /// for more than half its height.
+    /// </remarks>
     [Fact]
-    public void TheTopViewHasNoVerticalScale()
+    public void FromAboveTheScaleIsAKeyToTheColors()
+    {
+        var model = Model("example", "accelerating-gap");
+        var path = Path.Combine(_root, "key.png");
+
+        using var json = Json(
+            "render", "surface", model, "--view", "top", "--box-mm", "0,-2,10,2", "--mesh-lines", "1", "--out", path);
+
+        Assert.True(json.RootElement.GetProperty("scaleDrawn").GetBoolean());
+        Assert.Equal("color", json.RootElement.GetProperty("scaleKind").GetString());
+
+        var (w, h, rgb) = Decode(File.ReadAllBytes(path));
+
+        (byte R, byte G, byte B) At(int x, int y) => (rgb[3 * ((y * w) + x)], rgb[(3 * ((y * w) + x)) + 1], rgb[(3 * ((y * w) + x)) + 2]);
+
+        var ground = At(0, 0);
+        var column = Enumerable.Range(0, w).First(x => Enumerable.Range(0, h).Count(y => At(x, y) != ground) > h / 2) + 5;
+        var colored = Enumerable.Range(0, h).Where(y => At(column, y) != ground).ToList();
+        var (top, bottom) = (colored[0], colored[^1]);
+
+        // The surface: the colored columns along the middle row, well right of the key.
+        var row = h / 2;
+        var across = Enumerable.Range(column + 100, w - column - 100).Where(x => At(x, row) != ground).ToList();
+        var (left, right) = (across[0], across[^1]);
+
+        output.WriteLine($"key at column {column}, rows {top} to {bottom}; surface columns {left} to {right}");
+
+        foreach (var volts in new[] { -5.0, -25.0, -50.0, -75.0, -95.0 })
+        {
+            var (r, g, b) = ColorRamp.Diverging(0.5 + (0.5 * volts / 100.0));
+            var expected = new[] { r, g, b }.Select(c => 255.0 * (c + ((1.0 - c) * SurfaceCommand.SurfaceTint))).ToArray();
+            var onKey = At(column, (int)Math.Round(top + ((bottom - top) * -volts / 100.0)));
+            var onSurface = At((int)Math.Round(left + ((right - left) * -volts / 100.0)), row);
+
+            foreach (var (name, seen) in new[] { ("key", onKey), ("surface", onSurface) })
+            {
+                var worst = Math.Max(Math.Abs(seen.R - expected[0]), Math.Max(Math.Abs(seen.G - expected[1]), Math.Abs(seen.B - expected[2])));
+
+                output.WriteLine($"{volts} V on the {name}: {seen}, {worst:F2} of 255 off");
+                Assert.True(worst < 2.0, $"{volts} V on the {name} is {seen} where {expected[0]:F1}, {expected[1]:F1}, {expected[2]:F1} is that potential's color");
+            }
+        }
+    }
+
+    /// <summary>Beside the key is the color of each conductor, at the potential it holds.</summary>
+    [Fact]
+    public void TheKeyShowsTheMetalsColors()
+    {
+        var model = Model("template", "quadrupole");
+        var path = Path.Combine(_root, "metal.png");
+
+        using var json = Json("render", "surface", model, "--view", "top", "--samples", "121", "--out", path);
+
+        var (w, h, rgb) = Decode(File.ReadAllBytes(path));
+        var ends = new[] { 100.0, -100.0 }.Select(v => SurfaceCommand.Plateau(ColorRamp.Diverging(v > 0.0 ? 1.0 : 0.0))).ToList();
+
+        // Where each metal's color is seen left of the surface, which starts with the key itself.
+        var rows = ends.Select(c =>
+        {
+            byte[] want = [(byte)Math.Round(255 * c.R), (byte)Math.Round(255 * c.G), (byte)Math.Round(255 * c.B)];
+            var seen = new List<int>();
+
+            for (var y = 0; y < h; y++)
+            {
+                for (var x = 0; x < w / 3; x++)
+                {
+                    var i = 3 * ((y * w) + x);
+
+                    if (Math.Abs(rgb[i] - want[0]) <= 1 && Math.Abs(rgb[i + 1] - want[1]) <= 1 && Math.Abs(rgb[i + 2] - want[2]) <= 1)
+                    {
+                        seen.Add(y);
+                    }
+                }
+            }
+
+            return seen;
+        }).ToList();
+
+        Assert.All(rows, seen => Assert.True(seen.Count > 20, $"{seen.Count} pixels"));
+
+        // +100 V at the top of the key and -100 V at its foot.
+        Assert.Equal(0.15 * h, rows[0].Average(), 1.0);
+        Assert.Equal(0.85 * h, rows[1].Average(), 1.0);
+    }
+
+    /// <summary>A surface with no range has no colors to key: from above it is drawn bare and says so.</summary>
+    [Fact]
+    public void FromAboveASurfaceWithNoRangeHasNoScale()
     {
         var model = Model("example", "slit-transmission");
         var top = Path.Combine(_root, "top.png");
@@ -571,7 +664,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
         Assert.True(Number(json, "heightMmPerUnit") > 0.0);
         Assert.Contains(Text(File.ReadAllBytes(top)), t => t.Keyword == "Scale");
 
-        // And the picture is the one --no-scale draws: nothing of the bar, and no room left for it.
+        // And the picture is the one --no-scale draws: nothing of a key, and no room left for it.
         Assert.Equal(0, Cli("render", "surface", model, "--view", "top", "--samples", "81", "--no-scale", "--out", bare).ExitCode);
         Assert.Equal(Decode(File.ReadAllBytes(bare)).Rgb, Decode(File.ReadAllBytes(top)).Rgb);
     }

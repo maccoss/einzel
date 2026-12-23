@@ -686,7 +686,7 @@ correctly empty of metal. The plane is moved with a render spec's `plane` block.
 ## `render still` - the viewport's picture, as a PNG
 
 ```bash
-einzel render still models/mirror.json --view iso --width-px 1600 --height-px 1000 [--see-through] [--through-metal] [--hide <electrode>]... [--cut xy|xz|yz [--offset-mm d] [--cut-keeps positive|negative] [--cut-lines positive|negative] [--cut-color potential|field]] [--no-scale] [--out f.png] [--json]
+einzel render still models/mirror.json --view iso --width-px 1600 --height-px 1000 [--see-through] [--through-metal] [--hide <electrode>]... [--cut xy|xz|yz [--offset-mm d] [--cut-tilt a,b] [--cut-keeps positive|negative] [--cut-lines positive|negative] [--cut-color potential|field]] [--no-scale] [--out f.png] [--json]
 einzel render still models/mirror.json --camera -32,24,48,0,0,30,20 [...]
 ```
 
@@ -1092,12 +1092,18 @@ a potential rather than as a difference from an arbitrary floor. The orthographi
 every vertical the same screen length per millimeter wherever it stands, which is what lets the
 bar stand beside the surface and be read against any part of it.
 
-**The bar is left out where it cannot be read, and the outcome says so** (`scaleDrawn: false`), as
-the still's ruler leaves out an arm that points at the viewer. Two cases. In `--view top` the height
-runs straight at the camera, so the bar is a point with every label on top of the last: it is not
-drawn, and from above the color is the only encoding of the potential the picture has - the range is
-`lowest` and `highest` and the `Scale` text chunk. A flat color key for that view would be the better
-answer and is not built. And in a small picture the labels' room is reserved in pixels and fitted
+**From above the scale is the colors.** In `--view top` the height runs straight at the camera and the
+bar is a point with every label on top of the last, so the color is the only thing that says what a
+potential is. The scale there is a strip of the surface's own colors, from the lowest value to the
+highest with ground on it, labeled as the bar is. Metal is drawn darker than the field at the same
+potential, so each conductor the plane meets has a dot of its own color beside the strip at what it
+holds. `scaleKind` in `--json` is `color` where a bar is `height`. **The surface is lit evenly in that
+view**: shaded by its slope a hillside came out a gray that is no height's color, and the first
+key drawn did not match the picture beside it. Held to a uniform field, whose color at every place is
+arithmetic, on the surface and on the key (`FromAboveTheScaleIsAKeyToTheColors`). A plane with no
+range has nothing to key and says so (`scaleDrawn: false`).
+
+**The scale is left out where it cannot be read, and the outcome says so.** In a small picture the labels' room is reserved in pixels and fitted
 until the frame stops moving (it used to be reserved once, in millimeters at the first framing's
 scale, which the refit then shrank under the labels); if the labels would take more than half the
 surface's size, or still not sit inside the picture, the scale is left off and the surface is drawn
@@ -1221,8 +1227,8 @@ underneath until 2026-12-22: of a roof over a floor, `top` drew the floor. Both 
 **Not built.** The view in the interactive window - the composition is a list of `PictureLayer`s
 and the window already uploads those, so it is a matter of the shell taking per-vertex colors and
 the depth bias and adding a mode; nothing in `src/Einzel.Shell` was touched. Arbitrary planes
-(only the three coordinate planes, at an offset). Free camera angles (only the named views). A
-color key beyond the bar.
+(only the three coordinate planes, at an offset; a cut of the viewport's picture may be tilted). Free
+camera angles (only the named views).
 
 ## `render plot` - a graph of what was stored
 
