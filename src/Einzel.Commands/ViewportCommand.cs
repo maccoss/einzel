@@ -30,6 +30,16 @@ public sealed record TrajectoryPath(
     public PathEnd End { get; init; } = PathEnd.Unfinished;
 
     /// <summary>
+    /// Whether the calculation gave up on the flight part way, so where the path stops is not
+    /// anything the ion did.
+    /// </summary>
+    /// <remarks>
+    /// Apart from <see cref="End"/>, which is unfinished both for this and for an ion whose time ran
+    /// out. The second is how a trap that works ends; the first says nothing about the ion.
+    /// </remarks>
+    public bool GaveUp { get; init; }
+
+    /// <summary>
     /// The flight's kinetic energy averaged over its time, in electronvolts: what a path drawn in
     /// one color is colored by. Null where nothing timed the path.
     /// </summary>
@@ -2384,15 +2394,13 @@ public static class ViewportCommand
             energies.Add(Energy(sample));
         }
 
+        var (end, gaveUp) = EndOf(flown.Result.Outcome, arrived);
+
         return new TrajectoryPath(
             points, energies, Fate(flown.Result, arrived, tally.MissedChannelAt(flown.Result.FinalState.Position)))
         {
-            End = flown.Result.Outcome switch
-            {
-                TrajectoryOutcome.StopConditionMet or TrajectoryOutcome.StruckElectrode =>
-                    arrived ? PathEnd.Arrived : PathEnd.Lost,
-                _ => PathEnd.Unfinished,
-            },
+            End = end,
+            GaveUp = gaveUp,
             MeanEnergyEv = lasted > 0.0 ? overTime / lasted : null,
         };
     }
@@ -2408,6 +2416,19 @@ public static class ViewportCommand
     /// by index, turns and collisions alike.
     /// </remarks>
     internal const int PointsPerSample = 4 + TrajectoryRecorder.ShapePoints;
+
+    /// <summary>Which of the three ways a flight ended, and whether the calculation gave up on it.</summary>
+    /// <param name="outcome">What the integrator said.</param>
+    /// <param name="arrived">Whether the detector counted it.</param>
+    /// <returns>The ending its mark is drawn for, and whether it is an ending of the ion's at all.</returns>
+    internal static (PathEnd End, bool GaveUp) EndOf(TrajectoryOutcome outcome, bool arrived) =>
+        (outcome switch
+        {
+            TrajectoryOutcome.StopConditionMet or TrajectoryOutcome.StruckElectrode =>
+                arrived ? PathEnd.Arrived : PathEnd.Lost,
+            _ => PathEnd.Unfinished,
+        },
+        !outcome.Completed());
 
     /// <summary>How an ion ended, by the name the model author wrote where there is one.</summary>
     /// <remarks>

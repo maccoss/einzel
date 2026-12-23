@@ -10249,3 +10249,12 @@ Two findings from Stage 1 that bear on the spec:
   Thirteen deliberate breaks, **five of them not caught at first**: a cross-section's drawn depth
   counted as its length (the trap in the test is not drawn deep enough to matter; the test
   stretches it), and four about units and the order of results, which had no test.
+
+  **A review found four faults, all fixed.** A flight the integrator gave up on was said to be still in
+  flight, which is what a trap that works says: a path carries whether the calculation stopped
+  (`TrajectoryPath.GaveUp`), and the window says so. The shortcuts asked only that Control was held,
+  and Windows reports AltGr as Control and Alt, so an accented letter could open a file dialog, and
+  Ctrl+Shift+Z undid (`Shortcuts`). The explanation of a setting stayed up after Enter, its box having
+  gone with its row. And a setting named with a letter outside the Latin alphabet lost it. The keys were
+  driven through the real window at the toolkit's input, since posted Windows messages carry no
+  modifier. Eight deliberate breaks, each failing a test.

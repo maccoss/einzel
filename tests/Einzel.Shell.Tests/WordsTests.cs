@@ -15,6 +15,12 @@ public sealed class WordsTests
     [InlineData("driftDCVolts", "drift DC volts")]
     [InlineData("hpLength", "hp length")]
     [InlineData("v12", "v12")]
+    [InlineData("θ", "θ")]
+    [InlineData("Δt", "Δt")]
+    [InlineData("größe", "größe")]
+    [InlineData("rodGröße", "rod größe")]
+    [InlineData("rod_ratio", "rod ratio")]
+    [InlineData("__", "__")]
     public void ANameIsSpacedIntoItsWords(string name, string expected) =>
         Assert.Equal(expected, Words.Of(name));
 
@@ -35,6 +41,35 @@ public sealed class WordsTests
             .. Enumerable.Repeat(Path(PathEnd.Lost, "ring-4"), lost),
             .. Enumerable.Repeat(Path(PathEnd.Unfinished, "MaximumFlightTimeReached"), unfinished),
         ])));
+    }
+
+    /// <summary>A flight the calculation gave up on is not one still in flight.</summary>
+    [Fact]
+    public void AFlightThatWasNotFinishedIsSaidToBeThat()
+    {
+        TrajectoryPath held = new([[0, 0, 0], [1, 0, 0]], [1, 1], "MaximumFlightTimeReached");
+        var stopped = held with { GaveUp = true };
+
+        Assert.StartsWith("The calculation stopped", Words.Picture(Scene([stopped])), StringComparison.Ordinal);
+        Assert.Equal(
+            "Of 3 ions drawn, 0 reached the detector, 1 was still in flight at the end, and the calculation stopped before 2 were finished.",
+            Words.Picture(Scene([held, stopped, stopped])));
+    }
+
+    /// <summary>Control or Command alone, so neither AltGr, which is Control and Alt, nor redo is taken.</summary>
+    [Fact]
+    public void AShortcutIsOneModifierAndNoOther()
+    {
+        foreach (var (key, asked) in new[] { ('Z', Shortcut.Undo), ('O', Shortcut.Open), ('F', Shortcut.Find), ('Q', Shortcut.None) })
+        {
+            Assert.Equal(asked, Shortcuts.For(key, control: true, command: false, alt: false, shift: false));
+            Assert.Equal(asked, Shortcuts.For(key, control: false, command: true, alt: false, shift: false));
+
+            Assert.Equal(Shortcut.None, Shortcuts.For(key, control: false, command: false, alt: false, shift: false));
+            Assert.Equal(Shortcut.None, Shortcuts.For(key, control: true, command: false, alt: true, shift: false));
+            Assert.Equal(Shortcut.None, Shortcuts.For(key, control: true, command: false, alt: false, shift: true));
+            Assert.Equal(Shortcut.None, Shortcuts.For(key, control: true, command: true, alt: false, shift: false));
+        }
     }
 
     /// <summary>A density is not an instrument that lost every ion.</summary>

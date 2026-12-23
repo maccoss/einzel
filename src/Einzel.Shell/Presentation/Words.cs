@@ -26,14 +26,21 @@ public static partial class Words
     /// <remarks>
     /// A word that is a symbol keeps its capitals - <c>mirrorU1</c> is "mirror U1" and
     /// <c>launchX</c> "launch X" - because the letter is the name of something. The name
-    /// itself stays findable: it is what the search box, a scan and an error message use.
+    /// itself stays findable: it is what the search box, a scan and an error message use. The
+    /// format takes any letter there is, and so does this: a capital from outside the Latin
+    /// alphabet, as in <c>Δt</c>, is a symbol and is kept.
     /// </remarks>
     public static string Of(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        return string.Join(' ', Word().Matches(name).Select(m =>
-            m.Value.Length > 1 && m.Value.Skip(1).Any(char.IsLower) ? m.Value.ToLowerInvariant() : m.Value));
+        var words = string.Join(' ', Word().Matches(name).Select(m =>
+            m.Value.Length > 1 && char.IsAscii(m.Value[0]) && m.Value.Skip(1).Any(char.IsLower)
+                ? m.Value.ToLowerInvariant()
+                : m.Value));
+
+        // A name with no letter or digit in it is still the name.
+        return words.Length > 0 ? words : name;
     }
 
     /// <summary>The window's heading: which model, and what it has in it.</summary>
@@ -55,7 +62,8 @@ public static partial class Words
     /// <remarks>
     /// A model stepped as a density has no flights, and that is said rather than counted as
     /// none: an instrument that loses every ion and one that computes a cloud would otherwise
-    /// read the same.
+    /// read the same. A flight the calculation gave up on is said to be that, and not to be
+    /// still in flight, which is what a trap that holds its ions says.
     /// </remarks>
     public static string Picture(ViewportOutcome outcome)
     {
@@ -75,12 +83,14 @@ public static partial class Words
 
         var arrived = outcome.Trajectories.Count(t => t.End == PathEnd.Arrived);
         var lost = outcome.Trajectories.Count(t => t.End == PathEnd.Lost);
-        var unfinished = flown - arrived - lost;
+        var gaveUp = outcome.Trajectories.Count(t => t.GaveUp);
+        var unfinished = flown - arrived - lost - gaveUp;
 
         if (flown == 1)
         {
             return arrived == 1 ? "The ion reached the detector."
                 : lost == 1 ? "The ion was lost: it " + Fate(outcome.Trajectories[0].Fate) + "."
+                : gaveUp == 1 ? "The calculation stopped before the ion's flight was finished, so where its path ends means nothing."
                 : "The ion was still in flight when the run ended.";
         }
 
@@ -92,6 +102,7 @@ public static partial class Words
         return $"Of {flown} ions drawn, {arrived} reached the detector"
             + (lost > 0 ? $", {lost} " + (lost == 1 ? "was" : "were") + " lost" : string.Empty)
             + (unfinished > 0 ? $", {unfinished} " + (unfinished == 1 ? "was" : "were") + " still in flight at the end" : string.Empty)
+            + (gaveUp > 0 ? $", and the calculation stopped before {gaveUp} " + (gaveUp == 1 ? "was" : "were") + " finished" : string.Empty)
             + ".";
     }
 
@@ -109,7 +120,7 @@ public static partial class Words
         string.Create(CultureInfo.InvariantCulture, $"{n} {what}{(n == 1 ? string.Empty : "s")}");
 
     // A run of capitals before a capitalized word (DCVolts is DC, Volts), a capital with the
-    // digits or lower-case letters after it, or a run of lower-case letters and digits.
-    [GeneratedRegex("[A-Z]+(?=[A-Z][a-z])|[A-Z][a-z0-9]*|[a-z0-9]+")]
+    // digits or lower-case letters after it, or a run of anything that is not a capital or a gap.
+    [GeneratedRegex(@"\p{Lu}+(?=\p{Lu}\p{Ll})|\p{Lu}[\p{Ll}\p{Nd}]*|[^\p{Lu}_\s]+")]
     private static partial Regex Word();
 }
