@@ -153,10 +153,8 @@ public sealed class PlaybackControl
 
         Running = false;
 
-        // Back from the start of a phase is into the one before, and by that one's step.
-        var into = flights.StretchAt(flights.AtUs(forward ? _seconds : Math.Max(_seconds - 1e-9, 0.0)));
-
-        _seconds = Math.Clamp(_seconds + ((forward ? StepShare : -StepShare) * into.PlaySeconds), 0.0, flights.Seconds);
+        // Every phase is as long on the screen, so a step is the same share of whichever it goes into.
+        _seconds = Math.Clamp(_seconds + ((forward ? StepShare : -StepShare) * flights.Stretches[0].PlaySeconds), 0.0, flights.Seconds);
     }
 
     /// <summary>Goes to a place on the slider, and goes on running if it was.</summary>
