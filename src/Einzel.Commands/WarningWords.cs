@@ -50,7 +50,7 @@ public static class WarningWords
             "Look for a very sharp field change where it stopped, or use a finer mesh."),
         ("spacecharge.grid-resolution", true) => new(
             "The mesh for the packet's own charge is too coarse or too fine, so the push between the ions is wrong.",
-            "Use the number of nodes that the details give, or more ions."),
+            "Use the number of nodes that the details give. Where that is not enough, they say what else to change."),
         _ => Of(code),
     };
 

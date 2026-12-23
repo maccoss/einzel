@@ -59,6 +59,9 @@ public sealed class WarningNoteTests
         Assert.Empty(record.Do);
         Assert.Contains("is wrong", wrong.Says, StringComparison.Ordinal);
         Assert.Contains("nodes", wrong.Do, StringComparison.Ordinal);
+
+        // More ions help a mesh that is too fine and make one that is too coarse worse, and the words are said of both.
+        Assert.DoesNotContain("ions", wrong.Do, StringComparison.Ordinal);
         Assert.Contains("64 nodes", wrong.Detail, StringComparison.Ordinal);
         Assert.StartsWith(wrong.Says, WarningNote.Worst([new("spacecharge.grid-resolution", "m", WarningSeverity.ValidityViolation)]), StringComparison.Ordinal);
     }
