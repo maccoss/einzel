@@ -350,6 +350,78 @@ public sealed class FlightPlaybackTests(ITestOutputHelper output) : IDisposable
         Assert.All(Enumerable.Range(0, strip * width).Where(p => p % width >= width / 2), p => Assert.Equal((255, 255, 255), At(p % width, p / width)));
     }
 
+    /// <summary>
+    /// Cut open and seen at a slant, a picture draws its flights in front of the plane; the ions and the marks where they
+    /// stopped are on those lines, and not where the flights would be without the cut.
+    /// </summary>
+    [Fact]
+    public void OnACutTheIonsAreOnTheirLines()
+    {
+        var path = Model("--from-template", "einzel-lens", m =>
+            m["source"]!["cloud"] = new JsonObject { ["ions"] = 12, ["seed"] = 4, ["transverseSpread"] = Of(0.8, "mm") });
+        var scene = ViewportCommand.Execute(path);
+        var playback = FlightPlayback.Of(scene)!;
+        var (azimuth, elevation) = ViewportPicture.Views["iso"];
+        var matrix = Framing.Measure(scene, azimuth, elevation).Matrix(1.5);
+        var cut = CuttingPlane.Make(scene, "xz").Facing(matrix);
+
+        var lines = ViewportPicture.Compose(scene, cut: cut).Single(l => l.Name == "paths").Lines;
+        var shift = ViewportPicture.FlightShift(scene, cut);
+        var on = ViewportPicture.OnFlights(matrix, shift);
+
+        double Away(PlayedDot dot, int path)
+        {
+            var points = lines[path].PointsMm;
+            var best = double.PositiveInfinity;
+
+            for (var k = 3; k < points.Count; k += 3)
+            {
+                var (ax, ay) = ViewportPicture.OnScreen(matrix, points[k - 3], points[k - 2], points[k - 1], 900, 600);
+                var (bx, by) = ViewportPicture.OnScreen(matrix, points[k], points[k + 1], points[k + 2], 900, 600);
+                var length = ((bx - ax) * (bx - ax)) + ((by - ay) * (by - ay));
+                var f = length > 0.0 ? Math.Clamp((((dot.X - ax) * (bx - ax)) + ((dot.Y - ay) * (by - ay))) / length, 0.0, 1.0) : 0.0;
+
+                best = Math.Min(best, Math.Sqrt(Math.Pow(dot.X - ax - (f * (bx - ax)), 2.0) + Math.Pow(dot.Y - ay - (f * (by - ay)), 2.0)));
+            }
+
+            return best;
+        }
+
+        var ions = playback.Ions(3.0);
+        Assert.Equal(12, ions.Count);
+        Assert.All(ions.Zip(playback.Dots(3.0, on, 900, 600)), p => Assert.InRange(Away(p.Second, p.First.Path), 0.0, 1e-6));
+
+        // The control: without it they stand beside their lines, by more than a pixel.
+        Assert.Contains(ions.Zip(playback.Dots(3.0, matrix, 900, 600)), p => Away(p.Second, p.First.Path) > 1.0);
+        Assert.Equal(matrix, ViewportPicture.OnFlights(matrix, ViewportPicture.FlightShift(scene, null)));
+    }
+
+    /// <summary>The end of the flights as it is printed, or as a field solved another way gives it, is an instant of them.</summary>
+    [Fact]
+    public void TheEndIsAnInstantOfTheFlights()
+    {
+        var model = Model("--from-example", "free-flight");
+        var end = FlightPlayback.Of(ViewportCommand.Execute(model))!.EndUs;
+        var project = new Einzel.Project.ProjectLayout(_root);
+
+        Assert.Equal(0, StillCommand.Execute(model, project, width: 100, height: 80, dryRun: true, ionsAtUs: end * (1.0 + 4e-6)).IonsInFlight);
+        Assert.Throws<EinzelException>(() => StillCommand.Execute(model, project, width: 100, height: 80, dryRun: true, ionsAtUs: end * 1.001));
+    }
+
+    /// <summary>Every speed the window offers can be filmed: a slow film has fewer frames a second, down to one.</summary>
+    [Fact]
+    public void ASlowFilmHasFewerFramesASecond()
+    {
+        var model = Model("--from-example", "free-flight");
+        var project = new Einzel.Project.ProjectLayout(_root);
+
+        FilmOutcome Film(double speed) => StillCommand.Execute(model, project, width: 100, height: 80, dryRun: true, film: new FilmRequest(speed)).Film!;
+
+        Assert.Equal((161, 9.5), (Film(1.0).Frames, Film(1.0).Seconds));
+        Assert.Equal((1200, 161.5), (Film(0.05).Frames, Math.Round(Film(0.05).Seconds, 9)));
+        Assert.Equal(1200, Film(0.1).Frames);
+    }
+
     /// <summary>What cannot be drawn or filmed is refused at the flag it was asked with.</summary>
     [Theory]
     [InlineData("/args/--ions-at-us", "still", "--ions-at-us", "400")]

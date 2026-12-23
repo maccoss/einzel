@@ -101,6 +101,28 @@ public sealed class SceneView : OpenGlControlBase
     /// </remarks>
     public double[]? CurrentMatrix(double aspect) => _camera?.Matrix(aspect);
 
+    // The shift of the flights for the scene and the cut it was worked out for: it goes through
+    // every point of every path, and is asked for at every frame of ions being played.
+    private (ViewportOutcome Scene, ViewportCut? Cut, (double X, double Y, double Z) Shift)? _flightShift;
+
+    /// <summary>The matrix for marks that belong on the flights, which a cut draws in front of its plane.</summary>
+    /// <param name="matrix">What <see cref="CurrentMatrix"/> gave.</param>
+    /// <returns>The matrix, the same one where nothing is cut.</returns>
+    public double[] OnFlights(double[] matrix)
+    {
+        if (Scene is not { } scene || Cut is not { } cut)
+        {
+            return matrix;
+        }
+
+        if (_flightShift is not { } held || !ReferenceEquals(held.Scene, scene) || !ReferenceEquals(held.Cut, cut))
+        {
+            _flightShift = held = (scene, cut, ViewportPicture.FlightShift(scene, cut));
+        }
+
+        return ViewportPicture.OnFlights(matrix, held.Shift);
+    }
+
     /// <summary>
     /// The outline of the electrode being moved, where it is or would go, as lines in pixels for a
     /// matrix, a width and a height; null when none is. Asked by the overlay each time it draws, so

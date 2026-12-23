@@ -397,6 +397,46 @@ public static class ViewportPicture
         return InDrawOrder([outlines, metal, behind, plane, field, flights, marks, box, density]);
     }
 
+    /// <summary>How far the flights are drawn from where they flew, in millimeters: in front of the plane a picture is cut on.</summary>
+    /// <param name="outcome">The scene.</param>
+    /// <param name="cut">The cut, or null.</param>
+    /// <returns>The shift, which is nothing for a picture that is not cut.</returns>
+    /// <remarks>
+    /// Seen square to the plane it does not show. From any other side a mark put where an ion
+    /// was stands beside the line of its flight, by the width of the beam.
+    /// </remarks>
+    public static (double X, double Y, double Z) FlightShift(ViewportOutcome outcome, ViewportCut? cut)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        if (cut is null)
+        {
+            return (0.0, 0.0, 0.0);
+        }
+
+        var lift = CuttingPlane.Lift(cut, Paths(outcome));
+
+        return (lift * cut.Facet.X, lift * cut.Facet.Y, lift * cut.Facet.Z);
+    }
+
+    /// <summary>The picture's matrix for marks drawn over it that belong on the flights.</summary>
+    /// <param name="matrix">The matrix the picture is drawn with.</param>
+    /// <param name="shift">What <see cref="FlightShift"/> gave.</param>
+    /// <returns>A matrix that puts a place on a flight where the flight is drawn.</returns>
+    public static double[] OnFlights(IReadOnlyList<double> matrix, (double X, double Y, double Z) shift)
+    {
+        ArgumentNullException.ThrowIfNull(matrix);
+
+        double[] moved = [.. matrix];
+
+        for (var row = 0; row < 4; row++)
+        {
+            moved[12 + row] += (matrix[row] * shift.X) + (matrix[4 + row] * shift.Y) + (matrix[8 + row] * shift.Z);
+        }
+
+        return moved;
+    }
+
     /// <summary>Layers in the order a still draws them (<see cref="Rasterizer.DrawOrder{T}"/>).</summary>
     /// <param name="layers">The layers.</param>
     /// <returns>Them, opaque first, then depth-biased, then translucent, list order kept within each.</returns>

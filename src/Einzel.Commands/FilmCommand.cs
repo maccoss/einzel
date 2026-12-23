@@ -7,9 +7,14 @@ namespace Einzel.Commands;
 
 /// <summary>How the ions are played in a film.</summary>
 /// <param name="Speed">How many times the ordinary speed (<see cref="FlightPlayback.Seconds"/>).</param>
-/// <param name="FramesPerSecond">Frames a second.</param>
-public sealed record FilmRequest(double Speed = 1.0, int FramesPerSecond = 20)
+/// <param name="FramesPerSecond">
+/// Frames a second, or null for <see cref="UsualRate"/>, and for fewer where a slow film would have more than <see cref="MostFrames"/> at it.
+/// </param>
+public sealed record FilmRequest(double Speed = 1.0, double? FramesPerSecond = null)
 {
+    /// <summary>Frames a second unless another number is asked for: smooth, and small.</summary>
+    public const double UsualRate = 20.0;
+
     /// <summary>The most frames a film has: a minute at the ordinary rate.</summary>
     public const int MostFrames = 1200;
 }
@@ -38,6 +43,8 @@ internal static class Film
     /// <exception cref="EinzelException">The speed or the frame rate is not one, or there would be too many frames.</exception>
     internal static IReadOnlyList<double> Instants(FlightPlayback playback, FilmRequest request)
     {
+        var rate = Rate(playback, request);
+
         static EinzelException Refused(string flag, string constraint, string suggestion) => new(new EinzelError
         {
             Code = ErrorCodes.SchemaInvalid,
@@ -51,25 +58,29 @@ internal static class Film
             throw Refused("speed", "the speed is a number above zero, one being the ordinary speed", "for example --speed 0.5 for half as fast");
         }
 
-        if (request.FramesPerSecond is < 1 or > 50)
+        if (request.FramesPerSecond is < 1 or > 50 || !double.IsFinite(rate))
         {
-            throw Refused("fps", string.Create(CultureInfo.InvariantCulture, $"a film has 1 to 50 frames a second; got {request.FramesPerSecond}"), "20 is smooth and small");
+            throw Refused("fps", string.Create(CultureInfo.InvariantCulture, $"a film has 1 to 50 frames a second; got {rate:G4}"), "20 is smooth and small");
         }
 
         var seconds = playback.Seconds / request.Speed;
-        var frames = Math.Ceiling(seconds * request.FramesPerSecond) + 1.0;
+        var frames = Math.Ceiling((seconds * rate) - 1e-9) + 1.0;
 
-        if (frames > FilmRequest.MostFrames)
+        if (frames > FilmRequest.MostFrames || rate < 1.0)
         {
             throw Refused(
                 "speed",
-                string.Create(CultureInfo.InvariantCulture, $"at that speed the film runs {seconds:G4} s and has {frames:N0} frames, more than {FilmRequest.MostFrames}"),
+                string.Create(CultureInfo.InvariantCulture, $"at that speed the film runs {seconds:G4} s, which is {seconds * Math.Max(rate, 1.0):N0} frames and more than {FilmRequest.MostFrames}"),
                 "play it faster, or with fewer frames a second");
         }
 
         // Each from its own place in the film and not from the one before, and the last at the end.
-        return [.. Enumerable.Range(0, (int)frames).Select(k => playback.AtUs(Math.Min((double)k / request.FramesPerSecond, seconds) * request.Speed))];
+        return [.. Enumerable.Range(0, (int)frames).Select(k => playback.AtUs(Math.Min(k / rate, seconds) * request.Speed))];
     }
+
+    /// <summary>Frames a second: what was asked for, or the usual number where a film of them is not too long.</summary>
+    private static double Rate(FlightPlayback playback, FilmRequest request) =>
+        request.FramesPerSecond ?? Math.Min(FilmRequest.UsualRate, (FilmRequest.MostFrames - 1) * request.Speed / playback.Seconds);
 
     /// <summary>Draws the frames and packs them.</summary>
     /// <param name="playback">What is played.</param>
@@ -83,6 +94,8 @@ internal static class Film
     internal static byte[] Shoot(
         FlightPlayback playback, IReadOnlyList<double> instants, FilmRequest request, Func<double, string, byte[]> draw, int width, int height, string comment)
     {
+        var rate = Rate(playback, request);
+
         byte[] Frame(int k) => draw(instants[k], playback.Rate(instants[k], request.Speed));
 
         // From a few frames through the length of it: the ions take every color of the ramp on the way.
@@ -94,7 +107,7 @@ internal static class Film
             k =>
             {
                 // To the hundredth the frame is due, so a rate that does not divide a second does not drift.
-                int Due(int frame) => (int)Math.Round(100.0 * frame / request.FramesPerSecond);
+                int Due(int frame) => (int)Math.Round(100.0 * frame / rate);
 
                 frames[k] = (palette.Index(Frame(k)), k == frames.Length - 1 ? (int)(100 * HeldAtEnd) : Due(k + 1) - Due(k));
             });
@@ -105,7 +118,7 @@ internal static class Film
     /// <summary>What a film was.</summary>
     internal static FilmOutcome Said(FlightPlayback playback, IReadOnlyList<double> instants, FilmRequest request) => new(
         instants.Count,
-        ((instants.Count - 1.0) / request.FramesPerSecond) + HeldAtEnd,
+        ((instants.Count - 1.0) / Rate(playback, request)) + HeldAtEnd,
         instants[0],
         instants[^1],
         [.. playback.Stretches.Select(s => new FilmStretch(s.ToUs, s.UsPerSecond * request.Speed, s.Label))]);

@@ -3192,12 +3192,12 @@ public static class Program
     private static int FilmOf(CommandLine options)
     {
         if (!TryNumberFlag(options, "speed", "a number of times the ordinary speed", out var speed)
-            || !TryWholeFlag(options, "fps", new FilmRequest().FramesPerSecond, 1, 50, out var fps, "a whole number of frames per second"))
+            || !TryWholeFlag(options, "fps", 0, 1, 50, out var fps, "a whole number of frames per second"))
         {
             return (int)ExitCode.ValidationFailure;
         }
 
-        return Picture(options, ionsAt: null, new FilmRequest(speed ?? 1.0, fps));
+        return Picture(options, ionsAt: null, new FilmRequest(speed ?? 1.0, fps > 0 ? fps : null));
     }
 
     /// <summary>What a still and a film have in common: the picture.</summary>
