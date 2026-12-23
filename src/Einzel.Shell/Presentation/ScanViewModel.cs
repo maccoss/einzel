@@ -509,13 +509,8 @@ public sealed class ScanViewModel
         Rows = [.. at.Values];
 
         // What qualifies the answer, in words, once there is one.
-        var qualified = plot.Warnings
-            .Where(w => w.Severity is nameof(WarningSeverity.ValidityViolation) or nameof(WarningSeverity.Qualified) && w.Code != PlotCommand.ModelChangedCode)
-            .Select(w => WarningWords.Of(w.Code)?.Text ?? w.Message)
-            .Distinct(StringComparer.Ordinal);
-
         Say(status ?? string.Join(". ", [
-            plot.Notes[0] + (plot.ModelChanged ? " - the model has been edited since" : string.Empty), .. qualified]));
+            plot.Notes[0] + (plot.ModelChanged ? " - the model has been edited since" : string.Empty), .. plot.QualifiedBy()]));
     }
 
     private void Say(string status)
