@@ -96,6 +96,17 @@ public sealed record PlotOutcome
     [System.Text.Json.Serialization.JsonIgnore]
     public bool ModelChanged => Warnings.Any(w => w.Code == PlotCommand.ModelChangedCode);
 
+    /// <summary>What qualifies the plot, each once and in words, but for the model having changed.</summary>
+    /// <returns>A sentence or two for each.</returns>
+    /// <remarks>Here for the window, which may not reach the record a stored warning is read into.</remarks>
+    public IReadOnlyList<string> QualifiedBy() =>
+    [
+        .. Warnings
+            .Where(w => w.Severity is nameof(WarningSeverity.ValidityViolation) or nameof(WarningSeverity.Qualified) && w.Code != PlotCommand.ModelChangedCode)
+            .Select(w => WarningWords.Of(w.Code)?.Text ?? w.Message)
+            .Distinct(StringComparer.Ordinal),
+    ];
+
     /// <summary>The stored document it was read from.</summary>
     public required string SourcePath { get; init; }
 
