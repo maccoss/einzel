@@ -621,14 +621,15 @@ voltage gives it. That is a search, and it needs no second model and no study fi
 
 ```
 $ einzel optimize models/einzel-lens.json --parameter centerPotential --from 300 --to 700 --figure axisCrossing --target 100
-centerPotential          587.27679 +/- 0.0279 V
-axisCrossing             100.003 mm (asked for 100)
+centerPotential          587.28758 +/- 0.00999 V
+axisCrossing             99.9999 mm (asked for 100)
 ...
 wrote results\einzel-lens-best-centerPotential-axisCrossing.optimize.json
 wrote results\einzel-lens-best-centerPotential-axisCrossing.optimize.manifest.json
 ```
 
-It looks at fifteen voltages spread over the range and then closes in on the best of them. The `+/-` is how
+It looks at fifteen voltages spread over the range and then closes in between the two
+that 100 mm lies between. The `+/-` is how
 closely it closed in, and not how well the lens is known: the warning it prints says that the mesh is not in it.
 Leave `--target` out and it finds where the figure is smallest, or with `--sense maximize` largest. In the
 window this is **Find best**, beside **Scan**, with a button that puts the answer in the model.
