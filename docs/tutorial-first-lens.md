@@ -614,6 +614,25 @@ To see it as a graph, `einzel render plot results/focus-vs-voltage.scan.json` dr
 `--parameter`, `--from`, `--to` and `--figure`, and writes the study for you, which is what the
 window's **Scan** tab does.
 
+### The question the other way round
+
+A scan says what each voltage does. More often you know what you want - the focus at 100 mm - and ask which
+voltage gives it. That is a search, and it needs no second model and no study file:
+
+```
+$ einzel optimize models/einzel-lens.json --parameter centerPotential --from 300 --to 700 --figure axisCrossing --target 100
+centerPotential          587.27679 +/- 0.0279 V
+axisCrossing             100.003 mm (asked for 100)
+...
+wrote results\einzel-lens-best-centerPotential-axisCrossing.optimize.json
+wrote results\einzel-lens-best-centerPotential-axisCrossing.optimize.manifest.json
+```
+
+It looks at fifteen voltages spread over the range and then closes in on the best of them. The `+/-` is how
+closely it closed in, and not how well the lens is known: the warning it prints says that the mesh is not in it.
+Leave `--target` out and it finds where the figure is smallest, or with `--sense maximize` largest. In the
+window this is **Find best**, beside **Scan**, with a button that puts the answer in the model.
+
 Other study kinds use the same file shape: `einzel sweep` (tolerance Monte Carlo
 over declared parameters), `einzel optimize` (Nelder-Mead or CMA-ES) and
 `einzel boundary` (bisection onto a boundary).
@@ -660,12 +679,13 @@ form, which is the best kind of expectation when one exists.
 
 ```
 $ einzel verify
+ok   results\einzel-lens-best-centerPotential-axisCrossing.optimize.manifest.json
 ok   results\einzel-lens.manifest.json
 ok   results\focus-vs-voltage.scan.manifest.json
 STALE results\lens-focus.manifest.json
        the model has been edited since this result was computed, so it answers a question about a geometry that no longer exists
 
-2 of 3 results still stand
+3 of 4 results still stand
 ```
 
 `verify` exits with code 1 when anything is stale, so a script can branch on it.
@@ -680,11 +700,12 @@ $ einzel run models/lens-focus.json
 final x       129.115873 mm
 ...
 $ einzel verify
+ok   results\einzel-lens-best-centerPotential-axisCrossing.optimize.manifest.json
 ok   results\einzel-lens.manifest.json
 ok   results\focus-vs-voltage.scan.manifest.json
 ok   results\lens-focus.manifest.json
 
-3 of 3 results still stand
+4 of 4 results still stand
 ```
 
 `einzel report` writes one self-contained HTML page describing every run: the
@@ -694,11 +715,12 @@ interval, the warnings, and the files written.
 ```
 $ einzel report
 ok       results\lens-focus.manifest.json                2 number(s), 0 warning(s)
+study    results\einzel-lens-best-centerPotential-axisCrossing.optimize.manifest.json  0 number(s), 0 warning(s)
 study    results\focus-vs-voltage.scan.manifest.json     0 number(s), 0 warning(s)
 ok       results\einzel-lens.manifest.json               2 number(s), 0 warning(s)
 
-3 of 3 run(s) still stand; 1 study answer(s) this page does not draw
-  [Advisory] report.study-not-rendered: 1 stored answer(s) here belong to studies rather than runs - a sweep, scan, optimization or boundary search - and this report does not draw that kind yet. They are complete, and readable through the study verbs' own `--json`
+4 of 4 run(s) still stand; 2 study answer(s) this page does not draw
+  [Advisory] report.study-not-rendered: 2 stored answer(s) here belong to studies rather than runs - a sweep, scan, optimization or boundary search - and this report does not draw that kind yet. They are complete, and readable through the study verbs' own `--json`
 ...\lens-tutorial\report.html
 ```
 
@@ -708,7 +730,7 @@ carries a `CONVERGENCE_ORDER_BELOW_NOMINAL` warning (the scan in step 10 shows o
 On the Linux build machine the `lens-focus` row reads `1 warning(s)`.
 
 Open `report.html` in a browser. The advisory is about this build, not your model:
-the report does not yet draw scan tables, so the scan appears as a stub and its
+the report does not yet draw studies, so the scan and the search appear as stubs, and the scan's
 numbers stay in `results/focus-vs-voltage.scan.json` (or `einzel scan --json`).
 `einzel project` gives a one-screen summary of which models have current results.
 
