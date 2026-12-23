@@ -286,11 +286,10 @@ public static class ResultsCommand
             : [new ValidityWarning(
                 "results.no-envelope",
                 $"{missing.Count} of {classes.Sum(c => c.Figures.Count)} figures are not "
-                + "reported here, because this build computes them only as bare numbers for "
-                + "a study to rank by and has no GRD-1 envelope for them: "
-                + string.Join(", ", missing)
-                + ". They are obtainable through 'einzel sweep' and 'einzel optimize', "
-                + "without an uncertainty",
+                + "reported here, because there is no uncertainty to report with them - this "
+                + "model does not produce them, or they are worked out only as single numbers "
+                + "for a scan or an optimization to compare: "
+                + string.Join(", ", missing),
                 WarningSeverity.Provenance),
                 .. hasCloud
                     ? Array.Empty<ValidityWarning>()

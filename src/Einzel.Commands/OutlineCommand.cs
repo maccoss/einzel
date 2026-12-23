@@ -373,6 +373,21 @@ public static class OutlineCommand
         return string.Empty;
     }
 
+    /// <summary>A value in SI, said in the unit the document declares for it.</summary>
+    /// <param name="si">The value, in SI.</param>
+    /// <param name="declaredUnit">The unit the document declares.</param>
+    /// <returns>The value in that unit, or null when the unit is not one the registry knows.</returns>
+    /// <remarks>
+    /// A calculated length declared in millimeters is read in millimeters, beside the ones it
+    /// was calculated from, and not as 0.012 of a meter.
+    /// </remarks>
+    public static double? InDeclaredUnit(double si, string? declaredUnit) =>
+        !string.IsNullOrWhiteSpace(declaredUnit)
+        && UnitRegistry.TryResolve(declaredUnit, out var definition)
+        && definition is not null
+            ? si / definition.SiFactor
+            : null;
+
     /// <summary>The bounds a parameter declares, as a person reads them.</summary>
     /// <param name="parameter">The parameter.</param>
     /// <returns>A phrase, or null when it declares no bounds.</returns>
@@ -385,7 +400,11 @@ public static class OutlineCommand
     {
         ArgumentNullException.ThrowIfNull(parameter);
 
-        var unit = string.IsNullOrWhiteSpace(parameter.Unit) ? string.Empty : $" {parameter.Unit}";
+        // A plain number's unit is written "1" in the document and is nothing to a reader:
+        // "4 to 128 1" is two numbers and a stray one.
+        var unit = parameter.Unit is null or "1" || string.IsNullOrWhiteSpace(parameter.Unit)
+            ? string.Empty
+            : $" {parameter.Unit}";
 
         // Invariant, and said so at the site rather than left to the build flag: the CLI runs
         // globalization-invariant, but the shells turn that off because a window cannot run

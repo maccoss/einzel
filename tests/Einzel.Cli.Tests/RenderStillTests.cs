@@ -71,7 +71,7 @@ public sealed class RenderStillTests(ITestOutputHelper output) : IDisposable
         Assert.Equal((1400, 500), (width, height));
 
         var scene = ViewportCommand.Execute(model);
-        var matrix = Framing.Measure(scene, -32.0, 24.0).Matrix((double)width / height);
+        var matrix = Framing.Measure(scene, ViewportPicture.Views["iso"].Azimuth, ViewportPicture.Views["iso"].Elevation).Matrix((double)width / height);
 
         foreach (var cap in scene.Conductors.Where(c => c.Name == "cap"))
         {

@@ -43,43 +43,46 @@ public sealed class ParameterRow(ParameterOutline outline)
     /// <summary>Whether a person may type into it.</summary>
     public bool Editable { get; } = outline.Editable;
 
-    /// <summary>What it currently works out to, with its unit.</summary>
+    /// <summary>What a calculated parameter currently comes to, in the unit it is declared in.</summary>
     /// <remarks>
-    /// <para>
-    /// Shown for a derived parameter especially: a reader wants to see both that the rod
-    /// radius <em>is</em> <c>inscribedRadius * rodRatio</c> and what that came to.
-    /// </para>
-    /// <para>
-    /// <b>With the SI unit spelled out rather than the word "SI".</b> §16 asks for units
-    /// on every field and GRD-1's habit is that a value never appears without one,
-    /// because unit ambiguity is the commonest source of silent wrongness. "0.007 SI"
-    /// leaves a reader to work out which SI unit a given row is in, which for a tree
-    /// mixing lengths, voltages and dimensionless ratios is exactly the inference the
-    /// format exists to remove.
-    /// </para>
+    /// In the column a typed value would be in, with its unit beside it, so a calculated
+    /// length reads in the same millimeters as the lengths it was calculated from. It was
+    /// shown in SI - "0.012 m" under a box holding 5 in mm - which is right and is a
+    /// conversion for the reader to do. SI only where the declared unit is not known.
     /// </remarks>
-    public string Resolved { get; } = outline.ResolvedSi is { } si
-        ? si.ToString("G6", CultureInfo.InvariantCulture) + SiUnit(outline.Unit)
-        : string.Empty;
+    public string Calculated { get; } = outline.Editable || outline.ResolvedSi is not { } si
+        ? string.Empty
+        : OutlineCommand.InDeclaredUnit(si, outline.Unit) is { } declared
+            ? declared.ToString("G6", CultureInfo.InvariantCulture)
+            : si.ToString("G6", CultureInfo.InvariantCulture) + SiUnit(outline.Unit);
 
-    /// <summary>The line under the row: a derived parameter's expression, or a free one's bounds.</summary>
-    /// <remarks>
-    /// <para>
-    /// For the cross-platform window, which shows a row as two lines rather than five
-    /// columns, so the tree fits beside the viewport. A derived parameter's value cell holds
-    /// no number - there is nothing to type there - so this line carries both what it is
-    /// over and what that came to, which is the pair a reader needs in order to know which
-    /// knob to turn.
-    /// </para>
-    /// <para>
-    /// A free parameter's resolved value is left off it: <c>4 kV</c> beside <c>4000 V</c>
-    /// says the same thing twice, and a second line on every row teaches the eye to skip
-    /// the line that matters on the derived ones.
-    /// </para>
-    /// </remarks>
-    public string Detail => Editable
-        ? Bounds
-        : "= " + Shown + (Resolved.Length > 0 ? "  →  " + Resolved : string.Empty);
+    /// <summary>The unit as it is shown: nothing for a plain number, which the format writes as 1.</summary>
+    public string UnitShown => Unit == "1" ? string.Empty : Unit;
+
+    /// <summary>The name in words.</summary>
+    public string Label { get; } = Words.Of(outline.Name);
+
+    /// <summary>The line under the row: a calculated parameter's expression, or a free one's bounds.</summary>
+    public string Detail => Editable ? Bounds : "= " + Shown;
+
+    /// <summary>What somebody pointing at the row, or typing in it, is told: the name as the document has it, and what it means.</summary>
+    public string About => Name + (Description.Length > 0 ? " - " + Description : string.Empty);
+
+    /// <summary>Whether a search finds the row, by its name, the name in words, or what it means.</summary>
+    /// <param name="text">What was typed; every word of it has to be found.</param>
+    /// <returns>True where it does, and for an empty search.</returns>
+    public bool Matches(string? text) => Finds(text, described: true);
+
+    /// <summary>Whether a search finds the row by its name alone.</summary>
+    /// <param name="text">What was typed.</param>
+    /// <returns>True where every word of it is in the name.</returns>
+    public bool IsNamed(string? text) => Finds(text, described: false);
+
+    private bool Finds(string? text, bool described) =>
+        (text ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word =>
+            Name.Contains(word, StringComparison.OrdinalIgnoreCase)
+            || Label.Contains(word, StringComparison.OrdinalIgnoreCase)
+            || (described && Description.Contains(word, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>What a screen reader says about the row's value box beyond its name.</summary>
     /// <remarks>
@@ -155,6 +158,8 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
 {
     private readonly ShellSession _session;
     private string _status = string.Empty;
+    private string _search = string.Empty;
+    private bool _showCalculated;
     private bool _valid;
 
     /// <summary>Opens the tree over a session.</summary>
@@ -174,6 +179,52 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
 
     /// <summary>The parameters, in document order.</summary>
     public ObservableCollection<ParameterRow> Parameters { get; } = [];
+
+    /// <summary>The parameters listed: those a search finds, calculated ones only when asked for.</summary>
+    /// <remarks>
+    /// A device has as many calculated parameters as free ones, and nothing can be typed into
+    /// them, so they are left out until <see cref="ShowCalculated"/> - but a search looks
+    /// through all of them, since somebody looking for a name wants to be told where it is.
+    /// </remarks>
+    public ObservableCollection<ParameterRow> Listed { get; } = [];
+
+    /// <summary>What is typed in the search box.</summary>
+    public string Search
+    {
+        get => _search;
+        set
+        {
+            _search = value ?? string.Empty;
+            List();
+        }
+    }
+
+    /// <summary>Whether calculated parameters are listed without being searched for.</summary>
+    public bool ShowCalculated
+    {
+        get => _showCalculated;
+        set
+        {
+            _showCalculated = value;
+            List();
+        }
+    }
+
+    /// <summary>How many of the parameters are listed, and which are not.</summary>
+    public string ListedText
+    {
+        get
+        {
+            var calculated = Parameters.Count(p => !p.Editable);
+
+            return string.IsNullOrWhiteSpace(_search)
+                ? $"{Parameters.Count - calculated} settings"
+                    + (calculated > 0 ? $", {calculated} calculated from them" : string.Empty)
+                : Listed.Count == 0
+                    ? $"nothing matches '{_search.Trim()}'"
+                    : $"{Listed.Count} of {Parameters.Count} match";
+        }
+    }
 
     /// <summary>What the journal says has happened, one line per entry.</summary>
     public ObservableCollection<string> Journal { get; } = [];
@@ -252,7 +303,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
 
         if (!row.Editable)
         {
-            Status = $"{row.Name} is derived, so its value is its expression's - "
+            Status = $"{row.Name} is calculated, so its value is its expression's - "
                 + $"set one of the parameters in {row.Shown}";
 
             return ParameterEdit.Refused;
@@ -349,13 +400,14 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
             Parameters.Add(new ParameterRow(parameter));
         }
 
+        List();
+
         RefreshHistory();
 
         Valid = outline.Valid;
 
         Status = outline.Valid
-            ? $"{outline.Name ?? "(unnamed)"} - schema {outline.SchemaVersion}, "
-                + $"{outline.Parameters.Count} parameters"
+            ? "Ready. Type a value and press Enter to change the model."
             : string.Join(
                 "; ", outline.Errors.Select(e => $"{e.Path}: {e.Constraint}"));
     }
@@ -383,6 +435,24 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         }
 
         Changed(nameof(CanUndo));
+    }
+
+    private void List()
+    {
+        Listed.Clear();
+
+        var searching = !string.IsNullOrWhiteSpace(_search);
+
+        // By name first: a description says what a setting is measured against, so the word for
+        // one setting is in the descriptions of others.
+        foreach (var row in Parameters
+            .Where(p => searching ? p.Matches(_search) : p.Editable || _showCalculated)
+            .OrderBy(p => searching && !p.IsNamed(_search)))
+        {
+            Listed.Add(row);
+        }
+
+        Changed(nameof(ListedText));
     }
 
     private void Changed(string property) =>

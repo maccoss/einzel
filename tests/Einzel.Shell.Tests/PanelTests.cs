@@ -62,6 +62,13 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.EndsWith(" us", flight.Value, StringComparison.Ordinal);
         Assert.False(results.Tainted);
         Assert.Contains(results.Rows, r => r is FigureClassHeader);
+
+        // Everything measured, then everything that was not, with its reason.
+        var present = results.Rows.OfType<FigureRow>().Select(f => f.Present).ToList();
+
+        Assert.Contains(false, present);
+        Assert.Equal(present.OrderByDescending(p => p), present);
+        Assert.All(results.Rows.OfType<FigureRow>().Where(f => !f.Present), f => Assert.NotEmpty(f.Uncertainty));
         Assert.Contains(session.Actions, a => a.Command == $"einzel run {session.Journal.ModelPath}");
     }
 

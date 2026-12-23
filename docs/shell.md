@@ -1735,6 +1735,32 @@ at twice the tab's width in device pixels so it stays sharp when the panel is wi
 that turns under the mouse would need the window's own viewport to draw a picture that is not an
 instrument, which it does not do. Looked at in a live window on the einzel lens.
 
+### The window in the words of somebody looking at an instrument
+
+Opened as a newcomer would open it (2026-12-22), the window worked and spoke like a command line.
+Its heading was a path, its status `einzel render section C:\...\lens.json`, its first tab an
+empty journal, and its results began with three rows saying what the run had not produced.
+
+- **The heading and the status say what is in the picture** (`Words`): "einzel-lens.json, 3
+  electrodes" and "Of 24 ions drawn, 13 reached the detector, 11 were lost." The commands are where
+  they were, on the Journal tab, which is last now; **Undo** is in the toolbar and on Ctrl+Z.
+- **The settings** are named in words (`boreRadius` is "bore radius"), found by a search over
+  names and meanings, and explained under the list while one is being typed into. Calculated
+  values are left out until **show calculated** or a search asks for them, and are shown in the
+  unit they are declared in: 12 mm, where it said 0.012 m under a box in millimeters. A plain
+  number no longer carries the unit 1.
+- **Results** list everything with a number first and everything without one after, still with
+  the reason for each: nothing is hidden, and nothing that is absent comes before what was
+  measured.
+- **Side, Top and End are turned to the way the instrument runs** (`ViewportPicture.ViewsFor`).
+  Side was a fixed axis, and on the Ion Processor, which is built along z, it showed the end plate.
+  An instrument runs along z where its metal reaches half as far again along z as along x; a
+  cross-section's drawn depth does not count. `render still --view` keeps its fixed axes.
+- **3D and Top look down.** They had looked up from underneath since the first viewport, and
+  every test of a view compared pictures made with the same matrix (`docs/rendering.md`).
+- **The controls on the white side use the light theme.** The cutting plane's chooser wrote in
+  white on pale gray.
+
 ### The session moved, and the window stopped going around it
 
 The first Avalonia window called `ViewportCommand` and `OutlineCommand` itself. That drew the

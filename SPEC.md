@@ -3899,6 +3899,13 @@ outline at both ends of its drawn depth is drawn as a line in the conductor's ow
 darkened, so end-on an electrode is its outline (`ViewportRimTests`; not looked at in a live
 window).
 
+**The window in plain words, 2026-12-22.** Opened as a newcomer would, it read like a command line;
+its headings, status, settings and results are reworked (`docs/shell.md`, `WordsTests`), Side, Top and
+End follow the way the instrument runs, and `iso` and `top` look down, where they had looked up from
+underneath (`NamedViewTests`). **Still in the way of a newcomer**: a window opened with no model is
+blank; solid metal hides the ions until it is cut or made translucent, and grounded metal made
+translucent all but disappears; and a warning is shown by its code.
+
 **Plots and scans, 2026-12-20.** A run's arrival times and landing pattern and a scan's curve are
 drawn, in the window and by `einzel render plot`, from what is stored, with the codes that qualify
 the run written on the plot. Nothing here drew a peak before: the figures in the documentation came

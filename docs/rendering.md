@@ -1213,8 +1213,10 @@ with the conductor named, so a number read off the picture can be read off the d
 **What drawing it found.** The shared `Framing` with a positive elevation puts the camera
 *below* the plane - a point higher in y is farther from it. For closed conductors in the viewport
 that is invisible; for a height field it hid every hill behind the surface and showed the pits as
-plateaus, which is how it was noticed. The surface's views use a negative elevation; whether the
-viewport's iso is meant to look from below is not settled here.
+plateaus, which is how it was noticed. The surface's views use a negative elevation. The
+viewport's `iso` and `top` had the positive one, and looked up at every instrument from
+underneath until 2026-12-22: of a roof over a floor, `top` drew the floor. Both look down now
+(`NamedViewTests`).
 
 **Not built.** The view in the interactive window - the composition is a list of `PictureLayer`s
 and the window already uploads those, so it is a matter of the shell taking per-vertex colors and

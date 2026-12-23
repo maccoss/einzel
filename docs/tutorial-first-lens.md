@@ -154,7 +154,7 @@ einzel-lens  schema 0.3
   centerPotential      500                              V         -20000 to 20000 V
   beamEnergy           1000                             V         1 to 100000 V
   launchRadius         1                                mm        0 to 40 mm
-  cellsPerRadius       24                               1         4 to 128 1
+  cellsPerRadius       24                               1         4 to 128
   outerRadius          boreRadius + wallThickness       mm        (derived)
   centerStart          entranceLength + gap             mm        (derived)
   centerEnd            centerStart + centerLength       mm        (derived)

@@ -47,22 +47,22 @@ sixty electrodes to draw. The bottom line says what it is doing; the window stay
 
 What you are looking at, left to right:
 
-- **The parameter tree.** Every number that defines the instrument, with its unit and the range
+- **The settings.** Every number that defines the instrument, with its unit and the range
   it may take: the inscribed radius (4 mm), the rods' x stretch (0.75 mm, the LTQ's), the slits
   (0.125 mm half-height in each x rod), the three section lengths, the RF amplitude (257 V) and
   frequency (1 MHz), the resonance-ejection excitation (0.4213 MHz, off), the end lenses (20 V),
-  the dynodes (-15 kV). Parameters below the line marked *derived* are worked out from the others
-  and shown with their formula; you change the ones above it. Hover over a name for what it
-  means.
+  the dynodes (-15 kV). There are a lot of them: type a word into **Find a setting** - `slot`,
+  say - to list the ones it is about. Point at one, or start typing in it, to see what it means.
+  **show calculated** adds the values worked out from the others, each with its formula.
 - **The viewport.** The instrument in 3-D, its field, and the ions.
-- **The panels**: Journal, Results, Scan, Regime, Sequence, Project and Extensions.
+- **The panels**: Results, Scan, Surface, Regime, Sequence, Project, Extensions and Journal.
 
 ## 3. Look at it
 
-![The trap from the iso view](figures/guide-lit-iso.png)
+![The trap in the 3D view](figures/guide-lit-iso.png)
 
-The view buttons above the viewport turn the camera: **Iso** (the view above), **Side**, **Top**,
-**Front**, and **Fit** to fit the instrument in the window again. With the mouse:
+The view buttons above the viewport turn the camera: **3D** (the view above), **Side**, **Top**,
+**End**, and **Fit** to fit the instrument in the window again. With the mouse:
 
 - **Click** an electrode to see its name and what it holds, and to hide it: the housing and the
   shields are in the way of the rods. **Show all** brings everything back.
@@ -101,7 +101,8 @@ ion:
 
 ### The field in cross-section
 
-Press **Side** to look straight down the trap's axis, keep **See through metal** on, and zoom in
+Press **Side** to look straight down the trap's axis - with its two dynodes this instrument is
+longer across than along - then keep **See through metal** on, and zoom in
 on the middle with the wheel. This is the view to read the field in:
 
 ![The trap's cross-section, zoomed in](figures/guide-lit-cross-section.png)
@@ -240,7 +241,7 @@ einzel outline linear-ion-trap-3d.json --set rfAmplitude=918.3
 einzel outline linear-ion-trap-3d.json --set exciteAmplitude=13.5
 ```
 
-with the full path to your model. **Undo last edit** walks back one edit at a time. The commands
+with the full path to your model. **Undo** in the toolbar, or Ctrl+Z, walks back one edit at a time. The commands
 are the point: you can paste them into a terminal, put them in a script, or hand the session to an
 AI agent, which uses the same commands, and it will reproduce what you did.
 

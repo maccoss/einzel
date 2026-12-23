@@ -10228,3 +10228,33 @@ Two findings from Stage 1 that bear on the spec:
   **One ion made a width read 2,736 ns**: it had left through the slot 11 ms before the pulse and was
   counted in the peak. `analyze.py` sets such ions aside and counts them. Hand-run studies, in no test;
   `tools/ion-processor-cycle/README.md`.
+
+- **The window says what is in the picture, and Top looks down.** Opened as a newcomer would, the
+  window worked and read like a command line: a path for a heading, a command for a status, an
+  empty journal in front, lengths typed in mm echoed in meters, a stray unit "1", 74 settings with
+  no search, and results that began with what the run had not produced. All of that is words and
+  order, and is in `Words` and the view models, with tests.
+
+  **Three were mistakes.** `iso` and `top` looked up at every instrument from underneath, in the
+  window and in every still, since the first viewport: the direction toward the viewer is
+  (cos e sin a, -sin e, cos e cos a), so 24 and 90 degrees are below. It had been noticed when the
+  potential surface was built and written down as "not settled". Of a red roof over a blue floor
+  `top` drew the floor. No test could see it, since each asked the view for a matrix and compared
+  pictures made with that matrix; `NamedViewTests` asks which of two plates is nearer the eye.
+  Every published picture made with `--view iso` or `top` was from below, and the linear ion trap
+  guide's are redrawn. Second, Side was a fixed axis, which on an instrument built along z is its
+  end: the window's Side, Top and End follow the instrument now, and `render still --view` keeps
+  its fixed ones. Third, the cutting plane's chooser was white on pale gray.
+
+  Thirteen deliberate breaks, **five of them not caught at first**: a cross-section's drawn depth
+  counted as its length (the trap in the test is not drawn deep enough to matter; the test
+  stretches it), and four about units and the order of results, which had no test.
+
+  **A review found four faults, all fixed.** A flight the integrator gave up on was said to be still in
+  flight, which is what a trap that works says: a path carries whether the calculation stopped
+  (`TrajectoryPath.GaveUp`), and the window says so. The shortcuts asked only that Control was held,
+  and Windows reports AltGr as Control and Alt, so an accented letter could open a file dialog, and
+  Ctrl+Shift+Z undid (`Shortcuts`). The explanation of a setting stayed up after Enter, its box having
+  gone with its row. And a setting named with a letter outside the Latin alphabet lost it. The keys were
+  driven through the real window at the toolkit's input, since posted Windows messages carry no
+  modifier. Eight deliberate breaks, each failing a test.

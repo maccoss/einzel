@@ -300,7 +300,7 @@ public sealed partial class DetectorPlanesTests
 
         var (width, height, rgb) = RenderStillTests.Decode(File.ReadAllBytes(png));
         var scene = ViewportCommand.Execute(model);
-        var matrix = Framing.Measure(scene, -32.0, 24.0).Matrix((double)width / height);
+        var matrix = Framing.Measure(scene, ViewportPicture.Views["iso"].Azimuth, ViewportPicture.Views["iso"].Elevation).Matrix((double)width / height);
         var crosses = ViewportPicture.StopCrosses(scene, matrix, width, height);
         var (gr, gg, gb) = ViewportPicture.Arrived;
         var green = (R: (int)Math.Round(gr * 255), G: (int)Math.Round(gg * 255), B: (int)Math.Round(gb * 255));
@@ -393,7 +393,7 @@ public sealed partial class DetectorPlanesTests
 
         var (width, height, rgb) = RenderStillTests.Decode(File.ReadAllBytes(png));
         var scene = ViewportCommand.Execute(model);
-        var matrix = Framing.Measure(scene, -32.0, 24.0).Matrix((double)width / height);
+        var matrix = Framing.Measure(scene, ViewportPicture.Views["iso"].Azimuth, ViewportPicture.Views["iso"].Elevation).Matrix((double)width / height);
 
         // Sixteenths of a turn, off the facets' corners and off the axes the cross lies on.
         for (var k = 0; k < 16; k++)
