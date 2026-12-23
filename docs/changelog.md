@@ -10376,7 +10376,8 @@ Two findings from Stage 1 that bear on the spec:
 
   **One code turned out to be two things.** `TRAJECTORY_INCOMPLETE` is an ion that ended elsewhere, which may be
   the answer, and a calculation that gave up, which is not one; the words go by its severity. A second review found another: how the
-  mesh for the packet's own charge compares with what it should be was said in the same neutral sentence when it made the result wrong. The test that holds the
+  mesh for the packet's own charge compares with what it should be was said in the same neutral sentence when it made the result wrong. The advice given with it was then wrong for half its cases: "or more ions"
+  helps a mesh that is too fine and makes one that is too coarse worse, so it says to use the number of nodes the message gives. The test that holds the
   table to the codes reads `docs/warning-codes.md`, which another test already holds to the source.
 
 - **The window finds the best value of a setting, and so does one line.** **Find best**, beside **Scan** and with its boxes:
