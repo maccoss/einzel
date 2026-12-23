@@ -334,7 +334,7 @@
         The ions, played. The slider is the whole flight; what is under it says which instant this is and
         how much slower than the ion, which nobody could tell from watching (RND-7).
       -->
-      <StackPanel x:Name="PlayBar" DockPanel.Dock="Bottom" Margin="10,2,10,2" Spacing="2" IsVisible="False">
+      <StackPanel x:Name="PlayBar" DockPanel.Dock="Bottom" Margin="10,2,10,6" Spacing="2" IsVisible="False">
         <DockPanel>
           <Button x:Name="PlayToggle" DockPanel.Dock="Left" Content="Pause" MinWidth="84" HorizontalContentAlignment="Center" Background="#E4E8EC" Foreground="#202830" />
           <Button x:Name="PlayBack" DockPanel.Dock="Left" Content="Step back" Margin="6,0,0,0" Background="#E4E8EC" Foreground="#202830"

@@ -306,7 +306,7 @@ public sealed class FlightPlaybackTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(k == 20 ? 0 : 1, still.IonsInFlight);
 
             // Under the words, where the film has a line the still has not.
-            var from = 3 * 400 * 60;
+            var from = 3 * 400 * StillCommand.StripFor(400, 240);
             var off = rgb.Skip(from).Zip(gif.Frames[k].Rgb.Skip(from), (a, b) => Math.Abs(a - b)).ToList();
 
             output.WriteLine($"frame {k}: {off.Average():F3} levels off on average, {off.Max()} at most");
@@ -316,6 +316,38 @@ public sealed class FlightPlaybackTests(ITestOutputHelper output) : IDisposable
 
         // The ion is not in the same place in two of them, or a film of one still would pass.
         Assert.NotEqual(gif.Frames[0].Rgb.Skip(3 * 400 * 60), gif.Frames[7].Rgb.Skip(3 * 400 * 60));
+    }
+
+    /// <summary>
+    /// The ion is a disk of its energy's color where the picture's own matrix puts it, and the words are in a strip of
+    /// their own above the picture, which nothing drawn reaches.
+    /// </summary>
+    [Fact]
+    public void TheIonIsDrawnWhereItIsAndTheWordsAboveIt()
+    {
+        var model = Model("--from-template", "einzel-lens");
+        var playback = FlightPlayback.Of(ViewportCommand.Execute(model))!;
+        var png = Path.Combine(_root, "at.png");
+        const int width = 500, height = 300;
+        var strip = StillCommand.StripFor(width, height);
+
+        StillCommand.Execute(model, new Einzel.Project.ProjectLayout(_root), "side", width, height, outputPath: png, ionsAtUs: 6.0);
+
+        var (_, _, rgb) = Decode(File.ReadAllBytes(png));
+        (int R, int G, int B) At(int x, int y) => (rgb[3 * ((y * width) + x)], rgb[(3 * ((y * width) + x)) + 1], rgb[(3 * ((y * width) + x)) + 2]);
+
+        var scene = ViewportCommand.Execute(model);
+        var (azimuth, elevation) = ViewportPicture.Views["side"];
+        var matrix = Framing.Measure(scene, azimuth, elevation).Matrix((double)width / (height - strip));
+        var dot = Assert.Single(playback.Dots(6.0, matrix, width, height - strip));
+        var (r, g, b) = At((int)dot.X, strip + (int)dot.Y);
+
+        Assert.InRange(Math.Abs(r - (255.0 * dot.R)) + Math.Abs(g - (255.0 * dot.G)) + Math.Abs(b - (255.0 * dot.B)), 0.0, 12.0);
+
+        // The clock is written small and at the left, and the rest of the strip is bare.
+        Assert.InRange(strip, 20, height / 3);
+        Assert.Contains(Enumerable.Range(0, strip * width), p => p % width < width / 2 && At(p % width, p / width).R < 80);
+        Assert.All(Enumerable.Range(0, strip * width).Where(p => p % width >= width / 2), p => Assert.Equal((255, 255, 255), At(p % width, p / width)));
     }
 
     /// <summary>What cannot be drawn or filmed is refused at the flag it was asked with.</summary>
