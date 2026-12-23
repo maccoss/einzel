@@ -56,8 +56,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["probe"] = [Model, "--at-mm", "0,0,0"],
         ["run"] = [Model, "--progress", "0"],
         ["sweep"] = ["{root}/studies/sweep.json", "--dry-run"],
-        [LegacySpelling.OptimizeVerb] = ["{root}/studies/optimize.json", "--dry-run"],
-        ["optimize"] = ["{root}/studies/optimize.json", "--dry-run"],
+        [LegacySpelling.OptimizeVerb] = [Model, "--parameter", "turningDepth", "--from", "45", "--to", "55", "--figure", "flightTime", "--dry-run"],
+        ["optimize"] = [Model, "--parameter", "turningDepth", "--from", "45", "--to", "55", "--figure", "flightTime", "--dry-run"],
         ["scan"] =
         [
             Model, "--parameter", "turningDepth", "--from", "45", "--to", "55",
@@ -146,6 +146,10 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["from"] = ("45", "45mm"),
         ["to"] = ("55", "high"),
         ["points"] = ("2", "2.5"),
+        ["look"] = ("5", "2"),
+        ["tries"] = ("60", "few"),
+        ["sense"] = ("maximize", "upward"),
+        ["target"] = ("20", "20us"),
         ["figure"] = ("flightTime", null),
         ["of"] = ("landing", "spectrum"),
         ["bins"] = ("10", "many"),

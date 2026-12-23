@@ -1,0 +1,191 @@
+using Einzel.Core.Errors;
+using Einzel.Core.Model;
+using Einzel.Core.Results;
+using Einzel.Sweeps;
+
+namespace Einzel.Sweeps.Tests;
+
+/// <summary>A search that looks over its whole range first, and one for a value, on functions whose answers are arithmetic.</summary>
+public sealed class OptimizerLookTests
+{
+    private static ModelDocument Model(params (string Name, double Value)[] parameters) => new()
+    {
+        SchemaVersion = "0.2",
+        Name = "surrogate",
+        Parameters = parameters.ToDictionary(
+            p => p.Name, p => new ParameterDocument { Value = p.Value, Unit = "1", Minimum = 0.0, Maximum = 10.0 }, StringComparer.Ordinal),
+        Ion = new IonDocument { MassToCharge = new QuantityValue(500.0, "Da"), ChargeNumber = 1 },
+        Source = new SourceDocument
+        {
+            Position = new VectorValue([0.0, 0.0, 0.0], "mm"),
+            Direction = new DirectionValue([1.0, 0.0, 0.0]),
+            AccelerationPotential = new QuantityValue(100.0, "V"),
+        },
+        Fields = [new FieldDocument { Type = "fieldFree" }],
+        Detector = new DetectorDocument
+        {
+            PlanePoint = new VectorValue([100.0, 0.0, 0.0], "mm"),
+            Normal = new DirectionValue([-1.0, 0.0, 0.0]),
+        },
+        Transport = new TransportDocument { MaximumFlightTime = new QuantityValue(1.0, "ms") },
+    };
+
+    private static OptimizationResult Search(
+        Func<double, double?> of,
+        OptimizationSettings settings,
+        ObjectiveSense sense = ObjectiveSense.Maximize,
+        double from = 1.0,
+        Action<OptimizationTry>? tried = null,
+        CancellationToken stopping = default) => Optimizer.Run(
+            Model(("x", from)), [new DesignVariable("x")], m => of(m.Parameters.Parameters["x"].Value.SiValue), sense, settings: settings, tried: tried, stopping: stopping);
+
+    private static double Of(Measured measured)
+    {
+        var (value, _, _, _) = measured;
+
+        return value.SiValue;
+    }
+
+    private static readonly OptimizationSettings Looking = new() { Look = 11, MaximumEvaluations = 80, Restarts = 0 };
+
+    /// <summary>Of two peaks the higher is found, though the model stands on the lower; without looking, the lower is.</summary>
+    [Fact]
+    public void TheHigherOfTwoPeaksIsFound()
+    {
+        static double? Peaks(double x) => Math.Exp(-Math.Pow(x - 1.3, 2.0)) + (2.0 * Math.Exp(-Math.Pow((x - 7.4) / 0.8, 2.0)));
+
+        Assert.Equal(1.3, Of(Search(Peaks, Looking with { Look = 0 }).Best["x"]), 1e-2);
+
+        var found = Search(Peaks, Looking);
+
+        Assert.Equal(7.4, Of(found.Best["x"]), 1e-2);
+        Assert.Equal(2.0, Of(found.Objective), 1e-3);
+        Assert.True(found.Converged);
+
+        // The model's own place, then the range from end to end, then the search.
+        Assert.Equal(found.Evaluations, found.Tried.Count);
+        Assert.Equal(1.0, found.Tried[0].Parameters["x"]);
+        Assert.Equal(Enumerable.Range(0, 11).Select(k => (double)k), found.Tried.Skip(1).Take(11).Select(t => t.Parameters["x"]));
+        Assert.All(found.Tried, t => Assert.Equal(Peaks(t.Parameters["x"]), t.FigureOfMerit));
+        Assert.All(found.Tried.Skip(12), t => Assert.InRange(t.Parameters["x"], 6.0, 9.0));
+    }
+
+    /// <summary>However many are looked at together, the search is the same one.</summary>
+    [Fact]
+    public void TheAnswerDoesNotDependOnHowManyRunAtOnce()
+    {
+        static double? Bumpy(double x) => Math.Sin(3.0 * x) + (0.1 * x);
+
+        var one = Search(Bumpy, Looking with { MaxParallelism = 1 });
+        var many = Search(Bumpy, Looking with { MaxParallelism = 8 });
+
+        Assert.Equal(one.Tried.Select(t => (t.Parameters["x"], t.FigureOfMerit)), many.Tried.Select(t => (t.Parameters["x"], t.FigureOfMerit)));
+        Assert.Equal(Of(one.Best["x"]), Of(many.Best["x"]));
+    }
+
+    /// <summary>
+    /// Where the figure is as good all along a stretch the middle of it is given, with the stretch as the
+    /// interval; equal places with a peak between them are not a stretch, and the peak is climbed.
+    /// </summary>
+    [Fact]
+    public void TheMiddleOfAFlatTopIsGiven()
+    {
+        // One at each of 3, 4, 5, 6 and 7, and falling away outside; and one alone at 0, which comes first.
+        var flat = Search(x => x is >= 2.6 and <= 7.4 or 0.0 ? 1.0 : 0.2, Looking);
+
+        Assert.Equal(5.0, Of(flat.Best["x"]));
+        Assert.Equal((3.0, 7.0), (flat.Best["x"].Uncertainty.LowerSi, flat.Best["x"].Uncertainty.UpperSi));
+        Assert.Contains(flat.Warnings, w => w.Code == "optimizer.flat");
+        Assert.Equal(13, flat.Evaluations);
+
+        var between = Search(x => -Math.Pow(x - 4.5, 2.0), Looking);
+
+        Assert.Equal(4.5, Of(between.Best["x"]), 1e-6);
+        Assert.DoesNotContain(between.Warnings, w => w.Code == "optimizer.flat");
+    }
+
+    /// <summary>A value is come as near to as the figure goes, from either side, and the figure reported is the figure.</summary>
+    [Theory]
+    [InlineData(20.0, 7.36806, false)] // the cube root of 400
+    [InlineData(0.05, 1.0, false)]
+    [InlineData(60.0, 10.0, true)]
+    [InlineData(-1.0, 0.0, true)]
+    public void ATargetIsComeNearTo(double target, double at, bool missed)
+    {
+        var found = Search(x => x * x * x / 20.0, Looking with { Target = target }, from: 4.0);
+
+        Assert.Equal(at, Of(found.Best["x"]), 2e-3);
+        Assert.Equal(at * at * at / 20.0, Of(found.Objective), 0.03);
+        Assert.Equal(missed, found.Warnings.Any(w => w.Code == "optimizer.target-not-reached"));
+        Assert.Equal(Of(found.Objective), found.History[^1].Objective);
+    }
+
+    /// <summary>A model that gives nothing where it stands is searched all the same once its range is looked over, and a range with nothing in it is refused.</summary>
+    [Fact]
+    public void AModelThatDoesNotWorkWhereItStandsIsSearched()
+    {
+        var found = Search(x => x < 5.0 ? null : -Math.Pow(x - 7.7, 2.0), Looking);
+
+        Assert.Equal(7.7, Of(found.Best["x"]), 1e-2);
+        Assert.Null(found.Tried[0].FigureOfMerit);
+        Assert.NotNull(found.Tried[0].Failure);
+
+        var refused = Assert.Throws<EinzelException>(() => Search(_ => null, Looking));
+        Assert.Contains("none of the 12 places", refused.Error.Constraint, StringComparison.Ordinal);
+    }
+
+    /// <summary>Two parameters are looked at in places that share no line, and the higher peak found.</summary>
+    [Fact]
+    public void TwoParametersAreLookedOver()
+    {
+        static double Peak(double x, double y, double a, double b, double high) => high * Math.Exp(-(Math.Pow(x - a, 2.0) + Math.Pow(y - b, 2.0)) / 3.0);
+
+        var found = Optimizer.Run(
+            Model(("x", 1.0), ("y", 1.0)),
+            [new DesignVariable("x"), new DesignVariable("y")],
+            m =>
+            {
+                var (x, y) = (m.Parameters.Parameters["x"].Value.SiValue, m.Parameters.Parameters["y"].Value.SiValue);
+                return Peak(x, y, 1.0, 1.0, 1.0) + Peak(x, y, 8.0, 6.0, 3.0);
+            },
+            ObjectiveSense.Maximize,
+            settings: Looking with { Look = 24, MaximumEvaluations = 200 });
+
+        Assert.Equal(8.0, Of(found.Best["x"]), 1e-2);
+        Assert.Equal(6.0, Of(found.Best["y"]), 1e-2);
+
+        var looked = found.Tried.Skip(1).Take(24).ToList();
+        Assert.Equal(24, looked.Select(t => t.Parameters["x"]).Distinct().Count());
+        Assert.Equal(24, looked.Select(t => t.Parameters["y"]).Distinct().Count());
+        Assert.Equal(5.0, looked[0].Parameters["x"], 12);
+        Assert.Equal(10.0 / 3.0, looked[0].Parameters["y"], 12);
+    }
+
+    /// <summary>Each place is told of as it is done with, and one asked to stop stops there.</summary>
+    [Fact]
+    public void ItIsHeardAndCanBeStopped()
+    {
+        var told = new List<OptimizationTry>();
+        var found = Search(x => -x * x, Looking, tried: told.Add);
+
+        Assert.Equal(found.Evaluations, told.Count);
+
+        using var stop = new CancellationTokenSource();
+        told.Clear();
+
+        Assert.ThrowsAny<OperationCanceledException>(() => Search(
+            x => -Math.Pow(x - 3.3, 2.0),
+            Looking,
+            tried: t =>
+            {
+                told.Add(t);
+
+                if (told.Count == 15)
+                {
+                    stop.Cancel();
+                }
+            },
+            stopping: stop.Token));
+        Assert.Equal(15, told.Count);
+    }
+}

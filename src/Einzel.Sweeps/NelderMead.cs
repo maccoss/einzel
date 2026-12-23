@@ -84,7 +84,7 @@ internal static class NelderMead
 
             // Step toward the middle of the box rather than always upward, so a
             // start near a face does not put the whole simplex outside it.
-            vertex[k] += center[k] > 0.5 ? -InitialEdge : InitialEdge;
+            vertex[k] += center[k] > 0.5 ? -problem.Edge : problem.Edge;
             vertices[k + 1] = vertex;
         }
 

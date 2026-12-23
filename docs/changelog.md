@@ -10373,3 +10373,20 @@ Two findings from Stage 1 that bear on the spec:
   the answer, and a calculation that gave up, which is not one; the words go by its severity. The test that holds the
   table to the codes reads `docs/warning-codes.md`, which another test already holds to the source.
 
+- **The window finds the best value of a setting, and so does one line.** **Find best**, beside **Scan** and with its boxes:
+  the largest, the smallest or the nearest to a value, drawn as it goes, with a button that puts the answer in the
+  model. `einzel optimize model.json --parameter ... --from ... --to ... --figure ... [--target ...]` is the same, written
+  down as a study like a described scan.
+
+  **The search behind it was not one to hand somebody.** It started from the model's own value and went downhill, so on
+  two peaks it gave the nearer (1.3 of 1.3 and 7.4, the second twice as high). It looks over the range first now, where asked
+  to (`look`), several places at once, and starts from the best. It could not aim: the commonest question of
+  a lens is what voltage focuses it at a given place, and that took a figure written for the purpose (`target`). And where a
+  stretch is equally good, as a transmission is, the first of the equal places is the edge of what works; the middle
+  is given, with the stretch as its interval. `optimizer.flat` and `optimizer.target-not-reached`.
+
+  Asked for a focus at 100 mm between 250 and 750 V, the shipped lens gives 587.33 V and 99.99 mm in some forty tries.
+  Studies written before this search as they did, bar three things: a best value is in the parameter's own unit and not always
+  mm, V or SI; the objective reported is the figure itself, where outside the box it had carried the search's penalty;
+  and every place tried is in the result.
+

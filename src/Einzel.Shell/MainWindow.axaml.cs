@@ -1006,7 +1006,8 @@ public sealed partial class MainWindow : Window, IDisposable
         _stop.IsEnabled = _gate.CanStop;
 
         _resultsRun.IsEnabled = _resultsPreview.IsEnabled = _regimeInspect.IsEnabled =
-            this.FindControl<Button>("ScanRun")!.IsEnabled =
+            this.FindControl<Button>("ScanRun")!.IsEnabled = this.FindControl<Button>("ScanSearch")!.IsEnabled =
+            this.FindControl<Button>("ScanUse")!.IsEnabled =
             _session is not null && idle;
 
         // A different model may not be opened under a run of this one: its panels would be

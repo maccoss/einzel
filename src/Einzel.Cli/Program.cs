@@ -1292,6 +1292,74 @@ public static class Program
         return (int)ExitCode.Success;
     }
 
+    private static string? FlagOf(string? path) => path switch
+    {
+        "/variables/0/parameter" => "parameter",
+        "/figureOfMerit" => "figure",
+        "/maximumEvaluations" => "tries",
+        "/sense" or "/target" or "/look" => path[1..],
+        _ => null,
+    };
+
+    /// <summary>
+    /// The search a command line describes, or null where it names a study file instead.
+    /// </summary>
+    /// <param name="options">The command line.</param>
+    /// <param name="request">The search, or null.</param>
+    /// <returns>False where what was given does not describe one, which has been said.</returns>
+    private static bool TryOptimizeRequest(CommandLine options, out OptimizeRequest? request)
+    {
+        request = null;
+
+        if (!TryNumberFlag(options, "from", "a number in the parameter's own unit", out var from)
+            || !TryNumberFlag(options, "to", "a number in the parameter's own unit", out var to)
+            || !TryNumberFlag(options, "target", "a number in the figure's own unit", out var target)
+            || !TryWholeFlag(options, "look", OptimizeRequest.UsualLook, 3, StudyCommand.MostScanPoints, out var look, "a whole number of places")
+            || !TryWholeFlag(options, "tries", Math.Max(OptimizeRequest.UsualTries, look + 45), 7, 10 * StudyCommand.MostScanPoints, out var tries, "a whole number of tries")
+            || !TryWholeFlag(options, "ions", 0, 1, 10_000_000, out var ions, "a whole number of ions"))
+        {
+            return false;
+        }
+
+        var parameter = options.Value("parameter");
+        var figure = options.Value("figure");
+        var sense = options.Value("sense");
+
+        if (sense is not null and not ("minimize" or "maximize"))
+        {
+            return Refuse(options, "sense", $"--sense is minimize or maximize, not '{sense}'.");
+        }
+
+        (string Flag, bool Given, string Why)[] needed =
+        [
+            ("parameter", parameter is not null, "names what to vary"),
+            ("from", from is not null, "says where the range starts"),
+            ("to", to is not null, "says where it ends"),
+            ("figure", figure is not null, "names the figure of merit to make best: one of "
+                + string.Join(", ", FiguresOfMerit.All.Select(f => f.Name))),
+        ];
+
+        // None of it: the file is a study, which says all this for itself.
+        if (!needed.Any(n => n.Given) && !options.Has("sense") && !options.Has("target")
+            && !options.Has("look") && !options.Has("tries") && !options.Has("ions"))
+        {
+            return true;
+        }
+
+        foreach (var (flag, given, why) in needed)
+        {
+            if (!given)
+            {
+                return Refuse(options, flag, $"a search described on the command line needs --{flag}, which {why}.");
+            }
+        }
+
+        request = new OptimizeRequest(
+            parameter!, from!.Value, to!.Value, figure!, sense, target, look, tries, ions > 0 ? ions : null);
+
+        return true;
+    }
+
     /// <summary>
     /// The scan a command line describes, or null where it names a study file instead.
     /// </summary>
@@ -1439,13 +1507,47 @@ public static class Program
         if (options.Positional.Count == 0)
         {
             Console.Error.WriteLine("usage: einzel optimize <study.json> [--project <dir>] [--dry-run] [--json]");
+            Console.Error.WriteLine("       einzel optimize <model.json> --parameter <name> --from <x> --to <y> --figure <name>");
+            Console.Error.WriteLine("              [--sense minimize|maximize | --target <value>] [--look N] [--tries N] [--ions N]");
+            Console.Error.WriteLine("              [--project <dir>] [--dry-run] [--json]");
+            Console.Error.WriteLine("  --from, --to  in the parameter's own declared unit, as 'einzel outline' lists it");
+            Console.Error.WriteLine("  --target      a value to come near to, in the figure's own unit");
             Console.Error.WriteLine("run 'einzel schema --study' for the shape of a study file");
             return (int)ExitCode.ValidationFailure;
         }
 
-        var studyPath = Path.GetFullPath(options.Positional[0]);
-        var root = options.PathValue(PathOption.Project) ?? InferProjectRoot(studyPath);
-        var outcome = StudyCommand.Optimize(studyPath, new ProjectLayout(root), options.Has("dry-run"));
+        if (!TryOptimizeRequest(options, out var request))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        var given = Path.GetFullPath(options.Positional[0]);
+        var layout = new ProjectLayout(options.PathValue(PathOption.Project) ?? InferProjectRoot(given));
+        var said = System.Diagnostics.Stopwatch.StartNew();
+
+        // Said every half minute and no oftener, on stderr, as a run's progress is.
+        void Progress(SearchProgress reached)
+        {
+            if (said.Elapsed.TotalSeconds >= 30.0)
+            {
+                said.Restart();
+                Console.Error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{reached.Done} tried, of {reached.AtMost} at most"));
+            }
+        }
+
+        OptimizeOutcome outcome;
+
+        try
+        {
+            outcome = request is null
+                ? StudyCommand.Optimize(given, layout, options.Has("dry-run"), Progress)
+                : StudyCommand.Optimize(given, request, layout, options.Has("dry-run"), Progress);
+        }
+        catch (EinzelException refused) when (request is not null && FlagOf(refused.Error.Path) is { } flag)
+        {
+            // Nobody wrote the study these are places in: what was typed is the flag.
+            throw new EinzelException(refused.Error with { Path = "/args/--" + flag });
+        }
 
         if (options.Has("json"))
         {
@@ -1457,8 +1559,13 @@ public static class Program
         if (outcome.Artifacts.Count == 0)
         {
             Console.Out.WriteLine(
-                $"would {outcome.Sense.ToLowerInvariant()} {outcome.FigureOfMerit.Name} "
+                $"would {(outcome.Target is { } aim ? string.Create(CultureInfo.InvariantCulture, $"come near {aim:G8} {outcome.FigureOfMerit.Unit} of") : outcome.Sense.ToLowerInvariant())} {outcome.FigureOfMerit.Name} "
                 + $"by {outcome.Algorithm} over {outcome.ModelPath}");
+
+            if (request is not null)
+            {
+                Console.Out.WriteLine($"would write {outcome.StudyPath}");
+            }
 
             return (int)ExitCode.Success;
         }
@@ -1471,10 +1578,14 @@ public static class Program
                 + $"{(measured.Uncertainty.Upper - measured.Uncertainty.Lower) / 2.0:G3} {measured.Unit}"));
         }
 
+        var aimed = outcome.Target is { } asked
+            ? string.Create(invariant, $"asked for {asked:G6}")
+            : outcome.Sense.ToLowerInvariant() + "d";
+
         Console.Out.WriteLine(string.Create(
             invariant,
             $"{outcome.FigureOfMerit.Name,-24} {outcome.Objective.Value:G6} {outcome.Objective.Unit} "
-            + $"({outcome.Sense.ToLowerInvariant()}d)"));
+            + $"({aimed})"));
 
         Console.Out.WriteLine(string.Create(
             invariant,
@@ -5086,6 +5197,9 @@ public static class Program
                 --parameter <name> --from <x> --to <y> --figure <name> [--points N] [--log]
           boundary <study.json>         bisect onto a stability boundary (Class B, ACC-6)
           optimize <study.json>         search the declared parameters for a better design
+          optimize <model.json>         the best value of one parameter, described here
+                --parameter <name> --from <x> --to <y> --figure <name>
+                [--sense minimize|maximize | --target <value>] [--look N] [--tries N]
           export <model.json>           write the solved field as VTK ImageData
                 --composite             the summed field and E at one instant, on a grid
           compare <model.json>          run both transport modes and report the disagreement

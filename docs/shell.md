@@ -1879,6 +1879,21 @@ end of the status line - which is what a script branches on and not what a perso
 - `WarningNote` decides the order and `WarningWords`, in the command layer, has the words, because `einzel
   report` writes them on its page too. A test holds the table to every warning code there is, both ways.
 
+### Find best, beside Scan
+
+The **Scan** tab varies one setting and reads one figure. **Find best** uses the same boxes and closes in on one value of the
+setting: where the figure is the largest, the smallest, or the nearest to a value typed beside it. Which of the three is
+offered goes with the figure - more transmission is better, less arrival spread is, and a focus or a flight time has a
+value somebody wants. Each place tried is on the curve as it comes, the best is marked, and **Use 587.333 V** puts it in the
+model as an edit like one typed, which **Undo** takes back.
+
+It is `einzel optimize` with the range on the line, journaled as that, and stored as a study and a result beside the
+scans. What qualifies the answer is said in words under the buttons: that the best is at the end of the range, that a stretch of
+values is equally good, that nothing in the range gives what was asked for.
+
+**Checked in a live window**: the lens's voltage for a focus at 100 mm, about sixteen seconds. **Not done**: two settings at
+once from the window; a study file takes any number.
+
 ### The session moved, and the window stopped going around it
 
 The first Avalonia window called `ViewportCommand` and `OutlineCommand` itself. That drew the

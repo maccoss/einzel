@@ -158,6 +158,11 @@ public static class PlotCommand
 
     private const string ResultEnding = ".result.json";
     private const string ScanEnding = ".scan.json";
+
+    private const string SearchEnding = ".optimize.json";
+
+    private static bool IsStudy(string path) =>
+        path.EndsWith(ScanEnding, StringComparison.OrdinalIgnoreCase) || path.EndsWith(SearchEnding, StringComparison.OrdinalIgnoreCase);
     private const string ArrivalsEnding = ".arrivals.csv";
 
     /// <summary>Finds the stored document a path stands for.</summary>
@@ -177,7 +182,7 @@ public static class PlotCommand
 
         var full = Path.GetFullPath(path);
 
-        if (full.EndsWith(ResultEnding, StringComparison.OrdinalIgnoreCase) || full.EndsWith(ScanEnding, StringComparison.OrdinalIgnoreCase))
+        if (full.EndsWith(ResultEnding, StringComparison.OrdinalIgnoreCase) || IsStudy(full))
         {
             return File.Exists(full)
                 ? full
@@ -218,7 +223,7 @@ public static class PlotCommand
         return Path.Combine(project.Results, Path.GetFileNameWithoutExtension(modelPath) + ResultEnding);
     }
 
-    /// <summary>The scans a project has stored of one model, newest first.</summary>
+    /// <summary>The scans and searches a project has stored of one model, newest first.</summary>
     /// <param name="modelPath">The model.</param>
     /// <param name="project">The project it is in.</param>
     /// <returns>Their paths.</returns>
@@ -234,7 +239,8 @@ public static class PlotCommand
 
         return
         [
-            .. Directory.EnumerateFiles(project.Results, "*" + ScanEnding)
+            .. Directory.EnumerateFiles(project.Results, "*.json")
+                .Where(IsStudy)
                 .Where(path => ModelOf(path).Path is { } model && ArtifactFiles.Same(model, modelPath))
                 .OrderByDescending(File.GetLastWriteTimeUtc)
                 .ThenBy(path => path, StringComparer.Ordinal),
@@ -266,6 +272,7 @@ public static class PlotCommand
 
         return Dated(full.EndsWith(ScanEnding, StringComparison.OrdinalIgnoreCase)
             ? OfScan(full, Parsed<ScanOutcome>(full, text), of)
+            : IsStudy(full) ? OfSearch(full, Parsed<OptimizeOutcome>(full, text), of)
             : OfRun(full, Parsed<RunOutcome>(full, text), of, bins));
     }
 
@@ -279,6 +286,19 @@ public static class PlotCommand
         ArgumentNullException.ThrowIfNull(scan);
 
         return OfScan(sourcePath, scan, null);
+    }
+
+    /// <summary>The plot of a search over one parameter, finished or still going.</summary>
+    /// <param name="sourcePath">The study or the stored search.</param>
+    /// <param name="search">What it has found so far.</param>
+    /// <returns>The plot: every place tried as a curve, the best marked on it.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="search"/> is null.</exception>
+    /// <exception cref="EinzelException">The search is over several parameters, or kept nothing it tried.</exception>
+    public static PlotOutcome OfSearch(string sourcePath, OptimizeOutcome search)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+
+        return OfSearch(sourcePath, search, null);
     }
 
     /// <summary>Draws a plot to a file, and its values to another where asked.</summary>
@@ -457,7 +477,7 @@ public static class PlotCommand
     {
         var name = Path.GetFileName(storedPath);
 
-        foreach (var ending in new[] { ResultEnding, ScanEnding })
+        foreach (var ending in new[] { ResultEnding, ScanEnding, SearchEnding })
         {
             if (name.EndsWith(ending, StringComparison.OrdinalIgnoreCase))
             {
@@ -629,6 +649,72 @@ public static class PlotCommand
             })],
             SourcePath = path,
         };
+    }
+
+    // A search tried its places in the order it came to them, and along the parameter they are the
+    // figure's curve, close together where it closed in: the same picture as a scan's.
+    private static PlotOutcome OfSearch(string path, OptimizeOutcome search, string? of)
+    {
+        if (search.Tried.Count == 0)
+        {
+            throw Nothing(path, "it does not say what it tried", "run the search again with this version");
+        }
+
+        if (search.Ranges.Count != 1)
+        {
+            throw Nothing(path, $"it varied {search.Ranges.Count} settings together, which make no one curve", "scan one of them, with the others at the best values found");
+        }
+
+        var (name, range) = search.Ranges.Single();
+        var places = search.Tried.DistinctBy(t => t.At[name]).OrderBy(t => t.At[name]).Select(t => new ScanRow(t.At[name], t.FigureOfMerit, t.Failure)).ToList();
+
+        var curve = OfScan(
+            path,
+            new ScanOutcome
+            {
+                StudyPath = search.StudyPath,
+                ModelPath = search.ModelPath,
+                FigureOfMerit = search.FigureOfMerit,
+                Parameter = name,
+                Unit = range.Unit,
+                From = range.From,
+                To = range.To,
+                Spacing = "linear",
+                Succeeded = places.Count(p => p.FigureOfMerit is not null),
+                Points = places,
+                Warnings = [.. search.Warnings],
+                Artifacts = [],
+            },
+            of);
+
+        var best = search.Best.GetValueOrDefault(name);
+
+        return curve with
+        {
+            Series = best is null
+                ? curve.Series
+                : [.. curve.Series, new PlotSeries("best", PlotMark.Points, [best.Value], [search.Objective.Value])],
+            Reference = search.Target is { } target ? new PlotReference("asked for", target) : null,
+            Notes = [.. best is null ? [] : new[] { SaidBest(search) }, curve.Notes[0], "a search computes no uncertainty for what it read; the interval on the best is how closely it closed in"],
+            Warnings = [.. curve.Warnings, .. best is null ? [] : search.Objective.Warnings],
+        };
+    }
+
+    /// <summary>What a search over one parameter found, as a sentence.</summary>
+    /// <param name="search">The search, finished.</param>
+    /// <returns>The sentence, with no full stop.</returns>
+    public static string SaidBest(OptimizeOutcome search)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+
+        static string Unit(string unit) => unit == "1" ? string.Empty : " " + unit;
+
+        var (name, best) = search.Best.Single();
+        var half = 0.5 * (best.Uncertainty.Upper - best.Uncertainty.Lower);
+
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"best: {name} {best.Value:G6} +/- {half:G2}{Unit(best.Unit)}, where {search.FigureOfMerit.Name} is {search.Objective.Value:G6}{Unit(search.Objective.Unit)}");
     }
 
     /// <summary>The counted ions of one group: a detector surface, or a species.</summary>

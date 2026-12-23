@@ -714,7 +714,35 @@ public sealed class ShellSession
             path, request, PlotCommand.ProjectOf(path), dryRun: false, reached, stopping));
     }
 
-    /// <summary>The scans of this model the project has stored, newest first.</summary>
+    /// <summary>Looks for the best value of one parameter, without holding the caller's thread.</summary>
+    /// <param name="request">What to vary, over what, and what to make best.</param>
+    /// <param name="reached">Told each time a place has been tried, on a background thread.</param>
+    /// <param name="stopping">Watched between places for a request to give up.</param>
+    /// <returns>The search.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public Task<OptimizeOutcome> SearchAsync(
+        OptimizeRequest request, Action<SearchProgress>? reached = null, CancellationToken stopping = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        Journal.Reconcile();
+
+        Record(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"einzel optimize {Quoted(Journal.ModelPath)} --parameter {Quoted(request.Parameter)} --from {request.From:R} --to {request.To:R} --figure {request.FigureOfMerit} --look {request.Look} --tries {request.Tries}")
+                + (request.Sense is { } sense ? $" --sense {sense}" : string.Empty)
+                + (request.Target is { } target ? string.Create(CultureInfo.InvariantCulture, $" --target {target:R}") : string.Empty)
+                + (request.Ions is { } ions ? string.Create(CultureInfo.InvariantCulture, $" --ions {ions}") : string.Empty),
+            entry: null);
+
+        var path = Journal.ModelPath;
+
+        return Task.Run(() => StudyCommand.Optimize(
+            path, request, PlotCommand.ProjectOf(path), dryRun: false, reached, stopping));
+    }
+
+    /// <summary>The scans and searches of this model the project has stored, newest first.</summary>
     /// <returns>Their paths.</returns>
     public IReadOnlyList<string> StoredScans() =>
         PlotCommand.ScansOf(Journal.ModelPath, PlotCommand.ProjectOf(Journal.ModelPath));
