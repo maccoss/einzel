@@ -10410,3 +10410,9 @@ Two findings from Stage 1 that bear on the spec:
   mm, V or SI; the objective reported is the figure itself, where outside the box it had carried the search's penalty;
   and every place tried is in the result.
 
+- **The Results tab says once what it did not measure, and the lists in the Scan tab use words.** Twenty figures that a
+  model has no use for had a row each, saying "this run did not produce it" twenty times under the three that were measured; one line
+  names them all. The settings and figures to choose from in the Scan tab are written as they are everywhere else in the
+  window, "center potential" and not `centerPotential`. And the first tutorial asks the question the other way round after its
+  scan: which voltage focuses at 100 mm.
+

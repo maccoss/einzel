@@ -697,6 +697,12 @@
                       </TextBlock>
                     </Border>
                   </DataTemplate>
+                  <DataTemplate x:DataType="presentation:AbsentFigures">
+                    <StackPanel Margin="6,2,2,6">
+                      <TextBlock Text="{Binding Why}" FontSize="11" Foreground="#C8C8C8" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Which}" FontSize="11" Foreground="#9A9A9A" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DataTemplate>
                   <DataTemplate x:DataType="presentation:FigureRow">
                     <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="6,2,2,6">
                       <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding Label}" FontSize="11"
@@ -705,7 +711,7 @@
                       <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Value}"
                                            FontSize="11" Foreground="#C8D8E8"
                                            FontFamily="Consolas,Menlo,monospace" />
-                      <!-- The interval, or the reason there is no value. Never hidden. -->
+                      <!-- The interval. Never hidden. -->
                       <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Uncertainty}"
                                  FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap" />
                       <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Evidence}"
@@ -736,7 +742,7 @@
                         AutomationProperties.Name="Parameter to vary">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="commands:ScanParameter">
-                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Description}" />
+                    <TextBlock Text="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Description}" />
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
@@ -769,7 +775,7 @@
                         AutomationProperties.Name="Figure of merit to read">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="commands:FigureOfMeritInfo">
-                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Description}" />
+                    <TextBlock Text="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Description}" />
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>

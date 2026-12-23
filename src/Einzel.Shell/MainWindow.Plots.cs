@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Data.Converters;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
@@ -10,6 +11,9 @@ namespace Einzel.Shell;
 /// <content>The plots of a stored run, and the scan panel.</content>
 public sealed partial class MainWindow
 {
+    /// <summary>A setting's or a figure's name as the settings list and the results write it.</summary>
+    public static readonly FuncValueConverter<string, string> InWords = new(name => name is null ? string.Empty : Words.Of(name));
+
     private RunPlotViewModel? _runPlot;
     private ScanViewModel? _scan;
 
