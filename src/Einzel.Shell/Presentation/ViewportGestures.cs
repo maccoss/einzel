@@ -11,6 +11,9 @@ public enum ViewportDrag
 
     /// <summary>Draws a rectangle that is enlarged to fill the viewport when the drag ends.</summary>
     ZoomBox,
+
+    /// <summary>Moves the selected electrode.</summary>
+    Electrode,
 }
 
 /// <summary>
@@ -84,6 +87,18 @@ public static class ViewportGestures
 
         return shift ? ViewportDrag.Move : ViewportDrag.Turn;
     }
+
+    /// <summary>What a drag does once it is known what it began on.</summary>
+    /// <param name="drag">What the buttons and keys say.</param>
+    /// <param name="moving">Whether the selected electrode is being moved: the card's Move button is in.</param>
+    /// <param name="onSelected">Whether the drag began on the selected electrode.</param>
+    /// <returns>A move of the electrode in place of a turn; anything else as it was.</returns>
+    /// <remarks>
+    /// Only on the electrode itself, so the instrument can still be turned to see where it is going,
+    /// and only once asked for, so nobody moves a rod of a trap while meaning to look at it.
+    /// </remarks>
+    public static ViewportDrag On(ViewportDrag drag, bool moving, bool onSelected) =>
+        drag == ViewportDrag.Turn && moving && onSelected ? ViewportDrag.Electrode : drag;
 
     /// <summary>A point of the viewport in clip coordinates.</summary>
     /// <param name="x">Pixels from the left edge.</param>

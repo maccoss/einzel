@@ -273,6 +273,20 @@ public sealed class ShellSession
         return Record(Reproducing(entry), entry);
     }
 
+    /// <summary>Applies an edit a command made, journaled as that command.</summary>
+    /// <param name="description">What the person did, in a phrase.</param>
+    /// <param name="content">The document as the command made it.</param>
+    /// <param name="command">The <c>einzel</c> line that makes the same change to the same document.</param>
+    /// <returns>The action, with the journal entry it produced.</returns>
+    public ShellAction Edit(string description, string content, string command)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(command);
+
+        var entry = Journal.Apply(Person, description, content);
+
+        return Record(command, entry);
+    }
+
     /// <summary>Reverses the most recent edit that still stands.</summary>
     /// <returns>The action, with the journal entry it produced.</returns>
     /// <remarks>
@@ -978,6 +992,6 @@ public sealed class ShellSession
     /// that somebody can run it - and a path wrapped in quotes it does not need is one
     /// more thing between them and doing so.
     /// </remarks>
-    private static string Quoted(string path) =>
+    internal static string Quoted(string path) =>
         path.Contains(' ', StringComparison.Ordinal) ? $"\"{path}\"" : path;
 }

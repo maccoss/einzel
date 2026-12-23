@@ -94,6 +94,21 @@ public sealed class ScaleOverlay : Control
             }
         }
 
+        // The electrode being moved, over whatever metal is in front of it, in the color its box is drawn in.
+        if (_view.Ghost is { } outline)
+        {
+            var (hr, hg, hb) = ViewportPicture.Highlight;
+            var ghost = new Pen(new SolidColorBrush(Color.FromRgb(Byte(hr), Byte(hg), Byte(hb))), 2.0, lineCap: PenLineCap.Round);
+
+            foreach (var line in outline(matrix, width, height))
+            {
+                for (var i = 2; i + 1 < line.Count; i += 2)
+                {
+                    context.DrawLine(ghost, new Point(line[i - 2], line[i - 1]), new Point(line[i], line[i + 1]));
+                }
+            }
+        }
+
         if (ScaleIndicator.For(matrix, width, height, ScaleIndicator.TextHeightFor(width, height), picture: _view.Picture) is not { } ruler)
         {
             return;

@@ -209,6 +209,10 @@ public sealed record VerbFlags(
     /// <returns>True for a flag in <see cref="Paths"/>.</returns>
     public static bool IsPath(string flag) => PathNames.Contains(flag);
 
+    /// <summary>The verbs that have sub-verbs.</summary>
+    public static readonly IReadOnlySet<string> Families =
+        new HashSet<string>(StringComparer.Ordinal) { "render", "ext", "agents", "electrode" };
+
     /// <summary>
     /// Every verb's flags, keyed by the verb - or, where it has sub-verbs that read different
     /// flags, by the verb and the sub-verb (<c>render surface</c>, <c>ext test</c>,
@@ -228,6 +232,12 @@ public sealed record VerbFlags(
         ["new"] = Of(["dry-run"], ["from-example", "from-template"], 1, required: 1),
         ["validate"] = Of([], [], 1, required: 1),
         ["outline"] = Of(["dry-run"], ["set"], 1, required: 1) with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "set" } },
+        ["electrode list"] = Of([], [], 2, required: 2),
+        ["electrode add"] = Of(
+            ["dry-run"], ["at-mm", "axis", "element", "length-mm", "name", "radius-mm", "shape", "size-mm", "volts"], 2, required: 2),
+        ["electrode copy"] = Of(["dry-run"], ["as", "by-mm", "element", "name"], 2, required: 2),
+        ["electrode move"] = Of(["dry-run"], ["by-mm", "element", "name"], 2, required: 2),
+        ["electrode remove"] = Of(["dry-run"], ["element", "name"], 2, required: 2),
         ["project"] = Of([], ["project"], 1),
         ["estimate"] = Of(["no-calibrate"], ["threshold", "snapshots", "project"], 1, required: 1),
         ["solve"] = Of([], [], 1, required: 1),
@@ -342,7 +352,7 @@ public sealed record VerbFlags(
     /// <summary>The sub-verb a command line names, for a verb that has them.</summary>
     /// <param name="args">The raw arguments, verb first.</param>
     /// <returns>
-    /// For <c>render</c>, <c>ext</c> and <c>agents</c>, the first argument that is neither a flag
+    /// For a verb in <see cref="Families"/>, the first argument that is neither a flag
     /// nor the value of one; null for any other verb, or where there is none.
     /// </returns>
     /// <remarks>
@@ -358,7 +368,7 @@ public sealed record VerbFlags(
     {
         ArgumentNullException.ThrowIfNull(args);
 
-        if (args.Count < 2 || args[0] is not ("render" or "ext" or "agents"))
+        if (args.Count < 2 || !Families.Contains(args[0]))
         {
             return null;
         }
@@ -421,7 +431,7 @@ public sealed record VerbFlags(
     {
         ArgumentNullException.ThrowIfNull(verb);
 
-        if (verb is not ("render" or "ext" or "agents"))
+        if (!Families.Contains(verb))
         {
             return null;
         }

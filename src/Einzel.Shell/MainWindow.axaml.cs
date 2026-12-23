@@ -253,6 +253,7 @@ public sealed partial class MainWindow : Window, IDisposable
         WireCut();
 
         _electrodes.Changed += (_, _) => ShowElectrode();
+        WireElectrodes();
         this.FindControl<Button>("HideElectrode")!.Click += (_, _) => _electrodes.Hide();
         this.FindControl<Button>("HideElectrodeGroup")!.Click += (_, _) => _electrodes.HideGroup();
         this.FindControl<Button>("ShowElectrodes")!.Click += (_, _) => _electrodes.ShowAll();
@@ -628,6 +629,8 @@ public sealed partial class MainWindow : Window, IDisposable
         this.FindControl<ItemsControl>("JournalList")!.ItemsSource = _tree.Journal;
         this.FindControl<ItemsControl>("CommandList")!.ItemsSource = _tree.Commands;
 
+        _editor = new ElectrodeEditor(_session);
+        this.FindControl<ToggleButton>("AddElectrode")!.IsChecked = false;
         _results = new ResultsViewModel(_session);
         _regime = new RegimeViewModel(_session);
         _sequence = new SequenceViewModel(_session);
@@ -995,6 +998,8 @@ public sealed partial class MainWindow : Window, IDisposable
         _openModel.IsEnabled = _newModel.IsEnabled = idle;
 
         _parameters.IsEnabled = idle;
+        this.FindControl<StackPanel>("ElectrodeMoving")!.IsEnabled = this.FindControl<Border>("AddCard")!.IsEnabled = idle;
+        this.FindControl<ToggleButton>("AddElectrode")!.IsEnabled = idle && _session is not null;
         _undo.IsEnabled = idle && _tree?.CanUndo == true;
     }
 
@@ -1341,7 +1346,9 @@ public sealed partial class MainWindow : Window, IDisposable
         var (clipX, clipY) = ViewportGestures.Clip(
             point.Position.X, point.Position.Y, _host.Bounds.Width, _host.Bounds.Height);
 
+        _drag = ViewportGestures.On(_drag, Moving, Moving && OnSelected(clipX, clipY, point.Position));
         _pivot = _drag == ViewportDrag.Turn ? view.Pick(clipX, clipY)?.PointMm : null;
+        _grabbed = _drag == ViewportDrag.Electrode ? view.Pick(clipX, clipY)?.PointMm : null;
 
         e.Pointer.Capture(_host);
         e.Handled = true;
@@ -1377,6 +1384,10 @@ public sealed partial class MainWindow : Window, IDisposable
                 ShowBand(at);
                 break;
 
+            case ViewportDrag.Electrode:
+                DragElectrode(at);
+                break;
+
             default:
                 // The point under the cursor follows it, both ways: dragging right brings the near side
                 // of the instrument right, and dragging down brings it down. Checked live against the
@@ -1407,6 +1418,10 @@ public sealed partial class MainWindow : Window, IDisposable
             // One box for each press of the button, so the next drag turns the picture again.
             _zoomBox.IsChecked = false;
         }
+        else if (_dragFrom is not null && _drag == ViewportDrag.Electrode)
+        {
+            DropElectrode(moved: _dragging);
+        }
         else if (_dragFrom is not null && _drag == ViewportDrag.Turn && !_dragging && _view is { } clicked)
         {
             var (x, y) = ViewportGestures.Clip(
@@ -1423,6 +1438,12 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         _dragFrom = null;
         _pivot = null;
+
+        // Taken from the window before it was let go: the electrode stays where it was.
+        if (_grabbed is not null)
+        {
+            DropElectrode(moved: false);
+        }
 
         if (_band is { } band)
         {
@@ -1643,6 +1664,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         this.FindControl<DockPanel>("ElectrodesHidden")!.IsVisible = _electrodes.HiddenText is not null;
         Text("HiddenElectrodes", _electrodes.HiddenText ?? string.Empty);
+        SelectForEditing();
     }
 
     /// <summary>Hides the panels either side of the picture, or puts them back.</summary>

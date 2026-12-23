@@ -18,6 +18,7 @@ namespace Einzel.Shell.Presentation;
 public sealed class ElectrodeSelection
 {
     private ViewportOutcome? _scene;
+    private (string Name, int Element)? _expected;
     private HashSet<string> _hidden = new(StringComparer.Ordinal);
 
     /// <summary>Raised when anything here changes.</summary>
@@ -25,6 +26,10 @@ public sealed class ElectrodeSelection
 
     /// <summary>The electrode last clicked, or null.</summary>
     public ElectrodeHolding? Selected { get; private set; }
+
+    /// <summary>An electrode just added, to be selected by the first picture it is in.</summary>
+    /// <param name="made">Its name and field element, or null for none.</param>
+    public void Expect((string Name, int Element)? made) => _expected = made;
 
     /// <summary>The names left out of the picture.</summary>
     public IReadOnlySet<string> Hidden => _hidden;
@@ -68,6 +73,7 @@ public sealed class ElectrodeSelection
         if (scene is null)
         {
             Selected = null;
+            _expected = null;
             _hidden = new HashSet<string>(StringComparer.Ordinal);
         }
         else
@@ -78,6 +84,13 @@ public sealed class ElectrodeSelection
             Selected = Selected is { } was
                 ? electrodes.FirstOrDefault(e => e.Element == was.Element && e.Name == was.Name)
                 : null;
+
+            if (_expected is { } made && electrodes.FirstOrDefault(e => e.Element == made.Element && e.Name == made.Name) is { } there)
+            {
+                Selected = there;
+                _expected = null;
+            }
+
             _hidden = [.. _hidden.Intersect(electrodes.Select(e => e.Name), StringComparer.Ordinal)];
         }
 

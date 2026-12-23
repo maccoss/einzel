@@ -101,6 +101,23 @@ public sealed class SceneView : OpenGlControlBase
     /// </remarks>
     public double[]? CurrentMatrix(double aspect) => _camera?.Matrix(aspect);
 
+    /// <summary>
+    /// The outline of the electrode being moved, where it is or would go, as lines in pixels for a
+    /// matrix, a width and a height; null when none is. Asked by the overlay each time it draws, so
+    /// it follows the camera.
+    /// </summary>
+    public Func<double[], double, double, IReadOnlyList<IReadOnlyList<double>>>? Ghost
+    {
+        get => _ghost;
+        set
+        {
+            _ghost = value;
+            FramingChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private Func<double[], double, double, IReadOnlyList<IReadOnlyList<double>>>? _ghost;
+
     /// <summary>The composed picture the viewport is drawing, layer by layer.</summary>
     /// <remarks>
     /// For the scale indicator, which places itself in the corner this picture covers least.

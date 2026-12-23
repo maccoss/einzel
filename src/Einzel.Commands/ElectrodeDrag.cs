@@ -1,0 +1,250 @@
+namespace Einzel.Commands;
+
+/// <summary>How far a drag across the picture takes an electrode.</summary>
+/// <param name="Axis">The axis it goes along: <c>x</c>, <c>y</c> or <c>z</c>.</param>
+/// <param name="Mm">How far, in millimeters, in the model's own direction.</param>
+/// <param name="ByMm">The same as x, y and z, as <see cref="ElectrodeCommand.Move"/> takes it.</param>
+public sealed record ElectrodeStep(char Axis, double Mm, IReadOnlyList<double> ByMm);
+
+/// <summary>
+/// Turns a drag of the mouse into a move of an electrode, and draws where it would go.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>One axis at a time.</b> A picture has two directions and an instrument three, so in an angled
+/// view a free drag has no one meaning. An electrode goes along whichever of its axes runs most
+/// nearly the way the mouse went, and a second drag does the other. It is also what is wanted: a
+/// plate is brought nearer or moved across, seldom both at once.
+/// </para>
+/// <para>
+/// <b>In round steps.</b> A step is one, two or five times a power of ten, whichever is a few pixels
+/// at this zoom, so a drag gives 1.5 mm and not 1.4837. Zoom in for a finer one, or type it.
+/// </para>
+/// </remarks>
+public static class ElectrodeDrag
+{
+    /// <summary>The fewest pixels a step covers.</summary>
+    public const double StepPixels = 3.0;
+
+    /// <summary>
+    /// An axis seen more nearly end on than this, against the least foreshortened one, is not dragged
+    /// along: a pixel of it would be many millimeters.
+    /// </summary>
+    public const double SeenAtLeast = 0.25;
+
+    private static readonly double[] Steps = [1.0, 2.0, 5.0, 10.0];
+
+    /// <summary>The move a drag asks for.</summary>
+    /// <param name="electrode">What is being dragged.</param>
+    /// <param name="grabbedMm">The point of it the drag began on.</param>
+    /// <param name="matrix">The matrix the picture is drawn with, column by column.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <param name="acrossPx">How far right the mouse has gone.</param>
+    /// <param name="downPx">How far down.</param>
+    /// <returns>The move, or null where the electrode cannot go any way this view shows.</returns>
+    public static ElectrodeStep? Along(
+        DeclaredElectrode electrode, (double X, double Y, double Z) grabbedMm, IReadOnlyList<double> matrix,
+        double widthPx, double heightPx, double acrossPx, double downPx)
+    {
+        ArgumentNullException.ThrowIfNull(electrode);
+        ArgumentNullException.ThrowIfNull(matrix);
+
+        double[] grabbed = [grabbedMm.X, grabbedMm.Y, grabbedMm.Z];
+        var seen = new List<(char Axis, double X, double Y, double Length)>();
+
+        foreach (var axis in electrode.Axes)
+        {
+            var d = axis == 'y' && electrode.Radial
+                ? Outward(matrix, grabbed)
+                : Direction(electrode, "xyz".IndexOf(axis, StringComparison.Ordinal), grabbed);
+            var x = 0.5 * widthPx * ((matrix[0] * d[0]) + (matrix[4] * d[1]) + (matrix[8] * d[2]));
+            var y = -0.5 * heightPx * ((matrix[1] * d[0]) + (matrix[5] * d[1]) + (matrix[9] * d[2]));
+
+            seen.Add((axis, x, y, Math.Sqrt((x * x) + (y * y))));
+        }
+
+        // The scale of the picture: every axis the instrument has, not only those this electrode may go along.
+        var scale = Enumerable.Range(0, 3).Max(a => Math.Sqrt(
+            Math.Pow(0.5 * widthPx * matrix[4 * a], 2) + Math.Pow(0.5 * heightPx * matrix[(4 * a) + 1], 2)));
+
+        seen.RemoveAll(s => !(s.Length >= SeenAtLeast * scale) || s.Length == 0.0);
+
+        if (seen.Count == 0)
+        {
+            return null;
+        }
+
+        var best = seen.MaxBy(s => Math.Abs((s.X * acrossPx) + (s.Y * downPx)) / s.Length);
+        var step = StepMm(best.Length);
+        var mm = Math.Round(((best.X * acrossPx) + (best.Y * downPx)) / (best.Length * best.Length) / step) * step;
+
+        // The rounding of the product, not of the drag: 3 steps of 0.1 are 0.3.
+        mm = Math.Round(mm, 9);
+
+        var by = new double[3];
+        by["xyz".IndexOf(best.Axis, StringComparison.Ordinal)] = mm;
+
+        return new ElectrodeStep(best.Axis, mm, by);
+    }
+
+    /// <summary>The round step for a scale.</summary>
+    /// <param name="pixelsPerMm">How many pixels a millimeter covers.</param>
+    /// <returns>One, two or five times a power of ten, covering at least <see cref="StepPixels"/>.</returns>
+    public static double StepMm(double pixelsPerMm)
+    {
+        var least = StepPixels / pixelsPerMm;
+        var decade = Math.Pow(10.0, Math.Floor(Math.Log10(least)));
+
+        return Steps.First(m => m * decade >= least * (1.0 - 1e-9)) * decade;
+    }
+
+    /// <summary>The box round the selected electrode, where a move would put it, as lines on the picture.</summary>
+    /// <param name="scene">The scene drawn.</param>
+    /// <param name="hidden">Names left out of it.</param>
+    /// <param name="selected">The electrode drawn as selected.</param>
+    /// <param name="electrode">Its declaration.</param>
+    /// <param name="byMm">The move.</param>
+    /// <param name="matrix">The matrix the picture is drawn with.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <returns>Each line as x and y pairs in pixels, from the top left.</returns>
+    public static IReadOnlyList<IReadOnlyList<double>> Outline(
+        ViewportOutcome scene, IReadOnlySet<string>? hidden, ElectrodeHolding selected, DeclaredElectrode electrode,
+        IReadOnlyList<double> byMm, IReadOnlyList<double> matrix, double widthPx, double heightPx)
+    {
+        ArgumentNullException.ThrowIfNull(electrode);
+        ArgumentNullException.ThrowIfNull(byMm);
+        ArgumentNullException.ThrowIfNull(matrix);
+
+        var lines = new List<IReadOnlyList<double>>();
+
+        // Four lines a box, the first of them round its two ends, so its middle is that line's.
+        foreach (var box in ViewportPicture.Selection(scene, hidden, selected).Chunk(4))
+        {
+            var ends = box[0].PointsMm;
+            double[] middle = [.. Enumerable.Range(0, 3).Select(a =>
+                0.5 * (ends.Where((_, i) => i % 3 == a).Min() + ends.Where((_, i) => i % 3 == a).Max()))];
+            var along = Direction(electrode, 0, middle)[0] * byMm[0];
+
+            foreach (var line in box)
+            {
+                var drawn = new double[line.PointsMm.Count / 3 * 2];
+
+                for (var i = 0; i < drawn.Length / 2; i++)
+                {
+                    var (x, y, z) = (line.PointsMm[3 * i], line.PointsMm[(3 * i) + 1], line.PointsMm[(3 * i) + 2]);
+
+                    x += along;
+
+                    if (electrode.Radial)
+                    {
+                        // A ring moved out is a larger ring: its box grows on every side.
+                        y += Math.Sign(y) * byMm[1];
+                        z += Math.Sign(z) * byMm[1];
+                    }
+                    else
+                    {
+                        y += byMm[1];
+                        z += byMm.Count > 2 ? byMm[2] : 0.0;
+                    }
+
+                    drawn[2 * i] = 0.5 * widthPx * (1.0 + (matrix[0] * x) + (matrix[4] * y) + (matrix[8] * z) + matrix[12]);
+                    drawn[(2 * i) + 1] = 0.5 * heightPx * (1.0 - (matrix[1] * x) - (matrix[5] * y) - (matrix[9] * z) - matrix[13]);
+                }
+
+                lines.Add(drawn);
+            }
+        }
+
+        return lines;
+    }
+
+    /// <summary>
+    /// Whether a place on the picture takes hold of an electrode by its outline, for one that cannot
+    /// be clicked because it is inside others.
+    /// </summary>
+    /// <param name="outline">Its outline, from <see cref="Outline"/>.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <param name="xPx">The place, from the left.</param>
+    /// <param name="yPx">From the top.</param>
+    /// <returns>
+    /// True inside the outline of an electrode covering less than <see cref="HeldByOutline"/> of the
+    /// picture. A larger one is taken hold of by its metal, or there would be nowhere left to turn
+    /// the picture from.
+    /// </returns>
+    public static bool Holds(
+        IReadOnlyList<IReadOnlyList<double>> outline, double widthPx, double heightPx, double xPx, double yPx)
+    {
+        ArgumentNullException.ThrowIfNull(outline);
+
+        // A few pixels to spare, since the outline of a thin ring seen from its side is a line.
+        const double Spare = 5.0;
+
+        return outline.Chunk(4).Any(box =>
+        {
+            var xs = box.SelectMany(l => l.Where((_, i) => i % 2 == 0)).ToList();
+            var ys = box.SelectMany(l => l.Where((_, i) => i % 2 == 1)).ToList();
+
+            return (xs.Max() - xs.Min()) * (ys.Max() - ys.Min()) < HeldByOutline * widthPx * heightPx
+                && xPx >= xs.Min() - Spare && xPx <= xs.Max() + Spare && yPx >= ys.Min() - Spare && yPx <= ys.Max() + Spare;
+        });
+    }
+
+    /// <summary>The share of the picture an electrode may cover and still be held by its outline.</summary>
+    public const double HeldByOutline = 0.05;
+
+    // Which way in space the part of the electrode at a point goes when the declaration goes along an axis.
+    private static double[] Direction(DeclaredElectrode electrode, int axis, double[] at)
+    {
+        if (axis == 0)
+        {
+            // The mirror image goes the other way.
+            var image = electrode is { MirrorXMm: { } plane, LowMm: { } low, HighMm: { } high }
+                && Math.Sign(at[0] - plane) * Math.Sign((0.5 * (low[0] + high[0])) - plane) < 0;
+
+            return [image ? -1.0 : 1.0, 0.0, 0.0];
+        }
+
+        return axis == 1 ? [0.0, 1.0, 0.0] : [0.0, 0.0, 1.0];
+    }
+
+    /// <summary>Which way in space is outward for a ring, as this picture shows it.</summary>
+    /// <remarks>
+    /// Straight across the ring's axis on the screen, toward the side it was taken hold of. The way
+    /// from the axis to the very point taken hold of points at the viewer for the near side of a tube,
+    /// so a tube grabbed by its middle could not be made wider at all. Looking along the axis there is
+    /// no such way across, and there the point taken hold of does say which way is out.
+    /// </remarks>
+    private static double[] Outward(IReadOnlyList<double> matrix, double[] at)
+    {
+        double[] right = [matrix[0], matrix[4], matrix[8]];
+        double[] up = [matrix[1], matrix[5], matrix[9]];
+
+        // The line of sight, and what is square both to it and to x.
+        var sight = (
+            X: (right[1] * up[2]) - (right[2] * up[1]),
+            Y: (right[2] * up[0]) - (right[0] * up[2]),
+            Z: (right[0] * up[1]) - (right[1] * up[0]));
+        var whole = Math.Sqrt((sight.X * sight.X) + (sight.Y * sight.Y) + (sight.Z * sight.Z));
+        var (y, z) = (sight.Z, -sight.Y);
+        var across = Math.Sqrt((y * y) + (z * z));
+
+        if (!(across > SeenAtLeast * whole))
+        {
+            var r = Math.Sqrt((at[1] * at[1]) + (at[2] * at[2]));
+
+            return r > 0.0 ? [0.0, at[1] / r, at[2] / r] : [0.0, 1.0, 0.0];
+        }
+
+        (y, z) = (y / across, z / across);
+
+        // Taken hold of on the axis itself, outward is up the screen.
+        var side = (y * at[1]) + (z * at[2]);
+        var upward = (up[1] * y) + (up[2] * z);
+        var sign = Math.Abs(side) > 1e-9 ? Math.Sign(side) : upward < 0.0 ? -1.0 : 1.0;
+
+        return [0.0, sign * y, sign * z];
+    }
+}

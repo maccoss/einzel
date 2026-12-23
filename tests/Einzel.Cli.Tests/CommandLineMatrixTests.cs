@@ -45,6 +45,11 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["new"] = ["{root}/models/made.json", "--from-example", "slit-transmission"],
         ["validate"] = [Model],
         ["outline"] = [Model],
+        ["electrode list"] = ["{root}/models/lens.json"],
+        ["electrode add"] = ["{root}/models/lens.json", "--dry-run", "--shape", "rectangle", "--at-mm", "15,10", "--size-mm", "1,1", "--volts", "0"],
+        ["electrode copy"] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--by-mm", "0,0.1"],
+        ["electrode move"] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--by-mm", "0.1,0"],
+        ["electrode remove"] = ["{root}/models/lens.json", "--dry-run", "--name", "center"],
         ["project"] = ["{root}"],
         ["estimate"] = [Model, "--no-calibrate"],
         ["solve"] = [Model],
@@ -140,6 +145,16 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["figure"] = ("flightTime", null),
         ["of"] = ("landing", "spectrum"),
         ["bins"] = ("10", "many"),
+        ["name"] = ("center", null),
+        ["as"] = ("made", null),
+        ["by-mm"] = ("0.1,0", "1"),
+        ["element"] = ("0", "first"),
+        ["size-mm"] = ("1,1", "1"),
+        ["radius-mm"] = ("0.5", "abc"),
+        ["length-mm"] = ("1", "abc"),
+        ["axis"] = ("z", "w"),
+        ["shape"] = ("rectangle", "blob"),
+        ["volts"] = ("0", "5V"),
     };
 
     /// <summary>Where a flag belongs to another form of its verb, the command line of that form.</summary>
@@ -158,6 +173,15 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("export", "box-mm")] = [Model, "--dry-run", "--composite"],
         [("export", "step-mm")] = [Model, "--dry-run", "--composite"],
         [("export", "at-us")] = [Model, "--dry-run", "--composite"],
+        [("electrode add", "shape")] = ["{root}/models/lens.json", "--dry-run", "--at-mm", "15,10", "--size-mm", "1,1", "--volts", "0"],
+        [("electrode add", "at-mm")] = ["{root}/models/lens.json", "--dry-run", "--shape", "rectangle", "--size-mm", "1,1", "--volts", "0"],
+        [("electrode add", "size-mm")] = ["{root}/models/lens.json", "--dry-run", "--shape", "rectangle", "--at-mm", "15,10", "--volts", "0"],
+        [("electrode add", "volts")] = ["{root}/models/lens.json", "--dry-run", "--shape", "rectangle", "--at-mm", "15,10", "--size-mm", "1,1"],
+        [("electrode copy", "name")] = ["{root}/models/lens.json", "--dry-run", "--by-mm", "0,0.1"],
+        [("electrode copy", "by-mm")] = ["{root}/models/lens.json", "--dry-run", "--name", "center"],
+        [("electrode move", "name")] = ["{root}/models/lens.json", "--dry-run", "--by-mm", "0.1,0"],
+        [("electrode move", "by-mm")] = ["{root}/models/lens.json", "--dry-run", "--name", "center"],
+        [("electrode remove", "name")] = ["{root}/models/lens.json", "--dry-run"],
         [("ext", "project")] = [],
         [("ext list", "project")] = [],
         [("ext test", "project")] = ["made"],
@@ -182,6 +206,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
     {
         [("render surface", "box-mm")] = ("0,0,10,10", "1,2"),
         [("render surface", "samples")] = ("41x9", "5x"),
+        [("electrode add", "at-mm")] = ("15,10", "1"),
+        [("electrode add", "name")] = ("made", null),
+        [("electrode copy", "by-mm")] = ("0,0.1", "1"),
     };
 
     private sealed record Case(string Verb, string Kind, string[] Args, string? RefusedAt);

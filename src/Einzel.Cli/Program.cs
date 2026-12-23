@@ -195,6 +195,7 @@ public static class Program
             "new" => New(options),
             "validate" => Validate(options),
             "outline" => Outline(options),
+            "electrode" => Electrode(args, options),
             "project" => Project(options),
             "estimate" => Estimate(options),
             "solve" => Solve(options),
@@ -3664,6 +3665,238 @@ public static class Program
             "/args/1");
     }
 
+    private const string ElectrodeUsage =
+        "usage: einzel electrode list <model.json>\n"
+        + "       einzel electrode move <model.json> --name <name> --by-mm x,y[,z]\n"
+        + "       einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]\n"
+        + "       einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]\n"
+        + "                            --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]\n"
+        + "       einzel electrode remove <model.json> --name <name>\n"
+        + "each but list also takes [--element <n>] [--dry-run], and all take [--json]\n";
+
+    private static int Electrode(string[] args, CommandLine options)
+    {
+        switch (VerbFlags.SubVerb(args))
+        {
+            case "list":
+                return ElectrodeList(options);
+            case "move":
+                return ElectrodeMove(options);
+            case "copy":
+                return ElectrodeCopy(options);
+            case "add":
+                return ElectrodeAdd(options);
+            case "remove":
+                return ElectrodeRemove(options);
+            default:
+                return UsageRefusal(options, ElectrodeUsage, "electrode needs an action and a model");
+        }
+    }
+
+    private static int ElectrodeList(CommandLine options)
+    {
+        if (options.Positional.Count < 2)
+        {
+            return UsageRefusal(options, ElectrodeUsage, "electrode list needs a model");
+        }
+
+        var outcome = ElectrodeCommand.List(options.Positional[1]);
+
+        if (options.Has("json"))
+        {
+            return Emit(outcome);
+        }
+
+        static string Corner(IReadOnlyList<double> mm) =>
+            "(" + string.Join(", ", mm.Select(v => v.ToString("G5", CultureInfo.InvariantCulture))) + ")";
+
+        foreach (var e in outcome.Electrodes)
+        {
+            var copies = e.Copies > 1 ? $" x{e.Copies}" : string.Empty;
+            var place = e.LowMm is { } low && e.HighMm is { } high ? $"{Corner(low)} to {Corner(high)} mm" : "place not known: the model does not validate";
+            var moves = e.Axes.Length == 0 ? "cannot be moved" : "moves along " + string.Join(", ", e.Axes.AsEnumerable());
+
+            Console.Out.WriteLine($"  {e.Name + copies,-28} {e.Shape,-11} element {e.Element}  {place}  {moves}");
+        }
+
+        if (outcome.Electrodes.Count == 0)
+        {
+            Console.Out.WriteLine("no electrodes: the model's fields are formulas");
+        }
+
+        return (int)ExitCode.Success;
+    }
+
+    private static int ElectrodeMove(CommandLine options) =>
+        Named(options, "move", out var model, out var name, out var element) && TryBy(options, out var by)
+            ? Finish(options, ElectrodeCommand.Move(model, name, by, element))
+            : (int)ExitCode.ValidationFailure;
+
+    private static int ElectrodeCopy(CommandLine options) =>
+        Named(options, "copy", out var model, out var name, out var element) && TryBy(options, out var by)
+            ? Finish(options, ElectrodeCommand.Copy(model, name, by, options.Value("as"), element))
+            : (int)ExitCode.ValidationFailure;
+
+    private static int ElectrodeRemove(CommandLine options) =>
+        Named(options, "remove", out var model, out var name, out var element)
+            ? Finish(options, ElectrodeCommand.Remove(model, name, element))
+            : (int)ExitCode.ValidationFailure;
+
+    private static int ElectrodeAdd(CommandLine options)
+    {
+        if (options.Positional.Count < 2)
+        {
+            return UsageRefusal(options, ElectrodeUsage, "electrode add needs a model");
+        }
+
+        if (!TryChoiceFlag(options, "shape", ElectrodeCommand.Shapes(true).Concat(ElectrodeCommand.Shapes(false)), out var shape)
+            || !TryPlaceFlag(options, "at-mm", out var at)
+            || !TryPlaceFlag(options, "size-mm", out var size)
+            || !TryNumberFlag(options, "radius-mm", "a length in millimeters", out var radius)
+            || !TryNumberFlag(options, "length-mm", "a length in millimeters", out var length)
+            || !TryNumberFlag(options, "volts", "a potential in volts", out var volts)
+            || !TryChoiceFlag(options, "axis", ["x", "y", "z"], out var axis)
+            || !TryElement(options, out var element))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        foreach (var (flag, given) in new (string, bool)[] { ("shape", shape is not null), ("at-mm", at is not null), ("volts", volts is not null) })
+        {
+            if (!given)
+            {
+                return UsageRefusal(options, ElectrodeUsage, $"electrode add needs --{flag}", FlagPath.Of(flag));
+            }
+        }
+
+        return Finish(options, ElectrodeCommand.Add(options.Positional[1], new NewElectrode(shape!, at!)
+        {
+            Name = options.Value("name"),
+            Element = element,
+            SizeMm = size,
+            RadiusMm = radius,
+            LengthMm = length,
+            Axis = axis,
+            Volts = volts!.Value,
+        }));
+    }
+
+    /// <summary>The model, the electrode's name and its field element, for an action on an electrode there is.</summary>
+    private static bool Named(CommandLine options, string action, out string model, out string name, out int? element)
+    {
+        model = options.Positional.Count > 1 ? options.Positional[1] : string.Empty;
+        name = options.Value("name") ?? string.Empty;
+        element = null;
+
+        if (model.Length == 0 || name.Length == 0)
+        {
+            UsageRefusal(
+                options, ElectrodeUsage, $"electrode {action} needs {(model.Length == 0 ? "a model" : "--name")}",
+                model.Length == 0 ? "/args" : FlagPath.Of("name"));
+            return false;
+        }
+
+        return TryElement(options, out element);
+    }
+
+    private static bool TryElement(CommandLine options, out int? element)
+    {
+        element = null;
+
+        if (!TryWholeFlag(options, "element", -1, 0, int.MaxValue, out var given, "a field element's place in the model, counted from zero:"))
+        {
+            return false;
+        }
+
+        element = given < 0 ? null : given;
+        return true;
+    }
+
+    private static bool TryBy(CommandLine options, out double[] by)
+    {
+        by = [];
+
+        if (!TryPlaceFlag(options, "by-mm", out var given))
+        {
+            return false;
+        }
+
+        if (given is null)
+        {
+            UsageRefusal(options, ElectrodeUsage, "say how far with --by-mm", FlagPath.Of("by-mm"));
+            return false;
+        }
+
+        by = given;
+        return true;
+    }
+
+    /// <summary>Two or three numbers in millimeters: x and y, and z in a volume.</summary>
+    private static bool TryPlaceFlag(CommandLine options, string flag, out double[]? place)
+    {
+        place = null;
+
+        if (options.Value(flag) is not { } text)
+        {
+            return true;
+        }
+
+        if (TryNumbers(text, 2, out var two))
+        {
+            place = two;
+            return true;
+        }
+
+        if (TryNumbers(text, 3, out var three))
+        {
+            place = three;
+            return true;
+        }
+
+        return Refuse(options, flag, $"--{flag} takes x,y or x,y,z in millimeters, and '{text}' is not that");
+    }
+
+    /// <summary>Writes the model an edit made, unless it was refused or only asked about, and reports it.</summary>
+    private static int Finish(CommandLine options, (string Text, ElectrodeEditOutcome Outcome) edit)
+    {
+        var (text, outcome) = edit;
+        var dry = options.Has("dry-run");
+
+        if (outcome.Applied && !dry)
+        {
+            ArtifactFiles.WriteAll([(null, outcome.ModelPath, new System.Text.UTF8Encoding(false).GetBytes(text))]);
+        }
+
+        if (options.Has("json"))
+        {
+            Emit(outcome);
+        }
+        else
+        {
+            foreach (var line in outcome.Changed)
+            {
+                Console.Out.WriteLine($"  {line}");
+            }
+        }
+
+        foreach (var note in outcome.Notes)
+        {
+            Console.Error.WriteLine($"note: {note}");
+        }
+
+        foreach (var error in outcome.Errors)
+        {
+            Console.Error.WriteLine(error.ToString());
+        }
+
+        Console.Error.WriteLine(
+            !outcome.Applied ? $"not done, and {outcome.ModelPath} is as it was: the model would not validate"
+            : dry ? $"would write {outcome.ModelPath} - nothing was written"
+            : $"wrote {outcome.ModelPath}");
+
+        return (int)(outcome.Errors.Count == 0 ? ExitCode.Success : ExitCode.ValidationFailure);
+    }
+
     private static ProjectLayout ExtProject(CommandLine options) =>
         new(options.PathValue(PathOption.Project) ?? InferProjectRoot(Directory.GetCurrentDirectory()));
 
@@ -4773,6 +5006,12 @@ public static class Program
           validate <model.json>         check units, bounds, and regime validity
           outline <model.json>          the declared parameters, with units and bounds
                 --set <name>=<value>    change one, in its own declared unit
+          electrode list <model.json>   the electrodes, where each is and which way it can move
+          electrode move <model.json> --name <name> --by-mm x,y[,z]
+          electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]
+          electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]
+                --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]
+          electrode remove <model.json> --name <name>
           estimate <model.json>         what a run will cost, without running it
           solve <model.json>            solve the fields only, and report how they went
           probe <model.json>            the potential and field at a point, or along a line

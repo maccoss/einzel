@@ -459,7 +459,7 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
             families++;
         }
 
-        Assert.Equal(3, families);
+        Assert.Equal(VerbFlags.Families.Count, families);
     }
 
     /// <summary>
@@ -469,7 +469,7 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
     [Fact]
     public void AFamilysHelpShowsEverySubVerb()
     {
-        foreach (var verb in new[] { "render", "ext", "agents" })
+        foreach (var verb in VerbFlags.Families)
         {
             var (code, stdout, _) = Cli(verb, "--help");
 

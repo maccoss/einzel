@@ -1587,6 +1587,41 @@ Hide buttons, Show all, and a turn with tubes hidden. **Not done**: hiding one o
 elements' electrodes that share a name. Marking the selected electrode in the picture is done;
 see the next section.
 
+### Electrodes are moved, copied, removed and added in the picture
+
+**Move** on an electrode's card opens the ways to change it: drag it in the picture, or type how far
+along each axis; put a copy there; or take it out. **Add electrode** on the toolbar opens a form
+with a box for each number the shape needs, filled in with somewhere free. A click on Undo or
+Ctrl+Z takes any of it back.
+
+What is written into the model is `einzel electrode`'s (`docs/cli.md`, "Moving and adding
+electrodes"), which is also the line the journal keeps: the lines a session journals, run on the
+model as it was opened, make the same file (`ElectrodeEditorTests`).
+
+**A drag goes along one axis**, whichever of the electrode's runs most nearly the way the mouse
+went (`ElectrodeDrag`). A picture has two directions and an instrument three, so in an angled view a
+free drag has no one meaning. It goes in round steps, one, two or five of a decade and at least
+three pixels, so a drag gives 1.5 mm; zoom in for a finer one. An axis seen nearly end on is not
+dragged along. In a cross-section turned into rings the second axis is outward: whichever side of a
+ring is taken hold of, its middle included, dragging away from the axis makes it larger. A mirror image dragged toward the
+mirror sends the electrode itself toward it.
+
+**Only while Move is in, and only from the electrode itself.** Dragging anywhere else still turns the
+picture, so a person can look round what they are moving, and nobody moves a rod while meaning to look
+at it. The electrode's outline is drawn over the metal in front of it, and one covering less than a
+twentieth of the picture can be taken hold of by that outline, since a ring inside a tube cannot be
+clicked at all.
+
+**The electrode stays where it was until the drag ends**, and only the outline moves: the field
+takes a solve to draw. A drop that cannot stand - metal at two potentials in one place - changes
+nothing and the card says why.
+
+**Checked in a live window** on the einzel lens and the segmented quadrupole: a drag that was refused,
+one that was made, undo, an added ring, and that ring dragged by its outline inside the middle tube.
+**Not done**: a live redraw during the drag, changing a size by dragging an edge (an added electrode's
+size is in the settings list), turning an electrode, adding one with RF except by copying one that has
+it, and adding a prism, a swept shape or a CAD part from the window.
+
 ### The electrode clicked is marked, the stop marks have a key, and the picture can be saved
 
 **The others fade, and the one clicked keeps its color.** An electrode's color stands for its
