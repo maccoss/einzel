@@ -202,6 +202,43 @@ public sealed class RecordedOnceTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// An ion that speeds up along a straight line is on its drawn path where it was at every instant,
+    /// though any two points of a straight line draw all of it.
+    /// </summary>
+    [Fact]
+    public void AStraightPathKeepsWhenTheIonWasWhere()
+    {
+        const int steps = 4000;
+
+        // Still for most of the flight, and then away as the fourth power of the time.
+        static double Place(double f) => f < 0.7 ? 0.0 : Math.Pow((f - 0.7) / 0.3, 4.0);
+
+        var recorder = TrajectoryRecorder.ForPicture(10);
+
+        for (var k = 0; k <= steps; k++)
+        {
+            recorder.Offer(1e-6 * k / steps, new PhaseState(new Vec3(Place((double)k / steps), 0.0, 0.0), new Vec3(1.0, 0.0, 0.0)), k is 0 or steps);
+        }
+
+        var path = recorder.Spaced(10);
+        var worst = 0.0;
+
+        for (var k = 0; k <= steps; k++)
+        {
+            var at = 1e-6 * k / steps;
+            var next = Math.Max(1, path.TakeWhile(s => s.TimeSeconds < at).Count());
+            var (a, b) = (path[Math.Min(next, path.Count - 1) - 1], path[Math.Min(next, path.Count - 1)]);
+            var drawn = a.Position.X + ((b.Position.X - a.Position.X) * (at - a.TimeSeconds) / (b.TimeSeconds - a.TimeSeconds));
+
+            worst = Math.Max(worst, Math.Abs(drawn - Place((double)k / steps)));
+        }
+
+        output.WriteLine($"{path.Count} points, {worst:P2} of the path out at worst");
+        Assert.InRange(path.Count, 12, 32);
+        Assert.InRange(worst, 0.0, 0.004);
+    }
+
+    /// <summary>
     /// An ion that turns round many times is drawn turning where it turned, though the path
     /// has only a few points a turn.
     /// </summary>

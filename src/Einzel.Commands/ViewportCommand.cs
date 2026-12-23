@@ -49,6 +49,13 @@ public sealed record TrajectoryPath(
     /// falls with every turn and two flights of one energy would be drawn in two colors.
     /// </remarks>
     public double? MeanEnergyEv { get; init; }
+
+    /// <summary>
+    /// When the ion was at each of <see cref="PointsMm"/>, in microseconds on the instrument's clock;
+    /// empty where nothing timed the path.
+    /// </summary>
+    /// <remarks>The instrument's clock and not the ion's: an ion born late sets out late, and the rest are already on their way.</remarks>
+    public IReadOnlyList<double> TimesUs { get; init; } = [];
 }
 
 /// <summary>How a drawn flight ended, as a picture tells them apart.</summary>
@@ -524,7 +531,7 @@ public static class ViewportCommand
 
         for (var member = 0; member < cloud.Length; member++)
         {
-            if (PathOf(flown[member]!, species, pointsAPath, ref thinned, flightWarnings, tally) is { } path)
+            if (PathOf(flown[member]!, IonCloud.BirthTime(model.Cloud, member), species, pointsAPath, ref thinned, flightWarnings, tally) is { } path)
             {
                 paths.Add(path);
             }
@@ -2332,6 +2339,7 @@ public static class ViewportCommand
     /// <summary>Flies one ion and returns its path, sampled for display.</summary>
     private static TrajectoryPath? PathOf(
         RecordedFlight flown,
+        double bornSeconds,
         IonSpecies species,
         int ceiling,
         ref int thinned,
@@ -2380,8 +2388,11 @@ public static class ViewportCommand
             thinned++;
         }
 
+        recorded = Between(recorded, ceiling);
+
         var points = new List<IReadOnlyList<double>>(recorded.Count);
         var energies = new List<double>(recorded.Count);
+        var times = new List<double>(recorded.Count);
 
         foreach (var sample in recorded)
         {
@@ -2392,6 +2403,7 @@ public static class ViewportCommand
             ]);
 
             energies.Add(Energy(sample));
+            times.Add((bornSeconds + sample.TimeSeconds) * 1e6);
         }
 
         var (end, gaveUp) = EndOf(flown.Result.Outcome, arrived);
@@ -2402,7 +2414,90 @@ public static class ViewportCommand
             End = end,
             GaveUp = gaveUp,
             MeanEnergyEv = lasted > 0.0 ? overTime / lasted : null,
+            TimesUs = times,
         };
+    }
+
+    /// <summary>A record with points put in where the ion's own steps are too few to draw it by.</summary>
+    /// <param name="recorded">The recorded points, each with the ion's velocity there.</param>
+    /// <param name="ceiling">The most points there may be.</param>
+    /// <returns>The same points in the same places, and more between them where a straight line would not do.</returns>
+    /// <remarks>
+    /// <para>
+    /// A flight through a smooth field is exact in a handful of steps, and a line through a handful of
+    /// points is not the flight: a parabola came out as three straight pieces, and an ion played along
+    /// them at an even speed between the points was half a step from where it was.
+    /// </para>
+    /// <para>
+    /// <b>Only where the two ends say what is between them.</b> A steady push takes the ion a distance that
+    /// is its time by the mean of its two velocities. Where it went anywhere else something happened
+    /// between the points - a collision, a cycle of the RF - and it is left as the straight line that says no more than is known.
+    /// </para>
+    /// </remarks>
+    internal static IReadOnlyList<TrajectorySample> Between(IReadOnlyList<TrajectorySample> recorded, int ceiling)
+    {
+        double Side(Func<Vec3, double> axis) => recorded.Max(s => axis(s.Position)) - recorded.Min(s => axis(s.Position));
+
+        if (recorded.Count < 2 || recorded.Count >= ceiling)
+        {
+            return recorded;
+        }
+
+        var tolerance = TrajectoryRecorder.ShapeFraction * Math.Max(Side(p => p.X), Math.Max(Side(p => p.Y), Side(p => p.Z)));
+        var bows = new double[recorded.Count];
+
+        for (var k = 1; k < recorded.Count; k++)
+        {
+            var (a, b) = (recorded[k - 1], recorded[k]);
+            var lasted = b.TimeSeconds - a.TimeSeconds;
+
+            // How far a steady push takes the ion from the straight line, at the middle; and how far from steady it was.
+            var bow = lasted * (b.Velocity - a.Velocity).Length / 8.0;
+            var astray = (b.Position - a.Position - ((a.Velocity + b.Velocity) * (0.5 * lasted))).Length;
+
+            bows[k] = astray < 0.25 * bow ? bow : 0.0;
+        }
+
+        // Into how many each span is divided: its bow goes as one over the square of that.
+        int Parts(double bow) => bow > tolerance ? Math.Min(MostBetween, (int)Math.Ceiling(Math.Sqrt(bow / tolerance))) : 1;
+
+        // Coarser everywhere where there is not room for all of them, and not the first ones in full.
+        while (recorded.Count + bows.Sum(b => Parts(b) - 1) > ceiling)
+        {
+            tolerance *= 1.5;
+        }
+
+        var filled = new List<TrajectorySample>(recorded.Count) { recorded[0] };
+
+        for (var k = 1; k < recorded.Count; k++)
+        {
+            var parts = Parts(bows[k]);
+
+            for (var n = 1; n < parts; n++)
+            {
+                filled.Add(At(recorded[k - 1], recorded[k], (double)n / parts));
+            }
+
+            filled.Add(recorded[k]);
+        }
+
+        return filled;
+    }
+
+    private const int MostBetween = 32;
+
+    /// <summary>The cubic that has both points' places and velocities, which is exact for a steady push.</summary>
+    private static TrajectorySample At(in TrajectorySample a, in TrajectorySample b, double f)
+    {
+        var lasted = b.TimeSeconds - a.TimeSeconds;
+        var (f2, f3) = (f * f, f * f * f);
+
+        return new TrajectorySample(
+            a.TimeSeconds + (f * lasted),
+            (a.Position * ((2.0 * f3) - (3.0 * f2) + 1.0)) + (b.Position * ((3.0 * f2) - (2.0 * f3)))
+                + (a.Velocity * (lasted * (f3 - (2.0 * f2) + f))) + (b.Velocity * (lasted * (f3 - f2))),
+            ((b.Position - a.Position) * (6.0 * (f - f2) / lasted))
+                + (a.Velocity * ((3.0 * f2) - (4.0 * f) + 1.0)) + (b.Velocity * ((3.0 * f2) - (2.0 * f))));
     }
 
     /// <summary>
@@ -2415,7 +2510,7 @@ public static class ViewportCommand
     /// collisions would go over because its turns had been kept, and thinning drops points evenly
     /// by index, turns and collisions alike.
     /// </remarks>
-    internal const int PointsPerSample = 4 + TrajectoryRecorder.ShapePoints;
+    internal const int PointsPerSample = TrajectoryRecorder.PicturePoints;
 
     /// <summary>Which of the three ways a flight ended, and whether the calculation gave up on it.</summary>
     /// <param name="outcome">What the integrator said.</param>

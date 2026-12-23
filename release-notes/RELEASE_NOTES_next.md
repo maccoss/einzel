@@ -10,6 +10,11 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   electrode is refused with the reason. `einzel electrode list | move | copy | add | remove` does the
   same on the command line.
 
+- **Play ions** in the window moves the ions along their paths, slowed down, with pause, step, a slider
+  and a choice of speed. **Save film...** writes them moving to a GIF for a slide or a web page;
+  on the command line that is `einzel render film`, and `einzel render still --ions-at-us` draws them at
+  one instant.
+
 - Several `species` with `"spaceCharge": "direct"` are flown as one packet, so ions of different
   mass push on each other: isotopes ejected from a trap through the ones still in it, or a light
   ion overtaking a heavy one. Schema 0.34.

@@ -251,6 +251,7 @@ public sealed partial class MainWindow : Window, IDisposable
         };
 
         WireCut();
+        WirePlay();
 
         _electrodes.Changed += (_, _) => ShowElectrode();
         WireElectrodes();
@@ -614,7 +615,9 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             _host.Children.Clear();
             _view = null;
+            _ions = null;
             _drawn = null;
+            PlayedAgain(null);
             _electrodes.Show(null);
             _cut.Forget();
             this.FindControl<ToggleButton>("CutOpen")!.IsChecked = false;
@@ -800,6 +803,8 @@ public sealed partial class MainWindow : Window, IDisposable
 
             // Over the viewport, so it is never hidden by the instrument and never takes a click.
             _host.Children.Add(new ScaleOverlay(_view));
+            _ions = new IonOverlay(_view);
+            _host.Children.Add(_ions);
         }
         else
         {
@@ -808,6 +813,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _electrodes.Show(outcome);
         ShowCut();
+        PlayedAgain(outcome);
 
         _heading.Text = Words.Heading(outcome);
 
@@ -1773,7 +1779,7 @@ public sealed partial class MainWindow : Window, IDisposable
         this.FindControl<ItemsControl>(name)!.ItemsSource = items;
 
     private void Text(string name, string text) =>
-        this.FindControl<SelectableTextBlock>(name)!.Text = text;
+        this.FindControl<TextBlock>(name)!.Text = text;
 
     private void OnValueKey(object? sender, KeyEventArgs e)
     {

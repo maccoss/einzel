@@ -229,7 +229,7 @@ public sealed class TrajectoryRecorder
         if (spacing > _interval)
         {
             _interval = spacing;
-            Respace(spacing, ShapePoints * samples);
+            Respace(spacing, samples);
         }
 
         return _samples;
@@ -244,8 +244,15 @@ public sealed class TrajectoryRecorder
     /// <summary>How many times the points wanted a path's shape may add to it, at most.</summary>
     public const int ShapePoints = 2;
 
+    /// <summary>
+    /// How many times the points wanted a drawn path may hold in all: its even points and its
+    /// collisions, and what its shape adds. The shape takes only the room the others leave, because
+    /// a path over this is thinned evenly, and that would drop collisions to make room for turns.
+    /// </summary>
+    public const int PicturePoints = 4 + ShapePoints;
+
     /// <summary>Lets go of every unforced sample nearer in time than a spacing to the sample kept before it.</summary>
-    private void Respace(double spacing, int? shape = null)
+    private void Respace(double spacing, int? samples = null)
     {
         var last = _samples.Count - 1;
         var keep = new bool[_samples.Count];
@@ -255,7 +262,7 @@ public sealed class TrajectoryRecorder
 
         for (var k = 1; k <= last; k++)
         {
-            if (_forced![k] || _samples[k].TimeSeconds >= next || (shape is not null && k == last))
+            if (_forced![k] || _samples[k].TimeSeconds >= next || (samples is not null && k == last))
             {
                 keep[k] = true;
                 next = _samples[k].TimeSeconds + spacing;
@@ -263,9 +270,9 @@ public sealed class TrajectoryRecorder
         }
 
         // Only a finished path has a shape to keep: while the flight goes on, the budget rules.
-        if (shape is { } limit)
+        if (samples is { } wanted)
         {
-            KeepShape(keep, limit);
+            KeepShape(keep, Math.Min(ShapePoints * wanted, (PicturePoints * wanted) - keep.Count(k => k)));
         }
 
         var kept = 0;
@@ -317,7 +324,7 @@ public sealed class TrajectoryRecorder
 
             for (var k = from + 1; k < to; k++)
             {
-                var off = OffSegment(_samples[k].Position, _samples[from].Position, _samples[to].Position);
+                var off = Off(_samples[k], _samples[from], _samples[to]);
 
                 if (off > distance)
                 {
@@ -352,15 +359,20 @@ public sealed class TrajectoryRecorder
     }
 
     /// <summary>
-    /// The distance to the segment and not to its line: an ion that turns round comes back
-    /// along nearly the line it went out on, and its turning point stands off the segment's end.
+    /// How far a sample is from where a drawn line has the ion at its time: from the point as far
+    /// along the line as the sample is through its time.
     /// </summary>
-    private static double OffSegment(Vec3 point, Vec3 a, Vec3 b)
+    /// <remarks>
+    /// Never less than its distance from the line, so the line's shape is kept as it was when that was
+    /// what was asked. The time as well, because the ions are played along their drawn paths: the
+    /// last microsecond of a millisecond's flight, straight and in one span, put an accelerating
+    /// ion a good way from where it was.
+    /// </remarks>
+    private static double Off(in TrajectorySample point, in TrajectorySample a, in TrajectorySample b)
     {
-        var along = b - a;
-        var length = along.LengthSquared;
-        var fraction = length > 0.0 ? Math.Clamp(Vec3.Dot(point - a, along) / length, 0.0, 1.0) : 0.0;
+        var span = b.TimeSeconds - a.TimeSeconds;
+        var fraction = span > 0.0 ? (point.TimeSeconds - a.TimeSeconds) / span : 0.0;
 
-        return (point - (a + (along * fraction))).Length;
+        return (point.Position - (a.Position + ((b.Position - a.Position) * fraction))).Length;
     }
 }
