@@ -2510,7 +2510,7 @@ public static class ViewportCommand
     /// collisions would go over because its turns had been kept, and thinning drops points evenly
     /// by index, turns and collisions alike.
     /// </remarks>
-    internal const int PointsPerSample = 4 + TrajectoryRecorder.ShapePoints;
+    internal const int PointsPerSample = TrajectoryRecorder.PicturePoints;
 
     /// <summary>Which of the three ways a flight ended, and whether the calculation gave up on it.</summary>
     /// <param name="outcome">What the integrator said.</param>

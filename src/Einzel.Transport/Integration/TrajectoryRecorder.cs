@@ -229,7 +229,7 @@ public sealed class TrajectoryRecorder
         if (spacing > _interval)
         {
             _interval = spacing;
-            Respace(spacing, ShapePoints * samples);
+            Respace(spacing, samples);
         }
 
         return _samples;
@@ -244,8 +244,15 @@ public sealed class TrajectoryRecorder
     /// <summary>How many times the points wanted a path's shape may add to it, at most.</summary>
     public const int ShapePoints = 2;
 
+    /// <summary>
+    /// How many times the points wanted a drawn path may hold in all: its even points and its
+    /// collisions, and what its shape adds. The shape takes only the room the others leave, because
+    /// a path over this is thinned evenly, and that would drop collisions to make room for turns.
+    /// </summary>
+    public const int PicturePoints = 4 + ShapePoints;
+
     /// <summary>Lets go of every unforced sample nearer in time than a spacing to the sample kept before it.</summary>
-    private void Respace(double spacing, int? shape = null)
+    private void Respace(double spacing, int? samples = null)
     {
         var last = _samples.Count - 1;
         var keep = new bool[_samples.Count];
@@ -255,7 +262,7 @@ public sealed class TrajectoryRecorder
 
         for (var k = 1; k <= last; k++)
         {
-            if (_forced![k] || _samples[k].TimeSeconds >= next || (shape is not null && k == last))
+            if (_forced![k] || _samples[k].TimeSeconds >= next || (samples is not null && k == last))
             {
                 keep[k] = true;
                 next = _samples[k].TimeSeconds + spacing;
@@ -263,9 +270,9 @@ public sealed class TrajectoryRecorder
         }
 
         // Only a finished path has a shape to keep: while the flight goes on, the budget rules.
-        if (shape is { } limit)
+        if (samples is { } wanted)
         {
-            KeepShape(keep, limit);
+            KeepShape(keep, Math.Min(ShapePoints * wanted, (PicturePoints * wanted) - keep.Count(k => k)));
         }
 
         var kept = 0;
